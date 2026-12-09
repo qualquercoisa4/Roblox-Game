@@ -30,7 +30,7 @@ local function lavaRise(t,isCity,isPirates)
   t-=d
   if t<=0 then break end
  end
- return isCity and math.min(156,rise*(156/177.4)) or isPirates and math.min(149.5,rise) or rise
+ return isCity and math.min(156,rise*(156/177.4)) or isPirates and math.min(148,rise*(148/149)) or rise
 end
 -- Existing, walkable ramp entry platforms. No mandatory ladder or blind run.
 local entrances={
@@ -1046,7 +1046,7 @@ local function round(index)
  end
  for p in pairs(active) do roundGear(p) end
  local cityContext=isCity and CityMotion.start(arena,active) or nil
- local pirateContext=nil
+ local pirateContext=isPirates and PirateMotion.start(arena,active,function(p,kind) dropCrown(p);shop:FireClient(p,"ObstacleHit",kind) end,PREP) or nil
  local epoch=workspace:GetServerTimeNow()
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
@@ -1064,7 +1064,7 @@ local function round(index)
  end
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
-  status("Get ready",t,isPirates and "Escolha navio, penhasco ou fortaleza!" or isCity and "Escolha uma das quatro torres! Coroa no centro." or "Suba a rampa! Coroa no topo: +50 moedas.")
+  status("Get ready",t,isPirates and "Navio: equilíbrio • Penhasco: canhões • Forte: lâminas" or isCity and "Escolha uma das quatro torres! Coroa no centro." or "Suba a rampa! Coroa no topo: +50 moedas.")
   local deadline=os.clock()+1
   repeat
    for _,entry in pairs(active) do trackHeight(entry) end
@@ -1073,7 +1073,6 @@ local function round(index)
  end
  spawnPowers(arena)
  local start=os.clock()
- if isPirates then pirateContext=PirateMotion.start(arena,active,function(p,kind) dropCrown(p);shop:FireClient(p,"ObstacleHit",kind) end) end
  local last=-1
  local survivors={}
  local winners=0
@@ -1127,7 +1126,7 @@ local function round(index)
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,isPirates and elapsed>=45 and "Alcance os pontos altos! O tesouro está no centro." or isCity and elapsed>=45 and "Suba aos refúgios com o símbolo H!" or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
+   status("SURVIVE!",remaining,isPirates and elapsed>=45 and "Alcance um dos três refúgios acima da lava!" or isCity and elapsed>=45 and "Suba aos refúgios com o símbolo H!" or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)

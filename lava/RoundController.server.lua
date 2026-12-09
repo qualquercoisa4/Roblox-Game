@@ -9,7 +9,7 @@ local voteEvent=RS:WaitForChild("VoteMap")
 local reward=RS:WaitForChild("RewardEffect")
 local maps=workspace:WaitForChild("Arenas")
 local spawn=workspace:WaitForChild("LobbySpawn")
-local names={"Skyline City","Pirate Cove","Volcano Lab"}
+local names={"Cidade","Baía dos Piratas","Laboratório Vulcânico"}
 local ids={"City","Pirates","Lab"}
 local store=DSS:GetDataStore("LavaProgress_v1")
 local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaTotalHeight_v2"),Time=DSS:GetOrderedDataStore("LavaTotalSurvival_v2")}
@@ -20,14 +20,14 @@ Players.RespawnTime=2
 -- Gentle entry, gradual acceleration. Final rise = 149 studs over 60s.
 local function lavaRise(t,isCity)
  local rise=0
- local segments=isCity and {{12,.5,1.4},{26,1.4,6.2},{12,6.2,1},{10,1,0}} or {{12,.5,1.4},{28,1.4,3},{20,3,4.6}}
+ local segments=isCity and {{12,.5,1.4},{26,1.4,5.6},{12,5.6,3.2},{10,3.2,1.24}} or {{12,.5,1.4},{28,1.4,3},{20,3,4.6}}
  for _,seg in ipairs(segments) do
   local d=math.clamp(t,0,seg[1])
   rise+=seg[2]*d+(seg[3]-seg[2])*d*d/(2*seg[1])
   t-=d
   if t<=0 then break end
  end
- return rise
+ return isCity and math.min(156,rise*(156/177.4)) or rise
 end
 -- Existing, walkable ramp entry platforms. No mandatory ladder or blind run.
 local entrances={
@@ -398,7 +398,7 @@ end
 local function toolFor(p,key)
  local backpack=p:FindFirstChildOfClass("Backpack")
  if not backpack then return end
- local tool=Instance.new("Tool");tool.Name=key=="Carpet" and "Magic Carpet" or key
+ local tool=Instance.new("Tool");tool.Name=key=="Carpet" and "Tapete mágico" or key=="Slapper" and "Mão de tapa" or "Mochila a jato"
  tool.RequiresHandle=true;tool.CanBeDropped=false;tool:SetAttribute("LavaGear",key)
  local handle=Instance.new("Part");handle.Name="Handle";handle.Size=key=="Carpet" and Vector3.new(3,.25,2) or key=="Slapper" and Vector3.new(1.3,1.5,.4) or Vector3.new(1,1.5,.65)
  handle.Color=key=="Carpet" and Color3.fromRGB(133,58,213) or key=="Slapper" and Color3.fromRGB(255,193,94) or Color3.fromRGB(83,156,230)
@@ -431,7 +431,7 @@ local function toolFor(p,key)
   end)
  else
   tool.TextureId=key=="Jetpack" and "rbxthumb://type=Asset&id=3127909729&w=150&h=150" or "rbxthumb://type=Asset&id=6830417572&w=150&h=150"
-  tool.ToolTip="Equip to fly | movement + UP/DOWN controls"
+  tool.ToolTip="Equipe para voar | mover + subir/descer"
   handle.Transparency=1
   local function attachPart(model,root,size,color,offset)
    local part=Instance.new("Part");part.Size=size;part.Color=color;part.Material=Enum.Material.SmoothPlastic
@@ -619,6 +619,10 @@ local function tickCrown(lavaTop)
    local motion=powerFolder.Parent:FindFirstChild("CityMotion")
    local lifts=motion and motion:FindFirstChild("Lifts")
    local highest= lavaTop+2
+   local safe=nil
+   for _,part in ipairs(powerFolder.Parent:GetDescendants()) do
+    if part:IsA("BasePart") and part.Name=="SafeRoof" and part.Position.Y+part.Size.Y/2>highest then safe=part;highest=part.Position.Y+part.Size.Y/2 end
+   end
    if lifts then
     for _,rig in ipairs(lifts:GetChildren()) do
      local deck=rig:FindFirstChild("Deck")
@@ -627,8 +631,9 @@ local function tickCrown(lavaTop)
      end
     end
    end
-   if not crownDeck then return end
-   pos=crownDeck.Position+Vector3.new(0,crownDeck.Size.Y/2+2,0)
+   local refuge=crownDeck or safe
+   if not refuge then return end
+   pos=refuge.Position+Vector3.new(0,refuge.Size.Y/2+2,0)
   end
   crown=crownShape(powerFolder,pos,nil);crownUnlock=os.clock()+.5
  end
@@ -758,14 +763,14 @@ local function sign(b,title)
  local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=title;l.TextColor3=Color3.new(1,1,1);l.TextStrokeTransparency=0;l.Font=Enum.Font.GothamBold;l.TextScaled=false;l.TextSize=14;l.Parent=g
 end
 local bridge=block("ChallengeBridge",Vector3.new(62,80.5,34),Vector3.new(22,1,10),Color3.fromRGB(68,79,105))
-local startPad=block("ChallengeStart",Vector3.new(77,81,34),Vector3.new(8,1,8),Color3.fromRGB(55,210,125));sign(startPad,"JUMP CHALLENGE\nFREE EXCLUSIVE EFFECT")
+local startPad=block("ChallengeStart",Vector3.new(77,81,34),Vector3.new(8,1,8),Color3.fromRGB(55,210,125));sign(startPad,"DESAFIO DE PARKOUR\nEFEITO EXCLUSIVO GRÁTIS")
 table.insert(checkpoints,startPad)
 local spots={{85,81.7,34},{93,82.5,34},{101,83.4,35},{109,84.4,34},{117,85.5,32},{125,86.6,34},{134,88,30},{143,89.5,34},{152,91,38},{161,92.5,34},{170,94,30},{179,95.5,34}}
 for i,v in ipairs(spots) do
  local pad=block("Stage"..i,Vector3.new(v[1],v[2],v[3]),Vector3.new(i<=6 and 7 or (i%3==0 and 5 or 6),1.2,i<=6 and 7 or 5.5),Color3.fromHSV(i/#spots,.7,.95))
  table.insert(checkpoints,pad)
 end
-local finish=block("ChallengeFinish",Vector3.new(188,97,34),Vector3.new(8,1.5,8),Color3.fromRGB(255,204,52));sign(finish,"CHAMPION\nEXCLUSIVE JUMP EFFECT");table.insert(checkpoints,finish)
+local finish=block("ChallengeFinish",Vector3.new(188,97,34),Vector3.new(8,1.5,8),Color3.fromRGB(255,204,52));sign(finish,"CAMPEÃO\nEFEITO EXCLUSIVO DE PULO");table.insert(checkpoints,finish)
 bridge.Touched:Connect(function(part)
  local c=part:FindFirstAncestorOfClass("Model");local p=c and Players:GetPlayerFromCharacter(c)
  if p and not obbyClaiming[p] then practiceState(p,nil) end
@@ -964,9 +969,9 @@ local function refreshBoard(kind)
  if not board then return end
  local gui=board:FindFirstChild("RankGui")
  if not gui then return end
- if kind=="Height" then gui.Header.Text="TOTAL STUDS CLIMBED" elseif kind=="Time" then gui.Header.Text="TOTAL TIME SURVIVED" end
+ if kind=="Height" then gui.Header.Text="ALTURA TOTAL SUBIDA" elseif kind=="Time" then gui.Header.Text="TEMPO TOTAL SOBREVIVIDO" else gui.Header.Text="MAIS VITÓRIAS" end
  local ok,pages=pcall(function() return rankStores[kind]:GetSortedAsync(false,10,1) end)
- if not ok then gui.Status.Text="Global ranking temporarily unavailable";return end
+ if not ok then gui.Status.Text="Ranking temporariamente indisponível";return end
  local page=pages:GetCurrentPage()
  for i=1,10 do
   local row=gui:FindFirstChild("Row"..i)
@@ -974,7 +979,7 @@ local function refreshBoard(kind)
   if item then row.Text=string.format("%02d   %s   |   %s",i,username(item.key),formatted(kind,item.value))
   else row.Text=string.format("%02d   —",i) end
  end
- gui.Status.Text="GLOBAL TOP 10  |  Updated every 60s"
+ gui.Status.Text="10 MELHORES • Atualiza a cada 60s"
 end
 task.spawn(function()
  while true do
@@ -1114,7 +1119,7 @@ local function round(index)
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,isCity and elapsed>=45 and "Telhados inundando! Alterne entre plataformas altas." or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
+   status("SURVIVE!",remaining,isCity and elapsed>=45 and "Suba aos refúgios com o símbolo H!" or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)
@@ -1135,16 +1140,16 @@ local function round(index)
  state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do clearGear(p);if not obbyProgress[p] and not obbyClaiming[p] then lobbyReturn(p) end end
- countdown("Round over",6,winners>0 and (winners.." survived!") or "Nobody survived!")
+ countdown("Round over",6,winners>0 and (winners.." sobreviveram!") or "Ninguém sobreviveu!")
 end
-status("Waiting",0,"Waiting for players")
+status("Waiting",0,"Aguardando jogadores")
 while true do
- if #Players:GetPlayers()==0 then status("Waiting",0,"Waiting for players");task.wait(1)
+ if #Players:GetPlayers()==0 then status("Waiting",0,"Aguardando jogadores");task.wait(1)
  else
   votes={}
   for _,p in ipairs(Players:GetPlayers()) do p:SetAttribute("MapVote",0) end
   counts()
-  if countdown("Intermission",5,"Next round starts soon") and countdown("Voting",8,"Choose a map!") then
+  if countdown("Intermission",5,"Próxima rodada em breve") and countdown("Voting",8,"Escolha um mapa!") then
    local c=counts()
    local best=math.max(c[1],c[2],c[3])
    local tied={}

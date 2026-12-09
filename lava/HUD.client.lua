@@ -308,7 +308,7 @@ local function currentCoins()
  local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Coins");return v and v.Value or 0
 end
 local function styleFXLabel(parent,txt,size,pos,sz,col,z)
- local obj=label(parent,txt,size,pos,sz,col,Enum.Font.GothamBlack);obj.ZIndex=z or 35;outlineText(obj);return obj
+ local obj=label(parent,txt,size,pos,sz,col,Enum.Font.GothamBlack);obj.ZIndex=z or 35;outlineText(obj);obj.TextColor3=col or white;return obj
 end
 local function fxButton(card,name)
  local b=cloneTemplate("CoinButton",card)
@@ -494,7 +494,8 @@ close.Activated:Connect(function() shade.Visible=false end)
 shopRemote.OnClientEvent:Connect(function(msg,value)
  if msg=="JumpBoxResult" then boxRequest+=1;revealBox(value)
  elseif msg=="PowerUp" then powerToast(value)
- else notice.Text=tostring(msg);if boxBusy and not reveal then boxBusy=false end end
+ elseif msg=="JumpBoxError" then boxBusy=false;notice.Text=tostring(value)
+ else notice.Text=tostring(msg) end
  refreshShop()
 end)
 player.AttributeChanged:Connect(refreshShop)

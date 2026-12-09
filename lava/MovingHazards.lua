@@ -82,7 +82,7 @@ function H.step(ctx,elapsed,active)
  end
  for _,r in ipairs(ctx.rigs) do
   local pos,armed=H.sample(r,elapsed)
-  local last=r.last or pos
+  local last=r.last or r.home
   r.head.CFrame=CFrame.new(pos)*r.rot
   r.head.CanCollide=true
   if armed or (pos-last).Magnitude>.05 then

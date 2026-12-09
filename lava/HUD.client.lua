@@ -47,13 +47,28 @@ for i=1,3 do
  local origin=arena:WaitForChild("Lava").Position
  local height=arena:WaitForChild("Finish").Position.Y
  local span=math.max(arena.Lava.Size.X,arena.Lava.Size.Z)
+ local candidates={}
+ local hazardFolder=arena:FindFirstChild("MovingHazards")
  for _,p in ipairs(arena:GetDescendants()) do
-  if p:IsA("BasePart") and (p.Size.Magnitude>4 or p:IsA("TrussPart")) then
-   local q=p:Clone()
-   q:ClearAllChildren()
-   q.CFrame=p.CFrame-CFrame.new(origin).Position
-   q.Parent=model
+  if p:IsA("BasePart") and p.Transparency<.8 and (not hazardFolder or not p:IsDescendantOf(hazardFolder)) and (p.Size.Magnitude>6 or p:IsA("TrussPart")) then
+   table.insert(candidates,p)
   end
+ end
+ table.sort(candidates,function(a,b) return a.Size.Magnitude>b.Size.Magnitude end)
+ -- Preserve the silhouette while avoiding hundreds of duplicated objects per preview.
+ for j=1,math.min(96,#candidates) do
+  local p=candidates[j]
+  local q=Instance.new("Part")
+  q.Anchored=true
+  q.CanCollide=false
+  q.CanQuery=false
+  q.CanTouch=false
+  q.Size=p.Size
+  q.Color=p.Color
+  q.Material=Enum.Material.SmoothPlastic
+  q.Transparency=p.Transparency
+  q.CFrame=p.CFrame-origin
+  q.Parent=model
  end
  local target=Vector3.new(0,height*.48,0)
  local camera=new("Camera",{FieldOfView=48,CFrame=CFrame.lookAt(target+Vector3.new(span*1.3,span*.92,span*1.35),target)},picture)

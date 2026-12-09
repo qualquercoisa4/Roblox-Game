@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'ObbyInicial.rbxlx'
+      - 'default.project.json'
+      - 'src/**'
       - '.github/workflows/publish.yml'
 permissions:
   contents: read
@@ -14,9 +15,24 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build binary place with Rojo
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
+          unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
+          chmod +x /tmp/rojo-bin/rojo
+          /tmp/rojo-bin/rojo --version
+          /tmp/rojo-bin/rojo build default.project.json -o ObbyInicial.rbxl
+          ls -lh ObbyInicial.rbxl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ObbyInicial-rbxl
+          path: ObbyInicial.rbxl
       - name: Validar chave e publicar lugar
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
@@ -55,9 +71,9 @@ jobs:
               print("Escopo:", str(scope.get("name", "")).replace(key, "[REDACTED]"), "operacoes:", str(scope.get("operations", [])).replace(key, "[REDACTED]"), flush=True)
           boundary = uuid.uuid4().hex
           payload = json.dumps({"assetId":place,"assetType":"Place","published":True})
-          file = pathlib.Path("ObbyInicial.rbxlx").read_bytes()
+          file = pathlib.Path("ObbyInicial.rbxl").read_bytes()
           b = boundary.encode()
-          body = b"--"+b+b'\r\nContent-Disposition: form-data; name="request"\r\n\r\n'+payload.encode()+b"\r\n--"+b+b'\r\nContent-Disposition: form-data; name="fileContent"; filename="ObbyInicial.rbxlx"\r\nContent-Type: application/xml\r\n\r\n'+file+b"\r\n--"+b+b"--\r\n"
+          body = b"--"+b+b'\r\nContent-Disposition: form-data; name="request"\r\n\r\n'+payload.encode()+b"\r\n--"+b+b'\r\nContent-Disposition: form-data; name="fileContent"; filename="ObbyInicial.rbxl"\r\nContent-Type: application/octet-stream\r\n\r\n'+file+b"\r\n--"+b+b"--\r\n"
           print("Enviando arquivo ao lugar", place, flush=True)
           status, result = call(f"/assets/v1/assets/{place}", "PATCH", body, "multipart/form-data; boundary="+boundary)
           print("Upload HTTP", status, flush=True)

@@ -107,7 +107,7 @@ function M.start()
     end
    end
   elseif key=="Ship" then
-   place(key,pirates,Vector3.new(1356,5.5,39),47,0,"ImportedShip")
+   place(key,pirates,Vector3.new(1305,5.5,62),47,0,"ImportedShip")
   elseif key=="Barrel" then
    for i=0,4 do
     if place(key,pirates,Vector3.new(1380+i*8,5.5,24),3,0,"ImportedBarrel"..i) then
@@ -132,7 +132,7 @@ function M.start()
    for _,rig in ipairs(pirates.PirateMotion.Swords:GetChildren()) do
     local blade=rig:FindFirstChild("Blade")
     if blade then
-     local m=create(key,9)
+     local m=create(key,blade.Size.X)
      if m then
       local _,extent=m:GetBoundingBox()
       local rot=extent.Y>=extent.X and extent.Y>=extent.Z and CFrame.Angles(0,0,math.pi/2) or extent.Z>extent.X and CFrame.Angles(0,math.pi/2,0) or CFrame.identity

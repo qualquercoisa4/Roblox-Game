@@ -221,59 +221,30 @@ local openShop=new("TextButton",{Text="LOJA",Font=Enum.Font.GothamBlack,TextSize
 polish(openShop,12,Color3.fromRGB(24,82,44));outlineText(openShop)
 new("UIGradient",{Color=ColorSequence.new(Color3.fromRGB(132,255,148),Color3.fromRGB(15,164,72)),Rotation=90},openShop)
 local shade=new("TextButton",{Name="ShopOverlay",Text="",AutoButtonColor=false,Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(10,13,22),BackgroundTransparency=.23,Visible=false,ZIndex=30},gui)
-local window=cloneTemplate("Panel",shade)
-if not window then
- window=new("Frame",{BackgroundColor3=dark},shade)
- polish(window,18,Color3.fromRGB(99,123,165))
-end
-window.Name="ShopWindow";window.AnchorPoint=Vector2.new(.5,.5);window.Position=UDim2.fromScale(.5,.5);window.Size=UDim2.fromScale(.95,.94);window.ZIndex=31;window.Active=true;window.ClipsDescendants=false
-new("UISizeConstraint",{MaxSize=Vector2.new(1040,730)},window)
-local head=label(window,"LOJA DA LAVA",23,UDim2.fromOffset(18,9),UDim2.new(1,-90,0,30),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=32
-local sub=label(window,"Personalize suas partidas",11,UDim2.fromOffset(19,37),UDim2.new(1,-100,0,18),muted);sub.TextXAlignment=Enum.TextXAlignment.Left;sub.ZIndex=32
-local importedHeader=nil
-local function showHeader(which)
- if importedHeader then importedHeader:Destroy() end
- importedHeader=cloneTemplate(which==2 and "RobuxHeader" or "CoinHeader",window)
- head.Visible=not importedHeader;sub.Visible=not importedHeader;head.Text=which==1 and "LOJA DE MOEDAS" or which==2 and "LOJA DE ROBUX" or "EFEITOS DE PULO"
- if importedHeader then
-  importedHeader.AnchorPoint=Vector2.zero;importedHeader.Position=UDim2.fromOffset(0,0);importedHeader.Size=UDim2.new(.72,0,0,62);layer(importedHeader,32)
-  for _,obj in ipairs(importedHeader:GetDescendants()) do
-   if obj:IsA("TextLabel") then
-    obj.Text=which==1 and "LOJA DE MOEDAS" or which==2 and "LOJA DE ROBUX" or "EFEITOS DE PULO"
-   end
-  end
- end
-end
-local close=new("TextButton",{Text="×",Font=Enum.Font.GothamBold,TextSize=23,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new(1,-49,0,12),Size=UDim2.fromOffset(35,35),ZIndex=32},window);polish(close,10,muted)
-close.ZIndex=39
-local originalClose=cloneTemplate("Close",window)
-if originalClose then
- originalClose.AnchorPoint=Vector2.new(1,0);originalClose.Position=UDim2.new(1,-8,0,7);originalClose.Size=UDim2.fromOffset(43,43);layer(originalClose,40);close.Visible=false
- originalClose.Activated:Connect(function() shade.Visible=false end)
-end
-local balance=label(window,"",14,UDim2.new(1,-195,0,66),UDim2.fromOffset(180,25),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=38;outlineText(balance)
+-- Inventory-style storefront: clear catalog tiles, dedicated item detail, explicit purchase.
+local window=new("Frame",{Name="ShopWindow",BackgroundColor3=Color3.fromRGB(22,26,34),AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.96,.94),ZIndex=31,Active=true,ClipsDescendants=true},shade)
+polish(window,10,Color3.fromRGB(110,120,140))
+new("UISizeConstraint",{MaxSize=Vector2.new(1100,750)},window)
+local head=label(window,"LOJA",25,UDim2.fromOffset(15,8),UDim2.new(1,-70,0,32),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=33
+local close=new("TextButton",{Text="×",Font=Enum.Font.GothamBold,TextSize=25,TextColor3=white,BackgroundColor3=Color3.fromRGB(130,49,48),Position=UDim2.new(1,-44,0,7),Size=UDim2.fromOffset(37,35),ZIndex=40},window);polish(close,6,dark)
+local balance=label(window,"",14,UDim2.new(1,-223,0,10),UDim2.fromOffset(170,30),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=35
 local tabs={}
 for i,name in ipairs({"MOEDAS","ROBUX","EFEITOS"}) do
- local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new((i-1)/3,17,0,96),Size=UDim2.new(1/3,-34,0,40),ZIndex=32},window)
- polish(b,10,Color3.fromRGB(24,43,73));outlineText(b);tabs[i]=b
+ local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextScaled=true,TextColor3=white,BackgroundColor3=Color3.fromRGB(55,61,72),Position=UDim2.new((i-1)/3,12,0,50),Size=UDim2.new(1/3,-24,0,34),ZIndex=33},window)
+ polish(b,5,Color3.fromRGB(72,78,90));new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=16},b);tabs[i]=b
 end
-local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(17,146),Size=UDim2.new(1,-34,1,-188),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
-local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(16,16),CellSize=UDim2.new(1,-18,0,190),SortOrder=Enum.SortOrder.LayoutOrder},list)
+local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(12,94),Size=UDim2.new(1,-24,1,-125),BackgroundColor3=Color3.fromRGB(15,18,25),BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
+new("UIPadding",{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8),PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,8)},list)
+local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(10,10),CellSize=UDim2.fromOffset(140,170),SortOrder=Enum.SortOrder.LayoutOrder},list)
 local function resizeCards()
- local w=list.AbsoluteSize.X
- local columns=w>=820 and 2 or 1
- grid.CellSize=UDim2.new(1/columns,-18,0,190)
- -- Landscape phones have very little vertical room; give the catalog priority.
- local compact=window.AbsoluteSize.Y<400
- for i,b in ipairs(tabs) do b.Position=UDim2.new((i-1)/3,17,0,compact and 65 or 96);b.Size=UDim2.new(1/3,-34,0,compact and 33 or 40) end
- balance.Position=UDim2.new(1,-195,0,compact and 38 or 66)
- list.Position=UDim2.fromOffset(17,compact and 106 or 146)
- list.Size=UDim2.new(1,-34,1,compact and -139 or -188)
+ local w=list.AbsoluteSize.X-22
+ local columns=math.clamp(math.floor((w+10)/154),2,5)
+ local width=math.max(90,math.floor((w-(columns-1)*10)/columns))
+ grid.CellSize=UDim2.fromOffset(width,math.floor(width*1.14))
 end
 list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
-window:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
 resizeCards()
-local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=37;outlineText(notice)
+local notice=label(window,"",12,UDim2.new(0,12,1,-28),UDim2.new(1,-24,0,25),muted,Enum.Font.GothamMedium);notice.ZIndex=49
 local catalog={
  {"Red","Rastro vermelho",150,Color3.fromRGB(255,69,76)},
  {"Blue","Rastro azul",150,Color3.fromRGB(60,151,255)},
@@ -410,88 +381,137 @@ local function powerToast(key)
 end
 
 local tab=1
-local productButtons={}
-local function refreshShop()
- local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Moedas")
- balance.Text=tostring(v and v.Value or 0).." MOEDAS"
- if tab==3 then refreshJumpTab();return end
- for _,entry in ipairs(productButtons) do
-  local item,b=entry.item,entry.button;local text=entry.text or b;local key,price,kind=item[1],item[3],item[6]
-  local enabled=true
-  if not kind then
-   local owned=player:GetAttribute("Own_"..key)
-   text.Text=owned and (key=="Slapper" and "ADQUIRIDO" or player:GetAttribute("EquippedTrail")==key and "DESEQUIPAR" or "EQUIPAR") or tostring(price).." MOEDAS"
-   enabled=not (owned and key=="Slapper")
-  elseif kind=="Rental" then
-   enabled=config:GetAttribute("RentalReady_"..key)==true
-   text.Text=enabled and tostring(price).." Robux" or tostring(price).." Robux • INDISPONÍVEL"
-  else
-   local owned=player:GetAttribute("Pass_"..key)==true
-   enabled=not owned and shopRemote:GetAttribute("PassReady_"..key)==true
-   text.Text=owned and "ADQUIRIDO" or enabled and tostring(price).." Robux" or tostring(price).." Robux • INDISPONÍVEL"
-  end
-  b.Active=enabled;b.AutoButtonColor=enabled;if b:IsA("ImageButton") then b.ImageTransparency=enabled and 0 or .4 else b.BackgroundColor3=enabled and (kind and green or gold) or Color3.fromRGB(77,86,104) end
+local selected=nil
+local tiles={}
+local detail=new("Frame",{Name="ItemDetail",BackgroundColor3=Color3.fromRGB(24,28,38),Position=UDim2.fromOffset(10,92),Size=UDim2.new(1,-20,1,-121),ZIndex=43,Visible=false,Active=true,ClipsDescendants=true},window)
+polish(detail,8,Color3.fromRGB(100,112,133))
+local back=new("TextButton",{Text="‹ VOLTAR",Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=Color3.fromRGB(53,60,74),Size=UDim2.fromOffset(104,32),Position=UDim2.fromOffset(9,8),ZIndex=48},detail);polish(back,6,dark)
+local preview=new("Frame",{Name="LargePreview",BackgroundColor3=Color3.fromRGB(14,18,26),Position=UDim2.fromOffset(12,48),Size=UDim2.new(.49,-20,1,-60),ZIndex=44,ClipsDescendants=true},detail);polish(preview,8,muted)
+local infoPanel=new("Frame",{BackgroundTransparency=1,Position=UDim2.new(.49,0,0,49),Size=UDim2.new(.51,-12,1,-60),ZIndex=45},detail)
+local title=label(infoPanel,"",23,UDim2.fromScale(0,0),UDim2.fromScale(1,.20),white,Enum.Font.GothamBlack);title.TextScaled=true;title.ZIndex=46;new("UITextSizeConstraint",{MinTextSize=13,MaxTextSize=28},title)
+local desc=label(infoPanel,"",15,UDim2.fromScale(.03,.22),UDim2.fromScale(.94,.36),muted,Enum.Font.Gotham);desc.TextScaled=true;desc.ZIndex=46;new("UITextSizeConstraint",{MinTextSize=11,MaxTextSize=19},desc)
+local statusText=label(infoPanel,"",14,UDim2.fromScale(.03,.60),UDim2.fromScale(.94,.15),gold,Enum.Font.GothamBold);statusText.TextScaled=true;statusText.ZIndex=46;new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=18},statusText)
+local purchase=new("TextButton",{Text="",Font=Enum.Font.GothamBlack,TextScaled=true,TextWrapped=true,TextColor3=white,BackgroundColor3=green,Position=UDim2.fromScale(.05,.78),Size=UDim2.fromScale(.90,.20),ZIndex=47},infoPanel);polish(purchase,7,dark);new("UITextSizeConstraint",{MinTextSize=11,MaxTextSize=23},purchase)
+local function resizeDetail()
+ local portrait=detail.AbsoluteSize.X<460 and detail.AbsoluteSize.Y>340
+ if portrait then
+  preview.Position=UDim2.new(.08,0,0,47);preview.Size=UDim2.new(.84,0,.45,-42)
+  infoPanel.Position=UDim2.fromScale(.05,.46);infoPanel.Size=UDim2.fromScale(.90,.52)
+ else
+  preview.Position=UDim2.fromOffset(12,48);preview.Size=UDim2.new(.49,-20,1,-60)
+  infoPanel.Position=UDim2.new(.49,0,0,48);infoPanel.Size=UDim2.new(.51,-12,1,-60)
  end
+end
+detail:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeDetail)
+local function clearPreview(parent)
+ for _,o in ipairs(parent:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
+end
+local function visual(parent,item,z)
+ local accent=item.color
+ if item.image then
+  new("ImageLabel",{Image=item.image,Size=UDim2.fromScale(.90,.90),Position=UDim2.fromScale(.05,.05),ScaleType=Enum.ScaleType.Fit,BackgroundTransparency=1,ZIndex=z},parent)
+ elseif item.type=="gear" then
+  -- Preserve the actual trail icon from the imported Creator Store-style template.
+  local temp=cloneTemplate(item.key,parent)
+  local icon=temp and temp:FindFirstChild("Icon",true)
+  if icon and icon:IsA("ImageLabel") then
+   icon.Parent=parent;icon.AnchorPoint=Vector2.zero;icon.Position=UDim2.fromScale(.05,.05);icon.Size=UDim2.fromScale(.9,.9);icon.ScaleType=Enum.ScaleType.Fit;icon.BackgroundTransparency=1;layer(icon,z)
+  else
+   for i=1,6 do
+    local stripe=new("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.46+i*.035,.25+i*.08),Size=UDim2.fromScale(.58,.085),Rotation=-28,BackgroundColor3=item.key=="Rainbow" and Color3.fromHSV(i/6,.8,1) or accent,BackgroundTransparency=(i-1)*.09,BorderSizePixel=0,ZIndex=z},parent);new("UICorner",{CornerRadius=UDim.new(1,0)},stripe)
+   end
+  end
+  if temp then temp:Destroy() end
+ else
+  for i=1,5 do
+   local a=i*math.pi*2/5
+   local dot=new("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5+math.cos(a)*.32,.5+math.sin(a)*.32),Size=UDim2.fromScale(.08,.08),BackgroundColor3=accent,BorderSizePixel=0,ZIndex=z},parent);new("UICorner",{CornerRadius=UDim.new(1,0)},dot)
+  end
+  local glyph=label(parent,item.glyph or "◆",50,UDim2.fromScale(.12,.1),UDim2.fromScale(.76,.80),accent,Enum.Font.GothamBlack);glyph.TextColor3=accent;glyph.TextScaled=true;glyph.ZIndex=z+1
+ end
+end
+local function gearEntry(raw)
+ local key,name,price,accent,image,kind=table.unpack(raw)
+ local description=key=="Slapper" and "Empurre adversários próximos. Recarga de 3 segundos." or key=="Jetpack" and "Voe usando os controles de subir e descer." or key=="Carpet" and "Atravesse o cenário voando em um tapete mágico." or "Deixe um rastro colorido enquanto se move. Apenas visual."
+ if kind then description=description.." "..(kind=="Rental" and "Válido por uma rodada." or "Desbloqueio permanente.") end
+ return {type="gear",key=key,name=name,price=price,color=accent,image=image,kind=kind,description=description}
+end
+local function itemState(item)
+ if item.type=="box" then return boxBusy and "ABRINDO..." or "ABRIR • 500 MOEDAS",not boxBusy and currentCoins()>=500,"8 efeitos • chances exibidas na categoria" end
+ if item.type=="fx" then
+  local n=player:GetAttribute("JumpCount_"..item.key) or 0
+  return n>0 and (player:GetAttribute("EquippedJump")==item.key and "DESEQUIPAR" or "EQUIPAR") or "BLOQUEADO",n>0,"Quantidade: "..n.." • "..item.rarity
+ end
+ local key=item.key
+ if item.kind=="Rental" then local ready=config:GetAttribute("RentalReady_"..key)==true;return ready and ("ALUGAR • "..item.price.." ROBUX") or "INDISPONÍVEL",ready,"Uma rodada" end
+ if item.kind=="Pass" then local owned=player:GetAttribute("Pass_"..key)==true;local ready=shopRemote:GetAttribute("PassReady_"..key)==true;return owned and "ADQUIRIDO" or ready and ("COMPRAR • "..item.price.." ROBUX") or "INDISPONÍVEL",not owned and ready,"Permanente" end
+ local owned=player:GetAttribute("Own_"..key)
+ if owned then return key=="Slapper" and "ADQUIRIDO" or player:GetAttribute("EquippedTrail")==key and "DESEQUIPAR" or "EQUIPAR",key~="Slapper","No inventário" end
+ return "COMPRAR • "..item.price.." MOEDAS",currentCoins()>=item.price,"Preço: "..item.price.." moedas"
+end
+local function tileCaption(item)
+ if item.type=="box" then return "500 moedas" end
+ if item.type=="fx" then return item.rarity.." • "..item.odds end
+ if item.kind=="Pass" and player:GetAttribute("Pass_"..item.key) then return "Adquirido" end
+ if not item.kind and player:GetAttribute("Own_"..item.key) then return "Adquirido" end
+ return tostring(item.price)..(item.kind and " Robux" or " moedas")..(item.kind=="Rental" and " / rodada" or item.kind=="Pass" and " • fixo" or "")
+end
+local function refreshShop()
+ balance.Text=tostring(currentCoins()).." MOEDAS"
+ for _,tile in ipairs(tiles) do if tile.caption.Parent then tile.caption.Text=tileCaption(tile.item) end end
+ if selected and detail.Visible then
+  local text,enabled,extra=itemState(selected)
+  purchase.Text=text;purchase.Active=enabled;purchase.AutoButtonColor=enabled;purchase.BackgroundColor3=enabled and green or Color3.fromRGB(71,77,88);statusText.Text=extra
+ end
+end
+local function choose(item)
+ selected=item;detail.Visible=true;list.Visible=false
+ clearPreview(preview);visual(preview,item,46)
+ title.Text=item.name;desc.Text=item.description
+ refreshShop();resizeDetail()
+end
+local function closeDetail()
+ selected=nil;detail.Visible=false;list.Visible=true;clearPreview(preview)
+end
+back.Activated:Connect(closeDetail)
+purchase.Activated:Connect(function()
+ if not selected then return end
+ local item=selected;local _,enabled=itemState(item);if not enabled then return end
+ if item.type=="box" then
+  boxBusy=true;boxRequest+=1;local id=boxRequest
+  shopRemote:FireServer("openJumpBox");refreshShop()
+  task.delay(20,function() if boxBusy and boxRequest==id then boxBusy=false;refreshShop() end end)
+ elseif item.type=="fx" then shopRemote:FireServer("equipJump",item.key)
+ elseif item.kind=="Rental" then local id=config:GetAttribute("RentalId_"..item.key);if id and id>0 then market:PromptProductPurchase(player,id) end
+ elseif item.kind=="Pass" then local id=shopRemote:GetAttribute("PassId_"..item.key);if id and id>0 then market:PromptGamePassPurchase(player,id) end
+ else shopRemote:FireServer(player:GetAttribute("Own_"..item.key) and "equip" or "buy",item.key) end
+end)
+local function addTile(item,i)
+ local tile=new("TextButton",{Name="CatalogItem",Text="",LayoutOrder=i,AutoButtonColor=true,BackgroundColor3=Color3.fromRGB(35,40,51),ZIndex=34,ClipsDescendants=true},list);polish(tile,6,item.color)
+ local art=new("Frame",{BackgroundColor3=Color3.fromRGB(18,22,30),Position=UDim2.fromScale(.045,.045),Size=UDim2.fromScale(.91,.68),ZIndex=35,ClipsDescendants=true},tile);polish(art,4,item.color);visual(art,item,36)
+ local name=label(tile,item.name,14,UDim2.fromScale(.04,.73),UDim2.fromScale(.92,.13),white,Enum.Font.GothamBold);name.TextScaled=true;name.ZIndex=37;new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=16},name)
+ local price=label(tile,tileCaption(item),12,UDim2.fromScale(.04,.87),UDim2.fromScale(.92,.10),item.color,Enum.Font.GothamBold);price.TextScaled=true;price.TextColor3=item.color;price.ZIndex=37;new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=15},price)
+ tile.Activated:Connect(function() choose(item) end)
+ table.insert(tiles,{item=item,caption=price})
 end
 local function showTab(which)
- tab=which
- showHeader(which)
- for i,b in ipairs(tabs) do b.BackgroundColor3=i==which and Color3.fromRGB(255,157,46) or Color3.fromRGB(58,111,183) end
+ tab=which;closeDetail()
+ head.Text=which==1 and "LOJA • MOEDAS" or which==2 and "LOJA • ROBUX" or "LOJA • EFEITOS"
+ for i,b in ipairs(tabs) do b.BackgroundColor3=i==which and Color3.fromRGB(75,113,159) or Color3.fromRGB(55,61,72) end
  for _,child in ipairs(list:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
- productButtons={};jumpButtons={};boxPrice=nil;boxButton=nil
- if which==3 then buildJumpTab();list.CanvasPosition=Vector2.zero;refreshJumpTab();return end
- for i,item in ipairs(catalog) do
-  local key,name,price,accent,image,kind=item[1],item[2],item[3],item[4],item[5],item[6]
-  if (which==1 and not kind) or (which==2 and kind) then
-   local c=cloneTemplate((kind or key=="Slapper") and "Gear" or key,list)
-   if not c then c=new("Frame",{BackgroundColor3=cardColor},list);polish(c,12,accent) end
-   c.Name="Item_"..key..tostring(kind or "");c.LayoutOrder=i;c.Visible=true;c.AnchorPoint=Vector2.zero;c.AutomaticSize=Enum.AutomaticSize.None;c.Active=false;layer(c,33)
-   for _,obj in ipairs(c:GetChildren()) do
-    if obj.Name=="LockedControls" or obj.Name=="OwnedControls" or obj.Name=="Btns" or obj.Name=="Multi" or obj:IsA("UIAspectRatioConstraint") or obj:IsA("UISizeConstraint") then obj:Destroy() end
-   end
-   local icon=c:FindFirstChild("Icon")
-   if not icon then icon=new("ImageLabel",{BackgroundTransparency=1},c) end
-   icon.AnchorPoint=Vector2.zero;icon.Position=UDim2.fromOffset(16,16);icon.Size=UDim2.fromOffset(100,100);icon.ScaleType=Enum.ScaleType.Fit;icon.Visible=true;icon.ZIndex=35
-   if image then
-    icon.Image=image
-    for _,g in ipairs(icon:GetChildren()) do if g:IsA("UIGradient") then g:Destroy() end end
-   end
-   local title=c:FindFirstChild("TrailName") or c:FindFirstChild("Title") or label(c,name,16,UDim2.fromOffset(132,15),UDim2.new(1,-148,0,46),white,Enum.Font.GothamBlack)
-   title.Text=name;title.AnchorPoint=Vector2.zero;title.Position=UDim2.fromOffset(132,15);title.Size=UDim2.new(1,-148,0,46);title.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=12,MaxTextSize=27},title);title.TextWrapped=true;title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35;title.Visible=true
-   local desc=kind=="Rental" and "1 RODADA" or kind=="Pass" and "PERMANENTE" or key=="Slapper" and "TAPA • Recarga de 3s" or "COSMÉTICO"
-   local d=c:FindFirstChild("TrailRarity") or c:FindFirstChild("Desc") or label(c,desc,12,UDim2.fromOffset(132,67),UDim2.new(1,-148,0,36),white,Enum.Font.GothamBold)
-   d.Text=desc;d.RichText=false;d.AnchorPoint=Vector2.zero;d.Position=UDim2.fromOffset(132,67);d.Size=UDim2.new(1,-148,0,36);d.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=18},d);d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35;d.Visible=true
-   local b=cloneTemplate(kind and "RobuxButton" or "CoinButton",c)
-   local priceLabel=nil
-   if b then
-    b.AnchorPoint=Vector2.zero;b.Position=UDim2.new(0,16,1,-58);b.Size=UDim2.new(1,-32,0,44);layer(b,36)
-    for _,obj in ipairs(b:GetChildren()) do if obj:IsA("UIAspectRatioConstraint") or obj:IsA("UISizeConstraint") then obj:Destroy() end end
-    priceLabel=b:FindFirstChild("Price")
-    if priceLabel then priceLabel.AnchorPoint=Vector2.zero;priceLabel.Position=UDim2.fromOffset(4,0);priceLabel.Size=UDim2.new(1,-8,1,0);priceLabel.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=12,MaxTextSize=24},priceLabel) end
-   end
-   if not b or not priceLabel then
-    if b then b:Destroy() end
-    b=new("TextButton",{Text=tostring(price),Font=Enum.Font.GothamBlack,TextSize=16,TextColor3=white,BackgroundColor3=kind and green or gold,Position=UDim2.new(0,16,1,-58),Size=UDim2.new(1,-32,0,44),ZIndex=36},c);polish(b,10,dark);outlineText(b)
-    priceLabel=b
-   end
-   table.insert(productButtons,{item=item,button=b,text=priceLabel})
-   b.Activated:Connect(function()
-    if not b.Active then return end
-    if not kind then shopRemote:FireServer(player:GetAttribute("Own_"..key) and "equip" or "buy",key)
-    elseif kind=="Rental" then
-     local id=config:GetAttribute("RentalId_"..key)
-     if id and config:GetAttribute("RentalReady_"..key) then market:PromptProductPurchase(player,id) end
-    else local id=shopRemote:GetAttribute("PassId_"..key);if id and id>0 then market:PromptGamePassPurchase(player,id) end end
-   end)
-  end
+ tiles={}
+ if which==3 then
+  addTile({type="box",name="Caixa de efeitos",glyph="◆",color=gold,description="Abra uma caixa por 500 moedas. Receba um dos oito efeitos de pulo. As chances individuais estão nos cartões abaixo; duplicatas ficam no inventário."},0)
+  for i,e in ipairs(jumpEffects) do addTile({type="fx",key=e.id,name=e.name,glyph=e.glyph,color=e.color,rarity=e.rarity,odds=e.odds,description=e.id=="Champion" and "Complete o parkour do lobby para desbloquear este efeito exclusivo." or "Efeito visual ao pular. Raridade: "..e.rarity..". Chance na caixa: "..e.odds.."."},i) end
+ else
+  for i,raw in ipairs(catalog) do if (which==1 and not raw[6]) or (which==2 and raw[6]) then addTile(gearEntry(raw),i) end end
  end
- list.CanvasPosition=Vector2.zero;refreshShop()
+ list.CanvasPosition=Vector2.zero;refreshShop();resizeCards()
 end
-tabs[1].Activated:Connect(function() showTab(1) end)
-tabs[2].Activated:Connect(function() showTab(2) end)
-tabs[3].Activated:Connect(function() showTab(3) end)
-openShop.Activated:Connect(function() shade.Visible=not shade.Visible;refreshShop() end)
-close.Activated:Connect(function() shade.Visible=false end)
+for i,b in ipairs(tabs) do b.Activated:Connect(function() showTab(i) end) end
+openShop.Activated:Connect(function() shade.Visible=not shade.Visible;if not shade.Visible then closeDetail() end;refreshShop() end)
+close.Activated:Connect(function() shade.Visible=false;closeDetail() end)
+
 -- Fixed-pixel, short range world labels; never show billboard text through geometry.
 local function limitWorldLabel(obj)
  if obj:IsA("BillboardGui") then

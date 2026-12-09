@@ -1,0 +1,34 @@
+local fs=require("@lune/fs")
+local rb=require("@lune/roblox")
+local out=rb.Instance.new("Folder");out.Name="WorldAssetTemplates"
+local allowed={SpecialMesh=true,BlockMesh=true,CylinderMesh=true,SurfaceAppearance=true,Decal=true,Texture=true}
+local ids={Lamp=383275076,Bench=290896920,Car=14215126016,Crown=16334354390,Ship=15013458019,Cannon=116444116,Sword=6509118781,Barrel=90696735,Chest=4938391341}
+for key,id in pairs(ids) do
+ local file="vendor/world-downloads/"..key..".rbxm"
+ if fs.isFile(file) then
+  local ok,err=pcall(function()
+   local roots=rb.deserializeModel(fs.readFile(file))
+   local model=rb.Instance.new("Model");model.Name=key
+   local count=0
+   for _,root in ipairs(roots) do
+    local list=root:GetDescendants();table.insert(list,root)
+    for _,p in ipairs(list) do
+     if p:IsA("BasePart") then
+      local copy=p:Clone()
+      for _,child in ipairs(copy:GetDescendants()) do if child.Parent and not allowed[child.ClassName] then child:Destroy() end end
+      copy.Anchored=true;copy.CanCollide=false;copy.CanTouch=false;copy.CanQuery=false;copy.Massless=true
+      copy.Parent=model;count+=1
+      assert(count<=500,"model too large")
+     end
+    end
+   end
+   assert(count>0,"no geometry")
+   rb.serializeModel({model})
+   model.Parent=out
+   print("CREATOR ASSET BAKED:",key,id,count)
+  end)
+  if not ok then print("CREATOR ASSET SKIPPED:",key,tostring(err):sub(1,160)) end
+ else print("CREATOR ASSET DOWNLOAD UNAVAILABLE:",key,id) end
+end
+fs.writeFile("vendor/WorldAssetTemplates.rbxm",rb.serializeModel({out}))
+print("CREATOR ASSETS BAKED TOTAL:",#out:GetChildren())

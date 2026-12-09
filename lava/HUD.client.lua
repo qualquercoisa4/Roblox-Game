@@ -141,7 +141,7 @@ local function update()
 end
 state.AttributeChanged:Connect(update)
 player:GetAttributeChangedSignal("MapVote"):Connect(update)
--- Responsive shop: original UI, using verified Creator Store thumbnail references.
+-- Shop uses original Steal Egg Kit visual templates, with the existing LavaShop backend.
 local market=game:GetService("MarketplaceService")
 local UIS=game:GetService("UserInputService")
 local RunService=game:GetService("RunService")
@@ -150,33 +150,78 @@ local config=RS:WaitForChild("JumpscareConfig")
 local gold=Color3.fromRGB(255,204,72)
 local green=Color3.fromRGB(49,201,126)
 local muted=Color3.fromRGB(167,181,205)
-local cardColor=Color3.fromRGB(38,47,65)
+local cardColor=Color3.fromRGB(37,72,110)
+local templates=RS:FindFirstChild("ShopTemplates")
+local function cloneTemplate(name,parent)
+ local src=templates and templates:FindFirstChild(name)
+ if not src then return nil end
+ local copy=src:Clone()
+ copy.Visible=true
+ copy.Parent=parent
+ return copy
+end
+local function layer(obj,z)
+ if obj:IsA("GuiObject") then obj.ZIndex=z end
+ for _,child in ipairs(obj:GetDescendants()) do
+  if child:IsA("GuiObject") then child.ZIndex=z+1 end
+ end
+end
+local function outlineText(obj)
+ obj.TextColor3=Color3.new(1,1,1)
+ local stroke=obj:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke",obj)
+ stroke.Color=Color3.fromRGB(27,34,57);stroke.Thickness=2
+end
 local function label(parent,txt,size,pos,sz,color,font)
  return new("TextLabel",{Text=txt,TextSize=size,Position=pos,Size=sz,TextColor3=color or white,Font=font or Enum.Font.Gotham,BackgroundTransparency=1,TextWrapped=true},parent)
 end
-local openShop=new("TextButton",{Text="SHOP",Font=Enum.Font.GothamBlack,TextSize=16,TextColor3=dark,BackgroundColor3=gold,Size=UDim2.fromOffset(112,42),Position=UDim2.new(1,-120,0,44)},gui)
-polish(openShop,12,Color3.fromRGB(255,234,159))
+local openShop=new("TextButton",{Text="SHOP",Font=Enum.Font.GothamBlack,TextSize=19,TextColor3=white,BackgroundColor3=Color3.fromRGB(35,174,81),Size=UDim2.fromOffset(112,42),Position=UDim2.new(1,-120,0,44)},gui)
+polish(openShop,12,Color3.fromRGB(24,82,44));outlineText(openShop)
+new("UIGradient",{Color=ColorSequence.new(Color3.fromRGB(132,255,148),Color3.fromRGB(15,164,72)),Rotation=90},openShop)
 local shade=new("TextButton",{Name="ShopOverlay",Text="",AutoButtonColor=false,Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(10,13,22),BackgroundTransparency=.23,Visible=false,ZIndex=30},gui)
-local window=new("Frame",{Name="ShopWindow",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.88,.86),BackgroundColor3=dark,ZIndex=31,Active=true},shade)
-polish(window,18,Color3.fromRGB(99,123,165))
+local window=cloneTemplate("Panel",shade)
+if not window then
+ window=new("Frame",{BackgroundColor3=dark},shade)
+ polish(window,18,Color3.fromRGB(99,123,165))
+end
+window.Name="ShopWindow";window.AnchorPoint=Vector2.new(.5,.5);window.Position=UDim2.fromScale(.5,.5);window.Size=UDim2.fromScale(.90,.87);window.ZIndex=31;window.Active=true;window.ClipsDescendants=false
 new("UISizeConstraint",{MaxSize=Vector2.new(780,570)},window)
 local head=label(window,"LAVA SHOP",23,UDim2.fromOffset(18,9),UDim2.new(1,-90,0,30),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=32
 local sub=label(window,"Customize your run",11,UDim2.fromOffset(19,37),UDim2.new(1,-100,0,18),muted);sub.TextXAlignment=Enum.TextXAlignment.Left;sub.ZIndex=32
+local importedHeader=nil
+local function showHeader(which)
+ if importedHeader then importedHeader:Destroy() end
+ importedHeader=cloneTemplate(which==1 and "CoinHeader" or "RobuxHeader",window)
+ head.Visible=not importedHeader;sub.Visible=not importedHeader
+ if importedHeader then
+  importedHeader.AnchorPoint=Vector2.zero;importedHeader.Position=UDim2.fromOffset(0,0);importedHeader.Size=UDim2.new(1,0,0,62);layer(importedHeader,32)
+  for _,obj in ipairs(importedHeader:GetDescendants()) do
+   if obj:IsA("TextLabel") then
+    obj.Text=which==1 and "COIN SHOP" or "ROBUX SHOP"
+   end
+  end
+ end
+end
 local close=new("TextButton",{Text="×",Font=Enum.Font.GothamBold,TextSize=23,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new(1,-49,0,12),Size=UDim2.fromOffset(35,35),ZIndex=32},window);polish(close,10,muted)
-local balance=label(window,"",13,UDim2.new(1,-202,0,47),UDim2.fromOffset(188,24),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=32
+close.ZIndex=39
+local originalClose=cloneTemplate("Close",window)
+if originalClose then
+ originalClose.AnchorPoint=Vector2.new(1,0);originalClose.Position=UDim2.new(1,-8,0,7);originalClose.Size=UDim2.fromOffset(43,43);layer(originalClose,40);close.Visible=false
+ originalClose.Activated:Connect(function() shade.Visible=false end)
+end
+local balance=label(window,"",13,UDim2.new(1,-202,0,47),UDim2.fromOffset(188,24),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=38;outlineText(balance)
 local tabs={}
 for i,name in ipairs({"COINS","ROBUX"}) do
  local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new((i-1)*.5,12,0,72),Size=UDim2.new(.5,-24,0,34),ZIndex=32},window)
- polish(b,10,muted);tabs[i]=b
+ polish(b,10,Color3.fromRGB(24,43,73));outlineText(b);tabs[i]=b
 end
 local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(12,116),Size=UDim2.new(1,-24,1,-155),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
-local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(9,9),CellSize=UDim2.new(.5,-8,0,126),SortOrder=Enum.SortOrder.LayoutOrder},list)
+local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(9,9),CellSize=UDim2.new(.5,-8,0,164),SortOrder=Enum.SortOrder.LayoutOrder},list)
 local function resizeCards()
- grid.CellSize=list.AbsoluteSize.X<365 and UDim2.new(1,-8,0,126) or UDim2.new(.5,-8,0,126)
+ grid.CellSize=list.AbsoluteSize.X<365 and UDim2.new(1,-8,0,164) or UDim2.new(.5,-8,0,164)
 end
 list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
 resizeCards()
-local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=32
+local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=37;outlineText(notice)
 local catalog={
  {"Red","Red trail",150,Color3.fromRGB(255,69,76)},
  {"Blue","Blue trail",150,Color3.fromRGB(60,151,255)},
@@ -196,46 +241,64 @@ local function refreshShop()
  local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Coins")
  balance.Text=tostring(v and v.Value or 0).." COINS"
  for _,entry in ipairs(productButtons) do
-  local item,b=entry.item,entry.button;local key,price,kind=item[1],item[3],item[6]
+  local item,b=entry.item,entry.button;local text=entry.text or b;local key,price,kind=item[1],item[3],item[6]
   local enabled=true
   if not kind then
    local owned=player:GetAttribute("Own_"..key)
-   b.Text=owned and (key=="Slapper" and "OWNED" or player:GetAttribute("EquippedTrail")==key and "UNEQUIP" or "EQUIP") or tostring(price).." COINS"
+   text.Text=owned and (key=="Slapper" and "OWNED" or player:GetAttribute("EquippedTrail")==key and "UNEQUIP" or "EQUIP") or tostring(price).." COINS"
    enabled=not (owned and key=="Slapper")
   elseif kind=="Rental" then
    enabled=config:GetAttribute("RentalReady_"..key)==true
-   b.Text=enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
+   text.Text=enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
   else
    local owned=player:GetAttribute("Pass_"..key)==true
    enabled=not owned and shopRemote:GetAttribute("PassReady_"..key)==true
-   b.Text=owned and "OWNED" or enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
+   text.Text=owned and "OWNED" or enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
   end
-  b.Active=enabled;b.AutoButtonColor=enabled;b.BackgroundColor3=enabled and (kind and green or gold) or Color3.fromRGB(77,86,104)
+  b.Active=enabled;b.AutoButtonColor=enabled;if b:IsA("ImageButton") then b.ImageTransparency=enabled and 0 or .4 else b.BackgroundColor3=enabled and (kind and green or gold) or Color3.fromRGB(77,86,104) end
  end
 end
 local function showTab(which)
  tab=which
- for i,b in ipairs(tabs) do b.BackgroundColor3=i==which and Color3.fromRGB(80,99,145) or cardColor end
- for _,child in ipairs(list:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
+ showHeader(which)
+ for i,b in ipairs(tabs) do b.BackgroundColor3=i==which and Color3.fromRGB(255,157,46) or Color3.fromRGB(58,111,183) end
+ for _,child in ipairs(list:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
  productButtons={}
  for i,item in ipairs(catalog) do
   local key,name,price,accent,image,kind=item[1],item[2],item[3],item[4],item[5],item[6]
   if (which==1 and not kind) or (which==2 and kind) then
-   local c=new("Frame",{BackgroundColor3=cardColor,LayoutOrder=i,ZIndex=33},list);polish(c,12,accent)
-   local preview=new("Frame",{BackgroundColor3=Color3.fromRGB(23,29,42),Position=UDim2.fromOffset(8,8),Size=UDim2.fromOffset(63,65),ZIndex=34},c);polish(preview,9,accent)
-   if image then new("ImageLabel",{Image=image,BackgroundTransparency=1,Size=UDim2.fromScale(1,1),ScaleType=Enum.ScaleType.Fit,ZIndex=35},preview)
-   elseif key=="Jetpack" then
-    for _,x in ipairs({.2,.58}) do local tank=new("Frame",{Position=UDim2.fromScale(x,.16),Size=UDim2.fromScale(.24,.62),BackgroundColor3=accent,ZIndex=35},preview);polish(tank,6,white);local flame=new("Frame",{Position=UDim2.fromScale(x,.76),Size=UDim2.fromScale(.24,.18),BackgroundColor3=gold,ZIndex=35},preview);polish(flame,4,gold) end
-   else
-    for n=1,5 do
-     local strip=new("Frame",{Position=UDim2.fromScale(.09+n*.10,.16+n*.09),Size=UDim2.fromScale(.65,.12),Rotation=-35,BackgroundColor3=key=="Rainbow" and Color3.fromHSV(n/5,.85,1) or accent,BackgroundTransparency=n*.08,ZIndex=35},preview);new("UICorner",{CornerRadius=UDim.new(1,0)},strip)
-    end
+   local c=cloneTemplate((kind or key=="Slapper") and "Gear" or key,list)
+   if not c then c=new("Frame",{BackgroundColor3=cardColor},list);polish(c,12,accent) end
+   c.Name="Item_"..key..tostring(kind or "");c.LayoutOrder=i;c.Visible=true;c.AnchorPoint=Vector2.zero;c.AutomaticSize=Enum.AutomaticSize.None;c.Active=false;layer(c,33)
+   for _,obj in ipairs(c:GetChildren()) do
+    if obj.Name=="LockedControls" or obj.Name=="OwnedControls" or obj.Name=="Btns" or obj.Name=="Multi" or obj:IsA("UIAspectRatioConstraint") or obj:IsA("UISizeConstraint") then obj:Destroy() end
    end
-   local title=label(c,name,14,UDim2.fromOffset(79,8),UDim2.new(1,-85,0,34),white,Enum.Font.GothamBold);title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35
-   local desc=kind=="Rental" and "1 round • next match" or kind=="Pass" and "Permanent access" or key=="Slapper" and "Knockback • 3s cooldown" or "Permanent • cosmetic"
-   local d=label(c,desc,10,UDim2.fromOffset(79,42),UDim2.new(1,-85,0,30),muted);d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35
-   local b=new("TextButton",{Text=tostring(price),Font=Enum.Font.GothamBold,TextSize=13,TextColor3=dark,BackgroundColor3=gold,Position=UDim2.new(0,8,1,-42),Size=UDim2.new(1,-16,0,33),ZIndex=35},c);polish(b,8,accent)
-   table.insert(productButtons,{item=item,button=b})
+   local icon=c:FindFirstChild("Icon")
+   if not icon then icon=new("ImageLabel",{BackgroundTransparency=1},c) end
+   icon.AnchorPoint=Vector2.zero;icon.Position=UDim2.fromOffset(10,12);icon.Size=UDim2.fromOffset(78,78);icon.ScaleType=Enum.ScaleType.Fit;icon.Visible=true;icon.ZIndex=35
+   if image then
+    icon.Image=image
+    for _,g in ipairs(icon:GetChildren()) do if g:IsA("UIGradient") then g:Destroy() end end
+   end
+   local title=c:FindFirstChild("TrailName") or c:FindFirstChild("Title") or label(c,name,16,UDim2.fromOffset(95,9),UDim2.new(1,-103,0,44),white,Enum.Font.GothamBlack)
+   title.Text=name;title.AnchorPoint=Vector2.zero;title.Position=UDim2.fromOffset(95,9);title.Size=UDim2.new(1,-103,0,44);title.TextScaled=true;title.TextWrapped=true;title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35;title.Visible=true
+   local desc=kind=="Rental" and "1 ROUND" or kind=="Pass" and "PERMANENT" or key=="Slapper" and "SLAP • 3s cooldown" or "COSMETIC"
+   local d=c:FindFirstChild("TrailRarity") or c:FindFirstChild("Desc") or label(c,desc,12,UDim2.fromOffset(95,55),UDim2.new(1,-103,0,34),white,Enum.Font.GothamBold)
+   d.Text=desc;d.RichText=false;d.AnchorPoint=Vector2.zero;d.Position=UDim2.fromOffset(95,55);d.Size=UDim2.new(1,-103,0,34);d.TextScaled=true;d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35;d.Visible=true
+   local b=cloneTemplate(kind and "RobuxButton" or "CoinButton",c)
+   local priceLabel=nil
+   if b then
+    b.AnchorPoint=Vector2.zero;b.Position=UDim2.new(0,10,1,-51);b.Size=UDim2.new(1,-20,0,42);layer(b,36)
+    for _,obj in ipairs(b:GetChildren()) do if obj:IsA("UIAspectRatioConstraint") or obj:IsA("UISizeConstraint") then obj:Destroy() end end
+    priceLabel=b:FindFirstChild("Price")
+    if priceLabel then priceLabel.AnchorPoint=Vector2.zero;priceLabel.Position=UDim2.fromOffset(4,0);priceLabel.Size=UDim2.new(1,-8,1,0);priceLabel.TextScaled=true end
+   end
+   if not b or not priceLabel then
+    if b then b:Destroy() end
+    b=new("TextButton",{Text=tostring(price),Font=Enum.Font.GothamBlack,TextSize=16,TextColor3=white,BackgroundColor3=kind and green or gold,Position=UDim2.new(0,10,1,-51),Size=UDim2.new(1,-20,0,42),ZIndex=36},c);polish(b,10,dark);outlineText(b)
+    priceLabel=b
+   end
+   table.insert(productButtons,{item=item,button=b,text=priceLabel})
    b.Activated:Connect(function()
     if not b.Active then return end
     if not kind then shopRemote:FireServer(player:GetAttribute("Own_"..key) and "equip" or "buy",key)

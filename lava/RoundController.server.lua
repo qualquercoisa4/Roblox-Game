@@ -168,6 +168,8 @@ local function round(index)
  local lava=arena.Lava
  local finish=arena.Finish
  local initial=lava.Position
+ local initialSize=lava.Size
+ local lavaBottom=initial.Y-initialSize.Y/2
  local center=arena.Start.Position
  local topFinish=finish.Position.Y+finish.Size.Y/2
  local winners=0
@@ -185,16 +187,16 @@ local function round(index)
    c.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
   end
  end
- for t=5,1,-1 do status("Get ready",t,names[index].." | Reach the top!");task.wait(1) end
- local duration=math.ceil((topFinish+1.5-(initial.Y+lava.Size.Y/2))/1.05)
+ for t=10,1,-1 do status("Get ready",t,names[index].." | Lava rises in "..t.."s");task.wait(1) end
+ local duration=math.ceil((topFinish+1.5-(initial.Y+initialSize.Y/2))/0.95)
  local start=os.clock()
  local last=-1
  while aliveCount()>0 do
   local elapsed=math.min(duration,os.clock()-start)
   local fraction=elapsed/duration
-  local target=topFinish+1.5-lava.Size.Y/2
-  lava.Position=Vector3.new(initial.X,initial.Y+(target-initial.Y)*fraction,initial.Z)
-  local lavaTop=lava.Position.Y+lava.Size.Y/2
+  local lavaTop=initial.Y+initialSize.Y/2+(topFinish+1.5-initial.Y-initialSize.Y/2)*fraction
+  lava.Size=Vector3.new(initialSize.X,lavaTop-lavaBottom,initialSize.Z)
+  lava.Position=Vector3.new(initial.X,(lavaTop+lavaBottom)/2,initial.Z)
   local remaining=math.ceil(duration-elapsed)
   for p,c in pairs(active) do
    local root=c:FindFirstChild("HumanoidRootPart")
@@ -214,6 +216,7 @@ local function round(index)
   task.wait(.1)
  end
  active={}
+ lava.Size=initialSize
  lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do lobbyReturn(p) end
  countdown("Round over",5,winners>0 and (winners.." escaped!") or "Nobody escaped!")

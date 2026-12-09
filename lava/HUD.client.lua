@@ -29,7 +29,7 @@ local reward=RS:WaitForChild("RewardEffect")
 local TweenService=game:GetService("TweenService")
 reward.OnClientEvent:Connect(function(amount)
  local overlay=new("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=10},gui)
- local notice=new("TextLabel",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.38),Size=UDim2.fromOffset(240,70),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(60,60,60),TextColor3=Color3.fromRGB(31,105,45),Text="ESCAPED!\n+"..amount.." COINS",TextSize=23,Font=Enum.Font.ArialBold,TextWrapped=true,ZIndex=12},overlay)
+ local notice=new("TextLabel",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.38),Size=UDim2.fromOffset(240,70),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(60,60,60),TextColor3=Color3.fromRGB(31,105,45),Text="YOU SURVIVED!\n+"..amount.." COINS",TextSize=23,Font=Enum.Font.ArialBold,TextWrapped=true,ZIndex=12},overlay)
  local colors={Color3.fromRGB(245,205,48),Color3.fromRGB(196,40,28),Color3.fromRGB(13,105,172),Color3.fromRGB(75,151,75)}
  for i=1,45 do
   local x=math.random()
@@ -55,8 +55,8 @@ for i=1,3 do
    q.Parent=model
   end
  end
- local target=Vector3.new(0,height*.47,0)
- local camera=new("Camera",{FieldOfView=45,CFrame=CFrame.lookAt(target+Vector3.new(span*1.22,span*.94,span*1.25),target)},picture)
+ local target=Vector3.new(0,height*.48,0)
+ local camera=new("Camera",{FieldOfView=48,CFrame=CFrame.lookAt(target+Vector3.new(span*1.3,span*.92,span*1.35),target)},picture)
  picture.CurrentCamera=camera
  local title=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,16),Position=UDim2.new(0,3,1,-32),Text=names[i],Font=Enum.Font.ArialBold,TextSize=12,TextColor3=Color3.fromRGB(32,32,32),Active=false},card)
  local count=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,14),Position=UDim2.new(0,3,1,-16),Text="0 votes",Font=Enum.Font.Arial,TextSize=11,TextColor3=Color3.fromRGB(70,70,70),Active=false},card)
@@ -80,8 +80,10 @@ local function update()
  local phase=state:GetAttribute("Phase") or "Loading"
  local t=state:GetAttribute("Seconds") or 0
  local detail=state:GetAttribute("Detail") or "Connecting..."
- panel.Status.Text=phase.."  •  "..t.."s"
+ local timer=string.format("%d:%02d",math.floor(t/60),t%60)
+ panel.Status.Text=phase.."  •  "..timer
  panel.Detail.Text=detail
+ panel.Detail.TextSize=10
  if phase~=previousPhase then
   expanded=phase=="Voting"
   previousPhase=phase

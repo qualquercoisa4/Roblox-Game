@@ -33,5 +33,26 @@ for key,id in pairs(ids) do
   if not ok then print("CREATOR ASSET SKIPPED:",key,tostring(err):sub(1,160)) end
  else print("CREATOR ASSET DOWNLOAD UNAVAILABLE:",key,id) end
 end
+-- Recover assets already embedded in the previous successful published place.
+local prior="vendor/prior-place/ObbyInicial.rbxl"
+if fs.isFile(prior) then
+ local ok,err=pcall(function()
+  local place=rb.deserializePlace(fs.readFile(prior))
+  local storage=place:FindFirstChild("ReplicatedStorage")
+  local templates=storage and storage:FindFirstChild("WorldAssetTemplates")
+  assert(templates,"previous place contains no asset templates")
+  for _,m in ipairs(templates:GetChildren()) do
+   if ids[m.Name] and not out:FindFirstChild(m.Name) then
+    local clone=m:Clone()
+    for _,child in ipairs(clone:GetDescendants()) do
+     if child.Parent and not child:IsA("BasePart") and not allowed[child.ClassName] then child:Destroy() end
+    end
+    clone.Parent=out
+    print("CREATOR ASSET RECOVERED:",m.Name)
+   end
+  end
+ end)
+ if not ok then print("Asset recovery failed:",tostring(err)) end
+end
 fs.writeFile("vendor/WorldAssetTemplates.rbxm",rb.serializeModel({out}))
 print("CREATOR ASSETS BAKED TOTAL:",#out:GetChildren())

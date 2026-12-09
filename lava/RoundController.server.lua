@@ -4,6 +4,9 @@ local DSS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
 local Hazards=require(RS:WaitForChild("MovingHazards"))
 local CityMotion=require(RS:WaitForChild("CityMotion"))
+local PirateMotion=require(RS:WaitForChild("PirateMotion"))
+local WorldAssets=require(RS:WaitForChild("WorldAssets"))
+WorldAssets.start()
 local state=RS:WaitForChild("RoundState")
 local voteEvent=RS:WaitForChild("VoteMap")
 local reward=RS:WaitForChild("RewardEffect")
@@ -18,7 +21,7 @@ local PREP=12
 local PRIZE_POOL=100
 Players.RespawnTime=2
 -- Gentle entry, gradual acceleration. Final rise = 149 studs over 60s.
-local function lavaRise(t,isCity)
+local function lavaRise(t,isCity,isPirates)
  local rise=0
  local segments=isCity and {{12,.5,1.4},{26,1.4,5.6},{12,5.6,3.2},{10,3.2,1.24}} or {{12,.5,1.4},{28,1.4,3},{20,3,4.6}}
  for _,seg in ipairs(segments) do
@@ -27,7 +30,7 @@ local function lavaRise(t,isCity)
   t-=d
   if t<=0 then break end
  end
- return isCity and math.min(156,rise*(156/177.4)) or rise
+ return isCity and math.min(156,rise*(156/177.4)) or isPirates and math.min(149.5,rise) or rise
 end
 -- Existing, walkable ramp entry platforms. No mandatory ladder or blind run.
 local entrances={
@@ -36,7 +39,7 @@ local entrances={
  Lab={"UtilityGalleries","ServiceRampEntry_137",-7},
 }
 local function entryPlatform(arena)
- if arena.Name=="City" then return arena.Start,0 end
+ if arena.Name=="City" or arena.Name=="Pirates" then return arena.Start,0 end
  local e=entrances[arena.Name]
  local folder=e and arena:FindFirstChild(e[1])
  local platform=folder and folder:FindFirstChild(e[2])
@@ -569,6 +572,8 @@ local function burst(pos,color,radius)
  local particles=Instance.new("ParticleEmitter");particles.Texture="rbxasset://textures/particles/sparkles_main.dds";particles.Rate=0;particles.Speed=NumberRange.new(8,16);particles.Lifetime=NumberRange.new(.2,.45);particles.Color=ColorSequence.new(color);particles.LightEmission=1;particles.SpreadAngle=Vector2.new(180,180);particles.Parent=a;particles:Emit(32)
 end
 local function crownShape(parent,pos,root)
+ local imported=WorldAssets.crown(parent,pos,root)
+ if imported then return imported end
  local model=Instance.new("Model");model.Name="GoldenCrown"
  local function piece(size,offset,color)
   local part=Instance.new("Part");part.Size=size;part.Color=color;part.Material=Enum.Material.Neon;part.CanCollide=false;part.CanQuery=false;part.CanTouch=false;part.Massless=true;part.Anchored=not root;part.CFrame=CFrame.new(pos+offset);part.Parent=model
@@ -1015,6 +1020,7 @@ local function round(index)
  local maxHeight=arena:FindFirstChild("Finish").Position.Y+(arena.Name=="City" and 30 or 10)
  local hazardContext=Hazards.new(arena)
  local isCity=arena.Name=="City"
+ local isPirates=arena.Name=="Pirates"
  local exits={}
  for _,folder in ipairs(arena:GetChildren()) do
   if string.sub(folder.Name,1,14)=="LadderDismount" then
@@ -1033,13 +1039,14 @@ local function round(index)
    p:SetAttribute("RoundActive",true)
    local dx=math.clamp(offset+((i-1)%5-2)*2.8,-platform.Size.X/2+1.5,platform.Size.X/2-1.5)
    local dz=math.clamp(1.8-math.floor((i-1)/5)%3*1.7,-platform.Size.Z/2+1.3,platform.Size.Z/2-1.3)
-   if isCity then dx=((i-1)%7-3)*3.6;dz=(math.floor((i-1)/7)%7-3)*3.6 end
+   if isCity or isPirates then dx=((i-1)%7-3)*3.6;dz=(math.floor((i-1)/7)%7-3)*3.6 end
    local pos=center+Vector3.new(dx,platform.Size.Y/2+3.4,dz)
    c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)));root.AssemblyLinearVelocity=Vector3.zero
   end
  end
  for p in pairs(active) do roundGear(p) end
  local cityContext=isCity and CityMotion.start(arena,active) or nil
+ local pirateContext=nil
  local epoch=workspace:GetServerTimeNow()
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
@@ -1057,7 +1064,7 @@ local function round(index)
  end
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
-  status("Get ready",t,isCity and "Escolha uma das quatro torres! Coroa no centro." or "Suba a rampa! Coroa no topo: +50 moedas.")
+  status("Get ready",t,isPirates and "Escolha navio, penhasco ou fortaleza!" or isCity and "Escolha uma das quatro torres! Coroa no centro." or "Suba a rampa! Coroa no topo: +50 moedas.")
   local deadline=os.clock()+1
   repeat
    for _,entry in pairs(active) do trackHeight(entry) end
@@ -1066,6 +1073,7 @@ local function round(index)
  end
  spawnPowers(arena)
  local start=os.clock()
+ if isPirates then pirateContext=PirateMotion.start(arena,active,function(p,kind) dropCrown(p);shop:FireClient(p,"ObstacleHit",kind) end) end
  local last=-1
  local survivors={}
  local winners=0
@@ -1077,7 +1085,7 @@ local function round(index)
    state:SetAttribute("HazardEpoch",hazardEpoch)
    Hazards.start(hazardContext,hazardEpoch,active,function(p,kind) dropCrown(p);shop:FireClient(p,"ObstacleHit",kind) end)
   end
-  local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed,isCity)
+  local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed,isCity,isPirates)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
@@ -1119,7 +1127,7 @@ local function round(index)
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,isCity and elapsed>=45 and "Suba aos refúgios com o símbolo H!" or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
+   status("SURVIVE!",remaining,isPirates and elapsed>=45 and "Alcance os pontos altos! O tesouro está no centro." or isCity and elapsed>=45 and "Suba aos refúgios com o símbolo H!" or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)
@@ -1135,6 +1143,7 @@ local function round(index)
  for p in pairs(active) do removeActive(p) end
  clearCrown()
  if powerFolder then powerFolder:Destroy();powerFolder=nil end
+ PirateMotion.stop(pirateContext)
  CityMotion.stop(cityContext)
  Hazards.reset(hazardContext)
  state:SetAttribute("HazardMap","")

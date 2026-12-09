@@ -64,7 +64,8 @@ function M.start(arena,active,onHit)
   if muzzle and aim and barrel then
    local dir=(aim.Position-muzzle.Position).Unit
    barrel.CFrame=CFrame.lookAt(muzzle.Position-dir*1.4,muzzle.Position+dir)
-   table.insert(cannons,{rig=rig,muzzle=muzzle,aim=aim,barrel=barrel,color=barrel.Color,next=os.clock()+3+i*.3,warn=false})
+   local light=Instance.new("Part");light.Name="CannonWarning";light.Shape=Enum.PartType.Ball;light.Size=Vector3.one*.8;light.Material=Enum.Material.Neon;light.Color=Color3.fromRGB(255,125,35);light.Anchored=true;light.CanCollide=false;light.CanTouch=false;light.CanQuery=false;light.Transparency=1;light.Position=muzzle.Position+Vector3.new(0,1.3,0);light.Parent=rig
+   table.insert(cannons,{rig=rig,muzzle=muzzle,aim=aim,barrel=barrel,light=light,color=barrel.Color,next=os.clock()+3+i*.3,warn=false})
   end
  end
  local swords={}
@@ -118,10 +119,10 @@ function M.start(arena,active,onHit)
   end
   for _,c in ipairs(cannons) do
    if now>=c.next-.65 and not c.warn then
-    c.warn=true;c.barrel.Color=Color3.fromRGB(255,128,43)
+    c.warn=true;c.barrel.Color=Color3.fromRGB(255,128,43);c.light.Transparency=0
    end
    if now>=c.next then
-    c.warn=false;c.barrel.Color=c.color;c.next=now+math.random(32,67)/10
+    c.warn=false;c.barrel.Color=c.color;c.light.Transparency=1;c.next=now+math.random(32,67)/10
     local dir=(c.aim.Position-c.muzzle.Position).Unit
     local ball=Instance.new("Part");ball.Name="Cannonball";ball.Shape=Enum.PartType.Ball;ball.Size=Vector3.one*1.8
     ball.Material=Enum.Material.Metal;ball.Color=Color3.fromRGB(33,32,32);ball.Anchored=true;ball.CanCollide=false;ball.CanTouch=false;ball.CanQuery=false;ball.Position=c.muzzle.Position;ball.Parent=effects
@@ -170,7 +171,7 @@ function M.stop(ctx)
   for _,v in ipairs(r.ropes) do v.part.CFrame=v.home;v.part.Size=Vector3.new(.15,.15,7) end
  end
  for _,r in ipairs(ctx.swords or {}) do r.blade.CFrame=r.home;local v=r.rig:FindFirstChild("ImportedSword");if v then v:PivotTo(r.home) end end
- for _,r in ipairs(ctx.cannons or {}) do r.barrel.Color=r.color end
+ for _,r in ipairs(ctx.cannons or {}) do r.barrel.Color=r.color;r.light:Destroy() end
  for _,f in ipairs(ctx.fragile or {}) do f.part.Color=f.color;f.part.Transparency=f.transparency;f.part.CanCollide=true end
  if ctx.effects then ctx.effects:Destroy() end
 end

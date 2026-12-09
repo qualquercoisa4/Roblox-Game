@@ -1,5 +1,5 @@
 {
-  "name": "TheFloorIsLava_v04",
+  "name": "TheFloorIsLava_v04_LadderFix",
   "tree": {
     "$className": "DataModel",
     "Workspace": {
@@ -27392,6 +27392,67 @@
                 }
               }
             }
+          },
+          "LadderDismount": {
+            "$className": "Folder",
+            "Trigger": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "CFrame": [
+                  700,
+                  146,
+                  46,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Size": [
+                  1,
+                  1,
+                  1
+                ],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false
+              }
+            },
+            "Landing": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "CFrame": [
+                  710,
+                  146,
+                  46,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Size": [
+                  1,
+                  1,
+                  1
+                ],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false
+              }
+            }
           }
         },
         "Pirates": {
@@ -36969,6 +37030,67 @@
                 }
               }
             }
+          },
+          "LadderDismount": {
+            "$className": "Folder",
+            "Trigger": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "CFrame": [
+                  1334,
+                  136,
+                  4,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Size": [
+                  1,
+                  1,
+                  1
+                ],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false
+              }
+            },
+            "Landing": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "CFrame": [
+                  1344,
+                  136,
+                  4,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Size": [
+                  1,
+                  1,
+                  1
+                ],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false
+              }
+            }
           }
         },
         "Lab": {
@@ -43777,6 +43899,67 @@
                   "TextScaled": true,
                   "Font": "ArialBold"
                 }
+              }
+            }
+          },
+          "LadderDismount": {
+            "$className": "Folder",
+            "Trigger": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "CFrame": [
+                  2022,
+                  142,
+                  10,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Size": [
+                  1,
+                  1,
+                  1
+                ],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false
+              }
+            },
+            "Landing": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "CFrame": [
+                  2032,
+                  142,
+                  10,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Size": [
+                  1,
+                  1,
+                  1
+                ],
+                "Transparency": 1,
+                "CanCollide": false,
+                "CanTouch": false,
+                "CanQuery": false
               }
             }
           }

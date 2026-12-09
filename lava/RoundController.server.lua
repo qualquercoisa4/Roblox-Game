@@ -1021,7 +1021,7 @@ local function round(index)
  end
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
-  status("Get ready",t,"Follow the ramp UP! Lava starts soon.")
+  status("Get ready",t,"Suba a rampa! Coroa no topo: +50 moedas.")
   local deadline=os.clock()+1
   repeat
    for _,entry in pairs(active) do trackHeight(entry) end
@@ -1083,7 +1083,7 @@ local function round(index)
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,elapsed<8 and "Keep climbing! Obstacles activate soon." or string.format("%s | %d alive | 100 coin pot",names[index],aliveCount()))
+   status("SURVIVE!",remaining,elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)

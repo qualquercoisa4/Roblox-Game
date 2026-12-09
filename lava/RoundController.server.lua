@@ -60,6 +60,7 @@ local function updateStats(p,profile)
  p:SetAttribute("BestSurvival",profile.time)
 end
 local function number(v) return math.max(0,math.floor(tonumber(v) or 0)) end
+local syncShop
 local function load(p,profile)
  if profile.loaded or profile.loading then return end
  profile.loading=true
@@ -72,7 +73,7 @@ local function load(p,profile)
    profile.time=math.max(profile.time,number(data.time60))
   end
   profile.indexDirty=true
-  if p.Parent==Players then updateStats(p,profile) end
+  if p.Parent==Players then updateStats(p,profile);if syncShop then syncShop(p,profile,data) end end
  else warn("Progress load failed; retry scheduled") end
  profile.loading=false
 end
@@ -96,7 +97,7 @@ local function flush(p,profile)
      if not seen[id] then coins+=REWARD;wins+=1;table.insert(receipts,id);seen[id]=true end
     end
     while #receipts>80 do table.remove(receipts,1) end
-    return {coins=coins,wins=wins,height=math.max(number(old.height),height),time=number(old.time),time60=math.max(number(old.time60),time),receipts=receipts}
+    old.coins=coins;old.wins=wins;old.height=math.max(number(old.height),height);old.time60=math.max(number(old.time60),time);old.receipts=receipts;return old
    end)
   end)
   if ok and type(result)=="table" then
@@ -124,6 +125,193 @@ local function flush(p,profile)
  end
  profile.saving=false
 end
+-- SHOP v0.8. All purchases and item effects are controlled by the server.
+local Market=game:GetService("MarketplaceService")
+local RunService=game:GetService("RunService")
+local SSS=game:GetService("ServerScriptService")
+local shop=Instance.new("RemoteEvent");shop.Name="LavaShop";shop.Parent=RS
+local grant=Instance.new("BindableFunction");grant.Name="GrantLavaRental";grant.Parent=SSS
+-- Fill these with the real game pass IDs after creating them in Creator Dashboard.
+local passes={Jetpack=0,Carpet=0}
+local costs={Red=150,Blue=150,Green=150,Yellow=150,Purple=250,Rainbow=500,Slapper=750}
+local colors={Red=Color3.fromRGB(255,63,70),Blue=Color3.fromRGB(58,145,255),Green=Color3.fromRGB(72,240,117),Yellow=Color3.fromRGB(255,218,63),Purple=Color3.fromRGB(177,85,255)}
+local function shopData(data)
+ data=type(data)=="table" and data or {}
+ data.owned=type(data.owned)=="table" and data.owned or {}
+ data.rentals=type(data.rentals)=="table" and data.rentals or {}
+ data.paidReceipts=type(data.paidReceipts)=="table" and data.paidReceipts or {}
+ return data
+end
+local function applyTrail(p)
+ local c=p.Character;local root=c and c:FindFirstChild("HumanoidRootPart")
+ if not root then return end
+ for _,name in ipairs({"LavaTrail","LavaTrailA","LavaTrailB"}) do local old=root:FindFirstChild(name);if old then old:Destroy() end end
+ local profile=profiles[p];local key=profile and profile.equipped
+ if not key or (not colors[key] and key~="Rainbow") then return end
+ local a=Instance.new("Attachment");a.Name="LavaTrailA";a.Position=Vector3.new(0,1,0);a.Parent=root
+ local b=Instance.new("Attachment");b.Name="LavaTrailB";b.Position=Vector3.new(0,-1,0);b.Parent=root
+ local t=Instance.new("Trail");t.Name="LavaTrail";t.Attachment0=a;t.Attachment1=b;t.Lifetime=.55;t.LightEmission=.7;t.FaceCamera=true
+ t.Color=key=="Rainbow" and ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,65,65)),ColorSequenceKeypoint.new(.25,Color3.fromRGB(255,220,50)),ColorSequenceKeypoint.new(.5,Color3.fromRGB(55,240,125)),ColorSequenceKeypoint.new(.75,Color3.fromRGB(65,145,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(195,70,255))}) or ColorSequence.new(colors[key])
+ t.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.08),NumberSequenceKeypoint.new(1,1)});t.Parent=root
+end
+syncShop=function(p,profile,data)
+ data=shopData(data)
+ profile.owned=data.owned;profile.equipped=data.equipped;profile.rentals=data.rentals
+ for key in pairs(costs) do p:SetAttribute("Own_"..key,data.owned[key]==true) end
+ p:SetAttribute("EquippedTrail",data.equipped or "")
+ for _,key in ipairs({"Jetpack","Carpet"}) do p:SetAttribute("Rental_"..key,number(data.rentals[key])) end
+ applyTrail(p)
+end
+-- Atomic updates share the existing currency store; pending wins are applied by flush separately.
+local function transact(p,mutate)
+ local profile=profiles[p]
+ if not profile or not profile.loaded then return false,"Progress not loaded" end
+ local untilTime=os.clock()+8
+ while profile.saving and os.clock()<untilTime do task.wait(.1) end
+ if profile.saving or profiles[p]~=profile then return false,"Try again" end
+ profile.saving=true
+ local message="Done"
+ local ok,data=pcall(function()
+  return store:UpdateAsync(tostring(p.UserId),function(old)
+   old=shopData(old)
+   message=mutate(old)
+   return old
+  end)
+ end)
+ if ok and type(data)=="table" then
+  profile.coins=number(data.coins)+#profile.pending*REWARD
+  syncShop(p,profile,data);updateStats(p,profile)
+ end
+ profile.saving=false
+ if not ok or type(data)~="table" then return false,"Save failed; try again" end
+ return true,message
+end
+grant.OnInvoke=function(p,key,receipt)
+ if key~="Jetpack" and key~="Carpet" then return false end
+ local ok=transact(p,function(data)
+  if not data.paidReceipts[receipt] then
+   data.rentals[key]=number(data.rentals[key])+1
+   data.paidReceipts[receipt]=true
+  end
+  return "Rental added for next round"
+ end)
+ return ok
+end
+local function checkPass(p,key)
+ local id=passes[key]
+ if id>0 then
+  local ok,owns=pcall(function() return Market:UserOwnsGamePassAsync(p.UserId,id) end)
+  if ok then p:SetAttribute("Pass_"..key,owns) end
+ end
+end
+for key,id in pairs(passes) do shop:SetAttribute("PassId_"..key,id) end
+Market.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
+ if purchased then for key,passId in pairs(passes) do if id==passId and id>0 then p:SetAttribute("Pass_"..key,true) end end end
+end)
+local flight={}
+local slaps={}
+local function clearGear(p)
+ flight[p]=nil
+ for _,container in ipairs({p:FindFirstChildOfClass("Backpack"),p.Character}) do
+  if container then for _,obj in ipairs(container:GetChildren()) do if obj:IsA("Tool") and obj:GetAttribute("LavaGear") then obj:Destroy() end end end
+ end
+end
+local function toolFor(p,key)
+ local backpack=p:FindFirstChildOfClass("Backpack")
+ if not backpack then return end
+ local tool=Instance.new("Tool");tool.Name=key=="Carpet" and "Magic Carpet" or key
+ tool.RequiresHandle=true;tool.CanBeDropped=false;tool:SetAttribute("LavaGear",key)
+ local handle=Instance.new("Part");handle.Name="Handle";handle.Size=key=="Carpet" and Vector3.new(3,.25,2) or key=="Slapper" and Vector3.new(1.3,1.5,.4) or Vector3.new(1,1.5,.65)
+ handle.Color=key=="Carpet" and Color3.fromRGB(133,58,213) or key=="Slapper" and Color3.fromRGB(255,193,94) or Color3.fromRGB(83,156,230)
+ handle.Material=Enum.Material.SmoothPlastic;handle.CanCollide=false;handle.CanTouch=false;handle.Massless=true;handle.Parent=tool
+ if key=="Slapper" then
+  tool.TextureId="rbxthumb://type=Asset&id=97779051910440&w=150&h=150"
+  for i=1,4 do
+   local finger=Instance.new("Part");finger.Size=Vector3.new(.23,.65,.32);finger.Color=handle.Color;finger.Massless=true;finger.CanCollide=false;finger.CanTouch=false;finger.CFrame=handle.CFrame*CFrame.new(-.48+(i-1)*.31,1,0);finger.Parent=tool
+   local weld=Instance.new("WeldConstraint");weld.Part0=handle;weld.Part1=finger;weld.Parent=finger
+  end
+  tool.Activated:Connect(function()
+   if not active[p] or phase~="SURVIVE!" or tool.Parent~=p.Character or os.clock()-(slaps[p] or -100)<3 then return end
+   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root then return end
+   slaps[p]=os.clock()
+   for target,entry in pairs(active) do
+    local tr=entry.character:FindFirstChild("HumanoidRootPart")
+    if target~=p and tr and (tr.Position-root.Position).Magnitude<=7 then
+     local delta=tr.Position-root.Position
+     local horizontal=Vector3.new(delta.X,0,delta.Z)
+     if horizontal.Magnitude>.1 then
+      pcall(function() tr:SetNetworkOwner(nil) end)
+      tr.AssemblyLinearVelocity=horizontal.Unit*52+Vector3.new(0,19,0)
+      task.delay(.35,function() if tr.Parent then pcall(function() tr:SetNetworkOwnershipAuto() end) end end)
+     end
+    end
+   end
+  end)
+ else
+  tool.ToolTip="Equip to fly | movement + UP/DOWN controls"
+  tool.Equipped:Connect(function()
+   if active[p] and tool.Parent==p.Character then flight[p]={tool=tool,key=key,direction=Vector3.zero,vertical=0,last=os.clock()} end
+  end)
+  tool.Unequipped:Connect(function() if flight[p] and flight[p].tool==tool then flight[p]=nil end end)
+ end
+ tool.Parent=backpack
+end
+local function roundGear(p)
+ clearGear(p)
+ local profile=profiles[p];if not profile or not profile.loaded then return end
+ if profile.owned and profile.owned.Slapper then toolFor(p,"Slapper") end
+ for _,key in ipairs({"Jetpack","Carpet"}) do
+  if p:GetAttribute("Pass_"..key)==true then toolFor(p,key)
+  elseif number((profile.rentals or {})[key])>0 then
+   local ok,msg=transact(p,function(data)
+    if number(data.rentals[key])<1 then return "No rental" end
+    data.rentals[key]=number(data.rentals[key])-1
+    return "Used"
+   end)
+   if ok and msg=="Used" then toolFor(p,key) end
+  end
+ end
+end
+local rate={}
+shop.OnServerEvent:Connect(function(p,action,key,value)
+ if action=="fly" then
+  local f=flight[p]
+  if f and active[p] and f.tool.Parent==p.Character and typeof(key)=="Vector3" and type(value)=="number" and os.clock()-f.last>.05 then
+   if key.Magnitude<=1.05 and value==value then f.direction=Vector3.new(key.X,0,key.Z);f.vertical=math.clamp(value,-1,1);f.last=os.clock() end
+  end
+  return
+ end
+ if type(key)~="string" or not costs[key] or os.clock()-(rate[p] or -100)<.5 then return end
+ rate[p]=os.clock()
+ if action~="buy" and action~="equip" then return end
+ local ok,msg=transact(p,function(data)
+  if action=="buy" and not data.owned[key] then
+   if number(data.coins)<costs[key] then return "Not enough coins" end
+   data.coins=number(data.coins)-costs[key];data.owned[key]=true
+  elseif not data.owned[key] then return "Buy this item first" end
+  if key~="Slapper" then
+   if action=="equip" and data.equipped==key then data.equipped=nil else data.equipped=key end
+  end
+  return key=="Slapper" and "Owned - available next round" or "Trail updated"
+ end)
+ shop:FireClient(p,ok and msg or ("Shop: "..msg))
+end)
+RunService.Heartbeat:Connect(function()
+ for p,f in pairs(flight) do
+  local c=p.Character;local root=c and c:FindFirstChild("HumanoidRootPart")
+  if not active[p] or not root or f.tool.Parent~=c then flight[p]=nil
+  else
+   local fresh=os.clock()-f.last<.4
+   local dir=fresh and f.direction or Vector3.zero
+   local vertical=fresh and f.vertical or 0
+   local speed=f.key=="Jetpack" and 36 or 43
+   local arenaId=state:GetAttribute("HazardMap");local arena=type(arenaId)=="string" and maps:FindFirstChild(arenaId)
+   if arena and root.Position.Y>arena.Finish.Position.Y+5 then vertical=math.min(vertical,-.2) end
+   root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,vertical*24,0)
+  end
+ end
+end)
+
 local function record(p,entry)
  local profile=profiles[p]
  if not profile or not entry then return end
@@ -135,6 +323,7 @@ local function removeActive(p)
  local entry=active[p]
  if not entry then return end
  active[p]=nil
+ clearGear(p)
  record(p,entry)
  local profile=profiles[p]
  if profile then task.spawn(flush,p,profile) end
@@ -155,6 +344,7 @@ local function setup(p)
  local function onCharacter(c)
   local hum=c:WaitForChild("Humanoid",10)
   if hum then
+   task.defer(applyTrail,p)
    hum.Died:Connect(function()
     if active[p] and active[p].character==c then removeActive(p) end
    end)
@@ -164,6 +354,7 @@ local function setup(p)
  if p.Character then task.spawn(onCharacter,p.Character) end
  task.spawn(function()
   load(p,profile)
+  for _,key in ipairs({"Jetpack","Carpet"}) do checkPass(p,key) end
   if profile.loaded then flush(p,profile) end
  end)
 end
@@ -180,7 +371,7 @@ local function award(p,entry)
 end
 Players.PlayerAdded:Connect(setup)
 Players.PlayerRemoving:Connect(function(p)
- votes[p]=nil;voteRate[p]=nil
+ votes[p]=nil;voteRate[p]=nil;rate[p]=nil;slaps[p]=nil;clearGear(p)
  removeActive(p)
  if phase=="Voting" then counts() end
  local profile=profiles[p]
@@ -298,6 +489,7 @@ local function round(index)
    c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)));root.AssemblyLinearVelocity=Vector3.zero
   end
  end
+ for p in pairs(active) do roundGear(p) end
  local epoch=workspace:GetServerTimeNow()
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
@@ -340,7 +532,7 @@ local function round(index)
     if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
      removeActive(p);hum.Health=0
     elseif elapsed>=ROUND then
-     active[p]=nil;winners+=1;award(p,entry)
+     active[p]=nil;clearGear(p);winners+=1;award(p,entry)
     end
    end
   end
@@ -355,7 +547,7 @@ local function round(index)
  Hazards.reset(hazardContext)
  state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial
- for _,p in ipairs(Players:GetPlayers()) do lobbyReturn(p) end
+ for _,p in ipairs(Players:GetPlayers()) do clearGear(p);lobbyReturn(p) end
  countdown("Round over",5,winners>0 and (winners.." survived!") or "Nobody survived!")
 end
 status("Waiting",0,"Waiting for players")

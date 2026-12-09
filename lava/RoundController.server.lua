@@ -11,7 +11,7 @@ local spawn=workspace:WaitForChild("LobbySpawn")
 local names={"Skyline City","Pirate Cove","Volcano Lab"}
 local ids={"City","Pirates","Lab"}
 local store=DSS:GetDataStore("LavaProgress_v1")
-local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaHeight_v1"),Time=DSS:GetOrderedDataStore("LavaTime60_v1")}
+local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaTotalHeight_v2"),Time=DSS:GetOrderedDataStore("LavaTotalSurvival_v2")}
 local ROUND=60
 local PREP=10
 local REWARD=50
@@ -58,8 +58,26 @@ local function updateStats(p,profile)
  stats.Wins.Value=profile.wins
  p:SetAttribute("BestHeight",profile.height)
  p:SetAttribute("BestSurvival",profile.time)
+ p:SetAttribute("TotalHeight",profile.totalHeight)
+ p:SetAttribute("TotalSurvival",profile.totalTime)
 end
 local function number(v) return math.max(0,math.floor(tonumber(v) or 0)) end
+-- Each completed attempt has one idempotent journal entry. Only wins grant coins.
+local function pendingTotals(profile)
+ local wins,height,seconds=0,0,0
+ for _,event in ipairs(profile.pending) do
+  if event.win then wins+=1 end
+  height+=event.height;seconds+=event.seconds
+ end
+ return wins,height,seconds
+end
+local function historicalTotals(data)
+ data=type(data)=="table" and data or {}
+ -- Older builds only saved personal maxima. Use those known lower bounds once,
+ -- rather than inventing lifetime history or discarding established records.
+ return data.totalHeight~=nil and number(data.totalHeight) or number(data.height),
+  data.totalTime~=nil and number(data.totalTime) or number(data.time60)
+end
 local syncShop
 local function load(p,profile)
  if profile.loaded or profile.loading then return end
@@ -72,6 +90,11 @@ local function load(p,profile)
    profile.height=math.max(profile.height,number(data.height))
    profile.time=math.max(profile.time,number(data.time60))
   end
+  local oldH,oldT=historicalTotals(data)
+  local _,pendingH,pendingT=pendingTotals(profile)
+  profile.savedTotalHeight=oldH;profile.savedTotalTime=oldT
+  profile.totalHeight=oldH+pendingH;profile.totalTime=oldT+pendingT
+  profile.migrate=type(data)~="table" or data.totalHeight==nil or data.totalTime==nil
   profile.indexDirty=true
   if p.Parent==Players then updateStats(p,profile);if syncShop then syncShop(p,profile,data) end end
  else warn("Progress load failed; retry scheduled") end
@@ -85,7 +108,7 @@ local function flush(p,profile)
  local batch=table.clone(profile.pending)
  local height,time=profile.height,profile.time
  local saved=nil
- if #batch>0 or height>profile.savedHeight or time>profile.savedTime then
+ if #batch>0 or height>profile.savedHeight or time>profile.savedTime or profile.migrate then
   local ok,result=pcall(function()
    return store:UpdateAsync(tostring(p.UserId),function(old)
     old=type(old)=="table" and old or {}
@@ -93,9 +116,16 @@ local function flush(p,profile)
     local receipts=type(old.receipts)=="table" and old.receipts or {}
     local seen={}
     for _,id in ipairs(receipts) do seen[id]=true end
-    for _,id in ipairs(batch) do
-     if not seen[id] then coins+=REWARD;wins+=1;table.insert(receipts,id);seen[id]=true end
+    local totalHeight,totalTime=historicalTotals(old)
+    for _,event in ipairs(batch) do
+     local id=event.id
+     if not seen[id] then
+      if event.win then coins+=REWARD;wins+=1 end
+      totalHeight+=event.height;totalTime+=event.seconds
+      table.insert(receipts,id);seen[id]=true
+     end
     end
+    old.totalHeight=totalHeight;old.totalTime=totalTime
     while #receipts>80 do table.remove(receipts,1) end
     old.coins=coins;old.wins=wins;old.height=math.max(number(old.height),height);old.time60=math.max(number(old.time60),time);old.receipts=receipts;return old
    end)
@@ -105,13 +135,18 @@ local function flush(p,profile)
    for _=1,#batch do table.remove(profile.pending,1) end
    profile.savedHeight=number(saved.height);profile.savedTime=number(saved.time60)
    profile.height=math.max(profile.height,profile.savedHeight);profile.time=math.max(profile.time,profile.savedTime)
-   profile.coins=number(saved.coins)+#profile.pending*REWARD;profile.wins=number(saved.wins)+#profile.pending
+   local pendingWins,pendingH,pendingT=pendingTotals(profile)
+   profile.coins=number(saved.coins)+pendingWins*REWARD;profile.wins=number(saved.wins)+pendingWins
+   profile.savedTotalHeight,profile.savedTotalTime=historicalTotals(saved)
+   profile.totalHeight=profile.savedTotalHeight+pendingH;profile.totalTime=profile.savedTotalTime+pendingT
+   profile.migrate=false
    profile.indexDirty=true
    if p.Parent==Players then updateStats(p,profile) end
   else warn("Progress save failed",result);profile.saving=false;return end
  end
  if profile.indexDirty then
-  local values={Wins=profile.wins-#profile.pending,Height=profile.savedHeight,Time=profile.savedTime}
+  local pendingWins=pendingTotals(profile)
+  local values={Wins=profile.wins-pendingWins,Height=profile.savedTotalHeight,Time=profile.savedTotalTime}
   local allOK=true
   for kind,value in pairs(values) do
    if value>0 and value>(profile.indexed[kind] or 0) then
@@ -179,7 +214,8 @@ local function transact(p,mutate)
   end)
  end)
  if ok and type(data)=="table" then
-  profile.coins=number(data.coins)+#profile.pending*REWARD
+  local pendingWins=pendingTotals(profile)
+  profile.coins=number(data.coins)+pendingWins*REWARD
   syncShop(p,profile,data);updateStats(p,profile)
  end
  profile.saving=false
@@ -352,11 +388,17 @@ RunService.Heartbeat:Connect(function()
  end
 end)
 
-local function record(p,entry)
+local function record(p,entry,won)
  local profile=profiles[p]
- if not profile or not entry then return end
- profile.height=math.max(profile.height,entry.peak or 0)
- profile.time=math.max(profile.time,entry.seconds or 0)
+ if not profile or not entry or entry.recorded then return end
+ entry.recorded=true
+ local height=number(entry.peak)
+ local seconds=math.clamp(number(entry.seconds),0,ROUND)
+ profile.height=math.max(profile.height,height)
+ profile.time=math.max(profile.time,seconds)
+ profile.totalHeight+=height;profile.totalTime+=seconds
+ if won then profile.coins+=REWARD;profile.wins+=1 end
+ table.insert(profile.pending,{id=Http:GenerateGUID(false),height=height,seconds=seconds,win=won==true})
  updateStats(p,profile)
 end
 local function removeActive(p)
@@ -370,7 +412,7 @@ local function removeActive(p)
 end
 local function setup(p)
  if profiles[p] then return end
- local profile={coins=0,wins=0,height=0,time=0,loaded=false,loading=false,pending={},saving=false,savedHeight=0,savedTime=0,indexDirty=false,indexed={}}
+ local profile={coins=0,wins=0,height=0,time=0,totalHeight=0,totalTime=0,savedTotalHeight=0,savedTotalTime=0,migrate=false,loaded=false,loading=false,pending={},saving=false,savedHeight=0,savedTime=0,indexDirty=false,indexed={}}
  profiles[p]=profile
  local stats=Instance.new("Folder")
  stats.Name="leaderstats"
@@ -381,6 +423,8 @@ local function setup(p)
  p:SetAttribute("MapVote",0)
  p:SetAttribute("BestHeight",0)
  p:SetAttribute("BestSurvival",0)
+ p:SetAttribute("TotalHeight",0)
+ p:SetAttribute("TotalSurvival",0)
  local function onCharacter(c)
   local hum=c:WaitForChild("Humanoid",10)
   if hum then
@@ -401,10 +445,7 @@ end
 local function award(p,entry)
  local profile=profiles[p]
  if not profile then return end
- record(p,entry)
- profile.coins+=REWARD;profile.wins+=1
- table.insert(profile.pending,Http:GenerateGUID(false))
- updateStats(p,profile)
+ record(p,entry,true)
  lobbyReturn(p)
  reward:FireClient(p,REWARD,profile.wins,entry.peak or 0,entry.seconds or 60,profile.coins,state:GetAttribute("HazardMap"))
  task.spawn(flush,p,profile)
@@ -419,7 +460,7 @@ Players.PlayerRemoving:Connect(function(p)
   task.spawn(function()
    for _=1,5 do
     if profile.saving or profile.loading then task.wait(1) else flush(p,profile) end
-    if #profile.pending==0 and profile.height<=profile.savedHeight and profile.time<=profile.savedTime and not profile.indexDirty then break end
+    if #profile.pending==0 and profile.height<=profile.savedHeight and profile.time<=profile.savedTime and not profile.indexDirty and not profile.migrate then break end
     task.wait(.5)
    end
    profiles[p]=nil
@@ -440,7 +481,7 @@ game:BindToClose(function()
   local busy=false
   for p,profile in pairs(profiles) do
    if profile.saving or profile.loading then busy=true
-   elseif #profile.pending>0 or profile.height>profile.savedHeight or profile.time>profile.savedTime or profile.indexDirty then busy=true;task.spawn(flush,p,profile) end
+   elseif #profile.pending>0 or profile.height>profile.savedHeight or profile.time>profile.savedTime or profile.indexDirty or profile.migrate then busy=true;task.spawn(flush,p,profile) end
   end
   if not busy then break end
   task.wait(1)
@@ -459,7 +500,7 @@ local function username(key)
 end
 local function formatted(kind,value)
  if kind=="Height" then return tostring(value).." studs" end
- if kind=="Time" then return string.format("%d:%02d",math.floor(value/60),value%60) end
+ if kind=="Time" then return string.format("%dh %02dm %02ds",math.floor(value/3600),math.floor(value/60)%60,value%60) end
  return tostring(value)
 end
 local function refreshBoard(kind)
@@ -467,6 +508,7 @@ local function refreshBoard(kind)
  if not board then return end
  local gui=board:FindFirstChild("RankGui")
  if not gui then return end
+ if kind=="Height" then gui.Header.Text="TOTAL STUDS CLIMBED" elseif kind=="Time" then gui.Header.Text="TOTAL TIME SURVIVED" end
  local ok,pages=pcall(function() return rankStores[kind]:GetSortedAsync(false,10,1) end)
  if not ok then gui.Status.Text="Global ranking temporarily unavailable";return end
  local page=pages:GetCurrentPage()
@@ -534,10 +576,25 @@ local function round(index)
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
  Hazards.start(hazardContext,epoch,active)
+ local function trackHeight(entry)
+  local c=entry.character
+  local root=c and c:FindFirstChild("HumanoidRootPart")
+  local hum=c and c:FindFirstChildOfClass("Humanoid")
+  if not root or not hum or hum.Health<=0 then return end
+  local pos=root.Position
+  local inside=math.abs(pos.X-initial.X)<=initialSize.X/2+2 and math.abs(pos.Z-initial.Z)<=initialSize.Z/2+2
+  if inside and pos.Y<=maxHeight+12 and (hum.FloorMaterial~=Enum.Material.Air or hum:GetState()==Enum.HumanoidStateType.Climbing) then
+   entry.peak=math.max(entry.peak,math.floor(math.max(0,pos.Y-2.5-baseY)))
+  end
+ end
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
   status("Get ready",t,names[index].." | Find high ground!")
-  task.wait(1)
+  local deadline=os.clock()+1
+  repeat
+   for _,entry in pairs(active) do trackHeight(entry) end
+   task.wait(.1)
+  until os.clock()>=deadline
  end
  local start=os.clock()
  local last=-1
@@ -566,9 +623,7 @@ local function round(index)
     end
     entry.seconds=math.floor(elapsed)
     local outside=math.abs(pos.X-initial.X)>initialSize.X/2+2 or math.abs(pos.Z-initial.Z)>initialSize.Z/2+2
-    if not outside and pos.Y<=maxHeight+12 and hum.FloorMaterial~=Enum.Material.Air or (not outside and pos.Y<=maxHeight+12 and hum:GetState()==Enum.HumanoidStateType.Climbing) then
-     entry.peak=math.max(entry.peak,math.floor(math.max(0,pos.Y-2.5-baseY)))
-    end
+    trackHeight(entry)
     if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
      removeActive(p);hum.Health=0
     elseif elapsed>=ROUND then

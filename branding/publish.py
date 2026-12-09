@@ -93,9 +93,15 @@ def attempt(label,fn):
         print(label+": FAILED",str(e).replace(KEY,"[REDACTED]")[:650],flush=True);errors.append(label);return None
 attempt("TITLE",lambda: complete(call(f"/assets/v1/assets/{PLACE}?updateMask=displayName","PATCH",{"assetId":str(PLACE),"displayName":TITLE})).get("displayName"))
 def owner():
+    metadata=call(f"/assets/v1/assets/{PLACE}?readMask=creationContext,displayName")
+    creator=metadata.get("creationContext",{}).get("creator",{})
+    valid={k:str(creator[k]) for k in ("userId","groupId") if creator.get(k)}
+    if len(valid)==1:
+        return valid
     with urllib.request.urlopen(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}",timeout=25) as r:
         game=json.load(r)["data"][0]
-    if int(game["rootPlaceId"])!=PLACE:raise RuntimeError("Root place mismatch")
+    print("Universe root place:",game.get("rootPlaceId"),flush=True)
+    if int(game["rootPlaceId"])!=PLACE:raise RuntimeError("Root place mismatch; owner cannot be confirmed from asset")
     creator=game["creator"]
     return {"groupId" if creator["type"]=="Group" else "userId":str(creator["id"])}
 creator=attempt("OWNER",owner)

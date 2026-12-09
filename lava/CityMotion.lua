@@ -50,7 +50,7 @@ function M.start(arena,active)
   rail.Attachment0=a0;rail.Attachment1=a1;rail.LimitsEnabled=true
   rail.LowerLimit=0;rail.UpperLimit=travel.Magnitude;rail.Restitution=0
   rail.ActuatorType=Enum.ActuatorType.Servo;rail.ServoMaxForce=45000
-  rail.Speed=rig.Name:match("^Summit") and 7 or 12
+  rail.Speed=rig.Name:match("^Summit") and 5 or rig.Name:match("^ServiceLift") and 5 or 10
   rail.LinearResponsiveness=18;rail.TargetPosition=0;rail.Parent=anchor
   for _,d in ipairs(decorations) do d.part.Anchored=false end
   deck.Anchored=false;pcall(function() deck:SetNetworkOwner(nil) end)
@@ -92,7 +92,7 @@ function M.start(arena,active)
    local horizontal=Vector3.new(delta.X,0,delta.Z)
    if horizontal.Magnitude<.1 then return end
    -- A ballistic shortcut to the landing two levels above, with air steering.
-   local desired=horizontal.Unit*math.clamp(horizontal.Magnitude/0.84,12,23)+Vector3.new(0,112,0)
+   local desired=horizontal.Unit*math.clamp(horizontal.Magnitude/0.82,12,21)+Vector3.new(0,108,0)
    root:ApplyImpulse((desired-root.AssemblyLinearVelocity)*root.AssemblyMass)
    pad.Color=Color3.new(1,1,1)
    Tween:Create(pad,TweenInfo.new(.55),{Color=original}):Play()

@@ -6,7 +6,7 @@ local gui=script.Parent
 local player=Players.LocalPlayer
 local panel=gui:WaitForChild("Panel")
 local vote=gui:WaitForChild("VotePanel")
-local names={"Skyline City","Pirate Cove","Volcano Lab"}
+local names={"Cidade","Baía dos Piratas","Laboratório Vulcânico"}
 local ids={"City","Pirates","Lab"}
 local accents={Color3.fromRGB(56,114,195),Color3.fromRGB(103,157,70),Color3.fromRGB(180,71,43)}
 local function new(class,props,parent)
@@ -18,8 +18,8 @@ end
 local cards={}
 local expanded=false
 local previousPhase=nil
-local toggle=new("TextButton",{Name="VoteToggle",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,45),Size=UDim2.fromOffset(126,25),Text="Open voting",TextSize=13,Font=Enum.Font.ArialBold,TextColor3=Color3.fromRGB(32,32,32),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(80,80,80),Visible=false},gui)
-local coins=new("TextLabel",{Name="CoinBalance",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-8,0,4),Size=UDim2.fromOffset(105,24),BackgroundColor3=Color3.fromRGB(249,222,111),BorderColor3=Color3.fromRGB(108,85,36),TextColor3=Color3.fromRGB(45,35,20),TextSize=13,Font=Enum.Font.ArialBold,Text="Coins: 0"},gui)
+local toggle=new("TextButton",{Name="VoteToggle",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,45),Size=UDim2.fromOffset(126,25),Text="Abrir votação",TextSize=13,Font=Enum.Font.ArialBold,TextColor3=Color3.fromRGB(32,32,32),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(80,80,80),Visible=false},gui)
+local coins=new("TextLabel",{Name="CoinBalance",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-8,0,4),Size=UDim2.fromOffset(105,24),BackgroundColor3=Color3.fromRGB(249,222,111),BorderColor3=Color3.fromRGB(108,85,36),TextColor3=Color3.fromRGB(45,35,20),TextSize=13,Font=Enum.Font.ArialBold,Text="Moedas: 0"},gui)
 local function polish(obj,radius,color)
  obj.BorderSizePixel=0
  new("UICorner",{CornerRadius=UDim.new(0,radius)},obj)
@@ -44,7 +44,7 @@ polish(toggle,9,Color3.fromRGB(130,150,180))
 toggle.Activated:Connect(function()
  expanded=not expanded
  vote.Visible=expanded and state:GetAttribute("Phase")=="Voting"
- toggle.Text=expanded and "Close voting" or "Open voting"
+ toggle.Text=expanded and "Fechar votação" or "Abrir votação"
 end)
 local reward=RS:WaitForChild("RewardEffect")
 local TweenService=game:GetService("TweenService")
@@ -66,19 +66,19 @@ local function celebrate(amount,wins,height,seconds,balance,map,winnerCount,crow
   new("UIStroke",{Color=Color3.fromRGB(19,25,40),Thickness=2},l)
   return l
  end
- local trophy=txt("★  VICTORY  ★",UDim2.fromScale(.06,.04),UDim2.fromScale(.88,.21),Color3.fromRGB(255,219,83),Enum.Font.GothamBlack)
+ local trophy=txt("★  VITÓRIA  ★",UDim2.fromScale(.06,.04),UDim2.fromScale(.88,.21),Color3.fromRGB(255,219,83),Enum.Font.GothamBlack)
  txt((crownBonus or 0)>0 and "COROA DOURADA • +50 MOEDAS" or winnerCount and string.format("100 MOEDAS • %d SOBREVIVENTES",winnerCount) or "VOCÊ SOBREVIVEU!",UDim2.fromScale(.08,.25),UDim2.fromScale(.84,.12),white)
  local coin=new("ImageLabel",{Image="rbxthumb://type=Asset&id=1053639089&w=150&h=150",BackgroundTransparency=1,Position=UDim2.fromScale(.20,.40),Size=UDim2.fromScale(.16,.18),ScaleType=Enum.ScaleType.Fit,ZIndex=75},card)
- local counter=txt("+0 COINS",UDim2.fromScale(.36,.39),UDim2.fromScale(.46,.20),Color3.fromRGB(255,225,104),Enum.Font.GothamBlack)
+ local counter=txt("+0 MOEDAS",UDim2.fromScale(.36,.39),UDim2.fromScale(.46,.20),Color3.fromRGB(255,225,104),Enum.Font.GothamBlack)
  local sound=new("Sound",{SoundId="rbxasset://sounds/victory.mp3",Volume=.5},overlay)
  sound:Play()
  local n=Instance.new("NumberValue");n.Parent=overlay;n.Value=0
- n.Changed:Connect(function(v) if counter.Parent then counter.Text="+"..math.floor(v+.5).." COINS" end end)
+ n.Changed:Connect(function(v) if counter.Parent then counter.Text="+"..math.floor(v+.5).." MOEDAS" end end)
  TweenService:Create(n,TweenInfo.new(.85,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Value=amount}):Play()
- local stats=txt(string.format("%d WINS   •   %d STUDS   •   %ds",wins,height,seconds),UDim2.fromScale(.06,.63),UDim2.fromScale(.88,.11),white)
+ local stats=txt(string.format("%d VITÓRIAS   •   %d STUDS   •   %ds",wins,height,seconds),UDim2.fromScale(.06,.63),UDim2.fromScale(.88,.11),white)
  local goal=150
  for _,g in ipairs({150,250,500,750}) do if balance<g then goal=g;break else goal=g end end
- local caption=balance<750 and string.format("%d / %d coins • next shop milestone",balance,goal) or string.format("%d coins • all price tiers within reach",balance)
+ local caption=balance<750 and string.format("%d / %d moedas • próxima meta",balance,goal) or string.format("%d moedas • todas as metas alcançadas",balance)
  txt(caption,UDim2.fromScale(.06,.77),UDim2.fromScale(.88,.08),Color3.fromRGB(215,229,250),Enum.Font.GothamMedium)
  local bar=new("Frame",{Position=UDim2.fromScale(.09,.89),Size=UDim2.fromScale(.82,.055),BackgroundColor3=Color3.fromRGB(13,20,36),ZIndex=74},card);polish(bar,9,Color3.fromRGB(92,116,149));bar.ClipsDescendants=true
  local fill=new("Frame",{Size=UDim2.fromScale(math.clamp((balance-amount)/goal,0,1),1),BackgroundColor3=Color3.fromRGB(255,200,58),BorderSizePixel=0,ZIndex=75},bar)
@@ -138,7 +138,7 @@ for i=1,3 do
  local camera=new("Camera",{FieldOfView=48,CFrame=CFrame.lookAt(target+Vector3.new(span*1.3,span*.92,span*1.35),target)},picture)
  picture.CurrentCamera=camera
  local title=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,16),Position=UDim2.new(0,3,1,-32),Text=names[i],Font=Enum.Font.ArialBold,TextSize=12,TextColor3=Color3.fromRGB(32,32,32),Active=false},card)
- local count=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,14),Position=UDim2.new(0,3,1,-16),Text="0 votes",Font=Enum.Font.Arial,TextSize=11,TextColor3=Color3.fromRGB(70,70,70),Active=false},card)
+ local count=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,14),Position=UDim2.new(0,3,1,-16),Text="0 votos",Font=Enum.Font.Arial,TextSize=11,TextColor3=Color3.fromRGB(70,70,70),Active=false},card)
  cards[i]={button=card,count=count,title=title}
  card.Activated:Connect(function()
   if state:GetAttribute("Phase")=="Voting" then remote:FireServer(idx) end
@@ -158,9 +158,10 @@ end
 local function update()
  local phase=state:GetAttribute("Phase") or "Loading"
  local t=state:GetAttribute("Seconds") or 0
- local detail=state:GetAttribute("Detail") or "Connecting..."
+ local detail=state:GetAttribute("Detail") or "Conectando..."
  local timer=string.format("%d:%02d",math.floor(t/60),t%60)
- panel.Status.Text=phase.."  •  "..timer
+ local phaseNames={Waiting="Aguardando",Intermission="Intervalo",Voting="Votação",["Get ready"]="Prepare-se",["SURVIVE!"]="SOBREVIVA!",["Round over"]="Fim da rodada",Loading="Carregando"}
+ panel.Status.Text=(phaseNames[phase] or phase).."  •  "..timer
  panel.Detail.Text=detail
  panel.Detail.TextSize=10
  if phase~=previousPhase then
@@ -168,7 +169,7 @@ local function update()
   previousPhase=phase
  end
  toggle.Visible=phase=="Voting"
- toggle.Text=expanded and "Close voting" or "Open voting"
+ toggle.Text=expanded and "Fechar votação" or "Abrir votação"
  vote.Visible=phase=="Voting" and expanded
  local stats=player:FindFirstChild("leaderstats")
  local balance=stats and stats:FindFirstChild("Coins")
@@ -176,7 +177,7 @@ local function update()
  local chosen=player:GetAttribute("MapVote")
  for i=1,3 do
   local c=cards[i]
-  c.count.Text=tostring(state:GetAttribute("Votes"..i) or 0).." votes"..(chosen==i and " | Selected" or "")
+  c.count.Text=tostring(state:GetAttribute("Votes"..i) or 0).." votos"..(chosen==i and " | Escolhido" or "")
   c.button.BackgroundColor3=chosen==i and Color3.fromRGB(165,224,125) or Color3.fromRGB(239,239,239)
   c.button.BorderColor3=chosen==i and accents[i] or Color3.fromRGB(80,80,80)
  end
@@ -216,7 +217,7 @@ end
 local function label(parent,txt,size,pos,sz,color,font)
  return new("TextLabel",{Text=txt,TextSize=size,Position=pos,Size=sz,TextColor3=color or white,Font=font or Enum.Font.Gotham,BackgroundTransparency=1,TextWrapped=true},parent)
 end
-local openShop=new("TextButton",{Text="SHOP",Font=Enum.Font.GothamBlack,TextSize=19,TextColor3=white,BackgroundColor3=Color3.fromRGB(35,174,81),Size=UDim2.fromOffset(112,42),Position=UDim2.new(1,-120,0,44)},gui)
+local openShop=new("TextButton",{Text="LOJA",Font=Enum.Font.GothamBlack,TextSize=19,TextColor3=white,BackgroundColor3=Color3.fromRGB(35,174,81),Size=UDim2.fromOffset(112,42),Position=UDim2.new(1,-120,0,44)},gui)
 polish(openShop,12,Color3.fromRGB(24,82,44));outlineText(openShop)
 new("UIGradient",{Color=ColorSequence.new(Color3.fromRGB(132,255,148),Color3.fromRGB(15,164,72)),Rotation=90},openShop)
 local shade=new("TextButton",{Name="ShopOverlay",Text="",AutoButtonColor=false,Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(10,13,22),BackgroundTransparency=.23,Visible=false,ZIndex=30},gui)
@@ -227,18 +228,18 @@ if not window then
 end
 window.Name="ShopWindow";window.AnchorPoint=Vector2.new(.5,.5);window.Position=UDim2.fromScale(.5,.5);window.Size=UDim2.fromScale(.95,.94);window.ZIndex=31;window.Active=true;window.ClipsDescendants=false
 new("UISizeConstraint",{MaxSize=Vector2.new(1040,730)},window)
-local head=label(window,"LAVA SHOP",23,UDim2.fromOffset(18,9),UDim2.new(1,-90,0,30),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=32
-local sub=label(window,"Customize your run",11,UDim2.fromOffset(19,37),UDim2.new(1,-100,0,18),muted);sub.TextXAlignment=Enum.TextXAlignment.Left;sub.ZIndex=32
+local head=label(window,"LOJA DA LAVA",23,UDim2.fromOffset(18,9),UDim2.new(1,-90,0,30),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=32
+local sub=label(window,"Personalize suas partidas",11,UDim2.fromOffset(19,37),UDim2.new(1,-100,0,18),muted);sub.TextXAlignment=Enum.TextXAlignment.Left;sub.ZIndex=32
 local importedHeader=nil
 local function showHeader(which)
  if importedHeader then importedHeader:Destroy() end
  importedHeader=cloneTemplate(which==2 and "RobuxHeader" or "CoinHeader",window)
- head.Visible=not importedHeader;sub.Visible=not importedHeader;head.Text=which==1 and "COIN SHOP" or which==2 and "ROBUX SHOP" or "JUMP EFFECTS"
+ head.Visible=not importedHeader;sub.Visible=not importedHeader;head.Text=which==1 and "LOJA DE MOEDAS" or which==2 and "LOJA DE ROBUX" or "EFEITOS DE PULO"
  if importedHeader then
   importedHeader.AnchorPoint=Vector2.zero;importedHeader.Position=UDim2.fromOffset(0,0);importedHeader.Size=UDim2.new(.72,0,0,62);layer(importedHeader,32)
   for _,obj in ipairs(importedHeader:GetDescendants()) do
    if obj:IsA("TextLabel") then
-    obj.Text=which==1 and "COIN SHOP" or which==2 and "ROBUX SHOP" or "JUMP EFFECTS"
+    obj.Text=which==1 and "LOJA DE MOEDAS" or which==2 and "LOJA DE ROBUX" or "EFEITOS DE PULO"
    end
   end
  end
@@ -252,7 +253,7 @@ if originalClose then
 end
 local balance=label(window,"",14,UDim2.new(1,-195,0,66),UDim2.fromOffset(180,25),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=38;outlineText(balance)
 local tabs={}
-for i,name in ipairs({"COINS","ROBUX","JUMP FX"}) do
+for i,name in ipairs({"MOEDAS","ROBUX","EFEITOS"}) do
  local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new((i-1)/3,17,0,96),Size=UDim2.new(1/3,-34,0,40),ZIndex=32},window)
  polish(b,10,Color3.fromRGB(24,43,73));outlineText(b);tabs[i]=b
 end
@@ -274,28 +275,28 @@ window:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
 resizeCards()
 local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=37;outlineText(notice)
 local catalog={
- {"Red","Red trail",150,Color3.fromRGB(255,69,76)},
- {"Blue","Blue trail",150,Color3.fromRGB(60,151,255)},
- {"Green","Green trail",150,Color3.fromRGB(62,223,119)},
- {"Yellow","Yellow trail",150,Color3.fromRGB(255,214,65)},
- {"Purple","Purple trail",250,Color3.fromRGB(182,94,255)},
- {"Rainbow","Rainbow trail",500,Color3.fromRGB(255,123,176)},
- {"Slapper","Slapper",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=130073515387561&w=150&h=150"},
- {"Jetpack","Jetpack",5,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Rental"},
- {"Jetpack","Jetpack",80,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Pass"},
- {"Carpet","Magic Carpet",10,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=6830417572&w=150&h=150","Rental"},
- {"Carpet","Magic Carpet",110,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=6830417572&w=150&h=150","Pass"}
+ {"Red","Rastro vermelho",150,Color3.fromRGB(255,69,76)},
+ {"Blue","Rastro azul",150,Color3.fromRGB(60,151,255)},
+ {"Green","Rastro verde",150,Color3.fromRGB(62,223,119)},
+ {"Yellow","Rastro amarelo",150,Color3.fromRGB(255,214,65)},
+ {"Purple","Rastro roxo",250,Color3.fromRGB(182,94,255)},
+ {"Rainbow","Rastro arco-íris",500,Color3.fromRGB(255,123,176)},
+ {"Slapper","Mão de tapa",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=130073515387561&w=150&h=150"},
+ {"Jetpack","Mochila a jato",5,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Rental"},
+ {"Jetpack","Mochila a jato",80,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Pass"},
+ {"Carpet","Tapete mágico",10,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=6830417572&w=150&h=150","Rental"},
+ {"Carpet","Tapete mágico",110,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=6830417572&w=150&h=150","Pass"}
 }
 local jumpEffects={
- {id="Confetti",name="Confetti",rarity="Common",odds="30%",color=Color3.fromRGB(255,211,65),glyph="✦"},
- {id="Smoke",name="Smoke",rarity="Common",odds="25%",color=Color3.fromRGB(190,205,225),glyph="☁"},
- {id="Sparks",name="Sparks",rarity="Uncommon",odds="18%",color=Color3.fromRGB(255,153,45),glyph="✧"},
- {id="Explosion",name="Explosion",rarity="Rare",odds="12%",color=Color3.fromRGB(255,90,35),glyph="✹"},
- {id="Laser",name="Laser",rarity="Rare",odds="8%",color=Color3.fromRGB(40,220,255),glyph="≋"},
- {id="Lightning",name="Lightning",rarity="Epic",odds="5%",color=Color3.fromRGB(150,120,255),glyph="ϟ"},
- {id="Galaxy",name="Galaxy",rarity="Legendary",odds="1.5%",color=Color3.fromRGB(190,65,255),glyph="✺"},
- {id="Solar",name="Solar",rarity="Mythic",odds="0.5%",color=Color3.fromRGB(255,220,90),glyph="☀"},
- {id="Champion",name="Champion",rarity="Exclusive",odds="Lobby obby",color=Color3.fromRGB(255,218,65),glyph="★"}
+ {id="Confetti",name="Confete",rarity="Comum",odds="30%",color=Color3.fromRGB(255,211,65),glyph="✦"},
+ {id="Smoke",name="Fumaça",rarity="Comum",odds="25%",color=Color3.fromRGB(190,205,225),glyph="☁"},
+ {id="Sparks",name="Faíscas",rarity="Incomum",odds="18%",color=Color3.fromRGB(255,153,45),glyph="✧"},
+ {id="Explosion",name="Explosão",rarity="Raro",odds="12%",color=Color3.fromRGB(255,90,35),glyph="✹"},
+ {id="Laser",name="Laser",rarity="Raro",odds="8%",color=Color3.fromRGB(40,220,255),glyph="≋"},
+ {id="Lightning",name="Relâmpago",rarity="Épico",odds="5%",color=Color3.fromRGB(150,120,255),glyph="ϟ"},
+ {id="Galaxy",name="Galáxia",rarity="Lendário",odds="1.5%",color=Color3.fromRGB(190,65,255),glyph="✺"},
+ {id="Solar",name="Solar",rarity="Mítico",odds="0.5%",color=Color3.fromRGB(255,220,90),glyph="☀"},
+ {id="Champion",name="Campeão",rarity="Exclusivo",odds="Parkour do lobby",color=Color3.fromRGB(255,218,65),glyph="★"}
 }
 local jumpById={}
 for _,item in ipairs(jumpEffects) do jumpById[item.id]=item end
@@ -337,35 +338,35 @@ end
 local function buildJumpTab()
  local c=fxCard(0,Color3.fromRGB(255,203,70))
  styleFXLabel(c,"◆",62,UDim2.fromOffset(14,9),UDim2.fromOffset(96,103),gold)
- local t=styleFXLabel(c,"JUMP EFFECT BOX",22,UDim2.fromOffset(115,10),UDim2.new(1,-128,0,36),white);t.TextScaled=true
- local d=styleFXLabel(c,"8 cosmetic effects\nDuplicates saved • Odds below",13,UDim2.fromOffset(115,47),UDim2.new(1,-128,0,68),white);d.TextScaled=true
- boxButton,boxPrice=fxButton(c,"OPEN • 500 COINS")
+ local t=styleFXLabel(c,"CAIXA DE EFEITOS DE PULO",22,UDim2.fromOffset(115,10),UDim2.new(1,-128,0,36),white);t.TextScaled=true
+ local d=styleFXLabel(c,"8 efeitos cosméticos\nDuplicatas guardadas • Chances abaixo",13,UDim2.fromOffset(115,47),UDim2.new(1,-128,0,68),white);d.TextScaled=true
+ boxButton,boxPrice=fxButton(c,"ABRIR • 500 MOEDAS")
  boxButton.Activated:Connect(function()
   if boxBusy or currentCoins()<500 then return end
   boxBusy=true;boxRequest+=1;local id=boxRequest
-  boxPrice.Text="OPENING..."
+  boxPrice.Text="ABRINDO..."
   shopRemote:FireServer("openJumpBox")
-  task.delay(20,function() if boxRequest==id and boxBusy then boxBusy=false;if boxPrice and boxPrice.Parent then boxPrice.Text="CHECK INVENTORY" end end end)
+  task.delay(20,function() if boxRequest==id and boxBusy then boxBusy=false;if boxPrice and boxPrice.Parent then boxPrice.Text="VER INVENTÁRIO" end end end)
  end)
  for i,item in ipairs(jumpEffects) do
   local card=fxCard(i,item.color)
   styleFXLabel(card,item.glyph,54,UDim2.fromOffset(14,12),UDim2.fromOffset(96,100),item.color)
   local title=styleFXLabel(card,item.name,24,UDim2.fromOffset(115,8),UDim2.new(1,-130,0,38),white);title.TextScaled=true
   local desc=styleFXLabel(card,item.rarity.." • "..item.odds,15,UDim2.fromOffset(115,49),UDim2.new(1,-130,0,32),item.color);desc.TextScaled=true
-  local count=styleFXLabel(card,"Owned: 0",14,UDim2.fromOffset(115,82),UDim2.new(1,-130,0,29),white)
-  local b,t=fxButton(card,"LOCKED")
+  local count=styleFXLabel(card,"Quantidade: 0",14,UDim2.fromOffset(115,82),UDim2.new(1,-130,0,29),white)
+  local b,t=fxButton(card,"BLOQUEADO")
   jumpButtons[item.id]={button=b,text=t,count=count}
   b.Activated:Connect(function() if (player:GetAttribute("JumpCount_"..item.id) or 0)>0 then shopRemote:FireServer("equipJump",item.id) end end)
  end
 end
 local function refreshJumpTab()
- if boxPrice and boxPrice.Parent then boxPrice.Text=boxBusy and "OPENING..." or currentCoins()>=500 and "OPEN • 500 COINS" or "500 COINS • NOT ENOUGH" end
+ if boxPrice and boxPrice.Parent then boxPrice.Text=boxBusy and "ABRINDO..." or currentCoins()>=500 and "ABRIR • 500 MOEDAS" or "500 MOEDAS • SALDO INSUFICIENTE" end
  if boxButton and boxButton.Parent then boxButton.Active=not boxBusy and currentCoins()>=500 end
  for id,v in pairs(jumpButtons) do
   if v.button.Parent then
    local count=player:GetAttribute("JumpCount_"..id) or 0
-   v.count.Text="Owned: "..count
-   v.text.Text=count>0 and (player:GetAttribute("EquippedJump")==id and "UNEQUIP" or "EQUIP") or id=="Champion" and "COMPLETE LOBBY OBBY" or "LOCKED"
+   v.count.Text="Quantidade: "..count
+   v.text.Text=count>0 and (player:GetAttribute("EquippedJump")==id and "DESEQUIPAR" or "EQUIPAR") or id=="Champion" and "COMPLETE O PARKOUR" or "BLOQUEADO"
    v.button.Active=count>0
    if v.button:IsA("ImageButton") then v.button.ImageTransparency=count>0 and 0 or .4 end
   end
@@ -379,8 +380,8 @@ local function revealBox(id)
  reveal=overlay
  local panel=new("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.9,.82),BackgroundColor3=Color3.fromRGB(36,48,77),ZIndex=81},overlay)
  new("UISizeConstraint",{MaxSize=Vector2.new(510,360)},panel);polish(panel,18,gold)
- local title=styleFXLabel(panel,"JUMP EFFECT BOX",24,UDim2.fromScale(.05,.03),UDim2.fromScale(.9,.13),gold,82);title.TextScaled=true
- local status=styleFXLabel(panel,"Opening...",15,UDim2.fromScale(.06,.18),UDim2.fromScale(.88,.10),white,82)
+ local title=styleFXLabel(panel,"CAIXA DE EFEITOS DE PULO",24,UDim2.fromScale(.05,.03),UDim2.fromScale(.9,.13),gold,82);title.TextScaled=true
+ local status=styleFXLabel(panel,"Abrindo...",15,UDim2.fromScale(.06,.18),UDim2.fromScale(.88,.10),white,82)
  local wheel=new("Frame",{Position=UDim2.fromScale(.08,.32),Size=UDim2.fromScale(.84,.30),BackgroundColor3=Color3.fromRGB(19,25,44),ClipsDescendants=true,ZIndex=82},panel);polish(wheel,10,gold)
  local strip=new("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ZIndex=83},wheel)
  local tiles={}
@@ -394,10 +395,10 @@ local function revealBox(id)
  TweenService:Create(strip,TweenInfo.new(1.0,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=UDim2.fromScale(-(idx-1),0)}):Play()
  task.delay(1.05,function()
   if not overlay.Parent then return end
-  status.Text="UNLOCKED • "..string.upper(item.rarity);status.TextColor3=item.color
+  status.Text="DESBLOQUEADO • "..string.upper(item.rarity);status.TextColor3=item.color
   title.Text=item.name.."!"
-  local d=styleFXLabel(panel,"Added to inventory • "..item.odds.." chance",15,UDim2.fromScale(.06,.65),UDim2.fromScale(.88,.11),white,82);d.TextScaled=true
-  local done=new("TextButton",{Text="CONTINUE",Font=Enum.Font.GothamBlack,TextColor3=white,TextScaled=true,BackgroundColor3=green,Position=UDim2.fromScale(.17,.79),Size=UDim2.fromScale(.66,.15),ZIndex=84},panel);polish(done,10,dark);outlineText(done)
+  local d=styleFXLabel(panel,"Adicionado ao inventário • "..item.odds.." de chance",15,UDim2.fromScale(.06,.65),UDim2.fromScale(.88,.11),white,82);d.TextScaled=true
+  local done=new("TextButton",{Text="CONTINUAR",Font=Enum.Font.GothamBlack,TextColor3=white,TextScaled=true,BackgroundColor3=green,Position=UDim2.fromScale(.17,.79),Size=UDim2.fromScale(.66,.15),ZIndex=84},panel);polish(done,10,dark);outlineText(done)
   done.Activated:Connect(function() overlay:Destroy();reveal=nil;boxBusy=false;refreshJumpTab() end)
  end)
 end
@@ -412,22 +413,22 @@ local tab=1
 local productButtons={}
 local function refreshShop()
  local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Coins")
- balance.Text=tostring(v and v.Value or 0).." COINS"
+ balance.Text=tostring(v and v.Value or 0).." MOEDAS"
  if tab==3 then refreshJumpTab();return end
  for _,entry in ipairs(productButtons) do
   local item,b=entry.item,entry.button;local text=entry.text or b;local key,price,kind=item[1],item[3],item[6]
   local enabled=true
   if not kind then
    local owned=player:GetAttribute("Own_"..key)
-   text.Text=owned and (key=="Slapper" and "OWNED" or player:GetAttribute("EquippedTrail")==key and "UNEQUIP" or "EQUIP") or tostring(price).." COINS"
+   text.Text=owned and (key=="Slapper" and "ADQUIRIDO" or player:GetAttribute("EquippedTrail")==key and "DESEQUIPAR" or "EQUIPAR") or tostring(price).." MOEDAS"
    enabled=not (owned and key=="Slapper")
   elseif kind=="Rental" then
    enabled=config:GetAttribute("RentalReady_"..key)==true
-   text.Text=enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
+   text.Text=enabled and tostring(price).." Robux" or tostring(price).." Robux • INDISPONÍVEL"
   else
    local owned=player:GetAttribute("Pass_"..key)==true
    enabled=not owned and shopRemote:GetAttribute("PassReady_"..key)==true
-   text.Text=owned and "OWNED" or enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
+   text.Text=owned and "ADQUIRIDO" or enabled and tostring(price).." Robux" or tostring(price).." Robux • INDISPONÍVEL"
   end
   b.Active=enabled;b.AutoButtonColor=enabled;if b:IsA("ImageButton") then b.ImageTransparency=enabled and 0 or .4 else b.BackgroundColor3=enabled and (kind and green or gold) or Color3.fromRGB(77,86,104) end
  end
@@ -457,7 +458,7 @@ local function showTab(which)
    end
    local title=c:FindFirstChild("TrailName") or c:FindFirstChild("Title") or label(c,name,16,UDim2.fromOffset(132,15),UDim2.new(1,-148,0,46),white,Enum.Font.GothamBlack)
    title.Text=name;title.AnchorPoint=Vector2.zero;title.Position=UDim2.fromOffset(132,15);title.Size=UDim2.new(1,-148,0,46);title.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=12,MaxTextSize=27},title);title.TextWrapped=true;title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35;title.Visible=true
-   local desc=kind=="Rental" and "1 ROUND" or kind=="Pass" and "PERMANENT" or key=="Slapper" and "SLAP • 3s cooldown" or "COSMETIC"
+   local desc=kind=="Rental" and "1 RODADA" or kind=="Pass" and "PERMANENTE" or key=="Slapper" and "TAPA • Recarga de 3s" or "COSMÉTICO"
    local d=c:FindFirstChild("TrailRarity") or c:FindFirstChild("Desc") or label(c,desc,12,UDim2.fromOffset(132,67),UDim2.new(1,-148,0,36),white,Enum.Font.GothamBold)
    d.Text=desc;d.RichText=false;d.AnchorPoint=Vector2.zero;d.Position=UDim2.fromOffset(132,67);d.Size=UDim2.new(1,-148,0,36);d.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=18},d);d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35;d.Visible=true
    local b=cloneTemplate(kind and "RobuxButton" or "CoinButton",c)
@@ -524,6 +525,11 @@ UIS.InputBegan:Connect(function(input,processed) if not processed and input.KeyC
 player:GetAttributeChangedSignal("HeldPower"):Connect(refreshPower)
 player:GetAttributeChangedSignal("RoundActive"):Connect(refreshPower)
 player:GetAttributeChangedSignal("HasCrown"):Connect(refreshPower)
+local displayMessages={["Not enough coins"]="Moedas insuficientes",["Progress not loaded"]="Progresso ainda não carregado",["Try again"]="Tente novamente",["Save failed; try again"]="Falha ao salvar; tente novamente",["Please try again in a moment"]="Tente novamente em instantes",["Effect not owned"]="Você não possui esse efeito",["Jump effect updated"]="Efeito de pulo atualizado",["Buy this item first"]="Compre este item primeiro",["Owned - available next round"]="Adquirido — disponível na próxima rodada",["Trail updated"]="Rastro atualizado",["Champion unlocked!"]="Campeão desbloqueado!",["Challenge complete!"]="Desafio concluído!",["Rental added for next round"]="Aluguel adicionado para a próxima rodada",["Done"]="Concluído",["No rental"]="Sem aluguel",["Punch block"]="Bloco de soco",["Moving weight"]="Peso móvel",["Moving block"]="Bloco móvel",["Slapper"]="Mão de tapa",["Shockwave"]="Onda de choque"}
+local function translateMessage(value)
+ local str=tostring(value or "")
+ return displayMessages[str] or (str:sub(1,6)=="Shop: " and ("Loja: "..(displayMessages[str:sub(7)] or str:sub(7)))) or str
+end
 local matchToast=nil
 local function matchNotice(title,detail,color,duration)
  if matchToast then matchToast:Destroy() end
@@ -538,10 +544,10 @@ shopRemote.OnClientEvent:Connect(function(msg,value,seconds,impact)
  if msg=="Eliminated" then
   local reasons={["Touched the lava"]="Tocou na lava",["Fell outside the arena"]="Caiu fora da arena",["Character lost"]="Personagem eliminado"}
   local details=reasons[value] or tostring(value)
-  if impact and value~="Character lost" then details=details.." • Impacto recente: "..impact end
+  if impact and value~="Character lost" then details=details.." • Impacto recente: "..translateMessage(impact) end
   matchNotice("ELIMINADO • "..tostring(seconds or 0).."s sobrevividos",details,Color3.fromRGB(255,151,127),4)
  elseif msg=="ObstacleHit" then
-  matchNotice("CUIDADO!",tostring(value).." atingiu você",Color3.fromRGB(255,207,103),1.5)
+  matchNotice("CUIDADO!",translateMessage(value).." atingiu você",Color3.fromRGB(255,207,103),1.5)
  elseif msg=="JumpBoxResult" then boxRequest+=1;revealBox(value)
  elseif msg=="PowerCollected" then
   local info=powerInfo[value];if info then matchNotice(info.name,"Guardado • toque em USAR ou pressione Q",info.color,1.8) end
@@ -551,8 +557,8 @@ shopRemote.OnClientEvent:Connect(function(msg,value,seconds,impact)
  elseif msg=="CrownTaken" then matchNotice("COROA CONQUISTADA","Sobreviva com ela: +50 moedas",gold,2.2)
  elseif msg=="CrownLost" then matchNotice("COROA PERDIDA","Recupere a coroa antes do fim!",gold,1.8)
  elseif msg=="PowerUp" then powerToast(value)
- elseif msg=="JumpBoxError" then boxBusy=false;notice.Text=tostring(value)
- else notice.Text=tostring(msg) end
+ elseif msg=="JumpBoxError" then boxBusy=false;notice.Text=translateMessage(value)
+ else notice.Text=translateMessage(msg) end
  refreshShop()
 end)
 player.AttributeChanged:Connect(refreshShop)
@@ -563,17 +569,17 @@ showTab(1)
 local lobbyAction=RS:WaitForChild("LavaLobbyAction")
 local spectating=nil
 local activitiesOpen=false
-local activityToggle=new("TextButton",{Name="ActivitiesToggle",Text="ACTIVITIES",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-65),Size=UDim2.fromOffset(112,30),BackgroundColor3=Color3.fromRGB(29,42,62),TextColor3=white,Font=Enum.Font.GothamBold,TextSize=12,ZIndex=25,Visible=false},gui)
+local activityToggle=new("TextButton",{Name="ActivitiesToggle",Text="ATIVIDADES",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-65),Size=UDim2.fromOffset(112,30),BackgroundColor3=Color3.fromRGB(29,42,62),TextColor3=white,Font=Enum.Font.GothamBold,TextSize=12,ZIndex=25,Visible=false},gui)
 polish(activityToggle,8,Color3.fromRGB(91,119,153))
 local lobbyPanel=new("Frame",{Name="LobbyActivities",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-101),Size=UDim2.new(.76,0,0,86),BackgroundColor3=Color3.fromRGB(29,42,62),ZIndex=22,Visible=false},gui)
 new("UISizeConstraint",{MaxSize=Vector2.new(420,86)},lobbyPanel);polish(lobbyPanel,14,Color3.fromRGB(105,150,204))
-local lobbyTitle=label(lobbyPanel,"NEXT ROUND SOON",15,UDim2.new(0,8,0,4),UDim2.new(1,-16,0,28),white,Enum.Font.GothamBold);lobbyTitle.ZIndex=23
+local lobbyTitle=label(lobbyPanel,"PRÓXIMA RODADA EM BREVE",15,UDim2.new(0,8,0,4),UDim2.new(1,-16,0,28),white,Enum.Font.GothamBold);lobbyTitle.ZIndex=23
 local function activityButton(text,x,color)
  local b=new("TextButton",{Text=text,Font=Enum.Font.GothamBold,TextScaled=true,TextColor3=white,BackgroundColor3=color,Position=UDim2.new(x,6,0,36),Size=UDim2.new(.5,-12,0,42),ZIndex=24},lobbyPanel)
  polish(b,9,dark);outlineText(b);new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=16},b);return b
 end
-local practice=activityButton("PRACTICE OBBY",0,Color3.fromRGB(37,163,92))
-local spectate=activityButton("WATCH PLAYERS",.5,Color3.fromRGB(62,103,179))
+local practice=activityButton("TREINAR PARKOUR",0,Color3.fromRGB(37,163,92))
+local spectate=activityButton("ASSISTIR JOGADORES",.5,Color3.fromRGB(62,103,179))
 local function ownCamera()
  spectating=nil
  local cam=workspace.CurrentCamera
@@ -620,13 +626,13 @@ local function refreshLobbyActivities()
  if active then activitiesOpen=false end
  local show=not active and not shade.Visible and phase~="Voting" and not (victoryOverlay and victoryOverlay.Parent) and not (matchToast and matchToast.Parent)
  activityToggle.Visible=show
- activityToggle.Text=activitiesOpen and "CLOSE  ×" or spectating and "WATCHING  ▾" or inObby and "PRACTICE  ▾" or "ACTIVITIES  ▾"
+ activityToggle.Text=activitiesOpen and "FECHAR  ×" or spectating and "ASSISTINDO  ▾" or inObby and "TREINO  ▾" or "ATIVIDADES  ▾"
  lobbyPanel.Visible=show and activitiesOpen
- practice.Text=inObby and "JOIN NEXT ROUND" or "PRACTICE OBBY"
- spectate.Text=spectating and "BACK TO LOBBY" or "WATCH PLAYERS"
+ practice.Text=inObby and "ENTRAR NA PRÓXIMA" or "TREINAR PARKOUR"
+ spectate.Text=spectating and "VOLTAR AO LOBBY" or "ASSISTIR JOGADORES"
  spectate.Visible=fighting and available
  practice.Size=spectate.Visible and UDim2.new(.5,-12,0,42) or UDim2.new(1,-12,0,42)
- lobbyTitle.Text=spectating and ("WATCHING "..spectating.DisplayName) or inObby and "PRACTICE • CHECKPOINTS SAVED" or fighting and ("NEXT ROUND SOON • "..tostring(state:GetAttribute("Seconds") or 0).."s LEFT") or "PRACTICE OR JOIN THE NEXT ROUND"
+ lobbyTitle.Text=spectating and ("ASSISTINDO "..spectating.DisplayName) or inObby and "TREINO • PROGRESSO SALVO" or fighting and ("PRÓXIMA RODADA • "..tostring(state:GetAttribute("Seconds") or 0).."s RESTANTES") or "TREINE OU ENTRE NA PRÓXIMA RODADA"
 end
 player:GetAttributeChangedSignal("RoundActive"):Connect(refreshLobbyActivities)
 player:GetAttributeChangedSignal("InLobbyObby"):Connect(refreshLobbyActivities)
@@ -634,8 +640,8 @@ player.CharacterAdded:Connect(function() spectating=nil;activitiesOpen=false end
 
 -- Flight controls appear only while a purchased flying tool is equipped.
 local vertical=0
-local up=new("TextButton",{Text="▲ UP",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,-45),Visible=false},gui);polish(up,10,muted)
-local down=new("TextButton",{Text="▼ DOWN",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,2),Visible=false},gui);polish(down,10,muted)
+local up=new("TextButton",{Text="▲ SUBIR",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,-45),Visible=false},gui);polish(up,10,muted)
+local down=new("TextButton",{Text="▼ DESCER",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,2),Visible=false},gui);polish(down,10,muted)
 local function control(b,d)
  b.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then vertical=d end end)
  b.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then vertical=0 end end)

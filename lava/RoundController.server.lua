@@ -333,11 +333,14 @@ local dropCrown
 local usePower
 -- Import only geometry into unparented containers; third-party scripts never run.
 local InsertService=game:GetService("InsertService")
+local AssetService=game:GetService("AssetService")
 local importedGear={}
 local gearAssets={Slapper=130073515387561,Carpet=6830417572}
 for key,id in pairs(gearAssets) do
  task.spawn(function()
-  local ok,asset=pcall(function() return InsertService:LoadAsset(id) end)
+  local ok,asset=pcall(function() return AssetService:LoadAssetAsync(id) end)
+  if not ok or not asset then ok,asset=pcall(function() return InsertService:LoadAsset(id) end) end
+  if (not ok or not asset) and key=="Carpet" then ok,asset=pcall(function() return InsertService:LoadAsset(225921000) end) end
   if not ok or not asset then warn("Creator Store model unavailable",key);return end
   local original=asset:FindFirstChildWhichIsA("Tool",true)
   local handle=original and original:FindFirstChild("Handle")
@@ -355,7 +358,7 @@ for key,id in pairs(gearAssets) do
    end
   end
   asset:Destroy()
-  if visual.PrimaryPart then importedGear[key]=visual else visual:Destroy() end
+  if visual.PrimaryPart then importedGear[key]=visual;shop:SetAttribute("Imported_"..key,true) else visual:Destroy() end
  end)
 end
 local function gearVisual(key,parent,root,offset,targetSize)
@@ -415,6 +418,7 @@ local function toolFor(p,key)
      local horizontal=Vector3.new(delta.X,0,delta.Z)
      if horizontal.Magnitude>.1 then
       tr:ApplyImpulse((horizontal.Unit*27+Vector3.new(0,9,0))*tr.AssemblyMass)
+      tr:SetAttribute("LavaImpactUntil",workspace:GetServerTimeNow()+.4)
       entry.lastImpactAt=os.clock();entry.lastImpactKind="Slapper"
       if dropCrown then dropCrown(target) end
       shop:FireClient(target,"ObstacleHit","Slapper")
@@ -585,14 +589,14 @@ dropCrown=function(p)
  if crownVisual then crownVisual:Destroy();crownVisual=nil end
  p:SetAttribute("HasCrown",false);crownHolder=nil
  local pos=crownOrigin
- if root then
+ if root and powerFolder then
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c,powerFolder};params.RespectCanCollide=true
   local hit=workspace:Raycast(root.Position+Vector3.new(0,2,0),Vector3.new(0,-18,0),params)
   if hit and hit.Instance.Anchored then pos=hit.Position+Vector3.new(0,2,0) end
  end
  if crown then crown:Destroy() end
  crown=crownShape(powerFolder or workspace,pos,nil);crownUnlock=os.clock()+1.4
- shop:FireClient(p,"CrownLost")
+ if p.Parent==Players then shop:FireClient(p,"CrownLost") end
 end
 local function tickCrown(lavaTop)
  if not crownOrigin or not powerFolder then return end
@@ -633,6 +637,9 @@ usePower=function(p)
     if r and th and th.Health>0 then
      local delta=r.Position-root.Position;local horizontal=Vector3.new(delta.X,0,delta.Z)
      if delta.Magnitude<=13 and horizontal.Magnitude>.1 then
+      local ray=RaycastParams.new();ray.FilterType=Enum.RaycastFilterType.Exclude;ray.FilterDescendantsInstances={c,other.character,powerFolder};ray.RespectCanCollide=true
+      local blocked=workspace:Raycast(root.Position,delta,ray)
+      if blocked then continue end
       r:SetAttribute("LavaImpactUntil",workspace:GetServerTimeNow()+.4)
       r:ApplyImpulse((horizontal.Unit*30+Vector3.new(0,12,0))*r.AssemblyMass)
       other.lastImpactAt=os.clock();other.lastImpactKind="Shockwave"

@@ -13,10 +13,32 @@ local ids={"City","Pirates","Lab"}
 local store=DSS:GetDataStore("LavaProgress_v1")
 local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaTotalHeight_v2"),Time=DSS:GetOrderedDataStore("LavaTotalSurvival_v2")}
 local ROUND=60
-local PREP=5
+local PREP=12
 local PRIZE_POOL=100
-local MIN_SPEED=1.7
-local MAX_SPEED=5.4
+Players.RespawnTime=2
+-- Gentle entry, gradual acceleration. Final rise = 149 studs over 60s.
+local function lavaRise(t)
+ local rise=0
+ for _,seg in ipairs({{12,.5,1.4},{28,1.4,3},{20,3,4.6}}) do
+  local d=math.clamp(t,0,seg[1])
+  rise+=seg[2]*d+(seg[3]-seg[2])*d*d/(2*seg[1])
+  t-=d
+  if t<=0 then break end
+ end
+ return rise
+end
+-- Existing, walkable ramp entry platforms. No mandatory ladder or blind run.
+local entrances={
+ City={"ParkingGarage","GarageRampEntry_387",-7},
+ Pirates={"CoastalCliffs","RockTrailEntry_100",-8},
+ Lab={"UtilityGalleries","ServiceRampEntry_137",-7},
+}
+local function entryPlatform(arena)
+ local e=entrances[arena.Name]
+ local folder=e and arena:FindFirstChild(e[1])
+ local platform=folder and folder:FindFirstChild(e[2])
+ return platform or arena.Start,e and e[3] or 0
+end
 local phase="Waiting"
 local votes,active,voteRate,profiles={},{},{},{}
 local function status(p,t,detail)
@@ -563,6 +585,12 @@ local obbyFolder=Instance.new("Folder");obbyFolder.Name="LobbyChallenge";obbyFol
 local checkpoints={}
 local obbyProgress={}
 local obbyClaiming={}
+local lobbyAction=Instance.new("RemoteEvent");lobbyAction.Name="LavaLobbyAction";lobbyAction.Parent=RS
+local lobbyRate={}
+local function practiceState(p,index)
+ obbyProgress[p]=index
+ p:SetAttribute("InLobbyObby",index~=nil)
+end
 local function block(name,pos,size,color)
  local b=Instance.new("Part");b.Name=name;b.Position=pos;b.Size=size;b.Anchored=true;b.Color=color;b.Material=Enum.Material.SmoothPlastic;b.TopSurface=Enum.SurfaceType.Smooth;b.Parent=obbyFolder;return b
 end
@@ -573,15 +601,15 @@ end
 local bridge=block("ChallengeBridge",Vector3.new(62,80.5,34),Vector3.new(22,1,10),Color3.fromRGB(68,79,105))
 local startPad=block("ChallengeStart",Vector3.new(77,81,34),Vector3.new(8,1,8),Color3.fromRGB(55,210,125));sign(startPad,"JUMP CHALLENGE\nFREE EXCLUSIVE EFFECT")
 table.insert(checkpoints,startPad)
-local spots={{86,82,34},{95,83.5,36},{104,85,32},{113,86.5,36},{122,88,32},{131,90,34},{140,91.5,30},{149,93,34},{158,94.5,38},{167,96,34},{176,97.5,30},{185,99,34}}
+local spots={{85,81.7,34},{93,82.5,34},{101,83.4,35},{109,84.4,34},{117,85.5,32},{125,86.6,34},{134,88,30},{143,89.5,34},{152,91,38},{161,92.5,34},{170,94,30},{179,95.5,34}}
 for i,v in ipairs(spots) do
- local pad=block("Stage"..i,Vector3.new(v[1],v[2],v[3]),Vector3.new(i%3==0 and 5 or 6,1.2,5.5),Color3.fromHSV(i/#spots,.7,.95))
+ local pad=block("Stage"..i,Vector3.new(v[1],v[2],v[3]),Vector3.new(i<=6 and 7 or (i%3==0 and 5 or 6),1.2,i<=6 and 7 or 5.5),Color3.fromHSV(i/#spots,.7,.95))
  table.insert(checkpoints,pad)
 end
-local finish=block("ChallengeFinish",Vector3.new(194,100,34),Vector3.new(8,1.5,8),Color3.fromRGB(255,204,52));sign(finish,"CHAMPION\nEXCLUSIVE JUMP EFFECT");table.insert(checkpoints,finish)
+local finish=block("ChallengeFinish",Vector3.new(188,97,34),Vector3.new(8,1.5,8),Color3.fromRGB(255,204,52));sign(finish,"CHAMPION\nEXCLUSIVE JUMP EFFECT");table.insert(checkpoints,finish)
 bridge.Touched:Connect(function(part)
  local c=part:FindFirstAncestorOfClass("Model");local p=c and Players:GetPlayerFromCharacter(c)
- if p and not obbyClaiming[p] then obbyProgress[p]=nil end
+ if p and not obbyClaiming[p] then practiceState(p,nil) end
 end)
 local catch=block("ChallengeReturn",Vector3.new(137,67,34),Vector3.new(130,1,43),Color3.fromRGB(48,55,70));catch.Transparency=.65
 local function characterPlayer(part)
@@ -589,7 +617,15 @@ local function characterPlayer(part)
 end
 catch.Touched:Connect(function(part)
  local p=characterPlayer(part)
- if p and not active[p] then obbyProgress[p]=nil;lobbyReturn(p) end
+ if p and not active[p] and not obbyClaiming[p] then
+  local checkpoint=checkpoints[obbyProgress[p] or 1]
+  local c=p.Character
+  if c and checkpoint then
+   practiceState(p,obbyProgress[p] or 1)
+   c:PivotTo(checkpoint.CFrame+Vector3.new(0,4,0))
+   local root=c:FindFirstChild("HumanoidRootPart");if root then root.AssemblyLinearVelocity=Vector3.zero end
+  end
+ end
 end)
 for i,pad in ipairs(checkpoints) do
  pad.Touched:Connect(function(part)
@@ -597,9 +633,9 @@ for i,pad in ipairs(checkpoints) do
   if not p or active[p] or obbyClaiming[p] then return end
   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
   if not root or (root.Position-pad.Position).Magnitude>7 then return end
-  if i==1 then obbyProgress[p]=1;return end
+  if i==1 then if not obbyProgress[p] then practiceState(p,1) end;return end
   if obbyProgress[p]~=i-1 then return end
-  obbyProgress[p]=i
+  practiceState(p,i)
   if i==#checkpoints then
    obbyClaiming[p]=true
    task.spawn(function()
@@ -608,13 +644,28 @@ for i,pad in ipairs(checkpoints) do
      return "Challenge complete!"
     end)
     shop:FireClient(p,msg)
-    obbyProgress[p]=nil;obbyClaiming[p]=nil
+    practiceState(p,nil);obbyClaiming[p]=nil
     if p.Parent==Players and not active[p] then lobbyReturn(p) end
    end)
   end
  end)
 end
 
+lobbyAction.OnServerEvent:Connect(function(p,action)
+ if active[p] or obbyClaiming[p] or os.clock()-(lobbyRate[p] or -100)<.65 then return end
+ lobbyRate[p]=os.clock()
+ if action=="practice" then
+  local c=p.Character;local h=c and c:FindFirstChildOfClass("Humanoid")
+  if not h or h.Health<=0 then return end
+  local pad=checkpoints[obbyProgress[p] or 1]
+  if not pad then return end
+  practiceState(p,obbyProgress[p] or 1)
+  c:PivotTo(pad.CFrame+Vector3.new(0,4,0))
+  local root=c:FindFirstChild("HumanoidRootPart");if root then root.AssemblyLinearVelocity=Vector3.zero end
+ elseif action=="join" then
+  practiceState(p,nil);lobbyReturn(p)
+ end
+end)
 local function record(p,entry,won,payout)
  local profile=profiles[p]
  if not profile or not entry or entry.recorded then return end
@@ -633,6 +684,8 @@ local function removeActive(p)
  local entry=active[p]
  if not entry then return end
  active[p]=nil
+ p:SetAttribute("RoundActive",false)
+ p:SetAttribute("LastSurvival",entry.seconds or 0)
  resetBoost(entry)
  clearGear(p)
  record(p,entry)
@@ -650,6 +703,9 @@ local function setup(p)
  end
  stats.Parent=p
  p:SetAttribute("MapVote",0)
+ p:SetAttribute("RoundActive",false)
+ p:SetAttribute("InLobbyObby",false)
+ p:SetAttribute("LastSurvival",0)
  p:SetAttribute("BestHeight",0)
  p:SetAttribute("BestSurvival",0)
  p:SetAttribute("TotalHeight",0)
@@ -662,8 +718,9 @@ local function setup(p)
     if newState==Enum.HumanoidStateType.Jumping and os.clock()-lastJump>.35 then lastJump=os.clock();jumpBurst(p,c) end
    end)
    task.defer(applyTrail,p)
+   task.defer(function() if p.Character==c and not active[p] then lobbyReturn(p) end end)
    hum.Died:Connect(function()
-    obbyProgress[p]=nil
+    practiceState(p,nil)
     if active[p] and active[p].character==c then removeActive(p) end
    end)
   end
@@ -686,7 +743,7 @@ local function award(p,entry,payout,winnerCount)
 end
 Players.PlayerAdded:Connect(setup)
 Players.PlayerRemoving:Connect(function(p)
- votes[p]=nil;voteRate[p]=nil;rate[p]=nil;slaps[p]=nil;obbyProgress[p]=nil;obbyClaiming[p]=nil;clearGear(p)
+ votes[p]=nil;voteRate[p]=nil;rate[p]=nil;slaps[p]=nil;obbyProgress[p]=nil;obbyClaiming[p]=nil;lobbyRate[p]=nil;clearGear(p)
  removeActive(p)
  if phase=="Voting" then counts() end
  local profile=profiles[p]
@@ -782,7 +839,8 @@ local function round(index)
  local initial=lava.Position
  local initialSize=lava.Size
  local bottom=initial.Y-initialSize.Y/2
- local center=arena.Start.Position
+ local platform,offset=entryPlatform(arena)
+ local center=platform.Position
  local baseY=arena.Ground.Position.Y+arena.Ground.Size.Y/2
  local maxHeight=arena:FindFirstChild("Finish").Position.Y+10
  local hazardContext=Hazards.new(arena)
@@ -800,8 +858,10 @@ local function round(index)
   local root=c and c:FindFirstChild("HumanoidRootPart")
   if h and h.Health>0 and root and not obbyProgress[p] and not obbyClaiming[p] then
    active[p]={character=c,peak=0,seconds=0}
-   local angle=i*2.4;local radius=math.min(7,2+math.sqrt(i))
-   local pos=center+Vector3.new(math.cos(angle)*radius,4,math.sin(angle)*radius)
+   p:SetAttribute("RoundActive",true)
+   local dx=math.clamp(offset+((i-1)%5-2)*2.8,-platform.Size.X/2+1.5,platform.Size.X/2-1.5)
+   local dz=math.clamp(1.8-math.floor((i-1)/5)%3*1.7,-platform.Size.Z/2+1.3,platform.Size.Z/2-1.3)
+   local pos=center+Vector3.new(dx,platform.Size.Y/2+3.4,dz)
    c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)));root.AssemblyLinearVelocity=Vector3.zero
   end
  end
@@ -809,7 +869,7 @@ local function round(index)
  local epoch=workspace:GetServerTimeNow()
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
- Hazards.start(hazardContext,epoch,active)
+ local hazardsStarted=false
  local function trackHeight(entry)
   local c=entry.character
   local root=c and c:FindFirstChild("HumanoidRootPart")
@@ -823,7 +883,7 @@ local function round(index)
  end
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
-  status("Get ready",t,names[index].." | Find high ground!")
+  status("Get ready",t,"Follow the ramp UP! Lava starts soon.")
   local deadline=os.clock()+1
   repeat
    for _,entry in pairs(active) do trackHeight(entry) end
@@ -837,8 +897,13 @@ local function round(index)
  local winners=0
  while aliveCount()>0 do
   local elapsed=math.min(ROUND,os.clock()-start)
-  local speed=MIN_SPEED+(MAX_SPEED-MIN_SPEED)*elapsed/ROUND
-  local lavaTop=initial.Y+initialSize.Y/2+MIN_SPEED*elapsed+(MAX_SPEED-MIN_SPEED)*elapsed*elapsed/(2*ROUND)
+  if not hazardsStarted and elapsed>=8 then
+   hazardsStarted=true
+   local hazardEpoch=workspace:GetServerTimeNow()
+   state:SetAttribute("HazardEpoch",hazardEpoch)
+   Hazards.start(hazardContext,hazardEpoch,active)
+  end
+  local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
@@ -864,13 +929,13 @@ local function round(index)
     if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
      removeActive(p);hum.Health=0
     elseif elapsed>=ROUND then
-     active[p]=nil;resetBoost(entry);clearGear(p);table.insert(survivors,{player=p,entry=entry})
+     active[p]=nil;p:SetAttribute("RoundActive",false);resetBoost(entry);clearGear(p);table.insert(survivors,{player=p,entry=entry})
     end
    end
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,string.format("%s | %d alive | 100 coin pot",names[index],aliveCount()))
+   status("SURVIVE!",remaining,elapsed<8 and "Keep climbing! Obstacles activate soon." or string.format("%s | %d alive | 100 coin pot",names[index],aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)

@@ -10,9 +10,14 @@ local spawn=workspace:WaitForChild("LobbySpawn")
 local names={"Skyline City","Pirate Cove","Volcano Lab"}
 local ids={"City","Pirates","Lab"}
 local store=DSS:GetDataStore("LavaProgress_v1")
+local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaHeight_v1"),Time=DSS:GetOrderedDataStore("LavaTime_v1")}
+local ROUND=150
+local PREP=10
+local REWARD=50
+local MIN_SPEED=.45
+local MAX_SPEED=2.1
 local phase="Waiting"
 local votes,active,voteRate,profiles={},{},{},{}
-local REWARD=50
 local function status(p,t,detail)
  phase=p
  state:SetAttribute("Phase",p)
@@ -37,10 +42,12 @@ voteEvent.OnServerEvent:Connect(function(p,i)
 end)
 local function lobbyReturn(p)
  local c=p.Character
- if c and c:FindFirstChild("HumanoidRootPart") then
+ local root=c and c:FindFirstChild("HumanoidRootPart")
+ local h=c and c:FindFirstChildOfClass("Humanoid")
+ if root and h and h.Health>0 then
   c:PivotTo(spawn.CFrame+Vector3.new(0,4,0))
-  c.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
-  c.HumanoidRootPart.AssemblyAngularVelocity=Vector3.zero
+  root.AssemblyLinearVelocity=Vector3.zero
+  root.AssemblyAngularVelocity=Vector3.zero
  end
 end
 local function updateStats(p,profile)
@@ -48,67 +55,122 @@ local function updateStats(p,profile)
  if not stats then return end
  stats.Coins.Value=profile.coins
  stats.Wins.Value=profile.wins
+ p:SetAttribute("BestHeight",profile.height)
+ p:SetAttribute("BestSurvival",profile.time)
+end
+local function number(v) return math.max(0,math.floor(tonumber(v) or 0)) end
+local function load(p,profile)
+ if profile.loaded or profile.loading then return end
+ profile.loading=true
+ local ok,data=pcall(function() return store:GetAsync(tostring(p.UserId)) end)
+ if ok then
+  profile.loaded=true
+  if type(data)=="table" then
+   profile.coins+=number(data.coins);profile.wins+=number(data.wins)
+   profile.height=math.max(profile.height,number(data.height))
+   profile.time=math.max(profile.time,number(data.time))
+  end
+  profile.indexDirty=true
+  if p.Parent==Players then updateStats(p,profile) end
+ else warn("Progress load failed; retry scheduled") end
+ profile.loading=false
+end
+local function flush(p,profile)
+ if profile.saving or profile.loading then return end
+ if not profile.loaded then load(p,profile) end
+ if not profile.loaded then return end
+ profile.saving=true
+ local batch=table.clone(profile.pending)
+ local height,time=profile.height,profile.time
+ local saved=nil
+ if #batch>0 or height>profile.savedHeight or time>profile.savedTime then
+  local ok,result=pcall(function()
+   return store:UpdateAsync(tostring(p.UserId),function(old)
+    old=type(old)=="table" and old or {}
+    local coins,wins=number(old.coins),number(old.wins)
+    local receipts=type(old.receipts)=="table" and old.receipts or {}
+    local seen={}
+    for _,id in ipairs(receipts) do seen[id]=true end
+    for _,id in ipairs(batch) do
+     if not seen[id] then coins+=REWARD;wins+=1;table.insert(receipts,id);seen[id]=true end
+    end
+    while #receipts>80 do table.remove(receipts,1) end
+    return {coins=coins,wins=wins,height=math.max(number(old.height),height),time=math.max(number(old.time),time),receipts=receipts}
+   end)
+  end)
+  if ok and type(result)=="table" then
+   saved=result
+   for _=1,#batch do table.remove(profile.pending,1) end
+   profile.savedHeight=number(saved.height);profile.savedTime=number(saved.time)
+   profile.height=math.max(profile.height,profile.savedHeight);profile.time=math.max(profile.time,profile.savedTime)
+   profile.coins=number(saved.coins)+#profile.pending*REWARD;profile.wins=number(saved.wins)+#profile.pending
+   profile.indexDirty=true
+   if p.Parent==Players then updateStats(p,profile) end
+  else warn("Progress save failed",result);profile.saving=false;return end
+ end
+ if profile.indexDirty then
+  local values={Wins=profile.wins-#profile.pending,Height=profile.savedHeight,Time=profile.savedTime}
+  local allOK=true
+  for kind,value in pairs(values) do
+   if value>0 and value>(profile.indexed[kind] or 0) then
+    local ok=pcall(function()
+     rankStores[kind]:UpdateAsync(tostring(p.UserId),function(old) return math.max(number(old),value) end)
+    end)
+    if ok then profile.indexed[kind]=value else allOK=false end
+   end
+  end
+  profile.indexDirty=not allOK
+ end
+ profile.saving=false
+end
+local function record(p,entry)
+ local profile=profiles[p]
+ if not profile or not entry then return end
+ profile.height=math.max(profile.height,entry.peak or 0)
+ profile.time=math.max(profile.time,entry.seconds or 0)
+ updateStats(p,profile)
+end
+local function removeActive(p)
+ local entry=active[p]
+ if not entry then return end
+ active[p]=nil
+ record(p,entry)
+ local profile=profiles[p]
+ if profile then task.spawn(flush,p,profile) end
 end
 local function setup(p)
  if profiles[p] then return end
- local profile={coins=0,wins=0,loaded=false,ready=false,pending={},saving=false}
+ local profile={coins=0,wins=0,height=0,time=0,loaded=false,loading=false,pending={},saving=false,savedHeight=0,savedTime=0,indexDirty=false,indexed={}}
  profiles[p]=profile
  local stats=Instance.new("Folder")
  stats.Name="leaderstats"
  for _,name in ipairs({"Coins","Wins"}) do
-  local value=Instance.new("IntValue")
-  value.Name=name
-  value.Parent=stats
+  local value=Instance.new("IntValue");value.Name=name;value.Parent=stats
  end
  stats.Parent=p
  p:SetAttribute("MapVote",0)
+ p:SetAttribute("BestHeight",0)
+ p:SetAttribute("BestSurvival",0)
  local function onCharacter(c)
   local hum=c:WaitForChild("Humanoid",10)
   if hum then
-   hum.Died:Connect(function() if active[p]==c then active[p]=nil end end)
+   hum.Died:Connect(function()
+    if active[p] and active[p].character==c then removeActive(p) end
+   end)
   end
  end
  p.CharacterAdded:Connect(onCharacter)
  if p.Character then task.spawn(onCharacter,p.Character) end
  task.spawn(function()
-  local ok,data=pcall(function() return store:GetAsync(tostring(p.UserId)) end)
-  if ok then
-   profile.loaded=true
-   if type(data)=="table" then profile.coins+=tonumber(data.coins) or 0;profile.wins+=tonumber(data.wins) or 0 end
-  else warn("Progress load failed; using session balance") end
-  profile.ready=true
-  if p.Parent==Players then updateStats(p,profile) end
+  load(p,profile)
+  if profile.loaded then flush(p,profile) end
  end)
 end
-local function flush(p,profile)
- if profile.saving or not profile.loaded or #profile.pending==0 then return end
- profile.saving=true
- local batch=table.clone(profile.pending)
- local ok,err=pcall(function()
-  store:UpdateAsync(tostring(p.UserId),function(old)
-   old=type(old)=="table" and old or {}
-   local coins=tonumber(old.coins) or 0
-   local wins=tonumber(old.wins) or 0
-   local receipts=type(old.receipts)=="table" and old.receipts or {}
-   local seen={}
-   for _,id in ipairs(receipts) do seen[id]=true end
-   for _,id in ipairs(batch) do
-    if not seen[id] then
-     coins+=REWARD;wins+=1;table.insert(receipts,id);seen[id]=true
-    end
-   end
-   while #receipts>80 do table.remove(receipts,1) end
-   return {coins=coins,wins=wins,receipts=receipts}
-  end)
- end)
- if ok then for _=1,#batch do table.remove(profile.pending,1) end else warn("Progress save failed",err) end
- profile.saving=false
-end
-local function award(p)
+local function award(p,entry)
  local profile=profiles[p]
  if not profile then return end
- profile.coins+=REWARD
- profile.wins+=1
+ record(p,entry)
+ profile.coins+=REWARD;profile.wins+=1
  table.insert(profile.pending,Http:GenerateGUID(false))
  updateStats(p,profile)
  lobbyReturn(p)
@@ -117,14 +179,16 @@ local function award(p)
 end
 Players.PlayerAdded:Connect(setup)
 Players.PlayerRemoving:Connect(function(p)
- votes[p]=nil;active[p]=nil;voteRate[p]=nil
+ votes[p]=nil;voteRate[p]=nil
+ removeActive(p)
  if phase=="Voting" then counts() end
  local profile=profiles[p]
  if profile then
   task.spawn(function()
-   for _=1,3 do
-    if profile.saving then task.wait(1) else flush(p,profile) end
-    if #profile.pending==0 then break end
+   for _=1,5 do
+    if profile.saving or profile.loading then task.wait(1) else flush(p,profile) end
+    if #profile.pending==0 and profile.height<=profile.savedHeight and profile.time<=profile.savedTime and not profile.indexDirty then break end
+    task.wait(.5)
    end
    profiles[p]=nil
   end)
@@ -133,105 +197,158 @@ end)
 for _,p in ipairs(Players:GetPlayers()) do setup(p) end
 task.spawn(function()
  while true do
-  task.wait(30)
+  task.wait(45)
   for p,profile in pairs(profiles) do task.spawn(flush,p,profile) end
  end
 end)
 game:BindToClose(function()
  for p,profile in pairs(profiles) do task.spawn(flush,p,profile) end
- local stop=os.clock()+8
- while os.clock()<stop do
-  local pending=false
-  for _,profile in pairs(profiles) do if profile.saving then pending=true end end
-  if not pending then break end
-  task.wait(.2)
+ local stop=os.clock()+20
+ repeat
+  local busy=false
+  for p,profile in pairs(profiles) do
+   if profile.saving or profile.loading then busy=true
+   elseif #profile.pending>0 or profile.height>profile.savedHeight or profile.time>profile.savedTime or profile.indexDirty then busy=true;task.spawn(flush,p,profile) end
+  end
+  if not busy then break end
+  task.wait(1)
+ until os.clock()>=stop
+end)
+-- Global top ten; keep the last valid page if the datastore is temporarily unavailable.
+local boards=workspace:WaitForChild("Lobby"):WaitForChild("Leaderboards")
+local nameCache={}
+local function username(key)
+ local uid=tonumber(key)
+ if not uid then return "Unknown" end
+ if nameCache[uid] then return nameCache[uid] end
+ local ok,n=pcall(function() return Players:GetNameFromUserIdAsync(uid) end)
+ if ok then nameCache[uid]=n;return n end
+ return "Player "..key
+end
+local function formatted(kind,value)
+ if kind=="Height" then return tostring(value).." studs" end
+ if kind=="Time" then return string.format("%d:%02d",math.floor(value/60),value%60) end
+ return tostring(value)
+end
+local function refreshBoard(kind)
+ local board=boards:FindFirstChild(kind)
+ if not board then return end
+ local gui=board:FindFirstChild("RankGui")
+ if not gui then return end
+ local ok,pages=pcall(function() return rankStores[kind]:GetSortedAsync(false,10,1) end)
+ if not ok then gui.Status.Text="Global ranking temporarily unavailable";return end
+ local page=pages:GetCurrentPage()
+ for i=1,10 do
+  local row=gui:FindFirstChild("Row"..i)
+  local item=page[i]
+  if item then row.Text=string.format("%02d   %s   |   %s",i,username(item.key),formatted(kind,item.value))
+  else row.Text=string.format("%02d   —",i) end
+ end
+ gui.Status.Text="GLOBAL TOP 10  |  Updated every 60s"
+end
+task.spawn(function()
+ while true do
+  for _,kind in ipairs({"Wins","Height","Time"}) do
+   local ok,err=pcall(refreshBoard,kind)
+   if not ok then warn("Rank board",kind,err) end
+  end
+  task.wait(60)
  end
 end)
 local function countdown(p,n,detail)
- for t=n,1,-1 do
-  status(p,t,detail)
-  task.wait(1)
-  if #Players:GetPlayers()==0 then return false end
- end
+ for t=n,1,-1 do status(p,t,detail);task.wait(1);if #Players:GetPlayers()==0 then return false end end
  return true
 end
 local function aliveCount()
  local n=0
- for p,c in pairs(active) do
+ for p,entry in pairs(active) do
+  local c=entry.character
   local h=c and c:FindFirstChildOfClass("Humanoid")
-  if p.Parent~=Players or p.Character~=c or not h or h.Health<=0 then active[p]=nil else n+=1 end
+  if p.Parent~=Players or p.Character~=c or not h or h.Health<=0 then removeActive(p) else n+=1 end
  end
  return n
 end
 local function round(index)
  local arena=maps[ids[index]]
  local lava=arena.Lava
- local finish=arena.Finish
- local dismount=arena:FindFirstChild("LadderDismount")
  local initial=lava.Position
  local initialSize=lava.Size
- local lavaBottom=initial.Y-initialSize.Y/2
+ local bottom=initial.Y-initialSize.Y/2
  local center=arena.Start.Position
- local topFinish=finish.Position.Y+finish.Size.Y/2
- local winners=0
- active={}
- local roster=Players:GetPlayers()
- for i,p in ipairs(roster) do
-  local c=p.Character
-  local h=c and c:FindFirstChildOfClass("Humanoid")
-  if h and h.Health>0 and c:FindFirstChild("HumanoidRootPart") then
-   active[p]=c
-   local angle=i*2.4
-   local radius=math.min(6,2+math.sqrt(i))
-   local pos=center+Vector3.new(math.cos(angle)*radius,4,math.sin(angle)*radius)
-   c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)))
-   c.HumanoidRootPart.AssemblyLinearVelocity=Vector3.zero
+ local baseY=arena.Ground.Position.Y+arena.Ground.Size.Y/2
+ local maxHeight=arena:FindFirstChild("Finish").Position.Y+10
+ local exits={}
+ for _,folder in ipairs(arena:GetChildren()) do
+  if string.sub(folder.Name,1,14)=="LadderDismount" then
+   local t=folder:FindFirstChild("Trigger");local l=folder:FindFirstChild("Landing")
+   if t and l then table.insert(exits,{trigger=t,landing=l}) end
   end
  end
- for t=10,1,-1 do status("Get ready",t,names[index].." | Lava rises in "..t.."s");task.wait(1) end
- local duration=math.ceil((topFinish+1.5-(initial.Y+initialSize.Y/2))/0.95)
+ active={}
+ for i,p in ipairs(Players:GetPlayers()) do
+  local c=p.Character
+  local h=c and c:FindFirstChildOfClass("Humanoid")
+  local root=c and c:FindFirstChild("HumanoidRootPart")
+  if h and h.Health>0 and root then
+   active[p]={character=c,peak=0,seconds=0}
+   local angle=i*2.4;local radius=math.min(7,2+math.sqrt(i))
+   local pos=center+Vector3.new(math.cos(angle)*radius,4,math.sin(angle)*radius)
+   c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)));root.AssemblyLinearVelocity=Vector3.zero
+  end
+ end
+ for t=PREP,1,-1 do
+  if aliveCount()==0 then break end
+  status("Get ready",t,names[index].." | Find high ground!")
+  task.wait(1)
+ end
  local start=os.clock()
  local last=-1
+ local winners=0
  while aliveCount()>0 do
-  local elapsed=math.min(duration,os.clock()-start)
-  local fraction=elapsed/duration
-  local lavaTop=initial.Y+initialSize.Y/2+(topFinish+1.5-initial.Y-initialSize.Y/2)*fraction
-  lava.Size=Vector3.new(initialSize.X,lavaTop-lavaBottom,initialSize.Z)
-  lava.Position=Vector3.new(initial.X,(lavaTop+lavaBottom)/2,initial.Z)
-  local remaining=math.ceil(duration-elapsed)
-  for p,c in pairs(active) do
+  local elapsed=math.min(ROUND,os.clock()-start)
+  local speed=MIN_SPEED+(MAX_SPEED-MIN_SPEED)*elapsed/ROUND
+  local lavaTop=initial.Y+initialSize.Y/2+MIN_SPEED*elapsed+(MAX_SPEED-MIN_SPEED)*elapsed*elapsed/(2*ROUND)
+  lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
+  lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
+  local remaining=math.ceil(ROUND-elapsed)
+  for p,entry in pairs(active) do
+   local c=entry.character
    local root=c:FindFirstChild("HumanoidRootPart")
    local hum=c:FindFirstChildOfClass("Humanoid")
    if root and hum then
     local pos=root.Position
-    if dismount then
-     local trigger=dismount:FindFirstChild("Trigger")
-     local landing=dismount:FindFirstChild("Landing")
-     if trigger and landing and math.abs(pos.X-trigger.Position.X)<=3.8 and math.abs(pos.Z-trigger.Position.Z)<=3.8 and pos.Y>=trigger.Position.Y-1.5 and pos.Y<=trigger.Position.Y+7 and pos.Y-2.5>lavaTop then
-      local destination=landing.Position+Vector3.new(0,3.6,0)
-      c:PivotTo(CFrame.lookAt(destination,destination+Vector3.new(0,0,-1)))
-      root.AssemblyLinearVelocity=Vector3.zero
-      root.AssemblyAngularVelocity=Vector3.zero
-      pos=destination
+    for _,exit in ipairs(exits) do
+     local t,l=exit.trigger,exit.landing
+     if math.abs(pos.X-t.Position.X)<=3.8 and math.abs(pos.Z-t.Position.Z)<=3.8 and pos.Y>=t.Position.Y-1.5 and pos.Y<=t.Position.Y+7 and pos.Y-2.5>lavaTop then
+      local dest=l.Position+Vector3.new(0,3.6,0)
+      c:PivotTo(CFrame.lookAt(dest,dest+Vector3.new(0,0,-1)))
+      root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+      pos=dest;break
      end
     end
-    local d=pos-finish.Position
-    if math.abs(d.X)<=finish.Size.X/2+0.5 and math.abs(d.Z)<=finish.Size.Z/2+0.5 and pos.Y>=topFinish+1 and pos.Y<=topFinish+9 and pos.Y-2.5>lavaTop then
-     active[p]=nil;winners+=1;award(p)
-    elseif pos.Y-2.5<=lavaTop or math.abs(pos.X-initial.X)>lava.Size.X/2+2 or math.abs(pos.Z-initial.Z)>lava.Size.Z/2+2 or remaining<=0 then
-     active[p]=nil;hum.Health=0
+    entry.seconds=math.floor(elapsed)
+    local outside=math.abs(pos.X-initial.X)>initialSize.X/2+2 or math.abs(pos.Z-initial.Z)>initialSize.Z/2+2
+    if not outside and pos.Y<=maxHeight+12 then
+     entry.peak=math.max(entry.peak,math.floor(math.max(0,pos.Y-2.5-baseY)))
+    end
+    if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
+     removeActive(p);hum.Health=0
+    elseif elapsed>=ROUND then
+     active[p]=nil;winners+=1;award(p,entry)
     end
    end
   end
-  if remaining~=last then last=remaining;status("ESCAPE!",remaining,names[index].." | "..aliveCount().." climbing | "..winners.." escaped") end
-  if remaining<=0 then break end
+  if remaining~=last then
+   last=remaining
+   status("SURVIVE!",remaining,string.format("%s | %d alive | Lava %.1f/s",names[index],aliveCount(),speed))
+  end
+  if elapsed>=ROUND then break end
   task.wait(.1)
  end
- active={}
- lava.Size=initialSize
- lava.Position=initial
+ for p in pairs(active) do removeActive(p) end
+ lava.Size=initialSize;lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do lobbyReturn(p) end
- countdown("Round over",5,winners>0 and (winners.." escaped!") or "Nobody escaped!")
+ countdown("Round over",5,winners>0 and (winners.." survived!") or "Nobody survived!")
 end
 status("Waiting",0,"Waiting for players")
 while true do

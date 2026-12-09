@@ -6,6 +6,7 @@ on:
     paths:
       - 'default.project.json'
       - 'src/**'
+      - 'lava/**'
       - '.github/workflows/publish.yml'
 permissions:
   contents: read

@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local DSS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
 local Hazards=require(RS:WaitForChild("MovingHazards"))
+local CityMotion=require(RS:WaitForChild("CityMotion"))
 local state=RS:WaitForChild("RoundState")
 local voteEvent=RS:WaitForChild("VoteMap")
 local reward=RS:WaitForChild("RewardEffect")
@@ -17,9 +18,10 @@ local PREP=12
 local PRIZE_POOL=100
 Players.RespawnTime=2
 -- Gentle entry, gradual acceleration. Final rise = 149 studs over 60s.
-local function lavaRise(t)
+local function lavaRise(t,isCity)
  local rise=0
- for _,seg in ipairs({{12,.5,1.4},{28,1.4,3},{20,3,4.6}}) do
+ local segments=isCity and {{12,.5,1.4},{26,1.4,6.2},{12,6.2,1},{10,1,0}} or {{12,.5,1.4},{28,1.4,3},{20,3,4.6}}
+ for _,seg in ipairs(segments) do
   local d=math.clamp(t,0,seg[1])
   rise+=seg[2]*d+(seg[3]-seg[2])*d*d/(2*seg[1])
   t-=d
@@ -34,6 +36,7 @@ local entrances={
  Lab={"UtilityGalleries","ServiceRampEntry_137",-7},
 }
 local function entryPlatform(arena)
+ if arena.Name=="City" then return arena.Start,0 end
  local e=entrances[arena.Name]
  local folder=e and arena:FindFirstChild(e[1])
  local platform=folder and folder:FindFirstChild(e[2])
@@ -536,7 +539,7 @@ RunService.Heartbeat:Connect(function()
    local vertical=fresh and f.vertical or 0
    local speed=f.key=="Jetpack" and 36 or 43
    local arenaId=state:GetAttribute("HazardMap");local arena=type(arenaId)=="string" and maps:FindFirstChild(arenaId)
-   if arena and root.Position.Y>arena.Finish.Position.Y+5 then vertical=math.min(vertical,-.2) end
+   if arena and root.Position.Y>arena.Finish.Position.Y+(arena.Name=="City" and 22 or 5) then vertical=math.min(vertical,-.2) end
    if workspace:GetServerTimeNow()>=(root:GetAttribute("LavaImpactUntil") or 0) then root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,vertical*24,0) end
   end
  end
@@ -550,6 +553,7 @@ local crownHolder=nil
 local crownOrigin=nil
 local crownUnlock=0
 local crownVisual=nil
+local crownDeck=nil
 local function resetBoost(entry)
  if not entry then return end
  local h=entry.character and entry.character:FindFirstChildOfClass("Humanoid")
@@ -581,18 +585,21 @@ local function clearCrown()
  if crown then crown:Destroy();crown=nil end
  if crownVisual then crownVisual:Destroy();crownVisual=nil end
  if crownHolder then crownHolder:SetAttribute("HasCrown",false) end
- crownHolder=nil;crownOrigin=nil
+ crownHolder=nil;crownOrigin=nil;crownDeck=nil
 end
 dropCrown=function(p)
  if crownHolder~=p or not crownOrigin then return end
  local c=p.Character;local root=c and c:FindFirstChild("HumanoidRootPart")
  if crownVisual then crownVisual:Destroy();crownVisual=nil end
- p:SetAttribute("HasCrown",false);crownHolder=nil
+ p:SetAttribute("HasCrown",false);crownHolder=nil;crownDeck=nil
  local pos=crownOrigin
  if root and powerFolder then
   local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c,powerFolder};params.RespectCanCollide=true
   local hit=workspace:Raycast(root.Position+Vector3.new(0,2,0),Vector3.new(0,-18,0),params)
-  if hit and hit.Instance.Anchored then pos=hit.Position+Vector3.new(0,2,0) end
+  if hit then
+   if hit.Instance.Name=="Deck" and hit.Instance.Parent.Name:match("^Summit") then crownDeck=hit.Instance;pos=hit.Instance.Position+Vector3.new(0,hit.Instance.Size.Y/2+2,0)
+   elseif hit.Instance.Anchored then pos=hit.Position+Vector3.new(0,2,0) end
+  end
  end
  if crown then crown:Destroy() end
  crown=crownShape(powerFolder or workspace,pos,nil);crownUnlock=os.clock()+1.4
@@ -601,16 +608,36 @@ end
 local function tickCrown(lavaTop)
  if not crownOrigin or not powerFolder then return end
  if crownHolder then return end
- if not crown or not crown.PrimaryPart or crown.PrimaryPart.Position.Y<lavaTop+1 then
-  if crown then crown:Destroy() end
-  crown=crownShape(powerFolder,crownOrigin,nil);crownUnlock=os.clock()+.5
+ if crownDeck and crownDeck.Parent and crown then
+  crown:PivotTo(CFrame.new(crownDeck.Position+Vector3.new(0,crownDeck.Size.Y/2+2,0)))
+ end
+ if not crown or not crown.PrimaryPart or crown.PrimaryPart.Position.Y<lavaTop+2.1 then
+  if crown then crown:Destroy();crown=nil end
+  crownDeck=nil
+  local pos=crownOrigin
+  if pos.Y<lavaTop+2.1 then
+   local motion=powerFolder.Parent:FindFirstChild("CityMotion")
+   local lifts=motion and motion:FindFirstChild("Lifts")
+   local highest= lavaTop+2
+   if lifts then
+    for _,rig in ipairs(lifts:GetChildren()) do
+     local deck=rig:FindFirstChild("Deck")
+     if rig.Name:match("^Summit") and deck and deck.Position.Y+deck.Size.Y/2>highest then
+      highest=deck.Position.Y+deck.Size.Y/2;crownDeck=deck
+     end
+    end
+   end
+   if not crownDeck then return end
+   pos=crownDeck.Position+Vector3.new(0,crownDeck.Size.Y/2+2,0)
+  end
+  crown=crownShape(powerFolder,pos,nil);crownUnlock=os.clock()+.5
  end
  if os.clock()<crownUnlock then return end
  local pos=crown.PrimaryPart.Position
  for p,entry in pairs(active) do
   local root=entry.character:FindFirstChild("HumanoidRootPart");local h=entry.character:FindFirstChildOfClass("Humanoid")
   if root and h and h.Health>0 and (root.Position-pos).Magnitude<4 then
-   crown:Destroy();crown=nil;crownHolder=p;p:SetAttribute("HasCrown",true)
+   crown:Destroy();crown=nil;crownDeck=nil;crownHolder=p;p:SetAttribute("HasCrown",true)
    crownVisual=crownShape(entry.character,root.Position+Vector3.new(0,3.1,0),root)
    burst(root.Position-Vector3.new(0,2.4,0),Color3.fromRGB(255,215,60),5)
    shop:FireClient(p,"CrownTaken")
@@ -661,8 +688,9 @@ local function spawnPowers(arena)
  local candidates={}
  local hazard=arena:FindFirstChild("MovingHazards")
  local ground=arena.Ground.Position.Y
- for _,part in ipairs(arena:GetDescendants()) do
-  if part:IsA("BasePart") and part.Anchored and part.CanCollide and part.Transparency<.6 and part.Size.X>=5 and part.Size.Z>=5 and part.CFrame.UpVector.Y>.94 and part.Position.Y>ground+12 and part.Position.Y<arena.Finish.Position.Y-8 and (not hazard or not part:IsDescendantOf(hazard)) then
+ local spots=arena:FindFirstChild("CityPowerSpots")
+ for _,part in ipairs(spots and spots:GetChildren() or arena:GetDescendants()) do
+  if part:IsA("BasePart") and (spots or (part.Anchored and part.CanCollide and part.Transparency<.6 and part.Size.X>=5 and part.Size.Z>=5 and part.CFrame.UpVector.Y>.94 and part.Position.Y>ground+12 and part.Position.Y<arena.Finish.Position.Y-8 and (not hazard or not part:IsDescendantOf(hazard)))) then
    table.insert(candidates,part)
   end
  end
@@ -676,7 +704,7 @@ local function spawnPowers(arena)
   local last=math.max(first,math.floor(i*#candidates/slots))
   for attempt=1,8 do
    local part=candidates[math.random(first,last)]
-   local pos=part.Position+Vector3.new(0,part.Size.Y/2+2,0)
+   local pos=spots and part.Position or part.Position+Vector3.new(0,part.Size.Y/2+2,0)
    local free=true
    for _,old in ipairs(placed) do if (pos-old).Magnitude<13 then free=false;break end end
    if free then
@@ -979,8 +1007,9 @@ local function round(index)
  local platform,offset=entryPlatform(arena)
  local center=platform.Position
  local baseY=arena.Ground.Position.Y+arena.Ground.Size.Y/2
- local maxHeight=arena:FindFirstChild("Finish").Position.Y+10
+ local maxHeight=arena:FindFirstChild("Finish").Position.Y+(arena.Name=="City" and 30 or 10)
  local hazardContext=Hazards.new(arena)
+ local isCity=arena.Name=="City"
  local exits={}
  for _,folder in ipairs(arena:GetChildren()) do
   if string.sub(folder.Name,1,14)=="LadderDismount" then
@@ -999,11 +1028,13 @@ local function round(index)
    p:SetAttribute("RoundActive",true)
    local dx=math.clamp(offset+((i-1)%5-2)*2.8,-platform.Size.X/2+1.5,platform.Size.X/2-1.5)
    local dz=math.clamp(1.8-math.floor((i-1)/5)%3*1.7,-platform.Size.Z/2+1.3,platform.Size.Z/2-1.3)
+   if isCity then dx=((i-1)%7-3)*3.6;dz=(math.floor((i-1)/7)%7-3)*3.6 end
    local pos=center+Vector3.new(dx,platform.Size.Y/2+3.4,dz)
    c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)));root.AssemblyLinearVelocity=Vector3.zero
   end
  end
  for p in pairs(active) do roundGear(p) end
+ local cityContext=isCity and CityMotion.start(arena,active) or nil
  local epoch=workspace:GetServerTimeNow()
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
@@ -1021,7 +1052,7 @@ local function round(index)
  end
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
-  status("Get ready",t,"Suba a rampa! Coroa no topo: +50 moedas.")
+  status("Get ready",t,isCity and "Escolha uma das quatro torres! Coroa no centro." or "Suba a rampa! Coroa no topo: +50 moedas.")
   local deadline=os.clock()+1
   repeat
    for _,entry in pairs(active) do trackHeight(entry) end
@@ -1041,7 +1072,7 @@ local function round(index)
    state:SetAttribute("HazardEpoch",hazardEpoch)
    Hazards.start(hazardContext,hazardEpoch,active,function(p,kind) dropCrown(p);shop:FireClient(p,"ObstacleHit",kind) end)
   end
-  local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed)
+  local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed,isCity)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
@@ -1083,7 +1114,7 @@ local function round(index)
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
+   status("SURVIVE!",remaining,isCity and elapsed>=45 and "Telhados inundando! Alterne entre plataformas altas." or elapsed<8 and "Continue subindo! Obstáculos em breve." or string.format("%d vivos | Prêmio: 100 | Coroa: +50",aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)
@@ -1099,6 +1130,7 @@ local function round(index)
  for p in pairs(active) do removeActive(p) end
  clearCrown()
  if powerFolder then powerFolder:Destroy();powerFolder=nil end
+ CityMotion.stop(cityContext)
  Hazards.reset(hazardContext)
  state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial

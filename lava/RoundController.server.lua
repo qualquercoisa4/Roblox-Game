@@ -79,8 +79,8 @@ end
 local function updateStats(p,profile)
  local stats=p:FindFirstChild("leaderstats")
  if not stats then return end
- stats.Coins.Value=profile.coins
- stats.Wins.Value=profile.wins
+ stats["Moedas"].Value=profile.coins
+ stats["Vitórias"].Value=profile.wins
  p:SetAttribute("BestHeight",profile.height)
  p:SetAttribute("BestSurvival",profile.time)
  p:SetAttribute("TotalHeight",profile.totalHeight)
@@ -867,7 +867,7 @@ local function setup(p)
  profiles[p]=profile
  local stats=Instance.new("Folder")
  stats.Name="leaderstats"
- for _,name in ipairs({"Coins","Wins"}) do
+ for _,name in ipairs({"Moedas","Vitórias"}) do
   local value=Instance.new("IntValue");value.Name=name;value.Parent=stats
  end
  stats.Parent=p

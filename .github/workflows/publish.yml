@@ -38,6 +38,41 @@ jobs:
           data["tree"]["ReplicatedStorage"]["ShopTemplates"] = {"$path":"vendor/ShopTemplates.rbxm"}
           p.write_text(json.dumps(data))
           PY
+      - name: Attempt to embed free Creator Store models (geometry only)
+        run: |
+          mkdir -p vendor/world-downloads
+          while read -r name id; do
+            (
+              if curl -fLsS --max-time 10 --max-filesize 12000000 "https://assetdelivery.roblox.com/v1/asset/?id=$id" -o "vendor/world-downloads/$name.rbxm"; then
+                echo "Downloaded model: $name"
+              else
+                rm -f "vendor/world-downloads/$name.rbxm"
+              fi
+            ) &
+          done <<'ASSETS'
+          Lamp 383275076
+          Bench 290896920
+          Car 14215126016
+          Crown 16334354390
+          Ship 15013458019
+          Cannon 116444116
+          Sword 6509118781
+          Barrel 90696735
+          Chest 4938391341
+          ASSETS
+          wait
+          if /tmp/lune-bin/lune run vendor/extract-world-assets.luau; then
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("default.project.json")
+          d=json.loads(p.read_text())
+          d["tree"]["ReplicatedStorage"]["WorldAssetTemplates"]={"$path":"vendor/WorldAssetTemplates.rbxm"}
+          p.write_text(json.dumps(d))
+          PY
+          else
+            echo "Public asset embedding unavailable; game uses safe runtime import and fallbacks."
+          fi
       - name: Validate Luau sources before publishing
         run: |
           cat > /tmp/validate-lava.luau <<'LUA'

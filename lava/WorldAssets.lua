@@ -109,16 +109,23 @@ function M.start()
   elseif key=="Ship" then
    place(key,pirates,Vector3.new(1356,5.5,39),47,0,"ImportedShip")
   elseif key=="Barrel" then
-   for i=0,4 do place(key,pirates,Vector3.new(1380+i*8,5.5,24),3,0,"ImportedBarrel"..i) end
+   for i=0,4 do
+    if place(key,pirates,Vector3.new(1380+i*8,5.5,24),3,0,"ImportedBarrel"..i) then
+     local d=pirates:FindFirstChild("PirateDecor")
+     if d then hide(d:FindFirstChild("Barrel_"..i));for _,b in ipairs(d:GetChildren()) do if b.Name:match("^BarrelBand_"..i.."_") then hide(b) end end end
+    end
+   end
   elseif key=="Chest" then
-   place(key,pirates,Vector3.new(1400,150,5),4,0,"ImportedTreasureChest")
+   if place(key,pirates,Vector3.new(1400,150,5),4,0,"ImportedTreasureChest") then
+    local d=pirates:FindFirstChild("PirateDecor");if d then for _,b in ipairs(d:GetChildren()) do if b.Name:match("^Chest") then hide(b) end end end
+   end
   elseif key=="Cannon" then
    for _,rig in ipairs(pirates.PirateMotion.Cannons:GetChildren()) do
     local muzzle=rig:FindFirstChild("Muzzle");local aim=rig:FindFirstChild("Aim")
     if muzzle and aim then
      local dir=(aim.Position-muzzle.Position).Unit
      local m=place(key,rig,muzzle.Position-dir*2-Vector3.new(0,2,0),5,math.atan2(-dir.X,-dir.Z),"ImportedCannon")
-     if m then hide(rig:FindFirstChild("Base")) end
+     if m then hide(rig:FindFirstChild("Base"));hide(rig:FindFirstChild("Barrel")) end
     end
    end
   elseif key=="Sword" then

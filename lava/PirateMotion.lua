@@ -73,6 +73,10 @@ function M.start(arena,active,onHit)
   if pivot and blade then table.insert(swords,{rig=rig,pivot=pivot,blade=blade,home=blade.CFrame,phase=i*1.7,speed=(i%2==0 and 1 or -1)*(1.55+i%3*.32)}) end
  end
  local epoch=os.clock()
+ local fragile={}
+ local crumble=folder:FindFirstChild("Crumble")
+ if crumble then for _,plank in ipairs(crumble:GetChildren()) do if plank:IsA("BasePart") then table.insert(fragile,{part=plank,color=plank.Color,transparency=plank.Transparency,collapseAt=nil,restoreAt=nil}) end end end
+ ctx.fragile=fragile
  local accum=0
  local effects=Instance.new("Folder");effects.Name="PirateRoundEffects";effects.Parent=arena;ctx.effects=effects
  table.insert(ctx.connections,Run.Heartbeat:Connect(function(dt)
@@ -93,6 +97,23 @@ function M.start(arena,active,onHit)
     local delta=v.top-bottom
     v.part.Size=Vector3.new(.15,.15,delta.Magnitude)
     v.part.CFrame=CFrame.lookAt((bottom+v.top)/2,v.top)
+   end
+  end
+  for _,f in ipairs(fragile) do
+   local plank=f.part
+   if f.restoreAt and now>=f.restoreAt then
+    local blocked=false
+    for _,t in ipairs(targets) do local q=plank.CFrame:PointToObjectSpace(t.root.Position);if math.abs(q.X)<plank.Size.X/2+1 and math.abs(q.Z)<plank.Size.Z/2+1 and math.abs(q.Y)<3 then blocked=true;break end end
+    if not blocked then plank.CanCollide=true;plank.Transparency=f.transparency;plank.Color=f.color;f.restoreAt=nil end
+   elseif f.collapseAt and now>=f.collapseAt then
+    plank.CanCollide=false;plank.Transparency=.87;f.collapseAt=nil;f.restoreAt=now+2.3
+   elseif not f.collapseAt and not f.restoreAt then
+    for _,t in ipairs(targets) do
+     local q=plank.CFrame:PointToObjectSpace(t.root.Position)
+     if math.abs(q.X)<=plank.Size.X/2 and math.abs(q.Z)<=plank.Size.Z/2 and q.Y>1 and q.Y<3.8 then
+      plank.Color=Color3.fromRGB(255,156,57);f.collapseAt=now+1.15;break
+     end
+    end
    end
   end
   for _,c in ipairs(cannons) do
@@ -146,10 +167,11 @@ function M.stop(ctx)
  for _,r in ipairs(ctx.rigs) do
   r.deck.Anchored=true;r.anchor:Destroy();r.a1:Destroy();r.deck.CFrame=r.home
   r.deck.AssemblyLinearVelocity=Vector3.zero;r.deck.AssemblyAngularVelocity=Vector3.zero
-  for _,v in ipairs(r.ropes) do v.part.CFrame=v.home end
+  for _,v in ipairs(r.ropes) do v.part.CFrame=v.home;v.part.Size=Vector3.new(.15,.15,7) end
  end
  for _,r in ipairs(ctx.swords or {}) do r.blade.CFrame=r.home;local v=r.rig:FindFirstChild("ImportedSword");if v then v:PivotTo(r.home) end end
  for _,r in ipairs(ctx.cannons or {}) do r.barrel.Color=r.color end
+ for _,f in ipairs(ctx.fragile or {}) do f.part.Color=f.color;f.part.Transparency=f.transparency;f.part.CanCollide=true end
  if ctx.effects then ctx.effects:Destroy() end
 end
 return M

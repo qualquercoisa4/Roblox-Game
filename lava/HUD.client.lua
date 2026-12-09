@@ -70,6 +70,8 @@ local function celebrate(amount,wins,height,seconds,balance,map)
  txt("YOU SURVIVED THE LAVA!",UDim2.fromScale(.08,.25),UDim2.fromScale(.84,.12),white)
  local coin=new("ImageLabel",{Image="rbxthumb://type=Asset&id=1053639089&w=150&h=150",BackgroundTransparency=1,Position=UDim2.fromScale(.20,.40),Size=UDim2.fromScale(.16,.18),ScaleType=Enum.ScaleType.Fit,ZIndex=75},card)
  local counter=txt("+0 COINS",UDim2.fromScale(.36,.39),UDim2.fromScale(.46,.20),Color3.fromRGB(255,225,104),Enum.Font.GothamBlack)
+ local sound=new("Sound",{SoundId="rbxasset://sounds/victory.mp3",Volume=.5},overlay)
+ sound:Play()
  local n=Instance.new("NumberValue");n.Parent=overlay;n.Value=0
  n.Changed:Connect(function(v) if counter.Parent then counter.Text="+"..math.floor(v+.5).." COINS" end end)
  TweenService:Create(n,TweenInfo.new(.85,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Value=amount}):Play()
@@ -233,7 +235,7 @@ local function showHeader(which)
  importedHeader=cloneTemplate(which==1 and "CoinHeader" or "RobuxHeader",window)
  head.Visible=not importedHeader;sub.Visible=not importedHeader
  if importedHeader then
-  importedHeader.AnchorPoint=Vector2.zero;importedHeader.Position=UDim2.fromOffset(0,0);importedHeader.Size=UDim2.new(1,0,0,62);layer(importedHeader,32)
+  importedHeader.AnchorPoint=Vector2.zero;importedHeader.Position=UDim2.fromOffset(0,0);importedHeader.Size=UDim2.new(.72,0,0,62);layer(importedHeader,32)
   for _,obj in ipairs(importedHeader:GetDescendants()) do
    if obj:IsA("TextLabel") then
     obj.Text=which==1 and "COIN SHOP" or "ROBUX SHOP"
@@ -263,7 +265,7 @@ local function resizeCards()
  -- Landscape phones have very little vertical room; give the catalog priority.
  local compact=window.AbsoluteSize.Y<400
  for i,b in ipairs(tabs) do b.Position=UDim2.new((i-1)*.5,17,0,compact and 65 or 96);b.Size=UDim2.new(.5,-34,0,compact and 33 or 40) end
- balance.Position=UDim2.new(1,-195,0,compact and 40 or 66)
+ balance.Position=UDim2.new(1,-195,0,compact and 38 or 66)
  list.Position=UDim2.fromOffset(17,compact and 106 or 146)
  list.Size=UDim2.new(1,-34,1,compact and -139 or -188)
 end

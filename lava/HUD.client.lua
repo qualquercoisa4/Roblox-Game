@@ -49,7 +49,7 @@ end)
 local reward=RS:WaitForChild("RewardEffect")
 local TweenService=game:GetService("TweenService")
 local victoryOverlay=nil
-local function celebrate(amount,wins,height,seconds,balance,map,winnerCount)
+local function celebrate(amount,wins,height,seconds,balance,map,winnerCount,crownBonus)
  if victoryOverlay then victoryOverlay:Destroy() end
  amount=tonumber(amount) or 0;wins=tonumber(wins) or 0;height=tonumber(height) or 0;seconds=tonumber(seconds) or 60;balance=tonumber(balance) or amount
  local overlay=new("Frame",{Name="VictoryCelebration",Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(12,18,33),BackgroundTransparency=1,Active=false,ZIndex=70},gui)
@@ -67,7 +67,7 @@ local function celebrate(amount,wins,height,seconds,balance,map,winnerCount)
   return l
  end
  local trophy=txt("★  VICTORY  ★",UDim2.fromScale(.06,.04),UDim2.fromScale(.88,.21),Color3.fromRGB(255,219,83),Enum.Font.GothamBlack)
- txt(winnerCount and string.format("100 COIN POT • %d SURVIVOR%s",winnerCount,winnerCount==1 and "" or "S") or "YOU SURVIVED THE LAVA!",UDim2.fromScale(.08,.25),UDim2.fromScale(.84,.12),white)
+ txt((crownBonus or 0)>0 and "COROA DOURADA • +50 MOEDAS" or winnerCount and string.format("100 MOEDAS • %d SOBREVIVENTES",winnerCount) or "VOCÊ SOBREVIVEU!",UDim2.fromScale(.08,.25),UDim2.fromScale(.84,.12),white)
  local coin=new("ImageLabel",{Image="rbxthumb://type=Asset&id=1053639089&w=150&h=150",BackgroundTransparency=1,Position=UDim2.fromScale(.20,.40),Size=UDim2.fromScale(.16,.18),ScaleType=Enum.ScaleType.Fit,ZIndex=75},card)
  local counter=txt("+0 COINS",UDim2.fromScale(.36,.39),UDim2.fromScale(.46,.20),Color3.fromRGB(255,225,104),Enum.Font.GothamBlack)
  local sound=new("Sound",{SoundId="rbxasset://sounds/victory.mp3",Volume=.5},overlay)
@@ -280,11 +280,11 @@ local catalog={
  {"Yellow","Yellow trail",150,Color3.fromRGB(255,214,65)},
  {"Purple","Purple trail",250,Color3.fromRGB(182,94,255)},
  {"Rainbow","Rainbow trail",500,Color3.fromRGB(255,123,176)},
- {"Slapper","Slapper",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=120133129723048&w=150&h=150"},
+ {"Slapper","Slapper",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=130073515387561&w=150&h=150"},
  {"Jetpack","Jetpack",5,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Rental"},
  {"Jetpack","Jetpack",80,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Pass"},
- {"Carpet","Magic Carpet",10,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=1026892141&w=150&h=150","Rental"},
- {"Carpet","Magic Carpet",110,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=1026892141&w=150&h=150","Pass"}
+ {"Carpet","Magic Carpet",10,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=6830417572&w=150&h=150","Rental"},
+ {"Carpet","Magic Carpet",110,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=6830417572&w=150&h=150","Pass"}
 }
 local jumpEffects={
  {id="Confetti",name="Confetti",rarity="Common",odds="30%",color=Color3.fromRGB(255,211,65),glyph="✦"},
@@ -491,6 +491,39 @@ tabs[2].Activated:Connect(function() showTab(2) end)
 tabs[3].Activated:Connect(function() showTab(3) end)
 openShop.Activated:Connect(function() shade.Visible=not shade.Visible;refreshShop() end)
 close.Activated:Connect(function() shade.Visible=false end)
+-- Fixed-pixel, short range world labels; never show billboard text through geometry.
+local function limitWorldLabel(obj)
+ if obj:IsA("BillboardGui") then
+  local w=math.clamp(obj.Size.X.Offset>0 and obj.Size.X.Offset or 120,60,180)
+  local h=math.clamp(obj.Size.Y.Offset>0 and obj.Size.Y.Offset or 30,20,48)
+  obj.Size=UDim2.fromOffset(w,h)
+  obj.MaxDistance=math.min(obj.MaxDistance>0 and obj.MaxDistance or 26,26)
+  obj.AlwaysOnTop=false
+  for _,label in ipairs(obj:GetDescendants()) do if label:IsA("TextLabel") then label.TextScaled=false;label.TextSize=math.min(label.TextSize,14) end end
+ end
+end
+for _,obj in ipairs(workspace:GetDescendants()) do if obj:IsA("BillboardGui") then limitWorldLabel(obj) end end
+workspace.DescendantAdded:Connect(function(obj) if obj:IsA("BillboardGui") then task.defer(limitWorldLabel,obj) elseif obj:IsA("TextLabel") and obj.Parent and obj.Parent:IsA("BillboardGui") then task.defer(limitWorldLabel,obj.Parent) end end)
+local powerInfo={Speed={name="VELOCIDADE",color=Color3.fromRGB(85,245,108)},Jump={name="SUPERPULO",color=Color3.fromRGB(65,185,255)},Shockwave={name="ONDA DE CHOQUE",color=Color3.fromRGB(255,155,45)}}
+local powerButton=new("TextButton",{Name="HeldPower",Text="",Font=Enum.Font.GothamBlack,TextScaled=true,TextWrapped=true,TextColor3=white,BackgroundColor3=dark,AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-104),Size=UDim2.fromOffset(154,48),Visible=false,ZIndex=21},gui)
+polish(powerButton,10,gold);outlineText(powerButton);new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=15},powerButton)
+local crownBadge=new("TextLabel",{Name="CrownHolder",Text="COROA • +50",TextSize=12,Font=Enum.Font.GothamBold,TextColor3=gold,BackgroundColor3=dark,AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-8,0,92),Size=UDim2.fromOffset(111,25),Visible=false,ZIndex=20},gui)
+polish(crownBadge,8,gold)
+local function refreshPower()
+ local info=powerInfo[player:GetAttribute("HeldPower")]
+ local active=player:GetAttribute("RoundActive")==true
+ powerButton.Visible=active and info~=nil and not shade.Visible
+ if info then powerButton.Text=info.name.."\nUSAR (Q)";powerButton.BackgroundColor3=info.color:Lerp(dark,.65) end
+ crownBadge.Visible=active and player:GetAttribute("HasCrown")==true and not shade.Visible
+end
+local function activatePower()
+ if powerButton.Visible and player:GetAttribute("HeldPower")~="" then shopRemote:FireServer("usePower") end
+end
+powerButton.Activated:Connect(activatePower)
+UIS.InputBegan:Connect(function(input,processed) if not processed and input.KeyCode==Enum.KeyCode.Q then activatePower() end end)
+player:GetAttributeChangedSignal("HeldPower"):Connect(refreshPower)
+player:GetAttributeChangedSignal("RoundActive"):Connect(refreshPower)
+player:GetAttributeChangedSignal("HasCrown"):Connect(refreshPower)
 local matchToast=nil
 local function matchNotice(title,detail,color,duration)
  if matchToast then matchToast:Destroy() end
@@ -503,12 +536,20 @@ local function matchNotice(title,detail,color,duration)
 end
 shopRemote.OnClientEvent:Connect(function(msg,value,seconds,impact)
  if msg=="Eliminated" then
-  local details=tostring(value)
-  if impact and value~="Character lost" then details=details.." • Recent hit: "..impact end
-  matchNotice("ELIMINATED • "..tostring(seconds or 0).."s survived",details,Color3.fromRGB(255,151,127),4)
+  local reasons={["Touched the lava"]="Tocou na lava",["Fell outside the arena"]="Caiu fora da arena",["Character lost"]="Personagem eliminado"}
+  local details=reasons[value] or tostring(value)
+  if impact and value~="Character lost" then details=details.." • Impacto recente: "..impact end
+  matchNotice("ELIMINADO • "..tostring(seconds or 0).."s sobrevividos",details,Color3.fromRGB(255,151,127),4)
  elseif msg=="ObstacleHit" then
-  matchNotice("WATCH OUT!",tostring(value).." hit you",Color3.fromRGB(255,207,103),1.5)
+  matchNotice("CUIDADO!",tostring(value).." atingiu você",Color3.fromRGB(255,207,103),1.5)
  elseif msg=="JumpBoxResult" then boxRequest+=1;revealBox(value)
+ elseif msg=="PowerCollected" then
+  local info=powerInfo[value];if info then matchNotice(info.name,"Guardado • toque em USAR ou pressione Q",info.color,1.8) end
+ elseif msg=="PowerUsed" then
+  local info=powerInfo[value]
+  if info then matchNotice(info.name,value=="Shockwave" and (tostring(seconds or 0).." jogadores atingidos") or "Ativo por 9 segundos",info.color,1.8) end
+ elseif msg=="CrownTaken" then matchNotice("COROA CONQUISTADA","Sobreviva com ela: +50 moedas",gold,2.2)
+ elseif msg=="CrownLost" then matchNotice("COROA PERDIDA","Recupere a coroa antes do fim!",gold,1.8)
  elseif msg=="PowerUp" then powerToast(value)
  elseif msg=="JumpBoxError" then boxBusy=false;notice.Text=tostring(value)
  else notice.Text=tostring(msg) end
@@ -613,4 +654,4 @@ RunService.Heartbeat:Connect(function(dt)
  else vertical=0 end
 end)
 
-while gui.Parent do layout();update();refreshLobbyActivities();if shade.Visible then refreshShop() end;task.wait(.25) end
+while gui.Parent do layout();update();refreshLobbyActivities();refreshPower();if shade.Visible then refreshShop() end;task.wait(.25) end

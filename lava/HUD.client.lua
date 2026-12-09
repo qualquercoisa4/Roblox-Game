@@ -44,16 +44,19 @@ for i=1,3 do
  local picture=new("ViewportFrame",{Name="MapPreview",Position=UDim2.fromOffset(3,3),Size=UDim2.new(1,-6,1,-35),BackgroundColor3=Color3.fromRGB(133,190,237),BorderSizePixel=0,Ambient=Color3.fromRGB(180,180,180),LightColor=Color3.new(1,1,1),LightDirection=Vector3.new(-1,-2,-1),Active=false},card)
  local model=new("WorldModel",{},picture)
  local arena=workspace:WaitForChild("Arenas"):WaitForChild(ids[i])
- local origin=arena:WaitForChild("Start").Position
+ local origin=arena:WaitForChild("Lava").Position
+ local height=arena:WaitForChild("Finish").Position.Y
+ local span=math.max(arena.Lava.Size.X,arena.Lava.Size.Z)
  for _,p in ipairs(arena:GetDescendants()) do
-  if p:IsA("BasePart") then
+  if p:IsA("BasePart") and (p.Size.Magnitude>4 or p:IsA("TrussPart")) then
    local q=p:Clone()
    q:ClearAllChildren()
    q.CFrame=p.CFrame-CFrame.new(origin).Position
    q.Parent=model
   end
  end
- local camera=new("Camera",{FieldOfView=45,CFrame=CFrame.lookAt(Vector3.new(185,150,160),Vector3.new(0,55,-40))},picture)
+ local target=Vector3.new(0,height*.47,0)
+ local camera=new("Camera",{FieldOfView=45,CFrame=CFrame.lookAt(target+Vector3.new(span*1.22,span*.94,span*1.25),target)},picture)
  picture.CurrentCamera=camera
  local title=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,16),Position=UDim2.new(0,3,1,-32),Text=names[i],Font=Enum.Font.ArialBold,TextSize=12,TextColor3=Color3.fromRGB(32,32,32),Active=false},card)
  local count=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,14),Position=UDim2.new(0,3,1,-16),Text="0 votes",Font=Enum.Font.Arial,TextSize=11,TextColor3=Color3.fromRGB(70,70,70),Active=false},card)

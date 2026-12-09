@@ -48,17 +48,57 @@ toggle.Activated:Connect(function()
 end)
 local reward=RS:WaitForChild("RewardEffect")
 local TweenService=game:GetService("TweenService")
-reward.OnClientEvent:Connect(function(amount)
- local overlay=new("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=10},gui)
- local notice=new("TextLabel",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.38),Size=UDim2.fromOffset(240,70),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(60,60,60),TextColor3=Color3.fromRGB(31,105,45),Text="YOU SURVIVED!\n+"..amount.." COINS",TextSize=23,Font=Enum.Font.ArialBold,TextWrapped=true,ZIndex=12},overlay)
- local colors={Color3.fromRGB(245,205,48),Color3.fromRGB(196,40,28),Color3.fromRGB(13,105,172),Color3.fromRGB(75,151,75)}
- for i=1,45 do
-  local x=math.random()
-  local bit=new("Frame",{Size=UDim2.fromOffset(math.random(5,10),math.random(8,14)),Position=UDim2.fromScale(x,-.08-math.random()*.35),BackgroundColor3=colors[math.random(1,#colors)],BorderSizePixel=0,Rotation=math.random(0,360),ZIndex=11,Active=false},overlay)
-  TweenService:Create(bit,TweenInfo.new(1.6+math.random()*1.2,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromScale(math.clamp(x+(math.random()-.5)*.4,-.1,1.1),1.15),Rotation=bit.Rotation+math.random(-540,540)}):Play()
+local victoryOverlay=nil
+local function celebrate(amount,wins,height,seconds,balance,map)
+ if victoryOverlay then victoryOverlay:Destroy() end
+ amount=tonumber(amount) or 50;wins=tonumber(wins) or 0;height=tonumber(height) or 0;seconds=tonumber(seconds) or 60;balance=tonumber(balance) or amount
+ local overlay=new("Frame",{Name="VictoryCelebration",Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(12,18,33),BackgroundTransparency=1,Active=false,ZIndex=70},gui)
+ victoryOverlay=overlay
+ TweenService:Create(overlay,TweenInfo.new(.22),{BackgroundTransparency=.43}):Play()
+ local card=new("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.48),Size=UDim2.fromScale(.88,.84),BackgroundColor3=Color3.fromRGB(25,36,59),ZIndex=73},overlay)
+ new("UISizeConstraint",{MaxSize=Vector2.new(470,330)},card)
+ polish(card,20,Color3.fromRGB(255,218,94))
+ new("UIGradient",{Color=ColorSequence.new(Color3.fromRGB(57,77,111),Color3.fromRGB(17,26,46)),Rotation=90},card)
+ local scale=new("UIScale",{Scale=.72},card)
+ TweenService:Create(scale,TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+ local function txt(str,pos,sz,col,font)
+  local l=new("TextLabel",{Text=str,Position=pos,Size=sz,BackgroundTransparency=1,TextColor3=col,TextScaled=true,TextWrapped=true,Font=font or Enum.Font.GothamBold,ZIndex=75},card)
+  new("UIStroke",{Color=Color3.fromRGB(19,25,40),Thickness=2},l)
+  return l
  end
- task.delay(3.2,function() overlay:Destroy() end)
-end)
+ local trophy=txt("★  VICTORY  ★",UDim2.fromScale(.06,.04),UDim2.fromScale(.88,.21),Color3.fromRGB(255,219,83),Enum.Font.GothamBlack)
+ txt("YOU SURVIVED THE LAVA!",UDim2.fromScale(.08,.25),UDim2.fromScale(.84,.12),white)
+ local coin=new("ImageLabel",{Image="rbxthumb://type=Asset&id=1053639089&w=150&h=150",BackgroundTransparency=1,Position=UDim2.fromScale(.20,.40),Size=UDim2.fromScale(.16,.18),ScaleType=Enum.ScaleType.Fit,ZIndex=75},card)
+ local counter=txt("+0 COINS",UDim2.fromScale(.36,.39),UDim2.fromScale(.46,.20),Color3.fromRGB(255,225,104),Enum.Font.GothamBlack)
+ local n=Instance.new("NumberValue");n.Parent=overlay;n.Value=0
+ n.Changed:Connect(function(v) if counter.Parent then counter.Text="+"..math.floor(v+.5).." COINS" end end)
+ TweenService:Create(n,TweenInfo.new(.85,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Value=amount}):Play()
+ local stats=txt(string.format("%d WINS   •   %d STUDS   •   %ds",wins,height,seconds),UDim2.fromScale(.06,.63),UDim2.fromScale(.88,.11),white)
+ local goal=150
+ for _,g in ipairs({150,250,500,750}) do if balance<g then goal=g;break else goal=g end end
+ local caption=balance<750 and string.format("%d / %d coins • next shop milestone",balance,goal) or string.format("%d coins • all price tiers within reach",balance)
+ txt(caption,UDim2.fromScale(.06,.77),UDim2.fromScale(.88,.08),Color3.fromRGB(215,229,250),Enum.Font.GothamMedium)
+ local bar=new("Frame",{Position=UDim2.fromScale(.09,.89),Size=UDim2.fromScale(.82,.055),BackgroundColor3=Color3.fromRGB(13,20,36),ZIndex=74},card);polish(bar,9,Color3.fromRGB(92,116,149));bar.ClipsDescendants=true
+ local fill=new("Frame",{Size=UDim2.fromScale(math.clamp((balance-amount)/goal,0,1),1),BackgroundColor3=Color3.fromRGB(255,200,58),BorderSizePixel=0,ZIndex=75},bar)
+ new("UICorner",{CornerRadius=UDim.new(1,0)},fill)
+ TweenService:Create(fill,TweenInfo.new(1.1,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=UDim2.fromScale(math.clamp(balance/goal,0,1),1)}):Play()
+ local colors={Color3.fromRGB(255,210,65),Color3.fromRGB(255,92,76),Color3.fromRGB(83,193,255),Color3.fromRGB(89,241,137),Color3.fromRGB(194,123,255)}
+ for i=1,72 do
+  local x=math.random()
+  local bit=new("Frame",{Size=UDim2.fromOffset(math.random(6,12),math.random(8,17)),Position=UDim2.fromScale(x,-.08-math.random()*.45),BackgroundColor3=colors[math.random(1,#colors)],BorderSizePixel=0,Rotation=math.random(0,360),ZIndex=72,Active=false},overlay)
+  TweenService:Create(bit,TweenInfo.new(2.0+math.random()*1.6,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromScale(math.clamp(x+(math.random()-.5)*.5,-.1,1.1),1.18),Rotation=bit.Rotation+math.random(-540,540)}):Play()
+ end
+ task.delay(4.5,function()
+  if not overlay.Parent then return end
+  TweenService:Create(scale,TweenInfo.new(.25,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Scale=.85}):Play()
+  TweenService:Create(overlay,TweenInfo.new(.25),{BackgroundTransparency=1}):Play()
+  task.wait(.28)
+  if overlay.Parent then overlay:Destroy() end
+  if victoryOverlay==overlay then victoryOverlay=nil end
+ end)
+end
+reward.OnClientEvent:Connect(celebrate)
+
 for i=1,3 do
  local idx=i
  local card=vote["Map"..i]
@@ -183,8 +223,8 @@ if not window then
  window=new("Frame",{BackgroundColor3=dark},shade)
  polish(window,18,Color3.fromRGB(99,123,165))
 end
-window.Name="ShopWindow";window.AnchorPoint=Vector2.new(.5,.5);window.Position=UDim2.fromScale(.5,.5);window.Size=UDim2.fromScale(.90,.87);window.ZIndex=31;window.Active=true;window.ClipsDescendants=false
-new("UISizeConstraint",{MaxSize=Vector2.new(780,570)},window)
+window.Name="ShopWindow";window.AnchorPoint=Vector2.new(.5,.5);window.Position=UDim2.fromScale(.5,.5);window.Size=UDim2.fromScale(.95,.94);window.ZIndex=31;window.Active=true;window.ClipsDescendants=false
+new("UISizeConstraint",{MaxSize=Vector2.new(1040,730)},window)
 local head=label(window,"LAVA SHOP",23,UDim2.fromOffset(18,9),UDim2.new(1,-90,0,30),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=32
 local sub=label(window,"Customize your run",11,UDim2.fromOffset(19,37),UDim2.new(1,-100,0,18),muted);sub.TextXAlignment=Enum.TextXAlignment.Left;sub.ZIndex=32
 local importedHeader=nil
@@ -208,18 +248,27 @@ if originalClose then
  originalClose.AnchorPoint=Vector2.new(1,0);originalClose.Position=UDim2.new(1,-8,0,7);originalClose.Size=UDim2.fromOffset(43,43);layer(originalClose,40);close.Visible=false
  originalClose.Activated:Connect(function() shade.Visible=false end)
 end
-local balance=label(window,"",13,UDim2.new(1,-202,0,47),UDim2.fromOffset(188,24),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=38;outlineText(balance)
+local balance=label(window,"",14,UDim2.new(1,-195,0,66),UDim2.fromOffset(180,25),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=38;outlineText(balance)
 local tabs={}
 for i,name in ipairs({"COINS","ROBUX"}) do
- local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new((i-1)*.5,12,0,72),Size=UDim2.new(.5,-24,0,34),ZIndex=32},window)
+ local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new((i-1)*.5,17,0,96),Size=UDim2.new(.5,-34,0,40),ZIndex=32},window)
  polish(b,10,Color3.fromRGB(24,43,73));outlineText(b);tabs[i]=b
 end
-local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(12,116),Size=UDim2.new(1,-24,1,-155),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
-local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(9,9),CellSize=UDim2.new(.5,-8,0,164),SortOrder=Enum.SortOrder.LayoutOrder},list)
+local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(17,146),Size=UDim2.new(1,-34,1,-188),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
+local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(16,16),CellSize=UDim2.new(1,-18,0,190),SortOrder=Enum.SortOrder.LayoutOrder},list)
 local function resizeCards()
- grid.CellSize=list.AbsoluteSize.X<365 and UDim2.new(1,-8,0,164) or UDim2.new(.5,-8,0,164)
+ local w=list.AbsoluteSize.X
+ local columns=w>=820 and 2 or 1
+ grid.CellSize=UDim2.new(1/columns,-18,0,190)
+ -- Landscape phones have very little vertical room; give the catalog priority.
+ local compact=window.AbsoluteSize.Y<400
+ for i,b in ipairs(tabs) do b.Position=UDim2.new((i-1)*.5,17,0,compact and 65 or 96);b.Size=UDim2.new(.5,-34,0,compact and 33 or 40) end
+ balance.Position=UDim2.new(1,-195,0,compact and 40 or 66)
+ list.Position=UDim2.fromOffset(17,compact and 106 or 146)
+ list.Size=UDim2.new(1,-34,1,compact and -139 or -188)
 end
 list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
+window:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
 resizeCards()
 local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=37;outlineText(notice)
 local catalog={
@@ -275,27 +324,27 @@ local function showTab(which)
    end
    local icon=c:FindFirstChild("Icon")
    if not icon then icon=new("ImageLabel",{BackgroundTransparency=1},c) end
-   icon.AnchorPoint=Vector2.zero;icon.Position=UDim2.fromOffset(10,12);icon.Size=UDim2.fromOffset(78,78);icon.ScaleType=Enum.ScaleType.Fit;icon.Visible=true;icon.ZIndex=35
+   icon.AnchorPoint=Vector2.zero;icon.Position=UDim2.fromOffset(16,16);icon.Size=UDim2.fromOffset(100,100);icon.ScaleType=Enum.ScaleType.Fit;icon.Visible=true;icon.ZIndex=35
    if image then
     icon.Image=image
     for _,g in ipairs(icon:GetChildren()) do if g:IsA("UIGradient") then g:Destroy() end end
    end
-   local title=c:FindFirstChild("TrailName") or c:FindFirstChild("Title") or label(c,name,16,UDim2.fromOffset(95,9),UDim2.new(1,-103,0,44),white,Enum.Font.GothamBlack)
-   title.Text=name;title.AnchorPoint=Vector2.zero;title.Position=UDim2.fromOffset(95,9);title.Size=UDim2.new(1,-103,0,44);title.TextScaled=true;title.TextWrapped=true;title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35;title.Visible=true
+   local title=c:FindFirstChild("TrailName") or c:FindFirstChild("Title") or label(c,name,16,UDim2.fromOffset(132,15),UDim2.new(1,-148,0,46),white,Enum.Font.GothamBlack)
+   title.Text=name;title.AnchorPoint=Vector2.zero;title.Position=UDim2.fromOffset(132,15);title.Size=UDim2.new(1,-148,0,46);title.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=12,MaxTextSize=27},title);title.TextWrapped=true;title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35;title.Visible=true
    local desc=kind=="Rental" and "1 ROUND" or kind=="Pass" and "PERMANENT" or key=="Slapper" and "SLAP • 3s cooldown" or "COSMETIC"
-   local d=c:FindFirstChild("TrailRarity") or c:FindFirstChild("Desc") or label(c,desc,12,UDim2.fromOffset(95,55),UDim2.new(1,-103,0,34),white,Enum.Font.GothamBold)
-   d.Text=desc;d.RichText=false;d.AnchorPoint=Vector2.zero;d.Position=UDim2.fromOffset(95,55);d.Size=UDim2.new(1,-103,0,34);d.TextScaled=true;d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35;d.Visible=true
+   local d=c:FindFirstChild("TrailRarity") or c:FindFirstChild("Desc") or label(c,desc,12,UDim2.fromOffset(132,67),UDim2.new(1,-148,0,36),white,Enum.Font.GothamBold)
+   d.Text=desc;d.RichText=false;d.AnchorPoint=Vector2.zero;d.Position=UDim2.fromOffset(132,67);d.Size=UDim2.new(1,-148,0,36);d.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=18},d);d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35;d.Visible=true
    local b=cloneTemplate(kind and "RobuxButton" or "CoinButton",c)
    local priceLabel=nil
    if b then
-    b.AnchorPoint=Vector2.zero;b.Position=UDim2.new(0,10,1,-51);b.Size=UDim2.new(1,-20,0,42);layer(b,36)
+    b.AnchorPoint=Vector2.zero;b.Position=UDim2.new(0,16,1,-58);b.Size=UDim2.new(1,-32,0,44);layer(b,36)
     for _,obj in ipairs(b:GetChildren()) do if obj:IsA("UIAspectRatioConstraint") or obj:IsA("UISizeConstraint") then obj:Destroy() end end
     priceLabel=b:FindFirstChild("Price")
-    if priceLabel then priceLabel.AnchorPoint=Vector2.zero;priceLabel.Position=UDim2.fromOffset(4,0);priceLabel.Size=UDim2.new(1,-8,1,0);priceLabel.TextScaled=true end
+    if priceLabel then priceLabel.AnchorPoint=Vector2.zero;priceLabel.Position=UDim2.fromOffset(4,0);priceLabel.Size=UDim2.new(1,-8,1,0);priceLabel.TextScaled=true;new("UITextSizeConstraint",{MinTextSize=12,MaxTextSize=24},priceLabel) end
    end
    if not b or not priceLabel then
     if b then b:Destroy() end
-    b=new("TextButton",{Text=tostring(price),Font=Enum.Font.GothamBlack,TextSize=16,TextColor3=white,BackgroundColor3=kind and green or gold,Position=UDim2.new(0,10,1,-51),Size=UDim2.new(1,-20,0,42),ZIndex=36},c);polish(b,10,dark);outlineText(b)
+    b=new("TextButton",{Text=tostring(price),Font=Enum.Font.GothamBlack,TextSize=16,TextColor3=white,BackgroundColor3=kind and green or gold,Position=UDim2.new(0,16,1,-58),Size=UDim2.new(1,-32,0,44),ZIndex=36},c);polish(b,10,dark);outlineText(b)
     priceLabel=b
    end
    table.insert(productButtons,{item=item,button=b,text=priceLabel})

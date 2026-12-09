@@ -11,6 +11,7 @@ on:
       - '.github/workflows/publish.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: roblox-106517157314333
   cancel-in-progress: false
@@ -38,6 +39,14 @@ jobs:
           data["tree"]["ReplicatedStorage"]["ShopTemplates"] = {"$path":"vendor/ShopTemplates.rbxm"}
           p.write_text(json.dumps(data))
           PY
+      - name: Recover the verified Creator Store geometry from prior successful build
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: ObbyInicial-rbxl
+          run-id: 48389846251
+          github-token: ${{ github.token }}
+          path: vendor/prior-place
       - name: Attempt to embed free Creator Store models (geometry only)
         run: |
           mkdir -p vendor/world-downloads

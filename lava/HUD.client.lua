@@ -502,6 +502,69 @@ player.AttributeChanged:Connect(refreshShop)
 config.AttributeChanged:Connect(refreshShop)
 shopRemote.AttributeChanged:Connect(refreshShop)
 showTab(1)
+-- Optional things to do immediately after elimination. Never change a live player's camera.
+local lobbyAction=RS:WaitForChild("LavaLobbyAction")
+local spectating=nil
+local lobbyPanel=new("Frame",{Name="LobbyActivities",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-76),Size=UDim2.new(.76,0,0,86),BackgroundColor3=Color3.fromRGB(29,42,62),ZIndex=22,Visible=false},gui)
+new("UISizeConstraint",{MaxSize=Vector2.new(420,86)},lobbyPanel);polish(lobbyPanel,14,Color3.fromRGB(105,150,204))
+local lobbyTitle=label(lobbyPanel,"NEXT ROUND SOON",15,UDim2.new(0,8,0,4),UDim2.new(1,-16,0,28),white,Enum.Font.GothamBold);lobbyTitle.ZIndex=23
+local function activityButton(text,x,color)
+ local b=new("TextButton",{Text=text,Font=Enum.Font.GothamBold,TextScaled=true,TextColor3=white,BackgroundColor3=color,Position=UDim2.new(x,6,0,36),Size=UDim2.new(.5,-12,0,42),ZIndex=24},lobbyPanel)
+ polish(b,9,dark);outlineText(b);new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=16},b);return b
+end
+local practice=activityButton("PRACTICE OBBY",0,Color3.fromRGB(37,163,92))
+local spectate=activityButton("WATCH PLAYERS",.5,Color3.fromRGB(62,103,179))
+local function ownCamera()
+ spectating=nil
+ local cam=workspace.CurrentCamera
+ local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+ if cam and hum then cam.CameraType=Enum.CameraType.Custom;cam.CameraSubject=hum end
+end
+local function watchNext()
+ local targets={}
+ for _,p in ipairs(Players:GetPlayers()) do
+  local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+  if p~=player and p:GetAttribute("RoundActive")==true and hum and hum.Health>0 then table.insert(targets,p) end
+ end
+ table.sort(targets,function(a,b) return a.UserId<b.UserId end)
+ if #targets==0 then ownCamera();return end
+ local n=table.find(targets,spectating) or 0
+ spectating=targets[n%#targets+1]
+ local cam=workspace.CurrentCamera
+ if cam then cam.CameraType=Enum.CameraType.Custom;cam.CameraSubject=spectating.Character:FindFirstChildOfClass("Humanoid") end
+end
+practice.Activated:Connect(function()
+ if player:GetAttribute("RoundActive") then return end
+ ownCamera()
+ lobbyAction:FireServer(player:GetAttribute("InLobbyObby") and "join" or "practice")
+end)
+spectate.Activated:Connect(function()
+ if player:GetAttribute("RoundActive") then return end
+ if spectating then ownCamera() else watchNext() end
+end)
+local function refreshLobbyActivities()
+ local active=player:GetAttribute("RoundActive")==true
+ local inObby=player:GetAttribute("InLobbyObby")==true
+ local phase=state:GetAttribute("Phase")
+ local fighting=phase=="SURVIVE!" or phase=="Get ready"
+ if active or not fighting then if spectating then ownCamera() end end
+ if spectating then
+  local h=spectating.Character and spectating.Character:FindFirstChildOfClass("Humanoid")
+  if not spectating.Parent or not spectating:GetAttribute("RoundActive") or not h or h.Health<=0 then watchNext() end
+ end
+ local available=false
+ for _,p in ipairs(Players:GetPlayers()) do if p~=player and p:GetAttribute("RoundActive")==true then available=true;break end end
+ lobbyPanel.Visible=not active and not shade.Visible and (fighting or inObby or phase=="Intermission" or phase=="Waiting") and not (victoryOverlay and victoryOverlay.Parent)
+ practice.Text=inObby and "JOIN NEXT ROUND" or "PRACTICE OBBY"
+ spectate.Text=spectating and "BACK TO LOBBY" or "WATCH PLAYERS"
+ spectate.Visible=fighting and available
+ practice.Size=spectate.Visible and UDim2.new(.5,-12,0,42) or UDim2.new(1,-12,0,42)
+ lobbyTitle.Text=spectating and ("WATCHING "..spectating.DisplayName) or inObby and "PRACTICE • CHECKPOINTS SAVED" or fighting and ("NEXT ROUND SOON • "..tostring(state:GetAttribute("Seconds") or 0).."s LEFT") or "PRACTICE OR JOIN THE NEXT ROUND"
+end
+player:GetAttributeChangedSignal("RoundActive"):Connect(refreshLobbyActivities)
+player:GetAttributeChangedSignal("InLobbyObby"):Connect(refreshLobbyActivities)
+player.CharacterAdded:Connect(function() spectating=nil end)
+
 -- Flight controls appear only while a purchased flying tool is equipped.
 local vertical=0
 local up=new("TextButton",{Text="▲ UP",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,-45),Visible=false},gui);polish(up,10,muted)
@@ -524,4 +587,4 @@ RunService.Heartbeat:Connect(function(dt)
  else vertical=0 end
 end)
 
-while gui.Parent do layout();update();if shade.Visible then refreshShop() end;task.wait(.25) end
+while gui.Parent do layout();update();refreshLobbyActivities();if shade.Visible then refreshShop() end;task.wait(.25) end

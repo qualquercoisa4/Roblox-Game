@@ -412,7 +412,7 @@ shop.OnServerEvent:Connect(function(p,action,key,value)
   return
  end
  if action=="openJumpBox" then
-  if os.clock()-(rate[p] or -100)<2.5 then return end
+  if os.clock()-(rate[p] or -100)<2.5 then shop:FireClient(p,"JumpBoxError","Please try again in a moment");return end
   rate[p]=os.clock()
   local selected=drawEffect()
   local ok,msg=transact(p,function(data)
@@ -421,7 +421,7 @@ shop.OnServerEvent:Connect(function(p,action,key,value)
    data.jumpInventory[selected]=number(data.jumpInventory[selected])+1
    return "Opened"
   end)
-  if ok and msg=="Opened" then shop:FireClient(p,"JumpBoxResult",selected) else shop:FireClient(p,msg) end
+  if ok and msg=="Opened" then shop:FireClient(p,"JumpBoxResult",selected) else shop:FireClient(p,"JumpBoxError",msg) end
   return
  end
  if action=="equipJump" then
@@ -519,8 +519,9 @@ local function spawnPowers(arena)
  local placed={}
  local keys={"Speed","Jump","Shockwave"}
  for i=1,math.min(12,#candidates) do
-  local first=math.floor((i-1)*#candidates/12)+1
-  local last=math.max(first,math.floor(i*#candidates/12))
+  local slots=math.min(12,#candidates)
+  local first=math.floor((i-1)*#candidates/slots)+1
+  local last=math.max(first,math.floor(i*#candidates/slots))
   for attempt=1,8 do
    local part=candidates[math.random(first,last)]
    local pos=part.Position+Vector3.new(0,part.Size.Y/2+2,0)
@@ -578,6 +579,10 @@ for i,v in ipairs(spots) do
  table.insert(checkpoints,pad)
 end
 local finish=block("ChallengeFinish",Vector3.new(194,100,34),Vector3.new(8,1.5,8),Color3.fromRGB(255,204,52));sign(finish,"CHAMPION\nEXCLUSIVE JUMP EFFECT");table.insert(checkpoints,finish)
+bridge.Touched:Connect(function(part)
+ local c=part:FindFirstAncestorOfClass("Model");local p=c and Players:GetPlayerFromCharacter(c)
+ if p and not obbyClaiming[p] then obbyProgress[p]=nil end
+end)
 local catch=block("ChallengeReturn",Vector3.new(137,67,34),Vector3.new(130,1,43),Color3.fromRGB(48,55,70));catch.Transparency=.65
 local function characterPlayer(part)
  local c=part:FindFirstAncestorOfClass("Model");return c and Players:GetPlayerFromCharacter(c)

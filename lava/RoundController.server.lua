@@ -2,7 +2,7 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local DSS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
-local Hazards=require(script.Parent:WaitForChild("MovingHazards"))
+local Hazards=require(RS:WaitForChild("MovingHazards"))
 local state=RS:WaitForChild("RoundState")
 local voteEvent=RS:WaitForChild("VoteMap")
 local reward=RS:WaitForChild("RewardEffect")
@@ -15,8 +15,8 @@ local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrde
 local ROUND=60
 local PREP=10
 local REWARD=50
-local MIN_SPEED=1.4
-local MAX_SPEED=5.5
+local MIN_SPEED=1.7
+local MAX_SPEED=5.4
 local phase="Waiting"
 local votes,active,voteRate,profiles={},{},{},{}
 local function status(p,t,detail)
@@ -279,7 +279,6 @@ local function round(index)
  local baseY=arena.Ground.Position.Y+arena.Ground.Size.Y/2
  local maxHeight=arena:FindFirstChild("Finish").Position.Y+10
  local hazardContext=Hazards.new(arena)
- Hazards.reset(hazardContext)
  local exits={}
  for _,folder in ipairs(arena:GetChildren()) do
   if string.sub(folder.Name,1,14)=="LadderDismount" then
@@ -299,6 +298,9 @@ local function round(index)
    c:PivotTo(CFrame.lookAt(pos,pos+Vector3.new(0,0,-1)));root.AssemblyLinearVelocity=Vector3.zero
   end
  end
+ local epoch=workspace:GetServerTimeNow()
+ state:SetAttribute("HazardMap",ids[index])
+ state:SetAttribute("HazardEpoch",epoch)
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
   status("Get ready",t,names[index].." | Find high ground!")
@@ -314,7 +316,7 @@ local function round(index)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
-  Hazards.step(hazardContext,elapsed,active)
+  Hazards.step(hazardContext,workspace:GetServerTimeNow()-epoch,active)
   for p,entry in pairs(active) do
    local c=entry.character
    local root=c:FindFirstChild("HumanoidRootPart")
@@ -350,7 +352,7 @@ local function round(index)
   task.wait(.1)
  end
  for p in pairs(active) do removeActive(p) end
- Hazards.reset(hazardContext)
+ state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do lobbyReturn(p) end
  countdown("Round over",5,winners>0 and (winners.." survived!") or "Nobody survived!")

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/branding.yml'
+      - 'branding/publish.py'
 permissions:
   contents: read
 concurrency:

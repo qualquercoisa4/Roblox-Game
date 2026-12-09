@@ -45,12 +45,18 @@
         "Sign": {
           "$className": "BillboardGui",
           "$properties": {
-            "Size": [
-              0,
-              240,
-              0,
-              60
-            ],
+            "Size": {
+              "UDim2": [
+                [
+                  0,
+                  240
+                ],
+                [
+                  0,
+                  60
+                ]
+              ]
+            },
             "StudsOffset": [
               0,
               5,
@@ -62,12 +68,18 @@
           "Text": {
             "$className": "TextLabel",
             "$properties": {
-              "Size": [
-                1,
-                0,
-                1,
-                0
-              ],
+              "Size": {
+                "UDim2": [
+                  [
+                    1,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              },
               "BackgroundTransparency": 1,
               "Text": "OBBY V3 | START",
               "TextScaled": true,
@@ -1180,12 +1192,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1197,12 +1215,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 1",
                   "TextScaled": true,
@@ -1252,12 +1276,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1269,12 +1299,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 2",
                   "TextScaled": true,
@@ -1324,12 +1360,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1341,12 +1383,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 3",
                   "TextScaled": true,
@@ -1396,12 +1444,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1413,12 +1467,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 4",
                   "TextScaled": true,
@@ -1468,12 +1528,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1485,12 +1551,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 5",
                   "TextScaled": true,
@@ -1540,12 +1612,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1557,12 +1635,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 6",
                   "TextScaled": true,
@@ -1612,12 +1696,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1629,12 +1719,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHECKPOINT 7",
                   "TextScaled": true,
@@ -1684,12 +1780,18 @@
             "Sign": {
               "$className": "BillboardGui",
               "$properties": {
-                "Size": [
-                  0,
-                  240,
-                  0,
-                  60
-                ],
+                "Size": {
+                  "UDim2": [
+                    [
+                      0,
+                      240
+                    ],
+                    [
+                      0,
+                      60
+                    ]
+                  ]
+                },
                 "StudsOffset": [
                   0,
                   5,
@@ -1701,12 +1803,18 @@
               "Text": {
                 "$className": "TextLabel",
                 "$properties": {
-                  "Size": [
-                    1,
-                    0,
-                    1,
-                    0
-                  ],
+                  "Size": {
+                    "UDim2": [
+                      [
+                        1,
+                        0
+                      ],
+                      [
+                        1,
+                        0
+                      ]
+                    ]
+                  },
                   "BackgroundTransparency": 1,
                   "Text": "CHEGADA!",
                   "TextScaled": true,
@@ -2260,18 +2368,30 @@
               0.5,
               0
             ],
-            "Position": [
-              0.5,
-              0,
-              0,
-              8
-            ],
-            "Size": [
-              0,
-              216,
-              0,
-              36
-            ],
+            "Position": {
+              "UDim2": [
+                [
+                  0.5,
+                  0
+                ],
+                [
+                  0,
+                  8
+                ]
+              ]
+            },
+            "Size": {
+              "UDim2": [
+                [
+                  0,
+                  216
+                ],
+                [
+                  0,
+                  36
+                ]
+              ]
+            },
             "BackgroundColor3": [
               0.0784313725490196,
               0.11372549019607843,
@@ -2290,10 +2410,12 @@
           "Rounded": {
             "$className": "UICorner",
             "$properties": {
-              "CornerRadius": [
-                0,
-                9
-              ]
+              "CornerRadius": {
+                "UDim": [
+                  0,
+                  9
+                ]
+              }
             }
           }
         }

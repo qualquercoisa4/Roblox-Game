@@ -5,10 +5,13 @@ local allowed={SpecialMesh=true,BlockMesh=true,CylinderMesh=true,SurfaceAppearan
 local ids={Lamp=383275076,Bench=290896920,Car=14215126016,Crown=16334354390,Ship=15013458019,Cannon=116444116,Sword=6509118781,Barrel=90696735,Chest=4938391341}
 for key,id in pairs(ids) do
  local file="vendor/world-downloads/"..key..".rbxm"
+ local idfile="vendor/world-downloads/"..key..".id"
+ if fs.isFile(idfile) then id=tonumber(fs.readFile(idfile)) or id end
  if fs.isFile(file) then
   local ok,err=pcall(function()
    local roots=rb.deserializeModel(fs.readFile(file))
    local model=rb.Instance.new("Model");model.Name=key
+   model:SetAttribute("CreatorAssetId",id)
    local count=0
    for _,root in ipairs(roots) do
     local list=root:GetDescendants();table.insert(list,root)

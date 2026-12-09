@@ -13,6 +13,7 @@ local resolving=false
 local function resolve()
  if resolving then return end
  resolving=true
+ local found={}
  local ok,err=pcall(function()
   local pages=Marketplace:GetDeveloperProductsAsync()
   repeat
@@ -24,6 +25,7 @@ local function resolve()
      if id and id>0 then
       local info=Marketplace:GetProductInfoAsync(id,Enum.InfoType.Product)
       rentalIds[id]=rental.key
+      found[rental.key]=true
       config:SetAttribute("RentalId_"..rental.key,id)
       config:SetAttribute("RentalReady_"..rental.key,info.IsForSale==true and info.PriceInRobux==rental.price)
      end
@@ -32,6 +34,7 @@ local function resolve()
      local id=tonumber(item.ProductId or item.DeveloperProductId or item.Id)
      if id and id>0 then
       productId=id
+      found.Jumpscare=true
       local info=Marketplace:GetProductInfoAsync(id,Enum.InfoType.Product)
       config:SetAttribute("ProductId",id)
       config:SetAttribute("Ready",info.IsForSale==true and info.PriceInRobux==3)
@@ -41,7 +44,8 @@ local function resolve()
    if pages.IsFinished then break end
    pages:AdvanceToNextPageAsync()
   until false
-  if productId==0 then config:SetAttribute("Ready",false) end
+  if not found.Jumpscare then config:SetAttribute("Ready",false) end
+  for _,key in ipairs({"Jetpack","Carpet"}) do if not found[key] then config:SetAttribute("RentalReady_"..key,false) end end
  end)
  if not ok then warn("Jumpscare product unavailable",err);config:SetAttribute("Ready",false) end
  resolving=false

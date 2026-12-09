@@ -204,15 +204,29 @@ local function checkPass(p,key)
   if ok then p:SetAttribute("Pass_"..key,owns) end
  end
 end
-for key,id in pairs(passes) do shop:SetAttribute("PassId_"..key,id) end
+for key,id in pairs(passes) do
+ shop:SetAttribute("PassId_"..key,id)
+ shop:SetAttribute("PassReady_"..key,false)
+ if id>0 then task.spawn(function()
+  local ok,info=pcall(function() return Market:GetProductInfoAsync(id,Enum.InfoType.GamePass) end)
+  shop:SetAttribute("PassReady_"..key,ok and info.IsForSale==true and info.PriceInRobux==(key=="Jetpack" and 80 or 110))
+ end) end
+end
 Market.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
  if purchased then for key,passId in pairs(passes) do if id==passId and id>0 then p:SetAttribute("Pass_"..key,true) end end end
 end)
 local flight={}
 local slaps={}
+local function stopFlight(p)
+ local f=flight[p];flight[p]=nil
+ if f then
+  if f.visual then f.visual:Destroy() end
+  if f.root and f.root.Parent then pcall(function() f.root:SetNetworkOwnershipAuto() end) end
+ end
+end
 local function clearGear(p)
- flight[p]=nil
- for _,container in ipairs({p:FindFirstChildOfClass("Backpack"),p.Character}) do
+ stopFlight(p)
+ for _,container in pairs({p:FindFirstChildOfClass("Backpack"),p.Character}) do
   if container then for _,obj in ipairs(container:GetChildren()) do if obj:IsA("Tool") and obj:GetAttribute("LavaGear") then obj:Destroy() end end end
  end
 end
@@ -225,7 +239,7 @@ local function toolFor(p,key)
  handle.Color=key=="Carpet" and Color3.fromRGB(133,58,213) or key=="Slapper" and Color3.fromRGB(255,193,94) or Color3.fromRGB(83,156,230)
  handle.Material=Enum.Material.SmoothPlastic;handle.CanCollide=false;handle.CanTouch=false;handle.Massless=true;handle.Parent=tool
  if key=="Slapper" then
-  tool.TextureId="rbxthumb://type=Asset&id=97779051910440&w=150&h=150"
+  tool.TextureId="rbxthumb://type=Asset&id=120133129723048&w=150&h=150"
   for i=1,4 do
    local finger=Instance.new("Part");finger.Size=Vector3.new(.23,.65,.32);finger.Color=handle.Color;finger.Massless=true;finger.CanCollide=false;finger.CanTouch=false;finger.CFrame=handle.CFrame*CFrame.new(-.48+(i-1)*.31,1,0);finger.Parent=tool
    local weld=Instance.new("WeldConstraint");weld.Part0=handle;weld.Part1=finger;weld.Parent=finger
@@ -248,11 +262,37 @@ local function toolFor(p,key)
    end
   end)
  else
+  tool.TextureId=key=="Jetpack" and "rbxthumb://type=Asset&id=3127909729&w=150&h=150" or "rbxthumb://type=Asset&id=1026892141&w=150&h=150"
   tool.ToolTip="Equip to fly | movement + UP/DOWN controls"
+  handle.Transparency=1
+  local function attachPart(model,root,size,color,offset)
+   local part=Instance.new("Part");part.Size=size;part.Color=color;part.Material=Enum.Material.SmoothPlastic
+   part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true;part.CFrame=root.CFrame*offset;part.Parent=model
+   local weld=Instance.new("WeldConstraint");weld.Part0=root;weld.Part1=part;weld.Parent=part
+   return part
+  end
   tool.Equipped:Connect(function()
-   if active[p] and tool.Parent==p.Character then flight[p]={tool=tool,key=key,direction=Vector3.zero,vertical=0,last=os.clock()} end
+   if active[p] and tool.Parent==p.Character then
+    local root=p.Character:FindFirstChild("HumanoidRootPart");if not root then return end
+    stopFlight(p)
+    local visual=Instance.new("Model");visual.Name="LavaFlightVisual";visual.Parent=p.Character
+    if key=="Jetpack" then
+     attachPart(visual,root,Vector3.new(1.7,1.45,.35),Color3.fromRGB(49,57,73),CFrame.new(0,.25,.65))
+     for _,x in ipairs({-.55,.55}) do
+      attachPart(visual,root,Vector3.new(.62,1.7,.62),Color3.fromRGB(88,169,241),CFrame.new(x,.18,.96))
+      local nozzle=attachPart(visual,root,Vector3.new(.46,.35,.46),Color3.fromRGB(38,45,60),CFrame.new(x,-.85,.96))
+      local fire=Instance.new("Fire");fire.Size=2;fire.Heat=3;fire.Parent=nozzle
+     end
+    else
+     attachPart(visual,root,Vector3.new(4,.22,3),Color3.fromRGB(122,50,198),CFrame.new(0,-2.9,0))
+     for _,x in ipairs({-1.88,1.88}) do attachPart(visual,root,Vector3.new(.2,.25,3),Color3.fromRGB(245,192,66),CFrame.new(x,-2.9,0)) end
+     for _,z in ipairs({-1.4,1.4}) do attachPart(visual,root,Vector3.new(4,.25,.18),Color3.fromRGB(245,192,66),CFrame.new(0,-2.9,z)) end
+    end
+    pcall(function() root:SetNetworkOwner(nil) end)
+    flight[p]={tool=tool,key=key,direction=Vector3.zero,vertical=0,last=os.clock(),root=root,visual=visual}
+   end
   end)
-  tool.Unequipped:Connect(function() if flight[p] and flight[p].tool==tool then flight[p]=nil end end)
+  tool.Unequipped:Connect(function() if flight[p] and flight[p].tool==tool then stopFlight(p) end end)
  end
  tool.Parent=backpack
 end
@@ -299,7 +339,7 @@ end)
 RunService.Heartbeat:Connect(function()
  for p,f in pairs(flight) do
   local c=p.Character;local root=c and c:FindFirstChild("HumanoidRootPart")
-  if not active[p] or not root or f.tool.Parent~=c then flight[p]=nil
+  if not active[p] or not root or f.tool.Parent~=c then stopFlight(p)
   else
    local fresh=os.clock()-f.last<.4
    local dir=fresh and f.direction or Vector3.zero

@@ -347,7 +347,7 @@ RunService.Heartbeat:Connect(function()
    local speed=f.key=="Jetpack" and 36 or 43
    local arenaId=state:GetAttribute("HazardMap");local arena=type(arenaId)=="string" and maps:FindFirstChild(arenaId)
    if arena and root.Position.Y>arena.Finish.Position.Y+5 then vertical=math.min(vertical,-.2) end
-   root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,vertical*24,0)
+   if workspace:GetServerTimeNow()>=(root:GetAttribute("LavaImpactUntil") or 0) then root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,vertical*24,0) end
   end
  end
 end)
@@ -406,7 +406,7 @@ local function award(p,entry)
  table.insert(profile.pending,Http:GenerateGUID(false))
  updateStats(p,profile)
  lobbyReturn(p)
- reward:FireClient(p,REWARD)
+ reward:FireClient(p,REWARD,profile.wins,entry.peak or 0,entry.seconds or 60,profile.coins,state:GetAttribute("HazardMap"))
  task.spawn(flush,p,profile)
 end
 Players.PlayerAdded:Connect(setup)
@@ -533,6 +533,7 @@ local function round(index)
  local epoch=workspace:GetServerTimeNow()
  state:SetAttribute("HazardMap",ids[index])
  state:SetAttribute("HazardEpoch",epoch)
+ Hazards.start(hazardContext,epoch,active)
  for t=PREP,1,-1 do
   if aliveCount()==0 then break end
   status("Get ready",t,names[index].." | Find high ground!")
@@ -548,7 +549,6 @@ local function round(index)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
-  Hazards.step(hazardContext,workspace:GetServerTimeNow()-epoch,active)
   for p,entry in pairs(active) do
    local c=entry.character
    local root=c:FindFirstChild("HumanoidRootPart")
@@ -588,7 +588,7 @@ local function round(index)
  state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do clearGear(p);lobbyReturn(p) end
- countdown("Round over",5,winners>0 and (winners.." survived!") or "Nobody survived!")
+ countdown("Round over",6,winners>0 and (winners.." survived!") or "Nobody survived!")
 end
 status("Waiting",0,"Waiting for players")
 while true do

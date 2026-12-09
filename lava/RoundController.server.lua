@@ -167,6 +167,7 @@ local function round(index)
  local arena=maps[ids[index]]
  local lava=arena.Lava
  local finish=arena.Finish
+ local dismount=arena:FindFirstChild("LadderDismount")
  local initial=lava.Position
  local initialSize=lava.Size
  local lavaBottom=initial.Y-initialSize.Y/2
@@ -203,6 +204,17 @@ local function round(index)
    local hum=c:FindFirstChildOfClass("Humanoid")
    if root and hum then
     local pos=root.Position
+    if dismount then
+     local trigger=dismount:FindFirstChild("Trigger")
+     local landing=dismount:FindFirstChild("Landing")
+     if trigger and landing and math.abs(pos.X-trigger.Position.X)<=3.8 and math.abs(pos.Z-trigger.Position.Z)<=3.8 and pos.Y>=trigger.Position.Y-1.5 and pos.Y<=trigger.Position.Y+7 and pos.Y-2.5>lavaTop then
+      local destination=landing.Position+Vector3.new(0,3.6,0)
+      c:PivotTo(CFrame.lookAt(destination,destination+Vector3.new(0,0,-1)))
+      root.AssemblyLinearVelocity=Vector3.zero
+      root.AssemblyAngularVelocity=Vector3.zero
+      pos=destination
+     end
+    end
     local d=pos-finish.Position
     if math.abs(d.X)<=finish.Size.X/2+0.5 and math.abs(d.Z)<=finish.Size.Z/2+0.5 and pos.Y>=topFinish+1 and pos.Y<=topFinish+9 and pos.Y-2.5>lavaTop then
      active[p]=nil;winners+=1;award(p)

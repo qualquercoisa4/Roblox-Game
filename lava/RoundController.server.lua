@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local DSS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
+local Hazards=require(script.Parent:WaitForChild("MovingHazards"))
 local state=RS:WaitForChild("RoundState")
 local voteEvent=RS:WaitForChild("VoteMap")
 local reward=RS:WaitForChild("RewardEffect")
@@ -10,12 +11,12 @@ local spawn=workspace:WaitForChild("LobbySpawn")
 local names={"Skyline City","Pirate Cove","Volcano Lab"}
 local ids={"City","Pirates","Lab"}
 local store=DSS:GetDataStore("LavaProgress_v1")
-local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaHeight_v1"),Time=DSS:GetOrderedDataStore("LavaTime_v1")}
-local ROUND=150
+local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaHeight_v1"),Time=DSS:GetOrderedDataStore("LavaTime60_v1")}
+local ROUND=60
 local PREP=10
 local REWARD=50
-local MIN_SPEED=.45
-local MAX_SPEED=2.1
+local MIN_SPEED=1.4
+local MAX_SPEED=5.5
 local phase="Waiting"
 local votes,active,voteRate,profiles={},{},{},{}
 local function status(p,t,detail)
@@ -68,7 +69,7 @@ local function load(p,profile)
   if type(data)=="table" then
    profile.coins+=number(data.coins);profile.wins+=number(data.wins)
    profile.height=math.max(profile.height,number(data.height))
-   profile.time=math.max(profile.time,number(data.time))
+   profile.time=math.max(profile.time,number(data.time60))
   end
   profile.indexDirty=true
   if p.Parent==Players then updateStats(p,profile) end
@@ -95,13 +96,13 @@ local function flush(p,profile)
      if not seen[id] then coins+=REWARD;wins+=1;table.insert(receipts,id);seen[id]=true end
     end
     while #receipts>80 do table.remove(receipts,1) end
-    return {coins=coins,wins=wins,height=math.max(number(old.height),height),time=math.max(number(old.time),time),receipts=receipts}
+    return {coins=coins,wins=wins,height=math.max(number(old.height),height),time=number(old.time),time60=math.max(number(old.time60),time),receipts=receipts}
    end)
   end)
   if ok and type(result)=="table" then
    saved=result
    for _=1,#batch do table.remove(profile.pending,1) end
-   profile.savedHeight=number(saved.height);profile.savedTime=number(saved.time)
+   profile.savedHeight=number(saved.height);profile.savedTime=number(saved.time60)
    profile.height=math.max(profile.height,profile.savedHeight);profile.time=math.max(profile.time,profile.savedTime)
    profile.coins=number(saved.coins)+#profile.pending*REWARD;profile.wins=number(saved.wins)+#profile.pending
    profile.indexDirty=true
@@ -277,6 +278,8 @@ local function round(index)
  local center=arena.Start.Position
  local baseY=arena.Ground.Position.Y+arena.Ground.Size.Y/2
  local maxHeight=arena:FindFirstChild("Finish").Position.Y+10
+ local hazardContext=Hazards.new(arena)
+ Hazards.reset(hazardContext)
  local exits={}
  for _,folder in ipairs(arena:GetChildren()) do
   if string.sub(folder.Name,1,14)=="LadderDismount" then
@@ -311,6 +314,7 @@ local function round(index)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
+  Hazards.step(hazardContext,elapsed,active)
   for p,entry in pairs(active) do
    local c=entry.character
    local root=c:FindFirstChild("HumanoidRootPart")
@@ -328,7 +332,7 @@ local function round(index)
     end
     entry.seconds=math.floor(elapsed)
     local outside=math.abs(pos.X-initial.X)>initialSize.X/2+2 or math.abs(pos.Z-initial.Z)>initialSize.Z/2+2
-    if not outside and pos.Y<=maxHeight+12 then
+    if not outside and pos.Y<=maxHeight+12 and hum.FloorMaterial~=Enum.Material.Air or (not outside and pos.Y<=maxHeight+12 and hum:GetState()==Enum.HumanoidStateType.Climbing) then
      entry.peak=math.max(entry.peak,math.floor(math.max(0,pos.Y-2.5-baseY)))
     end
     if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
@@ -346,6 +350,7 @@ local function round(index)
   task.wait(.1)
  end
  for p in pairs(active) do removeActive(p) end
+ Hazards.reset(hazardContext)
  lava.Size=initialSize;lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do lobbyReturn(p) end
  countdown("Round over",5,winners>0 and (winners.." survived!") or "Nobody survived!")

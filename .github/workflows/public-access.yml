@@ -1,0 +1,56 @@
+name: Tornar The Floor Is Lava publico
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-access.yml'
+permissions:
+  contents: read
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify target and activate public access
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          key=os.environ.get("ROBLOX_API_KEY","").strip()
+          if not key: raise SystemExit("Secret ausente")
+          place=106517157314333
+          universe=10334791630
+          def call(path,method="GET",auth=True):
+              headers={"Accept":"application/json"}
+              if auth: headers["x-api-key"]=key
+              req=urllib.request.Request("https://apis.roblox.com"+path,headers=headers,method=method,data=b"" if method=="POST" else None)
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as r:
+                      raw=r.read()
+                      return r.status,json.loads(raw) if raw else {}
+              except urllib.error.HTTPError as e:
+                  print("HTTP",e.code,e.read().decode("utf8","replace").replace(key,"[REDACTED]")[:500],flush=True)
+                  return e.code,{}
+          code, association=call(f"/universes/v1/places/{place}/universe",auth=False)
+          if code!=200 or str(association.get("universeId"))!=str(universe):
+              raise SystemExit("Nao foi possivel confirmar a associacao entre lugar e experiencia; nenhuma visibilidade alterada.")
+          print("Experiencia confirmada:",universe,flush=True)
+          code, before=call(f"/cloud/v2/universes/{universe}")
+          print("Visibilidade inicial:",before.get("visibility","indisponivel"),flush=True)
+          if before.get("visibility")=="PUBLIC":
+              print("Ja esta PUBLICO",flush=True)
+              raise SystemExit(0)
+          code, perms=call(f"/legacy-develop/v1/universes/{universe}/permissions")
+          if code!=200 or perms.get("canManage") is not True:
+              raise SystemExit("A chave atual nao possui permissao para gerenciar a visibilidade da experiencia.")
+          code, _=call(f"/legacy-develop/v1/universes/{universe}/activate","POST")
+          print("Ativacao HTTP",code,flush=True)
+          code, after=call(f"/cloud/v2/universes/{universe}")
+          print("Visibilidade final:",after.get("visibility","indisponivel"),flush=True)
+          if after.get("visibility")=="PUBLIC":
+              print("PUBLICO CONFIRMADO",flush=True)
+          else:
+              raise SystemExit("Nao foi possivel confirmar acesso publico. Verifique elegibilidade e permissoes no Creator Hub.")
+          PY

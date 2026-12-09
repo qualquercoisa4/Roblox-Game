@@ -32,29 +32,15 @@ local function getBodies(c)
  end
  return parts
 end
-local function kick(ctx,r,p,entry,root,hum,direction)
+-- The native solver is the ONLY source of obstacle knockback. Do not transfer
+-- ownership, force humanoid states or apply an extra impulse after contact.
+local function contactFeedback(ctx,r,p,entry)
  local now=os.clock()
- if now-(ctx.hits[p] or -100)<.55 or not root.Parent or hum.Health<=0 then return end
- local horizontal=Vector3.new(direction.X,0,direction.Z)
- if horizontal.Magnitude<.05 then return end
- -- A player riding on top gets the native contact/friction, not a side-impact launch.
- if root.Position.Y>r.head.Position.Y+r.head.Size.Y*.5+1.35 then return end
+ if now-(ctx.hits[p] or -100)<1.1 then return end
  ctx.hits[p]=now
- local stamp=workspace:GetServerTimeNow()+.32
- root:SetAttribute("LavaImpactUntil",stamp)
- local owned=pcall(function() root:SetNetworkOwner(nil) end)
- hum:ChangeState(Enum.HumanoidStateType.Freefall)
- local v=root.AssemblyLinearVelocity
- local forward=math.max(0,v:Dot(horizontal.Unit))
- local speed=r.kind=="Punch" and 54 or 39
- root:ApplyImpulse((horizontal.Unit*math.max(0,speed-forward)+Vector3.new(0,math.max(0,12-v.Y),0))*root.AssemblyMass)
- if owned then
-  task.delay(.36,function()
-   if root.Parent and p.Character==entry.character and root:GetAttribute("LavaImpactUntil")==stamp and not entry.character:FindFirstChild("LavaFlightVisual") then
-    pcall(function() root:SetNetworkOwnershipAuto() end)
-   end
-  end)
- end
+ entry.lastImpactAt=now
+ entry.lastImpactKind=r.kind=="Punch" and "Punch block" or r.kind=="Weight" and "Moving weight" or "Moving block"
+ if ctx.onHit then ctx.onHit(p,entry.lastImpactKind) end
 end
 function H.new(arena)
  assert(RunService:IsServer(),"Hazard physics is server-only")
@@ -89,24 +75,35 @@ function H.new(arena)
     local side=(up-axis*axis:Dot(up)).Unit
     anchor.CFrame=CFrame.fromMatrix(home.Position,axis,side);anchor.Parent=rig
     head.Anchored=true;head.CFrame=CFrame.new(home.Position)*rot
-    head.CollisionGroup=MOVING;head.CanCollide=true;head.CanTouch=true;head.CanQuery=true
-    head.CustomPhysicalProperties=PhysicalProperties.new(2,.65,0,1,1)
+    head.CollisionGroup=MOVING;head.CanCollide=false;head.CanTouch=false;head.CanQuery=true
+    head.CustomPhysicalProperties=PhysicalProperties.new(.45,.35,0,1,1)
     local a0=Instance.new("Attachment");a0.Name="RailStart";a0.Parent=anchor
     local a1=Instance.new("Attachment");a1.Name="RailFollower";a1.CFrame=head.CFrame:ToObjectSpace(anchor.CFrame);a1.Parent=head
     local rail=Instance.new("PrismaticConstraint")
     rail.Name="PhysicalDrive";rail.Attachment0=a0;rail.Attachment1=a1
     rail.LimitsEnabled=true;rail.LowerLimit=0;rail.UpperLimit=travel.Magnitude;rail.Restitution=0
-    rail.ActuatorType=Enum.ActuatorType.Servo;rail.ServoMaxForce=65000
-    rail.Speed=kind=="Punch" and 46 or 34;rail.LinearResponsiveness=28;rail.TargetPosition=0;rail.Parent=anchor
+    rail.ActuatorType=Enum.ActuatorType.Servo;rail.ServoMaxForce=4800
+    rail.Speed=kind=="Punch" and 22 or 16;rail.LinearResponsiveness=12;rail.TargetPosition=0;rail.Parent=anchor
     head.Anchored=false;pcall(function() head:SetNetworkOwner(nil) end)
-    table.insert(ctx.rigs,{head=head,warning=warning,home=home.Position,rot=rot,dir=axis,length=travel.Magnitude,kind=kind,period=kind=="Punch" and (2.5+(i%7)*.16) or (3.1+(i%7)*.20),phase=(i*.73)%4,anchor=anchor,attachment=a1,rail=rail,last=head.CFrame,velocity=Vector3.zero})
+    table.insert(ctx.rigs,{head=head,warning=warning,home=home.Position,rot=rot,dir=axis,length=travel.Magnitude,kind=kind,period=kind=="Punch" and (3.4+(i%7)*.22) or (4.1+(i%7)*.25),phase=(i*.73)%4,anchor=anchor,attachment=a1,rail=rail,last=head.CFrame,velocity=Vector3.zero})
    end
   end
  end
  return ctx
 end
-function H.start(ctx,epoch,active)
- ctx.live=true
+function H.start(ctx,epoch,active,onHit)
+ ctx.live=true;ctx.onHit=onHit
+ for _,r in ipairs(ctx.rigs) do
+  r.head.CanCollide=true;r.head.CanTouch=true
+  r.touch=r.head.Touched:Connect(function(part)
+   if not ctx.live or r.head.AssemblyLinearVelocity.Magnitude<1.5 then return end
+   local c=part.Parent
+   if not c or not c:IsA("Model") or not c:FindFirstChildOfClass("Humanoid") then return end
+   for p,entry in pairs(active) do
+    if entry.character==c then contactFeedback(ctx,r,p,entry);break end
+   end
+  end)
+ end
  local elapsed=0
  local driveAccum=0
  ctx.pre=RunService.PreSimulation:Connect(function(dt)
@@ -144,7 +141,7 @@ function H.start(ctx,epoch,active)
    local dir=delta.Magnitude>.06 and delta.Unit or speed.Magnitude>2 and speed.Unit or nil
    if dir then
     for _,t in ipairs(targets) do
-     if #t.parts>0 and os.clock()-(ctx.hits[t.p] or -100)>.55 and (t.root.Position-cf.Position).Magnitude<r.head.Size.Magnitude+delta.Magnitude+4 then
+     if #t.parts>0 and os.clock()-(ctx.hits[t.p] or -100)>1.1 and (t.root.Position-cf.Position).Magnitude<r.head.Size.Magnitude+delta.Magnitude+4 then
       -- Only the leading face should launch a player. Resting and trailing
       -- contacts are left to the physical solver.
       if (t.root.Position-r.last.Position):Dot(dir)>0 then
@@ -154,7 +151,7 @@ function H.start(ctx,epoch,active)
         local cast=RaycastParams.new();cast.FilterType=Enum.RaycastFilterType.Include;cast.FilterDescendantsInstances=t.parts;cast.IgnoreWater=true
         contact=workspace:Blockcast(r.last,r.head.Size,delta,cast)~=nil
        end
-       if contact then kick(ctx,r,t.p,t.entry,t.root,t.hum,dir) end
+       if contact then contactFeedback(ctx,r,t.p,t.entry) end
       end
      end
     end
@@ -168,6 +165,7 @@ function H.reset(ctx)
  if ctx.pre then ctx.pre:Disconnect() end
  if ctx.post then ctx.post:Disconnect() end
  for _,r in ipairs(ctx.rigs) do
+  if r.touch then r.touch:Disconnect() end
   r.head.Anchored=true
   r.anchor:Destroy();r.attachment:Destroy()
   r.head.CFrame=CFrame.new(r.home)*r.rot

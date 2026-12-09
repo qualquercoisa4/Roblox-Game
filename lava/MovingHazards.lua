@@ -1,9 +1,23 @@
 local H={}
 local function ease(x) return x*x*(3-2*x) end
-local function nearSegment(p,a,b)
- local v=b-a
- local t=math.clamp((p-a):Dot(v)/math.max(v:Dot(v),.001),0,1)
- return (p-(a+v*t)).Magnitude
+-- Swept oriented box: segment against the obstacle's local AABB, expanded for the avatar.
+local function sweptHit(p,a,b,r,root)
+ local cf=CFrame.new(a)*r.rot
+ local q=cf:PointToObjectSpace(p)
+ local v=-cf:VectorToObjectSpace(b-a)
+ local half=r.head.Size*.5+Vector3.new(1.6,math.max(2.5,root.Size.Y*.5),1.6)
+ local lo,hi=0,1
+ for _,axis in ipairs({"X","Y","Z"}) do
+  local x,d,m=q[axis],v[axis],half[axis]
+  if math.abs(d)<.0001 then
+   if math.abs(x)>m then return false end
+  else
+   local t1,t2=(-m-x)/d,(m-x)/d
+   lo=math.max(lo,math.min(t1,t2));hi=math.min(hi,math.max(t1,t2))
+   if lo>hi then return false end
+  end
+ end
+ return true
 end
 function H.new(arena)
  local rigs={}
@@ -52,6 +66,7 @@ function H.reset(ctx)
   r.head.CFrame=CFrame.new(r.home)*r.rot
   r.warning.Color=Color3.fromRGB(82,89,95)
   r.last=nil
+  r.head.CanCollide=false
  end
 end
 function H.step(ctx,elapsed,active)
@@ -61,27 +76,30 @@ function H.step(ctx,elapsed,active)
   local c=entry.character
   local root=c and c:FindFirstChild("HumanoidRootPart")
   local hum=c and c:FindFirstChildOfClass("Humanoid")
-  if root and hum and hum.Health>0 and now-(ctx.hits[player] or -100)>.75 then
+  if root and hum and hum.Health>0 and now-(ctx.hits[player] or -100)>.28 then
    table.insert(targets,{p=player,c=c,root=root,hum=hum,pos=root.Position})
   end
  end
  for _,r in ipairs(ctx.rigs) do
   local pos,armed=H.sample(r,elapsed)
   local last=r.last or pos
-  if armed then
+  r.head.CFrame=CFrame.new(pos)*r.rot
+  r.head.CanCollide=true
+  if armed or (pos-last).Magnitude>.05 then
    local delta=pos-last
    local direction=delta.Magnitude>.03 and delta.Unit or r.dir
-   if r.kind=="Punch" then direction=r.dir end
+   if r.kind=="Punch" and delta:Dot(r.dir)>0 then direction=r.dir end
    for _,t in ipairs(targets) do
-    if now-(ctx.hits[t.p] or -100)>.75 and math.abs(t.pos.Y-pos.Y)<r.radius+1 and nearSegment(t.pos,last,pos)<=r.radius then
+    if now-(ctx.hits[t.p] or -100)>.28 and sweptHit(t.root.Position,last,pos,r,t.root) then
      ctx.hits[t.p]=now
      local h=Vector3.new(direction.X,0,direction.Z)
      if h.Magnitude>.05 then
       pcall(function() t.root:SetNetworkOwner(nil) end)
       t.hum:ChangeState(Enum.HumanoidStateType.Freefall)
-      t.root.AssemblyLinearVelocity=h.Unit*(r.kind=="Punch" and 49 or 40)+Vector3.new(0,15,0)
+      t.root.AssemblyLinearVelocity=h.Unit*(r.kind=="Punch" and 56 or 46)+Vector3.new(0,18,0)
       local root,player,c=t.root,t.p,t.c
-      task.delay(.4,function() if root.Parent and player.Character==c then pcall(function() root:SetNetworkOwnershipAuto() end) end end)
+      local stamp=now
+      task.delay(.35,function() if root.Parent and player.Character==c and ctx.hits[player]==stamp then pcall(function() root:SetNetworkOwnershipAuto() end) end end)
      end
     end
    end

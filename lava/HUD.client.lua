@@ -16,6 +16,28 @@ local function new(class,props,parent)
  return a
 end
 local cards={}
+local expanded=false
+local previousPhase=nil
+local toggle=new("TextButton",{Name="VoteToggle",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,45),Size=UDim2.fromOffset(126,25),Text="Open voting",TextSize=13,Font=Enum.Font.ArialBold,TextColor3=Color3.fromRGB(32,32,32),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(80,80,80),Visible=false},gui)
+local coins=new("TextLabel",{Name="CoinBalance",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-8,0,4),Size=UDim2.fromOffset(105,24),BackgroundColor3=Color3.fromRGB(249,222,111),BorderColor3=Color3.fromRGB(108,85,36),TextColor3=Color3.fromRGB(45,35,20),TextSize=13,Font=Enum.Font.ArialBold,Text="Coins: 0"},gui)
+toggle.Activated:Connect(function()
+ expanded=not expanded
+ vote.Visible=expanded and state:GetAttribute("Phase")=="Voting"
+ toggle.Text=expanded and "Close voting" or "Open voting"
+end)
+local reward=RS:WaitForChild("RewardEffect")
+local TweenService=game:GetService("TweenService")
+reward.OnClientEvent:Connect(function(amount)
+ local overlay=new("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=false,ZIndex=10},gui)
+ local notice=new("TextLabel",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.38),Size=UDim2.fromOffset(240,70),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(60,60,60),TextColor3=Color3.fromRGB(31,105,45),Text="ESCAPED!\n+"..amount.." COINS",TextSize=23,Font=Enum.Font.ArialBold,TextWrapped=true,ZIndex=12},overlay)
+ local colors={Color3.fromRGB(245,205,48),Color3.fromRGB(196,40,28),Color3.fromRGB(13,105,172),Color3.fromRGB(75,151,75)}
+ for i=1,45 do
+  local x=math.random()
+  local bit=new("Frame",{Size=UDim2.fromOffset(math.random(5,10),math.random(8,14)),Position=UDim2.fromScale(x,-.08-math.random()*.35),BackgroundColor3=colors[math.random(1,#colors)],BorderSizePixel=0,Rotation=math.random(0,360),ZIndex=11,Active=false},overlay)
+  TweenService:Create(bit,TweenInfo.new(1.6+math.random()*1.2,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromScale(math.clamp(x+(math.random()-.5)*.4,-.1,1.1),1.15),Rotation=bit.Rotation+math.random(-540,540)}):Play()
+ end
+ task.delay(3.2,function() overlay:Destroy() end)
+end)
 for i=1,3 do
  local idx=i
  local card=vote["Map"..i]
@@ -31,7 +53,7 @@ for i=1,3 do
    q.Parent=model
   end
  end
- local camera=new("Camera",{FieldOfView=45,CFrame=CFrame.lookAt(Vector3.new(112,96,112),Vector3.new(0,20,0))},picture)
+ local camera=new("Camera",{FieldOfView=45,CFrame=CFrame.lookAt(Vector3.new(185,150,160),Vector3.new(0,55,-40))},picture)
  picture.CurrentCamera=camera
  local title=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,16),Position=UDim2.new(0,3,1,-32),Text=names[i],Font=Enum.Font.ArialBold,TextSize=12,TextColor3=Color3.fromRGB(32,32,32),Active=false},card)
  local count=new("TextLabel",{BackgroundTransparency=1,Size=UDim2.new(1,-6,0,14),Position=UDim2.new(0,3,1,-16),Text="0 votes",Font=Enum.Font.Arial,TextSize=11,TextColor3=Color3.fromRGB(70,70,70),Active=false},card)
@@ -47,7 +69,9 @@ local function layout()
  local h=camera.ViewportSize.Y
  local width=math.min(420,math.max(220,w-36))
  panel.Size=UDim2.fromOffset(math.min(280,width),38)
- vote.Size=UDim2.fromOffset(width,math.min(118,math.max(83,h*.27)))
+ vote.Size=UDim2.fromOffset(width,math.min(138,math.max(85,h*.30)))
+ vote.Position=UDim2.new(.5,0,0,74)
+ coins.Position=UDim2.new(1,-8,0,4)
 end
 local function update()
  local phase=state:GetAttribute("Phase") or "Loading"
@@ -55,7 +79,16 @@ local function update()
  local detail=state:GetAttribute("Detail") or "Connecting..."
  panel.Status.Text=phase.."  •  "..t.."s"
  panel.Detail.Text=detail
- vote.Visible=phase=="Voting"
+ if phase~=previousPhase then
+  expanded=phase=="Voting"
+  previousPhase=phase
+ end
+ toggle.Visible=phase=="Voting"
+ toggle.Text=expanded and "Close voting" or "Open voting"
+ vote.Visible=phase=="Voting" and expanded
+ local stats=player:FindFirstChild("leaderstats")
+ local balance=stats and stats:FindFirstChild("Coins")
+ coins.Text="Coins: "..tostring(balance and balance.Value or 0)
  local chosen=player:GetAttribute("MapVote")
  for i=1,3 do
   local c=cards[i]

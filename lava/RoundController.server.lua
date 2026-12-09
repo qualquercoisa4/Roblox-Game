@@ -1,6 +1,5 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
-local RunService=game:GetService("RunService")
 local state=RS:WaitForChild("RoundState")
 local voteEvent=RS:WaitForChild("VoteMap")
 local lobby=workspace:WaitForChild("Lobby")
@@ -17,7 +16,7 @@ local function status(p,t,detail)
  state:SetAttribute("Phase",p)
  state:SetAttribute("Seconds",t)
  state:SetAttribute("Detail",detail or "")
- lobby.StatusBoard.Sign.Text.Text=p.."  |  "..t.."s\n"..(detail or "")
+
 end
 local function counts()
  local c={0,0,0}
@@ -26,7 +25,7 @@ local function counts()
  end
  for i=1,3 do
   state:SetAttribute("Votes"..i,c[i])
-  lobby.Voting["Vote"..i].Sign.Text.Text=names[i].."\n"..c[i].." VOTES"
+
  end
  return c
 end
@@ -37,6 +36,7 @@ local function vote(p,i)
  if now-(voteRate[p] or -100)<0.35 then return end
  voteRate[p]=now
  votes[p]=i
+ p:SetAttribute("MapVote",i)
  counts()
 end
 voteEvent.OnServerEvent:Connect(vote)
@@ -164,6 +164,7 @@ while true do
   task.wait(1)
  else
   votes={}
+  for _,p in ipairs(Players:GetPlayers()) do p:SetAttribute("MapVote",0) end
   counts()
   if countdown("Intermission",20,"Next round starts soon") then
    if countdown("Voting",20,"Choose a map!") then

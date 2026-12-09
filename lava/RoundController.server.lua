@@ -329,6 +329,53 @@ Market.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
 end)
 local flight={}
 local slaps={}
+local dropCrown
+local usePower
+-- Import only geometry into unparented containers; third-party scripts never run.
+local InsertService=game:GetService("InsertService")
+local importedGear={}
+local gearAssets={Slapper=130073515387561,Carpet=6830417572}
+for key,id in pairs(gearAssets) do
+ task.spawn(function()
+  local ok,asset=pcall(function() return InsertService:LoadAsset(id) end)
+  if not ok or not asset then warn("Creator Store model unavailable",key);return end
+  local original=asset:FindFirstChildWhichIsA("Tool",true)
+  local handle=original and original:FindFirstChild("Handle")
+  if not handle or not handle:IsA("BasePart") then asset:Destroy();return end
+  local visual=Instance.new("Model")
+  local allowed={SpecialMesh=true,BlockMesh=true,CylinderMesh=true,SurfaceAppearance=true,Decal=true,Texture=true}
+  for _,part in ipairs(original:GetDescendants()) do
+   if part:IsA("BasePart") then
+    local copy=part:Clone()
+    for _,child in ipairs(copy:GetChildren()) do if not allowed[child.ClassName] then child:Destroy() end end
+    copy.CFrame=handle.CFrame:ToObjectSpace(part.CFrame)
+    copy.Anchored=false;copy.CanCollide=false;copy.CanTouch=false;copy.CanQuery=false;copy.Massless=true
+    copy.Parent=visual
+    if part==handle then visual.PrimaryPart=copy end
+   end
+  end
+  asset:Destroy()
+  if visual.PrimaryPart then importedGear[key]=visual else visual:Destroy() end
+ end)
+end
+local function gearVisual(key,parent,root,offset,targetSize)
+ local src=importedGear[key]
+ if not src then return false end
+ local copy=src:Clone()
+ if not copy.PrimaryPart then copy:Destroy();return false end
+ local size=copy:GetExtentsSize()
+ local span=math.max(size.X,size.Y,size.Z)
+ if span>.01 then copy:ScaleTo(targetSize/span) end
+ copy:PivotTo(root.CFrame*offset)
+ for _,part in ipairs(copy:GetChildren()) do
+  if part:IsA("BasePart") then
+   part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.Massless=true
+   local weld=Instance.new("WeldConstraint");weld.Part0=root;weld.Part1=part;weld.Parent=part
+  end
+ end
+ copy.Parent=parent
+ return true
+end
 local function stopFlight(p)
  local f=flight[p];flight[p]=nil
  if f then
@@ -351,11 +398,12 @@ local function toolFor(p,key)
  handle.Color=key=="Carpet" and Color3.fromRGB(133,58,213) or key=="Slapper" and Color3.fromRGB(255,193,94) or Color3.fromRGB(83,156,230)
  handle.Material=Enum.Material.SmoothPlastic;handle.CanCollide=false;handle.CanTouch=false;handle.Massless=true;handle.Parent=tool
  if key=="Slapper" then
-  tool.TextureId="rbxthumb://type=Asset&id=120133129723048&w=150&h=150"
+  tool.TextureId="rbxthumb://type=Asset&id=130073515387561&w=150&h=150"
+  if gearVisual("Slapper",tool,handle,CFrame.new(0,.3,0),2.6) then handle.Transparency=1 else
   for i=1,4 do
    local finger=Instance.new("Part");finger.Size=Vector3.new(.23,.65,.32);finger.Color=handle.Color;finger.Massless=true;finger.CanCollide=false;finger.CanTouch=false;finger.CFrame=handle.CFrame*CFrame.new(-.48+(i-1)*.31,1,0);finger.Parent=tool
    local weld=Instance.new("WeldConstraint");weld.Part0=handle;weld.Part1=finger;weld.Parent=finger
-  end
+  end end
   tool.Activated:Connect(function()
    if not active[p] or phase~="SURVIVE!" or tool.Parent~=p.Character or os.clock()-(slaps[p] or -100)<3 then return end
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root then return end
@@ -366,15 +414,16 @@ local function toolFor(p,key)
      local delta=tr.Position-root.Position
      local horizontal=Vector3.new(delta.X,0,delta.Z)
      if horizontal.Magnitude>.1 then
-      pcall(function() tr:SetNetworkOwner(nil) end)
-      tr.AssemblyLinearVelocity=horizontal.Unit*52+Vector3.new(0,19,0)
-      task.delay(.35,function() if tr.Parent then pcall(function() tr:SetNetworkOwnershipAuto() end) end end)
+      tr:ApplyImpulse((horizontal.Unit*27+Vector3.new(0,9,0))*tr.AssemblyMass)
+      entry.lastImpactAt=os.clock();entry.lastImpactKind="Slapper"
+      if dropCrown then dropCrown(target) end
+      shop:FireClient(target,"ObstacleHit","Slapper")
      end
     end
    end
   end)
  else
-  tool.TextureId=key=="Jetpack" and "rbxthumb://type=Asset&id=3127909729&w=150&h=150" or "rbxthumb://type=Asset&id=1026892141&w=150&h=150"
+  tool.TextureId=key=="Jetpack" and "rbxthumb://type=Asset&id=3127909729&w=150&h=150" or "rbxthumb://type=Asset&id=6830417572&w=150&h=150"
   tool.ToolTip="Equip to fly | movement + UP/DOWN controls"
   handle.Transparency=1
   local function attachPart(model,root,size,color,offset)
@@ -395,7 +444,7 @@ local function toolFor(p,key)
       local nozzle=attachPart(visual,root,Vector3.new(.46,.35,.46),Color3.fromRGB(38,45,60),CFrame.new(x,-.85,.96))
       local fire=Instance.new("Fire");fire.Size=2;fire.Heat=3;fire.Parent=nozzle
      end
-    else
+    elseif not gearVisual("Carpet",visual,root,CFrame.new(0,-2.9,0),5) then
      attachPart(visual,root,Vector3.new(4,.22,3),Color3.fromRGB(122,50,198),CFrame.new(0,-2.9,0))
      for _,x in ipairs({-1.88,1.88}) do attachPart(visual,root,Vector3.new(.2,.25,3),Color3.fromRGB(245,192,66),CFrame.new(x,-2.9,0)) end
      for _,z in ipairs({-1.4,1.4}) do attachPart(visual,root,Vector3.new(4,.25,.18),Color3.fromRGB(245,192,66),CFrame.new(0,-2.9,z)) end
@@ -426,6 +475,7 @@ local function roundGear(p)
 end
 local rate={}
 shop.OnServerEvent:Connect(function(p,action,key,value)
+ if action=="usePower" then if usePower then usePower(p) end;return end
  if action=="fly" then
   local f=flight[p]
   if f and active[p] and f.tool.Parent==p.Character and typeof(key)=="Vector3" and type(value)=="number" and os.clock()-f.last>.05 then
@@ -491,6 +541,11 @@ end)
 -- Round-only, physical pickups. No random disaster modifiers.
 local powerColors={Speed=Color3.fromRGB(85,245,108),Jump=Color3.fromRGB(65,185,255),Shockwave=Color3.fromRGB(255,155,45)}
 local powerFolder=nil
+local crown=nil
+local crownHolder=nil
+local crownOrigin=nil
+local crownUnlock=0
+local crownVisual=nil
 local function resetBoost(entry)
  if not entry then return end
  local h=entry.character and entry.character:FindFirstChildOfClass("Humanoid")
@@ -499,35 +554,103 @@ local function resetBoost(entry)
  end
  entry.boostOriginal=nil;entry.speedUntil=nil;entry.jumpUntil=nil
 end
-local function pickupPower(p,entry,key)
+local function burst(pos,color,radius)
+ local ring=Instance.new("Part");ring.Name="PowerPulse";ring.Shape=Enum.PartType.Cylinder;ring.Material=Enum.Material.Neon;ring.Color=color;ring.Size=Vector3.new(.12,1,1);ring.CFrame=CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2);ring.Transparency=.28;ring.Anchored=true;ring.CanCollide=false;ring.CanTouch=false;ring.CanQuery=false;ring.Parent=workspace
+ Tween:Create(ring,TweenInfo.new(.43,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=Vector3.new(.10,radius*2,radius*2),Transparency=1}):Play();Debris:AddItem(ring,.55)
+ local a=Instance.new("Attachment");a.Parent=ring
+ local particles=Instance.new("ParticleEmitter");particles.Texture="rbxasset://textures/particles/sparkles_main.dds";particles.Rate=0;particles.Speed=NumberRange.new(8,16);particles.Lifetime=NumberRange.new(.2,.45);particles.Color=ColorSequence.new(color);particles.LightEmission=1;particles.SpreadAngle=Vector2.new(180,180);particles.Parent=a;particles:Emit(32)
+end
+local function crownShape(parent,pos,root)
+ local model=Instance.new("Model");model.Name="GoldenCrown"
+ local function piece(size,offset,color)
+  local part=Instance.new("Part");part.Size=size;part.Color=color;part.Material=Enum.Material.Neon;part.CanCollide=false;part.CanQuery=false;part.CanTouch=false;part.Massless=true;part.Anchored=not root;part.CFrame=CFrame.new(pos+offset);part.Parent=model
+  if root then local w=Instance.new("WeldConstraint");w.Part0=root;w.Part1=part;w.Parent=part end
+  return part
+ end
+ local gold=Color3.fromRGB(255,201,42)
+ local base=piece(Vector3.new(2.5,.3,2.1),Vector3.zero,gold);model.PrimaryPart=base
+ for _,x in ipairs({-1,0,1}) do for _,z in ipairs({-.84,.84}) do piece(Vector3.new(.36,x==0 and 1 or .65,.36),Vector3.new(x,.45,z),gold) end end
+ piece(Vector3.new(.38,.36,.13),Vector3.new(0,.17,-1.1),Color3.fromRGB(255,75,92))
+ model.Parent=parent;return model
+end
+local function clearCrown()
+ if crown then crown:Destroy();crown=nil end
+ if crownVisual then crownVisual:Destroy();crownVisual=nil end
+ if crownHolder then crownHolder:SetAttribute("HasCrown",false) end
+ crownHolder=nil;crownOrigin=nil
+end
+dropCrown=function(p)
+ if crownHolder~=p or not crownOrigin then return end
+ local c=p.Character;local root=c and c:FindFirstChild("HumanoidRootPart")
+ if crownVisual then crownVisual:Destroy();crownVisual=nil end
+ p:SetAttribute("HasCrown",false);crownHolder=nil
+ local pos=crownOrigin
+ if root then
+  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={c,powerFolder};params.RespectCanCollide=true
+  local hit=workspace:Raycast(root.Position+Vector3.new(0,2,0),Vector3.new(0,-18,0),params)
+  if hit and hit.Instance.Anchored then pos=hit.Position+Vector3.new(0,2,0) end
+ end
+ if crown then crown:Destroy() end
+ crown=crownShape(powerFolder or workspace,pos,nil);crownUnlock=os.clock()+1.4
+ shop:FireClient(p,"CrownLost")
+end
+local function tickCrown(lavaTop)
+ if not crownOrigin or not powerFolder then return end
+ if crownHolder then return end
+ if not crown or not crown.PrimaryPart or crown.PrimaryPart.Position.Y<lavaTop+1 then
+  if crown then crown:Destroy() end
+  crown=crownShape(powerFolder,crownOrigin,nil);crownUnlock=os.clock()+.5
+ end
+ if os.clock()<crownUnlock then return end
+ local pos=crown.PrimaryPart.Position
+ for p,entry in pairs(active) do
+  local root=entry.character:FindFirstChild("HumanoidRootPart");local h=entry.character:FindFirstChildOfClass("Humanoid")
+  if root and h and h.Health>0 and (root.Position-pos).Magnitude<4 then
+   crown:Destroy();crown=nil;crownHolder=p;p:SetAttribute("HasCrown",true)
+   crownVisual=crownShape(entry.character,root.Position+Vector3.new(0,3.1,0),root)
+   burst(root.Position-Vector3.new(0,2.4,0),Color3.fromRGB(255,215,60),5)
+   shop:FireClient(p,"CrownTaken")
+   break
+  end
+ end
+end
+usePower=function(p)
+ local entry=active[p]
+ if not entry or phase~="SURVIVE!" or not entry.power then return end
  local c=entry.character;local h=c:FindFirstChildOfClass("Humanoid");local root=c:FindFirstChild("HumanoidRootPart")
  if not h or not root or h.Health<=0 then return end
+ local key=entry.power;entry.power=nil;p:SetAttribute("HeldPower","")
+ local hitCount=0
+ burst(root.Position-Vector3.new(0,2.2,0),powerColors[key],key=="Shockwave" and 13 or 5)
  if key=="Speed" or key=="Jump" then
   entry.boostOriginal=entry.boostOriginal or {speed=h.WalkSpeed,power=h.JumpPower,height=h.JumpHeight}
-  if key=="Speed" then h.WalkSpeed=math.max(26,entry.boostOriginal.speed);entry.speedUntil=os.clock()+9
-  else h.JumpPower=math.max(72,entry.boostOriginal.power);h.JumpHeight=math.max(12,entry.boostOriginal.height);entry.jumpUntil=os.clock()+9 end
+  if key=="Speed" then h.WalkSpeed=math.max(28,entry.boostOriginal.speed);entry.speedUntil=os.clock()+9
+  else h.JumpPower=math.max(77,entry.boostOriginal.power);h.JumpHeight=math.max(13,entry.boostOriginal.height);entry.jumpUntil=os.clock()+9 end
  else
   for target,other in pairs(active) do
    if target~=p then
-    local r=other.character:FindFirstChild("HumanoidRootPart")
-    local th=other.character:FindFirstChildOfClass("Humanoid")
+    local r=other.character:FindFirstChild("HumanoidRootPart");local th=other.character:FindFirstChildOfClass("Humanoid")
     if r and th and th.Health>0 then
      local delta=r.Position-root.Position;local horizontal=Vector3.new(delta.X,0,delta.Z)
-     if delta.Magnitude<=11 and horizontal.Magnitude>.1 then
-      pcall(function() r:SetNetworkOwner(nil) end)
-      local stamp=workspace:GetServerTimeNow()+.40;r:SetAttribute("LavaImpactUntil",stamp)
-      r:ApplyImpulse((horizontal.Unit*42+Vector3.new(0,15,0))*r.AssemblyMass)
-      task.delay(.45,function() if r.Parent and r:GetAttribute("LavaImpactUntil")==stamp and not other.character:FindFirstChild("LavaFlightVisual") then pcall(function() r:SetNetworkOwnershipAuto() end) end end)
+     if delta.Magnitude<=13 and horizontal.Magnitude>.1 then
+      r:SetAttribute("LavaImpactUntil",workspace:GetServerTimeNow()+.4)
+      r:ApplyImpulse((horizontal.Unit*30+Vector3.new(0,12,0))*r.AssemblyMass)
+      other.lastImpactAt=os.clock();other.lastImpactKind="Shockwave"
+      dropCrown(target);hitCount+=1
+      shop:FireClient(target,"ObstacleHit","Shockwave")
      end
     end
    end
   end
  end
- shop:FireClient(p,"PowerUp",key)
+ shop:FireClient(p,"PowerUsed",key,hitCount)
 end
 local function spawnPowers(arena)
+ clearCrown()
  if powerFolder then powerFolder:Destroy() end
  powerFolder=Instance.new("Folder");powerFolder.Name="RoundPowerUps";powerFolder.Parent=arena
+ crownOrigin=arena.Finish.Position+Vector3.new(0,arena.Finish.Size.Y/2+2.1,0)
+ crown=crownShape(powerFolder,crownOrigin,nil);crownUnlock=os.clock()
  local candidates={}
  local hazard=arena:FindFirstChild("MovingHazards")
  local ground=arena.Ground.Position.Y
@@ -554,8 +677,8 @@ local function spawnPowers(arena)
     local key=keys[(i-1)%3+1]
     local orb=Instance.new("Part");orb.Name=key;orb.Shape=Enum.PartType.Ball;orb.Size=Vector3.one*2.2;orb.Anchored=true;orb.CanCollide=false;orb.CanTouch=false;orb.CanQuery=false;orb.Material=Enum.Material.Neon;orb.Color=powerColors[key];orb.Position=pos;orb.Parent=powerFolder
     local light=Instance.new("PointLight");light.Color=orb.Color;light.Range=9;light.Brightness=1.5;light.Parent=orb
-    local tag=Instance.new("BillboardGui");tag.Size=UDim2.fromOffset(110,32);tag.StudsOffset=Vector3.new(0,2,0);tag.AlwaysOnTop=true;tag.MaxDistance=65;tag.Parent=orb
-    local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundTransparency=1;text.Text=string.upper(key);text.TextColor3=orb.Color;text.TextStrokeTransparency=0;text.Font=Enum.Font.GothamBlack;text.TextScaled=true;text.Parent=tag
+    local tag=Instance.new("BillboardGui");tag.Size=UDim2.fromOffset(110,32);tag.StudsOffset=Vector3.new(0,2,0);tag.AlwaysOnTop=false;tag.MaxDistance=18;tag.Parent=orb
+    local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundTransparency=1;text.Text=key=="Speed" and "VELOCIDADE" or key=="Jump" and "SUPERPULO" or "ONDA";text.TextColor3=orb.Color;text.TextStrokeTransparency=.4;text.Font=Enum.Font.GothamBold;text.TextScaled=false;text.TextSize=12;text.Parent=tag
     break
    end
   end
@@ -564,6 +687,7 @@ end
 local function tickPowers(lavaTop)
  if not powerFolder then return end
  local now=os.clock()
+ tickCrown(lavaTop)
  for p,entry in pairs(active) do
   local root=entry.character:FindFirstChild("HumanoidRootPart")
   local h=entry.character:FindFirstChildOfClass("Humanoid")
@@ -574,11 +698,11 @@ local function tickPowers(lavaTop)
     if not entry.speedUntil and not entry.jumpUntil then entry.boostOriginal=nil end
    end
    for _,orb in ipairs(powerFolder:GetChildren()) do
-    if orb.Parent and orb.Position.Y>lavaTop and (root.Position-orb.Position).Magnitude<=3.4 then local key=orb.Name;orb:Destroy();pickupPower(p,entry,key) end
+    if orb:IsA("BasePart") and not entry.power and orb.Parent and orb.Position.Y>lavaTop and (root.Position-orb.Position).Magnitude<=3.4 then local key=orb.Name;orb:Destroy();entry.power=key;p:SetAttribute("HeldPower",key);shop:FireClient(p,"PowerCollected",key);break end
    end
   end
  end
- for _,orb in ipairs(powerFolder:GetChildren()) do if orb.Position.Y<lavaTop then orb:Destroy() end end
+ for _,orb in ipairs(powerFolder:GetChildren()) do if orb:IsA("BasePart") and orb.Position.Y<lavaTop then orb:Destroy() end end
 end
 -- A separate fixed obby next to the lobby, with ordered physical checkpoints.
 local obbyFolder=Instance.new("Folder");obbyFolder.Name="LobbyChallenge";obbyFolder.Parent=workspace:WaitForChild("Lobby")
@@ -595,8 +719,8 @@ local function block(name,pos,size,color)
  local b=Instance.new("Part");b.Name=name;b.Position=pos;b.Size=size;b.Anchored=true;b.Color=color;b.Material=Enum.Material.SmoothPlastic;b.TopSurface=Enum.SurfaceType.Smooth;b.Parent=obbyFolder;return b
 end
 local function sign(b,title)
- local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(240,55);g.StudsOffset=Vector3.new(0,4,0);g.AlwaysOnTop=true;g.MaxDistance=90;g.Parent=b
- local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=title;l.TextColor3=Color3.new(1,1,1);l.TextStrokeTransparency=0;l.Font=Enum.Font.GothamBlack;l.TextScaled=true;l.Parent=g
+ local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(240,55);g.StudsOffset=Vector3.new(0,4,0);g.AlwaysOnTop=false;g.MaxDistance=26;g.Parent=b
+ local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=title;l.TextColor3=Color3.new(1,1,1);l.TextStrokeTransparency=0;l.Font=Enum.Font.GothamBold;l.TextScaled=false;l.TextSize=14;l.Parent=g
 end
 local bridge=block("ChallengeBridge",Vector3.new(62,80.5,34),Vector3.new(22,1,10),Color3.fromRGB(68,79,105))
 local startPad=block("ChallengeStart",Vector3.new(77,81,34),Vector3.new(8,1,8),Color3.fromRGB(55,210,125));sign(startPad,"JUMP CHALLENGE\nFREE EXCLUSIVE EFFECT")
@@ -684,6 +808,7 @@ local function removeActive(p,reason)
  local entry=active[p]
  if not entry then return end
  active[p]=nil
+ dropCrown(p);p:SetAttribute("HeldPower","")
  p:SetAttribute("RoundActive",false)
  p:SetAttribute("LastSurvival",entry.seconds or 0)
  if reason and p.Parent==Players then
@@ -710,6 +835,7 @@ local function setup(p)
  p:SetAttribute("RoundActive",false)
  p:SetAttribute("InLobbyObby",false)
  p:SetAttribute("LastSurvival",0)
+ p:SetAttribute("HeldPower","");p:SetAttribute("HasCrown",false)
  p:SetAttribute("BestHeight",0)
  p:SetAttribute("BestSurvival",0)
  p:SetAttribute("TotalHeight",0)
@@ -737,12 +863,12 @@ local function setup(p)
   if profile.loaded then flush(p,profile) end
  end)
 end
-local function award(p,entry,payout,winnerCount)
+local function award(p,entry,payout,winnerCount,bonus)
  local profile=profiles[p]
  if not profile then return end
  record(p,entry,true,payout)
  lobbyReturn(p)
- reward:FireClient(p,payout,profile.wins,entry.peak or 0,entry.seconds or 60,profile.coins,state:GetAttribute("HazardMap"),winnerCount)
+ reward:FireClient(p,payout,profile.wins,entry.peak or 0,entry.seconds or 60,profile.coins,state:GetAttribute("HazardMap"),winnerCount,bonus or 0)
  task.spawn(flush,p,profile)
 end
 Players.PlayerAdded:Connect(setup)
@@ -862,6 +988,7 @@ local function round(index)
   local root=c and c:FindFirstChild("HumanoidRootPart")
   if h and h.Health>0 and root and not obbyProgress[p] and not obbyClaiming[p] then
    active[p]={character=c,peak=0,seconds=0}
+   p:SetAttribute("HeldPower","");p:SetAttribute("HasCrown",false)
    p:SetAttribute("RoundActive",true)
    local dx=math.clamp(offset+((i-1)%5-2)*2.8,-platform.Size.X/2+1.5,platform.Size.X/2-1.5)
    local dz=math.clamp(1.8-math.floor((i-1)/5)%3*1.7,-platform.Size.Z/2+1.3,platform.Size.Z/2-1.3)
@@ -905,7 +1032,7 @@ local function round(index)
    hazardsStarted=true
    local hazardEpoch=workspace:GetServerTimeNow()
    state:SetAttribute("HazardEpoch",hazardEpoch)
-   Hazards.start(hazardContext,hazardEpoch,active,function(p,kind) shop:FireClient(p,"ObstacleHit",kind) end)
+   Hazards.start(hazardContext,hazardEpoch,active,function(p,kind) dropCrown(p);shop:FireClient(p,"ObstacleHit",kind) end)
   end
   local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
@@ -943,7 +1070,7 @@ local function round(index)
     if danger and os.clock()-entry.dangerSince>=.22 then
      removeActive(p,danger);hum.Health=0
     elseif elapsed>=ROUND then
-     active[p]=nil;p:SetAttribute("RoundActive",false);resetBoost(entry);clearGear(p);table.insert(survivors,{player=p,entry=entry})
+     active[p]=nil;p:SetAttribute("RoundActive",false);p:SetAttribute("HeldPower","");resetBoost(entry);clearGear(p);table.insert(survivors,{player=p,entry=entry,bonus=crownHolder==p and 50 or 0})
     end
    end
   end
@@ -960,9 +1087,10 @@ local function round(index)
  if winners>0 then
   local share=math.floor(PRIZE_POOL/winners)
   local remainder=PRIZE_POOL%winners
-  for i,item in ipairs(survivors) do award(item.player,item.entry,share+(i<=remainder and 1 or 0),winners) end
+  for i,item in ipairs(survivors) do award(item.player,item.entry,share+(i<=remainder and 1 or 0)+item.bonus,winners,item.bonus) end
  end
  for p in pairs(active) do removeActive(p) end
+ clearCrown()
  if powerFolder then powerFolder:Destroy();powerFolder=nil end
  Hazards.reset(hazardContext)
  state:SetAttribute("HazardMap","")

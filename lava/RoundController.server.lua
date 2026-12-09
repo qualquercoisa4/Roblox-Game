@@ -13,8 +13,8 @@ local ids={"City","Pirates","Lab"}
 local store=DSS:GetDataStore("LavaProgress_v1")
 local rankStores={Wins=DSS:GetOrderedDataStore("LavaWins_v1"),Height=DSS:GetOrderedDataStore("LavaTotalHeight_v2"),Time=DSS:GetOrderedDataStore("LavaTotalSurvival_v2")}
 local ROUND=60
-local PREP=10
-local REWARD=50
+local PREP=5
+local PRIZE_POOL=100
 local MIN_SPEED=1.7
 local MAX_SPEED=5.4
 local phase="Waiting"
@@ -64,12 +64,12 @@ end
 local function number(v) return math.max(0,math.floor(tonumber(v) or 0)) end
 -- Each completed attempt has one idempotent journal entry. Only wins grant coins.
 local function pendingTotals(profile)
- local wins,height,seconds=0,0,0
+ local wins,height,seconds,payout=0,0,0,0
  for _,event in ipairs(profile.pending) do
-  if event.win then wins+=1 end
+  if event.win then wins+=1;payout+=number(event.coins) end
   height+=event.height;seconds+=event.seconds
  end
- return wins,height,seconds
+ return wins,height,seconds,payout
 end
 local function historicalTotals(data)
  data=type(data)=="table" and data or {}
@@ -120,7 +120,7 @@ local function flush(p,profile)
     for _,event in ipairs(batch) do
      local id=event.id
      if not seen[id] then
-      if event.win then coins+=REWARD;wins+=1 end
+      if event.win then coins+=number(event.coins);wins+=1 end
       totalHeight+=event.height;totalTime+=event.seconds
       table.insert(receipts,id);seen[id]=true
      end
@@ -135,8 +135,8 @@ local function flush(p,profile)
    for _=1,#batch do table.remove(profile.pending,1) end
    profile.savedHeight=number(saved.height);profile.savedTime=number(saved.time60)
    profile.height=math.max(profile.height,profile.savedHeight);profile.time=math.max(profile.time,profile.savedTime)
-   local pendingWins,pendingH,pendingT=pendingTotals(profile)
-   profile.coins=number(saved.coins)+pendingWins*REWARD;profile.wins=number(saved.wins)+pendingWins
+   local pendingWins,pendingH,pendingT,pendingCoins=pendingTotals(profile)
+   profile.coins=number(saved.coins)+pendingCoins;profile.wins=number(saved.wins)+pendingWins
    profile.savedTotalHeight,profile.savedTotalTime=historicalTotals(saved)
    profile.totalHeight=profile.savedTotalHeight+pendingH;profile.totalTime=profile.savedTotalTime+pendingT
    profile.migrate=false
@@ -170,11 +170,62 @@ local grant=Instance.new("BindableFunction");grant.Name="GrantLavaRental";grant.
 local passes={Jetpack=2113839697,Carpet=2113905688}
 local costs={Red=150,Blue=150,Green=150,Yellow=150,Purple=250,Rainbow=500,Slapper=750}
 local colors={Red=Color3.fromRGB(255,63,70),Blue=Color3.fromRGB(58,145,255),Green=Color3.fromRGB(72,240,117),Yellow=Color3.fromRGB(255,218,63),Purple=Color3.fromRGB(177,85,255)}
+-- Earned-coin-only cosmetic inventory; duplicates are retained for a future trade system.
+local effects={
+ {id="Confetti",weight=3000,color=Color3.fromRGB(255,211,65)},
+ {id="Smoke",weight=2500,color=Color3.fromRGB(190,205,225)},
+ {id="Sparks",weight=1800,color=Color3.fromRGB(255,153,45)},
+ {id="Explosion",weight=1200,color=Color3.fromRGB(255,90,35)},
+ {id="Laser",weight=800,color=Color3.fromRGB(40,220,255)},
+ {id="Lightning",weight=500,color=Color3.fromRGB(150,120,255)},
+ {id="Galaxy",weight=150,color=Color3.fromRGB(190,65,255)},
+ {id="Solar",weight=50,color=Color3.fromRGB(255,220,90)}
+}
+local effectById={}
+for _,e in ipairs(effects) do effectById[e.id]=e end
+effectById.Champion={id="Champion",color=Color3.fromRGB(255,218,65)}
+local function drawEffect()
+ local roll=math.random(1,10000)
+ for _,e in ipairs(effects) do roll-=e.weight;if roll<=0 then return e.id end end
+ return "Solar"
+end
+local Debris=game:GetService("Debris")
+local Tween=game:GetService("TweenService")
+local function jumpBurst(p,c)
+ local profile=profiles[p]
+ local key=profile and profile.jumpEquipped
+ local effect=key and effectById[key]
+ local root=c:FindFirstChild("HumanoidRootPart")
+ if not effect or not root or p.Character~=c then return end
+ local point=root.Position-Vector3.new(0,2.4,0)
+ local holder=Instance.new("Part");holder.Name="JumpFX";holder.Size=Vector3.one*.1;holder.Transparency=1;holder.Anchored=true;holder.CanCollide=false;holder.CanTouch=false;holder.CanQuery=false;holder.Position=point;holder.Parent=workspace
+ local emit=Instance.new("ParticleEmitter");emit.Texture="rbxasset://textures/particles/sparkles_main.dds";emit.Rate=0;emit.Lifetime=NumberRange.new(.25,.65);emit.Speed=NumberRange.new(5,11);emit.SpreadAngle=Vector2.new(180,180);emit.LightEmission=.7
+ emit.Color=ColorSequence.new(effect.color);emit.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(1,0)})
+ if key=="Confetti" then emit.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,65,95)),ColorSequenceKeypoint.new(.5,Color3.fromRGB(255,225,65)),ColorSequenceKeypoint.new(1,Color3.fromRGB(75,190,255))});emit.LightEmission=.25;emit.RotSpeed=NumberRange.new(-150,150)
+ elseif key=="Smoke" then emit.Texture="rbxasset://textures/particles/smoke_main.dds";emit.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.9),NumberSequenceKeypoint.new(1,2.1)});emit.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.4),NumberSequenceKeypoint.new(1,1)});emit.Speed=NumberRange.new(2,5);emit.LightEmission=0
+ end
+ emit.Parent=holder;emit:Emit(key=="Smoke" and 12 or 24)
+ if key=="Explosion" or key=="Solar" or key=="Champion" or key=="Galaxy" then
+  local ring=Instance.new("Part");ring.Shape=Enum.PartType.Cylinder;ring.Material=Enum.Material.Neon;ring.Color=effect.color;ring.Size=Vector3.new(.12,1,1);ring.CFrame=CFrame.new(point)*CFrame.Angles(0,0,math.pi/2);ring.Anchored=true;ring.CanCollide=false;ring.CanQuery=false;ring.CanTouch=false;ring.Parent=holder
+  Tween:Create(ring,TweenInfo.new(.42),{Size=Vector3.new(.08,8,8),Transparency=1}):Play()
+ end
+ if key=="Laser" or key=="Lightning" or key=="Solar" then
+  for i=1,key=="Laser" and 3 or 6 do
+   local angle=i*math.pi*2/(key=="Laser" and 3 or 6)
+   local ray=Instance.new("Part");ray.Material=Enum.Material.Neon;ray.Color=effect.color;ray.Size=Vector3.new(.13,.13,4);ray.Anchored=true;ray.CanCollide=false;ray.CanTouch=false;ray.CanQuery=false
+   local dir=Vector3.new(math.cos(angle),.5,math.sin(angle));ray.CFrame=CFrame.lookAt(point+dir*2,point+dir*3);ray.Parent=holder
+   Tween:Create(ray,TweenInfo.new(.35),{Transparency=1,Size=Vector3.new(.03,.03,7)}):Play()
+  end
+ end
+ Debris:AddItem(holder,1.3)
+end
+
 local function shopData(data)
  data=type(data)=="table" and data or {}
  data.owned=type(data.owned)=="table" and data.owned or {}
  data.rentals=type(data.rentals)=="table" and data.rentals or {}
  data.paidReceipts=type(data.paidReceipts)=="table" and data.paidReceipts or {}
+ data.jumpInventory=type(data.jumpInventory)=="table" and data.jumpInventory or {}
  return data
 end
 local function applyTrail(p)
@@ -192,6 +243,9 @@ end
 syncShop=function(p,profile,data)
  data=shopData(data)
  profile.owned=data.owned;profile.equipped=data.equipped;profile.rentals=data.rentals
+ profile.jumpEquipped=data.jumpEquipped
+ for id in pairs(effectById) do p:SetAttribute("JumpCount_"..id,number(data.jumpInventory[id])) end
+ p:SetAttribute("EquippedJump",data.jumpEquipped or "")
  for key in pairs(costs) do p:SetAttribute("Own_"..key,data.owned[key]==true) end
  p:SetAttribute("EquippedTrail",data.equipped or "")
  for _,key in ipairs({"Jetpack","Carpet"}) do p:SetAttribute("Rental_"..key,number(data.rentals[key])) end
@@ -214,8 +268,8 @@ local function transact(p,mutate)
   end)
  end)
  if ok and type(data)=="table" then
-  local pendingWins=pendingTotals(profile)
-  profile.coins=number(data.coins)+pendingWins*REWARD
+  local _,_,_,pendingCoins=pendingTotals(profile)
+  profile.coins=number(data.coins)+pendingCoins
   syncShop(p,profile,data);updateStats(p,profile)
  end
  profile.saving=false
@@ -357,6 +411,30 @@ shop.OnServerEvent:Connect(function(p,action,key,value)
   end
   return
  end
+ if action=="openJumpBox" then
+  if os.clock()-(rate[p] or -100)<2.5 then return end
+  rate[p]=os.clock()
+  local selected=drawEffect()
+  local ok,msg=transact(p,function(data)
+   if number(data.coins)<500 then return "Not enough coins" end
+   data.coins=number(data.coins)-500
+   data.jumpInventory[selected]=number(data.jumpInventory[selected])+1
+   return "Opened"
+  end)
+  if ok and msg=="Opened" then shop:FireClient(p,"JumpBoxResult",selected) else shop:FireClient(p,msg) end
+  return
+ end
+ if action=="equipJump" then
+  if type(key)~="string" or not effectById[key] or os.clock()-(rate[p] or -100)<.5 then return end
+  rate[p]=os.clock()
+  local ok,msg=transact(p,function(data)
+   if number(data.jumpInventory[key])<1 then return "Effect not owned" end
+   if data.jumpEquipped==key then data.jumpEquipped=nil else data.jumpEquipped=key end
+   return "Jump effect updated"
+  end)
+  shop:FireClient(p,msg)
+  return
+ end
  if type(key)~="string" or not costs[key] or os.clock()-(rate[p] or -100)<.5 then return end
  rate[p]=os.clock()
  if action~="buy" and action~="equip" then return end
@@ -388,7 +466,151 @@ RunService.Heartbeat:Connect(function()
  end
 end)
 
-local function record(p,entry,won)
+-- Round-only, physical pickups. No random disaster modifiers.
+local powerColors={Speed=Color3.fromRGB(85,245,108),Jump=Color3.fromRGB(65,185,255),Shockwave=Color3.fromRGB(255,155,45)}
+local powerFolder=nil
+local function resetBoost(entry)
+ if not entry then return end
+ local h=entry.character and entry.character:FindFirstChildOfClass("Humanoid")
+ if h and entry.boostOriginal then
+  h.WalkSpeed=entry.boostOriginal.speed;h.JumpPower=entry.boostOriginal.power;h.JumpHeight=entry.boostOriginal.height
+ end
+ entry.boostOriginal=nil;entry.speedUntil=nil;entry.jumpUntil=nil
+end
+local function pickupPower(p,entry,key)
+ local c=entry.character;local h=c:FindFirstChildOfClass("Humanoid");local root=c:FindFirstChild("HumanoidRootPart")
+ if not h or not root or h.Health<=0 then return end
+ if key=="Speed" or key=="Jump" then
+  entry.boostOriginal=entry.boostOriginal or {speed=h.WalkSpeed,power=h.JumpPower,height=h.JumpHeight}
+  if key=="Speed" then h.WalkSpeed=math.max(26,entry.boostOriginal.speed);entry.speedUntil=os.clock()+9
+  else h.JumpPower=math.max(72,entry.boostOriginal.power);h.JumpHeight=math.max(12,entry.boostOriginal.height);entry.jumpUntil=os.clock()+9 end
+ else
+  for target,other in pairs(active) do
+   if target~=p then
+    local r=other.character:FindFirstChild("HumanoidRootPart")
+    local th=other.character:FindFirstChildOfClass("Humanoid")
+    if r and th and th.Health>0 then
+     local delta=r.Position-root.Position;local horizontal=Vector3.new(delta.X,0,delta.Z)
+     if delta.Magnitude<=11 and horizontal.Magnitude>.1 then
+      pcall(function() r:SetNetworkOwner(nil) end)
+      local stamp=workspace:GetServerTimeNow()+.40;r:SetAttribute("LavaImpactUntil",stamp)
+      r:ApplyImpulse((horizontal.Unit*42+Vector3.new(0,15,0))*r.AssemblyMass)
+      task.delay(.45,function() if r.Parent and r:GetAttribute("LavaImpactUntil")==stamp and not other.character:FindFirstChild("LavaFlightVisual") then pcall(function() r:SetNetworkOwnershipAuto() end) end end)
+     end
+    end
+   end
+  end
+ end
+ shop:FireClient(p,"PowerUp",key)
+end
+local function spawnPowers(arena)
+ if powerFolder then powerFolder:Destroy() end
+ powerFolder=Instance.new("Folder");powerFolder.Name="RoundPowerUps";powerFolder.Parent=arena
+ local candidates={}
+ local hazard=arena:FindFirstChild("MovingHazards")
+ local ground=arena.Ground.Position.Y
+ for _,part in ipairs(arena:GetDescendants()) do
+  if part:IsA("BasePart") and part.Anchored and part.CanCollide and part.Transparency<.6 and part.Size.X>=5 and part.Size.Z>=5 and part.CFrame.UpVector.Y>.94 and part.Position.Y>ground+12 and part.Position.Y<arena.Finish.Position.Y-8 and (not hazard or not part:IsDescendantOf(hazard)) then
+   table.insert(candidates,part)
+  end
+ end
+ -- One pickup per separated position, distributed across height bands.
+ table.sort(candidates,function(a,b) return a.Position.Y<b.Position.Y end)
+ local placed={}
+ local keys={"Speed","Jump","Shockwave"}
+ for i=1,math.min(12,#candidates) do
+  local first=math.floor((i-1)*#candidates/12)+1
+  local last=math.max(first,math.floor(i*#candidates/12))
+  for attempt=1,8 do
+   local part=candidates[math.random(first,last)]
+   local pos=part.Position+Vector3.new(0,part.Size.Y/2+2,0)
+   local free=true
+   for _,old in ipairs(placed) do if (pos-old).Magnitude<13 then free=false;break end end
+   if free then
+    table.insert(placed,pos)
+    local key=keys[(i-1)%3+1]
+    local orb=Instance.new("Part");orb.Name=key;orb.Shape=Enum.PartType.Ball;orb.Size=Vector3.one*2.2;orb.Anchored=true;orb.CanCollide=false;orb.CanTouch=false;orb.CanQuery=false;orb.Material=Enum.Material.Neon;orb.Color=powerColors[key];orb.Position=pos;orb.Parent=powerFolder
+    local light=Instance.new("PointLight");light.Color=orb.Color;light.Range=9;light.Brightness=1.5;light.Parent=orb
+    local tag=Instance.new("BillboardGui");tag.Size=UDim2.fromOffset(110,32);tag.StudsOffset=Vector3.new(0,2,0);tag.AlwaysOnTop=true;tag.MaxDistance=65;tag.Parent=orb
+    local text=Instance.new("TextLabel");text.Size=UDim2.fromScale(1,1);text.BackgroundTransparency=1;text.Text=string.upper(key);text.TextColor3=orb.Color;text.TextStrokeTransparency=0;text.Font=Enum.Font.GothamBlack;text.TextScaled=true;text.Parent=tag
+    break
+   end
+  end
+ end
+end
+local function tickPowers(lavaTop)
+ if not powerFolder then return end
+ local now=os.clock()
+ for p,entry in pairs(active) do
+  local root=entry.character:FindFirstChild("HumanoidRootPart")
+  local h=entry.character:FindFirstChildOfClass("Humanoid")
+  if root and h and h.Health>0 then
+   if entry.boostOriginal then
+    if entry.speedUntil and now>=entry.speedUntil then h.WalkSpeed=entry.boostOriginal.speed;entry.speedUntil=nil end
+    if entry.jumpUntil and now>=entry.jumpUntil then h.JumpPower=entry.boostOriginal.power;h.JumpHeight=entry.boostOriginal.height;entry.jumpUntil=nil end
+    if not entry.speedUntil and not entry.jumpUntil then entry.boostOriginal=nil end
+   end
+   for _,orb in ipairs(powerFolder:GetChildren()) do
+    if orb.Parent and orb.Position.Y>lavaTop and (root.Position-orb.Position).Magnitude<=3.4 then local key=orb.Name;orb:Destroy();pickupPower(p,entry,key) end
+   end
+  end
+ end
+ for _,orb in ipairs(powerFolder:GetChildren()) do if orb.Position.Y<lavaTop then orb:Destroy() end end
+end
+-- A separate fixed obby next to the lobby, with ordered physical checkpoints.
+local obbyFolder=Instance.new("Folder");obbyFolder.Name="LobbyChallenge";obbyFolder.Parent=workspace:WaitForChild("Lobby")
+local checkpoints={}
+local obbyProgress={}
+local obbyClaiming={}
+local function block(name,pos,size,color)
+ local b=Instance.new("Part");b.Name=name;b.Position=pos;b.Size=size;b.Anchored=true;b.Color=color;b.Material=Enum.Material.SmoothPlastic;b.TopSurface=Enum.SurfaceType.Smooth;b.Parent=obbyFolder;return b
+end
+local function sign(b,title)
+ local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(240,55);g.StudsOffset=Vector3.new(0,4,0);g.AlwaysOnTop=true;g.MaxDistance=90;g.Parent=b
+ local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=title;l.TextColor3=Color3.new(1,1,1);l.TextStrokeTransparency=0;l.Font=Enum.Font.GothamBlack;l.TextScaled=true;l.Parent=g
+end
+local bridge=block("ChallengeBridge",Vector3.new(62,80.5,34),Vector3.new(22,1,10),Color3.fromRGB(68,79,105))
+local startPad=block("ChallengeStart",Vector3.new(77,81,34),Vector3.new(8,1,8),Color3.fromRGB(55,210,125));sign(startPad,"JUMP CHALLENGE\nFREE EXCLUSIVE EFFECT")
+table.insert(checkpoints,startPad)
+local spots={{86,82,34},{95,83.5,36},{104,85,32},{113,86.5,36},{122,88,32},{131,90,34},{140,91.5,30},{149,93,34},{158,94.5,38},{167,96,34},{176,97.5,30},{185,99,34}}
+for i,v in ipairs(spots) do
+ local pad=block("Stage"..i,Vector3.new(v[1],v[2],v[3]),Vector3.new(i%3==0 and 5 or 6,1.2,5.5),Color3.fromHSV(i/#spots,.7,.95))
+ table.insert(checkpoints,pad)
+end
+local finish=block("ChallengeFinish",Vector3.new(194,100,34),Vector3.new(8,1.5,8),Color3.fromRGB(255,204,52));sign(finish,"CHAMPION\nEXCLUSIVE JUMP EFFECT");table.insert(checkpoints,finish)
+local catch=block("ChallengeReturn",Vector3.new(137,67,34),Vector3.new(130,1,43),Color3.fromRGB(48,55,70));catch.Transparency=.65
+local function characterPlayer(part)
+ local c=part:FindFirstAncestorOfClass("Model");return c and Players:GetPlayerFromCharacter(c)
+end
+catch.Touched:Connect(function(part)
+ local p=characterPlayer(part)
+ if p and not active[p] then obbyProgress[p]=nil;lobbyReturn(p) end
+end)
+for i,pad in ipairs(checkpoints) do
+ pad.Touched:Connect(function(part)
+  local p=characterPlayer(part)
+  if not p or active[p] or obbyClaiming[p] then return end
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if not root or (root.Position-pad.Position).Magnitude>7 then return end
+  if i==1 then obbyProgress[p]=1;return end
+  if obbyProgress[p]~=i-1 then return end
+  obbyProgress[p]=i
+  if i==#checkpoints then
+   obbyClaiming[p]=true
+   task.spawn(function()
+    local ok,msg=transact(p,function(data)
+     if number(data.jumpInventory.Champion)<1 then data.jumpInventory.Champion=1;return "Champion unlocked!" end
+     return "Challenge complete!"
+    end)
+    shop:FireClient(p,msg)
+    obbyProgress[p]=nil;obbyClaiming[p]=nil
+    if p.Parent==Players and not active[p] then lobbyReturn(p) end
+   end)
+  end
+ end)
+end
+
+local function record(p,entry,won,payout)
  local profile=profiles[p]
  if not profile or not entry or entry.recorded then return end
  entry.recorded=true
@@ -397,14 +619,16 @@ local function record(p,entry,won)
  profile.height=math.max(profile.height,height)
  profile.time=math.max(profile.time,seconds)
  profile.totalHeight+=height;profile.totalTime+=seconds
- if won then profile.coins+=REWARD;profile.wins+=1 end
- table.insert(profile.pending,{id=Http:GenerateGUID(false),height=height,seconds=seconds,win=won==true})
+ payout=won and number(payout) or 0
+ if won then profile.coins+=payout;profile.wins+=1 end
+ table.insert(profile.pending,{id=Http:GenerateGUID(false),height=height,seconds=seconds,win=won==true,coins=payout})
  updateStats(p,profile)
 end
 local function removeActive(p)
  local entry=active[p]
  if not entry then return end
  active[p]=nil
+ resetBoost(entry)
  clearGear(p)
  record(p,entry)
  local profile=profiles[p]
@@ -428,8 +652,13 @@ local function setup(p)
  local function onCharacter(c)
   local hum=c:WaitForChild("Humanoid",10)
   if hum then
+   local lastJump=-100
+   hum.StateChanged:Connect(function(_,newState)
+    if newState==Enum.HumanoidStateType.Jumping and os.clock()-lastJump>.35 then lastJump=os.clock();jumpBurst(p,c) end
+   end)
    task.defer(applyTrail,p)
    hum.Died:Connect(function()
+    obbyProgress[p]=nil
     if active[p] and active[p].character==c then removeActive(p) end
    end)
   end
@@ -442,17 +671,17 @@ local function setup(p)
   if profile.loaded then flush(p,profile) end
  end)
 end
-local function award(p,entry)
+local function award(p,entry,payout,winnerCount)
  local profile=profiles[p]
  if not profile then return end
- record(p,entry,true)
+ record(p,entry,true,payout)
  lobbyReturn(p)
- reward:FireClient(p,REWARD,profile.wins,entry.peak or 0,entry.seconds or 60,profile.coins,state:GetAttribute("HazardMap"))
+ reward:FireClient(p,payout,profile.wins,entry.peak or 0,entry.seconds or 60,profile.coins,state:GetAttribute("HazardMap"),winnerCount)
  task.spawn(flush,p,profile)
 end
 Players.PlayerAdded:Connect(setup)
 Players.PlayerRemoving:Connect(function(p)
- votes[p]=nil;voteRate[p]=nil;rate[p]=nil;slaps[p]=nil;clearGear(p)
+ votes[p]=nil;voteRate[p]=nil;rate[p]=nil;slaps[p]=nil;obbyProgress[p]=nil;obbyClaiming[p]=nil;clearGear(p)
  removeActive(p)
  if phase=="Voting" then counts() end
  local profile=profiles[p]
@@ -564,7 +793,7 @@ local function round(index)
   local c=p.Character
   local h=c and c:FindFirstChildOfClass("Humanoid")
   local root=c and c:FindFirstChild("HumanoidRootPart")
-  if h and h.Health>0 and root then
+  if h and h.Health>0 and root and not obbyProgress[p] and not obbyClaiming[p] then
    active[p]={character=c,peak=0,seconds=0}
    local angle=i*2.4;local radius=math.min(7,2+math.sqrt(i))
    local pos=center+Vector3.new(math.cos(angle)*radius,4,math.sin(angle)*radius)
@@ -596,8 +825,10 @@ local function round(index)
    task.wait(.1)
   until os.clock()>=deadline
  end
+ spawnPowers(arena)
  local start=os.clock()
  local last=-1
+ local survivors={}
  local winners=0
  while aliveCount()>0 do
   local elapsed=math.min(ROUND,os.clock()-start)
@@ -606,6 +837,7 @@ local function round(index)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
   lava.Position=Vector3.new(initial.X,(lavaTop+bottom)/2,initial.Z)
   local remaining=math.ceil(ROUND-elapsed)
+  tickPowers(lavaTop)
   for p,entry in pairs(active) do
    local c=entry.character
    local root=c:FindFirstChild("HumanoidRootPart")
@@ -627,22 +859,31 @@ local function round(index)
     if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
      removeActive(p);hum.Health=0
     elseif elapsed>=ROUND then
-     active[p]=nil;clearGear(p);winners+=1;award(p,entry)
+     active[p]=nil;resetBoost(entry);clearGear(p);table.insert(survivors,{player=p,entry=entry})
     end
    end
   end
   if remaining~=last then
    last=remaining
-   status("SURVIVE!",remaining,string.format("%s | %d alive | Lava %.1f/s",names[index],aliveCount(),speed))
+   status("SURVIVE!",remaining,string.format("%s | %d alive | 100 coin pot",names[index],aliveCount()))
   end
   if elapsed>=ROUND then break end
   task.wait(.05)
  end
+ winners=#survivors
+ -- Shuffle who receives the integer rounding remainder, then allocate exactly 100 coins.
+ for i=winners,2,-1 do local j=math.random(i);survivors[i],survivors[j]=survivors[j],survivors[i] end
+ if winners>0 then
+  local share=math.floor(PRIZE_POOL/winners)
+  local remainder=PRIZE_POOL%winners
+  for i,item in ipairs(survivors) do award(item.player,item.entry,share+(i<=remainder and 1 or 0),winners) end
+ end
  for p in pairs(active) do removeActive(p) end
+ if powerFolder then powerFolder:Destroy();powerFolder=nil end
  Hazards.reset(hazardContext)
  state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial
- for _,p in ipairs(Players:GetPlayers()) do clearGear(p);lobbyReturn(p) end
+ for _,p in ipairs(Players:GetPlayers()) do clearGear(p);if not obbyProgress[p] and not obbyClaiming[p] then lobbyReturn(p) end end
  countdown("Round over",6,winners>0 and (winners.." survived!") or "Nobody survived!")
 end
 status("Waiting",0,"Waiting for players")
@@ -652,7 +893,7 @@ while true do
   votes={}
   for _,p in ipairs(Players:GetPlayers()) do p:SetAttribute("MapVote",0) end
   counts()
-  if countdown("Intermission",20,"Next round starts soon") and countdown("Voting",20,"Choose a map!") then
+  if countdown("Intermission",5,"Next round starts soon") and countdown("Voting",8,"Choose a map!") then
    local c=counts()
    local best=math.max(c[1],c[2],c[3])
    local tied={}

@@ -20,6 +20,27 @@ local expanded=false
 local previousPhase=nil
 local toggle=new("TextButton",{Name="VoteToggle",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,45),Size=UDim2.fromOffset(126,25),Text="Open voting",TextSize=13,Font=Enum.Font.ArialBold,TextColor3=Color3.fromRGB(32,32,32),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(80,80,80),Visible=false},gui)
 local coins=new("TextLabel",{Name="CoinBalance",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-8,0,4),Size=UDim2.fromOffset(105,24),BackgroundColor3=Color3.fromRGB(249,222,111),BorderColor3=Color3.fromRGB(108,85,36),TextColor3=Color3.fromRGB(45,35,20),TextSize=13,Font=Enum.Font.ArialBold,Text="Coins: 0"},gui)
+local function polish(obj,radius,color)
+ obj.BorderSizePixel=0
+ new("UICorner",{CornerRadius=UDim.new(0,radius)},obj)
+ new("UIStroke",{Color=color,Thickness=1.5,Transparency=.2},obj)
+end
+local dark=Color3.fromRGB(25,31,45)
+local white=Color3.fromRGB(245,248,255)
+panel.BackgroundColor3=dark
+polish(panel,10,Color3.fromRGB(255,130,65))
+panel.Status.Font=Enum.Font.GothamBold
+panel.Status.TextColor3=white
+panel.Detail.TextColor3=Color3.fromRGB(200,210,224)
+coins.BackgroundColor3=dark
+coins.TextColor3=Color3.fromRGB(255,220,109)
+coins.Font=Enum.Font.GothamBold
+coins.TextXAlignment=Enum.TextXAlignment.Right
+coins.Size=UDim2.fromOffset(111,34)
+polish(coins,12,Color3.fromRGB(255,201,65))
+new("UIPadding",{PaddingRight=UDim.new(0,10)},coins)
+new("ImageLabel",{Image="rbxthumb://type=Asset&id=1053639089&w=150&h=150",BackgroundTransparency=1,Size=UDim2.fromOffset(29,29),Position=UDim2.fromOffset(4,2),ScaleType=Enum.ScaleType.Fit},coins)
+polish(toggle,9,Color3.fromRGB(130,150,180))
 toggle.Activated:Connect(function()
  expanded=not expanded
  vote.Visible=expanded and state:GetAttribute("Phase")=="Voting"
@@ -41,6 +62,7 @@ end)
 for i=1,3 do
  local idx=i
  local card=vote["Map"..i]
+ polish(card,9,accents[i])
  local picture=new("ViewportFrame",{Name="MapPreview",Position=UDim2.fromOffset(3,3),Size=UDim2.new(1,-6,1,-35),BackgroundColor3=Color3.fromRGB(133,190,237),BorderSizePixel=0,Ambient=Color3.fromRGB(180,180,180),LightColor=Color3.new(1,1,1),LightDirection=Vector3.new(-1,-2,-1),Active=false},card)
  local model=new("WorldModel",{},picture)
  local arena=workspace:WaitForChild("Arenas"):WaitForChild(ids[i])
@@ -108,7 +130,7 @@ local function update()
  vote.Visible=phase=="Voting" and expanded
  local stats=player:FindFirstChild("leaderstats")
  local balance=stats and stats:FindFirstChild("Coins")
- coins.Text="Coins: "..tostring(balance and balance.Value or 0)
+ coins.Text=tostring(balance and balance.Value or 0)
  local chosen=player:GetAttribute("MapVote")
  for i=1,3 do
   local c=cards[i]

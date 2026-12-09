@@ -141,4 +141,137 @@ local function update()
 end
 state.AttributeChanged:Connect(update)
 player:GetAttributeChangedSignal("MapVote"):Connect(update)
-while gui.Parent do layout();update();task.wait(.25) end
+-- Responsive shop: original UI, using verified Creator Store thumbnail references.
+local market=game:GetService("MarketplaceService")
+local UIS=game:GetService("UserInputService")
+local RunService=game:GetService("RunService")
+local shopRemote=RS:WaitForChild("LavaShop")
+local config=RS:WaitForChild("JumpscareConfig")
+local gold=Color3.fromRGB(255,204,72)
+local green=Color3.fromRGB(49,201,126)
+local muted=Color3.fromRGB(167,181,205)
+local cardColor=Color3.fromRGB(38,47,65)
+local function label(parent,txt,size,pos,sz,color,font)
+ return new("TextLabel",{Text=txt,TextSize=size,Position=pos,Size=sz,TextColor3=color or white,Font=font or Enum.Font.Gotham,BackgroundTransparency=1,TextWrapped=true},parent)
+end
+local openShop=new("TextButton",{Text="SHOP",Font=Enum.Font.GothamBlack,TextSize=16,TextColor3=dark,BackgroundColor3=gold,Size=UDim2.fromOffset(112,42),Position=UDim2.new(1,-120,0,44)},gui)
+polish(openShop,12,Color3.fromRGB(255,234,159))
+local shade=new("TextButton",{Name="ShopOverlay",Text="",AutoButtonColor=false,Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(10,13,22),BackgroundTransparency=.23,Visible=false,ZIndex=30},gui)
+local window=new("Frame",{Name="ShopWindow",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(.88,.86),BackgroundColor3=dark,ZIndex=31,Active=true},shade)
+polish(window,18,Color3.fromRGB(99,123,165))
+new("UISizeConstraint",{MaxSize=Vector2.new(780,570)},window)
+local head=label(window,"LAVA SHOP",23,UDim2.fromOffset(18,9),UDim2.new(1,-90,0,30),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=32
+local sub=label(window,"Customize your run",11,UDim2.fromOffset(19,37),UDim2.new(1,-100,0,18),muted);sub.TextXAlignment=Enum.TextXAlignment.Left;sub.ZIndex=32
+local close=new("TextButton",{Text="×",Font=Enum.Font.GothamBold,TextSize=23,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new(1,-49,0,12),Size=UDim2.fromOffset(35,35),ZIndex=32},window);polish(close,10,muted)
+local balance=label(window,"",13,UDim2.new(1,-202,0,47),UDim2.fromOffset(188,24),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=32
+local tabs={}
+for i,name in ipairs({"COINS","ROBUX"}) do
+ local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=white,BackgroundColor3=cardColor,Position=UDim2.new((i-1)*.5,12,0,72),Size=UDim2.new(.5,-24,0,34),ZIndex=32},window)
+ polish(b,10,muted);tabs[i]=b
+end
+local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(12,116),Size=UDim2.new(1,-24,1,-155),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
+local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(9,9),CellSize=UDim2.new(.5,-8,0,126),SortOrder=Enum.SortOrder.LayoutOrder},list)
+local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=32
+local catalog={
+ {"Red","Red trail",150,Color3.fromRGB(255,69,76)},
+ {"Blue","Blue trail",150,Color3.fromRGB(60,151,255)},
+ {"Green","Green trail",150,Color3.fromRGB(62,223,119)},
+ {"Yellow","Yellow trail",150,Color3.fromRGB(255,214,65)},
+ {"Purple","Purple trail",250,Color3.fromRGB(182,94,255)},
+ {"Rainbow","Rainbow trail",500,Color3.fromRGB(255,123,176)},
+ {"Slapper","Slapper",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=97779051910440&w=150&h=150"},
+ {"Jetpack","Jetpack",5,Color3.fromRGB(90,174,255),nil,"Rental"},
+ {"Jetpack","Jetpack",80,Color3.fromRGB(90,174,255),nil,"Pass"},
+ {"Carpet","Magic Carpet",10,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=1026892141&w=150&h=150","Rental"},
+ {"Carpet","Magic Carpet",110,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=1026892141&w=150&h=150","Pass"}
+}
+local tab=1
+local productButtons={}
+local function refreshShop()
+ local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Coins")
+ balance.Text=tostring(v and v.Value or 0).." COINS"
+ for _,entry in ipairs(productButtons) do
+  local item,b=entry.item,entry.button;local key,price,kind=item[1],item[3],item[6]
+  local enabled=true
+  if not kind then
+   local owned=player:GetAttribute("Own_"..key)
+   b.Text=owned and (key=="Slapper" and "OWNED" or player:GetAttribute("EquippedTrail")==key and "UNEQUIP" or "EQUIP") or tostring(price).." COINS"
+   enabled=not (owned and key=="Slapper")
+  elseif kind=="Rental" then
+   enabled=config:GetAttribute("RentalReady_"..key)==true
+   b.Text=enabled and tostring(price).." R$" or "UNAVAILABLE"
+  else
+   local owned=player:GetAttribute("Pass_"..key)==true
+   enabled=not owned and (shopRemote:GetAttribute("PassId_"..key) or 0)>0
+   b.Text=owned and "OWNED" or enabled and tostring(price).." R$" or "UNAVAILABLE"
+  end
+  b.Active=enabled;b.AutoButtonColor=enabled;b.BackgroundColor3=enabled and (kind and green or gold) or Color3.fromRGB(77,86,104)
+ end
+end
+local function showTab(which)
+ tab=which
+ for i,b in ipairs(tabs) do b.BackgroundColor3=i==which and Color3.fromRGB(80,99,145) or cardColor end
+ for _,child in ipairs(list:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
+ productButtons={}
+ for i,item in ipairs(catalog) do
+  local key,name,price,accent,image,kind=table.unpack(item)
+  if (which==1 and not kind) or (which==2 and kind) then
+   local c=new("Frame",{BackgroundColor3=cardColor,LayoutOrder=i,ZIndex=33},list);polish(c,12,accent)
+   local preview=new("Frame",{BackgroundColor3=Color3.fromRGB(23,29,42),Position=UDim2.fromOffset(8,8),Size=UDim2.fromOffset(63,65),ZIndex=34},c);polish(preview,9,accent)
+   if image then new("ImageLabel",{Image=image,BackgroundTransparency=1,Size=UDim2.fromScale(1,1),ScaleType=Enum.ScaleType.Fit,ZIndex=35},preview)
+   elseif key=="Jetpack" then
+    for _,x in ipairs({.2,.58}) do local tank=new("Frame",{Position=UDim2.fromScale(x,.16),Size=UDim2.fromScale(.24,.62),BackgroundColor3=accent,ZIndex=35},preview);polish(tank,6,white);local flame=new("Frame",{Position=UDim2.fromScale(x,.76),Size=UDim2.fromScale(.24,.18),BackgroundColor3=gold,ZIndex=35},preview);polish(flame,4,gold) end
+   else
+    for n=1,5 do
+     local strip=new("Frame",{Position=UDim2.fromScale(.09+n*.10,.16+n*.09),Size=UDim2.fromScale(.65,.12),Rotation=-35,BackgroundColor3=key=="Rainbow" and Color3.fromHSV(n/5,.85,1) or accent,BackgroundTransparency=n*.08,ZIndex=35},preview);new("UICorner",{CornerRadius=UDim.new(1,0)},strip)
+    end
+   end
+   local title=label(c,name,14,UDim2.fromOffset(79,8),UDim2.new(1,-85,0,34),white,Enum.Font.GothamBold);title.TextXAlignment=Enum.TextXAlignment.Left;title.ZIndex=35
+   local desc=kind=="Rental" and "1 round • next match" or kind=="Pass" and "Permanent access" or key=="Slapper" and "Knockback • 3s cooldown" or "Permanent • cosmetic"
+   local d=label(c,desc,10,UDim2.fromOffset(79,42),UDim2.new(1,-85,0,30),muted);d.TextXAlignment=Enum.TextXAlignment.Left;d.ZIndex=35
+   local b=new("TextButton",{Text=tostring(price),Font=Enum.Font.GothamBold,TextSize=13,TextColor3=dark,BackgroundColor3=gold,Position=UDim2.new(0,8,1,-42),Size=UDim2.new(1,-16,0,33),ZIndex=35},c);polish(b,8,accent)
+   table.insert(productButtons,{item=item,button=b})
+   b.Activated:Connect(function()
+    if not b.Active then return end
+    if not kind then shopRemote:FireServer(player:GetAttribute("Own_"..key) and "equip" or "buy",key)
+    elseif kind=="Rental" then
+     local id=config:GetAttribute("RentalId_"..key)
+     if id and config:GetAttribute("RentalReady_"..key) then market:PromptProductPurchase(player,id) end
+    else local id=shopRemote:GetAttribute("PassId_"..key);if id and id>0 then market:PromptGamePassPurchase(player,id) end end
+   end)
+  end
+ end
+ list.CanvasPosition=Vector2.zero;refreshShop()
+end
+tabs[1].Activated:Connect(function() showTab(1) end)
+tabs[2].Activated:Connect(function() showTab(2) end)
+openShop.Activated:Connect(function() shade.Visible=not shade.Visible;refreshShop() end)
+close.Activated:Connect(function() shade.Visible=false end)
+shopRemote.OnClientEvent:Connect(function(msg) notice.Text=tostring(msg);refreshShop() end)
+player.AttributeChanged:Connect(refreshShop)
+config.AttributeChanged:Connect(refreshShop)
+shopRemote.AttributeChanged:Connect(refreshShop)
+showTab(1)
+-- Flight controls appear only while a purchased flying tool is equipped.
+local vertical=0
+local up=new("TextButton",{Text="▲ UP",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,-45),Visible=false},gui);polish(up,10,muted)
+local down=new("TextButton",{Text="▼ DOWN",TextColor3=white,Font=Enum.Font.GothamBold,TextSize=14,BackgroundColor3=cardColor,Size=UDim2.fromOffset(82,42),Position=UDim2.new(1,-92,.5,2),Visible=false},gui);polish(down,10,muted)
+local function control(b,d)
+ b.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then vertical=d end end)
+ b.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then vertical=0 end end)
+end
+control(up,1);control(down,-1)
+local acc=0
+RunService.Heartbeat:Connect(function(dt)
+ acc+=dt;if acc<.1 then return end;acc=0
+ local c=player.Character;local t=c and c:FindFirstChildOfClass("Tool");local h=c and c:FindFirstChildOfClass("Humanoid")
+ local gear=t and t:GetAttribute("LavaGear");local flying=h and (gear=="Jetpack" or gear=="Carpet")
+ up.Visible=flying==true;down.Visible=flying==true
+ if flying then
+  local y=vertical
+  if UIS:IsKeyDown(Enum.KeyCode.Space) then y=1 elseif UIS:IsKeyDown(Enum.KeyCode.LeftControl) then y=-1 end
+  shopRemote:FireServer("fly",h.MoveDirection,y)
+ else vertical=0 end
+end)
+
+while gui.Parent do layout();update();if shade.Visible then refreshShop() end;task.wait(.25) end

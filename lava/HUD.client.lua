@@ -228,6 +228,15 @@ new("UISizeConstraint",{MaxSize=Vector2.new(1100,750)},window)
 local head=label(window,"LOJA",25,UDim2.fromOffset(15,8),UDim2.new(1,-70,0,32),white,Enum.Font.GothamBlack);head.TextXAlignment=Enum.TextXAlignment.Left;head.ZIndex=33
 local close=new("TextButton",{Text="×",Font=Enum.Font.GothamBold,TextSize=25,TextColor3=white,BackgroundColor3=Color3.fromRGB(130,49,48),Position=UDim2.new(1,-44,0,7),Size=UDim2.fromOffset(37,35),ZIndex=40},window);polish(close,6,dark)
 local balance=label(window,"",14,UDim2.new(1,-223,0,10),UDim2.fromOffset(170,30),gold,Enum.Font.GothamBold);balance.TextXAlignment=Enum.TextXAlignment.Right;balance.ZIndex=35
+local function fitShopHeader()
+ local w=window.AbsoluteSize.X
+ head.Size=UDim2.new(.53,-15,0,32);head.TextScaled=true
+ balance.Position=UDim2.new(.53,0,0,10);balance.Size=UDim2.new(.47,-49,0,30);balance.TextScaled=true
+end
+new("UITextSizeConstraint",{MinTextSize=11,MaxTextSize=25},head)
+new("UITextSizeConstraint",{MinTextSize=10,MaxTextSize=14},balance)
+window:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitShopHeader)
+fitShopHeader()
 local tabs={}
 for i,name in ipairs({"MOEDAS","ROBUX","EFEITOS"}) do
  local b=new("TextButton",{Text=name,Font=Enum.Font.GothamBold,TextScaled=true,TextColor3=white,BackgroundColor3=Color3.fromRGB(55,61,72),Position=UDim2.new((i-1)/3,12,0,50),Size=UDim2.new(1/3,-24,0,34),ZIndex=33},window)

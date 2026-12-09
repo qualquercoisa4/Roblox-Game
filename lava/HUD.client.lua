@@ -491,8 +491,24 @@ tabs[2].Activated:Connect(function() showTab(2) end)
 tabs[3].Activated:Connect(function() showTab(3) end)
 openShop.Activated:Connect(function() shade.Visible=not shade.Visible;refreshShop() end)
 close.Activated:Connect(function() shade.Visible=false end)
-shopRemote.OnClientEvent:Connect(function(msg,value)
- if msg=="JumpBoxResult" then boxRequest+=1;revealBox(value)
+local matchToast=nil
+local function matchNotice(title,detail,color,duration)
+ if matchToast then matchToast:Destroy() end
+ local frame=new("Frame",{Name="MatchFeedback",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,53),Size=UDim2.new(.78,0,0,57),BackgroundColor3=Color3.fromRGB(27,34,49),ZIndex=26},gui)
+ matchToast=frame
+ new("UISizeConstraint",{MaxSize=Vector2.new(355,57)},frame);polish(frame,10,color)
+ local t=label(frame,title,15,UDim2.fromOffset(6,3),UDim2.new(1,-12,0,23),color,Enum.Font.GothamBlack);t.TextColor3=color;t.ZIndex=27
+ local d=label(frame,detail,12,UDim2.fromOffset(6,25),UDim2.new(1,-12,0,28),white,Enum.Font.GothamMedium);d.ZIndex=27
+ task.delay(duration,function() if frame.Parent then frame:Destroy() end;if matchToast==frame then matchToast=nil end end)
+end
+shopRemote.OnClientEvent:Connect(function(msg,value,seconds,impact)
+ if msg=="Eliminated" then
+  local details=tostring(value)
+  if impact and value~="Character lost" then details=details.." • Recent hit: "..impact end
+  matchNotice("ELIMINATED • "..tostring(seconds or 0).."s survived",details,Color3.fromRGB(255,151,127),4)
+ elseif msg=="ObstacleHit" then
+  matchNotice("WATCH OUT!",tostring(value).." hit you",Color3.fromRGB(255,207,103),1.5)
+ elseif msg=="JumpBoxResult" then boxRequest+=1;revealBox(value)
  elseif msg=="PowerUp" then powerToast(value)
  elseif msg=="JumpBoxError" then boxBusy=false;notice.Text=tostring(value)
  else notice.Text=tostring(msg) end
@@ -505,7 +521,10 @@ showTab(1)
 -- Optional things to do immediately after elimination. Never change a live player's camera.
 local lobbyAction=RS:WaitForChild("LavaLobbyAction")
 local spectating=nil
-local lobbyPanel=new("Frame",{Name="LobbyActivities",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-76),Size=UDim2.new(.76,0,0,86),BackgroundColor3=Color3.fromRGB(29,42,62),ZIndex=22,Visible=false},gui)
+local activitiesOpen=false
+local activityToggle=new("TextButton",{Name="ActivitiesToggle",Text="ACTIVITIES",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-65),Size=UDim2.fromOffset(112,30),BackgroundColor3=Color3.fromRGB(29,42,62),TextColor3=white,Font=Enum.Font.GothamBold,TextSize=12,ZIndex=25,Visible=false},gui)
+polish(activityToggle,8,Color3.fromRGB(91,119,153))
+local lobbyPanel=new("Frame",{Name="LobbyActivities",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-101),Size=UDim2.new(.76,0,0,86),BackgroundColor3=Color3.fromRGB(29,42,62),ZIndex=22,Visible=false},gui)
 new("UISizeConstraint",{MaxSize=Vector2.new(420,86)},lobbyPanel);polish(lobbyPanel,14,Color3.fromRGB(105,150,204))
 local lobbyTitle=label(lobbyPanel,"NEXT ROUND SOON",15,UDim2.new(0,8,0,4),UDim2.new(1,-16,0,28),white,Enum.Font.GothamBold);lobbyTitle.ZIndex=23
 local function activityButton(text,x,color)
@@ -533,14 +552,17 @@ local function watchNext()
  local cam=workspace.CurrentCamera
  if cam then cam.CameraType=Enum.CameraType.Custom;cam.CameraSubject=spectating.Character:FindFirstChildOfClass("Humanoid") end
 end
+activityToggle.Activated:Connect(function() activitiesOpen=not activitiesOpen end)
 practice.Activated:Connect(function()
  if player:GetAttribute("RoundActive") then return end
+ activitiesOpen=false
  ownCamera()
  lobbyAction:FireServer(player:GetAttribute("InLobbyObby") and "join" or "practice")
 end)
 spectate.Activated:Connect(function()
  if player:GetAttribute("RoundActive") then return end
  if spectating then ownCamera() else watchNext() end
+ activitiesOpen=false
 end)
 local function refreshLobbyActivities()
  local active=player:GetAttribute("RoundActive")==true
@@ -554,7 +576,11 @@ local function refreshLobbyActivities()
  end
  local available=false
  for _,p in ipairs(Players:GetPlayers()) do if p~=player and p:GetAttribute("RoundActive")==true then available=true;break end end
- lobbyPanel.Visible=not active and not shade.Visible and (fighting or inObby or phase=="Intermission" or phase=="Waiting") and not (victoryOverlay and victoryOverlay.Parent)
+ if active then activitiesOpen=false end
+ local show=not active and not shade.Visible and phase~="Voting" and not (victoryOverlay and victoryOverlay.Parent) and not (matchToast and matchToast.Parent)
+ activityToggle.Visible=show
+ activityToggle.Text=activitiesOpen and "CLOSE  ×" or spectating and "WATCHING  ▾" or inObby and "PRACTICE  ▾" or "ACTIVITIES  ▾"
+ lobbyPanel.Visible=show and activitiesOpen
  practice.Text=inObby and "JOIN NEXT ROUND" or "PRACTICE OBBY"
  spectate.Text=spectating and "BACK TO LOBBY" or "WATCH PLAYERS"
  spectate.Visible=fighting and available
@@ -563,7 +589,7 @@ local function refreshLobbyActivities()
 end
 player:GetAttributeChangedSignal("RoundActive"):Connect(refreshLobbyActivities)
 player:GetAttributeChangedSignal("InLobbyObby"):Connect(refreshLobbyActivities)
-player.CharacterAdded:Connect(function() spectating=nil end)
+player.CharacterAdded:Connect(function() spectating=nil;activitiesOpen=false end)
 
 -- Flight controls appear only while a purchased flying tool is equipped.
 local vertical=0

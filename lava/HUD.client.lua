@@ -171,6 +171,11 @@ for i,name in ipairs({"COINS","ROBUX"}) do
 end
 local list=new("ScrollingFrame",{Name="Catalog",Position=UDim2.fromOffset(12,116),Size=UDim2.new(1,-24,1,-155),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=muted,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=32},window)
 local grid=new("UIGridLayout",{CellPadding=UDim2.fromOffset(9,9),CellSize=UDim2.new(.5,-8,0,126),SortOrder=Enum.SortOrder.LayoutOrder},list)
+local function resizeCards()
+ grid.CellSize=list.AbsoluteSize.X<365 and UDim2.new(1,-8,0,126) or UDim2.new(.5,-8,0,126)
+end
+list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeCards)
+resizeCards()
 local notice=label(window,"",12,UDim2.new(0,13,1,-35),UDim2.new(1,-26,0,27),muted,Enum.Font.GothamMedium);notice.ZIndex=32
 local catalog={
  {"Red","Red trail",150,Color3.fromRGB(255,69,76)},
@@ -179,9 +184,9 @@ local catalog={
  {"Yellow","Yellow trail",150,Color3.fromRGB(255,214,65)},
  {"Purple","Purple trail",250,Color3.fromRGB(182,94,255)},
  {"Rainbow","Rainbow trail",500,Color3.fromRGB(255,123,176)},
- {"Slapper","Slapper",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=97779051910440&w=150&h=150"},
- {"Jetpack","Jetpack",5,Color3.fromRGB(90,174,255),nil,"Rental"},
- {"Jetpack","Jetpack",80,Color3.fromRGB(90,174,255),nil,"Pass"},
+ {"Slapper","Slapper",750,Color3.fromRGB(255,184,91),"rbxthumb://type=Asset&id=120133129723048&w=150&h=150"},
+ {"Jetpack","Jetpack",5,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Rental"},
+ {"Jetpack","Jetpack",80,Color3.fromRGB(90,174,255),"rbxthumb://type=Asset&id=3127909729&w=150&h=150","Pass"},
  {"Carpet","Magic Carpet",10,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=1026892141&w=150&h=150","Rental"},
  {"Carpet","Magic Carpet",110,Color3.fromRGB(187,103,255),"rbxthumb://type=Asset&id=1026892141&w=150&h=150","Pass"}
 }
@@ -199,11 +204,11 @@ local function refreshShop()
    enabled=not (owned and key=="Slapper")
   elseif kind=="Rental" then
    enabled=config:GetAttribute("RentalReady_"..key)==true
-   b.Text=enabled and tostring(price).." R$" or "UNAVAILABLE"
+   b.Text=enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
   else
    local owned=player:GetAttribute("Pass_"..key)==true
-   enabled=not owned and (shopRemote:GetAttribute("PassId_"..key) or 0)>0
-   b.Text=owned and "OWNED" or enabled and tostring(price).." R$" or "UNAVAILABLE"
+   enabled=not owned and shopRemote:GetAttribute("PassReady_"..key)==true
+   b.Text=owned and "OWNED" or enabled and tostring(price).." R$" or tostring(price).." R$ • OFF"
   end
   b.Active=enabled;b.AutoButtonColor=enabled;b.BackgroundColor3=enabled and (kind and green or gold) or Color3.fromRGB(77,86,104)
  end
@@ -214,7 +219,7 @@ local function showTab(which)
  for _,child in ipairs(list:GetChildren()) do if child:IsA("Frame") then child:Destroy() end end
  productButtons={}
  for i,item in ipairs(catalog) do
-  local key,name,price,accent,image,kind=table.unpack(item)
+  local key,name,price,accent,image,kind=item[1],item[2],item[3],item[4],item[5],item[6]
   if (which==1 and not kind) or (which==2 and kind) then
    local c=new("Frame",{BackgroundColor3=cardColor,LayoutOrder=i,ZIndex=33},list);polish(c,12,accent)
    local preview=new("Frame",{BackgroundColor3=Color3.fromRGB(23,29,42),Position=UDim2.fromOffset(8,8),Size=UDim2.fromOffset(63,65),ZIndex=34},c);polish(preview,9,accent)

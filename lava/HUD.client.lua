@@ -18,7 +18,7 @@ end
 local cards={}
 local expanded=false
 local previousPhase=nil
-local toggle=new("TextButton",{Name="VoteToggle",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,45),Size=UDim2.fromOffset(126,25),Text="Abrir votação",TextSize=13,Font=Enum.Font.ArialBold,TextColor3=Color3.fromRGB(32,32,32),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(80,80,80),Visible=false},gui)
+local toggle=new("TextButton",{Name="VoteToggle",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,45),Size=UDim2.fromOffset(142,25),Text="Abrir votação",TextSize=13,Font=Enum.Font.ArialBold,TextColor3=Color3.fromRGB(32,32,32),BackgroundColor3=Color3.fromRGB(239,239,239),BorderColor3=Color3.fromRGB(80,80,80),Visible=false},gui)
 local coins=new("TextLabel",{Name="CoinBalance",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-8,0,4),Size=UDim2.fromOffset(105,24),BackgroundColor3=Color3.fromRGB(249,222,111),BorderColor3=Color3.fromRGB(108,85,36),TextColor3=Color3.fromRGB(45,35,20),TextSize=13,Font=Enum.Font.ArialBold,Text="Moedas: 0"},gui)
 local function polish(obj,radius,color)
  obj.BorderSizePixel=0
@@ -172,7 +172,7 @@ local function update()
  toggle.Text=expanded and "Fechar votação" or "Abrir votação"
  vote.Visible=phase=="Voting" and expanded
  local stats=player:FindFirstChild("leaderstats")
- local balance=stats and stats:FindFirstChild("Coins")
+ local balance=stats and stats:FindFirstChild("Moedas")
  coins.Text=tostring(balance and balance.Value or 0)
  local chosen=player:GetAttribute("MapVote")
  for i=1,3 do
@@ -306,7 +306,7 @@ local jumpButtons={}
 local boxButton=nil
 local boxPrice=nil
 local function currentCoins()
- local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Coins");return v and v.Value or 0
+ local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Moedas");return v and v.Value or 0
 end
 local function styleFXLabel(parent,txt,size,pos,sz,col,z)
  local obj=label(parent,txt,size,pos,sz,col,Enum.Font.GothamBlack);obj.ZIndex=z or 35;outlineText(obj);obj.TextColor3=col or white;return obj
@@ -412,7 +412,7 @@ end
 local tab=1
 local productButtons={}
 local function refreshShop()
- local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Coins")
+ local stats=player:FindFirstChild("leaderstats");local v=stats and stats:FindFirstChild("Moedas")
  balance.Text=tostring(v and v.Value or 0).." MOEDAS"
  if tab==3 then refreshJumpTab();return end
  for _,entry in ipairs(productButtons) do

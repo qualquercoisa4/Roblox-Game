@@ -680,12 +680,16 @@ local function record(p,entry,won,payout)
  table.insert(profile.pending,{id=Http:GenerateGUID(false),height=height,seconds=seconds,win=won==true,coins=payout})
  updateStats(p,profile)
 end
-local function removeActive(p)
+local function removeActive(p,reason)
  local entry=active[p]
  if not entry then return end
  active[p]=nil
  p:SetAttribute("RoundActive",false)
  p:SetAttribute("LastSurvival",entry.seconds or 0)
+ if reason and p.Parent==Players then
+  local impact=entry.lastImpactAt and os.clock()-entry.lastImpactAt<5 and entry.lastImpactKind or nil
+  shop:FireClient(p,"Eliminated",reason,entry.seconds or 0,impact)
+ end
  resetBoost(entry)
  clearGear(p)
  record(p,entry)
@@ -721,7 +725,7 @@ local function setup(p)
    task.defer(function() if p.Character==c and not active[p] then lobbyReturn(p) end end)
    hum.Died:Connect(function()
     practiceState(p,nil)
-    if active[p] and active[p].character==c then removeActive(p) end
+    if active[p] and active[p].character==c then removeActive(p,"Character lost") end
    end)
   end
  end
@@ -901,7 +905,7 @@ local function round(index)
    hazardsStarted=true
    local hazardEpoch=workspace:GetServerTimeNow()
    state:SetAttribute("HazardEpoch",hazardEpoch)
-   Hazards.start(hazardContext,hazardEpoch,active)
+   Hazards.start(hazardContext,hazardEpoch,active,function(p,kind) shop:FireClient(p,"ObstacleHit",kind) end)
   end
   local lavaTop=initial.Y+initialSize.Y/2+lavaRise(elapsed)
   lava.Size=Vector3.new(initialSize.X,lavaTop-bottom,initialSize.Z)
@@ -912,7 +916,8 @@ local function round(index)
    local c=entry.character
    local root=c:FindFirstChild("HumanoidRootPart")
    local hum=c:FindFirstChildOfClass("Humanoid")
-   if root and hum then
+   if not root or not hum or hum.Health<=0 then removeActive(p,"Character lost")
+   else
     local pos=root.Position
     for _,exit in ipairs(exits) do
      local t,l=exit.trigger,exit.landing
@@ -926,8 +931,17 @@ local function round(index)
     entry.seconds=math.floor(elapsed)
     local outside=math.abs(pos.X-initial.X)>initialSize.X/2+2 or math.abs(pos.Z-initial.Z)>initialSize.Z/2+2
     trackHeight(entry)
-    if pos.Y-2.5<=lavaTop or outside or pos.Y>maxHeight+12 then
-     removeActive(p);hum.Health=0
+    local footY=pos.Y-2.5
+    local left=c:FindFirstChild("LeftFoot") or c:FindFirstChild("Left Leg")
+    local right=c:FindFirstChild("RightFoot") or c:FindFirstChild("Right Leg")
+    if left and right then footY=math.min(left.Position.Y-left.Size.Y*.5,right.Position.Y-right.Size.Y*.5) end
+    local danger=footY<lavaTop-.35 and "Touched the lava" or outside and "Fell outside the arena" or nil
+    if danger then
+     if entry.danger~=danger then entry.danger=danger;entry.dangerSince=os.clock() end
+    else entry.danger=nil;entry.dangerSince=nil end
+    -- A tiny grace interval prevents elimination from a single transient physics sample.
+    if danger and os.clock()-entry.dangerSince>=.22 then
+     removeActive(p,danger);hum.Health=0
     elseif elapsed>=ROUND then
      active[p]=nil;p:SetAttribute("RoundActive",false);resetBoost(entry);clearGear(p);table.insert(survivors,{player=p,entry=entry})
     end

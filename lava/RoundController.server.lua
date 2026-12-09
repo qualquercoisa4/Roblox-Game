@@ -132,7 +132,7 @@ local SSS=game:GetService("ServerScriptService")
 local shop=Instance.new("RemoteEvent");shop.Name="LavaShop";shop.Parent=RS
 local grant=Instance.new("BindableFunction");grant.Name="GrantLavaRental";grant.Parent=SSS
 -- Fill these with the real game pass IDs after creating them in Creator Dashboard.
-local passes={Jetpack=0,Carpet=0}
+local passes={Jetpack=2113839697,Carpet=2113905688}
 local costs={Red=150,Blue=150,Green=150,Yellow=150,Purple=250,Rainbow=500,Slapper=750}
 local colors={Red=Color3.fromRGB(255,63,70),Blue=Color3.fromRGB(58,145,255),Green=Color3.fromRGB(72,240,117),Yellow=Color3.fromRGB(255,218,63),Purple=Color3.fromRGB(177,85,255)}
 local function shopData(data)

@@ -1,5 +1,5 @@
 {
-  "name": "TheFloorIsLava_v05",
+  "name": "TheFloorIsLava_v05_Survival",
   "tree": {
     "$className": "DataModel",
     "Workspace": {
@@ -2233,7 +2233,7 @@
               "Anchored": true,
               "CFrame": [
                 0,
-                98.5,
+                99,
                 -32,
                 1,
                 0,
@@ -2266,7 +2266,7 @@
               "Anchored": true,
               "CFrame": [
                 0,
-                97.5,
+                98,
                 -17,
                 1,
                 0,
@@ -2299,7 +2299,7 @@
               "Anchored": true,
               "CFrame": [
                 0,
-                94,
+                95.5,
                 -42.8,
                 1,
                 0,
@@ -2313,7 +2313,7 @@
               ],
               "Size": [
                 45,
-                4.8,
+                3.8,
                 0.55
               ],
               "Color": [

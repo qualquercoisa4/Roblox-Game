@@ -1,0 +1,51 @@
+{
+  "name": "ObbyInicial",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 196.2
+      },
+      "StartSpawn": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            16,
+            1,
+            16
+          ],
+          "Position": [
+            0,
+            15,
+            0
+          ],
+          "Neutral": true,
+          "Duration": 0
+        }
+      }
+    },
+    "Players": {
+      "$className": "Players"
+    },
+    "Lighting": {
+      "$className": "Lighting"
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage"
+    },
+    "StarterGui": {
+      "$className": "StarterGui"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer"
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "ObbyController": {
+        "$path": "src/ObbyController.server.luau"
+      }
+    }
+  }
+}

@@ -349,9 +349,10 @@ local function round(index)
    status("SURVIVE!",remaining,string.format("%s | %d alive | Lava %.1f/s",names[index],aliveCount(),speed))
   end
   if elapsed>=ROUND then break end
-  task.wait(.1)
+  task.wait(.05)
  end
  for p in pairs(active) do removeActive(p) end
+ Hazards.reset(hazardContext)
  state:SetAttribute("HazardMap","")
  lava.Size=initialSize;lava.Position=initial
  for _,p in ipairs(Players:GetPlayers()) do lobbyReturn(p) end

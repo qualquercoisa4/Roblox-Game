@@ -1,11 +1,11 @@
-name: Publicar Trap Run no Roblox
+name: Publicar Power Punch no Roblox
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'default.project.json'
-      - 'traprun/**'
+      - 'src/**'
       - '.github/workflows/publish.yml'
 permissions:
   contents: read
@@ -29,12 +29,18 @@ jobs:
           cat > /tmp/validate.luau <<'LUA'
           local fs = require("@lune/fs")
           local luau = require("@lune/luau")
-          for _, name in ipairs(fs.readDir("traprun")) do
-            if string.match(name, "%.lua$") then
-              luau.compile(fs.readFile("traprun/" .. name))
-              print("Luau OK:", name)
+          local function walk(dir)
+            for _, name in ipairs(fs.readDir(dir)) do
+              local path = dir .. "/" .. name
+              if fs.isDir(path) then
+                walk(path)
+              elseif string.match(name, "%.luau$") or string.match(name, "%.lua$") then
+                luau.compile(fs.readFile(path))
+                print("Luau OK:", path)
+              end
             end
           end
+          walk("src")
           LUA
           /tmp/lune-bin/lune run /tmp/validate.luau
       - name: Build binary place with Rojo
@@ -46,7 +52,7 @@ jobs:
           /tmp/rojo-bin/rojo build default.project.json -o ObbyInicial.rbxl
       - uses: actions/upload-artifact@v4
         with:
-          name: TrapRun-rbxl
+          name: PowerPunch-rbxl
           path: ObbyInicial.rbxl
       - name: Validar chave e publicar lugar
         env:

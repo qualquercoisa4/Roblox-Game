@@ -30,6 +30,10 @@ local function teleport(p,pos,dir,speed,camera)
  local c=p.Character; local root=rootOf(p); local h=c and c:FindFirstChildOfClass("Humanoid")
  if not root or not h or h.Health<=0 then return end
  local serial=(sequence[c] or 0)+1; sequence[c]=serial
+ local oldForce=root:FindFirstChild("TrapWind")
+ if oldForce then oldForce:Destroy() end
+ local oldAttachment=root:FindFirstChild("TrapWindAttachment")
+ if oldAttachment then oldAttachment:Destroy() end
  h.PlatformStand=false; h.AutoRotate=true
  root.Anchored=true; c:PivotTo(CFrame.lookAt(pos,pos+dir))
  root.AssemblyLinearVelocity=V(0,0,0); root.AssemblyAngularVelocity=V(0,0,0)
@@ -155,6 +159,24 @@ local function pushRunner(p,s,root,t,dir,strength,lift,now)
   hum.PlatformStand=true; hum.AutoRotate=false
   root.AssemblyAngularVelocity=V(0,0,0)
  end
+ local wind=root:FindFirstChild("TrapWind")
+ if wind then wind:Destroy() end
+ local attachment=root:FindFirstChild("TrapWindAttachment")
+ if attachment then attachment:Destroy() end
+ if t.kind=="fan" then
+  attachment=Instance.new("Attachment"); attachment.Name="TrapWindAttachment"; attachment.Parent=root
+  wind=Instance.new("LinearVelocity"); wind.Name="TrapWind"; wind.Attachment0=attachment
+  wind.RelativeTo=Enum.ActuatorRelativeTo.World
+  wind.VelocityConstraintMode=Enum.VelocityConstraintMode.Plane
+  wind.PrimaryTangentAxis=dir
+  wind.SecondaryTangentAxis=V(-dir.Z,0,dir.X)
+  wind.PlaneVelocity=Vector2.new(strength,0)
+  wind.ForceLimitsEnabled=false; wind.Parent=root
+  task.delay(.38,function()
+   if wind and wind.Parent then wind:Destroy() end
+   if attachment and attachment.Parent then attachment:Destroy() end
+  end)
+ end
  root.AssemblyLinearVelocity=dir*strength+V(0,lift,0)
  s.impact=now+(t.kind=="fan" and .4 or .65)
  local release=s.impact
@@ -177,6 +199,8 @@ local function redContact(p,s,t,now)
  local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if root and h then
   pcall(function() root:SetNetworkOwner(nil) end)
+  local wind=root:FindFirstChild("TrapWind"); if wind then wind:Destroy() end
+  local attachment=root:FindFirstChild("TrapWindAttachment"); if attachment then attachment:Destroy() end
   root.AssemblyLinearVelocity=V(0,0,0); root.Anchored=true
  end
 end

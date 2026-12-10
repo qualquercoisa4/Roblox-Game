@@ -437,7 +437,7 @@ end
 local function touches(p,pos)
  if p.Transparency>=.95 then return false end
  local half=p.Size*.5
- for _,dy in {-2.1,-1.05,0,1.05,1.65} do
+ for _,dy in {-2.6,-2.1,-1.05,0,1.05,1.65} do
   local q=p.CFrame:PointToObjectSpace(pos+V(0,dy,0))
   local pad=.48
   if p:IsA("Part") and p.Shape==Enum.PartType.Ball then

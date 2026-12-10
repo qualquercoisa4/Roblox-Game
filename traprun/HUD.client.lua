@@ -53,7 +53,7 @@ local goal=label(top,"Goal",UDim2.fromOffset(0,23),UDim2.new(1,0,0,25),14)
 local note=label(gui,"Feedback",UDim2.new(.2,0,.17,0),UDim2.new(.6,0,0,26),16)
 note.Visible=false; note.TextColor3=Color3.fromRGB(129,255,176)
 local flash=Instance.new("Frame")
-flash.Name="ImpactFeedback"; flash.Size=UDim2.fromScale(1,1); flash.BackgroundColor3=Color3.fromRGB(255,25,35); flash.BackgroundTransparency=1; flash.BorderSizePixel=0; flash.ZIndex=0; flash.Active=false; flash.Parent=gui
+flash.Name="ImpactFeedback"; flash.Size=UDim2.fromScale(1,1); flash.BackgroundColor3=Color3.fromRGB(255,25,35); flash.BackgroundTransparency=1; flash.BorderSizePixel=0; flash.ZIndex=1; flash.Active=false; flash.Parent=gui
 note.ZIndex=3
 local flashTween
 local training=panel("Practice",Vector2.new(.5,.5),UDim2.fromScale(.5,.44),UDim2.new(.73,0,0,112))

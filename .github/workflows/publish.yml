@@ -1,17 +1,14 @@
-name: Publicar Obby no Roblox
+name: Publicar Trap Run no Roblox
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'default.project.json'
-      - 'src/**'
-      - 'lava/**'
-      - 'vendor/**'
+      - 'traprun/**'
       - '.github/workflows/publish.yml'
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: roblox-106517157314333
   cancel-in-progress: false
@@ -23,94 +20,33 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Import original shop template (visuals only)
+      - name: Validate Luau
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o /tmp/lune.zip
           unzip -q /tmp/lune.zip -d /tmp/lune-bin
           chmod +x /tmp/lune-bin/lune
-          base64 -d vendor/steal-egg-kit.rbxm.b64 > vendor/steal-egg-kit.rbxm
-          /tmp/lune-bin/lune run vendor/extract-shop.luau
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p = Path("default.project.json")
-          data = json.loads(p.read_text())
-          data["tree"]["ReplicatedStorage"]["ShopTemplates"] = {"$path":"vendor/ShopTemplates.rbxm"}
-          p.write_text(json.dumps(data))
-          PY
-      - name: Recover the verified Creator Store geometry from prior successful build
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: ObbyInicial-rbxl
-          run-id: 48389846251
-          github-token: ${{ github.token }}
-          path: vendor/prior-place
-      - name: Attempt to embed free Creator Store models (geometry only)
-        run: |
-          mkdir -p vendor/world-downloads
-          while read -r name candidates; do
-            (
-              for id in $candidates; do
-                if curl -fLsS --max-time 8 --max-filesize 12000000 "https://assetdelivery.roblox.com/v1/asset/?id=$id" -o "vendor/world-downloads/$name.rbxm"; then
-                  printf '%s' "$id" > "vendor/world-downloads/$name.id"
-                  echo "Downloaded model: $name $id"
-                  break
-                else
-                  rm -f "vendor/world-downloads/$name.rbxm"
-                fi
-              done
-            ) &
-          done <<'ASSETS'
-          Lamp 383275076
-          Bench 290896920
-          Car 14215126016
-          Crown 16334354390 471352021 949499604 9813800601 5949398276
-          Ship 15013458019 14204147 111502660 27131971 5297063791 15432240926
-          Cannon 116444116 70750977 96300191 6778743148 9519734574 408701363
-          Sword 6509118781 11623851
-          Barrel 90696735
-          Chest 4938391341 739128011 869131857 1880922775
-          ASSETS
-          wait
-          if /tmp/lune-bin/lune run vendor/extract-world-assets.luau; then
-            python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p=Path("default.project.json")
-          d=json.loads(p.read_text())
-          d["tree"]["ReplicatedStorage"]["WorldAssetTemplates"]={"$path":"vendor/WorldAssetTemplates.rbxm"}
-          p.write_text(json.dumps(d))
-          PY
-          else
-            echo "Public asset embedding unavailable; game uses safe runtime import and fallbacks."
-          fi
-      - name: Validate Luau sources before publishing
-        run: |
-          cat > /tmp/validate-lava.luau <<'LUA'
+          cat > /tmp/validate.luau <<'LUA'
           local fs = require("@lune/fs")
           local luau = require("@lune/luau")
-          for _, name in ipairs(fs.readDir("lava")) do
-              if string.match(name, "%.lua$") then
-                  luau.compile(fs.readFile("lava/" .. name))
-                  print("Luau OK:", name)
-              end
+          for _, name in ipairs(fs.readDir("traprun")) do
+            if string.match(name, "%.lua$") then
+              luau.compile(fs.readFile("traprun/" .. name))
+              print("Luau OK:", name)
+            end
           end
           LUA
-          /tmp/lune-bin/lune run /tmp/validate-lava.luau
+          /tmp/lune-bin/lune run /tmp/validate.luau
       - name: Build binary place with Rojo
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
           unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
           chmod +x /tmp/rojo-bin/rojo
-          /tmp/rojo-bin/rojo --version
           /tmp/rojo-bin/rojo build default.project.json -o ObbyInicial.rbxl
-          ls -lh ObbyInicial.rbxl
       - uses: actions/upload-artifact@v4
         with:
-          name: ObbyInicial-rbxl
+          name: TrapRun-rbxl
           path: ObbyInicial.rbxl
       - name: Validar chave e publicar lugar
         env:

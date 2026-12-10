@@ -1,45 +1,34 @@
 {
-  "name": "TrapRun",
+  "name": "MountainDrive",
   "tree": {
     "$className": "DataModel",
     "Workspace": {
-      "$className": "Workspace"
-    },
-    "ReplicatedStorage": {
-      "$className": "ReplicatedStorage"
+      "$className": "Workspace",
+      "$properties": {
+        "FallenPartsDestroyHeight": -80,
+        "StreamingEnabled": true
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "TrapRun": {
-        "$path": "traprun/Game.server.lua"
-      },
-      "Course": {
-        "$path": "traprun/Course.lua"
-      }
-    },
-    "StarterPlayer": {
-      "$className": "StarterPlayer",
-      "StarterPlayerScripts": {
-        "$className": "StarterPlayerScripts",
-        "TrapHUD": {
-          "$path": "traprun/HUD.client.lua"
-        }
+      "Mountain": {
+        "$path": "traprun/Mountain.server.lua"
       }
     },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 13.5,
-        "Brightness": 2.5,
+        "ClockTime": 14,
+        "Brightness": 2.3,
         "Ambient": [
-          0.58,
-          0.61,
-          0.65
+          0.46,
+          0.49,
+          0.53
         ],
         "OutdoorAmbient": [
-          0.67,
-          0.69,
-          0.72
+          0.63,
+          0.65,
+          0.68
         ]
       }
     }

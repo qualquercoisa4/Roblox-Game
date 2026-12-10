@@ -1,2 +1,0 @@
--- The moving head is now a real, server-owned physical assembly.
--- Never overwrite its CFrame locally: rendering and collision share the same part.

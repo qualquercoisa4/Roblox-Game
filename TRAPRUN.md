@@ -1,6 +1,4 @@
-# Trap Run 0.1.1
-- Removed floating trap labels and proximity prompts. Only one role objective, timer, and controller-only controls remain.
-- Runner hazards and falls now relocate to the last safe checkpoint without killing/reloading the character; recovery also handles real Roblox respawns and accidental lobby spawn during a race.
-- Individual training when alone: runner versus automatic trap activation, or controller versus a scripted visible runner. Leave training at any time; new multiplayer arrivals end solo practice.
-- Same map, cooldowns, publication place and backup. Legacy shop remains disabled.
-- Verify in Roblox Studio: repeat hits, falls, reset avatar during round, checkpoint 3/6/9/12/15, mobile landscape UI, both solo roles and late joining. Automated compilation and Rojo build are not a live multiplayer playtest.
+# Trap Run 0.2.0 — Trap Park
+New 90-degree serpentine course with three straight runs and two connecting corridors. A separate continuous blue control lane follows the route. Fifteen distinct traps are drawn without replacement from a pool of seventeen every round; order is shuffled. No automatic traps in multiplayer; individual cooldown and brief warning. Original geometry built from Roblox primitives, not copied assets from The Hive.
+Runner checkpoints every three traps, five total. Controller next/previous station shortcuts and one activation button. Solo modes remain available with automatic timing or a scripted runner. 150-second multiplayer, 180-second training.
+Studio verification still required: physically walk every turn on both paths, test each of seventeen mechanisms and visible states, reset avatar at each checkpoint, train both roles, mobile landscape controls, and multi-client round cleanup. Old shop/data untouched, external branding still pending.

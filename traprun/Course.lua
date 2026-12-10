@@ -69,6 +69,18 @@ for i,p in ipairs(points) do
  local b=segs[i] and segs[i].right or V(0,0,0)
  side[i]=p+(a+b)*offset
 end
+function M.controlDistance(pos)
+ local flat=V(pos.X,TOP,pos.Z)
+ local best=math.huge
+ for i=1,#side-1 do
+  local a,b=side[i],side[i+1]
+  local delta=b-a
+  local v=delta.Unit
+  local along=math.clamp((flat-a):Dot(v),0,delta.Magnitude)
+  best=math.min(best,(flat-a-v*along).Magnitude)
+ end
+ return best
+end
 local function arrow(parent,cf)
  block(parent,"Arrow shaft",cf*CFrame.new(-1,.045,0),V(3,.08,.55),white,false)
  for _,sgn in {-1,1} do
@@ -213,7 +225,7 @@ local function setup(t)
   deco(t,"Stone chute",12,5,0,4,10,10,trim,Enum.Material.Slate)
   mover(t,"Boulder",V(9,9,9),C(108,104,100),CFrame.new(12,6,0),function(e) return CFrame.new(12-e*10,4.5,0)*CFrame.Angles(0,0,e*3) end,Enum.Material.Slate,Enum.PartType.Ball,true)
  elseif k=="fan" then
-  deco(t,"Fan housing",0,4.5,-11,9,9,2,steel,Enum.Material.Metal,Enum.PartType.Cylinder,CFrame.Angles(0,math.pi/2,0))
+  deco(t,"Fan housing",0,4.5,-11,2,9,9,steel,Enum.Material.Metal,Enum.PartType.Cylinder,CFrame.Angles(0,math.pi/2,0))
   local hub=visual(t,"Fan hub",V(2.2,2.2,2.2),dark,Enum.Material.Metal,Enum.PartType.Ball)
   local blades={v(hub)}
   for i=1,4 do local p=visual(t,"Fan blade",V(3.5,1.15,.45),aqua,Enum.Material.Metal); table.insert(blades,v(p,CFrame.Angles(0,0,i*math.pi/2)*CFrame.new(2.3,0,0))) end
@@ -265,7 +277,7 @@ local function setup(t)
    local p=visual(t,"Electric arc",V(1,.3,17),C(71,215,255),Enum.Material.Neon)
    table.insert(visuals,v(p,CFrame.new(-12+i*3,.1,0)*CFrame.Angles(0,i%2==0 and .15 or -.15,0)))
   end
-  hit(t,V(25,1.8,17),CFrame.new(0,.9,0),visuals,function(e) return CFrame.new(0,.9+math.sin(e*24)*.2,0) end,false)
+  hit(t,V(25,2.8,17),CFrame.new(0,1.4,0),visuals,function(e) return CFrame.new(0,.9+math.sin(e*24)*.2,0) end,false)
  elseif k=="spin" then
   deco(t,"Rotating hub",0,1,0,3,2,3,dark,Enum.Material.Metal)
   local beam=visual(t,"Sweeper",V(22,1.1,1.5),yellow,Enum.Material.Metal)
@@ -383,7 +395,8 @@ function M.hit(t,pos)
  if t.kind=="fan" and math.abs(localPos.X)<10 and localPos.Y<8 then return true end
  for _,h in t.hits do
   if h.size.Magnitude>0 then
-   local q=h.cf:PointToObjectSpace(pos); local half=h.size*.5
+   local sample=t.kind=="electric" and pos-V(0,1.8,0) or pos
+   local q=h.cf:PointToObjectSpace(sample); local half=h.size*.5
    if math.abs(q.X)<half.X+.7 and math.abs(q.Y)<half.Y+1 and math.abs(q.Z)<half.Z+.7 then return true end
   end
  end

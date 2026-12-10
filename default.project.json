@@ -12,6 +12,9 @@
       "$className": "ServerScriptService",
       "TrapRun": {
         "$path": "traprun/Game.server.lua"
+      },
+      "Course": {
+        "$path": "traprun/Course.lua"
       }
     },
     "StarterPlayer": {
@@ -26,17 +29,17 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 14,
-        "Brightness": 2,
+        "ClockTime": 13.5,
+        "Brightness": 2.5,
         "Ambient": [
-          0.35,
-          0.39,
-          0.46
+          0.58,
+          0.61,
+          0.65
         ],
         "OutdoorAmbient": [
-          0.55,
-          0.59,
-          0.65
+          0.67,
+          0.69,
+          0.72
         ]
       }
     }

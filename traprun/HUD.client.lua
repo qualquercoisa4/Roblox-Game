@@ -1,5 +1,5 @@
 
--- Trap Run 0.1.1 | one objective and role-specific controls
+-- Trap Run 0.2.0 | one objective and role-specific controls
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -7,6 +7,17 @@ local p=Players.LocalPlayer
 local net=RS:WaitForChild("TrapRun")
 local station=net:WaitForChild("Station")
 local cue=net:WaitForChild("Cue")
+local look=net:WaitForChild("Look")
+look.OnClientEvent:Connect(function(dir)
+ task.defer(function()
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  local camera=workspace.CurrentCamera
+  if root and camera then
+   local target=root.Position+Vector3.new(0,2,0)
+   camera.CFrame=CFrame.lookAt(target-dir*14+Vector3.new(0,7,0),target+dir*5)
+  end
+ end)
+end)
 local gui=Instance.new("ScreenGui")
 gui.Name="TrapRunHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=false; gui.Parent=p:WaitForChild("PlayerGui")
 local white=Color3.fromRGB(247,249,255)
@@ -74,23 +85,23 @@ local function render()
  if active and role=="runner" then
   title.Text=(phase=="prep" and "CORREDOR  •  "..time or "CORREDOR  •  "..clock)
   title.TextColor3=white
-  goal.Text=phase=="prep" and "Corra em frente quando começar!" or "Chegue ao final sem cair."
+  goal.Text=phase=="prep" and "Corra em frente quando começar!" or "Siga o caminho até a chegada."
  elseif active and role=="controller" then
   title.Text="CONTROLADOR  •  "..(phase=="prep" and tostring(time) or clock)
   title.TextColor3=orange
-  goal.Text=phase=="prep" and "Espere a largada!" or "Ative a armadilha quando alguém passar."
+  goal.Text=phase=="prep" and "Espere a largada!" or "Ative quando o corredor passar."
   local n=p:GetAttribute("Station") or 1
-  trap.Text=tostring(n).."/15  ·  "..(p:GetAttribute("TrapName") or "")
+  trap.Text=tostring(n).."/15"
   local cd=p:GetAttribute("TrapCooldown") or 0
   local near=p:GetAttribute("TrapNear")==true
-  fire.Text=cd>0 and ("ESPERE "..cd.."s") or (near and "ATIVAR" or "APROXIME-SE")
+  fire.Text=cd>0 and (cd.."s") or (near and "ATIVAR" or "VÁ AO BOTÃO")
   fire.BackgroundColor3=cd==0 and near and green or dark
   fire.Active=cd==0 and near; fire.AutoButtonColor=fire.Active
  elseif active and role=="finished" then
   title.Text="VOCÊ CHEGOU!"; title.TextColor3=white; goal.Text="Aguarde os demais."
  else
   title.Text="TRAP RUN"; title.TextColor3=white
-  if phase=="waiting" then goal.Text="Escolha como quer treinar."
+  if phase=="waiting" then goal.Text="Escolha um modo de treino."
   elseif phase=="intermission" then goal.Text="Próxima corrida em "..time.."s"
   elseif phase=="results" then goal.Text=net:GetAttribute("Message") or ""
   else goal.Text="Aguarde a próxima partida." end

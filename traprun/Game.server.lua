@@ -1,5 +1,5 @@
 
--- Trap Run 0.2.0
+-- Trap Run 0.2.1
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Physics=game:GetService("PhysicsService")
@@ -30,6 +30,7 @@ local function teleport(p,pos,dir,speed,camera)
  local c=p.Character; local root=rootOf(p); local h=c and c:FindFirstChildOfClass("Humanoid")
  if not root or not h or h.Health<=0 then return end
  local serial=(sequence[c] or 0)+1; sequence[c]=serial
+ h.PlatformStand=false; h.AutoRotate=true
  root.Anchored=true; c:PivotTo(CFrame.lookAt(pos,pos+dir))
  root.AssemblyLinearVelocity=V(0,0,0); root.AssemblyAngularVelocity=V(0,0,0)
  h.WalkSpeed=speed
@@ -37,6 +38,7 @@ local function teleport(p,pos,dir,speed,camera)
  task.delay(.13,function()
   if p.Character==c and root.Parent and sequence[c]==serial then
    root.AssemblyLinearVelocity=V(0,0,0); root.Anchored=false
+   pcall(function() root:SetNetworkOwnershipAuto() end)
   end
  end)
 end
@@ -52,7 +54,7 @@ end
 local function place(p,camera)
  local s=states[p]
  if s and active() and map then
-  s.protected=os.clock()+1.3; s.relocated=os.clock()
+  s.protected=os.clock()+1.3; s.relocated=os.clock(); s.impact=nil; s.pendingReset=nil; s.lastPush={}; s.lastSource=nil; s.sourceUntil=0; s.offSince=nil; s.lastImpactCue=0
   if s.role=="controller" then controllerSpawn(p,s,camera)
   elseif s.finished then routeSpawn(p,s,Course.length,camera)
   else routeSpawn(p,s,s.checkpointDistance or 0,camera) end
@@ -134,23 +136,88 @@ remote.OnServerEvent:Connect(function(p,action)
   chooseStation(p,s,i)
  end
 end)
-local function resetRunner(p,s,force)
+local function resetRunner(p,s,force,reason)
  if s.finished or os.clock()-(s.relocated or 0)<.4 then return end
  if not force and os.clock()<(s.protected or 0) then return end
  s.progress=s.checkpoint; place(p,true)
- cue:FireClient(p,"Tente novamente!")
+ if reason then cue:FireClient(p,reason,"fall") end
+end
+local function pushRunner(p,s,root,t,dir,strength,lift,now)
+ s.lastPush=s.lastPush or {}
+ if now<(s.lastPush[t] or 0) then return end
+ s.lastPush[t]=now+(t.kind=="fan" and .25 or .8)
+ s.lastSource=t.name; s.sourceUntil=now+2.4
+ local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if not hum or root.Anchored then return end
+ local serial=sequence[p.Character]
+ pcall(function() root:SetNetworkOwner(nil) end)
+ if t.kind~="fan" then
+  hum.PlatformStand=true; hum.AutoRotate=false
+  root.AssemblyAngularVelocity=V(0,0,0)
+ end
+ root.AssemblyLinearVelocity=dir*strength+V(0,lift,0)
+ s.impact=now+(t.kind=="fan" and .4 or .65)
+ local release=s.impact
+ task.delay(t.kind=="fan" and .4 or .65,function()
+  if p.Character and root==rootOf(p) and sequence[p.Character]==serial and s.impact==release and root.Parent then
+   hum.PlatformStand=false; hum.AutoRotate=true
+   if not root.Anchored then pcall(function() root:SetNetworkOwnershipAuto() end) end
+  end
+ end)
+ if now>(s.lastImpactCue or 0) then
+  s.lastImpactCue=now+1.1
+  cue:FireClient(p,t.name..": empurrão!","push")
+ end
+end
+local function redContact(p,s,t,now)
+ if s.pendingReset then return end
+ s.pendingReset=now+.28
+ cue:FireClient(p,"Você tocou em "..t.name..".","danger")
+ local root=rootOf(p)
+ local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if root and h then
+  pcall(function() root:SetNetworkOwner(nil) end)
+  root.AssemblyLinearVelocity=V(0,0,0); root.Anchored=true
+ end
 end
 local function tickRunner(p,s,root,now)
  local pos=root.Position
+ if s.pendingReset then
+  if now>=s.pendingReset then resetRunner(p,s,true) end
+  return
+ end
  local d,gap=Course.project(pos)
  if (pos-Course.lobby).Magnitude<36 then
   if now-(s.relocated or 0)>.45 then place(p,true) end
   return
  end
- if pos.Y<Course.top-6 or gap>13 or pos.Y>Course.top+22 then resetRunner(p,s,true); return end
- if phase=="prep" then if d>9 then resetRunner(p,s,true) end; return end
+ if phase=="prep" then
+  if d>9 or gap>13 or pos.Y<Course.top-6 then resetRunner(p,s,true) end
+  return
+ end
+ local impacted=now<(s.sourceUntil or 0)
+ -- Allow actual knockback flight. A player is not reset merely for leaving the lane while airborne.
+ if pos.Y<Course.top-10 then
+  resetRunner(p,s,true,impacted and ("Caiu após "..s.lastSource..".") or "Você caiu do percurso.")
+  return
+ end
+ if gap>13 then
+  if impacted and pos.Y>Course.top-10 then
+   if not s.offSince then s.offSince=now end
+   if now-s.offSince>2 then resetRunner(p,s,true,"Fora do percurso após "..s.lastSource..".") end
+   return
+  end
+  resetRunner(p,s,true,"Você saiu do percurso."); return
+ end
+ s.offSince=nil
+ if pos.Y>Course.top+45 then resetRunner(p,s,true,"Você saiu do percurso."); return end
  local nextTrap=traps[s.progress+1]
- if nextTrap and d>nextTrap.d+32 then resetRunner(p,s,true); return end
+ if nextTrap and d>nextTrap.d+32 and not impacted then resetRunner(p,s,true,"Volte pelo caminho."); return end
+ for _,t in ipairs(traps) do
+  if t.active and math.abs(d-t.d)<20 and Course.floorMissing(t,pos) and pos.Y<Course.top+3.5 then
+   s.lastSource=t.name; s.sourceUntil=now+2.4
+  end
+ end
  if training=="runner" then
   for _,t in ipairs(traps) do
    if d>=t.d-14 and d<t.d+4 and not t.attempt then
@@ -160,8 +227,10 @@ local function tickRunner(p,s,root,now)
  end
  if now>=(s.protected or 0) then
   for _,t in ipairs(traps) do
-   if t.active and math.abs(d-t.d)<24 and Course.hit(t,pos) then
-    resetRunner(p,s,false); return
+   if t.active and math.abs(d-t.d)<24 then
+    local kind,dir,strength,lift=Course.contact(t,pos)
+    if kind=="danger" then redContact(p,s,t,now); return
+    elseif kind=="push" then pushRunner(p,s,root,t,dir,strength,lift,now) end
    end
   end
  end
@@ -194,13 +263,34 @@ end
 local function drawBot(dt,now)
  if not bot or bot.finished then return end
  local b=bot
- if now>=b.protected then b.d=math.min(Course.length,b.d+19*dt) end
+ if now>=b.protected and not b.flight then b.d=math.min(Course.length,b.d+19*dt) end
  local cf=Course.at(b.d); local z=math.sin(b.d*.06)*2
  local pos=cf.Position+V(0,2.7,0)+cf.ZVector*z
+ if b.flight then
+  local e=now-b.flight.start
+  local target=b.flight.pos+b.flight.dir*b.flight.speed*e+V(0,b.flight.lift*e-36*e*e,0)
+  if e<.65 then
+   local body=CFrame.lookAt(target,target+cf.XVector)
+   b.torso.CFrame=body; b.head.CFrame=body*CFrame.new(0,1.7,0)
+   b.l.CFrame=body*CFrame.new(-.45,-1.5,0); b.r.CFrame=body*CFrame.new(.45,-1.5,0)
+   return
+  end
+  local nextD,gap=Course.project(target)
+  if gap>10 or target.Y<Course.top-3 then b.d=b.checkpointDistance; b.progress=b.checkpoint
+  else b.d=nextD end
+  b.flight=nil; b.protected=now+.8
+ end
  if now>=b.protected then
   local hit=false
   for _,t in ipairs(traps) do
-   if t.active and math.abs(b.d-t.d)<24 and (Course.hit(t,pos) or Course.floorMissing(t,pos)) then hit=true; break end
+   if t.active and math.abs(b.d-t.d)<24 then
+    local kind,dir,speed,lift=Course.contact(t,pos)
+    if kind=="push" then
+     b.flight={start=now,pos=pos,dir=dir,speed=speed,lift=lift}
+     for p,s in states do if s.role=="controller" then cue:FireClient(p,"Empurrou o corredor!","push") end end
+     return
+    elseif kind=="danger" or Course.floorMissing(t,pos) then hit=true; break end
+   end
   end
   if hit then
    b.d=b.checkpointDistance; b.progress=b.checkpoint; b.protected=now+1.1

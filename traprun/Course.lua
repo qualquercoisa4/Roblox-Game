@@ -1,5 +1,5 @@
 
--- Trap Run 0.2 | original park-themed DeathRun course.
+-- Trap Run 0.2.1 | visible contact and directional impacts
 local M={}
 local V=Vector3.new
 local C=Color3.fromRGB
@@ -21,6 +21,9 @@ local trim=C(89,114,121)
 local green=C(68,192,113)
 local dark=C(62,70,81)
 local red=C(235,70,64)
+local dangerRed=C(255,35,45)
+local impactBlue=C(43,157,236)
+local lethal={spikes=true,saw=true,press=true,laser=true,fire=true,electric=true,doors=true}
 local yellow=C(255,198,71)
 local aqua=C(58,160,193)
 local wood=C(151,105,66)
@@ -138,7 +141,10 @@ local function visual(t,name,size,col,mat,shape)
 end
 local function drawHit(t,h,localCF,visible)
  h.cf=t.cf*localCF
- for _,a in h.visuals do a.p.CFrame=h.cf*a.rel; a.p.Transparency=visible and a.alpha or 1 end
+ for _,a in h.visuals do
+  a.p.CFrame=h.cf*a.rel; a.p.Transparency=visible and a.alpha or 1
+  if a.danger then a.p.Color=t.active and dangerRed or a.idleColor end
+ end
 end
 local function mover(t,name,size,col,base,fn,mat,shape,idle)
  local p=visual(t,name,size,col,mat,shape)
@@ -146,7 +152,7 @@ local function mover(t,name,size,col,base,fn,mat,shape,idle)
 end
 local function platform(t,x,len,z,w,col)
  local p=floor(t.folder,"Trap platform",t.cf*CFrame.new(x,0,z),len,w,col)
- table.insert(t.floors,{p=p,color=col})
+ table.insert(t.floors,{p=p,color=col,home=p.CFrame})
  return p
 end
 local function warningBorder(t)
@@ -210,8 +216,8 @@ local function setup(t)
  elseif k=="glove" then
   deco(t,"Boxing machine",0,3,-12,7,6,5,yellow,Enum.Material.Metal)
   deco(t,"Spring opening",0,3,-9.3,4,4,.4,dark)
-  local fist=visual(t,"Glove",V(5,5,5),red,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
-  local thumb=visual(t,"Thumb",V(2.6,3.4,3.1),red,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  local fist=visual(t,"Glove",V(5,5,5),impactBlue,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  local thumb=visual(t,"Thumb",V(2.6,3.4,3.1),impactBlue,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
   local cuff=visual(t,"Cuff",V(3.4,3.4,2),white)
   local shaft=visual(t,"Piston",V(1.1,1.1,15),steel,Enum.Material.Metal)
   hit(t,V(5.5,5,5),CFrame.new(0,3,-9),{v(fist),v(thumb,CFrame.new(2,-1,0)),v(cuff,CFrame.new(0,0,-2.4)),v(shaft,CFrame.new(0,0,-9))},function(e) return CFrame.new(0,3,-9+16*math.min(1,e/.35)) end,true)
@@ -232,8 +238,8 @@ local function setup(t)
   local base=CFrame.new(0,4.5,-9.7)
   t.rotor=hit(t,V(0,0,0),base,blades,function(e) return base*CFrame.Angles(0,0,e*14) end,true)
   t.wind={}
-  for i=1,5 do
-   local p=deco(t,"Wind streak",i*3-9,2,0,.25,.25,6,white,Enum.Material.Neon)
+  for i=1,9 do
+   local p=deco(t,"Wind streak",(i%3-1)*5,1.5+math.floor((i-1)/3)*2,0,.22,.22,7,white,Enum.Material.Neon)
    p.Transparency=1; table.insert(t.wind,p)
   end
  elseif k=="pendulum" then
@@ -249,7 +255,7 @@ local function setup(t)
   for _,x in {-6,6} do
    deco(t,"Flame tank",x,2,-11,4,4,4,red,Enum.Material.Metal,Enum.PartType.Cylinder,CFrame.Angles(0,0,math.pi/2))
    deco(t,"Flame nozzle",x,2.5,-8.6,3,2.8,2.8,dark,Enum.Material.Metal,Enum.PartType.Cylinder,CFrame.Angles(0,math.pi/2,0))
-   local flame=visual(t,"Flame core",V(3.5,4,17),C(255,116,25),Enum.Material.Neon)
+   local flame=visual(t,"Flame core",V(3.5,4,17),dangerRed,Enum.Material.Neon)
    flame.Transparency=.22
    local visuals={v(flame)}
    for j=1,4 do local p=visual(t,"Flame glow",V(4,4,4),yellow,Enum.Material.Neon,Enum.PartType.Ball); p.Transparency=.28; table.insert(visuals,v(p,CFrame.new(0,0,-7+j*3.4))) end
@@ -273,16 +279,19 @@ local function setup(t)
    for i=1,3 do deco(t,"Coil ring",0,i,z,3.7,.3,3.7,aqua,Enum.Material.Neon) end
   end
   local visuals={}
+  local field=visual(t,"Electric field",V(24,.32,17),dangerRed,Enum.Material.Neon)
+  field.Transparency=.35
+  table.insert(visuals,v(field))
   for i=1,8 do
-   local p=visual(t,"Electric arc",V(1,.3,17),C(71,215,255),Enum.Material.Neon)
+   local p=visual(t,"Electric arc",V(1,.3,17),dangerRed,Enum.Material.Neon)
    table.insert(visuals,v(p,CFrame.new(-12+i*3,.1,0)*CFrame.Angles(0,i%2==0 and .15 or -.15,0)))
   end
-  hit(t,V(25,2.8,17),CFrame.new(0,1.4,0),visuals,function(e) return CFrame.new(0,.9+math.sin(e*24)*.2,0) end,false)
+  hit(t,V(25,2.8,17),CFrame.new(0,1.4,0),visuals,function() return CFrame.new(0,.18,0) end,false)
  elseif k=="spin" then
   deco(t,"Rotating hub",0,1,0,3,2,3,dark,Enum.Material.Metal)
   local beam=visual(t,"Sweeper",V(22,1.1,1.5),yellow,Enum.Material.Metal)
   local visuals={v(beam)}
-  for _,x in {-8,8} do local p=visual(t,"Padded end",V(4,1.5,1.8),red); table.insert(visuals,v(p,CFrame.new(x,0,0))) end
+  for _,x in {-8,8} do local p=visual(t,"Padded end",V(4,1.5,1.8),impactBlue); table.insert(visuals,v(p,CFrame.new(x,0,0))) end
   hit(t,V(22,1.5,1.8),CFrame.new(0,1.5,0),visuals,function(e) return CFrame.new(0,1.5,0)*CFrame.Angles(0,e*4.5,0) end,true)
  elseif k=="wave" then
   deco(t,"Water tank",12,4,0,4,8,18,aqua,Enum.Material.Glass)
@@ -296,7 +305,28 @@ local function setup(t)
    mover(t,"Closing wall",V(7,7,7),red,CFrame.new(0,3.5,z),function(e) return CFrame.new(0,3.5,z-math.sign(z)*8.3*math.min(1,e/.5)) end,Enum.Material.Metal,nil,true)
   end
  end
- for _,h in t.hits do drawHit(t,h,h.base,h.showIdle) end
+ -- A single visual language: dangerous visible contact surfaces become red only while live.
+ -- The moving blue/neutral objects are physical impacts, never instant resets.
+ for _,h in t.hits do
+  for _,a in h.visuals do
+   local name=a.p.Name
+   if lethal[k] then
+    a.danger = k~="press" or name=="Press head" or name=="Press stripe"
+    a.idleColor = (k=="laser" or k=="fire" or k=="electric") and a.p.Color or steel
+    if k=="saw" and name=="Saw tooth" then a.idleColor=C(156,88,87) end
+    if k=="press" then a.idleColor=name=="Press head" and yellow or dark end
+    if k=="doors" then a.idleColor=steel end
+   end
+  end
+  drawHit(t,h,h.base,h.showIdle)
+ end
+ if k=="drop" or k=="bridge" then
+  t.dropMarks={}
+  for _,x in {-13.7,13.7} do
+   local p=deco(t,"Open pit edge",x,.09,0,.55,.17,18,dangerRed,Enum.Material.Neon)
+   p.Transparency=1; table.insert(t.dropMarks,p)
+  end
+ end
 end
 function M.build(parent,rng)
  local map=Instance.new("Folder"); map.Name="Trap Park"; map.Parent=parent
@@ -361,19 +391,21 @@ end
 function M.reset(t)
  t.active=false; t.pending=false
  for _,h in t.hits do drawHit(t,h,h.base,h.showIdle) end
- for _,f in t.floors do f.p.CanCollide=true; f.p.Transparency=0; f.p.Color=f.color end
+ for _,f in t.floors do f.p.CFrame=f.home; f.p.CanCollide=true; f.p.Transparency=0; f.p.Color=f.color end
+ if t.dropMarks then for _,p in t.dropMarks do p.Transparency=1 end end
  if t.wind then for _,p in t.wind do p.Transparency=1 end end
 end
 function M.trigger(t,now)
  if now<t.ready then return false end
- t.ready=now+t.cooldown; t.pending=true; t.start=now+.45; t.active=false
+ t.ready=now+t.cooldown; t.pending=true; t.start=now+.65; t.active=false
  return true
 end
 function M.update(t,now,live)
  if t.pending and now>=t.start then
   t.pending=false; t.active=true
   if t.kind=="drop" or t.kind=="bridge" then
-   for _,f in t.floors do f.p.CanCollide=false; f.p.Transparency=.9 end
+   for _,f in t.floors do f.p.CanCollide=false; f.p.Transparency=0 end
+   if t.dropMarks then for _,p in t.dropMarks do p.Transparency=0 end end
   end
  end
  if t.active then
@@ -381,31 +413,83 @@ function M.update(t,now,live)
   if e>=t.duration or not live then M.reset(t)
   else
    for _,h in t.hits do drawHit(t,h,h.move(e),true) end
-   if t.wind then for i,p in ipairs(t.wind) do p.Transparency=.25; p.CFrame=t.cf*CFrame.new(i*3-9,2,-9+(e*16+i*3)%18) end end
+   if t.dropMarks then
+    for i,f in ipairs(t.floors) do
+     local fall=math.min(1,e/.65)
+     f.p.CFrame=f.home*CFrame.new(0,-12*fall*fall,0)*CFrame.Angles(0,0,(i%2==0 and 1 or -1)*fall*.9)
+     f.p.Transparency=math.max(0,(fall-.65)*2.7)
+    end
+   end
+   if t.wind then
+    for i,p in ipairs(t.wind) do
+     local x=(i%3-1)*5; local y=1.5+math.floor((i-1)/3)*2
+     p.Transparency=.18; p.CFrame=t.cf*CFrame.new(x,y,-9+(e*23+i*2)%18)
+    end
+   end
   end
  end
- local color=not live and dark or (t.active and red or (t.pending or now<t.ready) and yellow or green)
+ local activeColor=lethal[t.kind] and dangerRed or (t.dropMarks and dangerRed or impactBlue)
+ local color=not live and dark or (t.active and activeColor or (t.pending or now<t.ready) and yellow or green)
  t.panel.Color=color
- t.lamp.Color=t.active and red or t.pending and yellow or green
+ t.lamp.Color=t.active and activeColor or t.pending and yellow or green
 end
-function M.hit(t,pos)
- if not t.active then return false end
- local localPos=t.cf:PointToObjectSpace(pos)
- if math.abs(localPos.X)>23 or math.abs(localPos.Z)>12 then return false end
- if t.kind=="fan" and math.abs(localPos.X)<10 and localPos.Y<8 then return true end
- for _,h in t.hits do
-  if h.size.Magnitude>0 then
-   local sample=t.kind=="electric" and pos-V(0,1.8,0) or pos
-   local q=h.cf:PointToObjectSpace(sample); local half=h.size*.5
-   if math.abs(q.X)<half.X+.7 and math.abs(q.Y)<half.Y+1 and math.abs(q.Z)<half.Z+.7 then return true end
+-- Contact is measured against the visible pieces, not an oversized generic box.
+local function touches(p,pos)
+ if p.Transparency>=.95 then return false end
+ local half=p.Size*.5
+ for _,dy in {-2.1,-1.05,0,1.05,1.65} do
+  local q=p.CFrame:PointToObjectSpace(pos+V(0,dy,0))
+  local pad=.48
+  if p:IsA("Part") and p.Shape==Enum.PartType.Ball then
+   local n=V(q.X/(half.X+pad),q.Y/(half.Y+pad),q.Z/(half.Z+pad))
+   if n.Magnitude<=1 then return true end
+  elseif p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then
+   if math.abs(q.X)<=half.X+pad and (q.Y/(half.Y+pad))^2+(q.Z/(half.Z+pad))^2<=1 then return true end
+  elseif math.abs(q.X)<=half.X+pad and math.abs(q.Y)<=half.Y+pad and math.abs(q.Z)<=half.Z+pad then
+   return true
   end
  end
  return false
 end
+local impactParts={Cannonball=true,Boulder=true,Glove=true,Thumb=true,["Wrecking ball"]=true,["Falling crate"]=true,Sweeper=true,["Padded end"]=true,["Water wave"]=true, Foam=true}
+function M.contact(t,pos)
+ if not t.active then return nil end
+ local q=t.cf:PointToObjectSpace(pos)
+ if math.abs(q.X)>23 or math.abs(q.Z)>13 or q.Y>15 or q.Y<-.5 then return nil end
+ if t.kind=="fan" then
+  if math.abs(q.X)<9 and q.Y<7 and q.Z>=-10 and q.Z<=10 then return "push",t.cf.ZVector,47,11 end
+  return nil
+ end
+ for _,h in ipairs(t.hits) do
+  for _,a in ipairs(h.visuals) do
+   if (a.danger or impactParts[a.p.Name]) and touches(a.p,pos) then
+    if a.danger then return "danger" end
+    local dir=t.cf.ZVector
+    local strength,lift=49,27
+    if t.kind=="cannon" or t.kind=="glove" then strength=62; lift=29
+    elseif t.kind=="boulder" or t.kind=="wave" then dir=-t.cf.XVector; strength=49; lift=23
+    elseif t.kind=="pendulum" then
+     dir=t.cf.ZVector*(math.sin((os.clock()-t.start)*2.6)>=0 and 1 or -1); strength=57
+    elseif t.kind=="spin" then
+     local relative=pos-h.cf.Position; local flat=V(relative.X,0,relative.Z)
+     if flat.Magnitude>.1 then dir=V(flat.Z,0,-flat.X).Unit end
+     strength=54
+    elseif t.kind=="crates" then
+     local relative=pos-h.cf.Position; local flat=V(relative.X,0,relative.Z)
+     if flat.Magnitude>.1 then dir=flat.Unit end
+     strength=38; lift=18
+    end
+    return "push",dir,strength,lift
+   end
+  end
+ end
+ return nil
+end
 function M.floorMissing(t,pos)
+ if not t.active or not t.dropMarks then return false end
  for _,f in t.floors do
   if not f.p.CanCollide then
-   local q=f.p.CFrame:PointToObjectSpace(pos)
+   local q=f.home:PointToObjectSpace(pos)
    if math.abs(q.X)<f.p.Size.X/2 and math.abs(q.Z)<f.p.Size.Z/2 then return true end
   end
  end

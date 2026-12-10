@@ -1,4 +1,6 @@
-# Trap Run 0.2.0 — Trap Park
-New 90-degree serpentine course with three straight runs and two connecting corridors. A separate continuous blue control lane follows the route. Fifteen distinct traps are drawn without replacement from a pool of seventeen every round; order is shuffled. No automatic traps in multiplayer; individual cooldown and brief warning. Original geometry built from Roblox primitives, not copied assets from The Hive.
-Runner checkpoints every three traps, five total. Controller next/previous station shortcuts and one activation button. Solo modes remain available with automatic timing or a scripted runner. 150-second multiplayer, 180-second training.
-Studio verification still required: physically walk every turn on both paths, test each of seventeen mechanisms and visible states, reset avatar at each checkpoint, train both roles, mobile landscape controls, and multi-client round cleanup. Old shop/data untouched, external branding still pending.
+# Trap Run 0.2.1 — Hazard readability
+- Active dangerous contact parts are bright red; collision checks use the visible parts (sphere/cylinder approximations and body samples) rather than generic trap boxes. Red contact displays the cause and a brief flash before checkpoint return, no Humanoid death.
+- Fan, cannon, boxing glove, boulder, pendulum, rotating bar, falling crate and water wave use physical knockback, with temporary server network ownership and bounded per-trap repeat rate. Falls and actual exits reset, not contact itself.
+- Wind streaks indicate direction, moving blue glove and padded ends distinguish impacts. Floor drops animate and show red pit edges. Electric floor has a visible red field. Warning time 0.65 seconds.
+- Solo controller bot now animates a simplified knockback arc. Real multiplayer uses character physics.
+- Same map, randomized pool, UI layout and checkpoints. Test mobile and desktop, each trap, landing after push, fall attribution, network ownership and respawn. Automated syntax/build checks are not live gameplay verification.

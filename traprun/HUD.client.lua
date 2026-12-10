@@ -1,8 +1,9 @@
 
--- Trap Run 0.2.0 | one objective and role-specific controls
+-- Trap Run 0.2.1 | one objective and role-specific controls
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
+local TweenService=game:GetService("TweenService")
 local p=Players.LocalPlayer
 local net=RS:WaitForChild("TrapRun")
 local station=net:WaitForChild("Station")
@@ -51,6 +52,10 @@ local title=label(top,"Role",UDim2.fromScale(0,0),UDim2.new(1,0,0,23),18)
 local goal=label(top,"Goal",UDim2.fromOffset(0,23),UDim2.new(1,0,0,25),14)
 local note=label(gui,"Feedback",UDim2.new(.2,0,.17,0),UDim2.new(.6,0,0,26),16)
 note.Visible=false; note.TextColor3=Color3.fromRGB(129,255,176)
+local flash=Instance.new("Frame")
+flash.Name="ImpactFeedback"; flash.Size=UDim2.fromScale(1,1); flash.BackgroundColor3=Color3.fromRGB(255,25,35); flash.BackgroundTransparency=1; flash.BorderSizePixel=0; flash.ZIndex=0; flash.Active=false; flash.Parent=gui
+note.ZIndex=3
+local flashTween
 local training=panel("Practice",Vector2.new(.5,.5),UDim2.fromScale(.5,.44),UDim2.new(.73,0,0,112))
 maxSize(training,300,112)
 training.BackgroundColor3=dark; training.BackgroundTransparency=.1; round(training)
@@ -67,10 +72,17 @@ local nextButton=button(tools,"Next",UDim2.new(.82,3,0,28),UDim2.new(.18,-3,0,50
 local leave=button(gui,"LeavePractice",UDim2.new(1,-91,0,5),UDim2.fromOffset(83,29),"Sair treino","leave")
 leave.TextSize=12
 local seq=0
-cue.OnClientEvent:Connect(function(message)
+cue.OnClientEvent:Connect(function(message,kind)
  seq+=1; local token=seq
  note.Text=message; note.Visible=true
- task.delay(1.6,function() if seq==token then note.Visible=false end end)
+ note.TextColor3=kind=="danger" and Color3.fromRGB(255,104,104) or kind=="push" and Color3.fromRGB(129,216,255) or kind=="fall" and Color3.fromRGB(255,213,120) or Color3.fromRGB(129,255,176)
+ if flashTween then flashTween:Cancel() end
+ if kind=="danger" or kind=="push" then
+  flash.BackgroundColor3=kind=="danger" and Color3.fromRGB(255,25,35) or Color3.fromRGB(49,150,255)
+  flash.BackgroundTransparency=kind=="danger" and .83 or .93
+  flashTween=TweenService:Create(flash,TweenInfo.new(.38),{BackgroundTransparency=1}); flashTween:Play()
+ else flash.BackgroundTransparency=1 end
+ task.delay(kind=="danger" and 2.2 or 1.6,function() if seq==token then note.Visible=false end end)
 end)
 local function render()
  local role=p:GetAttribute("Role") or "lobby"
@@ -85,7 +97,7 @@ local function render()
  if active and role=="runner" then
   title.Text=(phase=="prep" and "CORREDOR  •  "..time or "CORREDOR  •  "..clock)
   title.TextColor3=white
-  goal.Text=phase=="prep" and "Corra em frente quando começar!" or "Siga o caminho até a chegada."
+  goal.Text=phase=="prep" and "Vermelho: perigo. Azul: empurrão." or "Chegue ao final. Evite o vermelho."
  elseif active and role=="controller" then
   title.Text="CONTROLADOR  •  "..(phase=="prep" and tostring(time) or clock)
   title.TextColor3=orange

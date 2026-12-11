@@ -144,63 +144,78 @@ a.Color=Color3.fromRGB(224,219,198)
 a.Parent=Lighting
 local TextService=game:GetService("TextService")
 local HttpService=game:GetService("HttpService")
-local pending={}
-local lastRequest={}
-local sizes={Small=true,Medium=true,Large=true}
+local Store=require(script.Parent:WaitForChild("WorldStore"))
+local Scale=require(RS:WaitForChild("WorldScale"))
+local pending,lastRequest={},{}
 local function fail(player,message)
 	pending[player]=nil
-	event:FireClient(player,"status",message)
+	if player.Parent then event:FireClient(player,"status",message) end
+end
+local function list(player)
+	local worlds,err=Store.list(player.UserId)
+	if player.Parent then
+		event:FireClient(player,"worlds",worlds or {},err)
+	end
+end
+local function prepare(player,entry,id,name)
+	if not player.Parent or pending[player]~=entry then return end
+	entry.data={worldId=id,owner=player.UserId,version=2}
+	event:FireClient(player,"prepare",name,entry.token)
 end
 event.OnServerEvent:Connect(function(player,action,arg1,arg2)
 	if action=="ready" then
 		local entry=pending[player]
-		if not entry or entry.token~=arg1 or entry.started then return end
+		if not entry or not entry.data or entry.token~=arg1 or entry.started then return end
 		entry.started=true
 		local options=Instance.new("TeleportOptions")
-		options.ShouldReserveServer=true
-		options:SetTeleportData(entry.data)
-		local ok=pcall(function()
-			TeleportService:TeleportAsync(Config.WorldPlaceId,{player},options)
-		end)
-		if not ok then fail(player,"Não foi possível entrar. Tente novamente.") end
+		options.ShouldReserveServer=true; options:SetTeleportData(entry.data)
+		local ok=pcall(function() TeleportService:TeleportAsync(Config.WorldPlaceId,{player},options) end)
+		if not ok then fail(player,"Não foi possível entrar. O mundo continua salvo.") end
 		return
 	end
-	if action~="launch" or pending[player] then return end
+	if pending[player] or not table.find({"launch","load","list","delete"},action) then return end
 	local now=os.clock()
-	if now-(lastRequest[player] or -100)<3 then return end
-	lastRequest[player]=now
-	if Config.WorldPlaceId<=0 then
-		fail(player,"O segundo lugar ainda não está conectado.")
+	if action~="load" and action~="launch" and now-(lastRequest[player] or -100)<1.5 then
+		event:FireClient(player,"status","Aguarde um instante e tente novamente.")
 		return
 	end
-	if type(arg1)~="string" or #arg1>120 or type(arg2)~="string" or not sizes[arg2] then
-		fail(player,"Nome ou tamanho inválido.")
+	lastRequest[player]=now
+	if action=="list" then list(player); return end
+	if action=="delete" then
+		if type(arg1)~="string" or #arg1>40 then return end
+		local ok,err=Store.delete(player.UserId,arg1)
+		list(player)
+		if not ok then event:FireClient(player,"status",err) end
 		return
+	end
+	if Config.WorldPlaceId<=0 then fail(player,"O lugar de sobrevivência não está conectado."); return end
+	local entry={token=HttpService:GenerateGUID(false)}
+	pending[player]=entry
+	event:FireClient(player,"busy","Preparando mundo...")
+	task.delay(60,function() if pending[player]==entry then fail(player,"A conexão expirou. Confira Meus mundos.") end end)
+	if action=="load" then
+		if type(arg1)~="string" or #arg1>40 then fail(player,"Mundo inválido."); return end
+		local worlds,err=Store.list(player.UserId)
+		if not worlds then fail(player,err); return end
+		for _,w in ipairs(worlds) do
+			if w.id==arg1 then
+				prepare(player,entry,w.id,w.name); return
+			end
+		end
+		fail(player,"Mundo não encontrado."); return
+	end
+	if type(arg1)~="string" or #arg1>120 or type(arg2)~="string" or not Scale.WidthStuds[arg2] then
+		fail(player,"Nome ou tamanho inválido."); return
 	end
 	local name=arg1:match("^%s*(.-)%s*$")
 	local len=utf8.len(name)
-	if not len or len<1 or len>30 or name:find("%c") then
-		fail(player,"Escolha um nome de 1 a 30 caracteres.")
-		return
-	end
-	local token=HttpService:GenerateGUID(false)
-	pending[player]={token=token}
-	event:FireClient(player,"busy","Preparando mundo...")
-	local ok,filtered=pcall(function()
-		return TextService:FilterStringAsync(name,player.UserId):GetNonChatStringForBroadcastAsync()
-	end)
-	if not player.Parent or not pending[player] or pending[player].token~=token then return end
-	if not ok or type(filtered)~="string" or not filtered:find("[^#%s]") then
-		fail(player,"Não foi possível usar esse nome. Escolha outro.")
-		return
-	end
-	pending[player].data={name=filtered,size=arg2,seed=Random.new():NextInteger(1,1000000000),worldId=HttpService:GenerateGUID(false),owner=player.UserId,version=1}
-	event:FireClient(player,"prepare",filtered,token)
-	task.delay(45,function()
-		if pending[player] and pending[player].token==token then fail(player,"A conexão expirou. Tente novamente.") end
-	end)
+	if not len or len<1 or len>30 or name:find("%c") then fail(player,"Escolha um nome de 1 a 30 caracteres."); return end
+	local ok,filtered=pcall(function() return TextService:FilterStringAsync(name,player.UserId):GetNonChatStringForBroadcastAsync() end)
+	if not player.Parent or pending[player]~=entry then return end
+	if not ok or type(filtered)~="string" or not filtered:find("[^#%s]") then fail(player,"Escolha outro nome."); return end
+	local id,err=Store.create(player.UserId,filtered,arg2,Random.new():NextInteger(1,1000000000),Scale.WidthStuds[arg2])
+	if not id then fail(player,err); return end
+	prepare(player,entry,id,filtered)
 end)
-TeleportService.TeleportInitFailed:Connect(function(player)
-	fail(player,"Falha na transferência. Tente novamente.")
-end)
+TeleportService.TeleportInitFailed:Connect(function(player) fail(player,"Falha na transferência. Confira Meus mundos.") end)
 Players.PlayerRemoving:Connect(function(player) pending[player]=nil; lastRequest[player]=nil end)

@@ -2,49 +2,124 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local TeleportService=game:GetService("TeleportService")
 local RunService=game:GetService("RunService")
+local Http=game:GetService("HttpService")
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
-local LOBBY=106517157314333
+local Edits=require(script.Parent:WaitForChild("Edits"))
+local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
-local sizes=Scale.WidthStuds
+local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
-local GENERATE_RADIUS=6
-local RETAIN_RADIUS=9
-local INITIAL_RADIUS=3
+local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=6,9,3
 Players.CharacterAutoLoads=false
 workspace:SetAttribute("WorldReady",false)
-workspace:SetAttribute("GenerationStatus","Preparando servidor...")
+workspace:SetAttribute("GenerationStatus","Carregando dados...")
 workspace:SetAttribute("GenerationProgress",0)
-local event=Instance.new("RemoteEvent")
-event.Name="WorldEvent"; event.Parent=RS
-local config
-local generating=false
-local spawn
-local readyPlayers={}
-local busy={}
+workspace:SetAttribute("SaveStatus","Preparando...")
+local event=Instance.new("RemoteEvent"); event.Name="WorldEvent"; event.Parent=RS
+local config,spawn,ownerId,worldId,token,leaseUntil
+local acquired,starting,closing,saving,released=false,false,false,false,false
+local lastPos,lastAction,lastSave,sessionStart,baseTime=nil,0,0,0,0
+local dirty=false
+local editRevision=0
+local readyPlayers,busy={},{}
+local function copy(v)
+	if type(v)~="table" then return v end
+	local out={}
+	for k,x in pairs(v) do out[k]=copy(x) end
+	return out
+end
+local function safePosition(v)
+	return config and typeof(v)=="Vector3" and math.abs(v.X)<config.width/2-4 and math.abs(v.Z)<config.width/2-4 and v.Y>-22 and v.Y<180
+end
+local function capture(player)
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if root and hum and hum.Health>0 and safePosition(root.Position) and hum.FloorMaterial~=Enum.Material.Air then
+		lastPos={root.Position.X,root.Position.Y,root.Position.Z}
+	end
+end
+local function notify(player,msg)
+	if player and player.Parent then event:FireClient(player,msg) end
+end
+local function save(release)
+	if not acquired or released then return released end
+	local deadline=os.clock()+18
+	while saving and os.clock()<deadline do task.wait(.1) end
+	if saving then return false end
+	if released then return true end
+	saving=true
+	workspace:SetAttribute("SaveStatus","Salvando...")
+	local revision=editRevision
+	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart)}
+	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
+	ok=callOK and ok
+	if ok then
+		lastSave=os.clock()
+		if editRevision==revision then dirty=false end
+		if release then released=true else leaseUntil=os.time()+Store.LeaseSeconds end
+		workspace:SetAttribute("SaveStatus","Salvo")
+	else
+		workspace:SetAttribute("SaveStatus","Falha ao salvar — tentando novamente")
+	end
+	saving=false
+	return ok==true
+end
 local function returnLobby(player)
 	if busy[player] then return end
 	busy[player]=true
+	if acquired and not released and player.UserId==ownerId then
+		closing=true
+		capture(player)
+		if not save(false) then
+			closing=false; busy[player]=nil
+			notify(player,"Não foi possível salvar. Tente voltar novamente.")
+			return
+		end
+	end
 	local ok=pcall(function() TeleportService:TeleportAsync(LOBBY,{player}) end)
-	if not ok then busy[player]=nil; event:FireClient(player,"Não foi possível retornar.") end
-	task.delay(10,function() busy[player]=nil end)
+	if not ok then if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Não foi possível retornar.") end
+	task.delay(15,function()
+		if player.Parent and busy[player] then if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Tente retornar novamente.") end
+	end)
+end
+TeleportService.TeleportInitFailed:Connect(function(player)
+	if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Não foi possível retornar.")
+end)
+local terrainParams=RaycastParams.new()
+terrainParams.FilterType=Enum.RaycastFilterType.Include
+terrainParams.FilterDescendantsInstances={workspace.Terrain}
+local function ground(x,z)
+	local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-150,0),terrainParams)
+	return if hit then hit.Position.Y else Chunk.height(x,z)
 end
 event.OnServerEvent:Connect(function(player,action)
-	if action=="return" then returnLobby(player) end
-end)
-TeleportService.TeleportInitFailed:Connect(function(player)
-	busy[player]=nil; event:FireClient(player,"Não foi possível retornar.")
-end)
-local function readConfig(player)
-	local join=player:GetJoinData()
-	local d=join.TeleportData
-	if join.SourcePlaceId==LOBBY and type(d)=="table" and d.version==1 and d.owner==player.UserId
-		and type(d.name)=="string" and #d.name<=120 and sizes[d.size] and type(d.seed)=="number"
-		and d.seed>=1 and d.seed<=1000000000 and d.seed%1==0 and type(d.worldId)=="string" and #d.worldId<=40 then
-		return d
+	if action=="return" then returnLobby(player); return end
+	if not acquired or released or closing or not readyPlayers[player] or player.UserId~=ownerId then return end
+	if not workspace:GetAttribute("WorldReady") then return end
+	if action~="cut" and action~="place" then return end
+	if os.time()>=leaseUntil-5 then notify(player,"Salvamento indisponível. Aguarde a reconexão."); return end
+	if os.clock()-lastAction<.6 then return end
+	lastAction=os.clock()
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not root or not hum or hum.Health<=0 or not safePosition(root.Position) then return end
+	if action=="cut" then
+		local n=Edits.cut(Chunk.entries(),root.Position)
+		if n>0 then dirty=true; editRevision+=1 end
+		notify(player,tostring(n).." árvore(s) removida(s).")
+	else
+		local front=root.Position+root.CFrame.LookVector*8
+		local x,z=math.floor(front.X/4+.5)*4,math.floor(front.Z/4+.5)*4
+		local cx,cz=math.floor(x/CHUNK),math.floor(z/CHUNK)
+		local entry=Chunk.entries()[cx..":"..cz]
+		if not entry or not Chunk.valid(cx,cz) then notify(player,"Terreno ainda não carregado."); return end
+		local pos=Vector3.new(x,ground(x,z)+2,z)
+		if not safePosition(pos) then return end
+		local ok,msg=Edits.place(entry,pos)
+		if ok then dirty=true; editRevision+=1 end
+		notify(player,msg)
 	end
-	if RunService:IsStudio() then return {name="Mundo de teste",size="Small",seed=12345,worldId="studio",owner=player.UserId} end
-	return nil
-end
+end)
 local function loadPlayer(player)
 	if not player.Parent or readyPlayers[player] then return end
 	readyPlayers[player]=true
@@ -58,65 +133,78 @@ local function loadPlayer(player)
 	end)
 	respawn()
 end
-local function start(d)
-	config=d; generating=true
-	workspace:SetAttribute("WorldName",d.name)
-	workspace:SetAttribute("WorldSize",d.size)
-	workspace:SetAttribute("WorldSeed",d.seed)
-	workspace:SetAttribute("WorldId",d.worldId)
-	local size=sizes[d.size]
+local function start(player,record)
+	config=record
+	lastPos=copy(record.position)
+	baseTime=record.playTime or 0
+	sessionStart=os.time()
+	Edits.init(record.edits,Store.MaxEdits)
+	workspace:SetAttribute("WorldName",record.name)
+	workspace:SetAttribute("WorldSize",record.size)
+	workspace:SetAttribute("WorldSeed",record.seed)
+	workspace:SetAttribute("WorldId",worldId)
+	local size=record.width
+	assert(size==Scale.WidthStuds[record.size],"Invalid saved world width")
 	workspace:SetAttribute("WorldWidthStuds",size)
-	workspace:SetAttribute("WorldWidthChunks",Scale.WidthChunks[d.size])
+	workspace:SetAttribute("WorldWidthChunks",size/CHUNK)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
-	Chunk.init(d.seed,size)
+	Chunk.init(record.seed,size)
 	local lighting=game:GetService("Lighting")
 	local atmosphere=Instance.new("Atmosphere")
 	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
 	atmosphere.Color=Color3.fromRGB(224,231,219); atmosphere.Decay=Color3.fromRGB(133,151,129); atmosphere.Parent=lighting
-	-- Build the central 7x7 before allowing characters to spawn.
-	local count=0
-	local total=(INITIAL_RADIUS*2+1)^2
-	for dx=-INITIAL_RADIUS,INITIAL_RADIUS do
-		for dz=-INITIAL_RADIUS,INITIAL_RADIUS do
-			workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de %d...",count+1,total))
-			Chunk.generate(dx,dz)
-			count+=1
-			workspace:SetAttribute("GenerationProgress",count/total)
-			task.wait()
-		end
+	local pos=Vector3.zero
+	if type(lastPos)=="table" and type(lastPos[1])=="number" and type(lastPos[2])=="number" and type(lastPos[3])=="number" then
+		local candidate=Vector3.new(lastPos[1],lastPos[2],lastPos[3])
+		if safePosition(candidate) then pos=candidate end
+	end
+	local sx,sz=math.floor(pos.X/CHUNK),math.floor(pos.Z/CHUNK)
+	local jobs={}
+	local included={}
+	local function addRegion(cx,cz,radius)
+		for dx=-radius,radius do for dz=-radius,radius do
+			local x,z=cx+dx,cz+dz
+			local key=x..":"..z
+			if Chunk.valid(x,z) and not included[key] then included[key]=true; table.insert(jobs,{x,z}) end
+		end end
+	end
+	addRegion(sx,sz,INITIAL_RADIUS)
+	addRegion(0,0,1)
+	for i,job in ipairs(jobs) do
+		if released or not player.Parent then return end
+		workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de %d...",i,#jobs))
+		Chunk.generate(job[1],job[2])
+		workspace:SetAttribute("GenerationProgress",i/#jobs)
+		task.wait()
 	end
 	workspace:SetAttribute("GenerationStatus","Preparando nascimento...")
-	local pos=Vector3.new(0,0,0)
-	local hit=workspace:Raycast(Vector3.new(pos.X,110,pos.Z),Vector3.new(0,-140,0))
-	local y=if hit then hit.Position.Y else Chunk.height(pos.X,pos.Z)
 	spawn=Instance.new("SpawnLocation"); spawn.Name="WorldSpawn"; spawn.Size=Vector3.new(6,1,6)
-	spawn.Position=Vector3.new(pos.X,y+1,pos.Z); spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0
-	spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
+	spawn.Position=Vector3.new(pos.X,math.max(ground(pos.X,pos.Z)+1,pos.Y-2),pos.Z)
+	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	workspace:SetAttribute("WorldReady",true)
-	for _,player in ipairs(Players:GetPlayers()) do if player.UserId==config.owner then task.spawn(loadPlayer,player) end end
-	generating=false
-	-- Keep a union of all active players' neighborhoods. One worker prevents duplicate writes.
+	workspace:SetAttribute("SaveStatus","Salvo")
+	task.spawn(loadPlayer,player)
+	lastSave=os.clock()
 	task.spawn(function()
-		while true do
+		while not released do
 			local wanted,retain={},{}
-			for _,player in ipairs(Players:GetPlayers()) do
-				local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if root and readyPlayers[player] then
-					local p=root.Position
-					local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
+			for _,p in ipairs(Players:GetPlayers()) do
+				local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if root and readyPlayers[p] then
+					local v=root.Position
+					local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
 					local half=size/2
-					if math.abs(p.X)>half-3 or math.abs(p.Z)>half-3 or p.Y<-25 then
-						player.Character:PivotTo(spawn.CFrame+Vector3.new(0,5,0))
-						cx,cz=0,0
-					end
+					if math.abs(v.X)>half-3 or math.abs(v.Z)>half-3 or v.Y<-25 then
+						p.Character:PivotTo(spawn.CFrame+Vector3.new(0,5,0))
+						cx,cz=sx,sz
+					else capture(p) end
 					for dx=-RETAIN_RADIUS,RETAIN_RADIUS do for dz=-RETAIN_RADIUS,RETAIN_RADIUS do
 						local x,z=cx+dx,cz+dz
 						if Chunk.valid(x,z) then
-							local k=x..":"..z
-							retain[k]=true
+							local k=x..":"..z; retain[k]=true
 							local dist=math.max(math.abs(dx),math.abs(dz))
 							if dist<=GENERATE_RADIUS and not Chunk.has(x,z) then
-								if not wanted[k] or wanted[k].dist>dist then wanted[k]={x=x,z=z,dist=dist} end
+								wanted[k]={x=x,z=z,dist=dist}
 							end
 						end
 					end end
@@ -131,39 +219,69 @@ local function start(d)
 				if not ok then warn("Chunk generation:",q.x,q.z,err); task.wait(1) end
 				task.wait()
 			end
-			-- Terrain is pristine in this version. When edits exist, save deltas before eviction.
+			-- Edits remain in the authoritative delta table when visual chunks are evicted.
 			local evict={}
 			for k,v in pairs(Chunk.entries()) do
-				if not retain[k] and (math.abs(v.x)>1 or math.abs(v.z)>1) then table.insert(evict,v) end
+				if not retain[k] and (math.abs(v.x-sx)>1 or math.abs(v.z-sz)>1) and (math.abs(v.x)>1 or math.abs(v.z)>1) then table.insert(evict,v) end
 			end
 			for i=1,math.min(8,#evict) do local v=evict[i]; Chunk.remove(v.x,v.z); task.wait() end
 			task.wait(.18)
 		end
 	end)
+	task.spawn(function()
+		while not released and player.Parent do
+			task.wait(2)
+			if not closing and not saving and (os.clock()-lastSave>=30 or (dirty and os.clock()-lastSave>=5)) then save(false) end
+		end
+	end)
 end
 local function added(player)
-	local d=readConfig(player)
-	if not d then
-		event:FireClient(player,"Entre pelo lobby para criar um mundo.")
+	if starting or acquired then
+		notify(player,"Este mundo está reservado ao proprietário.")
 		task.delay(1,function() if player.Parent then returnLobby(player) end end)
 		return
 	end
-	if config then
-		if config.worldId==d.worldId and player.UserId==config.owner then
-			if workspace:GetAttribute("WorldReady") then loadPlayer(player) end
-		else returnLobby(player) end
+	local join=player:GetJoinData()
+	local d=join.TeleportData
+	local studio=RunService:IsStudio()
+	if not studio and (join.SourcePlaceId~=LOBBY or type(d)~="table" or d.version~=2 or d.owner~=player.UserId or type(d.worldId)~="string" or #d.worldId>40) then
+		workspace:SetAttribute("GenerationStatus","Entre pelo lobby para abrir um mundo salvo.")
 		return
 	end
-	-- Lock configuration before any yielding operation.
-	config=d
-	local ok,err=xpcall(function() start(d) end,debug.traceback)
+	starting=true
+	ownerId=player.UserId; token=Http:GenerateGUID(false)
+	if studio then
+		worldId=Store.create(ownerId,"Mundo de teste","Small",12345,Scale.WidthStuds.Small)
+	else worldId=d.worldId end
+	if not worldId then workspace:SetAttribute("GenerationStatus","Falha ao criar mundo de teste."); starting=false; return end
+	local record,err=Store.acquire(ownerId,worldId,token)
+	if not record then
+		workspace:SetAttribute("GenerationStatus",err or "Mundo indisponível.")
+		starting=false
+		return
+	end
+	acquired=true; leaseUntil=os.time()+Store.LeaseSeconds
+	config=record; lastPos=copy(record.position); baseTime=record.playTime or 0; sessionStart=os.time()
+	Edits.init(record.edits,Store.MaxEdits)
+	if not player.Parent then save(true); return end
+	local ok,failure=xpcall(function() start(player,record) end,debug.traceback)
 	if not ok then
-		warn("World generation failed:",err)
-		generating=false
-		workspace:SetAttribute("GenerationStatus","Falha ao gerar terreno. Volte ao lobby e tente novamente.")
-		workspace:SetAttribute("GenerationError",string.sub(tostring(err),1,450))
+		warn("World generation failed:",failure)
+		workspace:SetAttribute("GenerationStatus","Falha ao gerar terreno. Volte ao lobby.")
+		workspace:SetAttribute("GenerationError",string.sub(tostring(failure),1,350))
+		save(true)
 	end
 end
 Players.PlayerAdded:Connect(added)
-Players.PlayerRemoving:Connect(function(p) readyPlayers[p]=nil; busy[p]=nil end)
+Players.PlayerRemoving:Connect(function(p)
+	if p.UserId==ownerId then closing=true; capture(p); if acquired then save(true) end end
+	readyPlayers[p]=nil; busy[p]=nil
+end)
+game:BindToClose(function()
+	closing=true
+	if acquired and not released then
+		for _,p in ipairs(Players:GetPlayers()) do if p.UserId==ownerId then capture(p) end end
+		save(true)
+	end
+end)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(added,p) end

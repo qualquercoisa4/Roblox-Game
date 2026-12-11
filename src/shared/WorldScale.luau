@@ -3,7 +3,7 @@ local Scale={}
 Scale.StudsPerMeter=4
 Scale.ChunkMeters=16
 Scale.ChunkStuds=Scale.StudsPerMeter*Scale.ChunkMeters
-Scale.WidthChunks={Small=512,Medium=1024,Large=2048}
+Scale.WidthChunks={Small=64,Medium=128,Large=256}
 Scale.WidthStuds={}
 for key,count in pairs(Scale.WidthChunks) do Scale.WidthStuds[key]=count*Scale.ChunkStuds end
 return Scale

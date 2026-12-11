@@ -16,6 +16,9 @@
     "ServerScriptService": {
       "Lobby": {
         "$path": "src/lobby/Lobby.server.luau"
+      },
+      "WorldStore": {
+        "$path": "src/shared/WorldStore.luau"
       }
     },
     "StarterPlayer": {

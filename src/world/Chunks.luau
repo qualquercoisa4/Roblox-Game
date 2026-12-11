@@ -1,4 +1,5 @@
 local Chunk = {}
+local Edits=require(script.Parent:WaitForChild("Edits"))
 local Forest=require(script.Parent:WaitForChild("Forest"))
 local Scale=require(game:GetService("ReplicatedStorage"):WaitForChild("WorldScale"))
 Chunk.Size=Scale.ChunkStuds
@@ -72,6 +73,7 @@ function Chunk.generate(cx,cz)
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
 	Forest.populate(f,cx,cz,seedX,seedZ,Chunk.height)
+	Edits.apply(cx,cz,f)
 end
 function Chunk.entries() return generated end
 function Chunk.remove(cx,cz)

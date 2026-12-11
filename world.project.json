@@ -19,6 +19,12 @@
       },
       "Forest": {
         "$path": "src/world/Forest.luau"
+      },
+      "Edits": {
+        "$path": "src/world/Edits.luau"
+      },
+      "WorldStore": {
+        "$path": "src/shared/WorldStore.luau"
       }
     },
     "StarterPlayer": {

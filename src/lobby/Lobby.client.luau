@@ -53,8 +53,35 @@ end
 local launch=text(form,"CRIAR MUNDO",UDim2.fromScale(1,.22),UDim2.fromScale(0,.78),17,true)
 local status=text(panel,"",UDim2.new(1,-28,.15,0),UDim2.new(0,14,.85,0),13,false)
 local other=text(panel,"",UDim2.new(1,-36,.60,0),UDim2.new(0,18,.22,0),17,false)
+local saved=Instance.new("ScrollingFrame")
+saved.Size=UDim2.new(1,-28,.53,0); saved.Position=UDim2.new(0,14,.17,0); saved.BackgroundTransparency=1; saved.ScrollBarThickness=5; saved.AutomaticCanvasSize=Enum.AutomaticSize.Y; saved.CanvasSize=UDim2.new(); saved.Visible=false; saved.Parent=panel
+local refreshButton=text(panel,"ATUALIZAR LISTA",UDim2.new(1,-28,.12,0),UDim2.new(0,14,.72,0),14,true)
+refreshButton.Visible=false
+local listLayout=Instance.new("UIListLayout"); listLayout.Padding=UDim.new(0,5); listLayout.Parent=saved
 local busy=false
+local current="create"
 local loading
+local function requestList()
+	status.Text="Carregando..."; event:FireServer("list")
+end
+refreshButton.Activated:Connect(function() if not busy then requestList() end end)
+local function renderWorlds(worlds,err)
+	for _,child in ipairs(saved:GetChildren()) do if child~=listLayout then child:Destroy() end end
+	status.Text=err or (#worlds==0 and "Nenhum mundo salvo." or "")
+	local labels={Small="Pequeno",Medium="Médio",Large="Grande"}
+	for _,w in ipairs(worlds) do
+		local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=Color3.fromRGB(43,57,46); row.Parent=saved; round(row,7)
+		local button=text(row,w.name.."\n"..(labels[w.size] or w.size).." · "..math.floor((w.playTime or 0)/60).." min",UDim2.new(.65,0,1,0),UDim2.fromScale(0,0),14,true)
+		button.Activated:Connect(function() if not busy then busy=true; status.Text="Abrindo mundo..."; event:FireServer("load",w.id); task.delay(65,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end) end end)
+		local del=text(row,"Excluir",UDim2.fromScale(.30,.72),UDim2.fromScale(.68,.14),13,true); del.BackgroundColor3=Color3.fromRGB(112,61,48)
+		local confirmed=false
+		del.Activated:Connect(function()
+			if busy then return end
+			if not confirmed then confirmed=true; del.Text="Confirmar?"; task.delay(4,function() confirmed=false; if del.Parent then del.Text="Excluir" end end); return end
+			confirmed=false; del.Text="Excluir"; event:FireServer("delete",w.id)
+		end)
+	end
+end
 close.Activated:Connect(function() if not busy then panel.Visible=false end end)
 launch.Activated:Connect(function()
 	if busy then return end
@@ -74,11 +101,15 @@ end
 event.OnClientEvent:Connect(function(kind,value,token)
 	if kind=="open" then
 		if busy then return end
-		panel.Visible=true; status.Text=""
-		form.Visible=value=="create"; other.Visible=value~="create"
+		panel.Visible=true; status.Text=""; current=value
+		form.Visible=value=="create"; other.Visible=value=="join"
+		saved.Visible=value=="saved"; refreshButton.Visible=value=="saved"
+		status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
+		if value=="saved" then status.TextSize=11 else status.TextSize=13 end
 		if value=="create" then title.Text="Criar mundo"
-		elseif value=="saved" then title.Text="Meus mundos"; other.Text="O salvamento será implementado posteriormente."
+		elseif value=="saved" then title.Text="Meus mundos"; requestList()
 		else title.Text="Entrar em mundo"; other.Text="Convites e partidas públicas ainda não estão disponíveis." end
+	elseif kind=="worlds" then busy=false; renderWorlds(value,token)
 	elseif kind=="busy" then status.Text=value
 	elseif kind=="prepare" then
 		loading=loadingScreen(value)

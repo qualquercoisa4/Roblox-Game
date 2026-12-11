@@ -1,0 +1,242 @@
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local UIS=game:GetService("UserInputService")
+local StarterGui=game:GetService("StarterGui")
+local Tween=game:GetService("TweenService")
+local player=Players.LocalPlayer
+local remote=RS:WaitForChild("SurvivalEvent")
+local Items=require(RS:WaitForChild("Items"))
+local Models=require(RS:WaitForChild("ItemModels"))
+local slots=table.create(18,false)
+local selected,revision=1,-1
+local open=false
+local source,split=false,false
+local pending=false
+local pointer
+local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
+local C={base=Color3.fromRGB(27,36,30),slot=Color3.fromRGB(45,57,47),edge=Color3.fromRGB(89,107,84),gold=Color3.fromRGB(219,187,113),text=Color3.fromRGB(245,239,219),muted=Color3.fromRGB(170,185,165)}
+local function corner(o,r)
+ local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
+end
+local function stroke(o,col,t)
+ local s=Instance.new("UIStroke"); s.Color=col; s.Thickness=t or 1; s.Parent=o; return s
+end
+local function label(parent,txt,pos,size,font,color)
+ local o=Instance.new("TextLabel"); o.BackgroundTransparency=1; o.Text=txt; o.Position=pos; o.Size=size
+ o.TextColor3=color or C.text; o.Font=Enum.Font.GothamMedium; o.TextSize=font or 13; o.TextWrapped=true; o.Parent=parent
+ return o
+end
+local function button(parent,txt,pos,size,color)
+ local b=Instance.new("TextButton"); b.Text=txt; b.Position=pos; b.Size=size
+ b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextColor3=C.text; b.BackgroundColor3=color or C.slot
+ b.AutoButtonColor=true; b.Parent=parent; corner(b,8); stroke(b,C.edge,1); return b
+end
+local root=Instance.new("Frame")
+root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .78 else .83,0,0,54)
+root.BackgroundTransparency=1; root.Parent=gui
+local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
+local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,10); stroke(bar,C.edge,1)
+local bag=Instance.new("Frame"); bag.AnchorPoint=Vector2.new(.5,1); bag.Position=UDim2.new(.5,0,0,-38); bag.Size=UDim2.new(1,0,0,134)
+bag.BackgroundColor3=C.base; bag.Parent=root; bag.Visible=false; corner(bag,12); stroke(bag,C.edge,1)
+local title=label(bag,"MOCHILA",UDim2.fromOffset(10,5),UDim2.new(.45,0,0,22),14)
+title.TextXAlignment=Enum.TextXAlignment.Left
+local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,5),UDim2.new(.46,-5,0,22),11,C.muted)
+count.TextXAlignment=Enum.TextXAlignment.Right
+local close=button(bag,"×",UDim2.new(1,-32,0,4),UDim2.fromOffset(27,25))
+close.TextSize=20
+local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.new(1,0,0,49); bagRow.Position=UDim2.fromOffset(0,30); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
+local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.new(0,8,0,80),UDim2.new(1,-16,0,19),11,C.muted)
+local divide=button(bag,"Dividir pilha",UDim2.new(0,8,0,103),UDim2.new(.48,-10,0,25))
+local discard=button(bag,"Descartar",UDim2.new(.52,0,0,103),UDim2.new(.48,-8,0,25),Color3.fromRGB(103,62,48))
+local bagButton=button(root,"MOCHILA  [E]",UDim2.new(1,-118,0,-31),UDim2.fromOffset(118,26))
+local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-126,0,25),13)
+itemName.TextXAlignment=Enum.TextXAlignment.Left
+local attackButton=button(gui,"GOLPEAR",UDim2.new(1,-112,.5,5),UDim2.fromOffset(100,48),Color3.fromRGB(71,92,62))
+attackButton.Visible=false
+local notice=label(gui,"",UDim2.new(.15,0,.20,0),UDim2.new(.7,0,0,30),15,C.gold)
+notice.TextStrokeTransparency=.45
+local noticeSerial=0
+local function showNotice(t)
+ noticeSerial+=1; local n=noticeSerial; notice.Text=t
+ task.delay(2.5,function() if noticeSerial==n then notice.Text="" end end)
+end
+local cells={}
+local function renderModel(view,id)
+ view:ClearAllChildren()
+ if not id then return end
+ local m=Models.make(Items.Definitions[id].model)
+ m.Parent=view
+ local cf,sz=m:GetBoundingBox()
+ local center=cf.Position
+ local cam=Instance.new("Camera"); cam.FieldOfView=35
+ local d=math.max(sz.X,sz.Y,sz.Z)*1.9
+ cam.CFrame=CFrame.lookAt(center+Vector3.new(d*.34,d*.08,d),center)
+ cam.Parent=view; view.CurrentCamera=cam
+end
+for i=1,18 do
+ local parent=if i<=9 then bar else bagRow
+ local j=(i-1)%9
+ local cell=Instance.new("TextButton"); cell.Name="Slot"..i; cell.Text=""; cell.AutoButtonColor=false
+ cell.Position=UDim2.new(j/9,4,0,4); cell.Size=UDim2.new(1/9,-8,1,-8); cell.BackgroundColor3=C.slot
+ cell.Parent=parent; corner(cell,6)
+ local outline=stroke(cell,C.edge,1)
+ local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
+ view.BackgroundTransparency=1; view.Ambient=Color3.fromRGB(187,191,177); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
+ view.Parent=cell
+ local keyLabel=label(cell,if i<=9 then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left
+ local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2
+ cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil}
+end
+local function setOpen(value)
+ open=value; bag.Visible=open
+ source=false; split=false; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
+end
+local function refresh()
+ local used=0
+ for i,c in ipairs(cells) do
+  local s=slots[i]
+  if i>9 and s then used+=1 end
+  local id=s and s.id or nil
+  if id~=c.id then renderModel(c.view,id); c.id=id end
+  c.qty.Text=if s and Items.Definitions[s.id].max>1 then tostring(s.n) else ""
+  c.outline.Color=if source==i then Color3.fromRGB(249,221,153) elseif selected==i then C.gold else C.edge
+  c.outline.Thickness=if source==i or selected==i then 2.4 else 1
+  c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(69,81,54) else C.slot
+ end
+ count.Text=used.." / 9 espaços"
+ local s=slots[source or selected]
+ itemName.Text=if s then Items.Definitions[s.id].name else ""
+ hint.Text=if source then (if split then "Escolha o destino de meia pilha." else "Escolha outro espaço ou descarte.") else "Toque em um item e depois no destino, ou arraste."
+ divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
+ attackButton.Visible=gui.Enabled and not open and UIS.TouchEnabled and slots[selected] and slots[selected].id=="starter_axe" or false
+end
+local function ready() return workspace:GetAttribute("WorldReady")==true end
+local function syncReady()
+ gui.Enabled=ready()
+ if gui.Enabled then remote:FireServer("sync") end
+ refresh()
+end
+local function toggle() if ready() then setOpen(not open); refresh() end end
+bagButton.Activated:Connect(toggle); close.Activated:Connect(toggle)
+local function request(action,a,b)
+ if pending or revision<0 then return end
+ pending=true
+ remote:FireServer(action,a,b,revision)
+ task.delay(.7,function() if pending then pending=false; remote:FireServer("sync") end end)
+end
+local function move(a,b)
+ if a~=b then request(if split then "split" else "move",a,b) end
+ source=false; split=false; refresh()
+end
+divide.Activated:Connect(function()
+ if source and slots[source] and slots[source].n>1 then split=not split; refresh() else showNotice("Selecione uma pilha com pelo menos 2 itens.") end
+end)
+discard.Activated:Connect(function()
+ if source and not pending then
+  pending=true; remote:FireServer("discard",source,revision)
+  task.delay(.7,function() pending=false; remote:FireServer("sync") end)
+  source=false; split=false; refresh()
+ end
+end)
+local function point(input)
+ if input.UserInputType==Enum.UserInputType.MouseButton1 then return UIS:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset() end
+ return Vector2.new(input.Position.X,input.Position.Y)-game:GetService("GuiService"):GetGuiInset()
+end
+local function inCell(pos)
+ for i,c in ipairs(cells) do
+  if i<=9 or open then
+   local a,b=c.cell.AbsolutePosition,c.cell.AbsoluteSize
+   if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then return i end
+  end
+ end
+end
+local ghost=label(gui,"",UDim2.fromOffset(0,0),UDim2.fromOffset(125,31),12)
+ghost.BackgroundTransparency=.15; ghost.BackgroundColor3=C.base; ghost.Visible=false; ghost.ZIndex=25; corner(ghost,6)
+for i,c in ipairs(cells) do
+ c.cell.InputBegan:Connect(function(input)
+  if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+  if pointer or not ready() then return end
+  pointer={input=input,index=i,initial=point(input)}
+ end)
+end
+UIS.InputChanged:Connect(function(input)
+ if not pointer or not open or not slots[pointer.index] then return end
+ if input~=pointer.input and not (pointer.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement) then return end
+ local p=if input.UserInputType==Enum.UserInputType.MouseMovement then UIS:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset() else point(input)
+ if (p-pointer.initial).Magnitude>8 then
+  pointer.drag=true; ghost.Text=Items.Definitions[slots[pointer.index].id].name
+  ghost.Position=UDim2.fromOffset(p.X+8,p.Y+8); ghost.Visible=true
+ end
+end)
+UIS.InputEnded:Connect(function(input)
+ if not pointer or input~=pointer.input then return end
+ local p=pointer; pointer=nil; ghost.Visible=false
+ local dest=inCell(point(input))
+ if not dest then return end
+ if not open then
+  if dest<=9 and dest==p.index then remote:FireServer("select",dest) end
+ elseif p.drag and slots[p.index] then move(p.index,dest)
+ elseif source then
+  if source==dest then source=false; split=false; refresh() else move(source,dest) end
+ elseif slots[dest] then source=dest; refresh()
+ end
+end)
+local function targetAt(screen)
+ local cam=workspace.CurrentCamera
+ if not cam then return nil end
+ local ray=cam:ViewportPointToRay(screen.X,screen.Y)
+ local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances=player.Character and {player.Character} or {}
+ local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
+ local node=hit and hit.Instance
+ while node and node~=workspace do
+  if node:IsA("Model") and node.Name:sub(1,5)=="Tree_" then return node end
+  node=node.Parent
+ end
+end
+local lastSwing=0
+local function attack(target)
+ if not ready() or open or os.clock()-lastSwing<.72 then return end
+ if not slots[selected] or slots[selected].id~="starter_axe" then return end
+ lastSwing=os.clock(); remote:FireServer("attack",target)
+end
+attackButton.Activated:Connect(function() attack(nil) end)
+local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
+UIS.InputBegan:Connect(function(input,processed)
+ if processed or UIS:GetFocusedTextBox() or not ready() then return end
+ if input.KeyCode==Enum.KeyCode.E then toggle(); return end
+ local slot=keyMap[input.KeyCode]
+ if slot and not open then remote:FireServer("select",slot); return end
+ if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then attack(targetAt(UIS:GetMouseLocation())) end
+end)
+remote.OnClientEvent:Connect(function(kind,a,b,c)
+ if kind=="state" then
+  if c>=revision then slots,selected,revision=a,b,c; pending=false; refresh() end
+ elseif kind=="notice" then showNotice(a)
+ elseif kind=="hit" and typeof(a)=="Instance" and a.Parent then
+  local trunk=a:FindFirstChild("Trunk") or a.PrimaryPart
+  if not trunk then return end
+  local old=trunk:FindFirstChild("HitFeedback"); if old then old:Destroy() end
+  local billboard=Instance.new("BillboardGui"); billboard.Name="HitFeedback"; billboard.Adornee=trunk
+  billboard.Size=UDim2.fromOffset(110,26); billboard.StudsOffset=Vector3.new(0,1,0); billboard.AlwaysOnTop=true; billboard.Parent=trunk
+  local l=label(billboard,if b>0 then tostring(b).."/10" else "DERRUBADA",UDim2.fromScale(0,0),UDim2.fromScale(1,1),16,C.gold)
+  l.TextStrokeTransparency=.12
+  local particles=Instance.new("ParticleEmitter")
+  particles.Rate=0; particles.Lifetime=NumberRange.new(.2,.45); particles.Speed=NumberRange.new(4,9)
+  particles.Color=ColorSequence.new(Color3.fromRGB(158,111,60),Color3.fromRGB(211,177,114))
+  particles.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,0)})
+  particles.SpreadAngle=Vector2.new(140,140); particles.Acceleration=Vector3.new(0,-18,0)
+  particles.Parent=trunk; particles:Emit(12)
+  task.delay(.6,function() if particles.Parent then particles:Destroy() end end)
+  task.delay(.9,function() if billboard.Parent then billboard:Destroy() end end)
+ end
+end)
+task.spawn(function()
+ for _=1,10 do
+  local ok=pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false) end)
+  if ok then break end
+  task.wait(.4)
+ end
+end)
+workspace:GetAttributeChangedSignal("WorldReady"):Connect(syncReady)
+syncReady()
+task.delay(1,function() if ready() then remote:FireServer("sync") end end)

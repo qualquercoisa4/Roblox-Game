@@ -1,0 +1,70 @@
+local Models={}
+local function part(m,name,size,cf,color,mat,shape)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf
+ p.Color=color; p.Material=mat; p.Shape=shape or Enum.PartType.Block
+ p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
+ p.Massless=true; p.CastShadow=false; p.Parent=m
+ return p
+end
+local wood=Color3.fromRGB(112,77,49)
+local steel=Color3.fromRGB(149,157,154)
+local dark=Color3.fromRGB(75,83,83)
+local function wedge(m,name,size,cf,color,mat)
+ local p=Instance.new("WedgePart"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=mat
+ p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Massless=true; p.CastShadow=false; p.Parent=m
+ return p
+end
+function Models.make(kind)
+ local m=Instance.new("Model"); m.Name=kind
+ local function p(name,size,x,y,z,color,mat,shape)
+  return part(m,name,size,CFrame.new(x,y,z),color,mat,shape)
+ end
+ local root
+ if kind=="wood" then
+  root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,wood,Enum.Material.Wood,Enum.PartType.Cylinder)
+  for _,x in ipairs({-1.06,1.06}) do p("End",Vector3.new(.04,.55,.55),x,0,0,Color3.fromRGB(192,155,99),Enum.Material.Wood,Enum.PartType.Cylinder) end
+ elseif kind=="backpack" then
+  root=p("Bag",Vector3.new(1.75,2.15,.82),0,0,0,Color3.fromRGB(92,106,72),Enum.Material.Fabric)
+  p("Flap",Vector3.new(1.83,.68,.93),0,.78,.03,Color3.fromRGB(118,126,83),Enum.Material.Fabric)
+  p("Pocket",Vector3.new(1.24,.74,.25),0,-.42,.52,Color3.fromRGB(114,87,60),Enum.Material.Fabric)
+  for _,x in ipairs({-.57,.57}) do
+   p("Strap",Vector3.new(.17,2.05,.12),x,0,.51,wood,Enum.Material.Fabric)
+   p("Buckle",Vector3.new(.22,.24,.14),x,.32,.6,steel,Enum.Material.Metal)
+  end
+ else
+  local h=if kind=="sword" then 1.1 else 2.75
+  root=p("Grip",Vector3.new(.24,h,.24),0,h*.30,0,wood,Enum.Material.Wood)
+  p("Binding",Vector3.new(.30,.73,.30),0,-.14,0,Color3.fromRGB(66,53,41),Enum.Material.Fabric)
+  if kind=="axe" then
+   p("Socket",Vector3.new(.40,.52,.40),0,1.77,0,dark,Enum.Material.Metal)
+   p("Head",Vector3.new(.8,.72,.26),.48,1.78,0,steel,Enum.Material.Metal)
+   wedge(m,"Edge",Vector3.new(.24,.52,1.05),CFrame.new(.94,1.79,0)*CFrame.Angles(0,math.pi/2,math.pi/2),Color3.fromRGB(193,197,189),Enum.Material.Metal)
+  elseif kind=="pickaxe" then
+   p("Head",Vector3.new(1.65,.32,.28),0,1.83,0,steel,Enum.Material.Metal)
+   for _,x in ipairs({-.92,.92}) do
+    wedge(m,"Tip",Vector3.new(.28,.55,.68),CFrame.new(x,1.65,0)*CFrame.Angles(0,if x<0 then -math.pi/2 else math.pi/2,0),steel,Enum.Material.Metal)
+   end
+  else
+   p("Guard",Vector3.new(1.1,.19,.33),0,.91,0,dark,Enum.Material.Metal)
+   p("Blade",Vector3.new(.51,2.1,.17),0,2.03,0,steel,Enum.Material.Metal)
+   wedge(m,"Tip",Vector3.new(.17,.48,.51),CFrame.new(0,3.31,0)*CFrame.Angles(0,math.pi/2,0),steel,Enum.Material.Metal)
+   p("Pommel",Vector3.new(.37,.22,.37),0,-.40,0,dark,Enum.Material.Metal)
+  end
+ end
+ m.PrimaryPart=root
+ root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new())
+ return m
+end
+function Models.attach(kind,limb,offset,name)
+ local m=Models.make(kind); m.Name=name
+ m:PivotTo(limb.CFrame*offset)
+ for _,p in ipairs(m:GetChildren()) do
+  if p:IsA("BasePart") then
+   local weld=Instance.new("WeldConstraint"); weld.Part0=limb; weld.Part1=p; weld.Parent=p
+   p.Anchored=false
+  end
+ end
+ m.Parent=limb.Parent
+ return m
+end
+return Models

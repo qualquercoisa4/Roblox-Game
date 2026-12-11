@@ -40,12 +40,18 @@
       },
       "Coast": {
         "$path": "src/world/Coast.luau"
+      },
+      "Survival": {
+        "$path": "src/world/Survival.luau"
       }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "WorldHUD": {
           "$path": "src/world/World.client.luau"
+        },
+        "SurvivalUI": {
+          "$path": "src/world/Survival.client.luau"
         }
       }
     },
@@ -72,6 +78,15 @@
     "ReplicatedStorage": {
       "WorldScale": {
         "$path": "src/shared/WorldScale.luau"
+      },
+      "Items": {
+        "$path": "src/shared/Items.luau"
+      },
+      "Inventory": {
+        "$path": "src/shared/Inventory.luau"
+      },
+      "ItemModels": {
+        "$path": "src/shared/ItemModels.luau"
       }
     }
   }

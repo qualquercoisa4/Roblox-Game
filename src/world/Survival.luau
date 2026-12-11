@@ -1,0 +1,281 @@
+local RS=game:GetService("ReplicatedStorage")
+local Http=game:GetService("HttpService")
+local Tween=game:GetService("TweenService")
+local Run=game:GetService("RunService")
+local Items=require(RS:WaitForChild("Items"))
+local Inv=require(RS:WaitForChild("Inventory"))
+local Models=require(RS:WaitForChild("ItemModels"))
+local Chunk=require(script.Parent:WaitForChild("Chunks"))
+local Edits=require(script.Parent:WaitForChild("Edits"))
+local Survival={}
+local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
+local player,inventory,drops,allowed,onDirty,dropFolder,fallFolder
+local visuals,damage={},{}
+local lastAttack,lastAction,lastSync=0,0,0
+local equipped,rig,bag,swingSerial
+local editsCount,dropCount=0,0
+local MAX_TREES,MAX_DROPS=3500,3500
+local started=false
+local function send()
+ if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision) end
+end
+local function message(text)
+ if player and player.Parent then remote:FireClient(player,"notice",text) end
+end
+local function root()
+ local c=player and player.Character
+ local h=c and c:FindFirstChildOfClass("Humanoid")
+ if h and h.Health>0 then return c:FindFirstChild("HumanoidRootPart") end
+end
+local function usable()
+ return started and allowed and allowed() and root()~=nil
+end
+local function selected()
+ local s=inventory and inventory.slots[inventory.selected]
+ return s and Items.Definitions[s.id],s
+end
+local function equip()
+ local c=player.Character
+ local d=selected()
+ local kind=d and (d.kind=="tool" or d.kind=="weapon") and d.model or nil
+ if equipped and equipped.Parent and equipped:GetAttribute("Kind")==kind and rig==c then return end
+ if equipped then equipped:Destroy(); equipped=nil end
+ if not kind or not c then return end
+ local hand=c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm")
+ if not hand then return end
+ equipped=Models.attach(kind,hand,CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld")
+ equipped:SetAttribute("Kind",kind); rig=c
+end
+local function attachCharacter(c)
+ local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") or c:WaitForChild("UpperTorso",5)
+ if player.Character~=c or not torso then return end
+ if bag then bag:Destroy() end
+ bag=Models.attach("backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
+ rig=nil; equip()
+end
+local function animate(c)
+ -- Authored wind-up, strike and recovery; use C0 so the procedural swing replicates.
+ local shoulder=c:FindFirstChild("RightShoulder",true) or c:FindFirstChild("Right Shoulder",true)
+ if not shoulder or not shoulder:IsA("Motor6D") then return end
+ local original=shoulder.C0
+ local waist=c:FindFirstChild("Waist",true)
+ local waistOriginal=waist and waist:IsA("Motor6D") and waist.C0 or nil
+ swingSerial=(swingSerial or 0)+1
+ local id=swingSerial
+ local function motion(obj,prop,goal,duration,style)
+  if obj and obj.Parent then Tween:Create(obj,TweenInfo.new(duration,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{[prop]=goal}):Play() end
+ end
+ motion(shoulder,"C0",original*CFrame.Angles(math.rad(-115),math.rad(-14),math.rad(26)),.16)
+ if waistOriginal then motion(waist,"C0",waistOriginal*CFrame.Angles(0,math.rad(-24),0),.16) end
+ task.delay(.16,function()
+  if id~=swingSerial or not shoulder.Parent then return end
+  motion(shoulder,"C0",original*CFrame.Angles(math.rad(25),math.rad(18),math.rad(-20)),.14,Enum.EasingStyle.Quad)
+  if waistOriginal then motion(waist,"C0",waistOriginal*CFrame.Angles(0,math.rad(22),0),.14) end
+ end)
+ task.delay(.34,function()
+  if id~=swingSerial then return end
+  motion(shoulder,"C0",original,.26)
+  if waistOriginal then motion(waist,"C0",waistOriginal,.26) end
+ end)
+end
+local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}; params.IgnoreWater=true
+local function ground(x,z)
+ local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-155,0),params)
+ return if hit then hit.Position.Y else Chunk.height(x,z)
+end
+local function capacity(id)
+ local d=Items.Definitions[id]
+ local n=0
+ for i=1,Items.Slots do
+  local s=inventory.slots[i]
+  if not s then n+=d.max elseif s.id==id then n+=d.max-s.n end
+ end
+ return n
+end
+local function addDrop(id,item,n,pos,available)
+ drops[id]={id=item,n=n,p={pos.X,pos.Y,pos.Z},available=available or os.time()}
+ dropCount+=1
+end
+local function spawnDrop(id,d)
+ local kind=Items.Definitions[d.id].model
+ local m=Models.make(kind); m.Name="Drop_"..id
+ m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" then 0 else math.pi/2))
+ m.Parent=dropFolder
+ visuals[id]=m
+ return m
+end
+local function deleteVisual(id)
+ if visuals[id] then visuals[id]:Destroy(); visuals[id]=nil end
+end
+local function pickupTick()
+ local hr=root()
+ if not hr then return end
+ local pos=hr.Position
+ for id,d in pairs(drops) do
+  local origin=Vector3.new(d.p[1],d.p[2],d.p[3])
+  local distance=(origin-pos).Magnitude
+  if distance>96 or os.time()<d.available then deleteVisual(id)
+  else
+   local m=visuals[id] or spawnDrop(id,d)
+   local target=pos+Vector3.new(0,.25,0)
+   local current=m:GetPivot()
+   if distance<=12 and capacity(d.id)>0 then
+    local delta=target-current.Position
+    if delta.Magnitude<=2.3 then
+     -- One non-yielding transaction: inventory + persistent drop balance.
+     local n=Inv.add(Items,inventory,d.id,d.n)
+     if n>0 then
+      d.n-=n
+      if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
+      else m:PivotTo(CFrame.new(origin)); end
+      onDirty(); send(); equip(); message("+"..n.." "..Items.Definitions[d.id].name)
+     end
+    else m:PivotTo(current+delta.Unit*math.min(delta.Magnitude,2.7)) end
+   elseif (current.Position-origin).Magnitude>.1 then
+    m:PivotTo(CFrame.new(origin)*current.Rotation)
+   end
+  end
+ end
+end
+local function findTree(hr,target)
+ local p=hr.Position
+ local forward=Vector3.new(hr.CFrame.LookVector.X,0,hr.CFrame.LookVector.Z)
+ local best,bestScore,bestEntry
+ local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
+ local entries=Chunk.entries()
+ for x=cx-1,cx+1 do for z=cz-1,cz+1 do
+  local entry=entries[x..":"..z]
+  if entry then
+   for _,m in ipairs(entry.folder:GetChildren()) do
+    if m:IsA("Model") and m.Name:sub(1,5)=="Tree_" and not m:GetAttribute("Falling") then
+     local q=m:GetPivot().Position
+     local delta=Vector3.new(q.X-p.X,0,q.Z-p.Z)
+     local facing=if delta.Magnitude>.01 then forward:Dot(delta.Unit) else 1
+     if delta.Magnitude<=9 and math.abs(q.Y-p.Y)<=9 and facing>-.15 then
+      local score=delta.Magnitude+(1-facing)*3
+      if m==target then score-=30 end
+      if not bestScore or score<bestScore then best,bestScore,bestEntry=m,score,entry end
+     end
+    end
+   end
+  end
+ end end
+ if not best then return end
+ local trunk=best:FindFirstChild("Trunk") or best.PrimaryPart
+ if not trunk then return end
+ local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=true
+ local aim=trunk.Position
+ local hit=workspace:Raycast(p,aim-p,ray)
+ if hit and not hit.Instance:IsDescendantOf(best) then return end
+ return best,bestEntry
+end
+local function impact(tree,entry,hr)
+ if not tree.Parent or tree:GetAttribute("Falling") then return end
+ local id=tree.Name
+ local n=(damage[id] or 0)+1
+ damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
+ remote:FireClient(player,"hit",tree,math.max(0,10-n))
+ if n<10 then return end
+ if editsCount>=MAX_TREES or dropCount+3>MAX_DROPS then
+  damage[id]=9; tree:SetAttribute("HitsRemaining",1)
+  message("Limite de alterações atingido. Recolha os itens no chão."); return
+ end
+ local base=tree:GetPivot()
+ local q=base.Position
+ local delta=Vector3.new(q.X-hr.Position.X,0,q.Z-hr.Position.Z)
+ local dir=if delta.Magnitude>.1 then delta.Unit else Vector3.new(1,0,0)
+ local dropsTotal=Random.new():NextInteger(5,10)
+ -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
+ if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
+ editsCount+=1
+ for i=1,3 do
+  local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
+  local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
+  addDrop(id.."_wood_"..i,"wood",amount,Vector3.new(x,ground(x,z)+.6,z),os.time()+4)
+ end
+ damage[id]=nil
+ tree:SetAttribute("Falling",true); tree.Parent=fallFolder
+ for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
+ Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
+ onDirty()
+ local axis=Vector3.yAxis:Cross(dir)
+ task.spawn(function()
+  local startedAt=os.clock()
+  while tree.Parent do
+   local t=math.clamp((os.clock()-startedAt)/2.5,0,1)
+   tree:PivotTo(CFrame.new(q)*CFrame.fromAxisAngle(axis,math.rad(89)*(t*t))*base.Rotation)
+   if t>=1 then break end
+   task.wait(.033)
+  end
+  if tree.Parent then tree:Destroy() end
+ end)
+end
+local function attack(target)
+ if os.clock()-lastAttack<.75 then return end
+ local def=selected()
+ if not def or def.model~="axe" then return end
+ local hr=root(); if not hr then return end
+ lastAttack=os.clock()
+ local tree,entry=findTree(hr,target)
+ local c=player.Character
+ animate(c)
+ task.delay(.25,function()
+  if not usable() or player.Character~=c or not tree or not tree.Parent then return end
+  local d=selected()
+  if not d or d.model~="axe" then return end
+  local now=root()
+  local actual,actualEntry=findTree(now,tree)
+  if actual==tree and actualEntry==entry then impact(tree,entry,now) end
+ end)
+end
+remote.OnServerEvent:Connect(function(p,action,a,b,c)
+ if p~=player or not inventory then return end
+ if action=="sync" then
+  if os.clock()-lastSync>.4 then lastSync=os.clock(); send() end
+  return
+ end
+ if not usable() then return end
+ if action=="attack" then attack(if typeof(a)=="Instance" then a else nil); return end
+ if os.clock()-lastAction<.075 then return end
+ lastAction=os.clock()
+ if action=="select" then
+  if Inv.select(inventory,a) then onDirty(); equip(); send() end
+ elseif action=="move" or action=="split" then
+  if c~=inventory.revision then send(); return end
+  if Inv.move(Items,inventory,a,b,action=="split") then onDirty(); equip() end
+  send()
+ elseif action=="discard" then
+  if b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
+  local s=Inv.take(Items,inventory,a)
+  if s then
+   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
+   addDrop(Http:GenerateGUID(false),s.id,s.n,Vector3.new(p.X,ground(p.X,p.Z)+.7,p.Z),os.time()+3)
+   onDirty(); equip()
+  end
+  send()
+ end
+end)
+function Survival.init(record,p,canEdit,dirty)
+ player=p; allowed=canEdit; onDirty=dirty
+ inventory=Inv.new(Items,record.inventory)
+ drops=record.drops or {}
+ for _ in pairs(drops) do dropCount+=1 end
+ for _,b in pairs(record.edits or {}) do for _ in pairs(b.trees or {}) do editsCount+=1 end end
+ dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
+ fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
+ player.CharacterAdded:Connect(function(c) task.spawn(attachCharacter,c) end)
+ if player.Character then task.spawn(attachCharacter,player.Character) end
+end
+function Survival.start()
+ started=true; send()
+ task.spawn(function()
+  while player.Parent do
+   if usable() then pickupTick() end
+   task.wait(.09)
+  end
+ end)
+end
+function Survival.snapshot()
+ return inventory and {slots=inventory.slots,selected=inventory.selected} or nil,drops
+end
+return Survival

@@ -107,6 +107,8 @@ function Store.save(owner,id,token,snapshot,release)
 		local now=os.time()
 		w.edits=snapshot.edits; w.position=snapshot.position
 		if snapshot.layout then w.layout=snapshot.layout end
+		if snapshot.inventory then w.inventory=snapshot.inventory end
+		if snapshot.drops then w.drops=snapshot.drops end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
 		w.lease=if release then nil else {token=token,expires=now+Store.LeaseSeconds}
 		accepted=true

@@ -9,6 +9,7 @@ local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
+local Survival=require(script.Parent:WaitForChild("Survival"))
 local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
 local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=6,9,3
@@ -22,6 +23,7 @@ local config,spawn,ownerId,worldId,token,leaseUntil
 local acquired,starting,closing,saving,released=false,false,false,false,false
 local lastPos,lastSave,sessionStart,baseTime=nil,0,0,0
 local readyPlayers,busy={},{}
+local survivalRevision,savedSurvivalRevision=0,0
 local function copy(v)
 	if type(v)~="table" then return v end
 	local out={}
@@ -56,11 +58,14 @@ local function save(release)
 	if released then return true end
 	saving=true
 	workspace:SetAttribute("SaveStatus","Salvando...")
-	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout)}
+	local revision=survivalRevision
+	local inventory,drops=Survival.snapshot()
+	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(inventory),drops=copy(drops)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
 		lastSave=os.clock()
+		savedSurvivalRevision=revision
 		if release then released=true else leaseUntil=os.time()+Store.LeaseSeconds end
 		workspace:SetAttribute("SaveStatus","Salvo")
 	else
@@ -119,6 +124,9 @@ local function start(player,record)
 	baseTime=record.playTime or 0
 	sessionStart=os.time()
 	Edits.init(record.edits,Store.MaxEdits)
+	Survival.init(record,player,function()
+		return acquired and not released and not closing and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[player]==true
+	end,function() survivalRevision+=1 end)
 	workspace:SetAttribute("WorldName",record.name)
 	workspace:SetAttribute("WorldSize",record.size)
 	workspace:SetAttribute("WorldSeed",record.seed)
@@ -170,6 +178,7 @@ local function start(player,record)
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	workspace:SetAttribute("WorldReady",true)
 	workspace:SetAttribute("SaveStatus","Salvo")
+	Survival.start()
 	task.spawn(loadPlayer,player)
 	lastSave=os.clock()
 	task.spawn(function()
@@ -218,7 +227,7 @@ local function start(player,record)
 	task.spawn(function()
 		while not released and player.Parent do
 			task.wait(2)
-			if not closing and not saving and os.clock()-lastSave>=30 then save(false) end
+			if not closing and not saving and (os.clock()-lastSave>=30 or (survivalRevision~=savedSurvivalRevision and os.clock()-lastSave>=5)) then save(false) end
 		end
 	end)
 end

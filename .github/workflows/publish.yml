@@ -46,6 +46,7 @@ jobs:
           LUA
           /tmp/lune-bin/lune run /tmp/validate.luau
           /tmp/lune-bin/lune run tests/world_layout.luau
+          /tmp/lune-bin/lune run tests/inventory.luau
       - name: Install Rojo
         run: |
           set -euo pipefail

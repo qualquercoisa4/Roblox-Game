@@ -1,0 +1,71 @@
+local Inventory={}
+-- Pure operations; caller supplies item catalog. False represents an empty slot, including on disk.
+function Inventory.new(catalog,saved)
+ local inv={slots=table.create(catalog.Slots,false),selected=1,revision=0}
+ if saved==nil then
+  for i,id in ipairs({"starter_sword","starter_axe","starter_pickaxe"}) do inv.slots[i]={id=id,n=1} end
+ else
+  assert(type(saved)=="table" and type(saved.slots)=="table","Invalid inventory")
+  for i=1,catalog.Slots do
+   local s=saved.slots[i]
+   if s and type(s)=="table" then
+    local d=catalog.Definitions[s.id]
+    assert(d and type(s.n)=="number" and s.n%1==0 and s.n>=1 and s.n<=d.max,"Invalid saved item")
+    inv.slots[i]={id=s.id,n=s.n}
+   end
+  end
+  if catalog.validIndex(saved.selected) and saved.selected<=9 then inv.selected=saved.selected end
+ end
+ return inv
+end
+function Inventory.add(catalog,inv,id,n)
+ local d=catalog.Definitions[id]
+ if not d or type(n)~="number" or n<1 or n%1~=0 then return 0 end
+ local left=n
+ for i=1,catalog.Slots do
+  local s=inv.slots[i]
+  if s and s.id==id and s.n<d.max then
+   local a=math.min(left,d.max-s.n); s.n+=a; left-=a
+   if left==0 then break end
+  end
+ end
+ for i=1,catalog.Slots do
+  if left==0 then break end
+  if not inv.slots[i] then local a=math.min(d.max,left); inv.slots[i]={id=id,n=a}; left-=a end
+ end
+ if left<n then inv.revision+=1 end
+ return n-left
+end
+function Inventory.move(catalog,inv,a,b,split)
+ if not catalog.validIndex(a) or not catalog.validIndex(b) or a==b then return false end
+ local s,t=inv.slots[a],inv.slots[b]
+ if not s then return false end
+ local max=catalog.Definitions[s.id].max
+ if split then
+  if s.n<2 or (t and t.id~=s.id) then return false end
+  local n=math.min(math.floor(s.n/2),max-(t and t.n or 0))
+  if n<=0 then return false end
+  if t then t.n+=n else inv.slots[b]={id=s.id,n=n} end
+  s.n-=n
+ elseif t and t.id==s.id and max>1 then
+  local n=math.min(s.n,max-t.n)
+  if n<=0 then return false end
+  t.n+=n; s.n-=n
+  if s.n==0 then inv.slots[a]=false end
+ else inv.slots[a],inv.slots[b]=t,s end
+ inv.revision+=1
+ return true
+end
+function Inventory.take(catalog,inv,i)
+ if not catalog.validIndex(i) then return nil end
+ local s=inv.slots[i]
+ if not s then return nil end
+ inv.slots[i]=false; inv.revision+=1
+ return s
+end
+function Inventory.select(inv,i)
+ if type(i)~="number" or i%1~=0 or i<1 or i>9 then return false end
+ if inv.selected==i then return false end
+ inv.selected=i; inv.revision+=1; return true
+end
+return Inventory

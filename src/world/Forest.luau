@@ -1,5 +1,6 @@
 -- Shared low-poly forest prototypes. No uploaded assets or per-tree scripts.
 local Forest={}
+local SIZE=require(game:GetService("ReplicatedStorage"):WaitForChild("WorldScale")).ChunkStuds
 local palettes={
 	{bark=Color3.fromRGB(91,68,45),leaf=Color3.fromRGB(67,103,44),light=Color3.fromRGB(91,130,54),dark=Color3.fromRGB(49,82,39)},
 	{bark=Color3.fromRGB(132,114,83),leaf=Color3.fromRGB(104,133,53),light=Color3.fromRGB(134,151,65),dark=Color3.fromRGB(76,108,44)},
@@ -117,7 +118,7 @@ local function tuft(parent,x,y,z,rng)
 	end
 end
 function Forest.populate(parent,cx,cz,seedX,seedZ,height)
-	local x0,z0=cx*128,cz*128
+	local x0,z0=cx*SIZE,cz*SIZE
 	local hash=math.floor((cx*73856093+cz*19349663+seedX*100000+seedZ*10000)%2147483647)
 	local rng=Random.new(hash)
 	local rayParams=RaycastParams.new()
@@ -128,8 +129,9 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height)
 		return if hit then hit.Position.Y else height(x,z)
 	end
 	-- Continuous noise across chunk edges: woodland belts and grassy clearings.
-	local spacing=128/6
-	for ix=0,5 do for iz=0,5 do
+	local sites=math.floor(SIZE/(128/6)+.5)
+	local spacing=SIZE/sites
+	for ix=0,sites-1 do for iz=0,sites-1 do
 		local x=x0+(ix+.5)*spacing+rng:NextNumber(-6,6)
 		local z=z0+(iz+.5)*spacing+rng:NextNumber(-6,6)
 		local density=math.noise(x/158+seedX,z/158+seedZ,19)*.7+math.noise(x/67+seedX,z/67+seedZ,7)*.3
@@ -146,8 +148,8 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height)
 		end
 	end end
 	-- Small clusters instead of isolated green spheres.
-	for i=1,14 do
-		local x,z=x0+rng:NextNumber(5,123),z0+rng:NextNumber(5,123)
+	for i=1,4 do
+		local x,z=x0+rng:NextNumber(5,SIZE-5),z0+rng:NextNumber(5,SIZE-5)
 		if x*x+z*z>15*15 and slopeAt(x,z,height)<.8 then
 			tuft(parent,x,ground(x,z)-.1,z,rng)
 			if i%3==0 then
@@ -156,8 +158,8 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height)
 			end
 		end
 	end
-	for i=1,6 do
-		local x,z=x0+rng:NextNumber(5,123),z0+rng:NextNumber(5,123)
+	for i=1,2 do
+		local x,z=x0+rng:NextNumber(5,SIZE-5),z0+rng:NextNumber(5,SIZE-5)
 		if x*x+z*z>23*23 then
 			local y=ground(x,z)
 			local s=rng:NextNumber(1.4,3.9)

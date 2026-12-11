@@ -2,6 +2,7 @@ local RS=game:GetService("ReplicatedStorage")
 local TeleportService=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
 local event=RS:WaitForChild("LobbyEvent")
+local Scale=require(RS:WaitForChild("WorldScale"))
 local gui=Instance.new("ScreenGui")
 gui.Name="BlankWildsLobby"
 gui.ResetOnSpawn=false
@@ -37,11 +38,11 @@ name.BackgroundColor3=Color3.fromRGB(47,64,51); name.TextColor3=Color3.fromRGB(2
 name.PlaceholderText="Meu mundo"; name.PlaceholderColor3=Color3.fromRGB(181,192,174)
 name.Text="Meu mundo"; name.ClearTextOnFocus=false; name.TextSize=18; name.Font=Enum.Font.GothamMedium; name.Parent=form; round(name,8)
 text(form,"TAMANHO",UDim2.fromScale(1,.12),UDim2.fromScale(0,.36),14,false)
-local choices={{"Pequeno","Small","1.024"},{"Médio","Medium","2.048"},{"Grande","Large","4.096"}}
+local choices={{"Pequeno","Small"},{"Médio","Medium"},{"Grande","Large"}}
 local selected="Medium"
 local buttons={}
 for i,choice in ipairs(choices) do
-	local b=text(form,choice[1].."\n"..choice[3].." studs",UDim2.fromScale(.31,.24),UDim2.fromScale((i-1)*.345,.50),14,true)
+	local b=text(form,choice[1].."\n"..Scale.WidthChunks[choice[2]].." × "..Scale.WidthChunks[choice[2]].." chunks",UDim2.fromScale(.31,.24),UDim2.fromScale((i-1)*.345,.50),14,true)
 	buttons[choice[2]]=b
 	b.Activated:Connect(function()
 		selected=choice[2]

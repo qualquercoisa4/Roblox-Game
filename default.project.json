@@ -8,6 +8,9 @@
     "ReplicatedStorage": {
       "WildsConfig": {
         "$path": "src/shared/Config.luau"
+      },
+      "WorldScale": {
+        "$path": "src/shared/WorldScale.luau"
       }
     },
     "ServerScriptService": {

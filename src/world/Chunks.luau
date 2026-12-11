@@ -1,8 +1,10 @@
 local Chunk = {}
 local Forest=require(script.Parent:WaitForChild("Forest"))
-Chunk.Size=128
+local Scale=require(game:GetService("ReplicatedStorage"):WaitForChild("WorldScale"))
+Chunk.Size=Scale.ChunkStuds
 Chunk.Resolution=4
-local N=32
+local SIZE=Chunk.Size
+local N=SIZE/4
 local MIN_Y=-24
 local MAX_Y=112
 local NY=(MAX_Y-MIN_Y)/4
@@ -37,12 +39,12 @@ function Chunk.height(x,z)
 	return 38+(h-38)*blend
 end
 function Chunk.valid(cx,cz)
-	return cx>=-half/128 and cx<half/128 and cz>=-half/128 and cz<half/128
+	return cx>=-half/SIZE and cx<half/SIZE and cz>=-half/SIZE and cz<half/SIZE
 end
 function Chunk.has(cx,cz) return generated[key(cx,cz)]~=nil end
 function Chunk.generate(cx,cz)
 	if not Chunk.valid(cx,cz) or Chunk.has(cx,cz) then return end
-	local x0,z0=cx*128,cz*128
+	local x0,z0=cx*SIZE,cz*SIZE
 	local materials,occupancies=table.create(N),table.create(N)
 	for x=1,N do
 		local mx,ox=table.create(NY),table.create(NY)
@@ -63,7 +65,7 @@ function Chunk.generate(cx,cz)
 			end
 		end
 	end
-	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+128,MAX_Y,z0+128)):ExpandToGrid(4)
+	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+SIZE,MAX_Y,z0+SIZE)):ExpandToGrid(4)
 	local ok,err=pcall(function() terrain:WriteVoxels(region,4,materials,occupancies) end)
 	if not ok then error(string.format("WriteVoxels chunk (%d,%d): %s",cx,cz,tostring(err))) end
 	local f=Instance.new("Folder")
@@ -76,7 +78,7 @@ function Chunk.remove(cx,cz)
 	local k=key(cx,cz)
 	local item=generated[k]
 	if not item then return end
-	terrain:FillBlock(CFrame.new(cx*128+64,(MIN_Y+MAX_Y)/2,cz*128+64),Vector3.new(128,MAX_Y-MIN_Y,128),Enum.Material.Air)
+	terrain:FillBlock(CFrame.new(cx*SIZE+SIZE/2,(MIN_Y+MAX_Y)/2,cz*SIZE+SIZE/2),Vector3.new(SIZE,MAX_Y-MIN_Y,SIZE),Enum.Material.Air)
 	item.folder:Destroy()
 	generated[k]=nil
 end

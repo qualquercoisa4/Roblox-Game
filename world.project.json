@@ -7,7 +7,7 @@
       "$properties": {
         "StreamingEnabled": true,
         "StreamingMinRadius": 128,
-        "StreamingTargetRadius": 256
+        "StreamingTargetRadius": 384
       }
     },
     "ServerScriptService": {
@@ -46,6 +46,11 @@
         "EnvironmentDiffuseScale": 0.5,
         "EnvironmentSpecularScale": 0,
         "GlobalShadows": true
+      }
+    },
+    "ReplicatedStorage": {
+      "WorldScale": {
+        "$path": "src/shared/WorldScale.luau"
       }
     }
   }

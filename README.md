@@ -1,2 +1,2 @@
-# Blank Wilds 0.0.4
-Forest visual overhaul: faceted textured crowns, bark, woodland/clearing noise, ground cover, stones, grass/leaf litter/soil blending, softer light. Existing chunk sizes, teleport and world settings retained. No external assets, per-tree scripts or dynamic physics. Visual and mobile performance testing still required.
+# Blank Wilds 0.0.5
+World scale: 4 studs per game meter, 64-stud chunks (16 x 16 game meters). Small/Medium/Large: 512/1024/2048 chunks per axis, 32768/65536/131072 studs per axis. The center spawn is at (0,0); generation radius 6 chunks, retention radius 9, initial radius 3. Same forest visuals and terrain resolution, proportional vegetation density. No full-map generation or permanent world saving yet.

@@ -4,7 +4,12 @@ local TeleportService=game:GetService("TeleportService")
 local RunService=game:GetService("RunService")
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local LOBBY=106517157314333
-local sizes={Small=1024,Medium=2048,Large=4096}
+local Scale=require(RS:WaitForChild("WorldScale"))
+local sizes=Scale.WidthStuds
+local CHUNK=Scale.ChunkStuds
+local GENERATE_RADIUS=6
+local RETAIN_RADIUS=9
+local INITIAL_RADIUS=3
 Players.CharacterAutoLoads=false
 workspace:SetAttribute("WorldReady",false)
 workspace:SetAttribute("GenerationStatus","Preparando servidor...")
@@ -60,24 +65,28 @@ local function start(d)
 	workspace:SetAttribute("WorldSeed",d.seed)
 	workspace:SetAttribute("WorldId",d.worldId)
 	local size=sizes[d.size]
+	workspace:SetAttribute("WorldWidthStuds",size)
+	workspace:SetAttribute("WorldWidthChunks",Scale.WidthChunks[d.size])
+	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
 	Chunk.init(d.seed,size)
 	local lighting=game:GetService("Lighting")
 	local atmosphere=Instance.new("Atmosphere")
 	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
 	atmosphere.Color=Color3.fromRGB(224,231,219); atmosphere.Decay=Color3.fromRGB(133,151,129); atmosphere.Parent=lighting
-	-- Build the nearest 3x3 before allowing characters to spawn.
+	-- Build the central 7x7 before allowing characters to spawn.
 	local count=0
-	for dx=-1,1 do
-		for dz=-1,1 do
-			workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de 9...",count+1))
+	local total=(INITIAL_RADIUS*2+1)^2
+	for dx=-INITIAL_RADIUS,INITIAL_RADIUS do
+		for dz=-INITIAL_RADIUS,INITIAL_RADIUS do
+			workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de %d...",count+1,total))
 			Chunk.generate(dx,dz)
 			count+=1
-			workspace:SetAttribute("GenerationProgress",count/9)
+			workspace:SetAttribute("GenerationProgress",count/total)
 			task.wait()
 		end
 	end
 	workspace:SetAttribute("GenerationStatus","Preparando nascimento...")
-	local pos=Vector3.new(8,0,8)
+	local pos=Vector3.new(0,0,0)
 	local hit=workspace:Raycast(Vector3.new(pos.X,110,pos.Z),Vector3.new(0,-140,0))
 	local y=if hit then hit.Position.Y else Chunk.height(pos.X,pos.Z)
 	spawn=Instance.new("SpawnLocation"); spawn.Name="WorldSpawn"; spawn.Size=Vector3.new(6,1,6)
@@ -94,19 +103,19 @@ local function start(d)
 				local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if root and readyPlayers[player] then
 					local p=root.Position
-					local cx,cz=math.floor(p.X/128),math.floor(p.Z/128)
+					local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
 					local half=size/2
 					if math.abs(p.X)>half-3 or math.abs(p.Z)>half-3 or p.Y<-25 then
 						player.Character:PivotTo(spawn.CFrame+Vector3.new(0,5,0))
 						cx,cz=0,0
 					end
-					for dx=-4,4 do for dz=-4,4 do
+					for dx=-RETAIN_RADIUS,RETAIN_RADIUS do for dz=-RETAIN_RADIUS,RETAIN_RADIUS do
 						local x,z=cx+dx,cz+dz
 						if Chunk.valid(x,z) then
 							local k=x..":"..z
 							retain[k]=true
 							local dist=math.max(math.abs(dx),math.abs(dz))
-							if dist<=2 and not Chunk.has(x,z) then
+							if dist<=GENERATE_RADIUS and not Chunk.has(x,z) then
 								if not wanted[k] or wanted[k].dist>dist then wanted[k]={x=x,z=z,dist=dist} end
 							end
 						end
@@ -116,7 +125,7 @@ local function start(d)
 			local queue={}
 			for _,v in pairs(wanted) do table.insert(queue,v) end
 			table.sort(queue,function(a,b) return a.dist<b.dist end)
-			for i=1,math.min(3,#queue) do
+			for i=1,math.min(8,#queue) do
 				local q=queue[i]
 				local ok,err=pcall(Chunk.generate,q.x,q.z)
 				if not ok then warn("Chunk generation:",q.x,q.z,err); task.wait(1) end
@@ -127,7 +136,7 @@ local function start(d)
 			for k,v in pairs(Chunk.entries()) do
 				if not retain[k] and (math.abs(v.x)>1 or math.abs(v.z)>1) then table.insert(evict,v) end
 			end
-			for i=1,math.min(2,#evict) do local v=evict[i]; Chunk.remove(v.x,v.z); task.wait() end
+			for i=1,math.min(8,#evict) do local v=evict[i]; Chunk.remove(v.x,v.z); task.wait() end
 			task.wait(.18)
 		end
 	end)

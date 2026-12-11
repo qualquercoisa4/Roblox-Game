@@ -5,33 +5,75 @@ local Placement=require(RS:WaitForChild("Placement"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local B={}
+local F=require(RS:WaitForChild("FurnaceRules"))
+local lastTick
 local records,folder
 local live={}
 function B.init(record)
  records=record.benches or {}; record.benches=records
+ lastTick=os.clock()
  folder=Instance.new("Folder"); folder.Name="PlacedBenches"; folder.Parent=workspace
 end
 local function cf(e) return CFrame.new(e.p[1],e.p[2],e.p[3])*CFrame.Angles(0,e.angle,0) end
+local function flames(m,e)
+ local active=e.state.remaining>0
+ local hearth=m:FindFirstChild("WildsFire")
+ if not hearth then
+  hearth=Instance.new("Part"); hearth.Name="WildsFire"; hearth.Size=Vector3.new(1.65,.34,1.1)
+  hearth.Anchored=true; hearth.CanCollide=false; hearth.CanQuery=false; hearth.CanTouch=false
+  hearth.CastShadow=false; hearth.CFrame=m:GetPivot()*CFrame.new(0,.85,-.6); hearth.Parent=m
+  local fire=Instance.new("Fire"); fire.Name="Flame"; fire.Color=Color3.fromRGB(255,174,57); fire.SecondaryColor=Color3.fromRGB(240,64,12); fire.Size=3.1; fire.Heat=4; fire.Parent=hearth
+  local light=Instance.new("PointLight"); light.Name="Glow"; light.Color=Color3.fromRGB(255,154,61); light.Range=21; light.Brightness=2.2; light.Shadows=false; light.Parent=hearth
+ end
+ hearth.Material=if active then Enum.Material.Neon else Enum.Material.Slate
+ hearth.Color=if active then Color3.fromRGB(255,101,22) else Color3.fromRGB(38,32,29)
+ hearth.Flame.Enabled=active; hearth.Glow.Enabled=active
+ m:SetAttribute("Burning",active)
+end
 local function spawn(id,e)
- local m=Models.make("bench"); m.Name="Bench_"..id; m:PivotTo(cf(e))
+ local kind=e.kind or "bench"
+ local m=Models.make(kind); m.Name=(if kind=="furnace" then "Furnace_" else "Bench_")..id; m:PivotTo(cf(e))
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=true; p.CanQuery=true; p.CastShadow=true end end
  m.Parent=folder; live[id]=m
+ if kind=="furnace" then flames(m,e) end
 end
 function B.near(pos)
- for _,e in pairs(records) do if (cf(e).Position-pos).Magnitude<=15 then return true end end
+ for _,e in pairs(records) do if (e.kind or "bench")=="bench" and (cf(e).Position-pos).Magnitude<=15 then return true end end
  return false
+end
+function B.nearest(pos)
+ local best,distance=nil,15
+ for id,e in pairs(records) do
+  if e.kind=="furnace" then
+   local d=(cf(e).Position-pos).Magnitude
+   if d<=distance then best,distance=id,d end
+  end
+ end
+ return best,best and records[best].state or nil
+end
+function B.access(id,pos)
+ local e=type(id)=="string" and records[id]
+ if e and e.kind=="furnace" and (cf(e).Position-pos).Magnitude<=15 then return e.state end
 end
 function B.tick(player,root)
  local pos=root.Position
+ local now=os.clock(); local dt=math.clamp(now-lastTick,0,1); lastTick=now
+ local changed=false
  for id,e in pairs(records) do
+  if e.kind=="furnace" and F.advance(e.state,dt) then changed=true end
   local distance=(cf(e).Position-pos).Magnitude
-  if distance<=190 then if not live[id] then spawn(id,e) end
+  if distance<=190 then
+   if not live[id] then spawn(id,e) end
+   if e.kind=="furnace" then flames(live[id],e) end
   elseif live[id] then live[id]:Destroy(); live[id]=nil end
  end
  local near=B.near(pos)
  if player:GetAttribute("NearWorkbench")~=near then player:SetAttribute("NearWorkbench",near) end
+ local id,state=B.nearest(pos)
+ return changed,id,state
 end
-function B.place(player,point,turn)
+function B.place(player,point,turn,kind)
+ if kind~="bench" and kind~="furnace" then return false,"Estação inválida." end
  local at=Placement.candidate(player.Character,point,turn)
  if not at then return false,"Local inadequado para a bancada." end
  local pos=at.Position
@@ -46,8 +88,9 @@ function B.place(player,point,turn)
  for _,e in pairs(records) do if (cf(e).Position-pos).Magnitude<5.5 then return false,"Há outra bancada neste local." end end
  local _,angle,_=at:ToOrientation()
  local id=Http:GenerateGUID(false)
- records[id]={p={pos.X,pos.Y,pos.Z},angle=angle}
+ records[id]={p={pos.X,pos.Y,pos.Z},angle=angle,kind=kind}
+ if kind=="furnace" then records[id].state=F.new() end
  spawn(id,records[id])
- return true,"Bancada posicionada."
+ return true,if kind=="furnace" then "Fornalha posicionada." else "Bancada posicionada."
 end
 return B

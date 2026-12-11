@@ -258,8 +258,8 @@ function Caves.generate(cx,cz)
  terrain:WriteVoxels(region,4,mats,occ)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
- Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz))
  local gate=Caves.gate(cx,cz)
+ Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil)
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4
   local floor,clearance=Caves.height(x,z)

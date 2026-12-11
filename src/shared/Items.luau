@@ -9,6 +9,9 @@ Items.Definitions={
  stone={name="Pedra",kind="material",max=99,model="stone"},
  coal={name="Carvão",kind="material",max=99,model="coal"},
  iron_ore={name="Minério de ferro",kind="material",max=99,model="iron_ore"},
+ iron_bar={name="Barra de ferro",kind="material",max=99,model="iron_bar"},
+ charcoal={name="Carvão vegetal",kind="material",max=99,model="charcoal"},
+ furnace={name="Fornalha",kind="placeable",max=99,model="furnace"},
  bench={name="Bancada",kind="placeable",max=99,model="bench"},
  wood={name="Madeira",kind="material",max=99,model="wood"},
 }

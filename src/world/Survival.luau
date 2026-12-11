@@ -13,6 +13,7 @@ local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local Ore=require(RS:WaitForChild("OreRules"))
 local Recipes=require(RS:WaitForChild("Recipes"))
 local Benches=require(script.Parent:WaitForChild("Benches"))
+local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
@@ -99,7 +100,7 @@ local function spawnDrop(id,d)
  local kind=Items.Definitions[d.id].model
  local m=Models.make(kind); m.Name="Drop_"..id
  m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" or kind=="stone" or kind=="coal" or kind=="iron_ore" or kind=="bench" then 0 else math.pi/2))
- if kind=="bench" then m:ScaleTo(.3) end
+ if kind=="bench" or kind=="furnace" then m:ScaleTo(.3) end
  m.Parent=dropFolder
  visuals[id]=m
  return m
@@ -333,14 +334,24 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c)
  elseif action=="place" then
   if not root() or c~=inventory.revision then send(); return end
   local _,slot=selected()
-  if not slot or slot.id~="bench" then send(); return end
-  local ok,err=Benches.place(player,a,b)
+  if not slot or (slot.id~="bench" and slot.id~="furnace") then send(); return end
+  local ok,err=Benches.place(player,a,b,slot.id)
   if ok then
    slot.n-=1
    if slot.n==0 then inventory.slots[inventory.selected]=false end
    inventory.revision+=1; onDirty(); equip()
   end
   message(err); send()
+ elseif action=="furnace" then
+  local hr=root()
+  if not hr or c~=inventory.revision or type(b)~="table" or type(a)~="string" then send(); return end
+  if b.role~="ore" and b.role~="fuel" and b.role~="output" then send(); return end
+  local state=Benches.access(a,hr.Position)
+  if not state then message("Aproxime-se da fornalha."); send(); return end
+  local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
+  if n>0 then onDirty(); equip() else message("Item incompatível ou sem espaço.") end
+  send()
+  remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then
   if not root() or b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
@@ -375,7 +386,10 @@ function Survival.start()
    if usable() then
     pickupTick()
     if os.clock()-lastRepair>=.5 then
-     lastRepair=os.clock(); repairBackpack(player.Character); equip(); Benches.tick(player,root())
+     lastRepair=os.clock(); repairBackpack(player.Character); equip()
+     local changed,id,state=Benches.tick(player,root())
+     if changed then onDirty() end
+     remote:FireClient(player,"furnace",id,state)
     end
    end
    task.wait(.09)

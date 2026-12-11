@@ -12,3 +12,6 @@ Mining and first crafting pass, based on Blank Pixel Game 7 0.9.9.28 cave_layout
 
 ## 0.0.9a
 Ore models enlarged and contrasting, actual voxel-floor raycasts with footprint samples; cave site IDs and resource rolls remain deterministic. Surface decorative stones converted into mineable stone with a separate surface depletion key, no overlap with cave IDs. Axe and pickaxe swing in both layers; target selection constrained to active layer. Inventory warm dark square-framed UI, aligned nine-slot rows and selected-item detail. No new recipes or inventory size changes.
+
+## 0.1.0
+Higher cave ore density, 9–13 target deposits per chunk subject to actual free terrain; old candidate RNG and depletion IDs retained. No surface stone models. Furnace copied from BPG7 0.9.9.35 rules: bench recipe 10 stone, 6 seconds per iron ore, wood/charcoal 1 energy and coal 2, 99 per slot, one queued fuel type, no offline advance, persistent mid-cycle state. Physical fire and light only while smelting. Placement and station state use existing saved station records. Inventory tab with ingredient, fuel, output and progress; touch and drag deposit; tap or selected destination withdrawal. Charcoal is supported but not obtainable until cooking exists. No anvil or additional iron tools yet.

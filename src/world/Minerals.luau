@@ -9,15 +9,13 @@ ray.FilterDescendantsInstances={workspace.Terrain}
 ray.IgnoreWater=true
 -- Sample the actual voxel collision surface, rather than the mathematical floor.
 local function footing(x,z,y,h)
- local low,high=math.huge,-math.huge
- for _,d in ipairs({{0,0},{-1.65,0},{1.65,0},{0,-1.65},{0,1.65}}) do
-  local origin=Vector3.new(x+d[1],y+math.min(7,h*.48),z+d[2])
-  local hit=workspace:Raycast(origin,Vector3.new(0,-(math.min(7,h*.48)+8),0),ray)
-  if not hit or hit.Normal.Y<.62 then return nil end
-  low=math.min(low,hit.Position.Y); high=math.max(high,hit.Position.Y)
- end
- if high-low>2.6 then return nil end
- return high
+ if h<8 then return nil end
+ local origin=Vector3.new(x,y+h*.55,z)
+ local hit=workspace:Raycast(origin,Vector3.new(0,-(h*.55+8),0),ray)
+ if not hit or hit.Normal.Y<.35 then return nil end
+ local ceiling=workspace:Raycast(hit.Position+Vector3.new(0,.2,0),Vector3.new(0,6,0),ray)
+ if ceiling then return nil end
+ return hit.Position.Y
 end
 local function rock(parent,kind,pos,cx,cz,i,rng,layer)
  local m=Instance.new("Model")
@@ -53,45 +51,48 @@ local function rock(parent,kind,pos,cx,cz,i,rng,layer)
  m:SetAttribute("OreKind",kind); m:SetAttribute("Site",i); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Layer",layer)
  m:SetAttribute("HitsRemaining",Ore.Defs[kind].hp); m.Parent=parent
 end
-function Minerals.populate(cx,cz,parent,height,hub)
+function Minerals.populate(cx,cz,parent,height,hub,hasGate)
  local rng=Random.new(bit32.band(bit32.bxor(seed,cx*73856093,cz*19349663),0x7fffffff))
  local wanted=rng:NextInteger(3,8); local count=0; local offset=rng:NextInteger(0,48)
+ local sites,used={},{}
+ local placed=0
+ local function spawn(site,kind)
+  if used[site.i] then return end
+  if hasGate and (site.x-hub.x*4)^2+(site.z-hub.z*4)^2<9^2 then return end
+  local ground=footing(site.x,site.z,site.y,site.h)
+  if not ground then return end
+  used[site.i]=true; placed+=1
+  if not Ore.has(exhausted,cx,cz,site.i) then
+   rock(parent,kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
+  end
+ end
+ -- Keep the original sequence of site positions and mineral rolls unchanged.
  for j=0,48 do
   local i=(offset+j*23)%49
   local x=cx*64+(1.7+i%7*2.1+rng:NextNumber(-.15,.15))*4
   local z=cz*64+(1.7+math.floor(i/7)*2.1+rng:NextNumber(-.15,.15))*4
   local y,h=height(x,z)
+  local site={i=i,x=x,z=z,y=y,h=h}
+  table.insert(sites,site)
   local clear=(x-hub.x*4)^2+(z-hub.z*4)^2>11.6^2
   if clear and h>11.6 and count<wanted then
-   -- Avoid walls and steep ledges. Keep rolls independent of mining history.
    local good=true
    for _,d in ipairs({{-2,0},{2,0},{0,-2},{0,2}}) do
     local f,c=height(x+d[1],z+d[2]); if c<10 or math.abs(f-y)>2 then good=false end
    end
    if good then
-    local kind=Ore.kind(rng:NextInteger(0,100))
-    count+=1
-    -- use independent RNG for visuals so depleted nodes don't move later deposits
-    if not Ore.has(exhausted,cx,cz,i) then
-     local ground=footing(x,z,y,h)
-     if ground and y+h-ground>=6 then rock(parent,kind,Vector3.new(x,ground+.12,z),cx,cz,i,Random.new(i+seed%100000),"cave") end
-    end
+    site.kind=Ore.kind(rng:NextInteger(0,100)); count+=1
+    spawn(site,site.kind)
    end
   end
  end
-end
-function Minerals.surface(cx,cz,parent,height)
- -- Convert the existing deterministic decorative stones, preserving forest RNG.
- for _,p in ipairs(parent:GetChildren()) do
-  if p:IsA("BasePart") and p.Name=="Stone" and p:GetAttribute("StoneSite") then
-   local i=p:GetAttribute("StoneSite")
-   local x,z=p.Position.X,p.Position.Z
-   local ground=footing(x,z,height(x,z),20)
-   p:Destroy()
-   if ground and not Ore.has(exhausted,"s"..cx,cz,i) then
-    rock(parent,"stone",Vector3.new(x,ground+.12,z),cx,cz,i,Random.new(seed%100000+i),"surface")
-   end
-  end
+ -- Fill remaining usable sites, including central chambers with no ladder.
+ -- Depleted sites count towards the quota, so mining never respawns resources.
+ local extra=Random.new(bit32.band(bit32.bxor(seed,cx*17431,cz*91357,81691),0x7fffffff))
+ local quota=extra:NextInteger(9,13)
+ for _,site in ipairs(sites) do
+  local kind=site.kind or Ore.kind(extra:NextInteger(0,99))
+  if placed<quota and site.h>=9 then spawn(site,kind) end
  end
 end
 function Minerals.mine(m)

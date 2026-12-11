@@ -35,7 +35,24 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="bench" then
+ if kind=="furnace" then
+  local rock=Color3.fromRGB(112,110,103)
+  root=p("Base",Vector3.new(4.7,.48,3.1),0,.24,0,rock,Enum.Material.Slate)
+  p("Back",Vector3.new(4.55,3.3,.7),0,1.91,.94,rock,Enum.Material.Rock)
+  for _,x in ipairs({-1.87,1.87}) do
+   p("Side",Vector3.new(.92,3.25,2.8),x,1.87,0,rock,Enum.Material.Rock)
+   for j=1,3 do p("StoneCourse",Vector3.new(1.0,.24,2.88),x,j*.83,0,Color3.fromRGB(140,136,123),Enum.Material.Slate) end
+  end
+  p("Lintel",Vector3.new(4.55,.85,2.85),0,3.1,0,rock,Enum.Material.Rock)
+  p("Cap",Vector3.new(4.8,.45,3.05),0,3.65,0,Color3.fromRGB(144,139,125),Enum.Material.Slate)
+  p("Hearth",Vector3.new(2.85,.18,2.15),0,.59,-.13,Color3.fromRGB(39,34,30),Enum.Material.Slate)
+  p("Interior",Vector3.new(2.9,2.15,.12),0,1.68,.52,Color3.fromRGB(26,23,20),Enum.Material.SmoothPlastic)
+ elseif kind=="iron_bar" then
+  root=p("Ingot",Vector3.new(1.75,.48,.88),0,0,0,Color3.fromRGB(169,175,172),Enum.Material.Metal)
+  p("Top",Vector3.new(1.42,.16,.67),0,.27,0,Color3.fromRGB(208,213,205),Enum.Material.Metal)
+ elseif kind=="charcoal" then
+  root=p("Coal",Vector3.new(1.4,.65,.72),0,0,0,Color3.fromRGB(38,35,32),Enum.Material.Slate,Enum.PartType.Cylinder)
+ elseif kind=="bench" then
   root=p("Top",Vector3.new(5,0.55,3),0,3.35,0,Color3.fromRGB(158,113,65),Enum.Material.WoodPlanks)
   for _,x in ipairs({-2,2}) do for _,z in ipairs({-1.15,1.15}) do p("Leg",Vector3.new(.48,3.1,.48),x,1.55,z,wood,Enum.Material.Wood) end end
   p("Brace",Vector3.new(4,.4,.4),0,1.15,-1.1,wood,Enum.Material.Wood)

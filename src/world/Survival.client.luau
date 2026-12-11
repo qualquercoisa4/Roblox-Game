@@ -11,12 +11,16 @@ local Models=require(RS:WaitForChild("ItemModels"))
 local Recipes=require(RS:WaitForChild("Recipes"))
 local Placement=require(RS:WaitForChild("Placement"))
 local Ore=require(RS:WaitForChild("OreRules"))
+local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local slots=table.create(18,false)
 local selected,revision=1,-1
 local open=false
 local tab="bag"
 local recipeRows={}
 local refreshCraft
+local furnaceId,furnaceState
+local furnaceCells={}
+local furnaceSource
 local source,split=false,false
 local pending=false
 local pointer
@@ -51,6 +55,8 @@ local tabs=Instance.new("Frame"); tabs.Size=UDim2.new(1,-45,0,29); tabs.Position
 local bagTab=button(tabs,"Mochila",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
 local handTab=button(tabs,"À mão",UDim2.fromScale(1/3,0),UDim2.new(1/3,-4,1,0))
 local benchTab=button(tabs,"Bancada",UDim2.fromScale(2/3,0),UDim2.new(1/3,-4,1,0))
+local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.75,0),UDim2.new(.25,-4,1,0))
+furnaceTab.Visible=false
 title.TextXAlignment=Enum.TextXAlignment.Left
 local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,35),UDim2.new(.46,-5,0,13),11,C.muted)
 count.TextXAlignment=Enum.TextXAlignment.Right
@@ -126,7 +132,7 @@ end
 local function setOpen(value)
  open=value; bag.Visible=open
  if not open then tab="bag" end
- source=false; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
+ source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
  local used=0
@@ -188,17 +194,85 @@ for _,recipe in ipairs(Recipes) do
  end)
  recipeRows[recipe.id]={row=row,cost=cost,button=make,recipe=recipe}
 end
+local furnacePanel=Instance.new("Frame")
+furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(7,37); furnacePanel.Size=UDim2.new(1,-14,0,116)
+furnacePanel.BackgroundColor3=Color3.fromRGB(39,36,30); furnacePanel.Parent=bag; furnacePanel.Visible=false
+corner(furnacePanel,5); stroke(furnacePanel,C.edge,1)
+local roles={{role="ore",title="Ingrediente",x=.07,y=4},{role="fuel",title="Combustível",x=.07,y=61},{role="output",title="Resultado",x=.72,y=29}}
+local function transfer(role,index,deposit)
+ if not furnaceId or not furnaceState or tab~="furnace" then return end
+ request("furnace",furnaceId,{role=role,index=index,deposit=deposit,half=split})
+ source=false; furnaceSource=nil; split=false; refresh()
+end
+for _,v in ipairs(roles) do
+ local box=button(furnacePanel,"",UDim2.new(v.x,0,0,v.y),UDim2.new(.21,0,0,49))
+ local icon=Instance.new("ViewportFrame"); icon.Size=UDim2.new(.62,0,1,-4); icon.Position=UDim2.fromOffset(2,2); icon.BackgroundTransparency=1; icon.Parent=box; icon.Active=false
+ icon.Ambient=Color3.fromRGB(200,200,184); icon.LightColor=Color3.fromRGB(255,241,213)
+ icon:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(icon) end)
+ local qty=label(box,"0",UDim2.new(.55,0,.52,0),UDim2.new(.43,0,.45,0),12,C.text)
+ local caption=label(furnacePanel,v.title,UDim2.new(v.x+.215,3,0,v.y),UDim2.new(.22,0,0,16),11,C.muted)
+ if v.role=="output" then caption.Position=UDim2.new(.72,0,0,8); caption.Size=UDim2.new(.21,0,0,17) end
+ furnaceCells[v.role]={button=box,icon=icon,qty=qty,id=nil}
+ box.Activated:Connect(function()
+  if os.clock()<suppressUntil or pending or not open or tab~="furnace" then return end
+  if source then transfer(v.role,source,true)
+  elseif furnaceSource==v.role then transfer(v.role,false,false)
+  elseif furnaceState then
+   local _,n=Furnace.item(furnaceState,v.role)
+   if n and n>0 then
+    if v.role=="output" then transfer(v.role,false,false)
+    else furnaceSource=v.role; refresh() end
+   end
+  end
+ end)
+end
+local arrow=label(furnacePanel,"→",UDim2.new(.43,0,0,20),UDim2.new(.24,0,0,33),27,C.gold)
+local track=Instance.new("Frame"); track.Size=UDim2.new(.24,0,0,9); track.Position=UDim2.new(.43,0,0,56); track.BackgroundColor3=C.base; track.Parent=furnacePanel; corner(track,3)
+local progress=Instance.new("Frame"); progress.Size=UDim2.fromScale(0,1); progress.BackgroundColor3=C.gold; progress.Parent=track; corner(progress,3)
+local fuelTrack=Instance.new("Frame"); fuelTrack.Size=UDim2.new(.24,0,0,5); fuelTrack.Position=UDim2.new(.43,0,0,68); fuelTrack.BackgroundColor3=C.base; fuelTrack.Parent=furnacePanel; corner(fuelTrack,2)
+local burn=Instance.new("Frame"); burn.Size=UDim2.fromScale(0,1); burn.BackgroundColor3=Color3.fromRGB(242,132,49); burn.Parent=fuelTrack; corner(burn,2)
+local furnaceStatus=label(furnacePanel,"",UDim2.new(.29,0,0,80),UDim2.new(.69,-3,0,30),11,C.muted)
+local function drawFurnace()
+ if not furnaceState then return end
+ for role,cell in pairs(furnaceCells) do
+  local id,n=Furnace.item(furnaceState,role)
+  local visibleId=if n>0 then id else nil
+  if visibleId~=cell.id then renderModel(cell.icon,visibleId); cell.id=visibleId end
+  cell.qty.Text=if n>0 then tostring(n) else "—"
+  cell.button.BackgroundColor3=if furnaceSource==role then Color3.fromRGB(104,85,48) else C.slot
+ end
+ local remaining=furnaceState.remaining
+ progress.Size=UDim2.fromScale(if remaining>0 then math.clamp(1-remaining/6,0,1) else 0,1)
+ burn.Size=UDim2.fromScale(math.clamp((remaining/6+furnaceState.energy)/2,0,1),1)
+ furnaceStatus.Text=if remaining>0 then string.format("Fundindo ferro · %.1f s",remaining) elseif furnaceState.output>=99 then "Saída cheia" elseif furnaceState.ore==0 then "Adicione minério de ferro" else "Adicione combustível"
+end
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  if tab=="bench" and not near then tab="hand" end
- benchTab.Visible=near
+ if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
+ benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil
+ local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if furnaceId then table.insert(shown,furnaceTab) end
+ for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
  bagTab.BackgroundColor3=if tab=="bag" then Color3.fromRGB(104,85,48) else C.slot
  handTab.BackgroundColor3=if tab=="hand" then Color3.fromRGB(75,88,57) else C.slot
  benchTab.BackgroundColor3=if tab=="bench" then Color3.fromRGB(75,88,57) else C.slot
- local inventoryView=tab=="bag"
- bagRow.Visible=inventoryView; title.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView; discard.Visible=inventoryView
- craft.Visible=not inventoryView
- bag.Size=UDim2.new(1,0,0,if inventoryView then 168 else 224)
+ furnaceTab.BackgroundColor3=if tab=="furnace" then Color3.fromRGB(104,85,48) else C.slot
+ local machine=tab=="furnace"
+ local inventoryView=tab=="bag" or machine
+ bagRow.Visible=inventoryView; title.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView; discard.Visible=tab=="bag"
+ craft.Visible=not inventoryView; furnacePanel.Visible=machine
+ bag.Size=UDim2.new(1,0,0,if machine then 244 elseif inventoryView then 168 else 224)
+ title.Position=UDim2.fromOffset(8,if machine then 154 else 35)
+ count.Position=UDim2.new(.47,0,0,if machine then 154 else 35)
+ bagRow.Position=UDim2.fromOffset(0,if machine then 168 else 49)
+ hint.Position=UDim2.fromOffset(8,if machine then 222 else 107)
+ hint.Size=UDim2.new(if machine then .73 else 1,-16,0,22)
+ divide.Position=UDim2.new(if machine then .73 else 0,8,0,if machine then 221 else 134)
+ divide.Size=UDim2.new(if machine then .27 else .48,-10,0,22)
+ if machine then
+  hint.Text=if source then "Escolha ingrediente ou combustível." elseif furnaceSource then "Escolha um espaço ou toque novamente para retirar." else "Toque ou arraste os itens para a fornalha."
+  drawFurnace()
+ end
  for _,entry in pairs(recipeRows) do
   local recipe=entry.recipe
   entry.row.Visible=recipe.station==tab
@@ -215,18 +289,19 @@ refreshCraft=function()
  end
 end
 local function switchTab(t)
- tab=t; source=false; split=false; pointer=nil; refresh()
+ tab=t; source=false; furnaceSource=nil; split=false; pointer=nil; refresh()
 end
 bagTab.Activated:Connect(function() switchTab("bag") end)
 handTab.Activated:Connect(function() switchTab("hand") end)
 benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") then switchTab("bench") end end)
+furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
 local function move(a,b)
  if a~=b then request(if split then "split" else "move",a,b) end
  source=false; split=false; refresh()
 end
 divide.Activated:Connect(function()
- if source and slots[source] and slots[source].n>1 then split=not split; refresh() else showNotice("Selecione uma pilha com pelo menos 2 itens.") end
+ if (source and slots[source] and slots[source].n>1) or furnaceSource then split=not split; refresh() else showNotice("Selecione uma pilha com pelo menos 2 itens.") end
 end)
 discard.Activated:Connect(function()
  if source and not pending then
@@ -241,7 +316,7 @@ local function point(input)
 end
 local function inCell(pos)
  for i,c in ipairs(cells) do
-  if i<=9 or (open and tab=="bag") then
+  if i<=9 or (open and (tab=="bag" or tab=="furnace")) then
    local a,b=c.cell.AbsolutePosition,c.cell.AbsoluteSize
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then return i end
   end
@@ -253,7 +328,8 @@ local function activate(i)
  if os.clock()<suppressUntil or not ready() or revision<0 then return end
  if not open then
   if i<=9 then remote:FireServer("select",i) end
- elseif tab~="bag" then return
+ elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,i,false)
+ elseif tab~="bag" and tab~="furnace" then return
  elseif source then
   if source==i then source=false; split=false; refresh() else move(source,i) end
  elseif slots[i] then source=i; refresh() end
@@ -261,7 +337,7 @@ end
 for i,c in ipairs(cells) do
  c.cell.Activated:Connect(function() task.defer(activate,i) end)
  c.cell.InputBegan:Connect(function(input)
-  if not open or tab~="bag" or not slots[i] or not ready() then return end
+  if not open or (tab~="bag" and tab~="furnace") or not slots[i] or not ready() then return end
   if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
   if pointer then return end
   pointer={input=input,index=i,initial=point(input)}
@@ -284,7 +360,14 @@ UIS.InputEnded:Connect(function(input)
  local p=pointer; pointer=nil; ghost.Visible=false
  if not p.drag then return end
  suppressUntil=os.clock()+.20
- local dest=inCell(point(input))
+ local pos=point(input)
+ if tab=="furnace" then
+  for role,cell in pairs(furnaceCells) do
+   local a,b=cell.button.AbsolutePosition,cell.button.AbsoluteSize
+   if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then transfer(role,p.index,true); return end
+  end
+ end
+ local dest=inCell(pos)
  if dest and dest~=p.index and slots[p.index] then move(p.index,dest) end
 end)
 local function targetAt(screen)
@@ -312,7 +395,7 @@ local preview,placementPoint
 local rotateButton=button(gui,"Girar 90° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
 rotateButton.Visible=false
 rotateButton.Activated:Connect(function() rotation=(rotation+1)%4 end)
-local function placing() return ready() and not open and slots[selected] and slots[selected].id=="bench" end
+local function placing() return ready() and not open and slots[selected] and (slots[selected].id=="bench" or slots[selected].id=="furnace") end
 local function getPoint(screen)
  local cam=workspace.CurrentCamera
  if not cam then return nil end
@@ -334,8 +417,10 @@ Run.RenderStepped:Connect(function()
  rotateButton.Visible=true
  if os.clock()-lastPreview<.08 then return end
  lastPreview=os.clock()
+ local kind=slots[selected].id
+ if preview and preview:GetAttribute("PreviewKind")~=kind then preview:Destroy(); preview=nil end
  if not preview then
-  preview=Models.make("bench"); preview.Name="BenchPreview"
+  preview=Models.make(kind); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind)
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.5; p.Material=Enum.Material.SmoothPlastic end end
   preview.Parent=workspace
  end
@@ -371,6 +456,10 @@ end)
 remote.OnClientEvent:Connect(function(kind,a,b,c)
  if kind=="state" then
   if c>=revision then slots,selected,revision=a,b,c; pending=false; refresh() end
+ elseif kind=="furnace" then
+  if a~=furnaceId then furnaceSource=nil; source=false end
+  furnaceId,furnaceState=a,b
+  if open then refresh() end
  elseif kind=="notice" then showNotice(a)
  elseif kind=="hit" and typeof(a)=="Instance" and a.Parent then
   local trunk=a:FindFirstChild("Trunk") or a.PrimaryPart

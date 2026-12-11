@@ -14,6 +14,21 @@ Items.Definitions={
  furnace={name="Fornalha",kind="placeable",max=99,model="furnace"},
  bench={name="Bancada",kind="placeable",max=99,model="bench"},
  wood={name="Madeira",kind="material",max=99,model="wood"},
+ wood_hammer={name="Martelo de madeira",kind="tool",max=1,model="wood_hammer"},
+ stone_hammer={name="Martelo de pedra",kind="tool",max=1,model="stone_hammer"},
+ wood_foundation={name="Fundação de madeira",kind="placeable",max=64,model="wood_foundation"},
+ wood_wall={name="Parede de madeira",kind="placeable",max=64,model="wood_wall"},
+ wood_roof={name="Telhado de madeira",kind="placeable",max=64,model="wood_roof"},
+ wood_door={name="Parede com porta",kind="placeable",max=64,model="wood_door"},
+ wood_window={name="Parede com janela",kind="placeable",max=64,model="wood_window"},
+ wood_ramp={name="Rampa de madeira",kind="placeable",max=64,model="wood_ramp"},
+ wood_stairs={name="Escada de madeira",kind="placeable",max=64,model="wood_stairs"},
+ wood_triangle={name="Parede triangular",kind="placeable",max=64,model="wood_triangle"},
+ wood_pillar={name="Pilar de madeira",kind="placeable",max=64,model="wood_pillar"},
+ wood_table={name="Mesa de madeira",kind="placeable",max=32,model="wood_table"},
+ wood_chair={name="Cadeira de madeira",kind="placeable",max=32,model="wood_chair"},
+ chest={name="Baú",kind="placeable",max=64,model="chest"},
+ torch={name="Tocha",kind="placeable",max=64,model="torch"},
 }
 Items.Slots=18
 function Items.validIndex(i) return type(i)=="number" and i%1==0 and i>=1 and i<=Items.Slots end

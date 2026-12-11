@@ -73,16 +73,16 @@ function B.tick(player,root)
  local id,state=B.nearest(pos)
  return changed,id,state
 end
-function B.place(player,point,turn,kind)
+function B.place(player,point,turn,kind,candidate)
  if kind~="bench" and kind~="furnace" then return false,"Estação inválida." end
- local at=Placement.candidate(player.Character,point,turn)
+ local at=if candidate then CFrame.new(candidate.p)*CFrame.Angles(0,candidate.angle,0) else Placement.candidate(player.Character,point,turn)
  if not at then return false,"Local inadequado para a bancada." end
  local pos=at.Position
  local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
  if player:GetAttribute("WildsLayer")=="cave" then
   if not Caves.has(cx,cz) then return false,"Chunk não carregado." end
   local f,h=Caves.height(pos.X,pos.Z)
-  if h<14 or math.abs(pos.Y-f)>4 then return false,"Sem espaço na caverna." end
+  if h<14 or (not candidate and math.abs(pos.Y-f)>4) or pos.Y+4>f+h then return false,"Sem espaço na caverna." end
  else
   if not Chunk.land(cx,cz) or not Chunk.has(cx,cz) then return false,"Escolha terra firme." end
  end
@@ -93,5 +93,25 @@ function B.place(player,point,turn,kind)
  if kind=="furnace" then records[id].state=F.new() end
  spawn(id,records[id])
  return true,if kind=="furnace" then "Fornalha posicionada." else "Bancada posicionada."
+end
+function B.demolish(player,point,canDrop)
+ if typeof(point)~="Vector3" then return nil end
+ local char=player.Character; local head=char and char:FindFirstChild("Head")
+ if not head or (head.Position-point).Magnitude>26 then return nil end
+ local delta=point-head.Position; if delta.Magnitude<.05 then return nil end
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={char}
+ local hit=workspace:Raycast(head.Position,delta.Unit*(delta.Magnitude+.7),q)
+ if not hit or (hit.Position-point).Magnitude>2 then return nil end
+ local model=hit.Instance:FindFirstAncestorOfClass("Model")
+ for id,m in pairs(live) do if model==m then
+  local e=records[id]; local kind=e.kind or "bench"; local loot={{id=kind,n=1}}
+  if kind=="furnace" then
+   local s=e.state
+   for _,v in ipairs({{"iron_ore",s.ore},{"iron_bar",s.output},{"wood",s.wood},{"coal",s.coal},{"charcoal",s.charcoal}}) do if v[2]>0 then table.insert(loot,{id=v[1],n=v[2]}) end end
+  end
+  if not canDrop(#loot) then return nil end
+  local p=cf(e).Position; m:Destroy(); live[id]=nil; records[id]=nil
+  return loot,p+Vector3.new(0,1.4,0)
+ end end
 end
 return B

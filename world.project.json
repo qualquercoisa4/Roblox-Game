@@ -61,6 +61,9 @@
       },
       "Benches": {
         "$path": "src/world/Benches.luau"
+      },
+      "Buildings": {
+        "$path": "src/world/Buildings.luau"
       }
     },
     "StarterPlayer": {
@@ -126,6 +129,12 @@
       },
       "Language": {
         "$path": "src/shared/Language.luau"
+      },
+      "BuildModels": {
+        "$path": "src/shared/BuildModels.luau"
+      },
+      "BuildRules": {
+        "$path": "src/shared/BuildRules.luau"
       }
     }
   }

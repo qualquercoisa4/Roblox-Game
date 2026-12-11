@@ -85,7 +85,8 @@ function Inventory.craft(catalog,inv,recipe)
    end
   end
  end
- if Inventory.add(catalog,draft,recipe.output,1)~=1 then return false,"Inventário cheio." end
+ local count=recipe.count or 1
+ if Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end
  inv.slots=draft.slots; inv.revision+=1
  return true
 end

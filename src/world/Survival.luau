@@ -13,6 +13,8 @@ local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local Ore=require(RS:WaitForChild("OreRules"))
 local Recipes=require(RS:WaitForChild("Recipes"))
 local Benches=require(script.Parent:WaitForChild("Benches"))
+local Buildings=require(script.Parent:WaitForChild("Buildings"))
+local BuildModels=require(RS:WaitForChild("BuildModels"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
@@ -102,7 +104,7 @@ local function spawnDrop(id,d)
  local kind=Items.Definitions[d.id].model
  local m=Models.make(kind); m.Name="Drop_"..id
  m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" or kind=="stone" or kind=="coal" or kind=="iron_ore" or kind=="bench" then 0 else math.pi/2))
- if kind=="bench" or kind=="furnace" then m:ScaleTo(.3) end
+ if kind=="bench" or kind=="furnace" then m:ScaleTo(.3) elseif BuildModels.isPiece(kind) then m:ScaleTo(.12) end
  m.Parent=dropFolder
  visuals[id]=m
  return m
@@ -342,14 +344,31 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  elseif action=="place" then
   if not root() or c~=inventory.revision then send(ack); return end
   local _,slot=selected()
-  if not slot or (slot.id~="bench" and slot.id~="furnace") then send(ack); return end
-  local ok,err=Benches.place(player,a,b,slot.id)
+  if not slot then send(ack); return end
+  local ok,err
+  if BuildModels.isPiece(slot.id) then
+   ok=Buildings.place(slot.id,a,b); err=if ok then "Construção posicionada." else "Encaixe inválido."
+  elseif slot.id=="bench" or slot.id=="furnace" then
+   if type(b)=="table" then local candidate=Buildings.stationCandidate(slot.id,a,b); if candidate then ok,err=Benches.place(player,a,0,slot.id,candidate) end
+   else ok,err=Benches.place(player,a,b,slot.id) end
+  end
+  if not err then err="Encaixe inválido." end
   if ok then
    slot.n-=1
    if slot.n==0 then inventory.slots[inventory.selected]=false end
    inventory.revision+=1; onDirty(); equip()
   end
   message(err); send(ack)
+ elseif action=="demolish" then
+  local _,slot=selected()
+  if not slot or not BuildModels.isHammer(slot.id) then send(ack); return end
+  local loot,at=Buildings.demolish(a,function(n) return dropCount+n<=MAX_DROPS end)
+  if not loot then loot,at=Benches.demolish(player,a,function(n) return dropCount+n<=MAX_DROPS end) end
+  if loot then for _,s in ipairs(loot) do addDrop(Http:GenerateGUID(false),s.id,s.n,at,os.time()+1) end; onDirty(); message("Construção desmontada.") end
+  send(ack)
+ elseif action=="chest" then
+  if c==inventory.revision and Buildings.transfer(a,inventory,b) then onDirty(); equip() end
+  send(ack); remote:FireClient(player,"chestState",a,Buildings.chestState(a))
  elseif action=="furnace" then
   local hr=root()
   if not hr or c~=inventory.revision or type(b)~="table" or type(a)~="string" then send(ack); return end
@@ -379,6 +398,7 @@ function Survival.init(record,p,canEdit,dirty)
  player=p; allowed=canEdit; onDirty=dirty
  inventory=Inv.new(Items,record.inventory)
  Benches.init(record)
+ Buildings.init(record,p,canEdit,dirty,function(...) if p.Parent then remote:FireClient(p,...) end end)
  drops=record.drops or {}
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
@@ -398,6 +418,7 @@ function Survival.start()
     end
     if os.clock()-lastStation>=.18 then
      lastStation=os.clock()
+     Buildings.tick(root())
      local changed,id,state=Benches.tick(player,root())
      if changed then onDirty() end
      local signature=state and table.concat({state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")

@@ -115,6 +115,7 @@ function Store.save(owner,id,token,snapshot,release)
 		if snapshot.layer then w.layer=snapshot.layer end
 		if snapshot.minedOres then w.minedOres=snapshot.minedOres end
 		if snapshot.benches then w.benches=snapshot.benches end
+		if snapshot.buildings then w.buildings=snapshot.buildings end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
 		w.lease=if release then nil else {token=token,expires=now+Store.LeaseSeconds}
 		accepted=true

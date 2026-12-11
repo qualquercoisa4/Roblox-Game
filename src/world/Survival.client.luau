@@ -13,6 +13,8 @@ local Recipes=require(RS:WaitForChild("Recipes"))
 local Placement=require(RS:WaitForChild("Placement"))
 local Ore=require(RS:WaitForChild("OreRules"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
+local BuildModels=require(RS:WaitForChild("BuildModels"))
+local BuildRules=require(RS:WaitForChild("BuildRules"))
 local slots=table.create(18,false)
 local selected,revision=1,-1
 local open=false
@@ -20,6 +22,8 @@ local tab="bag"
 local recipeRows={}
 local refreshCraft
 local furnaceId,furnaceState
+local chestId,chestSlots,chestSource
+local refreshChest
 local furnaceCells={}
 local furnaceSource
 local source,split=false,false
@@ -135,7 +139,7 @@ for i=1,18 do
 end
 local function setOpen(value)
  open=value; bag.Visible=open
- if not open then tab="bag" end
+ if not open then tab="bag"; chestId=nil; chestSlots=nil; chestSource=nil end
  source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
@@ -287,14 +291,16 @@ refreshCraft=function()
  benchTab.BackgroundColor3=if tab=="bench" then Color3.fromRGB(75,88,57) else C.slot
  furnaceTab.BackgroundColor3=if tab=="furnace" then Color3.fromRGB(104,85,48) else C.slot
  local machine=tab=="furnace"
- local inventoryView=tab=="bag" or machine
- bagRow.Visible=inventoryView; title.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView; discard.Visible=tab=="bag"
+ local chestMode=tab=="chest"
+ local inventoryView=tab=="bag" or machine or chestMode
+ bagRow.Visible=inventoryView; title.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView and not chestMode; discard.Visible=tab=="bag"
  craft.Visible=not inventoryView; furnacePanel.Visible=machine
- bag.Size=UDim2.new(1,0,0,if machine then 244 elseif inventoryView then 168 else 224)
- title.Position=UDim2.fromOffset(8,if machine then 154 else 35)
- count.Position=UDim2.new(.47,0,0,if machine then 154 else 35)
- bagRow.Position=UDim2.fromOffset(0,if machine then 168 else 49)
- hint.Position=UDim2.fromOffset(8,if machine then 222 else 107)
+ if refreshChest then refreshChest(chestMode) end
+ bag.Size=UDim2.new(1,0,0,if chestMode then 306 elseif machine then 244 elseif inventoryView then 168 else 224)
+ title.Position=UDim2.fromOffset(8,if chestMode then 218 elseif machine then 154 else 35)
+ count.Position=UDim2.new(.47,0,0,if chestMode then 218 elseif machine then 154 else 35)
+ bagRow.Position=UDim2.fromOffset(0,if chestMode then 232 elseif machine then 168 else 49)
+ hint.Position=UDim2.fromOffset(8,if chestMode then 286 elseif machine then 222 else 107)
  hint.Size=UDim2.new(if machine then .73 else 1,-16,0,22)
  divide.Position=UDim2.new(if machine then .73 else 0,8,0,if machine then 221 else 134)
  divide.Size=UDim2.new(if machine then .27 else .48,-10,0,22)
@@ -317,8 +323,33 @@ refreshCraft=function()
   entry.button.Text=if ok then "Fabricar" else "Faltam itens"
  end
 end
+local chestPanel=Instance.new("Frame"); chestPanel.Size=UDim2.new(1,-14,0,172); chestPanel.Position=UDim2.fromOffset(7,37); chestPanel.BackgroundColor3=C.base; chestPanel.Visible=false; chestPanel.Parent=bag
+local chestCells={}
+for i=1,27 do
+ local col,row=(i-1)%9,math.floor((i-1)/9)
+ local b=button(chestPanel,"",UDim2.new(col/9,2,0,row*57),UDim2.new(1/9,-4,0,54))
+ local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-3,1,-4); view.BackgroundTransparency=1; view.Parent=b
+ local qty=label(b,"",UDim2.new(0,2,1,-15),UDim2.new(1,-4,0,14),11); qty.TextXAlignment=Enum.TextXAlignment.Right
+ chestCells[i]={button=b,view=view,qty=qty}
+ b.Activated:Connect(function()
+  if pending or not chestId or tab~="chest" then return end
+  if source then request("chest",chestId,{from=source,to=i,deposit=true}); source=false; chestSource=nil; refresh()
+  elseif chestSlots and chestSlots[i] then
+   if chestSource==i then request("chest",chestId,{from=i,deposit=false}); chestSource=nil else chestSource=i end; refresh()
+  end
+ end)
+end
+refreshChest=function(visible)
+ chestPanel.Visible=visible
+ if not visible then return end
+ for i,c in ipairs(chestCells) do
+  local s=chestSlots and chestSlots[i]; local id=s and s.id or nil
+  if id~=c.id then renderModel(c.view,id); c.id=id end
+  c.qty.Text=if s then tostring(s.n) else ""; c.button.BackgroundColor3=if chestSource==i then Color3.fromRGB(104,85,48) else C.slot
+ end
+end
 local function switchTab(t)
- tab=t; source=false; furnaceSource=nil; split=false; pointer=nil; refresh()
+ tab=t; source=false; furnaceSource=nil; chestSource=nil; split=false; pointer=nil; refresh()
 end
 bagTab.Activated:Connect(function() switchTab("bag") end)
 handTab.Activated:Connect(function() switchTab("hand") end)
@@ -345,7 +376,7 @@ local function point(input)
 end
 local function inCell(pos)
  for i,c in ipairs(cells) do
-  if i<=9 or (open and (tab=="bag" or tab=="furnace")) then
+  if i<=9 or (open and (tab=="bag" or tab=="furnace" or tab=="chest")) then
    local a,b=c.cell.AbsolutePosition,c.cell.AbsoluteSize
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then return i end
   end
@@ -358,6 +389,11 @@ local function activate(i)
  if not open then
   if i<=9 then request("select",i,false) end
  elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,i,false)
+ elseif tab=="chest" then
+  if pending then return end
+  if chestSource then request("chest",chestId,{from=chestSource,to=i,deposit=false}); chestSource=nil
+  elseif source==i then request("chest",chestId,{from=i,deposit=true}); source=false
+  elseif slots[i] then source=i end; refresh()
  elseif tab~="bag" and tab~="furnace" then return
  elseif source then
   if source==i then source=false; split=false; refresh() else move(source,i) end
@@ -366,7 +402,7 @@ end
 for i,c in ipairs(cells) do
  c.cell.Activated:Connect(function() task.defer(activate,i) end)
  c.cell.InputBegan:Connect(function(input)
-  if not open or (tab~="bag" and tab~="furnace") or not slots[i] or not ready() then return end
+  if not open or (tab~="bag" and tab~="furnace" and tab~="chest") or not slots[i] or not ready() then return end
   if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
   if pointer then return end
   pointer={input=input,index=i,initial=point(input)}
@@ -404,6 +440,9 @@ UIS.InputEnded:Connect(function(input)
   if dest then transfer(p.role,dest,false) end
   return
  end
+ if tab=="chest" and chestId then
+  for i,c in ipairs(chestCells) do local a,b=c.button.AbsolutePosition,c.button.AbsoluteSize; if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then request("chest",chestId,{from=p.index,to=i,deposit=true}); return end end
+ end
  if tab=="furnace" then
   for role,cell in pairs(furnaceCells) do
    local a,b=cell.button.AbsolutePosition,cell.button.AbsoluteSize
@@ -434,18 +473,21 @@ local function attack(target)
  lastSwing=os.clock(); remote:FireServer("attack",target)
 end
 local rotation=0
+local inverted=false
 local preview,placementPoint
-local rotateButton=button(gui,"Girar 90° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
+local rotateButton=button(gui,"Girar 15° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
+local invertButton=button(gui,"Inverter [X]",UDim2.new(.5,70,1,-120),UDim2.fromOffset(105,32)); invertButton.Visible=false
+invertButton.Activated:Connect(function() inverted=not inverted end)
 rotateButton.Visible=false
-rotateButton.Activated:Connect(function() rotation=(rotation+1)%4 end)
-local function placing() return ready() and not open and slots[selected] and (slots[selected].id=="bench" or slots[selected].id=="furnace") end
+rotateButton.Activated:Connect(function() rotation=(rotation+1)%24 end)
+local function placing() return ready() and not open and slots[selected] and BuildModels.sizes[slots[selected].id]~=nil end
 local function getPoint(screen)
  local cam=workspace.CurrentCamera
  if not cam then return nil end
  local ray=cam:ViewportPointToRay(screen.X,screen.Y)
  local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances=player.Character and {player.Character} or {}
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
- if hit and hit.Instance==workspace.Terrain then return hit.Position end
+ return hit
 end
 local function aimedScreen()
  local cam=workspace.CurrentCamera
@@ -455,33 +497,42 @@ local lastPreview=0
 Run.RenderStepped:Connect(function()
  if not placing() then
   if preview then preview:Destroy(); preview=nil end
-  rotateButton.Visible=false; placementPoint=nil; return
+  rotateButton.Visible=false; invertButton.Visible=false; placementPoint=nil; return
  end
  rotateButton.Visible=true
  if os.clock()-lastPreview<.08 then return end
  lastPreview=os.clock()
  local kind=slots[selected].id
+ invertButton.Visible=kind=="wood_triangle"
  if preview and preview:GetAttribute("PreviewKind")~=kind then preview:Destroy(); preview=nil end
  if not preview then
   preview=Models.make(kind); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind)
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.5; p.Material=Enum.Material.SmoothPlastic end end
   preview.Parent=workspace
  end
- local point=getPoint(aimedScreen())
- local cf=point and Placement.candidate(player.Character,point,rotation)
- placementPoint=cf and point or nil
- if not point then
+ local hit=getPoint(aimedScreen())
+ local c=hit and BuildRules.candidate(player.Character,kind,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface")
+ placementPoint=c and hit.Position or nil
+ if not hit then
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 end end
  else
-  preview:PivotTo(cf or CFrame.new(point)*CFrame.Angles(0,rotation*math.pi*.5,0))
-  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=.47; p.Color=if cf then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
+  -- Recreate only if inversion changes: avoid repeatedly rolling the same model.
+  if preview:GetAttribute("InvertedPreview")~=(inverted and kind=="wood_triangle") then
+   preview:Destroy(); preview=Models.make(kind,true); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind); preview:SetAttribute("InvertedPreview",inverted and kind=="wood_triangle")
+   if inverted and kind=="wood_triangle" then BuildRules.apply(preview,{p=Vector3.zero,angle=0,inverted=true}) end
+   preview.Parent=workspace
+  end
+  preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
  end
 end)
 local function useWorld(screen)
  if placing() then
-  local point=getPoint(if UIS.TouchEnabled then aimedScreen() else screen)
-  if point and Placement.candidate(player.Character,point,rotation) then request("place",point,rotation)
-  else showNotice("Posição inválida. Mire em terreno plano próximo.") end
+  local hit=getPoint(if UIS.TouchEnabled then aimedScreen() else screen)
+  if hit and BuildRules.candidate(player.Character,slots[selected].id,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface") then request("place",hit.Position,{step=rotation,inverted=inverted}); rotation=0
+  else showNotice("Encaixe inválido.") end
+ elseif slots[selected] and BuildModels.isHammer(slots[selected].id) then
+  local hit=getPoint(if UIS.TouchEnabled then aimedScreen() else screen); if hit then request("demolish",hit.Position,false) end
  else attack(targetAt(screen)) end
 end
 UIS.TouchTapInWorld:Connect(function(pos,processed)
@@ -491,7 +542,8 @@ local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
  if input.KeyCode==Enum.KeyCode.E then toggle(); return end
- if input.KeyCode==Enum.KeyCode.R and placing() then rotation=(rotation+1)%4; return end
+ if input.KeyCode==Enum.KeyCode.R and placing() then rotation=(rotation+(if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then -1 else 1))%24; return end
+ if input.KeyCode==Enum.KeyCode.X and placing() then inverted=not inverted; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
@@ -502,6 +554,10 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
    slots,selected,revision=a,b,c; pending=false; predictedFurnace=nil; refresh()
    if queuedSelection then local nextSlot=queuedSelection; queuedSelection=nil; if nextSlot~=selected then request("select",nextSlot,false) end end
   end
+ elseif kind=="chestOpen" then
+  if ready() then setOpen(true); chestId=a; chestSlots=b; chestSource=nil; tab="chest"; refresh() end
+ elseif kind=="chestState" then
+  if a==chestId then chestSlots=b; if not b then chestId=nil; chestSource=nil; tab="bag" end; refresh() end
  elseif kind=="furnace" then
   local changed=a~=furnaceId
   if changed then furnaceSource=nil; source=false; predictedFurnace=nil end

@@ -21,9 +21,10 @@ function Chunk.init(seed, size)
 	folder.Parent=workspace
 	terrain:Clear()
 	-- Terrain colors are independent from lighting and safe to set at runtime.
-	terrain:SetMaterialColor(Enum.Material.Grass,Color3.fromRGB(100,167,61))
-	terrain:SetMaterialColor(Enum.Material.Ground,Color3.fromRGB(125,105,67))
-	terrain:SetMaterialColor(Enum.Material.Rock,Color3.fromRGB(121,124,115))
+	terrain:SetMaterialColor(Enum.Material.Grass,Color3.fromRGB(87,129,53))
+	terrain:SetMaterialColor(Enum.Material.Ground,Color3.fromRGB(113,92,62))
+	terrain:SetMaterialColor(Enum.Material.Rock,Color3.fromRGB(113,116,108))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass,Color3.fromRGB(75,107,48))
 	Forest.init()
 end
 function Chunk.height(x,z)
@@ -48,12 +49,17 @@ function Chunk.generate(cx,cz)
 		materials[x],occupancies[x]=mx,ox
 		for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
 		for z=1,N do
-			local h=Chunk.height(x0+(x-.5)*4,z0+(z-.5)*4)
+			local px,pz=x0+(x-.5)*4,z0+(z-.5)*4
+			local h=Chunk.height(px,pz)
+			local slope=math.max(math.abs(Chunk.height(px+4,pz)-Chunk.height(px-4,pz)),math.abs(Chunk.height(px,pz+4)-Chunk.height(px,pz-4)))/8
+			local patch=math.noise(px/76+seedX,pz/76+seedZ,14)
+			local fine=math.noise(px/24+seedX,pz/24+seedZ,23)
+			local surface=if slope>.9 then Enum.Material.Rock elseif slope>.49 and fine>.18 then Enum.Material.Ground elseif patch<-.08 or fine<-.24 then Enum.Material.LeafyGrass else Enum.Material.Grass
 			for y=1,NY do
 				local bottom=MIN_Y+(y-1)*4
 				local amount=math.clamp((h-bottom)/4,0,1)
 				ox[y][z]=amount
-				mx[y][z]=if amount==0 then Enum.Material.Air elseif h-bottom<12 then Enum.Material.Grass elseif h-bottom<19 then Enum.Material.Ground else Enum.Material.Rock
+				mx[y][z]=if amount==0 then Enum.Material.Air elseif h-bottom<12 then surface elseif h-bottom<19 then Enum.Material.Ground else Enum.Material.Rock
 			end
 		end
 	end

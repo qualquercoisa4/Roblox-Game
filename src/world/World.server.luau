@@ -61,6 +61,10 @@ local function start(d)
 	workspace:SetAttribute("WorldId",d.worldId)
 	local size=sizes[d.size]
 	Chunk.init(d.seed,size)
+	local lighting=game:GetService("Lighting")
+	local atmosphere=Instance.new("Atmosphere")
+	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
+	atmosphere.Color=Color3.fromRGB(224,231,219); atmosphere.Decay=Color3.fromRGB(133,151,129); atmosphere.Parent=lighting
 	-- Build the nearest 3x3 before allowing characters to spawn.
 	local count=0
 	for dx=-1,1 do

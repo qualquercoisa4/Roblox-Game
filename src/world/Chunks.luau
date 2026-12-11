@@ -1,4 +1,5 @@
 local Chunk = {}
+local Forest=require(script.Parent:WaitForChild("Forest"))
 Chunk.Size=128
 Chunk.Resolution=4
 local N=32
@@ -19,6 +20,11 @@ function Chunk.init(seed, size)
 	folder.Name="GeneratedChunks"
 	folder.Parent=workspace
 	terrain:Clear()
+	-- Terrain colors are independent from lighting and safe to set at runtime.
+	terrain:SetMaterialColor(Enum.Material.Grass,Color3.fromRGB(100,167,61))
+	terrain:SetMaterialColor(Enum.Material.Ground,Color3.fromRGB(125,105,67))
+	terrain:SetMaterialColor(Enum.Material.Rock,Color3.fromRGB(121,124,115))
+	Forest.init()
 end
 function Chunk.height(x,z)
 	local a=math.noise(x/270+seedX,z/270+seedZ,.71)
@@ -47,7 +53,7 @@ function Chunk.generate(cx,cz)
 				local bottom=MIN_Y+(y-1)*4
 				local amount=math.clamp((h-bottom)/4,0,1)
 				ox[y][z]=amount
-				mx[y][z]=if amount==0 then Enum.Material.Air elseif h-bottom<8 then Enum.Material.Grass elseif h-bottom<19 then Enum.Material.Ground else Enum.Material.Rock
+				mx[y][z]=if amount==0 then Enum.Material.Air elseif h-bottom<12 then Enum.Material.Grass elseif h-bottom<19 then Enum.Material.Ground else Enum.Material.Rock
 			end
 		end
 	end
@@ -57,23 +63,7 @@ function Chunk.generate(cx,cz)
 	local f=Instance.new("Folder")
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
-	-- Stable decorations are derived from coordinates and world seed.
-	local hash=math.floor((cx*73856093+cz*19349663+seedX*100000+seedZ*10000)%2147483647)
-	local rng=Random.new(hash)
-	for i=1,9 do
-		local x,z=x0+rng:NextNumber(8,120),z0+rng:NextNumber(8,120)
-		if Vector2.new(x,z).Magnitude>30 and math.noise(x/100+seedX,z/100+seedZ,19)>-.15 then
-			local h=Chunk.height(x,z)
-			local ht=rng:NextNumber(9,15)
-			local trunk=Instance.new("Part")
-			trunk.Name="TreeTrunk"; trunk.Size=Vector3.new(1.9,ht,1.9); trunk.Position=Vector3.new(x,h+ht/2-1,z)
-			trunk.Anchored=true; trunk.Material=Enum.Material.Wood; trunk.Color=Color3.fromRGB(104,75,50); trunk.Parent=f
-			local leaf=Instance.new("Part")
-			leaf.Name="Canopy"; leaf.Shape=Enum.PartType.Ball; leaf.Size=Vector3.new(ht*.86,ht*.9,ht*.86)
-			leaf.Position=Vector3.new(x,h+ht*.9,z); leaf.Anchored=true; leaf.CanCollide=false; leaf.CanTouch=false
-			leaf.Material=Enum.Material.Grass; leaf.Color=Color3.fromRGB(57,102+rng:NextInteger(0,25),57); leaf.Parent=f
-		end
-	end
+	Forest.populate(f,cx,cz,seedX,seedZ,Chunk.height)
 end
 function Chunk.entries() return generated end
 function Chunk.remove(cx,cz)

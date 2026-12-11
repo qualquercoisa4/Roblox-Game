@@ -16,6 +16,9 @@
       },
       "Chunks": {
         "$path": "src/world/Chunks.luau"
+      },
+      "Forest": {
+        "$path": "src/world/Forest.luau"
       }
     },
     "StarterPlayer": {
@@ -27,18 +30,21 @@
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 13.5,
-        "Brightness": 2,
+        "ClockTime": 12.8,
+        "Brightness": 2.8,
         "Ambient": [
-          0.48,
-          0.5,
-          0.44
+          0.57,
+          0.59,
+          0.55
         ],
         "OutdoorAmbient": [
-          0.65,
-          0.68,
-          0.61
-        ]
+          0.71,
+          0.75,
+          0.69
+        ],
+        "ExposureCompensation": 0.15,
+        "EnvironmentDiffuseScale": 0.35,
+        "EnvironmentSpecularScale": 0.25
       }
     }
   }

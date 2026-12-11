@@ -11,6 +11,9 @@
       },
       "WorldScale": {
         "$path": "src/shared/WorldScale.luau"
+      },
+      "Language": {
+        "$path": "src/shared/Language.luau"
       }
     },
     "ServerScriptService": {

@@ -23,11 +23,13 @@ local function part(name, size, pos, color, material, parent)
 	p.Parent=parent or map
 	return p
 end
-local grass=Color3.fromRGB(80,112,70)
+local grass=Color3.fromRGB(76,109,61)
 local stone=Color3.fromRGB(105,103,92)
 local wood=Color3.fromRGB(94,64,43)
-local sand=Color3.fromRGB(177,159,122)
+local sand=Color3.fromRGB(144,120,84)
 part("Ground",Vector3.new(190,8,150),Vector3.new(0,-4,0),grass,Enum.Material.Grass)
+workspace.Terrain:SetMaterialColor(Enum.Material.Grass,grass)
+workspace.Terrain:SetMaterialColor(Enum.Material.Rock,stone)
 part("Path",Vector3.new(16,.2,95),Vector3.new(0,.1,5),sand,Enum.Material.Ground)
 part("Cross path",Vector3.new(116,.2,15),Vector3.new(0,.12,-22),sand,Enum.Material.Ground)
 local plaza=part("Plaza",Vector3.new(2,39,39),Vector3.new(0,.3,4),stone,Enum.Material.Slate)
@@ -60,38 +62,63 @@ local function sign(p,text,size)
 	label.Text=text
 	label.Parent=sg
 end
-local title=part("Title",Vector3.new(49,6,1),Vector3.new(0,14,-40),wood,Enum.Material.WoodPlanks)
+local title=part("Title",Vector3.new(49,6,1),Vector3.new(0,15,-41),wood,Enum.Material.WoodPlanks)
 sign(title,"BLANK WILDS")
-local function portal(x, label, action, color)
-	local z=-28
-	local f=Instance.new("Folder")
-	f.Name=action
-	f.Parent=map
-	part("Base",Vector3.new(23,1,17),Vector3.new(x,.5,z),stone,Enum.Material.Slate,f)
-	for _,dx in ipairs({-8,8}) do
-		part("Post",Vector3.new(2.7,12,3),Vector3.new(x+dx,7,z),wood,Enum.Material.Wood,f)
-	end
-	part("Lintel",Vector3.new(19,2.6,3),Vector3.new(x,13,z),wood,Enum.Material.Wood,f)
-	local board=part("Sign",Vector3.new(19,3,1),Vector3.new(x,10.4,z+1.6),wood,Enum.Material.WoodPlanks,f)
-	sign(board,label)
-	local glow=part("Portal",Vector3.new(13,8,1),Vector3.new(x,5,z),color,Enum.Material.Neon,f)
-	glow.Transparency=.45
-	glow.CanCollide=false
-	local prompt=Instance.new("ProximityPrompt")
-	prompt.ActionText=label
-	prompt.ObjectText="Blank Wilds"
-	prompt.HoldDuration=0
-	prompt.MaxActivationDistance=12
-	prompt.RequiresLineOfSight=false
-	prompt.Parent=glow
-	prompt.Triggered:Connect(function(player)
-		event:FireClient(player,"open",action)
-	end)
+for _,dx in ipairs({-23,23}) do part("TitleSupport",Vector3.new(1.4,14,1.4),Vector3.new(dx,7,-41),wood,Enum.Material.Wood) end
+local function lantern(parent,x,y,z)
+ local base=part("Lantern",Vector3.new(.7,1.1,.7),Vector3.new(x,y,z),Color3.fromRGB(233,172,78),Enum.Material.Neon,parent); base.CanCollide=false
+ local cap=part("LanternCap",Vector3.new(.93,.18,.93),Vector3.new(x,y+.65,z),Color3.fromRGB(60,54,44),Enum.Material.Metal,parent); cap.CanCollide=false
+ local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=15; light.Brightness=1.25; light.Shadows=false; light.Parent=base
 end
-portal(-35,"CRIAR MUNDO","create",Color3.fromRGB(100,184,113))
-portal(0,"MEUS MUNDOS","saved",Color3.fromRGB(100,158,205))
-portal(35,"ENTRAR EM MUNDO","join",Color3.fromRGB(204,164,84))
+local function portal(x,label,action,color)
+ local z=-28
+ local f=Instance.new("Folder"); f.Name=action; f.Parent=map
+ part("Foundation",Vector3.new(23,1,18),Vector3.new(x,.5,z),stone,Enum.Material.Slate,f)
+ local roof=Color3.fromRGB(69,57,42)
+ for _,dx in ipairs({-9,9}) do
+  for _,dz in ipairs({-5,5}) do
+   part("Post",Vector3.new(1.7,10,1.7),Vector3.new(x+dx,6,z+dz),wood,Enum.Material.Wood,f)
+   part("Foot",Vector3.new(2.3,1.35,2.3),Vector3.new(x+dx,1.55,z+dz),stone,Enum.Material.Rock,f)
+  end
+  part("SideWall",Vector3.new(1.05,5.5,10),Vector3.new(x+dx,3.75,z),wood,Enum.Material.WoodPlanks,f)
+ end
+ part("RearWall",Vector3.new(19,6.2,1.1),Vector3.new(x,4.1,z-5.2),wood,Enum.Material.WoodPlanks,f)
+ for _,side in ipairs({-1,1}) do
+  local r=part("Roof",Vector3.new(23,.75,7.5),Vector3.new(x,12.4,z+side*3.3),roof,Enum.Material.WoodPlanks,f)
+  r.CFrame=CFrame.new(r.Position)*CFrame.Angles(side*math.rad(24),0,0)
+ end
+ part("Ridge",Vector3.new(23,1,1.1),Vector3.new(x,14,z),wood,Enum.Material.Wood,f)
+ local board=part("Sign",Vector3.new(18.5,2.5,.45),Vector3.new(x,9.15,z+5.95),Color3.fromRGB(64,52,36),Enum.Material.WoodPlanks,f)
+ sign(board,label)
+ for _,dx in ipairs({-7.5,7.5}) do lantern(f,x+dx,7,z+6.1) end
+ local rug=part("TrailRug",Vector3.new(12,.14,5.5),Vector3.new(x,1.08,z+2),color,Enum.Material.Fabric,f); rug.CanCollide=false
+ local trigger=part("Interaction",Vector3.new(8,4,3),Vector3.new(x,3,z+3),wood,Enum.Material.Wood,f); trigger.Transparency=1; trigger.CanCollide=false; trigger.CanQuery=false; trigger.CanTouch=false
+ local prompt=Instance.new("ProximityPrompt"); prompt.ActionText=label; prompt.ObjectText="Blank Wilds"; prompt.HoldDuration=0
+ prompt.MaxActivationDistance=14; prompt.RequiresLineOfSight=false; prompt.Parent=trigger
+ prompt.Triggered:Connect(function(player) event:FireClient(player,"open",action) end)
+end
+portal(-35,"CRIAR MUNDO","create",Color3.fromRGB(97,122,69))
+portal(0,"MEUS MUNDOS","saved",Color3.fromRGB(90,117,125))
+portal(35,"ENTRAR EM MUNDO","join",Color3.fromRGB(143,104,58))
 
+-- Timber seating and supplies around the camp.
+for i=0,3 do
+ local a=i*math.pi/2+math.pi/4
+ local cf=CFrame.new(math.cos(a)*12,0,4+math.sin(a)*12)*CFrame.Angles(0,-a-math.pi/2,0)
+ local p=part("BenchSeat",Vector3.new(7,.65,2.3),(cf*CFrame.new(0,2,0)).Position,wood,Enum.Material.WoodPlanks); p.CFrame=cf*CFrame.new(0,2,0)
+ for _,dx in ipairs({-2.6,2.6}) do
+  local q=part("BenchLeg",Vector3.new(.6,1.7,.75),(cf*CFrame.new(dx,.95,0)).Position,wood,Enum.Material.Wood); q.CFrame=cf*CFrame.new(dx,.95,0)
+ end
+end
+for _,x in ipairs({-52,52}) do
+ local f=Instance.new("Folder"); f.Name="Supplies"; f.Parent=map
+ for i=0,2 do
+  local q=part("Crate",Vector3.new(3.5,3.3,3.4),Vector3.new(x+(i%2)*3.6,1.65+math.floor(i/2)*3.3,12),wood,Enum.Material.WoodPlanks,f)
+  q.CFrame=CFrame.new(q.Position)*CFrame.Angles(0,i*.12,0)
+ end
+ local pole=part("TorchPost",Vector3.new(.6,6,.6),Vector3.new(x,3,18),wood,Enum.Material.Wood,f)
+ lantern(f,x,6,18)
+end
 local fireBase=part("Fire base",Vector3.new(1,9,9),Vector3.new(0,.7,4),stone,Enum.Material.Cobblestone)
 fireBase.Shape=Enum.PartType.Cylinder
 fireBase.CFrame=CFrame.new(0,.7,4)*CFrame.Angles(0,0,math.pi/2)
@@ -112,31 +139,45 @@ light.Range=24
 light.Brightness=1.7
 light.Parent=ember
 local rng=Random.new(732)
-for i=1,38 do
-	local x,z
-	if i<=20 then
-		x=(if i%2==0 then 1 else -1)*rng:NextNumber(66,88)
-		z=rng:NextNumber(-65,65)
-	else
-		x=rng:NextNumber(-85,85)
-		z=(if i%2==0 then 1 else -1)*rng:NextNumber(55,70)
-	end
-	local h=rng:NextNumber(8,13)
-	part("Trunk",Vector3.new(2,h,2),Vector3.new(x,h/2,z),wood,Enum.Material.Wood)
-	for tier=1,3 do
-		local s=(4-tier)*2.7
-		local p=part("Foliage",Vector3.new(s*2,s*1.4,s*2),Vector3.new(x,h*.68+tier*2.5,z),Color3.fromRGB(39+tier*8,80+tier*10,48+tier*5),Enum.Material.Grass)
-		p.Shape=Enum.PartType.Ball
-		p.CanCollide=false
-	end
+local function tree(x,z)
+ local h=rng:NextNumber(13,20)
+ local bark=part("Trunk",Vector3.new(h,1.9,1.9),Vector3.new(x,h*.5,z),wood,Enum.Material.Wood); bark.Shape=Enum.PartType.Cylinder; bark.CFrame=CFrame.new(bark.Position)*CFrame.Angles(0,0,math.pi/2)
+ local palette={Color3.fromRGB(55,84,44),Color3.fromRGB(69,104,52),Color3.fromRGB(82,117,60)}
+ for tier=1,3 do
+  local width=(4-tier)*3.4
+  local center=Vector3.new(x,h*.61+tier*3,z)
+  -- Faceted silhouettes rather than disconnected green balls.
+  local core=part("Crown",Vector3.new(width*1.35,3.6,width*1.35),center,palette[tier],Enum.Material.LeafyGrass); core.CanCollide=false; core.CanQuery=false; core.CanTouch=false
+  for q=0,3 do
+   local angle=q*math.pi/2
+   local leaf=Instance.new("WedgePart"); leaf.Name="CanopySlope"; leaf.Size=Vector3.new(width,3.8,width*.5); leaf.Anchored=true; leaf.CanCollide=false; leaf.CanTouch=false; leaf.CanQuery=false
+   leaf.CFrame=CFrame.new(center+Vector3.new(math.sin(angle)*width*.49,0,math.cos(angle)*width*.49))*CFrame.Angles(0,angle,0)
+   leaf.Color=palette[tier]; leaf.Material=Enum.Material.LeafyGrass; leaf.Parent=map
+  end
+ end
 end
--- A low stone perimeter keeps the simple lobby walkable.
-for _,x in ipairs({-94,94}) do
-	part("Boundary",Vector3.new(2,3,150),Vector3.new(x,1.5,0),stone,Enum.Material.Rock)
+for i=1,32 do
+ local x,z
+ if i<=18 then x=(if i%2==0 then 1 else -1)*rng:NextNumber(71,88); z=rng:NextNumber(-62,63)
+ else x=rng:NextNumber(-82,82); z=(if i%2==0 then 1 else -1)*rng:NextNumber(57,69) end
+ tree(x,z)
 end
-for _,z in ipairs({-74,74}) do
-	part("Boundary",Vector3.new(190,3,2),Vector3.new(0,1.5,z),stone,Enum.Material.Rock)
+-- Layered natural ridge behind the camp and invisible perimeter collision.
+for i=0,13 do
+ local x=-94+i*14.5
+ local h=rng:NextNumber(12,22)
+ workspace.Terrain:FillBall(Vector3.new(x,-2,-79),h,Enum.Material.Rock)
+ workspace.Terrain:FillBall(Vector3.new(x,h*.33,-79),h*.76,Enum.Material.Grass)
 end
+for _,x in ipairs({-95,95}) do
+ local p=part("Boundary",Vector3.new(3,20,152),Vector3.new(x,10,0),stone,Enum.Material.Rock); p.Transparency=1
+ for i=0,5 do workspace.Terrain:FillBall(Vector3.new(x,-4,-65+i*26),rng:NextNumber(12,19),Enum.Material.Rock) end
+end
+for _,z in ipairs({-75,75}) do
+ local p=part("Boundary",Vector3.new(190,20,3),Vector3.new(0,10,z),stone,Enum.Material.Rock); p.Transparency=1
+end
+Lighting.ClockTime=16.7; Lighting.Brightness=2
+Lighting.OutdoorAmbient=Color3.fromRGB(148,154,129); Lighting.Ambient=Color3.fromRGB(100,102,81)
 local a=Instance.new("Atmosphere")
 a.Density=.23
 a.Haze=1

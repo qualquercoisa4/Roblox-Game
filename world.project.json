@@ -123,6 +123,9 @@
       },
       "FurnaceRules": {
         "$path": "src/shared/FurnaceRules.luau"
+      },
+      "Language": {
+        "$path": "src/shared/Language.luau"
       }
     }
   }

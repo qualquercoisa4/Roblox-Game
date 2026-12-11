@@ -20,13 +20,15 @@ local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Pa
 local player,inventory,drops,allowed,onDirty,dropFolder,fallFolder
 local visuals,damage={},{}
 local lastAttack,lastAction,lastSync=0,0,0
+local actionTokens=24
 local equipped,rig,bag
-local lastRepair=0
+local lastRepair,lastStation=0,0
+local lastFurnaceId,lastFurnaceSignature
 local dropCount=0
 local MAX_DROPS=3500
 local started=false
-local function send()
- if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision) end
+local function send(ack)
+ if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision,ack) end
 end
 local function message(text)
  if player and player.Parent then remote:FireClient(player,"notice",text) end
@@ -303,16 +305,21 @@ local function attack(target)
   end
  end)
 end
-remote.OnServerEvent:Connect(function(p,action,a,b,c)
+remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if p~=player or not inventory then return end
  if action=="sync" then
-  if os.clock()-lastSync>.4 then lastSync=os.clock(); send() end
+  if os.clock()-lastSync>.25 then
+   lastSync=os.clock(); send(a)
+   local hr=root(); if hr then local id,state=Benches.nearest(hr.Position); remote:FireClient(player,"furnace",id,state) end
+  end
   return
  end
  if not started or not allowed or not allowed() then send(); return end
  if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
- if os.clock()-lastAction<.075 then return end
- lastAction=os.clock()
+ local now=os.clock()
+ actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
+ if actionTokens<1 then send(ack); return end
+ actionTokens-=1
  if action=="select" then
   if Inv.select(inventory,a) then onDirty() end
   send(); equip()
@@ -353,7 +360,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c)
   send()
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then
-  if not root() or b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
+  if not root() or c~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
   if player:GetAttribute("WildsLayer")=="cave" then
    local _,clearance=Caves.height(p.X,p.Z)
@@ -387,9 +394,16 @@ function Survival.start()
     pickupTick()
     if os.clock()-lastRepair>=.5 then
      lastRepair=os.clock(); repairBackpack(player.Character); equip()
+    end
+    if os.clock()-lastStation>=.18 then
+     lastStation=os.clock()
      local changed,id,state=Benches.tick(player,root())
      if changed then onDirty() end
-     remote:FireClient(player,"furnace",id,state)
+     local signature=state and table.concat({state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
+     if id~=lastFurnaceId or signature~=lastFurnaceSignature then
+      lastFurnaceId,lastFurnaceSignature=id,signature
+      remote:FireClient(player,"furnace",id,state)
+     end
     end
    end
    task.wait(.09)

@@ -7,6 +7,7 @@ local Run=game:GetService("RunService")
 local player=Players.LocalPlayer
 local remote=RS:WaitForChild("SurvivalEvent")
 local Items=require(RS:WaitForChild("Items"))
+local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Recipes=require(RS:WaitForChild("Recipes"))
 local Placement=require(RS:WaitForChild("Placement"))
@@ -23,6 +24,9 @@ local furnaceCells={}
 local furnaceSource
 local source,split=false,false
 local pending=false
+local requestId=0
+local queuedSelection
+local predictedFurnace
 local pointer
 local suppressUntil=0
 local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
@@ -153,9 +157,9 @@ local function refresh()
  if itemName.Text~="" then itemName.TextStrokeTransparency=.6 end
  hint.Text=if source and slots[source] then Items.Definitions[slots[source].id].name.."  ×"..slots[source].n.."  ·  "..(if split then "Escolha o destino de meia pilha" else "Escolha o destino") else "Selecione ou arraste um item para organizar."
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
- if refreshCraft then refreshCraft() end
+ if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true end
+local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled then remote:FireServer("sync") end
@@ -164,10 +168,35 @@ end
 local function toggle() if ready() then setOpen(not open); refresh() end end
 bagButton.Activated:Connect(toggle); close.Activated:Connect(toggle)
 local function request(action,a,b)
- if pending or revision<0 then return end
+ if revision<0 then return end
+ if pending then
+  if action=="select" then queuedSelection=a end
+  return
+ end
+ requestId+=1; local id=requestId
  pending=true
- remote:FireServer(action,a,b,revision)
- task.delay(.7,function() if pending then pending=false; remote:FireServer("sync") end end)
+ local draft=Inv.new(Items,{slots=slots,selected=selected})
+ local changed=false
+ if action=="select" then changed=Inv.select(draft,a)
+ elseif action=="move" or action=="split" then changed=Inv.move(Items,draft,a,b,action=="split")
+ elseif action=="craft" then
+  for _,r in ipairs(Recipes) do if r.id==a then changed=Inv.craft(Items,draft,r); break end end
+ elseif action=="furnace" and furnaceState then
+  local state=table.clone(furnaceState)
+  changed=Furnace.transfer(Items,draft,state,b.role,b.index,b.deposit,b.half,Inv.add)>0
+  if changed then predictedFurnace=state; furnaceState=state end
+ end
+ if changed then slots,selected=draft.slots,draft.selected; refresh() end
+ remote:FireServer(action,a,b,revision,id)
+ task.spawn(function()
+  for _=1,3 do
+   task.wait(1.5)
+   if not pending or id~=requestId then return end
+   remote:FireServer("sync",id)
+  end
+  task.wait(1.5)
+  if pending and id==requestId then pending=false; predictedFurnace=nil; remote:FireServer("sync"); showNotice("Tente novamente.") end
+ end)
 end
 local craft=Instance.new("ScrollingFrame")
 craft.Name="CraftRecipes"; craft.Size=UDim2.new(1,-14,1,-43); craft.Position=UDim2.fromOffset(7,37)
@@ -200,7 +229,7 @@ furnacePanel.BackgroundColor3=Color3.fromRGB(39,36,30); furnacePanel.Parent=bag;
 corner(furnacePanel,5); stroke(furnacePanel,C.edge,1)
 local roles={{role="ore",title="Ingrediente",x=.07,y=4},{role="fuel",title="Combustível",x=.07,y=61},{role="output",title="Resultado",x=.72,y=29}}
 local function transfer(role,index,deposit)
- if not furnaceId or not furnaceState or tab~="furnace" then return end
+ if pending or not furnaceId or not furnaceState or tab~="furnace" then return end
  request("furnace",furnaceId,{role=role,index=index,deposit=deposit,half=split})
  source=false; furnaceSource=nil; split=false; refresh()
 end
@@ -214,14 +243,13 @@ for _,v in ipairs(roles) do
  if v.role=="output" then caption.Position=UDim2.new(.72,0,0,8); caption.Size=UDim2.new(.21,0,0,17) end
  furnaceCells[v.role]={button=box,icon=icon,qty=qty,id=nil}
  box.Activated:Connect(function()
-  if os.clock()<suppressUntil or pending or not open or tab~="furnace" then return end
+  if os.clock()<suppressUntil or (pointer and pointer.drag) or pending or not open or tab~="furnace" then return end
   if source then transfer(v.role,source,true)
   elseif furnaceSource==v.role then transfer(v.role,false,false)
   elseif furnaceState then
    local _,n=Furnace.item(furnaceState,v.role)
    if n and n>0 then
-    if v.role=="output" then transfer(v.role,false,false)
-    else furnaceSource=v.role; refresh() end
+    furnaceSource=v.role; refresh()
    end
   end
  end)
@@ -297,6 +325,7 @@ benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") th
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
 local function move(a,b)
+ if pending then return end
  if a~=b then request(if split then "split" else "move",a,b) end
  source=false; split=false; refresh()
 end
@@ -305,8 +334,7 @@ divide.Activated:Connect(function()
 end)
 discard.Activated:Connect(function()
  if source and not pending then
-  pending=true; remote:FireServer("discard",source,revision)
-  task.delay(.7,function() pending=false; remote:FireServer("sync") end)
+  request("discard",source,false)
   source=false; split=false; refresh()
  end
 end)
@@ -327,7 +355,7 @@ ghost.BackgroundTransparency=.15; ghost.BackgroundColor3=C.base; ghost.Visible=f
 local function activate(i)
  if os.clock()<suppressUntil or not ready() or revision<0 then return end
  if not open then
-  if i<=9 then remote:FireServer("select",i) end
+  if i<=9 then request("select",i,false) end
  elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,i,false)
  elseif tab~="bag" and tab~="furnace" then return
  elseif source then
@@ -343,13 +371,22 @@ for i,c in ipairs(cells) do
   pointer={input=input,index=i,initial=point(input)}
  end)
 end
+for role,cell in pairs(furnaceCells) do
+ cell.button.InputBegan:Connect(function(input)
+  if not open or tab~="furnace" or not furnaceState or pending or pointer then return end
+  if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+  local id,n=Furnace.item(furnaceState,role)
+  if id and n>0 then pointer={input=input,role=role,initial=point(input),item=id} end
+ end)
+end
 UIS.InputChanged:Connect(function(input)
- if not pointer or not open or not slots[pointer.index] then return end
+ if not pointer or not open or (not pointer.role and not slots[pointer.index]) then return end
  if input~=pointer.input and not (pointer.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement) then return end
  local p=if input.UserInputType==Enum.UserInputType.MouseMovement then UIS:GetMouseLocation() else point(input)
  if (p-pointer.initial).Magnitude>9 then
   pointer.drag=true
-  ghost.Text=Items.Definitions[slots[pointer.index].id].name
+  suppressUntil=os.clock()+.20
+  ghost.Text=Items.Definitions[pointer.item or slots[pointer.index].id].name
   ghost.Position=UDim2.fromOffset(p.X+8,p.Y+8); ghost.Visible=true
  end
 end)
@@ -361,6 +398,11 @@ UIS.InputEnded:Connect(function(input)
  if not p.drag then return end
  suppressUntil=os.clock()+.20
  local pos=point(input)
+ if p.role then
+  local dest=inCell(pos)
+  if dest then transfer(p.role,dest,false) end
+  return
+ end
  if tab=="furnace" then
   for role,cell in pairs(furnaceCells) do
    local a,b=cell.button.AbsolutePosition,cell.button.AbsoluteSize
@@ -450,16 +492,23 @@ UIS.InputBegan:Connect(function(input,processed)
  if input.KeyCode==Enum.KeyCode.E then toggle(); return end
  if input.KeyCode==Enum.KeyCode.R and placing() then rotation=(rotation+1)%4; return end
  local slot=keyMap[input.KeyCode]
- if slot and not open then remote:FireServer("select",slot); return end
+ if slot and not open then request("select",slot,false); return end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
 end)
-remote.OnClientEvent:Connect(function(kind,a,b,c)
+remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
  if kind=="state" then
-  if c>=revision then slots,selected,revision=a,b,c; pending=false; refresh() end
+  if c>=revision and (not pending or ack==requestId) then
+   slots,selected,revision=a,b,c; pending=false; predictedFurnace=nil; refresh()
+   if queuedSelection then local nextSlot=queuedSelection; queuedSelection=nil; if nextSlot~=selected then request("select",nextSlot,false) end end
+  end
  elseif kind=="furnace" then
-  if a~=furnaceId then furnaceSource=nil; source=false end
-  furnaceId,furnaceState=a,b
-  if open then refresh() end
+  local changed=a~=furnaceId
+  if changed then furnaceSource=nil; source=false; predictedFurnace=nil end
+  furnaceId=a
+  if not predictedFurnace or changed then furnaceState=b end
+  if open then
+   if changed then refresh() elseif tab=="furnace" then drawFurnace() end
+  end
  elseif kind=="notice" then showNotice(a)
  elseif kind=="hit" and typeof(a)=="Instance" and a.Parent then
   local trunk=a:FindFirstChild("Trunk") or a.PrimaryPart
@@ -551,6 +600,7 @@ Run.PreSimulation:Connect(function()
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(syncReady)
+player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(function() if player:GetAttribute("WildsMenuOpen") then setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end)
 syncReady()
 task.spawn(function()
  while revision<0 do
@@ -558,3 +608,8 @@ task.spawn(function()
   task.wait(1)
  end
 end)
+
+local Language=require(RS:WaitForChild("Language"))
+Language.bind(gui)
+-- Localize streamed cave prompts too; no translation of player-created names.
+game:GetService("ProximityPromptService").PromptShown:Connect(function(prompt) Language.bindPrompt(prompt) end)

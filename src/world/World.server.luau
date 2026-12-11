@@ -14,7 +14,7 @@ local Survival=require(script.Parent:WaitForChild("Survival"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
-local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=6,9,3
+local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=5,7,3
 Players.CharacterAutoLoads=false
 workspace:SetAttribute("WorldReady",false)
 workspace:SetAttribute("GenerationStatus","Carregando dados...")
@@ -112,7 +112,12 @@ local function ground(x,z)
 	return if hit then hit.Position.Y else Chunk.height(x,z)
 end
 event.OnServerEvent:Connect(function(player,action)
-	if action=="return" then returnLobby(player) end
+	if action=="return" then returnLobby(player)
+	elseif action=="save" and player.UserId==ownerId and acquired and not released and not closing and not transitioning and not busy[player] then
+		busy[player]=true; capture(player)
+		local ok=save(false); busy[player]=nil
+		notify(player,if ok then "Mundo salvo." else "Não foi possível salvar. Tente novamente.")
+	end
 end)
 local function layerGround(x,z,which)
  if which=="cave" then
@@ -315,7 +320,7 @@ local function start(player,record)
 			local queue={}
 			for _,v in pairs(wanted) do table.insert(queue,v) end
 			table.sort(queue,function(a,b) return a.dist<b.dist end)
-			for i=1,math.min(if which=="cave" then 4 else 8,#queue) do
+			for i=1,math.min(if which=="cave" then 2 else 3,#queue) do
 				if transitioning or layer~=which then break end
 				local q=queue[i]
 				local ok,err=pcall(generate,q.x,q.z)
@@ -324,7 +329,7 @@ local function start(player,record)
 			end
 			if transitioning or layer~=which then continue end
 			-- Only the active layer is kept around the player. Geometry of the other layer is released.
-			local budget=8
+			local budget=3
 			for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"}}) do
 				for k,v in pairs(set.entries()) do
 					if budget<=0 or transitioning or layer~=which then break end
@@ -332,7 +337,7 @@ local function start(player,record)
 						-- Keep the current respawn chunk and its immediate neighbors in the active layer.
 						local px,pz=math.floor(spawn.Position.X/64),math.floor(spawn.Position.Z/64)
 						if set.layer~=which or math.abs(v.x-px)>1 or math.abs(v.z-pz)>1 then
-							set.remove(v.x,v.z); budget-=1
+							set.remove(v.x,v.z); budget-=1; task.wait()
 						end
 					end
 				end

@@ -17,6 +17,7 @@ end
 local function cf(e) return CFrame.new(e.p[1],e.p[2],e.p[3])*CFrame.Angles(0,e.angle,0) end
 local function flames(m,e)
  local active=e.state.remaining>0
+ if m:GetAttribute("Burning")==active then return end
  local hearth=m:FindFirstChild("WildsFire")
  if not hearth then
   hearth=Instance.new("Part"); hearth.Name="WildsFire"; hearth.Size=Vector3.new(1.65,.34,1.1)

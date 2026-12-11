@@ -1,0 +1,232 @@
+-- Manual instant PT/EN/ES localization, independent of dashboard translation settings.
+local Players=game:GetService("Players")
+local Teleport=game:GetService("TeleportService")
+local player=Players.LocalPlayer
+local L={}
+local dict={
+ ["Mochila"]={"Backpack","Mochila"},
+ ["MOCHILA  [E]"]={"BACKPACK  [E]","MOCHILA  [E]"},
+ ["FECHAR  [E]"]={"CLOSE  [E]","CERRAR  [E]"},
+ ["INVENTÁRIO"]={"INVENTORY","INVENTARIO"},
+ ["À mão"]={"By hand","A mano"},
+ ["Bancada"]={"Workbench","Banco de trabajo"},
+ ["Fornalha"]={"Furnace","Horno"},
+ ["Fabricar"]={"Craft","Fabricar"},
+ ["Faltam itens"]={"Missing items","Faltan objetos"},
+ ["Dividir pilha"]={"Split stack","Dividir pila"},
+ ["Descartar"]={"Drop","Soltar"},
+ ["Ingrediente"]={"Ingredient","Ingrediente"},
+ ["Combustível"]={"Fuel","Combustible"},
+ ["Resultado"]={"Output","Resultado"},
+ ["Saída cheia"]={"Output full","Salida llena"},
+ ["Adicione minério de ferro"]={"Add iron ore","Añade mineral de hierro"},
+ ["Adicione combustível"]={"Add fuel","Añade combustible"},
+ ["Escolha ingrediente ou combustível."]={"Choose ingredient or fuel.","Elige ingrediente o combustible."},
+ ["Escolha um espaço ou toque novamente para retirar."]={"Choose a slot or tap again to withdraw.","Elige una ranura o toca otra vez para retirar."},
+ ["Toque ou arraste os itens para a fornalha."]={"Tap or drag items into the furnace.","Toca o arrastra objetos al horno."},
+ ["Selecione ou arraste um item para organizar."]={"Select or drag an item to organize.","Selecciona o arrastra un objeto para ordenar."},
+ ["Selecione um espaço e toque em outro, ou arraste."]={"Select a slot and tap another, or drag.","Selecciona una ranura y toca otra, o arrastra."},
+ ["Escolha o destino de meia pilha"]={"Choose where to split","Elige dónde dividir"},
+ ["Escolha o destino"]={"Choose destination","Elige destino"},
+ ["Selecione uma pilha com pelo menos 2 itens."]={"Select a stack with at least 2 items.","Selecciona una pila de al menos 2 objetos."},
+ ["Materiais insuficientes."]={"Not enough materials.","Materiales insuficientes."},
+ ["Inventário cheio."]={"Inventory full.","Inventario lleno."},
+ ["Item incompatível ou sem espaço."]={"Incompatible item or no space.","Objeto incompatible o sin espacio."},
+ ["Aproxime-se de uma bancada."]={"Move closer to a workbench.","Acércate a un banco de trabajo."},
+ ["Aproxime-se da fornalha."]={"Move closer to the furnace.","Acércate al horno."},
+ ["Posição inválida. Mire em terreno plano próximo."]={"Invalid position. Aim at nearby flat ground.","Posición no válida. Apunta a terreno plano cercano."},
+ ["Girar 90° [R]"]={"Rotate 90° [R]","Girar 90° [R]"},
+ ["QUEBRADO"]={"BROKEN","ROTO"},
+ ["DERRUBADA"]={"FELLED","TALADO"},
+ ["Espada inicial"]={"Starter sword","Espada inicial"},
+ ["Machado inicial"]={"Starter axe","Hacha inicial"},
+ ["Picareta inicial"]={"Starter pickaxe","Pico inicial"},
+ ["Picareta de pedra"]={"Stone pickaxe","Pico de piedra"},
+ ["Machado de pedra"]={"Stone axe","Hacha de piedra"},
+ ["Espada de pedra"]={"Stone sword","Espada de piedra"},
+ ["Madeira"]={"Wood","Madera"},
+ ["Pedra"]={"Stone","Piedra"},
+ ["Carvão"]={"Coal","Carbón"},
+ ["Carvão vegetal"]={"Charcoal","Carbón vegetal"},
+ ["Minério de ferro"]={"Iron ore","Mineral de hierro"},
+ ["Barra de ferro"]={"Iron ingot","Lingote de hierro"},
+ ["Há muitos itens no chão. Recolha os recursos antes de continuar."]={"Too many items on the ground. Pick up resources first.","Hay demasiados objetos en el suelo. Recoge los recursos."},
+ ["Necessita de uma picareta de pedra ou superior."]={"Requires a stone pickaxe or better.","Requiere un pico de piedra o mejor."},
+ ["Recolha os recursos no chão."]={"Pick up resources on the ground.","Recoge los recursos del suelo."},
+ ["Bancada posicionada."]={"Workbench placed.","Banco de trabajo colocado."},
+ ["Fornalha posicionada."]={"Furnace placed.","Horno colocado."},
+ ["Local inadequado para a bancada."]={"Invalid placement location.","Lugar de colocación no válido."},
+ ["Chunk não carregado."]={"Chunk not loaded.","Chunk no cargado."},
+ ["Sem espaço na caverna."]={"Not enough room in the cave.","Sin espacio en la cueva."},
+ ["Escolha terra firme."]={"Choose solid ground.","Elige tierra firme."},
+ ["Há outra bancada neste local."]={"Another station is in this spot.","Hay otra estación aquí."},
+ ["Pequeno"]={"Small","Pequeño"},
+ ["Médio"]={"Medium","Mediano"},
+ ["Grande"]={"Large","Grande"},
+ ["Cavernas"]={"Caves","Cuevas"},
+ ["Gerando terreno..."]={"Generating terrain...","Generando terreno..."},
+ ["Carregando dados..."]={"Loading data...","Cargando datos..."},
+ ["Preparando..."]={"Preparing...","Preparando..."},
+ ["Salvando..."]={"Saving...","Guardando..."},
+ ["Salvo"]={"Saved","Guardado"},
+ ["Mundo salvo."]={"World saved.","Mundo guardado."},
+ ["Falha ao salvar — tentando novamente"]={"Save failed — retrying","Error al guardar — reintentando"},
+ ["Aguarde a passagem terminar."]={"Wait for the passage to finish.","Espera a que termine el paso."},
+ ["Não foi possível salvar. Tente voltar novamente."]={"Could not save. Try leaving again.","No se pudo guardar. Intenta salir otra vez."},
+ ["Não foi possível salvar. Tente novamente."]={"Could not save. Try again.","No se pudo guardar. Intenta de nuevo."},
+ ["Não foi possível retornar."]={"Could not return.","No se pudo regresar."},
+ ["Tente retornar novamente."]={"Try returning again.","Intenta regresar otra vez."},
+ ["Não foi possível usar a passagem."]={"Could not use the passage.","No se pudo usar el paso."},
+ ["Preparando nascimento..."]={"Preparing spawn...","Preparando aparición..."},
+ ["Entrando na passagem..."]={"Entering passage...","Entrando en el paso..."},
+ ["Este mundo está reservado ao proprietário."]={"This world is reserved for its owner.","Este mundo está reservado para su propietario."},
+ ["Entre pelo lobby para abrir um mundo salvo."]={"Enter via the lobby to load a saved world.","Entra desde el lobby para cargar un mundo guardado."},
+ ["Falha ao criar mundo de teste."]={"Could not create test world.","No se pudo crear el mundo de prueba."},
+ ["Mundo indisponível."]={"World unavailable.","Mundo no disponible."},
+ ["Falha ao gerar terreno. Volte ao lobby."]={"Terrain generation failed. Return to lobby.","Error al generar terreno. Vuelve al lobby."},
+ ["Descer à caverna"]={"Descend into cave","Bajar a la cueva"},
+ ["Subir à superfície"]={"Return to surface","Subir a la superficie"},
+ ["Escada"]={"Ladder","Escalera"},
+ ["NOME DO MUNDO"]={"WORLD NAME","NOMBRE DEL MUNDO"},
+ ["Meu mundo"]={"My world","Mi mundo"},
+ ["TAMANHO"]={"SIZE","TAMAÑO"},
+ ["CRIAR MUNDO"]={"CREATE WORLD","CREAR MUNDO"},
+ ["MEUS MUNDOS"]={"MY WORLDS","MIS MUNDOS"},
+ ["ENTRAR EM MUNDO"]={"JOIN WORLD","UNIRSE A UN MUNDO"},
+ ["ATUALIZAR LISTA"]={"REFRESH LIST","ACTUALIZAR LISTA"},
+ ["Carregando..."]={"Loading...","Cargando..."},
+ ["Nenhum mundo salvo."]={"No saved worlds.","No hay mundos guardados."},
+ ["Abrindo mundo..."]={"Opening world...","Abriendo mundo..."},
+ ["Tente novamente."]={"Try again.","Intenta de nuevo."},
+ ["Excluir"]={"Delete","Eliminar"},
+ ["Confirmar?"]={"Confirm?","¿Confirmar?"},
+ ["Preparando o mundo..."]={"Preparing the world...","Preparando el mundo..."},
+ ["Criar mundo"]={"Create world","Crear mundo"},
+ ["Meus mundos"]={"My worlds","Mis mundos"},
+ ["Entrar em mundo"]={"Join world","Unirse a un mundo"},
+ ["Convites e partidas públicas ainda não estão disponíveis."]={"Invites and public games are not available yet.","Las invitaciones y partidas públicas aún no están disponibles."},
+ ["Não foi possível entrar. O mundo continua salvo."]={"Could not join. Your world remains saved.","No se pudo entrar. Tu mundo sigue guardado."},
+ ["Aguarde um instante e tente novamente."]={"Wait a moment and try again.","Espera un momento e inténtalo de nuevo."},
+ ["O lugar de sobrevivência não está conectado."]={"Survival place is not connected.","El lugar de supervivencia no está conectado."},
+ ["Preparando mundo..."]={"Preparing world...","Preparando mundo..."},
+ ["A conexão expirou. Confira Meus mundos."]={"Connection timed out. Check My worlds.","La conexión caducó. Consulta Mis mundos."},
+ ["Mundo inválido."]={"Invalid world.","Mundo no válido."},
+ ["Mundo não encontrado."]={"World not found.","Mundo no encontrado."},
+ ["Nome ou tamanho inválido."]={"Invalid name or size.","Nombre o tamaño no válido."},
+ ["Escolha um nome de 1 a 30 caracteres."]={"Choose a name of 1–30 characters.","Elige un nombre de 1 a 30 caracteres."},
+ ["Escolha outro nome."]={"Choose another name.","Elige otro nombre."},
+ ["Falha na transferência. Confira Meus mundos."]={"Transfer failed. Check My worlds.","Error de traslado. Consulta Mis mundos."},
+ ["Falha ao carregar mundos."]={"Could not load worlds.","No se pudieron cargar los mundos."},
+ ["Limite de 6 mundos atingido."]={"Limit of 6 worlds reached.","Límite de 6 mundos alcanzado."},
+ ["Falha ao salvar o novo mundo."]={"Could not save the new world.","No se pudo guardar el mundo nuevo."},
+ ["O mundo está aberto em outro servidor."]={"World is open on another server.","El mundo está abierto en otro servidor."},
+ ["Falha ao excluir mundo."]={"Could not delete world.","No se pudo eliminar el mundo."},
+ ["Mundo aberto em outro servidor. Tente novamente."]={"World open on another server. Try again.","Mundo abierto en otro servidor. Intenta de nuevo."},
+ ["Versão do gerador incompatível."]={"Incompatible generator version.","Versión del generador incompatible."},
+ ["Falha ao carregar os dados."]={"Could not load data.","No se pudieron cargar los datos."},
+ ["Pausa"]={"Pause","Pausa"},
+ ["Continuar"]={"Resume","Continuar"},
+ ["Salvar"]={"Save","Guardar"},
+ ["Salvar e sair"]={"Save and exit","Guardar y salir"},
+ ["Configurações"]={"Settings","Configuración"},
+ ["Voltar"]={"Back","Volver"},
+ ["Idioma"]={"Language","Idioma"},
+ ["Automático"]={"Automatic","Automático"},
+ ["Mostrar nome do mundo"]={"Show world name","Mostrar nombre del mundo"},
+ ["Sim"]={"Yes","Sí"},
+ ["Não"]={"No","No"},
+ ["Salvando e saindo..."]={"Saving and leaving...","Guardando y saliendo..."},
+ ["O mundo continua ativo enquanto este menu está aberto."]={"The world stays active while this menu is open.","El mundo sigue activo mientras este menú está abierto."},
+ ["Explore. Construa. Sobreviva."]={"Explore. Build. Survive.","Explora. Construye. Sobrevive."},
+ ["Acampamento dos exploradores"]={"Explorers' camp","Campamento de exploradores"},
+ ["Seu próximo mundo começa aqui."]={"Your next world starts here.","Tu próximo mundo comienza aquí."},
+ ["Jogar"]={"Play","Jugar"},
+ ["Mundo de teste"]={"Test world","Mundo de prueba"},
+ ["Estação inválida."]={"Invalid station.","Estación no válida."},
+}
+local choice="auto"
+pcall(function() local v=Teleport:GetTeleportSetting("WildsLanguage"); if v=="pt" or v=="en" or v=="es" then choice=v end end)
+local bindings=setmetatable({},{__mode="k"})
+local function language()
+ if choice~="auto" then return choice end
+ return string.lower(player.LocaleId or "pt"):sub(1,2)
+end
+function L.choice() return choice end
+function L.text(s)
+ if type(s)~="string" then return s end
+ local lang=language()
+ local idx=if lang=="en" then 1 elseif lang=="es" then 2 else nil
+ if not idx then return s end
+ local d=dict[s]; if d then return d[idx] end
+ local n=s:match("^(%d+ / 9) espaços$")
+ if n then return n..(if idx==1 then " slots" else " espacios") end
+ local n=s:match("^Fundindo ferro · ([%d%.]+) s$")
+ if n then return (if idx==1 then "Smelting iron" else "Fundiendo hierro").." · "..n.." s" end
+ local a,b=s:match("^Gerando chunk (%d+) de (%d+)%.%.%.$")
+ if a then return (if idx==1 then "Generating chunk " else "Generando chunk ")..a..(if idx==1 then " of " else " de ")..b.."..." end
+ local a,b=s:match("^%+(%d+) (.+)$")
+ if a and dict[b] then return "+"..a.." "..dict[b][idx] end
+ local v=s:match("^Fabricado: (.+)$")
+ if v then return (if idx==1 then "Crafted: " else "Fabricado: ")..L.text(v) end
+ local a,b=s:match("^(.-)\n(.+)$")
+ if a and b then
+  -- Preserve world names; only translate the status/size on the second line.
+  if dict[a] and b:match("^%d") then return dict[a][idx].."\n"..b end
+  if dict[b] then return a.."\n"..dict[b][idx] end
+  local size,rest=b:match("^(.-)( · %d+ min)$")
+  if size and dict[size] then return a.."\n"..dict[size][idx]..rest end
+  if b:match("^Gerando chunk ") then return a.."\n"..L.text(b) end
+ end
+ local id,qty,tail=s:match("^(.-)(  ×%d+  ·  )(.+)$")
+ if id and dict[id] then return dict[id][idx]..qty..L.text(tail) end
+ if s:match("%d+/%d+") then
+  local result=s
+  for k,v in pairs(dict) do
+   if result:find(k.." ",1,true) then result=result:gsub(k.." (%d+/%d+)",v[idx].." %1") end
+  end
+  return result
+ end
+ return s
+end
+local function apply(o,entry)
+ if not o.Parent then return end
+ local lang=language()
+ local supported=lang=="pt" or lang=="en" or lang=="es"
+ pcall(function() o.AutoLocalize=not supported end)
+ entry.writing=true
+ for prop,source in pairs(entry.sources) do
+  local value=L.text(source); entry.rendered[prop]=value
+  if o[prop]~=value then o[prop]=value end
+ end
+ entry.writing=false
+end
+local function bindObject(o)
+ if bindings[o] or o:GetAttribute("WildsNoTranslate") then return end
+ local props
+ if o:IsA("TextLabel") or o:IsA("TextButton") then props={"Text"}
+ elseif o:IsA("TextBox") then props={"PlaceholderText"}
+ elseif o:IsA("ProximityPrompt") then props={"ActionText","ObjectText"} end
+ if not props then return end
+ local entry={sources={},rendered={},writing=false}
+ bindings[o]=entry
+ for _,prop in ipairs(props) do
+  entry.sources[prop]=o[prop]
+  o:GetPropertyChangedSignal(prop):Connect(function()
+   if entry.writing or o[prop]==entry.rendered[prop] then return end
+   entry.sources[prop]=o[prop]; apply(o,entry)
+  end)
+ end
+ apply(o,entry)
+end
+function L.bindPrompt(prompt) bindObject(prompt) end
+function L.bind(root)
+ for _,o in ipairs(root:GetDescendants()) do bindObject(o) end
+ root.DescendantAdded:Connect(bindObject)
+end
+function L.set(v)
+ if v~="auto" and v~="pt" and v~="en" and v~="es" then return end
+ choice=v; pcall(function() Teleport:SetTeleportSetting("WildsLanguage",v) end)
+ for o,e in pairs(bindings) do apply(o,e) end
+end
+player:GetPropertyChangedSignal("LocaleId"):Connect(function() if choice=="auto" then for o,e in pairs(bindings) do apply(o,e) end end end)
+return L

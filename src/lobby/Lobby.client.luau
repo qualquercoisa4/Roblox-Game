@@ -3,6 +3,7 @@ local TeleportService=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
 local event=RS:WaitForChild("LobbyEvent")
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Language=require(RS:WaitForChild("Language"))
 local gui=Instance.new("ScreenGui")
 gui.Name="BlankWildsLobby"
 gui.ResetOnSpawn=false
@@ -14,7 +15,7 @@ local function text(parent,value,size,pos,fontSize,button)
 	local o=Instance.new(if button then "TextButton" else "TextLabel")
 	o.Size=size; o.Position=pos
 	o.BackgroundTransparency=if button then 0 else 1
-	o.BackgroundColor3=Color3.fromRGB(73,113,75)
+	o.BackgroundColor3=Color3.fromRGB(70,91,57)
 	o.TextColor3=Color3.fromRGB(248,241,219)
 	o.Font=Enum.Font.GothamBold; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
 	o.Parent=parent
@@ -24,8 +25,9 @@ end
 local panel=Instance.new("Frame")
 panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.88,.82)
-panel.BackgroundColor3=Color3.fromRGB(30,42,33); panel.Visible=false; panel.Parent=gui
-round(panel,12)
+panel.BackgroundColor3=Color3.fromRGB(36,35,29); panel.Visible=false; panel.Parent=gui
+round(panel,8)
+local frameStroke=Instance.new("UIStroke"); frameStroke.Color=Color3.fromRGB(135,119,82); frameStroke.Thickness=2; frameStroke.Parent=panel
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(440,350); limit.Parent=panel
 local title=text(panel,"",UDim2.new(1,-52,.14,0),UDim2.fromOffset(10,0),22,false)
 local close=text(panel,"×",UDim2.fromOffset(34,34),UDim2.new(1,-42,0,6),24,true)
@@ -36,7 +38,7 @@ local name=Instance.new("TextBox")
 name.Size=UDim2.fromScale(1,.19); name.Position=UDim2.fromScale(0,.14)
 name.BackgroundColor3=Color3.fromRGB(47,64,51); name.TextColor3=Color3.fromRGB(248,241,219)
 name.PlaceholderText="Meu mundo"; name.PlaceholderColor3=Color3.fromRGB(181,192,174)
-name.Text="Meu mundo"; name.ClearTextOnFocus=false; name.TextSize=18; name.Font=Enum.Font.GothamMedium; name.Parent=form; round(name,8)
+name.Text=Language.text("Meu mundo"); name.ClearTextOnFocus=false; name.TextSize=18; name.Font=Enum.Font.GothamMedium; name.Parent=form; round(name,8)
 text(form,"TAMANHO",UDim2.fromScale(1,.12),UDim2.fromScale(0,.36),14,false)
 local choices={{"Pequeno","Small"},{"Médio","Medium"},{"Grande","Large"}}
 local selected="Medium"
@@ -94,26 +96,40 @@ local function loadingScreen(worldName)
 	g.IgnoreGuiInset=true; g.DisplayOrder=100; g.ResetOnSpawn=false
 	local f=Instance.new("Frame"); f.Size=UDim2.fromScale(1,1); f.BackgroundColor3=Color3.fromRGB(23,36,28); f.Parent=g
 	text(f,"BLANK WILDS",UDim2.fromScale(.9,.10),UDim2.fromScale(.05,.27),24,false)
-	text(f,worldName,UDim2.fromScale(.9,.18),UDim2.fromScale(.05,.39),32,false)
+	text(f,worldName,UDim2.fromScale(.9,.18),UDim2.fromScale(.05,.39),32,false):SetAttribute("WildsNoTranslate",true)
 	text(f,"Preparando o mundo...",UDim2.fromScale(.9,.12),UDim2.fromScale(.05,.60),18,false)
 	return g
 end
+local function openPanel(value)
+ if busy then return end
+ panel.Visible=true; status.Text=""; current=value
+ form.Visible=value=="create"; other.Visible=value=="join"
+ saved.Visible=value=="saved"; refreshButton.Visible=value=="saved"
+ status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
+ status.TextSize=if value=="saved" then 11 else 13
+ if value=="create" then title.Text="Criar mundo"
+ elseif value=="saved" then title.Text="Meus mundos"; requestList()
+ else title.Text="Entrar em mundo"; other.Text="Convites e partidas públicas ainda não estão disponíveis." end
+end
+local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(0,.5)
+home.Size=UDim2.new(.28,0,.66,0); home.Position=UDim2.fromScale(.035,.51); home.BackgroundColor3=Color3.fromRGB(27,31,24); home.BackgroundTransparency=.10; home.Parent=gui; round(home,8)
+local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,330); clamp.Parent=home
+local rim=Instance.new("UIStroke"); rim.Color=Color3.fromRGB(126,115,81); rim.Thickness=1.4; rim.Parent=home
+local brand=text(home,"BLANK WILDS",UDim2.new(1,-16,.19,0),UDim2.new(0,8,.02,0),22,false); brand.TextColor3=Color3.fromRGB(232,197,124); brand.TextScaled=true
+local tagline=text(home,"Explore. Construa. Sobreviva.",UDim2.new(1,-14,.15,0),UDim2.new(0,7,.20,0),12,false)
+for i,v in ipairs({{"CRIAR MUNDO","create"},{"MEUS MUNDOS","saved"},{"ENTRAR EM MUNDO","join"}}) do
+ local b=text(home,v[1],UDim2.new(1,-16,.16,0),UDim2.new(0,8,.37+(i-1)*.19,0),13,true)
+ b.Activated:Connect(function() openPanel(v[2]) end)
+end
+panel:GetPropertyChangedSignal("Visible"):Connect(function() home.Visible=not panel.Visible end)
 event.OnClientEvent:Connect(function(kind,value,token)
-	if kind=="open" then
-		if busy then return end
-		panel.Visible=true; status.Text=""; current=value
-		form.Visible=value=="create"; other.Visible=value=="join"
-		saved.Visible=value=="saved"; refreshButton.Visible=value=="saved"
-		status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
-		if value=="saved" then status.TextSize=11 else status.TextSize=13 end
-		if value=="create" then title.Text="Criar mundo"
-		elseif value=="saved" then title.Text="Meus mundos"; requestList()
-		else title.Text="Entrar em mundo"; other.Text="Convites e partidas públicas ainda não estão disponíveis." end
+	if kind=="open" then openPanel(value)
 	elseif kind=="worlds" then busy=false; renderWorlds(value,token)
 	elseif kind=="busy" then status.Text=value
 	elseif kind=="prepare" then
 		loading=loadingScreen(value)
 		loading.Parent=player.PlayerGui
+		Language.bind(loading)
 		pcall(function() TeleportService:SetTeleportGui(loading) end)
 		event:FireServer("ready",token)
 	elseif kind=="status" then
@@ -121,3 +137,6 @@ event.OnClientEvent:Connect(function(kind,value,token)
 		if loading then loading:Destroy(); loading=nil end
 	end
 end)
+
+Language.bind(gui)
+task.spawn(function() local map=workspace:WaitForChild("Lobby",15); if map then Language.bind(map) end end)

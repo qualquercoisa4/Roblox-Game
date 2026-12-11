@@ -142,29 +142,65 @@ a.Density=.23
 a.Haze=1
 a.Color=Color3.fromRGB(224,219,198)
 a.Parent=Lighting
+local TextService=game:GetService("TextService")
+local HttpService=game:GetService("HttpService")
 local pending={}
-event.OnServerEvent:Connect(function(player, action)
-	if action~="launch" or pending[player] then return end
-	if Config.WorldPlaceId<=0 then
-		event:FireClient(player,"status","O segundo lugar ainda não está conectado.")
+local lastRequest={}
+local sizes={Small=true,Medium=true,Large=true}
+local function fail(player,message)
+	pending[player]=nil
+	event:FireClient(player,"status",message)
+end
+event.OnServerEvent:Connect(function(player,action,arg1,arg2)
+	if action=="ready" then
+		local entry=pending[player]
+		if not entry or entry.token~=arg1 or entry.started then return end
+		entry.started=true
+		local options=Instance.new("TeleportOptions")
+		options.ShouldReserveServer=true
+		options:SetTeleportData(entry.data)
+		local ok=pcall(function()
+			TeleportService:TeleportAsync(Config.WorldPlaceId,{player},options)
+		end)
+		if not ok then fail(player,"Não foi possível entrar. Tente novamente.") end
 		return
 	end
-	pending[player]=true
-	event:FireClient(player,"status","Abrindo servidor de teste...")
-	local options=Instance.new("TeleportOptions")
-	options.ShouldReserveServer=true
-	local ok=pcall(function()
-		TeleportService:TeleportAsync(Config.WorldPlaceId,{player},options)
-	end)
-	if not ok then
-		pending[player]=nil
-		event:FireClient(player,"status","Não foi possível entrar. Tente novamente.")
-	else
-		task.delay(25,function() pending[player]=nil end)
+	if action~="launch" or pending[player] then return end
+	local now=os.clock()
+	if now-(lastRequest[player] or -100)<3 then return end
+	lastRequest[player]=now
+	if Config.WorldPlaceId<=0 then
+		fail(player,"O segundo lugar ainda não está conectado.")
+		return
 	end
+	if type(arg1)~="string" or #arg1>120 or type(arg2)~="string" or not sizes[arg2] then
+		fail(player,"Nome ou tamanho inválido.")
+		return
+	end
+	local name=arg1:match("^%s*(.-)%s*$")
+	local len=utf8.len(name)
+	if not len or len<1 or len>30 or name:find("%c") then
+		fail(player,"Escolha um nome de 1 a 30 caracteres.")
+		return
+	end
+	local token=HttpService:GenerateGUID(false)
+	pending[player]={token=token}
+	event:FireClient(player,"busy","Preparando mundo...")
+	local ok,filtered=pcall(function()
+		return TextService:FilterStringAsync(name,player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	if not player.Parent or not pending[player] or pending[player].token~=token then return end
+	if not ok or type(filtered)~="string" or not filtered:find("[^#%s]") then
+		fail(player,"Não foi possível usar esse nome. Escolha outro.")
+		return
+	end
+	pending[player].data={name=filtered,size=arg2,seed=Random.new():NextInteger(1,1000000000),worldId=HttpService:GenerateGUID(false),owner=player.UserId,version=1}
+	event:FireClient(player,"prepare",filtered,token)
+	task.delay(45,function()
+		if pending[player] and pending[player].token==token then fail(player,"A conexão expirou. Tente novamente.") end
+	end)
 end)
 TeleportService.TeleportInitFailed:Connect(function(player)
-	pending[player]=nil
-	event:FireClient(player,"status","Falha na transferência. Tente novamente.")
+	fail(player,"Falha na transferência. Tente novamente.")
 end)
-Players.PlayerRemoving:Connect(function(player) pending[player]=nil end)
+Players.PlayerRemoving:Connect(function(player) pending[player]=nil; lastRequest[player]=nil end)

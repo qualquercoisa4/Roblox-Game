@@ -51,7 +51,7 @@ def provision():
         raise RuntimeError("Place listing paginated; configure WORLD_PLACE_ID explicitly after review")
     entries=places["data"]
     children=[p for p in entries if int(p["id"])!=ROOT]
-    explicit=os.environ.get("WORLD_PLACE_ID","").strip()
+    explicit=os.environ.get("WORLD_PLACE_ID","").strip() or "130653778869946"
     if explicit:
         place=int(explicit)
         if not any(int(p["id"])==place for p in children):
@@ -80,7 +80,7 @@ try:
     publish(candidate,"Survival.rbxl")
     world_id=candidate
 except Exception as exc:
-    summary(f"Survival place not connected: {exc}. Publishing lobby with teleport disabled.")
+    raise SystemExit(f"Survival publish failed; existing lobby left intact: {exc}")
 pathlib.Path("src/shared/Config.luau").write_text(f"return {{ WorldPlaceId = {world_id} }}\n")
 build("default.project.json","Lobby.rbxl")
 publish(ROOT,"Lobby.rbxl")

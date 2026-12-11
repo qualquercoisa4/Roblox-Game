@@ -3,11 +3,42 @@
   "tree": {
     "$className": "DataModel",
     "Workspace": {
-      "$className": "Workspace"
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 128,
+        "StreamingTargetRadius": 256
+      }
     },
     "ServerScriptService": {
       "World": {
         "$path": "src/world/World.server.luau"
+      },
+      "Chunks": {
+        "$path": "src/world/Chunks.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "WorldHUD": {
+          "$path": "src/world/World.client.luau"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 13.5,
+        "Brightness": 2,
+        "Ambient": [
+          0.48,
+          0.5,
+          0.44
+        ],
+        "OutdoorAmbient": [
+          0.65,
+          0.68,
+          0.61
+        ]
       }
     }
   }

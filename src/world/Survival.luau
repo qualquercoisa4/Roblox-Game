@@ -13,8 +13,8 @@ local player,inventory,drops,allowed,onDirty,dropFolder,fallFolder
 local visuals,damage={},{}
 local lastAttack,lastAction,lastSync=0,0,0
 local equipped,rig,bag,swingSerial
-local editsCount,dropCount=0,0
-local MAX_TREES,MAX_DROPS=3500,3500
+local dropCount=0
+local MAX_DROPS=3500
 local started=false
 local function send()
  if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision) end
@@ -34,7 +34,7 @@ local function selected()
  local s=inventory and inventory.slots[inventory.selected]
  return s and Items.Definitions[s.id],s
 end
-local function equip()
+local function equipUnsafe()
  local c=player.Character
  local d=selected()
  local kind=d and (d.kind=="tool" or d.kind=="weapon") and d.model or nil
@@ -46,12 +46,20 @@ local function equip()
  equipped=Models.attach(kind,hand,CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld")
  equipped:SetAttribute("Kind",kind); rig=c
 end
+local function equip()
+ local ok,err=pcall(equipUnsafe)
+ if not ok then warn("Held item visual:",err) end
+end
 local function attachCharacter(c)
  local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") or c:WaitForChild("UpperTorso",5)
  if player.Character~=c or not torso then return end
  if bag then bag:Destroy() end
- bag=Models.attach("backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
- rig=nil; equip()
+ local ok,model=pcall(Models.attach,"backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
+ if ok then bag=model else warn("Backpack visual:",model) end
+ rig=nil
+ local hand=c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm")
+ if not hand then c:WaitForChild("RightHand",3) end
+ if player.Character==c then equip(); send() end
 end
 local function animate(c)
  -- Authored wind-up, strike and recovery; use C0 so the procedural swing replicates.
@@ -176,9 +184,9 @@ local function impact(tree,entry,hr)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
  remote:FireClient(player,"hit",tree,math.max(0,10-n))
  if n<10 then return end
- if editsCount>=MAX_TREES or dropCount+3>MAX_DROPS then
+ if dropCount+3>MAX_DROPS then
   damage[id]=9; tree:SetAttribute("HitsRemaining",1)
-  message("Limite de alterações atingido. Recolha os itens no chão."); return
+  message("Há muitos itens no chão. Recolha os recursos antes de continuar."); return
  end
  local base=tree:GetPivot()
  local q=base.Position
@@ -187,7 +195,6 @@ local function impact(tree,entry,hr)
  local dropsTotal=Random.new():NextInteger(5,10)
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
- editsCount+=1
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
   local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
@@ -234,18 +241,19 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c)
   if os.clock()-lastSync>.4 then lastSync=os.clock(); send() end
   return
  end
- if not usable() then return end
- if action=="attack" then attack(if typeof(a)=="Instance" then a else nil); return end
+ if not started or not allowed or not allowed() then send(); return end
+ if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
  if os.clock()-lastAction<.075 then return end
  lastAction=os.clock()
  if action=="select" then
-  if Inv.select(inventory,a) then onDirty(); equip(); send() end
+  if Inv.select(inventory,a) then onDirty() end
+  send(); equip()
  elseif action=="move" or action=="split" then
   if c~=inventory.revision then send(); return end
-  if Inv.move(Items,inventory,a,b,action=="split") then onDirty(); equip() end
-  send()
+  if Inv.move(Items,inventory,a,b,action=="split") then onDirty() end
+  send(); equip()
  elseif action=="discard" then
-  if b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
+  if not root() or b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
   local s=Inv.take(Items,inventory,a)
   if s then
    local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
@@ -260,7 +268,6 @@ function Survival.init(record,p,canEdit,dirty)
  inventory=Inv.new(Items,record.inventory)
  drops=record.drops or {}
  for _ in pairs(drops) do dropCount+=1 end
- for _,b in pairs(record.edits or {}) do for _ in pairs(b.trees or {}) do editsCount+=1 end end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
  player.CharacterAdded:Connect(function(c) task.spawn(attachCharacter,c) end)
@@ -270,7 +277,10 @@ function Survival.start()
  started=true; send()
  task.spawn(function()
   while player.Parent do
-   if usable() then pickupTick() end
+   if usable() then
+    pickupTick()
+    if not equipped or not equipped.Parent or rig~=player.Character then equip() end
+   end
    task.wait(.09)
   end
  end)

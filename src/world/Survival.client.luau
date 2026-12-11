@@ -13,7 +13,8 @@ local open=false
 local source,split=false,false
 local pending=false
 local pointer
-local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
+local suppressUntil=0
+local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
 local C={base=Color3.fromRGB(27,36,30),slot=Color3.fromRGB(45,57,47),edge=Color3.fromRGB(89,107,84),gold=Color3.fromRGB(219,187,113),text=Color3.fromRGB(245,239,219),muted=Color3.fromRGB(170,185,165)}
 local function corner(o,r)
  local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
@@ -81,15 +82,15 @@ for i=1,18 do
  cell.Parent=parent; corner(cell,6)
  local outline=stroke(cell,C.edge,1)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
- view.BackgroundTransparency=1; view.Ambient=Color3.fromRGB(187,191,177); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
+ view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(187,191,177); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
  view.Parent=cell
- local keyLabel=label(cell,if i<=9 then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left
- local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2
+ local keyLabel=label(cell,if i<=9 then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
+ local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
  cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil}
 end
 local function setOpen(value)
  open=value; bag.Visible=open
- source=false; split=false; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
+ source=false; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
  local used=0
@@ -139,8 +140,8 @@ discard.Activated:Connect(function()
  end
 end)
 local function point(input)
- if input.UserInputType==Enum.UserInputType.MouseButton1 then return UIS:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset() end
- return Vector2.new(input.Position.X,input.Position.Y)-game:GetService("GuiService"):GetGuiInset()
+ if input.UserInputType==Enum.UserInputType.MouseButton1 then return UIS:GetMouseLocation() end
+ return Vector2.new(input.Position.X,input.Position.Y)
 end
 local function inCell(pos)
  for i,c in ipairs(cells) do
@@ -152,34 +153,42 @@ local function inCell(pos)
 end
 local ghost=label(gui,"",UDim2.fromOffset(0,0),UDim2.fromOffset(125,31),12)
 ghost.BackgroundTransparency=.15; ghost.BackgroundColor3=C.base; ghost.Visible=false; ghost.ZIndex=25; corner(ghost,6)
+local function activate(i)
+ if os.clock()<suppressUntil or not ready() or revision<0 then return end
+ if not open then
+  if i<=9 then remote:FireServer("select",i) end
+ elseif source then
+  if source==i then source=false; split=false; refresh() else move(source,i) end
+ elseif slots[i] then source=i; refresh() end
+end
 for i,c in ipairs(cells) do
+ c.cell.Activated:Connect(function() task.defer(activate,i) end)
  c.cell.InputBegan:Connect(function(input)
+  if not open or not slots[i] or not ready() then return end
   if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
-  if pointer or not ready() then return end
+  if pointer then return end
   pointer={input=input,index=i,initial=point(input)}
  end)
 end
 UIS.InputChanged:Connect(function(input)
  if not pointer or not open or not slots[pointer.index] then return end
  if input~=pointer.input and not (pointer.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement) then return end
- local p=if input.UserInputType==Enum.UserInputType.MouseMovement then UIS:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset() else point(input)
- if (p-pointer.initial).Magnitude>8 then
-  pointer.drag=true; ghost.Text=Items.Definitions[slots[pointer.index].id].name
+ local p=if input.UserInputType==Enum.UserInputType.MouseMovement then UIS:GetMouseLocation() else point(input)
+ if (p-pointer.initial).Magnitude>9 then
+  pointer.drag=true
+  ghost.Text=Items.Definitions[slots[pointer.index].id].name
   ghost.Position=UDim2.fromOffset(p.X+8,p.Y+8); ghost.Visible=true
  end
 end)
 UIS.InputEnded:Connect(function(input)
- if not pointer or input~=pointer.input then return end
+ if not pointer then return end
+ local mouse=pointer.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1
+ if input~=pointer.input and not mouse then return end
  local p=pointer; pointer=nil; ghost.Visible=false
+ if not p.drag then return end
+ suppressUntil=os.clock()+.20
  local dest=inCell(point(input))
- if not dest then return end
- if not open then
-  if dest<=9 and dest==p.index then remote:FireServer("select",dest) end
- elseif p.drag and slots[p.index] then move(p.index,dest)
- elseif source then
-  if source==dest then source=false; split=false; refresh() else move(source,dest) end
- elseif slots[dest] then source=dest; refresh()
- end
+ if dest and dest~=p.index and slots[p.index] then move(p.index,dest) end
 end)
 local function targetAt(screen)
  local cam=workspace.CurrentCamera
@@ -239,4 +248,9 @@ task.spawn(function()
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(syncReady)
 syncReady()
-task.delay(1,function() if ready() then remote:FireServer("sync") end end)
+task.spawn(function()
+ while revision<0 do
+  if ready() then remote:FireServer("sync") end
+  task.wait(1)
+ end
+end)

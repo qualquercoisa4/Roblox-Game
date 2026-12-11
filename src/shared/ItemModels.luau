@@ -60,7 +60,8 @@ function Models.attach(kind,limb,offset,name)
  m:PivotTo(limb.CFrame*offset)
  for _,p in ipairs(m:GetChildren()) do
   if p:IsA("BasePart") then
-   local weld=Instance.new("WeldConstraint"); weld.Part0=limb; weld.Part1=p; weld.Parent=p
+   local weld=Instance.new("Weld"); weld.Part0=limb; weld.Part1=p
+   weld.C0=limb.CFrame:ToObjectSpace(p.CFrame); weld.C1=CFrame.identity; weld.Parent=p
    p.Anchored=false
   end
  end

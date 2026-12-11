@@ -1,4 +1,6 @@
 -- Pure persistent layout planner. Coordinates are integer chunk indices, bounds inclusive.
+local Bits
+if script then Bits=require(script.Parent:WaitForChild("TreeBits")) else Bits=require("./TreeBits") end
 local Layout={}
 Layout.LandLimit=256
 Layout.OceanLimit=512
@@ -50,6 +52,7 @@ local function blockedMap(record,l)
 		local x,z=k:match("^(-?%d+):(-?%d+)$")
 		if x and z then reserve(tonumber(x),tonumber(z),Layout.Buffer) end
 	end
+	Bits.eachChunk(record.treeTiles,function(x,z) reserve(x,z,Layout.Buffer) end)
 	-- Existing biomes cannot be silently overwritten by later releases.
 	for _,p in ipairs(l.patches) do
 		for x=p.minX-1,p.maxX+1 do for z=p.minZ-1,p.maxZ+1 do map[x..":"..z]=true end end

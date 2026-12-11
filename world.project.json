@@ -43,6 +43,9 @@
       },
       "Survival": {
         "$path": "src/world/Survival.luau"
+      },
+      "TreeBits": {
+        "$path": "src/shared/TreeBits.luau"
       }
     },
     "StarterPlayer": {

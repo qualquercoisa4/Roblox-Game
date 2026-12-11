@@ -1,11 +1,13 @@
 local Edits={}
-local data
+local Bits=require(script.Parent:WaitForChild("TreeBits"))
+local data,tiles
 local function bucket(cx,cz)
 	return data[cx..":"..cz]
 end
-function Edits.init(saved,_max)
-	data=saved or {}
+function Edits.init(saved,_max,savedTiles)
+	data=saved or {}; tiles=savedTiles or {}
 end
+function Edits.tiles() return tiles end
 function Edits.data() return data end
 local function block(parent,id,p)
 	local part=Instance.new("Part")
@@ -18,6 +20,11 @@ local function block(parent,id,p)
 end
 function Edits.fell(cx,cz,id,pos)
  local k=cx..":"..cz
+ local idx=Bits.index(id,cx,cz)
+ local existing=data[k]
+ if existing and existing.trees and existing.trees[id] then return false end
+ if idx then return Bits.set(tiles,cx,cz,idx) end
+ -- Future biome tree IDs outside the v1 site grid retain exact legacy records.
  local b=data[k]
  if not b then b={trees={},parts={}}; data[k]=b end
  if b.trees[id] then return false end
@@ -34,6 +41,18 @@ function Edits.stump(folder,id,pos)
 end
 function Edits.apply(cx,cz,folder)
 	local b=bucket(cx,cz)
+ local mask=Bits.mask(tiles,cx,cz)
+ if mask~=0 then
+  for _,tree in ipairs(folder:GetChildren()) do
+   if tree:IsA("Model") then
+    local idx=Bits.index(tree.Name,cx,cz)
+    if idx and bit32.band(mask,bit32.lshift(1,idx))~=0 then
+     local p=tree:GetPivot().Position; local id=tree.Name
+     tree:Destroy(); Edits.stump(folder,id,{p.X,p.Y,p.Z})
+    end
+   end
+  end
+ end
 	if not b then return end
 	for id,v in pairs(b.trees) do
   local tree=folder:FindFirstChild(id); if tree then tree:Destroy() end

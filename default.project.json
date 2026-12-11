@@ -1,32 +1,42 @@
 {
-  "name": "power-punch-simulator",
+  "name": "BlankWildsLobby",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace"
+    },
     "ReplicatedStorage": {
-      "Shared": {
-        "$path": "src/shared"
+      "WildsConfig": {
+        "$path": "src/shared/Config.luau"
       }
     },
     "ServerScriptService": {
-      "Server": {
-        "$path": "src/server"
+      "Lobby": {
+        "$path": "src/lobby/Lobby.server.luau"
       }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Client": {
-          "$path": "src/client"
+        "LobbyUI": {
+          "$path": "src/lobby/Lobby.client.luau"
         }
       }
     },
     "Lighting": {
       "$properties": {
+        "ClockTime": 16,
         "Brightness": 2,
-        "ClockTime": 14
+        "Ambient": [
+          0.4,
+          0.43,
+          0.36
+        ],
+        "OutdoorAmbient": [
+          0.63,
+          0.65,
+          0.59
+        ]
       }
-    },
-    "Workspace": {
-      "$ignoreUnknownInstances": true
     }
   }
 }

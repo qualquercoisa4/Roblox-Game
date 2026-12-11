@@ -1,0 +1,14 @@
+{
+  "name": "BlankWildsSurvival",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace"
+    },
+    "ServerScriptService": {
+      "World": {
+        "$path": "src/world/World.server.luau"
+      }
+    }
+  }
+}

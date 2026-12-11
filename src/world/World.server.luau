@@ -1,0 +1,50 @@
+local TeleportService=game:GetService("TeleportService")
+local Players=game:GetService("Players")
+local p=Instance.new("Part")
+p.Name="TestGround"
+p.Size=Vector3.new(80,4,80)
+p.Position=Vector3.new(0,-2,0)
+p.Color=Color3.fromRGB(82,111,72)
+p.Material=Enum.Material.Grass
+p.Anchored=true
+p.Parent=workspace
+local spawn=Instance.new("SpawnLocation")
+spawn.Size=Vector3.new(8,1,8)
+spawn.Position=Vector3.new(0,.5,0)
+spawn.Anchored=true
+spawn.Neutral=true
+spawn.Duration=0
+spawn.Parent=workspace
+local gate=Instance.new("Part")
+gate.Name="ReturnToLobby"
+gate.Size=Vector3.new(10,10,2)
+gate.Position=Vector3.new(0,5,-16)
+gate.Color=Color3.fromRGB(95,161,118)
+gate.Material=Enum.Material.Neon
+gate.Anchored=true
+gate.Parent=workspace
+local prompt=Instance.new("ProximityPrompt")
+prompt.ActionText="Voltar ao lobby"
+prompt.ObjectText="Mundo de teste"
+prompt.RequiresLineOfSight=false
+prompt.Parent=gate
+local busy={}
+prompt.Triggered:Connect(function(player)
+	if busy[player] then return end
+	busy[player]=true
+	pcall(function() TeleportService:TeleportAsync(106517157314333,{player}) end)
+	task.delay(10,function() busy[player]=nil end)
+end)
+Players.PlayerRemoving:Connect(function(player) busy[player]=nil end)
+local billboard=Instance.new("BillboardGui")
+billboard.Size=UDim2.fromOffset(300,70)
+billboard.StudsOffset=Vector3.new(0,7,0)
+billboard.Parent=gate
+local label=Instance.new("TextLabel")
+label.Size=UDim2.fromScale(1,1)
+label.BackgroundTransparency=1
+label.TextColor3=Color3.new(1,1,1)
+label.TextStrokeTransparency=.3
+label.TextScaled=true
+label.Text="MUNDO DE TESTE\nVoltar ao lobby"
+label.Parent=billboard

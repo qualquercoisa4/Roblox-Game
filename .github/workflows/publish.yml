@@ -1,4 +1,4 @@
-name: Publicar Power Punch no Roblox
+name: Publicar Blank Wilds no Roblox
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,8 @@ on:
     paths:
       - 'default.project.json'
       - 'src/**'
+      - 'world.project.json'
+      - 'deploy/**'
       - '.github/workflows/publish.yml'
 permissions:
   contents: read
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,75 +45,21 @@ jobs:
           walk("src")
           LUA
           /tmp/lune-bin/lune run /tmp/validate.luau
-      - name: Build binary place with Rojo
+      - name: Install Rojo
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
           unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
           chmod +x /tmp/rojo-bin/rojo
-          /tmp/rojo-bin/rojo build default.project.json -o ObbyInicial.rbxl
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PowerPunch-rbxl
-          path: ObbyInicial.rbxl
-      - name: Validar chave e publicar lugar
+      - name: Provision and publish places
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: |
-          python3 - <<'PY'
-          import os, json, time, urllib.request, urllib.error, pathlib, uuid
-          key = os.environ.get("ROBLOX_API_KEY", "").strip()
-          if not key:
-              raise SystemExit("Secret ROBLOX_API_KEY ausente ou vazio.")
-          base = "https://apis.roblox.com"
-          place = 106517157314333
-          def call(path, method="GET", data=None, content_type=None, authenticated=True):
-              headers = {"Accept": "application/json"}
-              if authenticated:
-                  headers["x-api-key"] = key
-              if content_type:
-                  headers["Content-Type"] = content_type
-              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
-              try:
-                  with urllib.request.urlopen(req, timeout=45) as r:
-                      return r.status, json.loads(r.read())
-              except urllib.error.HTTPError as e:
-                  try:
-                      error = json.loads(e.read())
-                  except Exception:
-                      error = {}
-                  msg = str(error.get("message") or error.get("error") or error.get("errors") or "Sem detalhes").replace(key, "[REDACTED]")
-                  print(f"HTTP {e.code}: {msg[:800]}", flush=True)
-                  raise SystemExit(1)
-          print("Verificando chave na API oficial...", flush=True)
-          status, info = call("/api-keys/v1/introspect", "POST", json.dumps({"apiKey":key}).encode(), "application/json", False)
-          print(f"Introspeccao HTTP {status}; ativa: {info.get('enabled')}; expirada: {info.get('expired')}", flush=True)
-          if info.get("enabled") is False or info.get("expired") is True:
-              raise SystemExit("A chave esta desativada ou expirada.")
-          for scope in info.get("scopes", []):
-              print("Escopo:", str(scope.get("name", "")).replace(key, "[REDACTED]"), "operacoes:", str(scope.get("operations", [])).replace(key, "[REDACTED]"), flush=True)
-          boundary = uuid.uuid4().hex
-          payload = json.dumps({"assetId":place,"assetType":"Place","published":True})
-          file = pathlib.Path("ObbyInicial.rbxl").read_bytes()
-          b = boundary.encode()
-          body = b"--"+b+b'\r\nContent-Disposition: form-data; name="request"\r\n\r\n'+payload.encode()+b"\r\n--"+b+b'\r\nContent-Disposition: form-data; name="fileContent"; filename="ObbyInicial.rbxl"\r\nContent-Type: application/octet-stream\r\n\r\n'+file+b"\r\n--"+b+b"--\r\n"
-          print("Enviando arquivo ao lugar", place, flush=True)
-          status, result = call(f"/assets/v1/assets/{place}", "PATCH", body, "multipart/form-data; boundary="+boundary)
-          print("Upload HTTP", status, flush=True)
-          path = result.get("path", "")
-          if not path.startswith("operations/") or "/" in path[len("operations/"):]:
-              raise SystemExit("Resposta sem identificador de operacao valido.")
-          for _ in range(35):
-              _, op = call("/assets/v1/"+path)
-              if op.get("done"):
-                  if op.get("error"):
-                      raise SystemExit("Falha Roblox: "+str(op["error"]).replace(key,"[REDACTED]")[:800])
-                  response = op.get("response", {})
-                  if response.get("isPublished") is not True:
-                      raise SystemExit("A API nao confirmou a publicacao.")
-                  print("PUBLICADO COM SUCESSO; revisao:", response.get("revisionId"), flush=True)
-                  break
-              time.sleep(5)
-          else:
-              raise SystemExit("A operacao ainda nao terminou; consulte o historico de versoes.")
-          PY
+          WORLD_PLACE_ID: ${{ vars.WORLD_PLACE_ID }}
+        run: python3 deploy/publish.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BlankWilds-places
+          path: |
+            *.rbxl
+            world-place-id.txt

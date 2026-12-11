@@ -8,11 +8,14 @@ local Models=require(RS:WaitForChild("ItemModels"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Survival={}
+local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
+CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
 local player,inventory,drops,allowed,onDirty,dropFolder,fallFolder
 local visuals,damage={},{}
 local lastAttack,lastAction,lastSync=0,0,0
-local equipped,rig,bag,swingSerial
+local equipped,rig,bag
+local lastRepair=0
 local dropCount=0
 local MAX_DROPS=3500
 local started=false
@@ -38,11 +41,10 @@ local function equipUnsafe()
  local c=player.Character
  local d=selected()
  local kind=d and (d.kind=="tool" or d.kind=="weapon") and d.model or nil
- if equipped and equipped.Parent and equipped:GetAttribute("Kind")==kind and rig==c then return end
+ local hand=c and (c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
+ if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
- if not kind or not c then return end
- local hand=c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm")
- if not hand then return end
+ if not kind or not hand then return end
  equipped=Models.attach(kind,hand,CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld")
  equipped:SetAttribute("Kind",kind); rig=c
 end
@@ -50,41 +52,20 @@ local function equip()
  local ok,err=pcall(equipUnsafe)
  if not ok then warn("Held item visual:",err) end
 end
-local function attachCharacter(c)
- local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") or c:WaitForChild("UpperTorso",5)
- if player.Character~=c or not torso then return end
- if bag then bag:Destroy() end
+local function repairBackpack(c)
+ if not c or player.Character~=c or not c.Parent then return end
+ local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
+ if not torso then return end
+ if Models.healthy(bag,torso,"backpack") then return end
+ if bag then bag:Destroy(); bag=nil end
+ local stale=c:FindFirstChild("WildsBackpack")
+ if stale then stale:Destroy() end
  local ok,model=pcall(Models.attach,"backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
  if ok then bag=model else warn("Backpack visual:",model) end
- rig=nil
- local hand=c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm")
- if not hand then c:WaitForChild("RightHand",3) end
- if player.Character==c then equip(); send() end
 end
-local function animate(c)
- -- Authored wind-up, strike and recovery; use C0 so the procedural swing replicates.
- local shoulder=c:FindFirstChild("RightShoulder",true) or c:FindFirstChild("Right Shoulder",true)
- if not shoulder or not shoulder:IsA("Motor6D") then return end
- local original=shoulder.C0
- local waist=c:FindFirstChild("Waist",true)
- local waistOriginal=waist and waist:IsA("Motor6D") and waist.C0 or nil
- swingSerial=(swingSerial or 0)+1
- local id=swingSerial
- local function motion(obj,prop,goal,duration,style)
-  if obj and obj.Parent then Tween:Create(obj,TweenInfo.new(duration,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{[prop]=goal}):Play() end
- end
- motion(shoulder,"C0",original*CFrame.Angles(math.rad(-115),math.rad(-14),math.rad(26)),.16)
- if waistOriginal then motion(waist,"C0",waistOriginal*CFrame.Angles(0,math.rad(-24),0),.16) end
- task.delay(.16,function()
-  if id~=swingSerial or not shoulder.Parent then return end
-  motion(shoulder,"C0",original*CFrame.Angles(math.rad(25),math.rad(18),math.rad(-20)),.14,Enum.EasingStyle.Quad)
-  if waistOriginal then motion(waist,"C0",waistOriginal*CFrame.Angles(0,math.rad(22),0),.14) end
- end)
- task.delay(.34,function()
-  if id~=swingSerial then return end
-  motion(shoulder,"C0",original,.26)
-  if waistOriginal then motion(waist,"C0",waistOriginal,.26) end
- end)
+local function attachCharacter(c)
+ if player.Character~=c then return end
+ repairBackpack(c); equip(); send()
 end
 local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}; params.IgnoreWater=true
 local function ground(x,z)
@@ -183,7 +164,25 @@ local function impact(tree,entry,hr)
  local n=(damage[id] or 0)+1
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
  remote:FireClient(player,"hit",tree,math.max(0,10-n))
- if n<10 then return end
+ if n<10 then
+  -- Shake from a fixed pivot, restore exactly, never fight the fall animation.
+  local original=tree:GetPivot()
+  local p=original.Position
+  local d=Vector3.new(p.X-hr.Position.X,0,p.Z-hr.Position.Z)
+  local dir=if d.Magnitude>.01 then d.Unit else Vector3.xAxis
+  local axis=Vector3.yAxis:Cross(dir)
+  task.spawn(function()
+   local start=os.clock()
+   while tree.Parent and not tree:GetAttribute("Falling") do
+    local t=math.clamp((os.clock()-start)/.32,0,1)
+    local angle=math.sin(t*math.pi*3.6)*(1-t)*math.rad(3.4)
+    tree:PivotTo(CFrame.new(p)*CFrame.fromAxisAngle(axis,angle)*original.Rotation)
+    if t>=1 then tree:PivotTo(original); break end
+    task.wait(.025)
+   end
+  end)
+  return
+ end
  if dropCount+3>MAX_DROPS then
   damage[id]=9; tree:SetAttribute("HitsRemaining",1)
   message("Há muitos itens no chão. Recolha os recursos antes de continuar."); return
@@ -225,8 +224,8 @@ local function attack(target)
  lastAttack=os.clock()
  local tree,entry=findTree(hr,target)
  local c=player.Character
- animate(c)
- task.delay(.25,function()
+ c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
+ task.delay(.30,function()
   if not usable() or player.Character~=c or not tree or not tree.Parent then return end
   local d=selected()
   if not d or d.model~="axe" then return end
@@ -270,7 +269,8 @@ function Survival.init(record,p,canEdit,dirty)
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
- player.CharacterAdded:Connect(function(c) task.spawn(attachCharacter,c) end)
+ player.CharacterAdded:Connect(function(c) task.defer(attachCharacter,c) end)
+ player.CharacterAppearanceLoaded:Connect(function(c) task.defer(attachCharacter,c) end)
  if player.Character then task.spawn(attachCharacter,player.Character) end
 end
 function Survival.start()
@@ -279,7 +279,9 @@ function Survival.start()
   while player.Parent do
    if usable() then
     pickupTick()
-    if not equipped or not equipped.Parent or rig~=player.Character then equip() end
+    if os.clock()-lastRepair>=.5 then
+     lastRepair=os.clock(); repairBackpack(player.Character); equip()
+    end
    end
    task.wait(.09)
   end

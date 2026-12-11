@@ -1,4 +1,9 @@
 local Models={}
+local RS=game:GetService("ReplicatedStorage")
+function Models.asset(kind)
+ local folder=RS:FindFirstChild("WildsAssetModels")
+ return folder and folder:FindFirstChild(kind)
+end
 local function part(m,name,size,cf,color,mat,shape)
  local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf
  p.Color=color; p.Material=mat; p.Shape=shape or Enum.PartType.Block
@@ -15,6 +20,8 @@ local function wedge(m,name,size,cf,color,mat)
  return p
 end
 function Models.make(kind)
+ local template=Models.asset(kind)
+ if template then return template:Clone() end
  local m=Instance.new("Model"); m.Name=kind
  local function p(name,size,x,y,z,color,mat,shape)
   return part(m,name,size,CFrame.new(x,y,z),color,mat,shape)
@@ -57,15 +64,33 @@ function Models.make(kind)
 end
 function Models.attach(kind,limb,offset,name)
  local m=Models.make(kind); m.Name=name
+ local mode=m:GetAttribute("AttachmentMode")
+ if mode=="grip" then
+  local a=limb:FindFirstChild("RightGripAttachment")
+  offset=if a and a:IsA("Attachment") then a.CFrame else CFrame.new(0,-limb.Size.Y*.45,0)
+ elseif mode=="back" then
+  local a=limb:FindFirstChild("BodyBackAttachment")
+  if a and a:IsA("Attachment") then offset=a.CFrame end
+ end
  m:PivotTo(limb.CFrame*offset)
- for _,p in ipairs(m:GetChildren()) do
+ -- Parent to the character, not to a replaceable body-part container.
+ local character=limb:FindFirstAncestorOfClass("Model")
+ m.Parent=character or limb.Parent
+ for _,p in ipairs(m:GetDescendants()) do
   if p:IsA("BasePart") then
    local weld=Instance.new("Weld"); weld.Part0=limb; weld.Part1=p
    weld.C0=limb.CFrame:ToObjectSpace(p.CFrame); weld.C1=CFrame.identity; weld.Parent=p
    p.Anchored=false
   end
  end
- m.Parent=limb.Parent
+ m:SetAttribute("AttachedPart",limb.Name)
  return m
+end
+function Models.healthy(m,limb,kind)
+ if not m or not m.Parent or not limb or not limb.Parent or not m.PrimaryPart then return false end
+ local p=m.PrimaryPart
+ local w=p:FindFirstChildWhichIsA("Weld")
+ return w~=nil and w.Part0==limb and w.Part1==p and p:IsDescendantOf(workspace)
+  and (m:GetAttribute("Official")==true)==(Models.asset(kind)~=nil)
 end
 return Models

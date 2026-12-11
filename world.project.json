@@ -46,6 +46,9 @@
       },
       "TreeBits": {
         "$path": "src/shared/TreeBits.luau"
+      },
+      "CatalogAssets": {
+        "$path": "src/world/CatalogAssets.luau"
       }
     },
     "StarterPlayer": {

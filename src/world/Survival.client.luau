@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
 local StarterGui=game:GetService("StarterGui")
 local Tween=game:GetService("TweenService")
+local Run=game:GetService("RunService")
 local player=Players.LocalPlayer
 local remote=RS:WaitForChild("SurvivalEvent")
 local Items=require(RS:WaitForChild("Items"))
@@ -52,8 +53,6 @@ local discard=button(bag,"Descartar",UDim2.new(.52,0,0,103),UDim2.new(.48,-8,0,2
 local bagButton=button(root,"MOCHILA  [E]",UDim2.new(1,-118,0,-31),UDim2.fromOffset(118,26))
 local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-126,0,25),13)
 itemName.TextXAlignment=Enum.TextXAlignment.Left
-local attackButton=button(gui,"GOLPEAR",UDim2.new(1,-112,.5,5),UDim2.fromOffset(100,48),Color3.fromRGB(71,92,62))
-attackButton.Visible=false
 local notice=label(gui,"",UDim2.new(.15,0,.20,0),UDim2.new(.7,0,0,30),15,C.gold)
 notice.TextStrokeTransparency=.45
 local noticeSerial=0
@@ -109,7 +108,6 @@ local function refresh()
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  hint.Text=if source then (if split then "Escolha o destino de meia pilha." else "Escolha outro espaço ou descarte.") else "Toque em um item e depois no destino, ou arraste."
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
- attackButton.Visible=gui.Enabled and not open and UIS.TouchEnabled and slots[selected] and slots[selected].id=="starter_axe" or false
 end
 local function ready() return workspace:GetAttribute("WorldReady")==true end
 local function syncReady()
@@ -202,13 +200,15 @@ local function targetAt(screen)
   node=node.Parent
  end
 end
-local lastSwing=0
+local lastSwing=-10
 local function attack(target)
- if not ready() or open or os.clock()-lastSwing<.72 then return end
+ if not ready() or open or os.clock()-lastSwing<.75 then return end
  if not slots[selected] or slots[selected].id~="starter_axe" then return end
  lastSwing=os.clock(); remote:FireServer("attack",target)
 end
-attackButton.Activated:Connect(function() attack(nil) end)
+UIS.TouchTapInWorld:Connect(function(pos,processed)
+ if not processed and not open and not inCell(pos) then attack(targetAt(pos)) end
+end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
@@ -239,12 +239,76 @@ remote.OnClientEvent:Connect(function(kind,a,b,c)
   task.delay(.9,function() if billboard.Parent then billboard:Destroy() end end)
  end
 end)
+-- Core scripts can re-enable Backpack after a character or appearance reload.
+local function hideNative()
+ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false) end)
+end
+hideNative()
+player.CharacterAdded:Connect(function() hideNative(); task.delay(.2,hideNative); task.delay(1,hideNative) end)
 task.spawn(function()
- for _=1,10 do
-  local ok=pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false) end)
-  if ok then break end
-  task.wait(.4)
+ while gui.Parent do
+  hideNative()
+  task.wait(.5)
  end
+end)
+local assets=RS:WaitForChild("WildsAssetModels",10)
+if assets then
+ local function redraw()
+  for _,c in ipairs(cells) do c.id=nil end
+  refresh()
+ end
+ assets.ChildAdded:Connect(function() task.defer(redraw) end)
+ redraw()
+end
+-- Overlay a authored chopping motion after the Animator writes its pose.
+-- Supports legacy Motor6D and Avatar Joint Upgrade AnimationConstraint.
+local previous={}
+local function restore()
+ for joint,pose in pairs(previous) do if joint.Parent then joint.Transform=pose end end
+ table.clear(previous)
+end
+Run.PreAnimation:Connect(restore)
+local function jointAt(c,names)
+ for _,name in ipairs(names) do
+  local j=c:FindFirstChild(name,true)
+  if j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) then return j end
+ end
+end
+local cachedChar,joints
+local function offset(j,x,y,z)
+ if not j or not j.Parent then return end
+ local old=j.Transform
+ previous[j]=old
+ j.Transform=CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))*old
+end
+local function sample(t,frames)
+ for i=2,#frames do
+  local b=frames[i]
+  if t<=b[1] then
+   local a=frames[i-1]
+   local q=math.clamp((t-a[1])/(b[1]-a[1]),0,1)
+   q=q*q*(3-2*q)
+   return a[2]:Lerp(b[2],q)
+  end
+ end
+ return Vector3.zero
+end
+local function v(x,y,z) return Vector3.new(x,y,z) end
+local arm={{0,v(0,0,0)},{.17,v(125,-22,25)},{.30,v(30,24,-26)},{.40,v(7,15,-12)},{.65,v(0,0,0)}}
+local elbow={{0,v(0,0,0)},{.17,v(65,0,0)},{.30,v(8,0,0)},{.40,v(5,0,0)},{.65,v(0,0,0)}}
+local waist={{0,v(0,0,0)},{.17,v(-7,-27,-8)},{.30,v(13,26,8)},{.40,v(8,14,3)},{.65,v(0,0,0)}}
+Run.PreSimulation:Connect(function()
+ local c=player.Character
+ if not c then return end
+ if cachedChar~=c or not joints or not joints.arm or not joints.arm.Parent then
+  cachedChar=c; joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist","RootJoint"})}
+ end
+ local start=c:GetAttribute("WildsSwingAt")
+ if not start then return end
+ local t=workspace:GetServerTimeNow()-start
+ if t<0 or t>.65 then return end
+ local a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist)
+ offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(syncReady)
 syncReady()

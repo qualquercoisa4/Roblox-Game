@@ -7,6 +7,8 @@ local LOBBY=106517157314333
 local sizes={Small=1024,Medium=2048,Large=4096}
 Players.CharacterAutoLoads=false
 workspace:SetAttribute("WorldReady",false)
+workspace:SetAttribute("GenerationStatus","Preparando servidor...")
+workspace:SetAttribute("GenerationProgress",0)
 local event=Instance.new("RemoteEvent")
 event.Name="WorldEvent"; event.Parent=RS
 local config
@@ -59,9 +61,18 @@ local function start(d)
 	workspace:SetAttribute("WorldId",d.worldId)
 	local size=sizes[d.size]
 	Chunk.init(d.seed,size)
-	workspace.Terrain.Decoration=true
 	-- Build the nearest 3x3 before allowing characters to spawn.
-	for dx=-1,1 do for dz=-1,1 do Chunk.generate(dx,dz); task.wait() end end
+	local count=0
+	for dx=-1,1 do
+		for dz=-1,1 do
+			workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de 9...",count+1))
+			Chunk.generate(dx,dz)
+			count+=1
+			workspace:SetAttribute("GenerationProgress",count/9)
+			task.wait()
+		end
+	end
+	workspace:SetAttribute("GenerationStatus","Preparando nascimento...")
 	local pos=Vector3.new(8,0,8)
 	local hit=workspace:Raycast(Vector3.new(pos.X,110,pos.Z),Vector3.new(0,-140,0))
 	local y=if hit then hit.Position.Y else Chunk.height(pos.X,pos.Z)
@@ -102,7 +113,10 @@ local function start(d)
 			for _,v in pairs(wanted) do table.insert(queue,v) end
 			table.sort(queue,function(a,b) return a.dist<b.dist end)
 			for i=1,math.min(3,#queue) do
-				local q=queue[i]; Chunk.generate(q.x,q.z); task.wait()
+				local q=queue[i]
+				local ok,err=pcall(Chunk.generate,q.x,q.z)
+				if not ok then warn("Chunk generation:",q.x,q.z,err); task.wait(1) end
+				task.wait()
 			end
 			-- Terrain is pristine in this version. When edits exist, save deltas before eviction.
 			local evict={}
@@ -129,8 +143,13 @@ local function added(player)
 	end
 	-- Lock configuration before any yielding operation.
 	config=d
-	local ok,err=pcall(start,d)
-	if not ok then warn("World generation failed:",err); event:FireClient(player,"Falha ao gerar terreno."); returnLobby(player) end
+	local ok,err=xpcall(function() start(d) end,debug.traceback)
+	if not ok then
+		warn("World generation failed:",err)
+		generating=false
+		workspace:SetAttribute("GenerationStatus","Falha ao gerar terreno. Volte ao lobby e tente novamente.")
+		workspace:SetAttribute("GenerationError",string.sub(tostring(err),1,450))
+	end
 end
 Players.PlayerAdded:Connect(added)
 Players.PlayerRemoving:Connect(function(p) readyPlayers[p]=nil; busy[p]=nil end)

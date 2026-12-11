@@ -24,7 +24,7 @@ function Chunk.height(x,z)
 	local a=math.noise(x/270+seedX,z/270+seedZ,.71)
 	local b=math.noise(x/95+seedX,z/95+seedZ,3.4)
 	local c=math.noise(x/34+seedX,z/34+seedZ,8.1)
-	local h=40+a*56+b*20+c*5
+	local h=math.clamp(40+a*56+b*20+c*5,MIN_Y+12,MAX_Y-8)
 	local blend=math.clamp((Vector2.new(x,z).Magnitude-22)/62,0,1)
 	blend=blend*blend*(3-2*blend)
 	return 38+(h-38)*blend
@@ -51,8 +51,9 @@ function Chunk.generate(cx,cz)
 			end
 		end
 	end
-	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+128,MAX_Y,z0+128))
-	terrain:WriteVoxels(region,4,materials,occupancies)
+	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+128,MAX_Y,z0+128)):ExpandToGrid(4)
+	local ok,err=pcall(function() terrain:WriteVoxels(region,4,materials,occupancies) end)
+	if not ok then error(string.format("WriteVoxels chunk (%d,%d): %s",cx,cz,tostring(err))) end
 	local f=Instance.new("Folder")
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}

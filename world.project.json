@@ -31,6 +31,15 @@
       },
       "GeneratorVersions": {
         "$path": "src/shared/GeneratorVersions.luau"
+      },
+      "WorldLayout": {
+        "$path": "src/shared/WorldLayout.luau"
+      },
+      "BiomeCatalog": {
+        "$path": "src/world/BiomeCatalog.luau"
+      },
+      "Coast": {
+        "$path": "src/world/Coast.luau"
       }
     },
     "StarterPlayer": {

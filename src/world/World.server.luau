@@ -7,6 +7,8 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Layout=require(script.Parent:WaitForChild("WorldLayout"))
+local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
 local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=6,9,3
@@ -27,13 +29,20 @@ local function copy(v)
 	return out
 end
 local function safePosition(v)
-	return config and typeof(v)=="Vector3" and math.abs(v.X)<config.width/2-4 and math.abs(v.Z)<config.width/2-4 and v.Y>-22 and v.Y<180
+	return config and typeof(v)=="Vector3" and math.abs(v.X)<Layout.OceanLimit*CHUNK-4 and math.abs(v.Z)<Layout.OceanLimit*CHUNK-4 and v.Y>-22 and v.Y<180
 end
 local function capture(player)
 	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if root and hum and hum.Health>0 and safePosition(root.Position) and hum.FloorMaterial~=Enum.Material.Air then
-		lastPos={root.Position.X,root.Position.Y,root.Position.Z}
+	if root and hum and hum.Health>0 and safePosition(root.Position) then
+		local p=root.Position
+		if config.layout then
+			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
+			for dx=-1,1 do for dz=-1,1 do Layout.mark(config.layout,cx+dx,cz+dz) end end
+		end
+		if hum.FloorMaterial~=Enum.Material.Air or hum:GetState()==Enum.HumanoidStateType.Swimming then
+			lastPos={p.X,p.Y,p.Z}
+		end
 	end
 end
 local function notify(player,msg)
@@ -47,7 +56,7 @@ local function save(release)
 	if released then return true end
 	saving=true
 	workspace:SetAttribute("SaveStatus","Salvando...")
-	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart)}
+	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
@@ -114,13 +123,19 @@ local function start(player,record)
 	workspace:SetAttribute("WorldSize",record.size)
 	workspace:SetAttribute("WorldSeed",record.seed)
 	workspace:SetAttribute("WorldId",worldId)
+	local layout,changed=Layout.plan(record,Catalog.Definitions)
+	record.layout=layout
+	if changed and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local size=record.width
 	assert(type(size)=="number" and size>0 and size%(CHUNK*2)==0,"Invalid saved world width")
 	workspace:SetAttribute("GeneratorVersion",record.generator)
-	workspace:SetAttribute("WorldWidthStuds",size)
-	workspace:SetAttribute("WorldWidthChunks",size/CHUNK)
+	local bounds=layout.bounds
+	workspace:SetAttribute("WorldWidthStuds",(bounds.maxX-bounds.minX+1)*CHUNK)
+	workspace:SetAttribute("WorldWidthChunks",bounds.maxX-bounds.minX+1)
+	workspace:SetAttribute("WorldDepthStuds",(bounds.maxZ-bounds.minZ+1)*CHUNK)
+	workspace:SetAttribute("WorldDepthChunks",bounds.maxZ-bounds.minZ+1)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
-	Chunk.init(record.seed,size,record.generator)
+	Chunk.init(record.seed,size,record.generator,record)
 	local lighting=game:GetService("Lighting")
 	local atmosphere=Instance.new("Atmosphere")
 	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
@@ -165,8 +180,8 @@ local function start(player,record)
 				if root and readyPlayers[p] then
 					local v=root.Position
 					local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
-					local half=size/2
-					if math.abs(v.X)>half-3 or math.abs(v.Z)>half-3 or v.Y<-25 then
+					local limit=Layout.OceanLimit*CHUNK
+					if math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3 or v.Y<-25 then
 						p.Character:PivotTo(spawn.CFrame+Vector3.new(0,5,0))
 						cx,cz=sx,sz
 					else capture(p) end

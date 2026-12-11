@@ -12,13 +12,15 @@ local NY=(MAX_Y-MIN_Y)/4
 local terrain=workspace.Terrain
 local seedX,seedZ
 local half
+local bounds
 local folder
 local generated={}
 local function key(x,z) return x..":"..z end
-function Chunk.init(seed, size)
+function Chunk.init(seed, size, landBounds)
 	seedX=(seed%8191)*.137
 	seedZ=(math.floor(seed/8191)%8191)*.153
 	half=size/2
+	bounds=landBounds
 	folder=Instance.new("Folder")
 	folder.Name="GeneratedChunks"
 	folder.Parent=workspace
@@ -40,12 +42,16 @@ function Chunk.height(x,z)
 	return 38+(h-38)*blend
 end
 function Chunk.valid(cx,cz)
+	if bounds then return cx>=bounds.minX and cx<=bounds.maxX and cz>=bounds.minZ and cz<=bounds.maxZ end
 	return cx>=-half/SIZE and cx<half/SIZE and cz>=-half/SIZE and cz<half/SIZE
 end
 function Chunk.has(cx,cz) return generated[key(cx,cz)]~=nil end
-function Chunk.generate(cx,cz)
+function Chunk.generate(cx,cz,profile)
 	if not Chunk.valid(cx,cz) or Chunk.has(cx,cz) then return end
 	local x0,z0=cx*SIZE,cz*SIZE
+	local function height(x,z)
+		return if profile and profile.height then profile.height(x,z,Chunk.height) else Chunk.height(x,z)
+	end
 	local materials,occupancies=table.create(N),table.create(N)
 	for x=1,N do
 		local mx,ox=table.create(NY),table.create(NY)
@@ -53,11 +59,12 @@ function Chunk.generate(cx,cz)
 		for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
 		for z=1,N do
 			local px,pz=x0+(x-.5)*4,z0+(z-.5)*4
-			local h=Chunk.height(px,pz)
-			local slope=math.max(math.abs(Chunk.height(px+4,pz)-Chunk.height(px-4,pz)),math.abs(Chunk.height(px,pz+4)-Chunk.height(px,pz-4)))/8
+			local h=height(px,pz)
+			local slope=math.max(math.abs(height(px+4,pz)-height(px-4,pz)),math.abs(height(px,pz+4)-height(px,pz-4)))/8
 			local patch=math.noise(px/76+seedX,pz/76+seedZ,14)
 			local fine=math.noise(px/24+seedX,pz/24+seedZ,23)
 			local surface=if slope>.9 then Enum.Material.Rock elseif slope>.49 and fine>.18 then Enum.Material.Ground elseif patch<-.08 or fine<-.24 then Enum.Material.LeafyGrass else Enum.Material.Grass
+			if profile and profile.surface then surface=profile.surface(px,pz,surface) end
 			for y=1,NY do
 				local bottom=MIN_Y+(y-1)*4
 				local amount=math.clamp((h-bottom)/4,0,1)
@@ -72,7 +79,7 @@ function Chunk.generate(cx,cz)
 	local f=Instance.new("Folder")
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
-	Forest.populate(f,cx,cz,seedX,seedZ,Chunk.height)
+	if profile and profile.populate then profile.populate(f,cx,cz,seedX,seedZ,height) else Forest.populate(f,cx,cz,seedX,seedZ,height) end
 	Edits.apply(cx,cz,f)
 end
 function Chunk.entries() return generated end

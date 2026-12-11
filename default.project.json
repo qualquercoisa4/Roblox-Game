@@ -22,6 +22,9 @@
       },
       "GeneratorVersions": {
         "$path": "src/shared/GeneratorVersions.luau"
+      },
+      "WorldLayout": {
+        "$path": "src/shared/WorldLayout.luau"
       }
     },
     "StarterPlayer": {

@@ -4,6 +4,7 @@ local DSS=game:GetService("DataStoreService")
 local RunService=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local Versions=require(script.Parent:WaitForChild("GeneratorVersions"))
+local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Store={}
 local db=DSS:GetDataStore("BlankWilds_Worlds_v1")
 Store.LeaseSeconds=150
@@ -61,7 +62,7 @@ function Store.create(owner,name,size,seed,width)
 		for _ in pairs(doc.worlds) do count+=1 end
 		if count>=Store.MaxWorlds then reason="Limite de 6 mundos atingido."; return nil end
 		local now=os.time()
-		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={}}
+		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={},layout=Layout.new(width,false)}
 		return doc
 	end)
 	if not ok then return nil,"Falha ao salvar o novo mundo." end
@@ -105,6 +106,7 @@ function Store.save(owner,id,token,snapshot,release)
 		if not w or not w.lease or w.lease.token~=token then return nil end
 		local now=os.time()
 		w.edits=snapshot.edits; w.position=snapshot.position
+		if snapshot.layout then w.layout=snapshot.layout end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
 		w.lease=if release then nil else {token=token,expires=now+Store.LeaseSeconds}
 		accepted=true

@@ -7,6 +7,7 @@ local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
+local Caves=require(script.Parent:WaitForChild("Caves"))
 local Survival={}
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
@@ -69,6 +70,11 @@ local function attachCharacter(c)
 end
 local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}; params.IgnoreWater=true
 local function ground(x,z)
+ if player and player:GetAttribute("WildsLayer")=="cave" then
+  local f,h=Caves.height(x,z)
+  local hit=workspace:Raycast(Vector3.new(x,f+math.min(7,h*.5),z),Vector3.new(0,-18,0),params)
+  return if hit then hit.Position.Y else f
+ end
  local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-155,0),params)
  return if hit then hit.Position.Y else Chunk.height(x,z)
 end
@@ -220,7 +226,7 @@ local function attack(target)
  if os.clock()-lastAttack<.75 then return end
  local def=selected()
  if not def or def.model~="axe" then return end
- local hr=root(); if not hr then return end
+ local hr=root(); if not hr or player:GetAttribute("WildsLayer")=="cave" then return end
  lastAttack=os.clock()
  local tree,entry=findTree(hr,target)
  local c=player.Character
@@ -253,9 +259,13 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c)
   send(); equip()
  elseif action=="discard" then
   if not root() or b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
+  local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
+  if player:GetAttribute("WildsLayer")=="cave" then
+   local _,clearance=Caves.height(p.X,p.Z)
+   if clearance<9 then p=hr.Position end
+  end
   local s=Inv.take(Items,inventory,a)
   if s then
-   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
    addDrop(Http:GenerateGUID(false),s.id,s.n,Vector3.new(p.X,ground(p.X,p.Z)+.7,p.Z),os.time()+3)
    onDirty(); equip()
   end

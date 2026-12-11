@@ -2,6 +2,7 @@
 local Chunk = {}
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
+local Caves=require(script.Parent:WaitForChild("Caves"))
 Chunk.Size=64
 Chunk.Resolution=4
 local SIZE=Chunk.Size
@@ -80,6 +81,7 @@ function Chunk.generate(cx,cz,profile)
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
 	if profile and profile.populate then profile.populate(f,cx,cz,seedX,seedZ,height) else Forest.populate(f,cx,cz,seedX,seedZ,height) end
+	Caves.decorate(cx,cz,f,height)
 	Edits.apply(cx,cz,f)
 end
 function Chunk.entries() return generated end

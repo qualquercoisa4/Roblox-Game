@@ -49,6 +49,12 @@
       },
       "CatalogAssets": {
         "$path": "src/world/CatalogAssets.luau"
+      },
+      "Caves": {
+        "$path": "src/world/Caves.luau"
+      },
+      "CaveLayout": {
+        "$path": "src/world/CaveLayout.luau"
       }
     },
     "StarterPlayer": {

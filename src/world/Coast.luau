@@ -18,14 +18,14 @@ local function smooth(t) t=math.clamp(t,0,1); return t*t*(3-2*t) end
 function Coast.height(x,z)
 	local px=math.clamp(x,bounds.minX*SIZE+.01,(bounds.maxX+1)*SIZE-.01)
 	local pz=math.clamp(z,bounds.minZ*SIZE+.01,(bounds.maxZ+1)*SIZE-.01)
-	local d=Vector2.new(x-px,z-pz).Magnitude
+	local d=math.max(math.abs(x-px),math.abs(z-pz))
 	-- Distant ocean has a flat bed, so avoid sampling the land generator.
-	if d>=260 then return -20 end
+	if d>=288 then return -20 end
 	local h=landHeight(px,pz)
 	-- 100 studs of gradual descent, a wide dry sand band, then shallow water.
-	if d<100 then return lerp(h,SEA+3,smooth(d/100)) end
-	if d<150 then return lerp(SEA+3,SEA-3,smooth((d-100)/50)) end
-	return lerp(SEA-3,-20,smooth((d-150)/110))
+	if d<128 then return lerp(h,SEA+3,smooth(d/128)) end
+	if d<192 then return lerp(SEA+3,SEA-8,smooth((d-128)/64)) end
+	return lerp(SEA-8,-20,smooth((d-192)/96))
 end
 function Coast.has(x,z) return generated[key(x,z)]~=nil end
 function Coast.entries() return generated end
@@ -35,14 +35,15 @@ function Coast.generate(cx,cz)
 	local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
 	local px=math.clamp(x0+SIZE/2,bounds.minX*SIZE,(bounds.maxX+1)*SIZE)
 	local pz=math.clamp(z0+SIZE/2,bounds.minZ*SIZE,(bounds.maxZ+1)*SIZE)
-	local distance=Vector2.new(x0+SIZE/2-px,z0+SIZE/2-pz).Magnitude
+	local distance=math.max(math.abs(x0+SIZE/2-px),math.abs(z0+SIZE/2-pz))
 	-- A fully deep-ocean tile has only a four-stud sand bed, no voxel arrays.
-	if distance>=260+SIZE then
+	if distance>=288+SIZE/2 then
 		terrain:FillBlock(CFrame.new(x0+SIZE/2,-22,z0+SIZE/2),Vector3.new(SIZE,4,SIZE),Enum.Material.Sand)
 		Water.create(f,x0+SIZE/2,z0+SIZE/2,SEA,SIZE,{depth=36})
 		generated[key(cx,cz)]={x=cx,z=cz,folder=f,deep=true}; return
 	end
-	local wet=false
+	-- The first two exterior rings are entirely dry, even where the original edge is low.
+	local wet=distance>128
 	local mats,occ=table.create(N),table.create(N)
 	for x=1,N do
 		local mx,ox=table.create(NY),table.create(NY)
@@ -50,7 +51,6 @@ function Coast.generate(cx,cz)
 		for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
 		for z=1,N do
 			local h=Coast.height(x0+(x-.5)*4,z0+(z-.5)*4)
-			if h<SEA then wet=true end
 			for y=1,NY do
 				local bottom=MIN_Y+(y-1)*4
 				local a=math.clamp((h-bottom)/4,0,1)

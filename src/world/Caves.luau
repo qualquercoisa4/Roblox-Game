@@ -12,7 +12,11 @@ local entries,gates={},{}
 local function key(x,z) return x..":"..z end
 function Caves.plan(record)
  local previous=record.cavePlan
- if previous and previous.starter then return previous,false end
+ if previous and previous.starter then
+  local changed=previous.networkVersion~=2
+  previous.networkVersion=2
+  return previous,changed
+ end
  local b=record.layout.bounds
  local blocked={}
  local function protect(x,z,r)
@@ -26,6 +30,7 @@ function Caves.plan(record)
  end
  Bits.eachChunk(record.treeTiles,function(x,z) protect(x,z,3) end)
  local result=previous or {version=1,sites={}}
+ result.networkVersion=2
  if not previous then
  for cz=math.floor(b.minZ/6),math.floor(b.maxZ/6) do
   for cx=math.floor(b.minX/6),math.floor(b.maxX/6) do
@@ -48,7 +53,7 @@ function Caves.plan(record)
    occupied[key(math.floor(p[1]/64),math.floor(p[3]/64))]=true
   end
  end
- local generator=Math.new(record.seed,record.width/8)
+ local generator=Math.new(record.seed,record.width/8,b)
  local candidates={}
  for z=-4,3 do for x=-4,3 do
   local k=key(x,z)
@@ -85,7 +90,7 @@ end
 function Caves.init(record,travel,ensure)
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  assert(plan.version==1,"Unsupported cave layout version")
- model=Math.new(seed,record.width/8)
+ model=Math.new(seed,record.width/8,layout.bounds)
  if plan.starter then
   workspace:SetAttribute("StarterCaveX",plan.starter.x)
   workspace:SetAttribute("StarterCaveZ",plan.starter.z)
@@ -98,16 +103,13 @@ function Caves.has(x,z) return entries[key(x,z)]~=nil end
 function Caves.entries() return entries end
 function Caves.height(x,z)
  local f,h=model:sample(x/4,z/4)
- local starter=plan and plan.starter
- if starter then
-  local hub=starter.hub
-  local d=math.sqrt((x/4-hub.x)^2+(z/4-hub.z)^2)
-  local t=math.clamp((5-d)/2,0,1)
-  t=t*t*(3-2*t)
-  h=math.max(h,4.8*t)
-  f=f+(hub.floor-f)*t
- end
  return BASE+f*4,h*4
+end
+function Caves.safeCenter(cx,cz)
+ local hub=model:hub(cx,cz)
+ local x,z=hub.x*4,hub.z*4
+ local y=Caves.height(x,z)
+ return x,y,z
 end
 function Caves.isBelow(y) return y< -180 end
 local function makePart(parent,name,size,cf,mat,color,collide)
@@ -147,7 +149,7 @@ function Caves.decorate(cx,cz,parent,height)
   local x,z=starter.x,starter.z
   local y=height(x,z); local lo=y
   for _,dx in ipairs({-8,0,8}) do for _,dz in ipairs({-8,0,8}) do lo=math.min(lo,height(x+dx,z+dz)) end end
-  gate={x=x,y=y,z=z,bottom=math.max(-16,math.min(y-12,lo-8)),hub=starter.hub}; gates[k]=gate
+  gate={x=x,y=y,z=z,bottom=math.max(-16,math.min(y-16,lo-12)),hub=model:hub(cx,cz)}; gates[k]=gate
  end
  if not gate then
   local hub=model:hub(cx,cz)
@@ -167,41 +169,59 @@ function Caves.decorate(cx,cz,parent,height)
      local v=height(x+dx,z+dz); lo=math.min(lo,v); hi=math.max(hi,v)
     end end
     if hi-lo<11.2 and lo>18 then
-     gate={x=x,y=y,z=z,bottom=math.min(y-12,lo-8),hub=hub}; gates[k]=gate; break
+     gate={x=x,y=y,z=z,bottom=math.min(y-16,lo-12),hub=hub}; gates[k]=gate; break
     end
    end
   end
   if not gate then gates[k]=false; return end
  end
- -- Actual circular depression in the terrain, bounded by a rock floor.
- local bottom=math.floor(gate.bottom/4)*4
- local top=math.ceil((gate.y+18)/4)*4
+ -- Dark shaft with irregular stone lip, no floating marker.
  local gx,gz=gate.x,gate.z
+ local lo,hi=gate.y,gate.y
+ for i=0,15 do
+  local a=i*math.pi/8
+  local h=height(gx+math.cos(a)*10,gz+math.sin(a)*10)
+  lo=math.min(lo,h); hi=math.max(hi,h)
+ end
+ local bottom=math.floor(math.min(gate.bottom,lo-14)/4)*4
+ bottom=math.max(-20,bottom)
+ gate.bottom=bottom
+ local top=math.ceil((hi+12)/4)*4
+ -- Keep all terrain edits within this entrance's chunk.
+ local x0,z0=cx*64,cz*64
+ for x=math.floor((gx-12)/4)*4,math.floor((gx+12)/4)*4,4 do
+  for z=math.floor((gz-12)/4)*4,math.floor((gz+12)/4)*4,4 do
+   if x>=x0 and x<x0+64 and z>=z0 and z<z0+64 and (x+2-gx)^2+(z+2-gz)^2<=10.4^2 then
+    terrain:FillRegion(Region3.new(Vector3.new(x,bottom,z),Vector3.new(x+4,top,z+4)),4,Enum.Material.Air)
+   end
+  end
+ end
  if guaranteed then
-  -- The site is fixed in the save, so a dense forest cannot veto it.
-  -- Clear only procedural scenery over the mouth; Edits.apply runs afterwards.
   for _,m in ipairs(parent:GetChildren()) do
    if m:IsA("Model") or m:IsA("BasePart") then
     local p=m:GetPivot().Position
-    if (p.X-gx)^2+(p.Z-gz)^2<=11^2 then m:Destroy() end
+    if (p.X-gx)^2+(p.Z-gz)^2<=12^2 then m:Destroy() end
    end
   end
  end
- for x=math.floor((gx-8)/4)*4,math.floor((gx+8)/4)*4,4 do
-  for z=math.floor((gz-8)/4)*4,math.floor((gz+8)/4)*4,4 do
-   if (x+2-gx)^2+(z+2-gz)^2<=7.7^2 then
-    terrain:FillBlock(CFrame.new(x+2,(bottom+top)/2,z+2),Vector3.new(4,top-bottom,4),Enum.Material.Air)
-   end
-  end
+ local shaft=Instance.new("Model"); shaft.Name="CaveEntrance"; shaft.Parent=parent
+ local dark=Color3.fromRGB(6,7,7)
+ -- A noncolliding black depth mask hides the sunlit floor; characters pass through it.
+ local disk=makePart(shaft,"ShaftDarkness",Vector3.new(.2,18.6,18.6),CFrame.new(gx,lo-3.5,gz)*CFrame.Angles(0,0,math.pi/2),Enum.Material.SmoothPlastic,dark,false)
+ disk.Shape=Enum.PartType.Cylinder; disk.CastShadow=false
+ for i=0,13 do
+  local a=i*math.pi*2/14
+  local rx,rz=math.cos(a),math.sin(a)
+  local x,z=gx+rx*9.6,gz+rz*9.6
+  local y=height(x,z)
+  local h=math.max(4,y-bottom)
+  local cf=CFrame.lookAt(Vector3.new(x,bottom+h*.5,z),Vector3.new(gx,bottom+h*.5,gz))
+  makePart(shaft,"DarkStoneWall",Vector3.new(4.5,h,1.3),cf,Enum.Material.Slate,Color3.fromRGB(27,28,27),false)
+  local tint=48+Math.hash(seed,cx*17+i,cz)%17
+  local rim=makePart(shaft,"StoneLip",Vector3.new(4.9,1.65+(i%3)*.35,2.5),CFrame.lookAt(Vector3.new(x,y+.1,z),Vector3.new(gx,y+.1,gz))*CFrame.Angles(0,0,math.rad((i%3-1)*7)),Enum.Material.Slate,Color3.fromRGB(tint,tint+2,tint),false)
  end
- ladder(parent,gx,bottom,gz-5.6,math.max(8,gate.y-bottom))
- prompt(parent,Vector3.new(gx,gate.y-1,gz-4),cx,cz,false)
- if guaranteed then
-  local post=makePart(parent,"CaveMarker",Vector3.new(.65,7,.65),CFrame.new(gx+10,height(gx+10,gz)+3.5,gz),Enum.Material.Wood,Color3.fromRGB(95,72,45),false)
-  local board=Instance.new("BillboardGui"); board.Name="StarterCaveSign"; board.Size=UDim2.fromOffset(155,36); board.StudsOffset=Vector3.new(0,4,0); board.AlwaysOnTop=true; board.MaxDistance=180; board.Parent=post
-  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundColor3=Color3.fromRGB(40,48,37); label.BackgroundTransparency=.18; label.Text="CAVERNA ↓"; label.Font=Enum.Font.GothamBold; label.TextColor3=Color3.fromRGB(247,229,183); label.TextScaled=true; label.Parent=board
-  local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,6); corner.Parent=label
- end
+ ladder(shaft,gx,bottom,gz-7,math.max(8,hi-bottom+1.5))
+ prompt(shaft,Vector3.new(gx,lo-1,gz-5),cx,cz,false)
 end
 function Caves.gate(cx,cz)
  local k=key(cx,cz)
@@ -222,8 +242,12 @@ function Caves.generate(cx,cz)
     local bottom=MIN+(y-1)*4
     -- Rock outside the opening, smooth fractional floor and ceiling.
     local empty=math.clamp((math.min(roof,bottom+4)-math.max(floor,bottom))/4,0,1)
-    local solid=1-empty
-    mx[y][z]=if solid<=.001 then Enum.Material.Air else Enum.Material.Rock
+    local solid
+    if clearance<1 then solid=1
+    elseif bottom+4<=floor or bottom>=roof then solid=1
+    elseif bottom>=floor and bottom+4<=roof then solid=0
+    else solid=1-empty end
+    mx[y][z]=if solid<=.01 then Enum.Material.Air else Enum.Material.Rock
     ox[y][z]=solid
    end
   end
@@ -248,14 +272,14 @@ end
 function Caves.autoGate(pos)
  local x,z=math.floor(pos.X/64),math.floor(pos.Z/64)
  local g=gates[key(x,z)]
- if g and (pos.X-g.x)^2+(pos.Z-g.z)^2<5.8^2 and pos.Y<g.y-1.5 and pos.Y>g.bottom-5 then return x,z,g end
+ if g and (pos.X-g.x)^2+(pos.Z-g.z)^2<7.5^2 and pos.Y<g.y-1.5 and pos.Y>g.bottom-6 then return x,z,g end
 end
 function Caves.destination(cx,cz,below)
  local g=Caves.gate(cx,cz)
  if not g then return nil end
  if below then
   -- Return to dry ground next to the same shaft, not directly above the hole.
-  return g.x,g.z+13
+  return g.x,g.z+15
  end
  return g.hub.x*4,g.hub.z*4+5.6
 end

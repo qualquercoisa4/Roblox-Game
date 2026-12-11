@@ -144,7 +144,7 @@ local function travel(player,cx,cz,below,source)
  player:SetAttribute("WildsTransition",true)
  local anchored=root.Anchored; root.Anchored=true
  local ok,err=xpcall(function()
-  prewarm(math.floor(x/64),math.floor(z/64),nextLayer,1)
+  prewarm(math.floor(x/64),math.floor(z/64),nextLayer,if nextLayer=="cave" then 2 else 1)
   if not player.Parent or character~=player.Character then return end
   local y=layerGround(x,z,nextLayer)
   local stand=Vector3.new(x,y+math.max(3,hum.HipHeight+root.Size.Y/2+.5),z)
@@ -192,11 +192,11 @@ local function start(player,record)
 	workspace:SetAttribute("WorldId",worldId)
 	local layout,changed=Layout.plan(record,Catalog.Definitions)
 	record.layout=layout
+	local upgradeCave=not record.cavePlan or record.cavePlan.networkVersion~=2
 	local cavePlan,caveChanged=Caves.plan(record)
 	record.cavePlan=cavePlan
 	layer=if record.layer=="cave" or (lastPos and type(lastPos[2])=="number" and lastPos[2]< -184) then "cave" else "surface"
 	player:SetAttribute("WildsLayer",layer)
-	if (changed or caveChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local size=record.width
 	assert(type(size)=="number" and size>0 and size%(CHUNK*2)==0,"Invalid saved world width")
 	workspace:SetAttribute("GeneratorVersion",record.generator)
@@ -208,6 +208,17 @@ local function start(player,record)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
 	Chunk.init(record.seed,size,record.generator,record)
 	Caves.init(record,travel,Chunk.generate)
+	if upgradeCave then
+		-- Old cave geometry may have been isolated; relocate old subterranean drops to a safe junction.
+		for _,drop in pairs(record.drops or {}) do
+			local p=drop.p
+			if type(p)=="table" and type(p[2])=="number" and p[2]< -184 then
+				local cx,cz=math.floor(p[1]/64),math.floor(p[3]/64)
+				if not Caves.valid(cx,cz) then cx,cz=0,0 end
+				local x,y,z=Caves.safeCenter(cx,cz); drop.p={x,y+1,z}
+			end
+		end
+	end
 	local lighting=game:GetService("Lighting")
 	local atmosphere=Instance.new("Atmosphere")
 	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
@@ -219,10 +230,15 @@ local function start(player,record)
 	end
 	if layer=="cave" then
 		local _,clearance=Caves.height(pos.X,pos.Z)
-		if not Caves.valid(math.floor(pos.X/64),math.floor(pos.Z/64)) or clearance<10 or pos.Y>=-184 then
-			layer="surface"; player:SetAttribute("WildsLayer",layer); pos=Vector3.zero
+		local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
+		if not Caves.valid(cx,cz) then cx,cz=0,0 end
+		if upgradeCave or clearance<16 or pos.Y>=-184 then
+			local x,y,z=Caves.safeCenter(cx,cz)
+			pos=Vector3.new(x,y+5,z)
+			lastPos={pos.X,pos.Y,pos.Z}
 		end
 	end
+	if (changed or caveChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local sx,sz=math.floor(pos.X/CHUNK),math.floor(pos.Z/CHUNK)
 	local jobs={}
 	local included={}

@@ -3,3 +3,6 @@ Fix dry inner coast, continuous ocean ring and shore slope; keep custom water pa
 
 ## 0.0.8a
 Adds one persisted starter cave site near original spawn to existing and new worlds. Prior explored terrain may receive this explicitly requested site; chunks with player edits or drops are excluded. If every candidate within four chunks is unavailable, no destructive overwrite is attempted. Starter entrance bypasses natural slope/tree rejection, clears procedural scenery only at the mouth, has a marked shaft, and guarantees landing clearance. Existing cave sites retained.
+
+## 0.0.8b
+Rebuilds the cave layer as a deterministic connected graph of chunk junctions with a spanning tree and extra loops, broad walkable cores and variable chambers/corridors. Every entrance lands on the same connected graph. Removes floating signs; stone shaft rim and noncolliding dark interior mask. Existing entrance plan and surface saves retained. Old subterranean geometry is regenerated and saved underground positions/drops relocated to safe junctions. Tests exercise graph connectivity and sampled corridor clearance; actual Roblox collision and appearance still require runtime verification.

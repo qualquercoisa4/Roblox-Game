@@ -1,33 +1,27 @@
--- Port of BlankPixelGame7 0.9.9.28 CaveLayout (generator >=13).
--- Coordinates are game metres; Roblox conversion is 4 studs/metre.
+-- Cave network v2: every land chunk has a walkable junction, with a
+-- spanning tree rooted at the origin and deterministic additional loops.
+-- All coordinates are metres (16 m/chunk, 4 studs/m).
 local Cave={}
 Cave.__index=Cave
+local S=16
 local function smooth(a,b,x)
  local t=math.clamp((x-a)/(b-a),0,1)
  return t*t*(3-2*t)
 end
 local function hash(seed,x,z)
- -- Modulo arithmetic avoids platform-dependent signed integer overflow.
  local n=bit32.bxor(seed,bit32.band(x*73856093,0x7fffffff),bit32.band(z*19349663,0x7fffffff))
  n=bit32.bxor(n,bit32.rshift(n,13))
- -- Exact 32-bit multiplication using low 16-bit halves.
  local a,b=bit32.band(n,65535),bit32.rshift(n,16)
  local k=1274126177
  return (a*k+b*bit32.band(k,65535)*65536)%2147483648
 end
 Cave.hash=hash
-function Cave.new(seed,offset)
- return setmetatable({seed=seed,offset=offset,spacing=28+seed%19,rootX=seed%9,rootZ=math.floor(seed/19)%9,rooms={},networks={},hubs={},phase=(seed%1231)*.081},Cave)
+function Cave.new(seed,offset,bounds)
+ return setmetatable({seed=seed,offset=offset,spacing=S,rootX=0,rootZ=0,bounds=bounds or {minX=-32,maxX=31,minZ=-32,maxZ=31},cache={},count=0},Cave)
 end
-function Cave:noise(x,z,f,channel,octaves)
- local sx=(self.seed%8191)*.137+channel*13.71
- local sz=(math.floor(self.seed/8191)%8191)*.153+channel*7.31
- local sum,amp,n=0,1,0
- for _=1,octaves do
-  sum+=math.noise(x*f+sx,z*f+sz,channel*.31)*amp
-  n+=amp; amp*=.5; f*=2
- end
- return sum/n
+function Cave:valid(x,z)
+ local b=self.bounds
+ return x>=b.minX and x<=b.maxX and z>=b.minZ and z<=b.maxZ
 end
 function Cave:parent(x,z)
  local dx,dz=self.rootX-x,self.rootZ-z
@@ -35,47 +29,58 @@ function Cave:parent(x,z)
  if dx~=0 and (dz==0 or hash(self.seed,x+729,z-891)%2==0) then return x+math.sign(dx),z end
  return x,z+math.sign(dz)
 end
-function Cave:room(x,z)
- local k=x..":"..z
- local old=self.rooms[k]; if old then return old end
- local h=hash(self.seed,x+419,z-251)
- local spacing=self.spacing
- local cx=(x+.5)*spacing+((h%101)/100-.5)*spacing*.67
- local cz=(z+.5)*spacing+((bit32.rshift(h,8)%101)/100-.5)*spacing*.67
- local region=self:noise(cx,cz,.0075,5,2)
- local radius=spacing*(.23+(.59-.23)*smooth(-.55,.55,region+(bit32.rshift(h,15)%13-6)*.055))
- local angle=math.rad(h%360)
- local room={x=cx,z=cz,r=radius,stretch=.48+bit32.rshift(h,16)%49*.01,cs=math.cos(angle),sn=math.sin(angle),crown=5.6+bit32.rshift(h,20)%9*.75+math.max(0,region)*3,lobed=h%3~=0}
- if self.roomCount and self.roomCount>=512 then table.clear(self.rooms); self.roomCount=0 end
- self.rooms[k]=room; self.roomCount=(self.roomCount or 0)+1
- return room
+function Cave:linked(x,z,u,v)
+ if not self:valid(x,z) or not self:valid(u,v) or math.abs(x-u)+math.abs(z-v)~=1 then return false end
+ local a,b=self:parent(x,z)
+ local c,d=self:parent(u,v)
+ if (a==u and b==v) or (c==x and d==z) then return true end
+ return hash(self.seed,math.min(x,u)+((x==u) and 941 or 163),math.min(z,v)-733)%100<34
 end
-function Cave:network(x,z)
- local k=x..":"..z
- if self.networks[k] then return self.networks[k] end
- local rooms,links={},{}
- for dz=-1,1 do for dx=-1,1 do
-  local qx,qz=x+dx,z+dz
-  local a=self:room(qx,qz); table.insert(rooms,a)
-  for axis=1,2 do
-   local ex,ez=if axis==1 then 1 else 0,if axis==2 then 1 else 0
-   local ox,oz=qx+ex,qz+ez
-   local px,pz=self:parent(qx,qz)
-   local bx,bz=self:parent(ox,oz)
-   if (px==ox and pz==oz) or (bx==qx and bz==qz) or hash(self.seed,qx+ex*771,qz+ez*331)%100<27 then
-    local b=self:room(ox,oz)
-    local h=hash(self.seed,qx+ex*17,qz+ez*29)
-    local vx,vz=b.x-a.x,b.z-a.z
-    local len=math.max(.01,math.sqrt(vx*vx+vz*vz))
-    local bend=h%23-11
-    table.insert(links,{ax=a.x,az=a.z,bx=b.x,bz=b.z,mx=(a.x+b.x)*.5-vz/len*bend,mz=(a.z+b.z)*.5+vx/len*bend,width=2.5+bit32.rshift(h,8)%25*.12,limit=(len*.5+20)^2})
+function Cave:node(x,z)
+ local h=hash(self.seed,x+419,z-251)
+ local large=h%5<=1
+ return {x=x*S+8+(h%7-3)*.32,z=z*S+8+(bit32.rshift(h,8)%7-3)*.32,
+  r=if large then 6.1+h%17*.12 else 3.9+h%9*.10,
+  stretch=if large then .74+bit32.rshift(h,15)%22*.01 else .92,
+  crown=if large then 7.1+h%19*.18 else 4.8+h%9*.12,
+  angle=math.rad(h%360),large=large}
+end
+function Cave:floor(x,z)
+ local sx=(self.seed%8191)*.137
+ local sz=(math.floor(self.seed/8191)%8191)*.153
+ return 11+math.noise(x*.017+sx,z*.017+sz,2.71)*4.1+math.noise(x*.048+sx,z*.048+sz,4.83)*.65
+end
+function Cave:hub(cx,cz)
+ local n=self:node(cx,cz)
+ return {x=n.x,z=n.z,floor=self:floor(n.x,n.z),clearance=n.crown}
+end
+function Cave:neighborhood(cx,cz)
+ local k=cx..":"..cz
+ if self.cache[k] then return self.cache[k] end
+ local nodes,links={},{}
+ for z=cz-1,cz+1 do for x=cx-1,cx+1 do
+  if self:valid(x,z) then
+   local a=self:node(x,z)
+   table.insert(nodes,a)
+   for axis=1,2 do
+    local u,v=x+(if axis==1 then 1 else 0),z+(if axis==2 then 1 else 0)
+    if self:linked(x,z,u,v) then
+     local b=self:node(u,v)
+     local dx,dz=b.x-a.x,b.z-a.z
+     local len=math.sqrt(dx*dx+dz*dz)
+     local h=hash(self.seed,x+axis*771,z-axis*331)
+     local bend=(h%19-9)*.24
+     table.insert(links,{ax=a.x,az=a.z,bx=b.x,bz=b.z,
+      mx=(a.x+b.x)*.5-dz/len*bend,mz=(a.z+b.z)*.5+dx/len*bend,
+      width=3.25+h%11*.065,height=4.5+bit32.rshift(h,8)%11*.10})
+    end
    end
   end
  end end
- local net={rooms=rooms,links=links}
- if (self.netCount or 0)>=128 then table.clear(self.networks); self.netCount=0 end
- self.networks[k]=net; self.netCount=(self.netCount or 0)+1
- return net
+ if self.count>=256 then table.clear(self.cache); self.count=0 end
+ local data={nodes=nodes,links=links}
+ self.cache[k]=data; self.count+=1
+ return data
 end
 local function segment(x,z,ax,az,bx,bz)
  local dx,dz=bx-ax,bz-az
@@ -83,48 +88,35 @@ local function segment(x,z,ax,az,bx,bz)
  return math.sqrt((x-ax-dx*t)^2+(z-az-dz*t)^2)
 end
 function Cave:sample(x,z)
- -- Convert signed Roblox chunk grid to the original positive game coordinates.
- x=x+self.offset; z=z+self.offset
- local net=self:network(math.floor(x/self.spacing),math.floor(z/self.spacing))
- local noise=self:noise(x,z,.055,3,3)
- local wx,wz=noise*2.4,self:noise(x+291,z-183,.055,3,3)*2.4
- local clearance=.04
- for _,r in ipairs(net.rooms) do
-  local dx,dz=x-r.x+wx,z-r.z+wz
-  local rx=dx*r.cs-dz*r.sn
-  local rz=(dx*r.sn+dz*r.cs)/r.stretch
-  local d=math.sqrt(rx*rx+rz*rz)/r.r
-  if r.lobed then d=math.min(d,math.sqrt((rx-r.r*.52)^2+(rz-r.r*.28)^2)/(r.r*.72)) end
-  clearance=math.max(clearance,.04+(1-smooth(.62,1.02,d))*(r.crown+noise*1.9))
+ local cx,cz=math.floor(x/S),math.floor(z/S)
+ local floor=self:floor(x,z)
+ if not self:valid(cx,cz) then return floor,0 end
+ local net=self:neighborhood(cx,cz)
+ local sx=(self.seed%8191)*.137
+ local sz=(math.floor(self.seed/8191)%8191)*.153
+ local rough=math.noise(x*.19+sx,z*.19+sz,8.1)
+ local h=0
+ for _,n in ipairs(net.nodes) do
+  local dx,dz=x-n.x,z-n.z
+  local cs,sn=math.cos(n.angle),math.sin(n.angle)
+  local u,v=dx*cs-dz*sn,(dx*sn+dz*cs)/n.stretch
+  local d=math.sqrt(u*u+v*v)
+  if n.large then d=math.min(d,math.sqrt((u-n.r*.39)^2+(v+n.r*.22)^2)+n.r*.19) end
+  -- A broad flat core prevents narrow room entrances at voxel scale.
+  h=math.max(h,(1-smooth(n.r*.64,n.r+1.0,d+rough*.48))*n.crown)
+  if dx*dx+dz*dz<=3.15^2 then h=math.max(h,4.8) end
  end
  for _,l in ipairs(net.links) do
-  if (x-(l.ax+l.bx)*.5)^2+(z-(l.az+l.bz)*.5)^2<=l.limit then
-   local d=math.min(segment(x,z,l.ax,l.az,l.mx,l.mz),segment(x,z,l.mx,l.mz,l.bx,l.bz))
-   clearance=math.max(clearance,.04+(1-smooth(l.width*.65,l.width+1.2,d+noise*.45))*(4.1+noise*.9))
-  end
+  local d=math.min(segment(x,z,l.ax,l.az,l.mx,l.mz),segment(x,z,l.mx,l.mz,l.bx,l.bz))
+  -- Walkable core at least 5.6 m wide, independent of noise.
+  local wall=(1-smooth(l.width*.86,l.width+1.2,d+rough*.35))*l.height
+  if d<=2.8 then wall=math.max(wall,4.5) end
+  h=math.max(h,wall)
  end
- local floor=11+self:noise(x,z,.018,7,3)*5.4+self:noise(x,z,.0075,5,2)*2+noise*.65
- return floor,clearance
-end
-function Cave:hub(cx,cz)
- local k=cx..":"..cz
- if self.hubs[k] then return self.hubs[k] end
- local best,score=nil,-math.huge
- for dz=2,13 do for dx=2,13 do
-  local x,z=cx*16+dx,cz*16+dz
-  local f,h=self:sample(x,z)
-  local _,a=self:sample(x,z+1.4)
-  local value=math.min(h,a)-math.sqrt((dx-8)^2+(dz-8)^2)*.09
-  if value>score then
-   local _,b=self:sample(x-.6,z+1.4)
-   local _,c=self:sample(x+.6,z+1.4)
-   local _,d=self:sample(x,z-.55)
-   value=math.min(value,b,c,d)
-   if value>score then score=value; best={x=x,z=z,floor=f,clearance=math.min(h,a,b,c,d)} end
-  end
- end end
- if (self.hubCount or 0)>=512 then table.clear(self.hubs); self.hubCount=0 end
- self.hubs[k]=best; self.hubCount=(self.hubCount or 0)+1
- return best
+ -- Keep rock at the external land boundary, never an open void.
+ local b=self.bounds
+ local edge=math.min(x-b.minX*S,(b.maxX+1)*S-x,z-b.minZ*S,(b.maxZ+1)*S-z)
+ h*=smooth(.5,3,edge)
+ return floor,h
 end
 return Cave

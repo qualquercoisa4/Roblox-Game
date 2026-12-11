@@ -61,7 +61,7 @@ local function caveLight()
  if lamp then lamp:Destroy(); lamp=nil end
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  if below and root then
-  lamp=Instance.new("PointLight"); lamp.Name="CaveVision"; lamp.Color=Color3.fromRGB(187,199,205); lamp.Brightness=.65; lamp.Range=22; lamp.Shadows=false; lamp.Parent=root
+  lamp=Instance.new("PointLight"); lamp.Name="CaveVision"; lamp.Color=Color3.fromRGB(187,199,205); lamp.Brightness=1.25; lamp.Range=40; lamp.Shadows=false; lamp.Parent=root
  end
  refresh()
 end

@@ -1,1 +1,129 @@
-"world.project.json"
+{
+  "name": "BlankWildsSurvival",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 128,
+        "StreamingTargetRadius": 384
+      }
+    },
+    "ServerScriptService": {
+      "World": {
+        "$path": "src/world/World.server.luau"
+      },
+      "Chunks": {
+        "$path": "src/world/Chunks.luau"
+      },
+      "Edits": {
+        "$path": "src/world/Edits.luau"
+      },
+      "WorldStore": {
+        "$path": "src/shared/WorldStore.luau"
+      },
+      "ForestV1": {
+        "$path": "src/world/ForestV1.luau"
+      },
+      "GeneratorV1": {
+        "$path": "src/world/GeneratorV1.luau"
+      },
+      "GeneratorVersions": {
+        "$path": "src/shared/GeneratorVersions.luau"
+      },
+      "WorldLayout": {
+        "$path": "src/shared/WorldLayout.luau"
+      },
+      "BiomeCatalog": {
+        "$path": "src/world/BiomeCatalog.luau"
+      },
+      "Coast": {
+        "$path": "src/world/Coast.luau"
+      },
+      "Survival": {
+        "$path": "src/world/Survival.luau"
+      },
+      "TreeBits": {
+        "$path": "src/shared/TreeBits.luau"
+      },
+      "CatalogAssets": {
+        "$path": "src/world/CatalogAssets.luau"
+      },
+      "Caves": {
+        "$path": "src/world/Caves.luau"
+      },
+      "CaveLayout": {
+        "$path": "src/world/CaveLayout.luau"
+      },
+      "Minerals": {
+        "$path": "src/world/Minerals.luau"
+      },
+      "Benches": {
+        "$path": "src/world/Benches.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "WorldHUD": {
+          "$path": "src/world/World.client.luau"
+        },
+        "SurvivalUI": {
+          "$path": "src/world/Survival.client.luau"
+        },
+        "SwimController": {
+          "$path": "src/world/Swim.client.luau"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 15,
+        "Brightness": 2,
+        "Ambient": [
+          0.39,
+          0.43,
+          0.37
+        ],
+        "OutdoorAmbient": [
+          0.57,
+          0.62,
+          0.55
+        ],
+        "ExposureCompensation": -0.1,
+        "EnvironmentDiffuseScale": 0.5,
+        "EnvironmentSpecularScale": 0,
+        "GlobalShadows": true
+      }
+    },
+    "ReplicatedStorage": {
+      "WorldScale": {
+        "$path": "src/shared/WorldScale.luau"
+      },
+      "Items": {
+        "$path": "src/shared/Items.luau"
+      },
+      "Inventory": {
+        "$path": "src/shared/Inventory.luau"
+      },
+      "ItemModels": {
+        "$path": "src/shared/ItemModels.luau"
+      },
+      "WaterSurface": {
+        "$path": "src/shared/WaterSurface.luau"
+      },
+      "Recipes": {
+        "$path": "src/shared/Recipes.luau"
+      },
+      "OreRules": {
+        "$path": "src/shared/OreRules.luau"
+      },
+      "Placement": {
+        "$path": "src/shared/Placement.luau"
+      },
+      "FurnaceRules": {
+        "$path": "src/shared/FurnaceRules.luau"
+      }
+    }
+  }
+}

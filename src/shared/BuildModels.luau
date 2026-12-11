@@ -4,7 +4,7 @@ local S=4
 local wood=Color3.fromRGB(158,113,65)
 local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
-local colors={Color3.fromHex("#a77a4b"),Color3.fromHex("#b58b58"),Color3.fromHex("#96683e"),Color3.fromHex("#ae8050")}
+local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
  wood_foundation=Vector3.new(3.2,.70,3.2)*S,wood_wall=Vector3.new(3.2,2.8,.18)*S,
  wood_door=Vector3.new(3.2,2.8,.18)*S,wood_window=Vector3.new(3.2,2.8,.18)*S,
@@ -55,7 +55,8 @@ function B.make(kind,icon)
    for i=0,5 do local p=box("DoorBoard",-.715+(i+.5)*1.43/6,1.09,0,1.43/6,2.14,.1,plank(i)); p.Parent=leaf end
    for _,y in ipairs({.24,1.90}) do local p=box("Brace",0,y,0,1.43,.14,.14,dark); p.Parent=leaf end
    local handle=box("Handle",.575,1.05,0,.08,.08,.20,Color3.fromHex("#c3a26c")); handle.Parent=leaf
-   leaf.WorldPivot=CFrame.new(-.715*S,0,0); leaf.Parent=m
+   local hingeRoot=leaf:FindFirstChildWhichIsA("BasePart"); leaf.PrimaryPart=hingeRoot
+   hingeRoot.PivotOffset=hingeRoot.CFrame:ToObjectSpace(CFrame.new(-.715*S,0,0)); leaf.Parent=m
   end
  elseif kind=="wood_ramp" then
   local length=math.sqrt(3.2^2+2.8^2); local angle=-math.atan2(2.8,3.2)

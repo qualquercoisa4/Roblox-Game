@@ -15,6 +15,7 @@ local Ore=require(RS:WaitForChild("OreRules"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local BuildRules=require(RS:WaitForChild("BuildRules"))
+local ChestRules=require(RS:WaitForChild("ChestRules"))
 local slots=table.create(18,false)
 local selected,revision=1,-1
 local open=false
@@ -23,6 +24,7 @@ local recipeRows={}
 local refreshCraft
 local furnaceId,furnaceState
 local chestId,chestSlots,chestSource
+local nearChestId,nearChestSlots
 local refreshChest
 local furnaceCells={}
 local furnaceSource
@@ -64,6 +66,7 @@ local bagTab=button(tabs,"Mochila",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
 local handTab=button(tabs,"À mão",UDim2.fromScale(1/3,0),UDim2.new(1/3,-4,1,0))
 local benchTab=button(tabs,"Bancada",UDim2.fromScale(2/3,0),UDim2.new(1/3,-4,1,0))
 local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.75,0),UDim2.new(.25,-4,1,0))
+local chestTab=button(tabs,"Baú",UDim2.fromScale(.8,0),UDim2.new(.2,-4,1,0)); chestTab.Visible=false
 furnaceTab.Visible=false
 title.TextXAlignment=Enum.TextXAlignment.Left
 local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,35),UDim2.new(.46,-5,0,13),11,C.muted)
@@ -186,6 +189,9 @@ local function request(action,a,b)
  elseif action=="discard" then changed=Inv.take(Items,draft,a)~=nil
  elseif action=="craft" then
   for _,r in ipairs(Recipes) do if r.id==a then changed=Inv.craft(Items,draft,r); break end end
+ elseif action=="chest" and chestSlots and a==chestId then
+  local draftChest=ChestRules.copy(chestSlots); changed=ChestRules.transfer(Items,draft,draftChest,b)
+  if changed then chestSlots=draftChest end
  elseif action=="furnace" and furnaceState then
   local state=table.clone(furnaceState)
   changed=Furnace.transfer(Items,draft,state,b.role,b.index,b.deposit,b.half,Inv.add)>0
@@ -217,7 +223,7 @@ for _,recipe in ipairs(Recipes) do
  local row=Instance.new("Frame"); row.Name=recipe.id; row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=C.slot; row.Parent=craft; corner(row,7); stroke(row,C.edge)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(52,52); view.Position=UDim2.fromOffset(3,3); view.BackgroundTransparency=1; view.Parent=row
  renderModel(view,recipe.output); view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
- local name=label(row,Items.Definitions[recipe.output].name,UDim2.fromOffset(59,3),UDim2.new(1,-161,0,23),14); name.TextXAlignment=Enum.TextXAlignment.Left
+ local name=label(row,Items.Definitions[recipe.output].name..(if (recipe.count or 1)>1 then " ×"..recipe.count else ""),UDim2.fromOffset(59,3),UDim2.new(1,-161,0,23),14); name.TextXAlignment=Enum.TextXAlignment.Left
  local cost=label(row,"",UDim2.fromOffset(59,26),UDim2.new(1,-161,0,29),11); cost.TextXAlignment=Enum.TextXAlignment.Left
  local make=button(row,"Fabricar",UDim2.new(1,-96,0,12),UDim2.fromOffset(90,34))
  make.Activated:Connect(function()
@@ -283,13 +289,14 @@ refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  if tab=="bench" and not near then tab="hand" end
  if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
- benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil
- local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if furnaceId then table.insert(shown,furnaceTab) end
+ benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=nearChestId~=nil or chestId~=nil
+ local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
  bagTab.BackgroundColor3=if tab=="bag" then Color3.fromRGB(104,85,48) else C.slot
  handTab.BackgroundColor3=if tab=="hand" then Color3.fromRGB(75,88,57) else C.slot
  benchTab.BackgroundColor3=if tab=="bench" then Color3.fromRGB(75,88,57) else C.slot
  furnaceTab.BackgroundColor3=if tab=="furnace" then Color3.fromRGB(104,85,48) else C.slot
+ chestTab.BackgroundColor3=if tab=="chest" then Color3.fromRGB(104,85,48) else C.slot
  local machine=tab=="furnace"
  local chestMode=tab=="chest"
  local inventoryView=tab=="bag" or machine or chestMode
@@ -304,6 +311,7 @@ refreshCraft=function()
  hint.Size=UDim2.new(if machine then .73 else 1,-16,0,22)
  divide.Position=UDim2.new(if machine then .73 else 0,8,0,if machine then 221 else 134)
  divide.Size=UDim2.new(if machine then .27 else .48,-10,0,22)
+ if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then
   hint.Text=if source then "Escolha ingrediente ou combustível." elseif furnaceSource then "Escolha um espaço ou toque novamente para retirar." else "Toque ou arraste os itens para a fornalha."
   drawFurnace()
@@ -332,10 +340,11 @@ for i=1,27 do
  local qty=label(b,"",UDim2.new(0,2,1,-15),UDim2.new(1,-4,0,14),11); qty.TextXAlignment=Enum.TextXAlignment.Right
  chestCells[i]={button=b,view=view,qty=qty}
  b.Activated:Connect(function()
-  if pending or not chestId or tab~="chest" then return end
-  if source then request("chest",chestId,{from=source,to=i,deposit=true}); source=false; chestSource=nil; refresh()
+  if pending or not chestId or tab~="chest" or os.clock()<suppressUntil then return end
+  if source then request("chest",chestId,{from=source,to=i,deposit=true,half=split}); source=false; chestSource=nil; split=false; refresh()
+  elseif chestSource and chestSource~=i then request("chest",chestId,{from=chestSource,to=i,internal=true,half=split}); chestSource=nil; split=false; refresh()
   elseif chestSlots and chestSlots[i] then
-   if chestSource==i then request("chest",chestId,{from=i,deposit=false}); chestSource=nil else chestSource=i end; refresh()
+   if chestSource==i or UIS:IsKeyDown(Enum.KeyCode.LeftShift) then request("chest",chestId,{from=i,deposit=false,half=split}); chestSource=nil; split=false else chestSource=i end; refresh()
   end
  end)
 end
@@ -355,6 +364,7 @@ bagTab.Activated:Connect(function() switchTab("bag") end)
 handTab.Activated:Connect(function() switchTab("hand") end)
 benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") then switchTab("bench") end end)
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
+chestTab.Activated:Connect(function() if nearChestId then chestId=nearChestId; chestSlots=nearChestSlots; switchTab("chest"); remote:FireServer("chestRead",chestId) end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
 local function move(a,b)
  if pending then return end
@@ -392,7 +402,8 @@ local function activate(i)
  elseif tab=="chest" then
   if pending then return end
   if chestSource then request("chest",chestId,{from=chestSource,to=i,deposit=false}); chestSource=nil
-  elseif source==i then request("chest",chestId,{from=i,deposit=true}); source=false
+  elseif source and source~=i then move(source,i)
+  elseif source==i or (slots[i] and UIS:IsKeyDown(Enum.KeyCode.LeftShift)) then request("chest",chestId,{from=i,deposit=true}); source=false
   elseif slots[i] then source=i end; refresh()
  elseif tab~="bag" and tab~="furnace" then return
  elseif source then
@@ -408,6 +419,13 @@ for i,c in ipairs(cells) do
   pointer={input=input,index=i,initial=point(input)}
  end)
 end
+for i,cell in ipairs(chestCells) do
+ cell.button.InputBegan:Connect(function(input)
+  if not open or tab~="chest" or pending or pointer or not chestSlots or not chestSlots[i] then return end
+  if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+  pointer={input=input,chestIndex=i,initial=point(input),item=chestSlots[i].id}
+ end)
+end
 for role,cell in pairs(furnaceCells) do
  cell.button.InputBegan:Connect(function(input)
   if not open or tab~="furnace" or not furnaceState or pending or pointer then return end
@@ -417,7 +435,7 @@ for role,cell in pairs(furnaceCells) do
  end)
 end
 UIS.InputChanged:Connect(function(input)
- if not pointer or not open or (not pointer.role and not slots[pointer.index]) then return end
+ if not pointer or not open or (not pointer.role and not pointer.chestIndex and not slots[pointer.index]) then return end
  if input~=pointer.input and not (pointer.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement) then return end
  local p=if input.UserInputType==Enum.UserInputType.MouseMovement then UIS:GetMouseLocation() else point(input)
  if (p-pointer.initial).Magnitude>9 then
@@ -435,6 +453,10 @@ UIS.InputEnded:Connect(function(input)
  if not p.drag then return end
  suppressUntil=os.clock()+.20
  local pos=point(input)
+ if p.chestIndex and chestId and tab=="chest" then
+  for i,c in ipairs(chestCells) do local a,b=c.button.AbsolutePosition,c.button.AbsoluteSize; if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then request("chest",chestId,{from=p.chestIndex,to=i,internal=true}); chestSource=nil; return end end
+  local dest=inCell(pos); if dest then request("chest",chestId,{from=p.chestIndex,to=dest,deposit=false}); chestSource=nil end; return
+ end
  if p.role then
   local dest=inCell(pos)
   if dest then transfer(p.role,dest,false) end
@@ -542,7 +564,10 @@ local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
  if input.KeyCode==Enum.KeyCode.E then toggle(); return end
- if input.KeyCode==Enum.KeyCode.R and placing() then rotation=(rotation+(if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then -1 else 1))%24; return end
+ if input.KeyCode==Enum.KeyCode.R and placing() then
+  local step=if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then 6 else 1
+  rotation=(rotation+(if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then -step else step))%24; return
+ end
  if input.KeyCode==Enum.KeyCode.X and placing() then inverted=not inverted; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
@@ -554,9 +579,14 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
    slots,selected,revision=a,b,c; pending=false; predictedFurnace=nil; refresh()
    if queuedSelection then local nextSlot=queuedSelection; queuedSelection=nil; if nextSlot~=selected then request("select",nextSlot,false) end end
   end
+ elseif kind=="chestNear" then
+  nearChestId,nearChestSlots=a,b
+  if not a and tab=="chest" then chestId=nil; chestSlots=nil; chestSource=nil; tab="bag" end
+  if open then refresh() end
  elseif kind=="chestOpen" then
   if ready() then setOpen(true); chestId=a; chestSlots=b; chestSource=nil; tab="chest"; refresh() end
  elseif kind=="chestState" then
+  if a==nearChestId then nearChestSlots=b end
   if a==chestId then chestSlots=b; if not b then chestId=nil; chestSource=nil; tab="bag" end; refresh() end
  elseif kind=="furnace" then
   local changed=a~=furnaceId

@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Arraste ou toque para transferir."]={"Drag or tap to transfer.","Arrastra o toca para transferir."},
  ["Martelo de madeira"]={"Wood hammer","Martillo de madera"},
  ["Martelo de pedra"]={"Stone hammer","Martillo de piedra"},
  ["Fundação de madeira"]={"Wood foundation","Cimiento de madera"},

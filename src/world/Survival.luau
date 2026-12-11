@@ -50,7 +50,7 @@ end
 local function equipUnsafe()
  local c=player.Character
  local d=selected()
- local kind=d and (d.kind=="tool" or d.kind=="weapon") and d.model or nil
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch") and d.model or nil
  local hand=c and (c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
  if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
@@ -319,6 +319,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if not started or not allowed or not allowed() then send(ack); return end
  if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
+ if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
  if actionTokens<1 then send(ack); return end
@@ -368,7 +369,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   send(ack)
  elseif action=="chest" then
   if c==inventory.revision and Buildings.transfer(a,inventory,b) then onDirty(); equip() end
-  send(ack); remote:FireClient(player,"chestState",a,Buildings.chestState(a))
+  remote:FireClient(player,"chestState",a,Buildings.chestState(a)); send(ack)
  elseif action=="furnace" then
   local hr=root()
   if not hr or c~=inventory.revision or type(b)~="table" or type(a)~="string" then send(ack); return end
@@ -406,6 +407,9 @@ function Survival.init(record,p,canEdit,dirty)
  player.CharacterAdded:Connect(function(c) task.defer(attachCharacter,c) end)
  player.CharacterAppearanceLoaded:Connect(function(c) task.defer(attachCharacter,c) end)
  if player.Character then task.spawn(attachCharacter,player.Character) end
+end
+function Survival.prepareBuildings(position,layer)
+ return Buildings.prepare(position,layer)
 end
 function Survival.start()
  started=true; send()

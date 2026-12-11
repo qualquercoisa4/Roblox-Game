@@ -135,6 +135,9 @@
       },
       "BuildRules": {
         "$path": "src/shared/BuildRules.luau"
+      },
+      "ChestRules": {
+        "$path": "src/shared/ChestRules.luau"
       }
     }
   }

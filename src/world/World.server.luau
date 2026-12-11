@@ -282,6 +282,8 @@ local function start(player,record)
 	local sea,depth
 	if layer=="surface" then sea,depth=Water.sample(pos) end
 	local floorY=layerGround(pos.X,pos.Z,layer)
+	local buildY=Survival.prepareBuildings(pos,layer)
+	if buildY and buildY>floorY then floorY=buildY end
 	local y=if sea and depth>=3 then math.max(sea-.5,pos.Y-2) else floorY+1
 	spawn.Position=Vector3.new(pos.X,y,pos.Z)
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace

@@ -200,6 +200,7 @@ function R.apply(m,c)
  if c.inverted then
   local pivot=R.frame(c)*CFrame.new(0,H/2,0)
   for _,part in ipairs(m:GetDescendants()) do if part:IsA("BasePart") then part.CFrame=pivot*CFrame.Angles(0,0,math.pi)*pivot:ToObjectSpace(part.CFrame) end end
+  if m.PrimaryPart then m.PrimaryPart.PivotOffset=m.PrimaryPart.CFrame:ToObjectSpace(R.frame(c)) end
  end
 end
 return R

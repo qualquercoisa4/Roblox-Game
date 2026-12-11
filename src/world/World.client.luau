@@ -23,17 +23,6 @@ local notice=label(gui,"",UDim2.new(.65,0,0,30),UDim2.new(.175,0,0,64),13)
 notice.TextStrokeTransparency=.35
 local saveStatus=label(gui,"",UDim2.fromOffset(160,25),UDim2.new(1,-170,0,108),12)
 saveStatus.TextStrokeTransparency=.35
-local function debugButton(txt,action,y)
-	local b=Instance.new("TextButton")
-	b.Text=txt; b.Size=UDim2.fromOffset(140,38); b.Position=UDim2.new(1,-150,0,y)
-	b.TextColor3=Color3.fromRGB(248,241,219); b.BackgroundColor3=Color3.fromRGB(55,75,57)
-	b.TextSize=13; b.Font=Enum.Font.GothamBold; b.TextWrapped=true; b.Parent=gui
-	local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=b
-	b.Activated:Connect(function() event:FireServer(action) end)
-	return b
-end
-local cut=debugButton("DEBUG: cortar árvores","cut",139)
-local place=debugButton("DEBUG: colocar peça","place",181)
 local serial=0
 event.OnClientEvent:Connect(function(msg)
 	back.Text="Voltar ao lobby"
@@ -51,7 +40,6 @@ local function refresh()
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
 	overlay.Visible=not workspace:GetAttribute("WorldReady")
 	header.Visible=not overlay.Visible
-	cut.Visible=not overlay.Visible; place.Visible=not overlay.Visible
 	saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible
 end
 for _,a in ipairs({"WorldName","WorldSize","WorldReady","GenerationStatus","GenerationError","GenerationProgress","SaveStatus"}) do workspace:GetAttributeChangedSignal(a):Connect(refresh) end

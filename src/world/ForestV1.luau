@@ -1,6 +1,7 @@
+-- Frozen vegetation algorithm v1. Do not change RNG sequence or tree IDs.
 -- Shared low-poly forest prototypes. No uploaded assets or per-tree scripts.
 local Forest={}
-local SIZE=require(game:GetService("ReplicatedStorage"):WaitForChild("WorldScale")).ChunkStuds
+local SIZE=64
 local palettes={
 	{bark=Color3.fromRGB(91,68,45),leaf=Color3.fromRGB(67,103,44),light=Color3.fromRGB(91,130,54),dark=Color3.fromRGB(49,82,39)},
 	{bark=Color3.fromRGB(132,114,83),leaf=Color3.fromRGB(104,133,53),light=Color3.fromRGB(134,151,65),dark=Color3.fromRGB(76,108,44)},

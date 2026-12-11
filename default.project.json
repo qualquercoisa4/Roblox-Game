@@ -19,6 +19,9 @@
       },
       "WorldStore": {
         "$path": "src/shared/WorldStore.luau"
+      },
+      "GeneratorVersions": {
+        "$path": "src/shared/GeneratorVersions.luau"
       }
     },
     "StarterPlayer": {

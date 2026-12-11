@@ -17,14 +17,20 @@
       "Chunks": {
         "$path": "src/world/Chunks.luau"
       },
-      "Forest": {
-        "$path": "src/world/Forest.luau"
-      },
       "Edits": {
         "$path": "src/world/Edits.luau"
       },
       "WorldStore": {
         "$path": "src/shared/WorldStore.luau"
+      },
+      "ForestV1": {
+        "$path": "src/world/ForestV1.luau"
+      },
+      "GeneratorV1": {
+        "$path": "src/world/GeneratorV1.luau"
+      },
+      "GeneratorVersions": {
+        "$path": "src/shared/GeneratorVersions.luau"
       }
     },
     "StarterPlayer": {

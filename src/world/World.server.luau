@@ -18,9 +18,7 @@ workspace:SetAttribute("SaveStatus","Preparando...")
 local event=Instance.new("RemoteEvent"); event.Name="WorldEvent"; event.Parent=RS
 local config,spawn,ownerId,worldId,token,leaseUntil
 local acquired,starting,closing,saving,released=false,false,false,false,false
-local lastPos,lastAction,lastSave,sessionStart,baseTime=nil,0,0,0,0
-local dirty=false
-local editRevision=0
+local lastPos,lastSave,sessionStart,baseTime=nil,0,0,0
 local readyPlayers,busy={},{}
 local function copy(v)
 	if type(v)~="table" then return v end
@@ -49,13 +47,11 @@ local function save(release)
 	if released then return true end
 	saving=true
 	workspace:SetAttribute("SaveStatus","Salvando...")
-	local revision=editRevision
 	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
 		lastSave=os.clock()
-		if editRevision==revision then dirty=false end
 		if release then released=true else leaseUntil=os.time()+Store.LeaseSeconds end
 		workspace:SetAttribute("SaveStatus","Salvo")
 	else
@@ -93,32 +89,7 @@ local function ground(x,z)
 	return if hit then hit.Position.Y else Chunk.height(x,z)
 end
 event.OnServerEvent:Connect(function(player,action)
-	if action=="return" then returnLobby(player); return end
-	if not acquired or released or closing or not readyPlayers[player] or player.UserId~=ownerId then return end
-	if not workspace:GetAttribute("WorldReady") then return end
-	if action~="cut" and action~="place" then return end
-	if os.time()>=leaseUntil-5 then notify(player,"Salvamento indisponível. Aguarde a reconexão."); return end
-	if os.clock()-lastAction<.6 then return end
-	lastAction=os.clock()
-	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if not root or not hum or hum.Health<=0 or not safePosition(root.Position) then return end
-	if action=="cut" then
-		local n=Edits.cut(Chunk.entries(),root.Position)
-		if n>0 then dirty=true; editRevision+=1 end
-		notify(player,tostring(n).." árvore(s) removida(s).")
-	else
-		local front=root.Position+root.CFrame.LookVector*8
-		local x,z=math.floor(front.X/4+.5)*4,math.floor(front.Z/4+.5)*4
-		local cx,cz=math.floor(x/CHUNK),math.floor(z/CHUNK)
-		local entry=Chunk.entries()[cx..":"..cz]
-		if not entry or not Chunk.valid(cx,cz) then notify(player,"Terreno ainda não carregado."); return end
-		local pos=Vector3.new(x,ground(x,z)+2,z)
-		if not safePosition(pos) then return end
-		local ok,msg=Edits.place(entry,pos)
-		if ok then dirty=true; editRevision+=1 end
-		notify(player,msg)
-	end
+	if action=="return" then returnLobby(player) end
 end)
 local function loadPlayer(player)
 	if not player.Parent or readyPlayers[player] then return end
@@ -144,11 +115,12 @@ local function start(player,record)
 	workspace:SetAttribute("WorldSeed",record.seed)
 	workspace:SetAttribute("WorldId",worldId)
 	local size=record.width
-	assert(size==Scale.WidthStuds[record.size],"Invalid saved world width")
+	assert(type(size)=="number" and size>0 and size%(CHUNK*2)==0,"Invalid saved world width")
+	workspace:SetAttribute("GeneratorVersion",record.generator)
 	workspace:SetAttribute("WorldWidthStuds",size)
 	workspace:SetAttribute("WorldWidthChunks",size/CHUNK)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
-	Chunk.init(record.seed,size)
+	Chunk.init(record.seed,size,record.generator)
 	local lighting=game:GetService("Lighting")
 	local atmosphere=Instance.new("Atmosphere")
 	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
@@ -231,7 +203,7 @@ local function start(player,record)
 	task.spawn(function()
 		while not released and player.Parent do
 			task.wait(2)
-			if not closing and not saving and (os.clock()-lastSave>=30 or (dirty and os.clock()-lastSave>=5)) then save(false) end
+			if not closing and not saving and os.clock()-lastSave>=30 then save(false) end
 		end
 	end)
 end

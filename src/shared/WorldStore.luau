@@ -3,12 +3,13 @@
 local DSS=game:GetService("DataStoreService")
 local RunService=game:GetService("RunService")
 local Http=game:GetService("HttpService")
+local Versions=require(script.Parent:WaitForChild("GeneratorVersions"))
 local Store={}
 local db=DSS:GetDataStore("BlankWilds_Worlds_v1")
 Store.LeaseSeconds=150
 Store.MaxWorlds=6
 Store.MaxEdits=2500
-Store.GeneratorVersion=1
+Store.GeneratorVersion=Versions.Current
 local studio={}
 local function key(owner) return "u_"..tostring(owner) end
 local function normalize(doc)
@@ -87,7 +88,7 @@ function Store.acquire(owner,id,token)
 		if not w or w.owner~=owner then reason="Mundo não encontrado."; return nil end
 		local now=os.time()
 		if w.lease and w.lease.token~=token and w.lease.expires>now then reason="Mundo aberto em outro servidor. Tente novamente."; return nil end
-		if w.generator~=Store.GeneratorVersion then reason="Versão do gerador incompatível."; return nil end
+		if not Versions.supports(w.generator) then reason="Versão do gerador incompatível."; return nil end
 		w.lease={token=token,expires=now+Store.LeaseSeconds}
 		w.lastPlayed=now
 		record=w

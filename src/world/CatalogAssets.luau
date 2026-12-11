@@ -32,6 +32,19 @@ local function load(kind,id)
   local visual=safeVisual(source)
   loaded:Destroy()
   if not visual then return end
+  if kind~="backpack" then
+   -- Preserve catalog geometry/texture, mute polished metal and add a warm worn tint.
+   visual.Material=Enum.Material.CorrodedMetal; visual.Reflectance=0
+   visual.Color=Color3.fromRGB(124,111,88)
+   for _,d in ipairs(visual:GetChildren()) do
+    if d:IsA("DataModelMesh") then d.VertexColor=Vector3.new(.69,.61,.49)
+    elseif d:IsA("SurfaceAppearance") then
+     local colorMap=d.ColorMap
+     if visual:IsA("MeshPart") and colorMap~="" then pcall(function() visual.TextureID=colorMap end) end
+     d:Destroy()
+    end
+   end
+  end
   local m=Instance.new("Model"); m.Name=kind
   visual.CFrame=CFrame.identity; visual.Parent=m; m.PrimaryPart=visual
   -- Asset-local attachment position follows the catalog's original grip.

@@ -12,15 +12,18 @@ local function part(m,name,size,cf,color,mat,shape)
  return p
 end
 local wood=Color3.fromRGB(112,77,49)
-local steel=Color3.fromRGB(149,157,154)
-local dark=Color3.fromRGB(75,83,83)
+local steel=Color3.fromRGB(111,106,91)
+local dark=Color3.fromRGB(75,66,53)
+local rust=Color3.fromRGB(130,84,53)
+local edge=Color3.fromRGB(155,151,131)
 local function wedge(m,name,size,cf,color,mat)
  local p=Instance.new("WedgePart"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=mat
  p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Massless=true; p.CastShadow=false; p.Parent=m
  return p
 end
-function Models.make(kind)
- local template=Models.asset(kind)
+function Models.make(kind,icon)
+ -- Icons use a canonical, broad-sided silhouette so imported grip rotations do not affect legibility.
+ local template=if icon and (kind=="sword" or kind=="axe" or kind=="pickaxe") then nil else Models.asset(kind)
  if template then return template:Clone() end
  local m=Instance.new("Model"); m.Name=kind
  local function p(name,size,x,y,z,color,mat,shape)
@@ -42,18 +45,23 @@ function Models.make(kind)
   local h=if kind=="sword" then 1.1 else 2.75
   root=p("Grip",Vector3.new(.24,h,.24),0,h*.30,0,wood,Enum.Material.Wood)
   p("Binding",Vector3.new(.30,.73,.30),0,-.14,0,Color3.fromRGB(66,53,41),Enum.Material.Fabric)
+  for i=1,4 do p("Wrap",Vector3.new(.32,.065,.32),0,-.42+i*.15,0,Color3.fromRGB(110,90,67),Enum.Material.Fabric) end
   if kind=="axe" then
    p("Socket",Vector3.new(.40,.52,.40),0,1.77,0,dark,Enum.Material.Metal)
-   p("Head",Vector3.new(.8,.72,.26),.48,1.78,0,steel,Enum.Material.Metal)
-   wedge(m,"Edge",Vector3.new(.24,.52,1.05),CFrame.new(.94,1.79,0)*CFrame.Angles(0,math.pi/2,math.pi/2),Color3.fromRGB(193,197,189),Enum.Material.Metal)
+   p("Head",Vector3.new(.8,.72,.26),.48,1.78,0,steel,Enum.Material.CorrodedMetal)
+   p("Oxidized cheek",Vector3.new(.23,.36,.022),.43,1.72,.141,rust,Enum.Material.CorrodedMetal)
+   wedge(m,"Edge",Vector3.new(.24,.52,1.05),CFrame.new(.94,1.79,0)*CFrame.Angles(0,math.pi/2,math.pi/2),edge,Enum.Material.CorrodedMetal)
   elseif kind=="pickaxe" then
-   p("Head",Vector3.new(1.65,.32,.28),0,1.83,0,steel,Enum.Material.Metal)
+   p("Head",Vector3.new(1.65,.32,.28),0,1.83,0,steel,Enum.Material.CorrodedMetal)
+   p("Socket",Vector3.new(.41,.46,.41),0,1.69,0,dark,Enum.Material.CorrodedMetal)
    for _,x in ipairs({-.92,.92}) do
     wedge(m,"Tip",Vector3.new(.28,.55,.68),CFrame.new(x,1.65,0)*CFrame.Angles(0,if x<0 then -math.pi/2 else math.pi/2,0),steel,Enum.Material.Metal)
    end
   else
    p("Guard",Vector3.new(1.1,.19,.33),0,.91,0,dark,Enum.Material.Metal)
-   p("Blade",Vector3.new(.51,2.1,.17),0,2.03,0,steel,Enum.Material.Metal)
+   p("Blade",Vector3.new(.51,2.1,.17),0,2.03,0,steel,Enum.Material.CorrodedMetal)
+   p("Blade ridge",Vector3.new(.14,1.98,.03),0,2.03,.095,edge,Enum.Material.CorrodedMetal)
+   p("Oxidized edge",Vector3.new(.12,.43,.023),-.18,1.46,.098,rust,Enum.Material.CorrodedMetal)
    wedge(m,"Tip",Vector3.new(.17,.48,.51),CFrame.new(0,3.31,0)*CFrame.Angles(0,math.pi/2,0),steel,Enum.Material.Metal)
    p("Pommel",Vector3.new(.37,.22,.37),0,-.40,0,dark,Enum.Material.Metal)
   end

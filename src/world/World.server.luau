@@ -7,6 +7,7 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Water=require(RS:WaitForChild("WaterSurface"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Survival=require(script.Parent:WaitForChild("Survival"))
@@ -42,7 +43,8 @@ local function capture(player)
 			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
 			for dx=-1,1 do for dz=-1,1 do Layout.mark(config.layout,cx+dx,cz+dz) end end
 		end
-		if hum.FloorMaterial~=Enum.Material.Air or hum:GetState()==Enum.HumanoidStateType.Swimming then
+		local sea,depth=Water.sample(p)
+		if hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
 			lastPos={p.X,p.Y,p.Z}
 		end
 	end
@@ -174,7 +176,10 @@ local function start(player,record)
 	end
 	workspace:SetAttribute("GenerationStatus","Preparando nascimento...")
 	spawn=Instance.new("SpawnLocation"); spawn.Name="WorldSpawn"; spawn.Size=Vector3.new(6,1,6)
-	spawn.Position=Vector3.new(pos.X,math.max(ground(pos.X,pos.Z)+1,pos.Y-2),pos.Z)
+	local sea,depth=Water.sample(pos)
+	local floorY=ground(pos.X,pos.Z)
+	local y=if sea and depth>=3 then math.max(sea-.5,pos.Y-2) else math.max(floorY+1,pos.Y-2)
+	spawn.Position=Vector3.new(pos.X,y,pos.Z)
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	workspace:SetAttribute("WorldReady",true)
 	workspace:SetAttribute("SaveStatus","Salvo")
@@ -258,7 +263,7 @@ local function added(player)
 	end
 	acquired=true; leaseUntil=os.time()+Store.LeaseSeconds
 	config=record; lastPos=copy(record.position); baseTime=record.playTime or 0; sessionStart=os.time()
-	Edits.init(record.edits,Store.MaxEdits)
+	Edits.init(record.edits,Store.MaxEdits,record.treeTiles)
 	if not player.Parent then save(true); return end
 	local ok,failure=xpcall(function() start(player,record) end,debug.traceback)
 	if not ok then

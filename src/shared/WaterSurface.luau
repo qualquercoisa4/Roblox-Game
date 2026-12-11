@@ -1,0 +1,84 @@
+-- Lightweight water volumes shared by coast, future rivers and client swimming.
+-- A volume is a single flat, noncolliding part; only the terrain defines the bed.
+local Collection=game:GetService("CollectionService")
+local Water={}
+Water.Tag="WildsWater"
+local CELL=64
+local cells,registered={},{}
+local function key(x,z) return x..":"..z end
+local function unregister(p)
+ local list=registered[p]
+ if not list then return end
+ for _,k in ipairs(list) do
+  local bucket=cells[k]
+  if bucket then bucket[p]=nil; if not next(bucket) then cells[k]=nil end end
+ end
+ registered[p]=nil
+end
+local function register(p)
+ if registered[p] or not p:IsA("BasePart") then return end
+ local q=p.Position; local h=p.Size*.5
+ -- Surface tiles are horizontal. Index their X/Z coverage, including rotated river segments.
+ local right,look=p.CFrame.RightVector,p.CFrame.LookVector
+ local ex=math.abs(right.X)*h.X+math.abs(look.X)*h.Z
+ local ez=math.abs(right.Z)*h.X+math.abs(look.Z)*h.Z
+ local list={}
+ for x=math.floor((q.X-ex)/CELL),math.floor((q.X+ex-.001)/CELL) do
+  for z=math.floor((q.Z-ez)/CELL),math.floor((q.Z+ez-.001)/CELL) do
+   local k=key(x,z); local b=cells[k]
+   if not b then b={}; cells[k]=b end
+   b[p]=true; table.insert(list,k)
+  end
+ end
+ registered[p]=list
+end
+Collection:GetInstanceAddedSignal(Water.Tag):Connect(register)
+Collection:GetInstanceRemovedSignal(Water.Tag):Connect(unregister)
+for _,p in ipairs(Collection:GetTagged(Water.Tag)) do register(p) end
+function Water.create(parent,cx,cz,sea,size,options)
+ options=options or {}
+ local p=Instance.new("Part")
+ p.Name="WaterSurface"; p.Size=Vector3.new(size,.12,size)
+ p.CFrame=CFrame.new(cx,sea-.06,cz)
+ p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
+ p.CastShadow=false; p.Reflectance=0; p.Material=Enum.Material.SmoothPlastic
+ p.Color=options.color or Color3.fromRGB(63,132,148)
+ p.Transparency=options.transparency or .16
+ p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
+ p:SetAttribute("SurfaceY",sea); p:SetAttribute("MaxDepth",options.depth or 40)
+ p.Parent=parent
+ Collection:AddTag(p,Water.Tag)
+ register(p)
+ return p
+end
+local ray=RaycastParams.new()
+ray.FilterType=Enum.RaycastFilterType.Include
+ray.FilterDescendantsInstances={workspace.Terrain}
+ray.IgnoreWater=true
+function Water.surfaceAt(pos)
+ local bucket=cells[key(math.floor(pos.X/CELL),math.floor(pos.Z/CELL))]
+ if not bucket then return nil end
+ local best
+ for p in pairs(bucket) do
+  if p:IsDescendantOf(workspace) then
+   local localPos=p.CFrame:PointToObjectSpace(pos)
+   if math.abs(localPos.X)<=p.Size.X*.5+.01 and math.abs(localPos.Z)<=p.Size.Z*.5+.01 then
+    local y=p:GetAttribute("SurfaceY") or p.Position.Y+p.Size.Y*.5
+    local maxDepth=p:GetAttribute("MaxDepth") or 40
+    if pos.Y<=y+5 and pos.Y>=y-maxDepth-4 and (not best or y>best) then best=y end
+   end
+  end
+ end
+ return best
+end
+function Water.sample(pos)
+ local y=Water.surfaceAt(pos)
+ if not y then return nil end
+ -- A tile can overlap the beach, but solid terrain above sea is never water.
+ local hit=workspace:Raycast(Vector3.new(pos.X,y+128,pos.Z),Vector3.new(0,-192,0),ray)
+ if not hit then return nil end
+ local depth=y-hit.Position.Y
+ if depth<=.15 then return nil end
+ return y,depth
+end
+return Water

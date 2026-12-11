@@ -61,17 +61,42 @@ local function showNotice(t)
  task.delay(2.5,function() if noticeSerial==n then notice.Text="" end end)
 end
 local cells={}
+local function fitIcon(view)
+ local m=view:FindFirstChild("IconModel")
+ local cam=view.CurrentCamera
+ if not m or not cam then return end
+ local lo=Vector3.new(math.huge,math.huge,math.huge)
+ local hi=-lo
+ for _,part in ipairs(m:GetDescendants()) do
+  if part:IsA("BasePart") then
+   local s=part.Size*.5
+   for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+    local p=part.CFrame:PointToWorldSpace(Vector3.new(x*s.X,y*s.Y,z*s.Z))
+    lo=Vector3.new(math.min(lo.X,p.X),math.min(lo.Y,p.Y),math.min(lo.Z,p.Z))
+    hi=Vector3.new(math.max(hi.X,p.X),math.max(hi.Y,p.Y),math.max(hi.Z,p.Z))
+   end end end
+  end
+ end
+ if lo.X==math.huge then return end
+ local center=(lo+hi)*.5
+ local size=hi-lo
+ local aspect=math.clamp(view.AbsoluteSize.X/math.max(1,view.AbsoluteSize.Y),.35,3)
+ local extent=math.max(size.Y,size.X/aspect)
+ local d=extent/(2*math.tan(math.rad(cam.FieldOfView*.5)))*1.16+size.Z*.5
+ cam.CFrame=CFrame.lookAt(center+Vector3.new(0,0,d),center)
+end
 local function renderModel(view,id)
  view:ClearAllChildren()
  if not id then return end
- local m=Models.make(Items.Definitions[id].model)
+ local kind=Items.Definitions[id].model
+ local m=Models.make(kind,true)
+ m.Name="IconModel"
+ -- Wide face toward the viewer, small yaw reveals thickness, diagonal silhouette.
+ local rotation=if kind=="wood" then CFrame.Angles(math.rad(-12),math.rad(12),math.rad(31)) else CFrame.Angles(math.rad(-8),math.rad(18),math.rad(-34))
+ m:PivotTo(rotation)
  m.Parent=view
- local cf,sz=m:GetBoundingBox()
- local center=cf.Position
- local cam=Instance.new("Camera"); cam.FieldOfView=35
- local d=math.max(sz.X,sz.Y,sz.Z)*1.9
- cam.CFrame=CFrame.lookAt(center+Vector3.new(d*.34,d*.08,d),center)
- cam.Parent=view; view.CurrentCamera=cam
+ local cam=Instance.new("Camera"); cam.FieldOfView=34; cam.Parent=view; view.CurrentCamera=cam
+ fitIcon(view)
 end
 for i=1,18 do
  local parent=if i<=9 then bar else bagRow
@@ -81,8 +106,9 @@ for i=1,18 do
  cell.Parent=parent; corner(cell,6)
  local outline=stroke(cell,C.edge,1)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
- view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(187,191,177); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
+ view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(213,211,198); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
  view.Parent=cell
+ view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
  local keyLabel=label(cell,if i<=9 then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
  local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
  cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil}

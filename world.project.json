@@ -58,6 +58,9 @@
         },
         "SurvivalUI": {
           "$path": "src/world/Survival.client.luau"
+        },
+        "SwimController": {
+          "$path": "src/world/Swim.client.luau"
         }
       }
     },
@@ -93,6 +96,9 @@
       },
       "ItemModels": {
         "$path": "src/shared/ItemModels.luau"
+      },
+      "WaterSurface": {
+        "$path": "src/shared/WaterSurface.luau"
       }
     }
   }

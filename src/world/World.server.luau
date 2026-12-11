@@ -234,7 +234,11 @@ local function start(player,record)
 		end end
 	end
 	addRegion(sx,sz,if layer=="cave" then 2 else INITIAL_RADIUS)
-	if layer=="surface" then addRegion(0,0,1) end
+	if layer=="surface" then
+		addRegion(0,0,1)
+		local starter=record.cavePlan.starter
+		if starter then addRegion(starter.cx,starter.cz,0) end
+	end
 	for i,job in ipairs(jobs) do
 		if released or not player.Parent then return end
 		workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de %d...",i,#jobs))

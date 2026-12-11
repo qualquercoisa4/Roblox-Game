@@ -11,7 +11,8 @@ local seed,layout,plan,model,folder,callback,ensureSurface
 local entries,gates={},{}
 local function key(x,z) return x..":"..z end
 function Caves.plan(record)
- if record.cavePlan then return record.cavePlan,false end
+ local previous=record.cavePlan
+ if previous and previous.starter then return previous,false end
  local b=record.layout.bounds
  local blocked={}
  local function protect(x,z,r)
@@ -24,7 +25,8 @@ function Caves.plan(record)
   if x and z then protect(tonumber(x),tonumber(z),3) end
  end
  Bits.eachChunk(record.treeTiles,function(x,z) protect(x,z,3) end)
- local result={version=1,sites={}}
+ local result=previous or {version=1,sites={}}
+ if not previous then
  for cz=math.floor(b.minZ/6),math.floor(b.maxZ/6) do
   for cx=math.floor(b.minX/6),math.floor(b.maxX/6) do
    local h=Math.hash(record.seed,cx+531,cz+889)
@@ -34,12 +36,60 @@ function Caves.plan(record)
    end
   end
  end
- return result,true
+ end
+ -- Explicit starter entrance migration. Explored ground may receive this one
+ -- entrance; never overwrite a chunk containing a recorded player edit or drop.
+ local occupied={}
+ for k in pairs(record.edits or {}) do occupied[k]=true end
+ Bits.eachChunk(record.treeTiles,function(x,z) occupied[key(x,z)]=true end)
+ for _,drop in pairs(record.drops or {}) do
+  local p=drop.p
+  if type(p)=="table" and type(p[1])=="number" and type(p[3])=="number" then
+   occupied[key(math.floor(p[1]/64),math.floor(p[3]/64))]=true
+  end
+ end
+ local generator=Math.new(record.seed,record.width/8)
+ local candidates={}
+ for z=-4,3 do for x=-4,3 do
+  local k=key(x,z)
+  if Layout.inside(b,x,z) and not occupied[k] and not result.sites[k] then
+   local px,pz=x*64+32,z*64+32
+   local distance=px*px+pz*pz
+   local pos=record.position
+   if not pos or (px-pos[1])^2+(pz-pos[3])^2>18^2 or (pos[2] or 0)< -184 then
+    table.insert(candidates,{cx=x,cz=z,x=px,z=pz,distance=distance})
+   end
+  end
+ end end
+ table.sort(candidates,function(a,b)
+  if a.distance~=b.distance then return a.distance<b.distance end
+  if a.cz~=b.cz then return a.cz<b.cz end
+  return a.cx<b.cx
+ end)
+ local choice,hub
+ -- Prefer a nearby usable chamber. If the closest has a low ceiling,
+ -- widen the landing rather than silently discard the entrance.
+ for _,c in ipairs(candidates) do
+  local h=generator:hub(c.cx,c.cz)
+  if h then
+   choice,hub=c,h
+   break
+  end
+ end
+ if choice then
+  result.starter={cx=choice.cx,cz=choice.cz,x=choice.x,z=choice.z,hub={x=hub.x,z=hub.z,floor=hub.floor,clearance=hub.clearance}}
+  result.sites[key(choice.cx,choice.cz)]=true
+ end
+ return result,not previous or choice~=nil
 end
 function Caves.init(record,travel,ensure)
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  assert(plan.version==1,"Unsupported cave layout version")
  model=Math.new(seed,record.width/8)
+ if plan.starter then
+  workspace:SetAttribute("StarterCaveX",plan.starter.x)
+  workspace:SetAttribute("StarterCaveZ",plan.starter.z)
+ end
  callback=travel; ensureSurface=ensure
  folder=Instance.new("Folder"); folder.Name="CaveChunks"; folder.Parent=workspace
 end
@@ -48,6 +98,15 @@ function Caves.has(x,z) return entries[key(x,z)]~=nil end
 function Caves.entries() return entries end
 function Caves.height(x,z)
  local f,h=model:sample(x/4,z/4)
+ local starter=plan and plan.starter
+ if starter then
+  local hub=starter.hub
+  local d=math.sqrt((x/4-hub.x)^2+(z/4-hub.z)^2)
+  local t=math.clamp((5-d)/2,0,1)
+  t=t*t*(3-2*t)
+  h=math.max(h,4.8*t)
+  f=f+(hub.floor-f)*t
+ end
  return BASE+f*4,h*4
 end
 function Caves.isBelow(y) return y< -180 end
@@ -82,6 +141,14 @@ function Caves.decorate(cx,cz,parent,height)
  local k=key(cx,cz)
  if gates[k]==false then return end
  local gate=gates[k]
+ local starter=plan.starter
+ local guaranteed=starter and starter.cx==cx and starter.cz==cz
+ if not gate and guaranteed then
+  local x,z=starter.x,starter.z
+  local y=height(x,z); local lo=y
+  for _,dx in ipairs({-8,0,8}) do for _,dz in ipairs({-8,0,8}) do lo=math.min(lo,height(x+dx,z+dz)) end end
+  gate={x=x,y=y,z=z,bottom=math.max(-16,math.min(y-12,lo-8)),hub=starter.hub}; gates[k]=gate
+ end
  if not gate then
   local hub=model:hub(cx,cz)
   if not hub or hub.clearance<2.4 then gates[k]=false; return end
@@ -110,6 +177,16 @@ function Caves.decorate(cx,cz,parent,height)
  local bottom=math.floor(gate.bottom/4)*4
  local top=math.ceil((gate.y+18)/4)*4
  local gx,gz=gate.x,gate.z
+ if guaranteed then
+  -- The site is fixed in the save, so a dense forest cannot veto it.
+  -- Clear only procedural scenery over the mouth; Edits.apply runs afterwards.
+  for _,m in ipairs(parent:GetChildren()) do
+   if m:IsA("Model") or m:IsA("BasePart") then
+    local p=m:GetPivot().Position
+    if (p.X-gx)^2+(p.Z-gz)^2<=11^2 then m:Destroy() end
+   end
+  end
+ end
  for x=math.floor((gx-8)/4)*4,math.floor((gx+8)/4)*4,4 do
   for z=math.floor((gz-8)/4)*4,math.floor((gz+8)/4)*4,4 do
    if (x+2-gx)^2+(z+2-gz)^2<=7.7^2 then
@@ -119,6 +196,12 @@ function Caves.decorate(cx,cz,parent,height)
  end
  ladder(parent,gx,bottom,gz-5.6,math.max(8,gate.y-bottom))
  prompt(parent,Vector3.new(gx,gate.y-1,gz-4),cx,cz,false)
+ if guaranteed then
+  local post=makePart(parent,"CaveMarker",Vector3.new(.65,7,.65),CFrame.new(gx+10,height(gx+10,gz)+3.5,gz),Enum.Material.Wood,Color3.fromRGB(95,72,45),false)
+  local board=Instance.new("BillboardGui"); board.Name="StarterCaveSign"; board.Size=UDim2.fromOffset(155,36); board.StudsOffset=Vector3.new(0,4,0); board.AlwaysOnTop=true; board.MaxDistance=180; board.Parent=post
+  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundColor3=Color3.fromRGB(40,48,37); label.BackgroundTransparency=.18; label.Text="CAVERNA ↓"; label.Font=Enum.Font.GothamBold; label.TextColor3=Color3.fromRGB(247,229,183); label.TextScaled=true; label.Parent=board
+  local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,6); corner.Parent=label
+ end
 end
 function Caves.gate(cx,cz)
  local k=key(cx,cz)
@@ -172,7 +255,7 @@ function Caves.destination(cx,cz,below)
  if not g then return nil end
  if below then
   -- Return to dry ground next to the same shaft, not directly above the hole.
-  return g.x,g.z+10.6
+  return g.x,g.z+13
  end
  return g.hub.x*4,g.hub.z*4+5.6
 end

@@ -46,7 +46,7 @@ function Models.make(kind,icon)
   local col=if kind=="stone" then Color3.fromRGB(123,128,119) elseif kind=="coal" then Color3.fromRGB(35,37,38) else Color3.fromRGB(148,85,52)
   root=p("Rock",Vector3.new(1.2,.9,1.1),0,0,0,col,Enum.Material.Slate)
   wedge(m,"Facet",Vector3.new(1,.5,1.1),CFrame.new(.05,.65,0)*CFrame.Angles(0,.8,0),col,Enum.Material.Slate)
- else if kind=="wood" then then
+ elseif kind=="wood" then
   root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,wood,Enum.Material.Wood,Enum.PartType.Cylinder)
   for _,x in ipairs({-1.06,1.06}) do p("End",Vector3.new(.04,.55,.55),x,0,0,Color3.fromRGB(192,155,99),Enum.Material.Wood,Enum.PartType.Cylinder) end
  elseif kind=="backpack" then
@@ -81,7 +81,6 @@ function Models.make(kind,icon)
    wedge(m,"Tip",Vector3.new(.17,.48,.51),CFrame.new(0,3.31,0)*CFrame.Angles(0,math.pi/2,0),steel,Enum.Material.Metal)
    p("Pommel",Vector3.new(.37,.22,.37),0,-.40,0,dark,Enum.Material.Metal)
   end
- end
  end
  if stoneTool then for _,v in ipairs(m:GetChildren()) do if v:IsA("BasePart") and (v.Material==Enum.Material.Metal or v.Material==Enum.Material.CorrodedMetal) then v.Material=Enum.Material.Slate; v.Color=steel end end end
  m.PrimaryPart=root

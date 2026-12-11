@@ -68,7 +68,7 @@ local function save(release)
 	workspace:SetAttribute("SaveStatus","Salvando...")
 	local revision=survivalRevision
 	local inventory,drops=Survival.snapshot()
-	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(inventory),drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),cavePlan=copy(config.cavePlan),layer=layer}
+	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(inventory),drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then

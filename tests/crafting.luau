@@ -1,0 +1,21 @@
+local Items=require("../src/shared/Items")
+local Inv=require("../src/shared/Inventory")
+local Recipes=require("../src/shared/Recipes")
+local Ore=require("../src/shared/OreRules")
+local a=Inv.new(Items,nil)
+assert(not Inv.craft(Items,a,Recipes[1]))
+Inv.add(Items,a,"wood",13)
+Inv.add(Items,a,"stone",6)
+assert(Inv.craft(Items,a,Recipes[1]) and Inv.amount(a,"wood")==3 and Inv.amount(a,"bench")==1)
+assert(Inv.craft(Items,a,Recipes[2]) and Inv.amount(a,"stone_pickaxe")==1 and Inv.amount(a,"wood")==0)
+assert(Items.Definitions.starter_pickaxe.tier<Ore.Defs.iron_ore.tier)
+assert(Items.Definitions.stone_pickaxe.tier>=Ore.Defs.iron_ore.tier)
+local state={}
+for i=0,48 do assert(Ore.mark(state,-1,2,i)); assert(Ore.has(state,-1,2,i)); assert(not Ore.mark(state,-1,2,i)) end
+assert(not Ore.has(state,0,2,0))
+assert(Ore.kind(14)=="iron_ore" and Ore.kind(15)=="coal" and Ore.kind(40)=="stone")
+local full=Inv.new(Items,nil)
+for i=1,18 do full.slots[i]={id="wood",n=99} end
+assert(not Inv.craft(Items,full,Recipes[1]))
+assert(Inv.amount(full,"wood")==18*99)
+print("Crafting and mining rules passed")

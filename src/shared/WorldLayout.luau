@@ -53,6 +53,7 @@ local function blockedMap(record,l)
 		if x and z then reserve(tonumber(x),tonumber(z),Layout.Buffer) end
 	end
 	Bits.eachChunk(record.treeTiles,function(x,z) reserve(x,z,Layout.Buffer) end)
+ for _,e in pairs(record.benches or {}) do reserve(math.floor(e.p[1]/64),math.floor(e.p[3]/64),Layout.Buffer) end
 	-- Existing biomes cannot be silently overwritten by later releases.
 	for _,p in ipairs(l.patches) do
 		for x=p.minX-1,p.maxX+1 do for z=p.minZ-1,p.maxZ+1 do map[x..":"..z]=true end end

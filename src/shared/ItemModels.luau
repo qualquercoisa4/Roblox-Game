@@ -30,7 +30,23 @@ function Models.make(kind,icon)
   return part(m,name,size,CFrame.new(x,y,z),color,mat,shape)
  end
  local root
- if kind=="wood" then
+ local stoneTool=kind:sub(1,6)=="stone_"
+ if stoneTool then kind=kind:sub(7) end
+ local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
+ local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
+ local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
+ if kind=="bench" then
+  root=p("Top",Vector3.new(5,0.55,3),0,3.35,0,Color3.fromRGB(158,113,65),Enum.Material.WoodPlanks)
+  for _,x in ipairs({-2,2}) do for _,z in ipairs({-1.15,1.15}) do p("Leg",Vector3.new(.48,3.1,.48),x,1.55,z,wood,Enum.Material.Wood) end end
+  p("Brace",Vector3.new(4,.4,.4),0,1.15,-1.1,wood,Enum.Material.Wood)
+  p("Shelf",Vector3.new(4.4,.28,2.5),0,.9,0,wood,Enum.Material.WoodPlanks)
+  p("Vise",Vector3.new(.7,.55,1.3),2,3.85,.65,dark,Enum.Material.Metal)
+  p("ViseHandle",Vector3.new(.2,.2,1.5),2.4,3.75,.65,steel,Enum.Material.Metal)
+ elseif kind=="stone" or kind=="coal" or kind=="iron_ore" then
+  local col=if kind=="stone" then Color3.fromRGB(123,128,119) elseif kind=="coal" then Color3.fromRGB(35,37,38) else Color3.fromRGB(148,85,52)
+  root=p("Rock",Vector3.new(1.2,.9,1.1),0,0,0,col,Enum.Material.Slate)
+  wedge(m,"Facet",Vector3.new(1,.5,1.1),CFrame.new(.05,.65,0)*CFrame.Angles(0,.8,0),col,Enum.Material.Slate)
+ else if kind=="wood" then then
   root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,wood,Enum.Material.Wood,Enum.PartType.Cylinder)
   for _,x in ipairs({-1.06,1.06}) do p("End",Vector3.new(.04,.55,.55),x,0,0,Color3.fromRGB(192,155,99),Enum.Material.Wood,Enum.PartType.Cylinder) end
  elseif kind=="backpack" then
@@ -66,6 +82,8 @@ function Models.make(kind,icon)
    p("Pommel",Vector3.new(.37,.22,.37),0,-.40,0,dark,Enum.Material.Metal)
   end
  end
+ end
+ if stoneTool then for _,v in ipairs(m:GetChildren()) do if v:IsA("BasePart") and (v.Material==Enum.Material.Metal or v.Material==Enum.Material.CorrodedMetal) then v.Material=Enum.Material.Slate; v.Color=steel end end end
  m.PrimaryPart=root
  root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new())
  return m

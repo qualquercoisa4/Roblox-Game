@@ -8,9 +8,15 @@ local player=Players.LocalPlayer
 local remote=RS:WaitForChild("SurvivalEvent")
 local Items=require(RS:WaitForChild("Items"))
 local Models=require(RS:WaitForChild("ItemModels"))
+local Recipes=require(RS:WaitForChild("Recipes"))
+local Placement=require(RS:WaitForChild("Placement"))
+local Ore=require(RS:WaitForChild("OreRules"))
 local slots=table.create(18,false)
 local selected,revision=1,-1
 local open=false
+local tab="bag"
+local recipeRows={}
+local refreshCraft
 local source,split=false,false
 local pending=false
 local pointer
@@ -38,18 +44,22 @@ root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Si
 root.BackgroundTransparency=1; root.Parent=gui
 local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
 local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,10); stroke(bar,C.edge,1)
-local bag=Instance.new("Frame"); bag.AnchorPoint=Vector2.new(.5,1); bag.Position=UDim2.new(.5,0,0,-38); bag.Size=UDim2.new(1,0,0,134)
+local bag=Instance.new("Frame"); bag.AnchorPoint=Vector2.new(.5,1); bag.Position=UDim2.new(.5,0,0,-38); bag.Size=UDim2.new(1,0,0,152)
 bag.BackgroundColor3=C.base; bag.Parent=root; bag.Visible=false; corner(bag,12); stroke(bag,C.edge,1)
-local title=label(bag,"MOCHILA",UDim2.fromOffset(10,5),UDim2.new(.45,0,0,22),14)
+local title=label(bag,"",UDim2.fromOffset(10,5),UDim2.new(.45,0,0,22),14)
+local tabs=Instance.new("Frame"); tabs.Size=UDim2.new(1,-45,0,29); tabs.Position=UDim2.fromOffset(7,4); tabs.BackgroundTransparency=1; tabs.Parent=bag
+local bagTab=button(tabs,"Mochila",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
+local handTab=button(tabs,"À mão",UDim2.fromScale(1/3,0),UDim2.new(1/3,-4,1,0))
+local benchTab=button(tabs,"Bancada",UDim2.fromScale(2/3,0),UDim2.new(1/3,-4,1,0))
 title.TextXAlignment=Enum.TextXAlignment.Left
-local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,5),UDim2.new(.46,-5,0,22),11,C.muted)
+local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,35),UDim2.new(.46,-5,0,13),11,C.muted)
 count.TextXAlignment=Enum.TextXAlignment.Right
 local close=button(bag,"×",UDim2.new(1,-32,0,4),UDim2.fromOffset(27,25))
 close.TextSize=20
-local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.new(1,0,0,49); bagRow.Position=UDim2.fromOffset(0,30); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
-local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.new(0,8,0,80),UDim2.new(1,-16,0,19),11,C.muted)
-local divide=button(bag,"Dividir pilha",UDim2.new(0,8,0,103),UDim2.new(.48,-10,0,25))
-local discard=button(bag,"Descartar",UDim2.new(.52,0,0,103),UDim2.new(.48,-8,0,25),Color3.fromRGB(103,62,48))
+local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.new(1,0,0,49); bagRow.Position=UDim2.fromOffset(0,48); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
+local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.new(0,8,0,98),UDim2.new(1,-16,0,19),11,C.muted)
+local divide=button(bag,"Dividir pilha",UDim2.new(0,8,0,121),UDim2.new(.48,-10,0,25))
+local discard=button(bag,"Descartar",UDim2.new(.52,0,0,121),UDim2.new(.48,-8,0,25),Color3.fromRGB(103,62,48))
 local bagButton=button(root,"MOCHILA  [E]",UDim2.new(1,-118,0,-31),UDim2.fromOffset(118,26))
 local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-126,0,25),13)
 itemName.TextXAlignment=Enum.TextXAlignment.Left
@@ -115,6 +125,7 @@ for i=1,18 do
 end
 local function setOpen(value)
  open=value; bag.Visible=open
+ if not open then tab="bag" end
  source=false; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
@@ -134,6 +145,7 @@ local function refresh()
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  hint.Text=if source then (if split then "Escolha o destino de meia pilha." else "Escolha outro espaço ou descarte.") else "Toque em um item e depois no destino, ou arraste."
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
+ if refreshCraft then refreshCraft() end
 end
 local function ready() return workspace:GetAttribute("WorldReady")==true end
 local function syncReady()
@@ -149,6 +161,64 @@ local function request(action,a,b)
  remote:FireServer(action,a,b,revision)
  task.delay(.7,function() if pending then pending=false; remote:FireServer("sync") end end)
 end
+local craft=Instance.new("ScrollingFrame")
+craft.Name="CraftRecipes"; craft.Size=UDim2.new(1,-14,1,-43); craft.Position=UDim2.fromOffset(7,37)
+craft.BackgroundTransparency=1; craft.ScrollBarThickness=4; craft.AutomaticCanvasSize=Enum.AutomaticSize.Y
+craft.CanvasSize=UDim2.new(); craft.Visible=false; craft.Parent=bag
+local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.Parent=craft
+local function amount(id)
+ local n=0
+ for _,s in ipairs(slots) do if s and s.id==id then n+=s.n end end
+ return n
+end
+for _,recipe in ipairs(Recipes) do
+ local row=Instance.new("Frame"); row.Name=recipe.id; row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=C.slot; row.Parent=craft; corner(row,7); stroke(row,C.edge)
+ local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(52,52); view.Position=UDim2.fromOffset(3,3); view.BackgroundTransparency=1; view.Parent=row
+ renderModel(view,recipe.output); view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
+ local name=label(row,Items.Definitions[recipe.output].name,UDim2.fromOffset(59,3),UDim2.new(1,-161,0,23),14); name.TextXAlignment=Enum.TextXAlignment.Left
+ local cost=label(row,"",UDim2.fromOffset(59,26),UDim2.new(1,-161,0,29),11); cost.TextXAlignment=Enum.TextXAlignment.Left
+ local make=button(row,"Fabricar",UDim2.new(1,-96,0,12),UDim2.fromOffset(90,34))
+ make.Activated:Connect(function()
+  if not open or tab~=recipe.station then return end
+  if recipe.station=="bench" and not player:GetAttribute("NearWorkbench") then return end
+  for id,n in pairs(recipe.cost) do if amount(id)<n then showNotice("Materiais insuficientes."); return end end
+  request("craft",recipe.id,false)
+ end)
+ recipeRows[recipe.id]={row=row,cost=cost,button=make,recipe=recipe}
+end
+refreshCraft=function()
+ local near=player:GetAttribute("NearWorkbench")==true
+ if tab=="bench" and not near then tab="hand" end
+ benchTab.Visible=near
+ bagTab.BackgroundColor3=if tab=="bag" then Color3.fromRGB(75,88,57) else C.slot
+ handTab.BackgroundColor3=if tab=="hand" then Color3.fromRGB(75,88,57) else C.slot
+ benchTab.BackgroundColor3=if tab=="bench" then Color3.fromRGB(75,88,57) else C.slot
+ local inventoryView=tab=="bag"
+ bagRow.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView; discard.Visible=inventoryView
+ craft.Visible=not inventoryView
+ bag.Size=UDim2.new(1,0,0,if inventoryView then 152 else 224)
+ for _,entry in pairs(recipeRows) do
+  local recipe=entry.recipe
+  entry.row.Visible=recipe.station==tab
+  local costs={}; local ok=true
+  for id,n in pairs(recipe.cost) do
+   local have=amount(id); if have<n then ok=false end
+   table.insert(costs,Items.Definitions[id].name.." "..have.."/"..n)
+  end
+  table.sort(costs)
+  entry.cost.Text=table.concat(costs,"  •  ")
+  entry.cost.TextColor3=if ok then C.muted else Color3.fromRGB(232,160,139)
+  entry.button.BackgroundColor3=if ok then Color3.fromRGB(70,97,62) else C.base
+  entry.button.Text=if ok then "Fabricar" else "Faltam itens"
+ end
+end
+local function switchTab(t)
+ tab=t; source=false; split=false; pointer=nil; refresh()
+end
+bagTab.Activated:Connect(function() switchTab("bag") end)
+handTab.Activated:Connect(function() switchTab("hand") end)
+benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") then switchTab("bench") end end)
+player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
 local function move(a,b)
  if a~=b then request(if split then "split" else "move",a,b) end
  source=false; split=false; refresh()
@@ -169,7 +239,7 @@ local function point(input)
 end
 local function inCell(pos)
  for i,c in ipairs(cells) do
-  if i<=9 or open then
+  if i<=9 or (open and tab=="bag") then
    local a,b=c.cell.AbsolutePosition,c.cell.AbsoluteSize
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then return i end
   end
@@ -181,6 +251,7 @@ local function activate(i)
  if os.clock()<suppressUntil or not ready() or revision<0 then return end
  if not open then
   if i<=9 then remote:FireServer("select",i) end
+ elseif tab~="bag" then return
  elseif source then
   if source==i then source=false; split=false; refresh() else move(source,i) end
  elseif slots[i] then source=i; refresh() end
@@ -188,7 +259,7 @@ end
 for i,c in ipairs(cells) do
  c.cell.Activated:Connect(function() task.defer(activate,i) end)
  c.cell.InputBegan:Connect(function(input)
-  if not open or not slots[i] or not ready() then return end
+  if not open or tab~="bag" or not slots[i] or not ready() then return end
   if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
   if pointer then return end
   pointer={input=input,index=i,initial=point(input)}
@@ -222,26 +293,78 @@ local function targetAt(screen)
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
  local node=hit and hit.Instance
  while node and node~=workspace do
-  if node:IsA("Model") and node.Name:sub(1,5)=="Tree_" then return node end
+  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("OreKind")) then return node end
   node=node.Parent
  end
 end
 local lastSwing=-10
 local function attack(target)
  if not ready() or open or os.clock()-lastSwing<.75 then return end
- if not slots[selected] or slots[selected].id~="starter_axe" then return end
+ if not slots[selected] then return end
+ local d=Items.Definitions[slots[selected].id]
+ if not d.tier and d.model~="axe" and d.model~="stone_axe" then return end
  lastSwing=os.clock(); remote:FireServer("attack",target)
 end
+local rotation=0
+local preview,placementPoint
+local rotateButton=button(gui,"Girar 90° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
+rotateButton.Visible=false
+rotateButton.Activated:Connect(function() rotation=(rotation+1)%4 end)
+local function placing() return ready() and not open and slots[selected] and slots[selected].id=="bench" end
+local function getPoint(screen)
+ local cam=workspace.CurrentCamera
+ if not cam then return nil end
+ local ray=cam:ViewportPointToRay(screen.X,screen.Y)
+ local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances=player.Character and {player.Character} or {}
+ local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
+ if hit and hit.Instance==workspace.Terrain then return hit.Position end
+end
+local function aimedScreen()
+ local cam=workspace.CurrentCamera
+ return if UIS.TouchEnabled and cam then cam.ViewportSize*.5 else UIS:GetMouseLocation()
+end
+local lastPreview=0
+Run.RenderStepped:Connect(function()
+ if not placing() then
+  if preview then preview:Destroy(); preview=nil end
+  rotateButton.Visible=false; placementPoint=nil; return
+ end
+ rotateButton.Visible=true
+ if os.clock()-lastPreview<.08 then return end
+ lastPreview=os.clock()
+ if not preview then
+  preview=Models.make("bench"); preview.Name="BenchPreview"
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.5; p.Material=Enum.Material.SmoothPlastic end end
+  preview.Parent=workspace
+ end
+ local point=getPoint(aimedScreen())
+ local cf=point and Placement.candidate(player.Character,point,rotation)
+ placementPoint=cf and point or nil
+ if not point then
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 end end
+ else
+  preview:PivotTo(cf or CFrame.new(point)*CFrame.Angles(0,rotation*math.pi*.5,0))
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=.47; p.Color=if cf then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
+ end
+end)
+local function useWorld(screen)
+ if placing() then
+  local point=getPoint(if UIS.TouchEnabled then aimedScreen() else screen)
+  if point and Placement.candidate(player.Character,point,rotation) then request("place",point,rotation)
+  else showNotice("Posição inválida. Mire em terreno plano próximo.") end
+ else attack(targetAt(screen)) end
+end
 UIS.TouchTapInWorld:Connect(function(pos,processed)
- if not processed and not open and not inCell(pos) then attack(targetAt(pos)) end
+ if not processed and not open and not inCell(pos) then useWorld(pos) end
 end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
  if input.KeyCode==Enum.KeyCode.E then toggle(); return end
+ if input.KeyCode==Enum.KeyCode.R and placing() then rotation=(rotation+1)%4; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then remote:FireServer("select",slot); return end
- if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then attack(targetAt(UIS:GetMouseLocation())) end
+ if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
 end)
 remote.OnClientEvent:Connect(function(kind,a,b,c)
  if kind=="state" then
@@ -253,11 +376,11 @@ remote.OnClientEvent:Connect(function(kind,a,b,c)
   local old=trunk:FindFirstChild("HitFeedback"); if old then old:Destroy() end
   local billboard=Instance.new("BillboardGui"); billboard.Name="HitFeedback"; billboard.Adornee=trunk
   billboard.Size=UDim2.fromOffset(110,26); billboard.StudsOffset=Vector3.new(0,1,0); billboard.AlwaysOnTop=true; billboard.Parent=trunk
-  local l=label(billboard,if b>0 then tostring(b).."/10" else "DERRUBADA",UDim2.fromScale(0,0),UDim2.fromScale(1,1),16,C.gold)
+  local l=label(billboard,if b>0 then tostring(b).."/"..tostring((Ore.Defs[a:GetAttribute("OreKind") or ""] or {hp=10}).hp) else "QUEBRADO",UDim2.fromScale(0,0),UDim2.fromScale(1,1),16,C.gold)
   l.TextStrokeTransparency=.12
   local particles=Instance.new("ParticleEmitter")
   particles.Rate=0; particles.Lifetime=NumberRange.new(.2,.45); particles.Speed=NumberRange.new(4,9)
-  particles.Color=ColorSequence.new(Color3.fromRGB(158,111,60),Color3.fromRGB(211,177,114))
+  particles.Color=if a:GetAttribute("OreKind") then ColorSequence.new(Color3.fromRGB(104,109,105),Color3.fromRGB(185,190,179)) else ColorSequence.new(Color3.fromRGB(158,111,60),Color3.fromRGB(211,177,114))
   particles.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.22),NumberSequenceKeypoint.new(1,0)})
   particles.SpreadAngle=Vector2.new(140,140); particles.Acceleration=Vector3.new(0,-18,0)
   particles.Parent=trunk; particles:Emit(12)

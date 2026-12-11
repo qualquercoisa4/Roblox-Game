@@ -9,6 +9,10 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Survival={}
+local Minerals=require(script.Parent:WaitForChild("Minerals"))
+local Ore=require(RS:WaitForChild("OreRules"))
+local Recipes=require(RS:WaitForChild("Recipes"))
+local Benches=require(script.Parent:WaitForChild("Benches"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
@@ -94,7 +98,8 @@ end
 local function spawnDrop(id,d)
  local kind=Items.Definitions[d.id].model
  local m=Models.make(kind); m.Name="Drop_"..id
- m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" then 0 else math.pi/2))
+ m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" or kind=="stone" or kind=="coal" or kind=="iron_ore" or kind=="bench" then 0 else math.pi/2))
+ if kind=="bench" then m:ScaleTo(.3) end
  m.Parent=dropFolder
  visuals[id]=m
  return m
@@ -167,7 +172,8 @@ end
 local function impact(tree,entry,hr)
  if not tree.Parent or tree:GetAttribute("Falling") then return end
  local id=tree.Name
- local n=(damage[id] or 0)+1
+ local def=selected()
+ local n=(damage[id] or 0)+(def and def.power or 1)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
  remote:FireClient(player,"hit",tree,math.max(0,10-n))
  if n<10 then
@@ -222,22 +228,80 @@ local function impact(tree,entry,hr)
   if tree.Parent then tree:Destroy() end
  end)
 end
+local function findOre(hr,target)
+ if player:GetAttribute("WildsLayer")~="cave" then return nil end
+ local p=hr.Position; local best,score
+ local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
+ local entries=Caves.entries()
+ for x=cx-1,cx+1 do for z=cz-1,cz+1 do
+  local e=entries[x..":"..z]
+  if e then for _,m in ipairs(e.folder:GetChildren()) do
+   if m:IsA("Model") and Ore.Defs[m:GetAttribute("OreKind") or ""] and m.PrimaryPart then
+    local delta=m.PrimaryPart.Position-p
+    local d=delta.Magnitude
+    if d<=10 and (m==target or (d>.01 and hr.CFrame.LookVector:Dot(delta.Unit)>-.15)) then
+     local v=d-(if m==target then 20 else 0)
+     if not score or v<score then best,score=m,v end
+    end
+   end
+  end end
+ end end
+ if not best then return end
+ local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=true
+ local hit=workspace:Raycast(p,best.PrimaryPart.Position-p,ray)
+ if hit and not hit.Instance:IsDescendantOf(best) then return nil end
+ return best
+end
+local function mine(m,def)
+ local kind=m:GetAttribute("OreKind")
+ local rule=Ore.Defs[kind]
+ if not rule then return end
+ if (def.tier or 0)<rule.tier then message("Necessita de uma picareta de pedra ou superior."); return end
+ local id=m.Name
+ local left=math.max(0,rule.hp-(damage[id] or 0)-(def.power or 1))
+ if left==0 and dropCount+2>MAX_DROPS then message("Recolha os recursos no chão."); return end
+ damage[id]=rule.hp-left
+ m:SetAttribute("HitsRemaining",left)
+ remote:FireClient(player,"hit",m,left)
+ if left>0 then
+  local base=m:GetPivot()
+  m:PivotTo(base*CFrame.new(.18,0,0))
+  task.delay(.12,function() if m.Parent then m:PivotTo(base) end end)
+  return
+ end
+ if not Minerals.mine(m) then return end
+ local p=m:GetPivot().Position+Vector3.new(0,1,0)
+ local rng=Random.new()
+ addDrop(id.."_ore",kind,rng:NextInteger(rule.min,rule.max),p,os.time())
+ if kind~="stone" then addDrop(id.."_stone","stone",1,p+Vector3.new(.5,0,0),os.time()) end
+ damage[id]=nil; m:Destroy(); onDirty()
+end
 local function attack(target)
  if os.clock()-lastAttack<.75 then return end
- local def=selected()
- if not def or def.model~="axe" then return end
- local hr=root(); if not hr or player:GetAttribute("WildsLayer")=="cave" then return end
+ local def,slot=selected()
+ if not def or not slot then return end
+ local isPick=def.tier~=nil
+ local isAxe=def.model=="axe" or def.model=="stone_axe"
+ if not isPick and not isAxe then return end
+ local hr=root(); if not hr then return end
+ local below=player:GetAttribute("WildsLayer")=="cave"
+ if (isPick and not below) or (isAxe and below) then return end
  lastAttack=os.clock()
- local tree,entry=findTree(hr,target)
- local c=player.Character
+ local tree,entry
+ if isPick then tree=findOre(hr,target) else tree,entry=findTree(hr,target) end
+ local c=player.Character; local item=slot.id
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  task.delay(.30,function()
   if not usable() or player.Character~=c or not tree or not tree.Parent then return end
-  local d=selected()
-  if not d or d.model~="axe" then return end
+  local d,current=selected()
+  if not current or current.id~=item then return end
   local now=root()
-  local actual,actualEntry=findTree(now,tree)
-  if actual==tree and actualEntry==entry then impact(tree,entry,now) end
+  if isPick then
+   if findOre(now,tree)==tree then mine(tree,d) end
+  else
+   local actual,actualEntry=findTree(now,tree)
+   if actual==tree and actualEntry==entry then impact(tree,entry,now) end
+  end
  end)
 end
 remote.OnServerEvent:Connect(function(p,action,a,b,c)
@@ -257,6 +321,28 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c)
   if c~=inventory.revision then send(); return end
   if Inv.move(Items,inventory,a,b,action=="split") then onDirty() end
   send(); equip()
+ elseif action=="craft" then
+  if not root() or c~=inventory.revision then send(); return end
+  for _,recipe in ipairs(Recipes) do
+   if recipe.id==a then
+    if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(); return end
+    local ok,err=Inv.craft(Items,inventory,recipe)
+    if ok then onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name) else message(err) end
+    break
+   end
+  end
+  send()
+ elseif action=="place" then
+  if not root() or c~=inventory.revision then send(); return end
+  local _,slot=selected()
+  if not slot or slot.id~="bench" then send(); return end
+  local ok,err=Benches.place(player,a,b)
+  if ok then
+   slot.n-=1
+   if slot.n==0 then inventory.slots[inventory.selected]=false end
+   inventory.revision+=1; onDirty(); equip()
+  end
+  message(err); send()
  elseif action=="discard" then
   if not root() or b~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
@@ -275,6 +361,7 @@ end)
 function Survival.init(record,p,canEdit,dirty)
  player=p; allowed=canEdit; onDirty=dirty
  inventory=Inv.new(Items,record.inventory)
+ Benches.init(record)
  drops=record.drops or {}
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
@@ -290,7 +377,7 @@ function Survival.start()
    if usable() then
     pickupTick()
     if os.clock()-lastRepair>=.5 then
-     lastRepair=os.clock(); repairBackpack(player.Character); equip()
+     lastRepair=os.clock(); repairBackpack(player.Character); equip(); Benches.tick(player,root())
     end
    end
    task.wait(.09)

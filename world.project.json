@@ -55,6 +55,12 @@
       },
       "CaveLayout": {
         "$path": "src/world/CaveLayout.luau"
+      },
+      "Minerals": {
+        "$path": "src/world/Minerals.luau"
+      },
+      "Benches": {
+        "$path": "src/world/Benches.luau"
       }
     },
     "StarterPlayer": {
@@ -105,6 +111,15 @@
       },
       "WaterSurface": {
         "$path": "src/shared/WaterSurface.luau"
+      },
+      "Recipes": {
+        "$path": "src/shared/Recipes.luau"
+      },
+      "OreRules": {
+        "$path": "src/shared/OreRules.luau"
+      },
+      "Placement": {
+        "$path": "src/shared/Placement.luau"
       }
     }
   }

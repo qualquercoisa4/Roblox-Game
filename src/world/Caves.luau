@@ -3,6 +3,7 @@ local Math=require(script.Parent:WaitForChild("CaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
 local Caves={}
+local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local terrain=workspace.Terrain
 local MIN,MAX,BASE=-320,-184,-300
 local SIZE,N=64,16
@@ -89,6 +90,7 @@ function Caves.plan(record)
 end
 function Caves.init(record,travel,ensure)
  seed=record.seed; layout=record.layout; plan=record.cavePlan
+ Minerals.init(record)
  assert(plan.version==1,"Unsupported cave layout version")
  model=Math.new(seed,record.width/8,layout.bounds)
  if plan.starter then
@@ -256,6 +258,7 @@ function Caves.generate(cx,cz)
  terrain:WriteVoxels(region,4,mats,occ)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
+ Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz))
  local gate=Caves.gate(cx,cz)
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4

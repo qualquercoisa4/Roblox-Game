@@ -68,4 +68,25 @@ function Inventory.select(inv,i)
  if inv.selected==i then return false end
  inv.selected=i; inv.revision+=1; return true
 end
+function Inventory.amount(inv,id)
+ local n=0
+ for _,s in ipairs(inv.slots) do if s and s.id==id then n+=s.n end end
+ return n
+end
+function Inventory.craft(catalog,inv,recipe)
+ for id,n in pairs(recipe.cost) do if Inventory.amount(inv,id)<n then return false,"Materiais insuficientes." end end
+ local draft=Inventory.new(catalog,inv)
+ for id,n in pairs(recipe.cost) do
+  for i,s in ipairs(draft.slots) do
+   if s and s.id==id then
+    local take=math.min(n,s.n); s.n-=take; n-=take
+    if s.n==0 then draft.slots[i]=false end
+    if n==0 then break end
+   end
+  end
+ end
+ if Inventory.add(catalog,draft,recipe.output,1)~=1 then return false,"Inventário cheio." end
+ inv.slots=draft.slots; inv.revision+=1
+ return true
+end
 return Inventory

@@ -68,7 +68,7 @@ for _,dx in ipairs({-23,23}) do part("TitleSupport",Vector3.new(1.4,14,1.4),Vect
 local function lantern(parent,x,y,z)
  local base=part("Lantern",Vector3.new(.7,1.1,.7),Vector3.new(x,y,z),Color3.fromRGB(233,172,78),Enum.Material.Neon,parent); base.CanCollide=false
  local cap=part("LanternCap",Vector3.new(.93,.18,.93),Vector3.new(x,y+.65,z),Color3.fromRGB(60,54,44),Enum.Material.Metal,parent); cap.CanCollide=false
- local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=15; light.Brightness=1.25; light.Shadows=false; light.Parent=base
+ local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=21; light.Brightness=2.1; light.Shadows=false; light.Parent=base
 end
 local function portal(x,label,action,color)
  local z=-28
@@ -130,13 +130,16 @@ local ember=part("Campfire",Vector3.new(1,1,1),Vector3.new(0,2,4),Color3.fromRGB
 ember.Transparency=1
 ember.CanCollide=false
 local fire=Instance.new("Fire")
-fire.Size=5
-fire.Heat=6
+fire.Size=6
+fire.Heat=7
+fire.Color=Color3.fromRGB(255,166,72)
+fire.SecondaryColor=Color3.fromRGB(255,80,30)
 fire.Parent=ember
 local light=Instance.new("PointLight")
 light.Color=Color3.fromRGB(255,174,85)
-light.Range=24
-light.Brightness=1.7
+light.Range=34
+light.Brightness=3.3
+light.Shadows=false
 light.Parent=ember
 local rng=Random.new(732)
 local function tree(x,z)
@@ -176,13 +179,80 @@ end
 for _,z in ipairs({-75,75}) do
  local p=part("Boundary",Vector3.new(190,20,3),Vector3.new(0,10,z),stone,Enum.Material.Rock); p.Transparency=1
 end
-Lighting.ClockTime=16.7; Lighting.Brightness=2
-Lighting.OutdoorAmbient=Color3.fromRGB(148,154,129); Lighting.Ambient=Color3.fromRGB(100,102,81)
-local a=Instance.new("Atmosphere")
-a.Density=.23
-a.Haze=1
-a.Color=Color3.fromRGB(224,219,198)
+-- Lobby-only night: no time-of-day loop and no survival lighting changes.
+Lighting.ClockTime=0.25
+Lighting.Brightness=1.35
+Lighting.ExposureCompensation=-0.12
+Lighting.OutdoorAmbient=Color3.fromRGB(70,85,116)
+Lighting.Ambient=Color3.fromRGB(53,61,83)
+Lighting.EnvironmentDiffuseScale=0.25
+Lighting.EnvironmentSpecularScale=0.12
+local a=Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+a.Density=.17
+a.Offset=.05
+a.Haze=.65
+a.Glare=0
+a.Color=Color3.fromRGB(104,128,173)
+a.Decay=Color3.fromRGB(39,48,78)
 a.Parent=Lighting
+local sky=Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+sky.StarCount=2400
+sky.CelestialBodiesShown=true
+sky.MoonAngularSize=8
+sky.Parent=Lighting
+
+-- Static, layered native Beams: a soft aurora over the northern ridge.
+-- One invisible, noninteractive anchor; no external assets or frame updates.
+local anchor=part("AuroraSky",Vector3.new(1,1,1),Vector3.zero,Color3.new(),Enum.Material.SmoothPlastic)
+anchor.Transparency=1
+anchor.CanCollide=false
+anchor.CanQuery=false
+anchor.CanTouch=false
+anchor.CastShadow=false
+local function ribbon(points,lower,upper,width)
+ local nodes={}
+ for i,p in ipairs(points) do
+  local tangent=points[math.min(i+1,#points)]-points[math.max(i-1,1)]
+  local node=Instance.new("Attachment")
+  node.Name="AuroraNode"
+  node.Position=p
+  node.Axis=tangent.Unit
+  node.Parent=anchor
+  nodes[i]=node
+ end
+ local layers={{1.7,.90,lower},{1.12,.76,lower},{.55,.49,upper}}
+ for i=1,#nodes-1 do
+  local distance=(points[i+1]-points[i]).Magnitude
+  local edge0=math.sin(math.pi*(i-1)/(#nodes-1))
+  local edge1=math.sin(math.pi*i/(#nodes-1))
+  for _,layer in ipairs(layers) do
+   local beam=Instance.new("Beam")
+   beam.Name="AuroraRibbon"
+   beam.Attachment0=nodes[i]; beam.Attachment1=nodes[i+1]
+   beam.FaceCamera=true
+   beam.Segments=12
+   beam.CurveSize0=distance*.37; beam.CurveSize1=distance*.37
+   beam.Width0=width*layer[1]*(.22+.78*edge0)
+   beam.Width1=width*layer[1]*(.22+.78*edge1)
+   beam.Color=ColorSequence.new(layer[3])
+   beam.Transparency=NumberSequence.new({
+    NumberSequenceKeypoint.new(0,1-(1-layer[2])*edge0),
+    NumberSequenceKeypoint.new(1,1-(1-layer[2])*edge1),
+   })
+   beam.LightEmission=1
+   beam.LightInfluence=0
+   beam.Parent=anchor
+  end
+ end
+end
+ribbon({
+ Vector3.new(-205,79,-186),Vector3.new(-135,104,-204),Vector3.new(-68,91,-184),
+ Vector3.new(-4,113,-209),Vector3.new(64,95,-190),Vector3.new(128,110,-208),Vector3.new(205,77,-183),
+},Color3.fromRGB(41,180,143),Color3.fromRGB(137,255,199),21)
+ribbon({
+ Vector3.new(-204,119,-220),Vector3.new(-130,131,-236),Vector3.new(-60,116,-218),
+ Vector3.new(11,144,-245),Vector3.new(80,120,-229),Vector3.new(148,136,-239),Vector3.new(208,108,-218),
+},Color3.fromRGB(86,91,209),Color3.fromRGB(115,193,232),16)
 local TextService=game:GetService("TextService")
 local HttpService=game:GetService("HttpService")
 local Store=require(script.Parent:WaitForChild("WorldStore"))

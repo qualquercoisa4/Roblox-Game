@@ -42,18 +42,21 @@
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 16,
-        "Brightness": 2,
+        "ClockTime": 0.25,
+        "Brightness": 1.35,
         "Ambient": [
-          0.4,
-          0.43,
-          0.36
+          0.20784313725490197,
+          0.23921568627450981,
+          0.3254901960784314
         ],
         "OutdoorAmbient": [
-          0.63,
-          0.65,
-          0.59
-        ]
+          0.27450980392156865,
+          0.3333333333333333,
+          0.4549019607843137
+        ],
+        "ExposureCompensation": -0.12,
+        "EnvironmentDiffuseScale": 0.25,
+        "EnvironmentSpecularScale": 0.12
       }
     }
   }

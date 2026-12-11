@@ -1,4 +1,6 @@
-# Blank Wilds 0.0.8
+# Blank Wilds 0.1.1a
+
+## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
 
 ## 0.0.8a
@@ -18,3 +20,6 @@ Higher cave ore density, 9–13 target deposits per chunk subject to actual free
 
 ## 0.1.1
 Client-side prediction of inventory moves, split, selection, crafting and furnace transfers; server authoritative revision/ack, rate-limit with response. Furnace reverse drag from any role and output to exact slots, plus two taps for automatic withdrawal. Furnace state only redraws furnace controls, idle updates suppressed. Smaller background generation/eviction batches. Pause menu: resume, save, save and exit, settings (language preference and world header visibility). World simulation continues during menu. Lobby is a woodland expedition camp with timber shelters, faceted trees, seating, crates, lamps, direct menu and original portals. Manual PT/EN/ES UI localization based on Player.LocaleId, optional override for current teleport session; other languages rely on Roblox settings. No dashboard translation permissions verified. User world names preserved. No save schema changes. Runtime performance/UX require device tests.
+
+## 0.1.1a
+Lobby-only visual and menu update: permanent midnight lighting, stars and layered green/blue native Beam aurora without external assets, warmer brighter campfire and lanterns, and a compact initially collapsed Play menu with mobile-sized button. Create, saved and join dialogs, physical portal prompts, teleport and world storage are unchanged. No survival or save format changes. Aurora is static and has no per-frame scripting; actual appearance and mobile performance require Roblox device testing.

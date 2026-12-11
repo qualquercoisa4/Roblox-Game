@@ -111,9 +111,20 @@ local function openPanel(value)
  elseif value=="saved" then title.Text="Meus mundos"; requestList()
  else title.Text="Entrar em mundo"; other.Text="Convites e partidas públicas ainda não estão disponíveis." end
 end
-local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(0,.5)
-home.Size=UDim2.new(.28,0,.66,0); home.Position=UDim2.fromScale(.035,.51); home.BackgroundColor3=Color3.fromRGB(27,31,24); home.BackgroundTransparency=.10; home.Parent=gui; round(home,8)
-local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,330); clamp.Parent=home
+-- Compact entry point, initially collapsed on every lobby entry.
+local toggle=text(gui,"Jogar",UDim2.fromOffset(132,44),UDim2.new(1,-14,0,12),17,true)
+toggle.Name="CampMenuToggle"
+toggle.AnchorPoint=Vector2.new(1,0)
+toggle.BackgroundColor3=Color3.fromRGB(39,52,43)
+toggle.TextXAlignment=Enum.TextXAlignment.Left
+local inset=Instance.new("UIPadding"); inset.PaddingLeft=UDim.new(0,14); inset.Parent=toggle
+local arrow=text(toggle,"+",UDim2.fromOffset(30,44),UDim2.new(1,-32,0,0),23,false)
+arrow.TextColor3=Color3.fromRGB(232,197,124)
+arrow:SetAttribute("WildsNoTranslate",true)
+local expanded=false
+local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(1,0)
+home.Size=UDim2.new(.76,0,.64,0); home.Position=UDim2.new(1,-14,0,64); home.BackgroundColor3=Color3.fromRGB(27,31,24); home.BackgroundTransparency=.08; home.Visible=false; home.Parent=gui; round(home,8)
+local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,300); clamp.Parent=home
 local rim=Instance.new("UIStroke"); rim.Color=Color3.fromRGB(126,115,81); rim.Thickness=1.4; rim.Parent=home
 local brand=text(home,"BLANK WILDS",UDim2.new(1,-16,.19,0),UDim2.new(0,8,.02,0),22,false); brand.TextColor3=Color3.fromRGB(232,197,124); brand.TextScaled=true
 local tagline=text(home,"Explore. Construa. Sobreviva.",UDim2.new(1,-14,.15,0),UDim2.new(0,7,.20,0),12,false)
@@ -121,7 +132,21 @@ for i,v in ipairs({{"CRIAR MUNDO","create"},{"MEUS MUNDOS","saved"},{"ENTRAR EM 
  local b=text(home,v[1],UDim2.new(1,-16,.16,0),UDim2.new(0,8,.37+(i-1)*.19,0),13,true)
  b.Activated:Connect(function() openPanel(v[2]) end)
 end
-panel:GetPropertyChangedSignal("Visible"):Connect(function() home.Visible=not panel.Visible end)
+local function syncMenu()
+ toggle.Visible=not panel.Visible
+ home.Visible=expanded and not panel.Visible
+ arrow.Text=if expanded then "−" else "+"
+end
+toggle.Activated:Connect(function()
+ if panel.Visible or busy then return end
+ expanded=not expanded
+ syncMenu()
+end)
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+ if panel.Visible then expanded=false end
+ syncMenu()
+end)
+syncMenu()
 event.OnClientEvent:Connect(function(kind,value,token)
 	if kind=="open" then openPanel(value)
 	elseif kind=="worlds" then busy=false; renderWorlds(value,token)

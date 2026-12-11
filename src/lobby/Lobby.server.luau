@@ -179,6 +179,38 @@ end
 for _,z in ipairs({-75,75}) do
  local p=part("Boundary",Vector3.new(190,20,3),Vector3.new(0,10,z),stone,Enum.Material.Rock); p.Transparency=1
 end
+-- A continuous valley floor and layered wooded hills hide the old platform edge.
+local backdrop=Instance.new("Folder"); backdrop.Name="CampSurroundings"; backdrop.Parent=map
+local floor=part("ValleyFloor",Vector3.new(1500,16,1500),Vector3.new(0,-8.35,0),Color3.fromRGB(55,78,49),Enum.Material.Grass,backdrop)
+floor.CastShadow=false
+local landscape=Random.new(9139)
+-- Low hills cover all four sides, with a second distant ridge behind.
+for ring=1,2 do
+ local count=if ring==1 then 30 else 34
+ for i=0,count-1 do
+  local angle=i*2*math.pi/count
+  local radius=if ring==1 then 132 else 285
+  local x=math.cos(angle)*(radius+landscape:NextNumber(-9,9))
+  local z=math.sin(angle)*(radius*.88+landscape:NextNumber(-9,9))
+  local h=if ring==1 then landscape:NextNumber(25,42) else landscape:NextNumber(48,83)
+  local mound=part("WoodedRidge",Vector3.new(h*2.6,h*1.8,h*2.5),Vector3.new(x,-h*.35,z),if ring==1 then Color3.fromRGB(47,65,49) else Color3.fromRGB(39,52,54),Enum.Material.Grass,backdrop)
+  mound.Shape=Enum.PartType.Ball; mound.CanCollide=false; mound.CanTouch=false; mound.CanQuery=false; mound.CastShadow=false
+ end
+end
+-- Simple distant conifer silhouettes; no physics, no shadows, no scripts.
+for i=0,95 do
+ local angle=i*2*math.pi/96+landscape:NextNumber(-.025,.025)
+ local radius=landscape:NextNumber(100,135)
+ local x,z=math.cos(angle)*radius,math.sin(angle)*radius*.85
+ local h=landscape:NextNumber(13,24)
+ local trunk=part("DistantTrunk",Vector3.new(1.1,h,1.1),Vector3.new(x,h*.5+7,z),wood,Enum.Material.Wood,backdrop)
+ trunk.CanCollide=false; trunk.CanQuery=false; trunk.CanTouch=false; trunk.CastShadow=false
+ for tier=1,2 do
+  local w=h*(if tier==1 then .52 else .36)
+  local crown=part("DistantPine",Vector3.new(w,h*.65,w),Vector3.new(x,7+h*(.55+tier*.22),z),Color3.fromRGB(35,54,40),Enum.Material.SmoothPlastic,backdrop)
+  crown.Shape=Enum.PartType.Ball; crown.CanCollide=false; crown.CanQuery=false; crown.CanTouch=false; crown.CastShadow=false
+ end
+end
 -- Lobby-only night: no time-of-day loop and no survival lighting changes.
 Lighting.ClockTime=0.25
 Lighting.Brightness=1.35
@@ -201,58 +233,50 @@ sky.CelestialBodiesShown=true
 sky.MoonAngularSize=8
 sky.Parent=Lighting
 
--- Static, layered native Beams: a soft aurora over the northern ridge.
--- One invisible, noninteractive anchor; no external assets or frame updates.
-local anchor=part("AuroraSky",Vector3.new(1,1,1),Vector3.zero,Color3.new(),Enum.Material.SmoothPlastic)
-anchor.Transparency=1
-anchor.CanCollide=false
-anchor.CanQuery=false
-anchor.CanTouch=false
-anchor.CastShadow=false
-local function ribbon(points,lower,upper,width)
- local nodes={}
- for i,p in ipairs(points) do
-  local tangent=points[math.min(i+1,#points)]-points[math.max(i-1,1)]
-  local node=Instance.new("Attachment")
-  node.Name="AuroraNode"
-  node.Position=p
-  node.Axis=tangent.Unit
-  node.Parent=anchor
-  nodes[i]=node
- end
- local layers={{1.7,.90,lower},{1.12,.76,lower},{.55,.49,upper}}
- for i=1,#nodes-1 do
-  local distance=(points[i+1]-points[i]).Magnitude
-  local edge0=math.sin(math.pi*(i-1)/(#nodes-1))
-  local edge1=math.sin(math.pi*i/(#nodes-1))
-  for _,layer in ipairs(layers) do
-   local beam=Instance.new("Beam")
-   beam.Name="AuroraRibbon"
-   beam.Attachment0=nodes[i]; beam.Attachment1=nodes[i+1]
-   beam.FaceCamera=true
-   beam.Segments=12
-   beam.CurveSize0=distance*.37; beam.CurveSize1=distance*.37
-   beam.Width0=width*layer[1]*(.22+.78*edge0)
-   beam.Width1=width*layer[1]*(.22+.78*edge1)
-   beam.Color=ColorSequence.new(layer[3])
-   beam.Transparency=NumberSequence.new({
-    NumberSequenceKeypoint.new(0,1-(1-layer[2])*edge0),
-    NumberSequenceKeypoint.new(1,1-(1-layer[2])*edge1),
-   })
-   beam.LightEmission=1
-   beam.LightInfluence=0
-   beam.Parent=anchor
+-- Prefer a Creator Store skybox. Never parent the imported model or execute its scripts.
+-- Public model access can be disabled by the experience's security settings.
+-- Direct public aurora texture is the independent fallback, with no segmented Beams.
+local fallback=Instance.new("Folder"); fallback.Name="TexturedAurora"; fallback.Parent=map
+for i=0,3 do
+ local angle=i*math.pi/2+.35
+ local p=part("AuroraCurtain",Vector3.one,Vector3.new(math.cos(angle)*345,150,math.sin(angle)*345),Color3.new(),Enum.Material.SmoothPlastic,fallback)
+ p.Transparency=1; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
+ local billboard=Instance.new("BillboardGui"); billboard.Name="AuroraTexture"; billboard.Adornee=p
+ billboard.Size=UDim2.fromScale(300,115); billboard.LightInfluence=0; billboard.AlwaysOnTop=false; billboard.MaxDistance=1000; billboard.Parent=p
+ local image=Instance.new("ImageLabel"); image.BackgroundTransparency=1; image.Size=UDim2.fromScale(1,1)
+ image.Image="rbxassetid://110170832236629"; image.ImageColor3=Color3.fromRGB(101,229,182); image.ImageTransparency=.17; image.Parent=billboard
+end
+task.spawn(function()
+ local assets=game:GetService("AssetService")
+ local insert=game:GetService("InsertService")
+ for _,id in ipairs({3740611261,340909375,16951612844}) do
+  local ok,model=pcall(function() return assets:LoadAssetAsync(id) end)
+  if not ok then ok,model=pcall(function() return insert:LoadAsset(id) end) end
+  if ok and typeof(model)=="Instance" then
+   local source=if model:IsA("Sky") then model else model:FindFirstChildWhichIsA("Sky",true)
+   if source then
+    local candidate=Instance.new("Sky")
+    local faces={"SkyboxBk","SkyboxDn","SkyboxFt","SkyboxLf","SkyboxRt","SkyboxUp"}
+    local valid=true
+    for _,face in ipairs(faces) do
+     local value=source[face]
+     if value=="" or value:find("rbxasset://textures/sky/",1,true) then valid=false end
+     candidate[face]=value
+    end
+    if valid then
+     candidate.Name="CreatorStoreAurora"; candidate.CelestialBodiesShown=false
+     sky:Destroy(); candidate.Parent=Lighting
+     fallback:Destroy(); map:SetAttribute("AuroraAsset",id)
+     model:Destroy(); return
+    end
+    candidate:Destroy()
+   end
+   model:Destroy()
   end
  end
-end
-ribbon({
- Vector3.new(-205,79,-186),Vector3.new(-135,104,-204),Vector3.new(-68,91,-184),
- Vector3.new(-4,113,-209),Vector3.new(64,95,-190),Vector3.new(128,110,-208),Vector3.new(205,77,-183),
-},Color3.fromRGB(41,180,143),Color3.fromRGB(137,255,199),21)
-ribbon({
- Vector3.new(-204,119,-220),Vector3.new(-130,131,-236),Vector3.new(-60,116,-218),
- Vector3.new(11,144,-245),Vector3.new(80,120,-229),Vector3.new(148,136,-239),Vector3.new(208,108,-218),
-},Color3.fromRGB(86,91,209),Color3.fromRGB(115,193,232),16)
+ map:SetAttribute("AuroraAsset",110170832236629)
+ warn("Creator Store skybox unavailable; using public aurora texture")
+end)
 local TextService=game:GetService("TextService")
 local HttpService=game:GetService("HttpService")
 local Store=require(script.Parent:WaitForChild("WorldStore"))

@@ -1,6 +1,9 @@
 local RS=game:GetService("ReplicatedStorage")
 local TeleportService=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
+-- Lobby only: keep the camera close enough that the distant backdrop fills the view.
+player.CameraMinZoomDistance=0.5
+player.CameraMaxZoomDistance=22
 local event=RS:WaitForChild("LobbyEvent")
 local Scale=require(RS:WaitForChild("WorldScale"))
 local Language=require(RS:WaitForChild("Language"))

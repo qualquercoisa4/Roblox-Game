@@ -24,6 +24,9 @@ local event=Instance.new("RemoteEvent"); event.Name="WorldEvent"; event.Parent=R
 local config,spawn,ownerId,worldId,token,leaseUntil
 local acquired,starting,closing,saving,released=false,false,false,false,false
 local lastPos,lastSave,sessionStart,baseTime=nil,0,0,0
+local AUTOSAVE_SECONDS=300
+local lastSaveAttempt=-math.huge
+local lastNativeSave=-math.huge
 local readyPlayers,busy={},{}
 local survivalRevision,savedSurvivalRevision=0,0
 local layer="surface"
@@ -65,6 +68,7 @@ local function save(release)
 	if saving then return false end
 	if released then return true end
 	saving=true
+	lastSaveAttempt=os.clock()
 	workspace:SetAttribute("SaveStatus","Salvando...")
 	local revision=survivalRevision
 	local inventory,drops=Survival.snapshot()
@@ -113,10 +117,16 @@ local function ground(x,z)
 end
 event.OnServerEvent:Connect(function(player,action)
 	if action=="return" then returnLobby(player)
-	elseif action=="save" and player.UserId==ownerId and acquired and not released and not closing and not transitioning and not busy[player] then
+	elseif (action=="save" or action=="nativeSave") and player.UserId==ownerId and acquired and not released and not closing and not transitioning and not busy[player] and workspace:GetAttribute("WorldReady")==true then
+		local now=os.clock()
+		if action=="nativeSave" then
+			-- Debounce only rapid repeated native menu openings; do not delay manual saves.
+			if now-lastNativeSave<15 or saving then return end
+			lastNativeSave=now
+		end
 		busy[player]=true; capture(player)
 		local ok=save(false); busy[player]=nil
-		notify(player,if ok then "Mundo salvo." else "Não foi possível salvar. Tente novamente.")
+		if action=="save" or not ok then notify(player,if ok then "Mundo salvo." else "Não foi possível salvar. Tente novamente.") end
 	end
 end)
 local function layerGround(x,z,which)
@@ -348,7 +358,7 @@ local function start(player,record)
 	task.spawn(function()
 		while not released and player.Parent do
 			task.wait(2)
-			if not closing and not saving and (os.clock()-lastSave>=30 or (survivalRevision~=savedSurvivalRevision and os.clock()-lastSave>=5)) then save(false) end
+			if not closing and not saving and not transitioning and os.clock()-lastSave>=AUTOSAVE_SECONDS and os.clock()-lastSaveAttempt>=15 then capture(player); save(false) end
 		end
 	end)
 end

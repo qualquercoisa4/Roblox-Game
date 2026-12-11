@@ -307,6 +307,7 @@ local function attack(target)
 end
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if p~=player or not inventory then return end
+ if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
  if action=="sync" then
   if os.clock()-lastSync>.25 then
    lastSync=os.clock(); send(a)
@@ -314,7 +315,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   return
  end
- if not started or not allowed or not allowed() then send(); return end
+ if not started or not allowed or not allowed() then send(ack); return end
  if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
@@ -322,45 +323,45 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  actionTokens-=1
  if action=="select" then
   if Inv.select(inventory,a) then onDirty() end
-  send(); equip()
+  send(ack); equip()
  elseif action=="move" or action=="split" then
-  if c~=inventory.revision then send(); return end
+  if c~=inventory.revision then send(ack); return end
   if Inv.move(Items,inventory,a,b,action=="split") then onDirty() end
-  send(); equip()
+  send(ack); equip()
  elseif action=="craft" then
-  if not root() or c~=inventory.revision then send(); return end
+  if not root() or c~=inventory.revision then send(ack); return end
   for _,recipe in ipairs(Recipes) do
    if recipe.id==a then
-    if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(); return end
+    if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name) else message(err) end
     break
    end
   end
-  send()
+  send(ack)
  elseif action=="place" then
-  if not root() or c~=inventory.revision then send(); return end
+  if not root() or c~=inventory.revision then send(ack); return end
   local _,slot=selected()
-  if not slot or (slot.id~="bench" and slot.id~="furnace") then send(); return end
+  if not slot or (slot.id~="bench" and slot.id~="furnace") then send(ack); return end
   local ok,err=Benches.place(player,a,b,slot.id)
   if ok then
    slot.n-=1
    if slot.n==0 then inventory.slots[inventory.selected]=false end
    inventory.revision+=1; onDirty(); equip()
   end
-  message(err); send()
+  message(err); send(ack)
  elseif action=="furnace" then
   local hr=root()
-  if not hr or c~=inventory.revision or type(b)~="table" or type(a)~="string" then send(); return end
-  if b.role~="ore" and b.role~="fuel" and b.role~="output" then send(); return end
+  if not hr or c~=inventory.revision or type(b)~="table" or type(a)~="string" then send(ack); return end
+  if b.role~="ore" and b.role~="fuel" and b.role~="output" then send(ack); return end
   local state=Benches.access(a,hr.Position)
-  if not state then message("Aproxime-se da fornalha."); send(); return end
+  if not state then message("Aproxime-se da fornalha."); send(ack); return end
   local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
   if n>0 then onDirty(); equip() else message("Item incompatível ou sem espaço.") end
-  send()
+  send(ack)
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then
-  if not root() or c~=inventory.revision or dropCount>=MAX_DROPS then send(); return end
+  if not root() or c~=inventory.revision or dropCount>=MAX_DROPS then send(ack); return end
   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
   if player:GetAttribute("WildsLayer")=="cave" then
    local _,clearance=Caves.height(p.X,p.Z)
@@ -371,7 +372,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    addDrop(Http:GenerateGUID(false),s.id,s.n,Vector3.new(p.X,ground(p.X,p.Z)+.7,p.Z),os.time()+3)
    onDirty(); equip()
   end
-  send()
+  send(ack)
  end
 end)
 function Survival.init(record,p,canEdit,dirty)

@@ -7,7 +7,8 @@ local Versions=require(script.Parent:WaitForChild("GeneratorVersions"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Store={}
 local db=DSS:GetDataStore("BlankWilds_Worlds_v1")
-Store.LeaseSeconds=150
+-- Longer than the five-minute autosave interval, with time for transient write failures.
+Store.LeaseSeconds=420
 Store.MaxWorlds=6
 Store.MaxEdits=2500
 Store.GeneratorVersion=Versions.Current

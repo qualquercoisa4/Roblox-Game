@@ -162,7 +162,7 @@ end
 local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") end
 local function syncReady()
  gui.Enabled=ready()
- if gui.Enabled then remote:FireServer("sync") end
+ if gui.Enabled and revision<0 then remote:FireServer("sync") end
  refresh()
 end
 local function toggle() if ready() then setOpen(not open); refresh() end end
@@ -179,6 +179,7 @@ local function request(action,a,b)
  local changed=false
  if action=="select" then changed=Inv.select(draft,a)
  elseif action=="move" or action=="split" then changed=Inv.move(Items,draft,a,b,action=="split")
+ elseif action=="discard" then changed=Inv.take(Items,draft,a)~=nil
  elseif action=="craft" then
   for _,r in ipairs(Recipes) do if r.id==a then changed=Inv.craft(Items,draft,r); break end end
  elseif action=="furnace" and furnaceState then
@@ -195,7 +196,7 @@ local function request(action,a,b)
    remote:FireServer("sync",id)
   end
   task.wait(1.5)
-  if pending and id==requestId then pending=false; predictedFurnace=nil; remote:FireServer("sync"); showNotice("Tente novamente.") end
+  if pending and id==requestId then pending=false; predictedFurnace=nil; queuedSelection=nil; remote:FireServer("sync"); showNotice("Tente novamente.") end
  end)
 end
 local craft=Instance.new("ScrollingFrame")
@@ -540,15 +541,16 @@ task.spawn(function()
   task.wait(.5)
  end
 end)
-local assets=RS:WaitForChild("WildsAssetModels",10)
-if assets then
+task.spawn(function()
+ local assets=RS:WaitForChild("WildsAssetModels",10)
+ if not assets then return end
  local function redraw()
   for _,c in ipairs(cells) do c.id=nil end
   refresh()
  end
  assets.ChildAdded:Connect(function() task.defer(redraw) end)
  redraw()
-end
+end)
 -- Overlay a authored chopping motion after the Animator writes its pose.
 -- Supports legacy Motor6D and Avatar Joint Upgrade AnimationConstraint.
 local previous={}

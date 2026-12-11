@@ -14,6 +14,7 @@ local loading=label(overlay,"Gerando terreno...",UDim2.fromScale(.9,.3),UDim2.fr
 local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
 local UIS=game:GetService("UserInputService")
+local GuiService=game:GetService("GuiService")
 local Language=require(RS:WaitForChild("Language"))
 local Teleport=game:GetService("TeleportService")
 local menuOpen,settingsOpen,waiting=false,false,false
@@ -95,6 +96,9 @@ local function saveAction(exit)
 end
 saveButton.Activated:Connect(function() saveAction(false) end)
 exitButton.Activated:Connect(function() saveAction(true) end)
+GuiService.MenuOpened:Connect(function()
+ if workspace:GetAttribute("WorldReady")==true and not waiting then event:FireServer("nativeSave") end
+end)
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() then return end
  if input.KeyCode==Enum.KeyCode.P then setMenu(not menuOpen) end
@@ -120,7 +124,7 @@ local function refresh()
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
 	overlay.Visible=not workspace:GetAttribute("WorldReady")
 	header.Visible=showTitle and not overlay.Visible
-	saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen
+	saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and saveStatus.Text~="Salvo"
 end
 for _,a in ipairs({"WorldName","WorldSize","WorldReady","GenerationStatus","GenerationError","GenerationProgress","SaveStatus"}) do workspace:GetAttributeChangedSignal(a):Connect(refresh) end
 refresh()

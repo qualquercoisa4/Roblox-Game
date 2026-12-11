@@ -165,7 +165,7 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height)
 			local y=ground(x,z)
 			local s=rng:NextNumber(1.4,3.9)
 			-- Low faceted stones, grey/brown, not smooth green balls.
-			piece(parent,"Stone",Vector3.new(s,s*.60,s*.81),CFrame.new(x,y-.06,z)*CFrame.Angles(.08,rng:NextNumber(0,6.28),.18),Color3.fromRGB(108,111,98),Enum.Material.Rock,Enum.PartType.CornerWedge,false,false)
+			piece(parent,"Stone",Vector3.new(s,s*.60,s*.81),CFrame.new(x,y-.06,z)*CFrame.Angles(.08,rng:NextNumber(0,6.28),.18),Color3.fromRGB(108,111,98),Enum.Material.Rock,Enum.PartType.CornerWedge,false,false):SetAttribute("StoneSite",i-1)
 		end
 	end
 end

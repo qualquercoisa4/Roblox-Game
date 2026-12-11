@@ -9,3 +9,6 @@ Rebuilds the cave layer as a deterministic connected graph of chunk junctions wi
 
 ## 0.0.9
 Mining and first crafting pass, based on Blank Pixel Game 7 0.9.9.28 cave_layout.gd, forage.gd, progression_rules.gd, recipes.gd, stations.gd and craft_panel.gd. 3–8 deposit candidates per cave chunk, thresholds 15/40 on 0–100 rolls, HP 5/7/10, stone pickaxe required for iron. Persistent two-bitmask ore depletion per chunk. Hand recipe bench 10 wood, bench recipes stone pickaxe/axe 3 wood + 6 stone, sword 2 wood + 5 stone. Native custom inventory tabs, green/red bench preview, 90-degree rotation, server terrain checks, persistent placed benches and biome protection. Only first four recipes enabled, no furnace, torches or other recipes yet. No dismantling yet. Runtime visual and collision verification required.
+
+## 0.0.9a
+Ore models enlarged and contrasting, actual voxel-floor raycasts with footprint samples; cave site IDs and resource rolls remain deterministic. Surface decorative stones converted into mineable stone with a separate surface depletion key, no overlap with cave IDs. Axe and pickaxe swing in both layers; target selection constrained to active layer. Inventory warm dark square-framed UI, aligned nine-slot rows and selected-item detail. No new recipes or inventory size changes.

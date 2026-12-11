@@ -3,6 +3,7 @@ local Chunk = {}
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
+local Minerals=require(script.Parent:WaitForChild("Minerals"))
 Chunk.Size=64
 Chunk.Resolution=4
 local SIZE=Chunk.Size
@@ -83,6 +84,7 @@ function Chunk.generate(cx,cz,profile)
 	if profile and profile.populate then profile.populate(f,cx,cz,seedX,seedZ,height) else Forest.populate(f,cx,cz,seedX,seedZ,height) end
 	Caves.decorate(cx,cz,f,height)
 	Edits.apply(cx,cz,f)
+	Minerals.surface(cx,cz,f,height)
 end
 function Chunk.entries() return generated end
 function Chunk.remove(cx,cz)

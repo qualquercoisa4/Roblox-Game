@@ -22,7 +22,7 @@ local pending=false
 local pointer
 local suppressUntil=0
 local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
-local C={base=Color3.fromRGB(27,36,30),slot=Color3.fromRGB(45,57,47),edge=Color3.fromRGB(89,107,84),gold=Color3.fromRGB(219,187,113),text=Color3.fromRGB(245,239,219),muted=Color3.fromRGB(170,185,165)}
+local C={base=Color3.fromRGB(31,30,26),slot=Color3.fromRGB(56,52,43),edge=Color3.fromRGB(111,100,78),gold=Color3.fromRGB(229,194,113),text=Color3.fromRGB(247,236,209),muted=Color3.fromRGB(192,180,151)}
 local function corner(o,r)
  local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
 end
@@ -43,10 +43,10 @@ local root=Instance.new("Frame")
 root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .78 else .83,0,0,54)
 root.BackgroundTransparency=1; root.Parent=gui
 local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
-local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,10); stroke(bar,C.edge,1)
+local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,5); stroke(bar,C.edge,2)
 local bag=Instance.new("Frame"); bag.AnchorPoint=Vector2.new(.5,1); bag.Position=UDim2.new(.5,0,0,-38); bag.Size=UDim2.new(1,0,0,152)
-bag.BackgroundColor3=C.base; bag.Parent=root; bag.Visible=false; corner(bag,12); stroke(bag,C.edge,1)
-local title=label(bag,"",UDim2.fromOffset(10,5),UDim2.new(.45,0,0,22),14)
+bag.BackgroundColor3=C.base; bag.Parent=root; bag.Visible=false; corner(bag,6); stroke(bag,C.edge,2)
+local title=label(bag,"INVENTÁRIO",UDim2.fromOffset(8,35),UDim2.new(.46,0,0,13),11,C.muted)
 local tabs=Instance.new("Frame"); tabs.Size=UDim2.new(1,-45,0,29); tabs.Position=UDim2.fromOffset(7,4); tabs.BackgroundTransparency=1; tabs.Parent=bag
 local bagTab=button(tabs,"Mochila",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
 local handTab=button(tabs,"À mão",UDim2.fromScale(1/3,0),UDim2.new(1/3,-4,1,0))
@@ -56,10 +56,10 @@ local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,35),UDim2.new(.46,-5,0,
 count.TextXAlignment=Enum.TextXAlignment.Right
 local close=button(bag,"×",UDim2.new(1,-32,0,4),UDim2.fromOffset(27,25))
 close.TextSize=20
-local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.new(1,0,0,49); bagRow.Position=UDim2.fromOffset(0,48); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
-local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.new(0,8,0,98),UDim2.new(1,-16,0,19),11,C.muted)
-local divide=button(bag,"Dividir pilha",UDim2.new(0,8,0,121),UDim2.new(.48,-10,0,25))
-local discard=button(bag,"Descartar",UDim2.new(.52,0,0,121),UDim2.new(.48,-8,0,25),Color3.fromRGB(103,62,48))
+local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.new(1,0,0,54); bagRow.Position=UDim2.fromOffset(0,49); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
+local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.new(0,8,0,107),UDim2.new(1,-16,0,22),11,C.muted)
+local divide=button(bag,"Dividir pilha",UDim2.new(0,8,0,134),UDim2.new(.48,-10,0,25))
+local discard=button(bag,"Descartar",UDim2.new(.52,0,0,134),UDim2.new(.48,-8,0,25),Color3.fromRGB(103,62,48))
 local bagButton=button(root,"MOCHILA  [E]",UDim2.new(1,-118,0,-31),UDim2.fromOffset(118,26))
 local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-126,0,25),13)
 itemName.TextXAlignment=Enum.TextXAlignment.Left
@@ -112,9 +112,9 @@ for i=1,18 do
  local parent=if i<=9 then bar else bagRow
  local j=(i-1)%9
  local cell=Instance.new("TextButton"); cell.Name="Slot"..i; cell.Text=""; cell.AutoButtonColor=false
- cell.Position=UDim2.new(j/9,4,0,4); cell.Size=UDim2.new(1/9,-8,1,-8); cell.BackgroundColor3=C.slot
- cell.Parent=parent; corner(cell,6)
- local outline=stroke(cell,C.edge,1)
+ cell.Position=UDim2.new(j/9,3,0,3); cell.Size=UDim2.new(1/9,-6,1,-6); cell.BackgroundColor3=C.slot
+ cell.Parent=parent; corner(cell,3)
+ local outline=stroke(cell,C.edge,1.4)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
  view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(213,211,198); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
  view.Parent=cell
@@ -138,12 +138,14 @@ local function refresh()
   c.qty.Text=if s and Items.Definitions[s.id].max>1 then tostring(s.n) else ""
   c.outline.Color=if source==i then Color3.fromRGB(249,221,153) elseif selected==i then C.gold else C.edge
   c.outline.Thickness=if source==i or selected==i then 2.4 else 1
-  c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(69,81,54) else C.slot
+  c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(94,77,42) else C.slot
  end
  count.Text=used.." / 9 espaços"
  local s=slots[source or selected]
  itemName.Text=if s then Items.Definitions[s.id].name else ""
- hint.Text=if source then (if split then "Escolha o destino de meia pilha." else "Escolha outro espaço ou descarte.") else "Toque em um item e depois no destino, ou arraste."
+ itemName.Visible=not open
+ if itemName.Text~="" then itemName.TextStrokeTransparency=.6 end
+ hint.Text=if source and slots[source] then Items.Definitions[slots[source].id].name.."  ×"..slots[source].n.."  ·  "..(if split then "Escolha o destino de meia pilha" else "Escolha o destino") else "Selecione ou arraste um item para organizar."
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft then refreshCraft() end
 end
@@ -190,13 +192,13 @@ refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  if tab=="bench" and not near then tab="hand" end
  benchTab.Visible=near
- bagTab.BackgroundColor3=if tab=="bag" then Color3.fromRGB(75,88,57) else C.slot
+ bagTab.BackgroundColor3=if tab=="bag" then Color3.fromRGB(104,85,48) else C.slot
  handTab.BackgroundColor3=if tab=="hand" then Color3.fromRGB(75,88,57) else C.slot
  benchTab.BackgroundColor3=if tab=="bench" then Color3.fromRGB(75,88,57) else C.slot
  local inventoryView=tab=="bag"
- bagRow.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView; discard.Visible=inventoryView
+ bagRow.Visible=inventoryView; title.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView; discard.Visible=inventoryView
  craft.Visible=not inventoryView
- bag.Size=UDim2.new(1,0,0,if inventoryView then 152 else 224)
+ bag.Size=UDim2.new(1,0,0,if inventoryView then 168 else 224)
  for _,entry in pairs(recipeRows) do
   local recipe=entry.recipe
   entry.row.Visible=recipe.station==tab
@@ -208,7 +210,7 @@ refreshCraft=function()
   table.sort(costs)
   entry.cost.Text=table.concat(costs,"  •  ")
   entry.cost.TextColor3=if ok then C.muted else Color3.fromRGB(232,160,139)
-  entry.button.BackgroundColor3=if ok then Color3.fromRGB(70,97,62) else C.base
+  entry.button.BackgroundColor3=if ok then Color3.fromRGB(79,105,58) else C.base
   entry.button.Text=if ok then "Fabricar" else "Faltam itens"
  end
 end

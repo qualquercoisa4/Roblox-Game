@@ -142,7 +142,7 @@ local function findTree(hr,target)
  local forward=Vector3.new(hr.CFrame.LookVector.X,0,hr.CFrame.LookVector.Z)
  local best,bestScore,bestEntry
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
- local entries=Chunk.entries()
+ local entries=if player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
   local entry=entries[x..":"..z]
   if entry then
@@ -229,10 +229,9 @@ local function impact(tree,entry,hr)
  end)
 end
 local function findOre(hr,target)
- if player:GetAttribute("WildsLayer")~="cave" then return nil end
  local p=hr.Position; local best,score
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
- local entries=Caves.entries()
+ local entries=if player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
   local e=entries[x..":"..z]
   if e then for _,m in ipairs(e.folder:GetChildren()) do
@@ -284,15 +283,14 @@ local function attack(target)
  local isAxe=def.model=="axe" or def.model=="stone_axe"
  if not isPick and not isAxe then return end
  local hr=root(); if not hr then return end
- local below=player:GetAttribute("WildsLayer")=="cave"
- if (isPick and not below) or (isAxe and below) then return end
+
  lastAttack=os.clock()
  local tree,entry
  if isPick then tree=findOre(hr,target) else tree,entry=findTree(hr,target) end
- local c=player.Character; local item=slot.id
+ local c=player.Character; local item=slot.id; local layer=player:GetAttribute("WildsLayer")
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  task.delay(.30,function()
-  if not usable() or player.Character~=c or not tree or not tree.Parent then return end
+  if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer or not tree or not tree.Parent then return end
   local d,current=selected()
   if not current or current.id~=item then return end
   local now=root()

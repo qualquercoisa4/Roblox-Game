@@ -3,6 +3,8 @@ local Run=game:GetService("RunService")
 local Debris=game:GetService("Debris")
 local active={}
 local seen={}
+local tinted={}
+
 local function slash(c,start)
  local hr=c:FindFirstChild("HumanoidRootPart"); if not hr then return end
  local parts={}
@@ -35,4 +37,22 @@ Run.RenderStepped:Connect(function()
   end
  end
  for c in pairs(seen) do if not c.Parent then seen[c]=nil end end
+ local camera=workspace.CurrentCamera
+ for _,p in ipairs(Players:GetPlayers()) do
+  local ch=p.Character; local held=ch and ch:FindFirstChild("WildsHeld"); local at=ch and ch:GetAttribute("WildsCookingAt")
+  if held and type(at)=="number" and ch:GetAttribute("WildsCooking") and camera and (held:GetPivot().Position-camera.CFrame.Position).Magnitude<100 then
+   local part=held:FindFirstChild("Meat")
+   if part and part:IsA("BasePart") then
+    tinted[part]=tinted[part] or part.Color
+    local elapsed=math.max(0,now-at)
+    local raw=Color3.fromRGB(184,82,77); local roasted=Color3.fromRGB(121,66,35); local burnt=Color3.fromRGB(45,31,23)
+    part.Color=if elapsed<5 then raw:Lerp(roasted,math.clamp(elapsed/5,0,1)) else roasted:Lerp(burnt,math.clamp((elapsed-5)/3,0,1))
+    part:SetAttribute("LocalCookingTint",true)
+   end
+  end
+ end
+ for part,col in pairs(tinted) do
+  local held=part.Parent; local ch=held and held.Parent
+  if not part:IsDescendantOf(workspace) or not ch or not ch:GetAttribute("WildsCooking") then if part.Parent then part.Color=col end; tinted[part]=nil end
+ end
 end)

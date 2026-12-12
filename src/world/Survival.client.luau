@@ -221,7 +221,7 @@ local function refresh()
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") end
+local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTransition") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled and revision<0 then remote:FireServer("sync") end
@@ -581,7 +581,7 @@ Run.RenderStepped:Connect(function()
  invertButton.Visible=kind=="wood_triangle"
  if preview and preview:GetAttribute("PreviewKind")~=kind then preview:Destroy(); preview=nil end
  if not preview then
-  preview=Models.make(kind); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind)
+  preview=Models.make(kind,true); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind)
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.5; p.Material=Enum.Material.SmoothPlastic end end
   preview.Parent=workspace
  end

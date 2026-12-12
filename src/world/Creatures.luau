@@ -11,13 +11,13 @@ local last=os.clock()
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function unit(v) return if v.Magnitude>.01 then v.Unit else Vector3.zAxis end
 local function rotated(v,a) return CFrame.Angles(0,a,0):VectorToWorldSpace(v) end
-local function surface(at)
+local function surface(at,strict)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
  if not Chunk.land(x,z) or not Chunk.has(x,z) then return nil end
  local y=Chunk.height(at.X,at.Z)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace.Terrain}; q.IgnoreWater=true
  local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),q)
- if not hit or hit.Normal.Y<.76 then return nil end
+ if not hit or (strict and hit.Normal.Y<.76) then return nil end
  local sea=Water.surfaceAt(hit.Position)
  if sea and sea>hit.Position.Y then return nil end
  return hit.Position
@@ -62,8 +62,10 @@ local function spawn(kind,at)
   end
  end
  local a=Instance.new("Attachment"); a.Parent=root
+ local buoy=Instance.new("VectorForce"); buoy.Attachment0=a; buoy.RelativeTo=Enum.ActuatorRelativeTo.World; buoy.ApplyAtCenterOfMass=true; buoy.Force=Vector3.new(0,root.AssemblyMass*math.max(0,workspace.Gravity-72),0); buoy.Parent=root
  local align=Instance.new("AlignOrientation"); align.Mode=Enum.OrientationAlignmentMode.OneAttachment; align.Attachment0=a; align.MaxTorque=1e6; align.Responsiveness=22; align.CFrame=CFrame.identity; align.Parent=root
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",if slime then 15 else 9); m:SetAttribute("MaxHealth",if slime then 15 else 9); m.Parent=folder
+ buoy.Force=Vector3.new(0,root.AssemblyMass*math.max(0,workspace.Gravity-72),0)
  pcall(function() root:SetNetworkOwner(nil) end)
  local hp=if slime then 15 else 9
  live[m]={kind=kind,root=root,align=align,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,hit=false,alert=0,flee=0,goal=at,dir=Vector3.zAxis,investigate=nil,recoil=0}
@@ -97,7 +99,7 @@ local function candidate(p,players,kind)
  local slime=kind=="slime"
  for attempt=1,16 do
   local dir=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))
-  local at=surface(p.root.Position+dir*rng:NextNumber(if slime then 100 else 36,if slime then 136 else 88))
+  local at=surface(p.root.Position+dir*rng:NextNumber(if slime then 100 else 36,if slime then 136 else 88),true)
   if not at then continue end
   local clear=true
   for _,other in ipairs(players) do
@@ -130,9 +132,10 @@ function M.tick(contexts)
  local ns,nh=0,0
  for m,e in pairs(live) do
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,players); local slime=e.kind=="slime"
-  if not victim or distance>(if slime then 176 else 152) or pos.Y< -12 or not surface(pos) then remove(m); continue end
+  local g=surface(pos)
+  if not victim or distance>(if slime then 176 else 152) or pos.Y< -12 or not g then remove(m); continue end
   if slime then ns+=1 else nh+=1 end
-  local g=surface(pos); local grounded=g and pos.Y-root.Size.Y/2<=g.Y+.55 and root.AssemblyLinearVelocity.Y<=2
+  local grounded=g and pos.Y-root.Size.Y/2<=g.Y+.55 and root.AssemblyLinearVelocity.Y<=2
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
   local delta=victim.root.Position-pos
   if slime then
@@ -148,7 +151,7 @@ function M.tick(contexts)
     else speed*=.55 end
     if not surface(pos+dir*8) then dir=Vector3.zero end
     e.dir=dir; if dir.Magnitude>.01 then e.align.CFrame=CFrame.lookAt(Vector3.zero,dir) end
-    root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,rng:NextNumber(22,36),0)
+    root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,rng:NextNumber(18.4,33.6),0)
     e.air=true; e.hit=false; e.timer=1
    elseif grounded and not e.air and e.recoil<=0 then root.AssemblyLinearVelocity=Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
    if e.investigateTime then e.investigateTime-=dt end

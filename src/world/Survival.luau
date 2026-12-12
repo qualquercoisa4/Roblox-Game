@@ -376,10 +376,12 @@ local function attack(target)
    local targets={}
    local origin=now.Position
    local forward=now.CFrame.LookVector
+   local excluded={c}; for model in pairs(Creatures.targets()) do table.insert(excluded,model) end
+   for other in pairs(contexts) do if other.Character and other~=player then table.insert(excluded,other.Character) end end
    local function canHit(model,at)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
     if delta.Magnitude>13.8 or flat.Magnitude<.05 or forward:Dot(flat.Unit)<.66 then return false end
-    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={c}; q.IgnoreWater=true
+    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=excluded; q.IgnoreWater=true
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
@@ -414,7 +416,7 @@ local cooking={}
 local function stopCook(p)
  local state=cooking[p]; if not state then return end
  cooking[p]=nil
- local ch=p.Character; if ch then ch:SetAttribute("WildsCooking",false); ch:SetAttribute("WildsCookingAt",nil) end
+ local ch=state.char; if ch then ch:SetAttribute("WildsCooking",false); ch:SetAttribute("WildsCookingAt",nil); ch:SetAttribute("WildsCookingTarget",nil) end
  if p.Parent then remote:FireClient(p,"cookEnd") end
 end
 local function startCook()
@@ -435,12 +437,16 @@ local function startCook()
  local at=Vector3.new(fire.at.X,hr.Position.Y,fire.at.Z)
  if (at-hr.Position).Magnitude>.1 then hr.CFrame=CFrame.lookAt(hr.Position,at) end
  ch:SetAttribute("WildsCookingAt",workspace:GetServerTimeNow()); ch:SetAttribute("WildsCooking",true)
+ ch:SetAttribute("WildsCookingTarget",fire.at)
  remote:FireClient(player,"cookStart")
 end
 local function tickCook(p)
  local state=cooking[p]; if not state then return end
  local now=os.clock()
  if not usable() or p.Character~=state.char or inventory.selected~=state.index or now-state.keep>.8 or not Buildings.fireFor(p,state.id) then stopCook(p); return end
+ local hr=root(); local at=state.char:GetAttribute("WildsCookingTarget"); if typeof(at)~="Vector3" or hr.AssemblyLinearVelocity.Magnitude>8 then stopCook(p); return end
+ local toward=Vector3.new(at.X,hr.Position.Y,at.Z)-hr.Position
+ if toward.Magnitude>.1 and hr.CFrame.LookVector:Dot(toward.Unit)<.98 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+toward) end
  local slot=inventory.slots[if state.stage==0 then state.index else state.output]
  if slot~=state.slot or not slot or slot.id~=(if state.stage==0 then "hare_raw" else "hare_cooked") then stopCook(p); return end
  if state.stage==0 and now-state.start>=Food.Cook then
@@ -607,7 +613,7 @@ function Survival.start()
       local signature=state and table.concat({Furnace.input(state),state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
       if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
-    end
+    elseif cooking[p] then stopCook(p) end
    end
    flush()
    task.wait(.09)

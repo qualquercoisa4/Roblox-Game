@@ -109,6 +109,9 @@
         },
         "Sprint": {
           "$path": "src/world/Sprint.client.luau"
+        },
+        "CartographyHUD": {
+          "$path": "src/world/Cartography.client.luau"
         }
       },
       "StarterCharacterScripts": {

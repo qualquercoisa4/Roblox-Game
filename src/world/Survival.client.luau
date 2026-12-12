@@ -236,7 +236,7 @@ local function refresh()
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTransition") end
+local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsTransition") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled and revision<0 then remote:FireServer("sync") end
@@ -946,9 +946,10 @@ end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then dismissDemolition(true); setOpen(false); ghost.Visible=false end; syncReady() end)
 player.CharacterRemoving:Connect(function() dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player:GetAttribute("WildsTransition") then dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end end)
-local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsMapOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
+player:GetAttributeChangedSignal("WildsMapOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(syncReady)
 syncReady()
 task.spawn(function()

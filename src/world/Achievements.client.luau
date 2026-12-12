@@ -24,7 +24,7 @@ end
 -- The header always opens the achievement tree; a separate arrow folds the tracker.
 local expanded=true
 local tracker=frame(gui,UDim2.fromOffset(if expanded then 190 else 112,if expanded then 76 else 30),UDim2.new(1,-13,0,58),C.bg,3)
-tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); stroke(tracker,C.edge)
+tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); stroke(tracker,C.edge)
 local openTree=button(tracker,"Objetivos",UDim2.new(1,-34,0,30),UDim2.fromOffset(0,0),5)
 openTree.BackgroundTransparency=1; openTree.TextSize=11; openTree.TextColor3=C.gold; openTree.TextXAlignment=Enum.TextXAlignment.Center
 local toggleTracker=button(tracker,if expanded then "−" else "+",UDim2.fromOffset(30,30),UDim2.new(1,-30,0,0),6)
@@ -92,7 +92,7 @@ local serial=0
 local queue={}
 local showing=false
 local function toastNext()
- if showing or #queue==0 or shade.Visible or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") then return end
+ if showing or #queue==0 or shade.Visible or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") then return end
  showing=true; local id=table.remove(queue,1); local n=Rules.byId[id]
  if n then
   toastName.Text=n.name; toast.Position=UDim2.fromOffset(-192,81); toast.BackgroundTransparency=.05; toast.Visible=true
@@ -111,12 +111,16 @@ local function goalText(n)
 end
 -- Dynamic compound strings are explicitly localized; do not feed translated text into Language.bind.
 goal:SetAttribute("WildsNoTranslate",true); requirement:SetAttribute("WildsNoTranslate",true)
+local function positionTracker()
+ tracker.Position=UDim2.new(1,-13,0,58+(player:GetAttribute("WildsMapHUDHeight") or 0))
+end
+player:GetAttributeChangedSignal("WildsMapHUDHeight"):Connect(positionTracker); positionTracker()
 local function updateTracker()
  local n=state and Rules.byId[state.pinned]
  if not state then objective.Text="Carregando conquistas..."; goal.Text=""; bar.Visible=false
  elseif n then objective.Text=n.name; goal.Text=goalText(n); bar.Visible=true; fill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
  else objective.Text="Nenhum objetivo fixado."; goal.Text=Language.text("Clique para escolher um."); bar.Visible=false end
- tracker.Visible=workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible
+ tracker.Visible=workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible and not player:GetAttribute("WildsMapOpen")
 end
 local function icon(parent,n)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-10,1,-10); view.Position=UDim2.fromOffset(5,5); view.BackgroundTransparency=1; view.ZIndex=parent.ZIndex+1; view.Active=false; view.Ambient=Color3.fromRGB(207,207,194); view.LightColor=Color3.fromRGB(255,241,210); view.LightDirection=Vector3.new(-1,-1,-1); view.Parent=parent
@@ -178,7 +182,7 @@ local function build()
  layout()
 end
 local function setOpen(value)
- if value and (not state or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") or player:GetAttribute("WildsTransition")) then return end
+ if value and (not state or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") or player:GetAttribute("WildsTransition")) then return end
  shade.Visible=value; gui.DisplayOrder=if value then 32 else 25; player:SetAttribute("WildsAchievementsOpen",value)
  if value then toast.Visible=false end
  if value then
@@ -208,15 +212,16 @@ event.OnClientEvent:Connect(function(data,new)
  if type(new)=="table" then for _,id in ipairs(new) do if Rules.byId[id] then table.insert(queue,id) end end; toastNext() end
 end)
 local function visibility()
- if shade.Visible and (player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") or not workspace:GetAttribute("WorldReady")) then setOpen(false) end
+ if shade.Visible and (player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") or not workspace:GetAttribute("WorldReady")) then setOpen(false) end
  updateTracker()
- if player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") then toast.Visible=false else toastNext() end
+ if player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") then toast.Visible=false else toastNext() end
 end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(visibility)
+player:GetAttributeChangedSignal("WildsMapOpen"):Connect(visibility)
 -- Changing language re-renders dynamic goal strings through a lightweight local change signal.
 Language.bind(gui)
 player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(refresh)

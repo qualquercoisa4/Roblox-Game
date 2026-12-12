@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.6c
+# Blank Wilds 0.1.7
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -98,3 +98,7 @@ Development workflow: implement requested changes directly in this repository on
 
 ## 0.1.6c — Independent armor cosmetic visibility
 Hide avatar cosmetics only in the region covered by the equipped armor: head (hats, hair, face accessories), chest (classic shirts, T-shirts, layered tops and torso accessories), legs (classic pants, layered bottoms, footwear and waist accessories). Restore each uncovered region immediately, even while other armor remains equipped. Unknown accessories use attachment/weld classification, otherwise remain visible. Body, face decals, game backpack, saves, equipment statistics and achievements unchanged. Runtime layered clothing restoration still requires avatar testing.
+
+
+## 0.1.7 — Hunger
+Port BPG7 0.9.9.35 normal survival: 20 hunger, .4 drain multiplier, movement/sprint/swim/jump costs, below 25% no sprint and .65 attack rate; at zero .65 movement, .55 attack rate and 1 HP every 6s with 25% HP floor. Cooked hare restores 6 hunger after 1.65s animated eating. Regeneration after 8s without damage, 5 HP every 6s at cost of 1 hunger. Disable default Roblox regeneration. Persist fractional hunger per world member, full on new/respawned players, no offline drain. Sprint Shift/gamepad/mobile. One additive achievement, same v3 ledger. Live tests required.

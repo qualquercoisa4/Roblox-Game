@@ -33,7 +33,7 @@ A.nodes={
  {id="fire_craft",name="Chama acolhedora",description="Combine 5 madeiras, 3 pedras e carvão ou carvão vegetal.",goal="Fabrique uma fogueira",target=1,icon="campfire",parents={"rock"},x=7,y=5},
  {id="fire_place",name="Ao redor do fogo",description="Encontre um local seguro e posicione a fogueira.",goal="Posicione uma fogueira",target=1,icon="campfire",parents={"fire_craft"},x=8,y=5},
  {id="cook",name="O jantar está pronto",description="Segure a carne crua perto da fogueira por 5 segundos e solte antes de queimar.",goal="Cozinhe carne de lebre",target=1,icon="hare_cooked",parents={"fire_place"},x=9,y=5},
- {id="eat",name="De volta à ativa",description="Com a vida incompleta, coma carne cozida para recuperar vida.",goal="Coma carne cozida",target=1,icon="hare_cooked",parents={"cook"},x=10,y=5},
+ {id="eat",name="De volta à ativa",description="Com fome, coma carne cozida para recuperar fome.",goal="Coma carne cozida",target=1,icon="hare_cooked",parents={"cook"},x=10,y=5},
  {id="chunks",name="Terras distantes",description="Explore 50 regiões diferentes na superfície.",goal="Explore regiões diferentes",target=50,icon="starter_axe",parents={"journey"},x=1,y=6},
  {id="ocean",name="Além do horizonte",description="Entre nas águas que cercam a floresta.",goal="Entre no oceano",target=1,icon="coal",parents={"journey"},x=2,y=6},
  {id="coop",name="Melhor acompanhado",description="Compartilhe uma aventura em um mundo multiplayer.",goal="Jogue com outra pessoa",target=1,icon="wood_table",parents={"journey"},x=1,y=0},
@@ -45,6 +45,7 @@ A.nodes={
  {id="iron_wood",name="Corte preciso",description="Forje um machado de ferro na bigorna.",goal="Fabrique um machado de ferro",target=1,icon="iron_axe",parents={"anvil_place"},x=12,y=4},
  {id="iron_armor",name="Vestido para a batalha",description="Use barras de ferro na bigorna.",goal="Fabrique uma peça de armadura de ferro",target=1,icon="iron_chestplate",parents={"anvil_place"},x=13,y=3},
  {id="armor_wear",name="Proteção de ferro",description="Selecione uma peça e coloque-a no espaço correspondente.",goal="Equipe uma armadura",target=1,icon="iron_helmet",parents={"iron_armor"},x=14,y=3},
+ {id="hunger_meal",name="Estômago cheio",description="Coma uma refeição para recuperar pontos de fome.",goal="Recupere fome com alimento",target=1,icon="hare_cooked",parents={"cook"},x=11,y=5},
 }
 local v2={
  {id="journey",target=1,parents={}},

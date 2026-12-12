@@ -86,7 +86,8 @@ Run.PreSimulation:Connect(function()
  local dir=Vector3.new(hum.MoveDirection.X,0,hum.MoveDirection.Z)
  if dir.Magnitude>1 then dir=dir.Unit end
  local vertical=math.clamp((surface-.85-root.Position.Y)*5,-9,12)
- velocity.VectorVelocity=Vector3.new(dir.X*13,vertical,dir.Z*13)
+ local factor=player:GetAttribute("WildsMoveFactor") or 1
+ velocity.VectorVelocity=Vector3.new(dir.X*13*factor,vertical,dir.Z*13*factor)
  if dir.Magnitude>.06 then orientation.CFrame=CFrame.lookAt(Vector3.zero,dir.Unit) end
  if track then track:AdjustSpeed(if dir.Magnitude>.05 then 1 else .35) end
 end)

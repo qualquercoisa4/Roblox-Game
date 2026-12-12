@@ -16,6 +16,16 @@ header.TextStrokeTransparency=.4
 local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); healthBox.Position=UDim2.fromOffset(12,52); healthBox.BackgroundColor3=Color3.fromRGB(42,29,29); healthBox.Parent=gui
 local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(174,55,53); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
 local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2
+local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
+local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(210,146,52); hungerFill.Parent=hungerBox
+local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2
+local function drawHunger()
+ local h=player:GetAttribute("WildsHunger") or 20
+ hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
+ hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(210,146,52)
+ hungerText.Text=tostring(h).." / 20"
+end
+player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
  local h=c:WaitForChild("Humanoid",10); if not h then return end
  local function draw() healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text=math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
@@ -138,7 +148,8 @@ local function refresh()
 	overlay.Visible=false
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen")
  header.Visible=showTitle and not overlay.Visible and not blocked and not menuOpen
- healthBox.Visible=not overlay.Visible and not menuOpen and not blocked
+ healthBox.Visible=not overlay.Visible and not menuOpen and not blocked and workspace:GetAttribute("WorldReady")==true
+ hungerBox.Visible=healthBox.Visible
  pause.Visible=not overlay.Visible and not blocked
  notice.Visible=not blocked and not menuOpen
  saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and saveStatus.Text~="Salvo"

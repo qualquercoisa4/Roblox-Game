@@ -1,4 +1,13 @@
-local F={Cook=5,Burn=8}
+local F={Cook=5,Burn=8,Eat=1.65,MaxHunger=20}
+-- BPG7 0.9.9.35 normal survival.
+function F.normalize(value) return if type(value)=="number" and value==value then math.clamp(value,0,F.MaxHunger) else F.MaxHunger end
+function F.drain(dt,moving,sprinting,swimming)
+ return .4*dt*(1/72+(if moving then 1/145 else 0)+(if sprinting then 1/34 else 0)+(if swimming then 1/28 else 0))
+end
+function F.attackFactor(h) return if h<=0 then .55 elseif h<5 then .65 else 1 end
+function F.moveFactor(h) return if h<=0 then .65 else 1 end
+function F.canSprint(h) return h>=5 end
+function F.starvationDamage(hp,maxHp) return math.min(1,math.max(0,hp-math.ceil(maxHp*.25))) end
 function F.replace(items,inv,index,source,result)
  if not items.validIndex(index) then return nil end
  local slot=inv.slots[index]; if not slot or slot.id~=source then return nil end

@@ -90,6 +90,7 @@ local function save(release)
  for uid,inv in pairs(inventories) do members[uid]=members[uid] or {}; members[uid].inventory=inv end
  for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=if p[2]<-184 then "cave" else "surface" end
  for uid,h in pairs(healths) do members[uid]=members[uid] or {}; members[uid].health=h end
+ for uid,h in pairs(Survival.hungerSnapshot()) do members[uid]=members[uid] or {}; members[uid].hunger=h end
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
  local own=members[tostring(ownerId)] or {}
 	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
@@ -234,7 +235,7 @@ local function loadPlayer(player)
  respawns[player]=Vector3.new(position.X,y,position.Z)
  player:SetAttribute("WildsLayer",which)
  readyPlayers[player]=true
- Survival.add(player,saved.inventory)
+ Survival.add(player,saved.inventory,saved.hunger)
  members[uid]=saved; saved.achievements=Achievements.add(player,saved.achievements)
  player.RespawnLocation=spawn
  local first=true
@@ -244,6 +245,7 @@ local function loadPlayer(player)
   local root=character:WaitForChild("HumanoidRootPart",10)
   if not hum or not root or not readyPlayers[player] then return end
   hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
+  if not first then Survival.resetHunger(player) end
   first=false
   local stand=respawns[player]+Vector3.new(0,3,0)
   root.Anchored=true
@@ -478,7 +480,7 @@ end
 Players.PlayerAdded:Connect(added)
 Players.PlayerRemoving:Connect(function(p)
 	if readyPlayers[p] then
-  capture(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end
+  capture(p); local hunger=Survival.hunger(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end; if hunger~=nil then members[uid].hunger=hunger end
   if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
   if healths[uid] then members[uid].health=healths[uid] end
  end

@@ -103,6 +103,14 @@
         },
         "WorldLoadingCover": {
           "$path": "src/world/WorldLoading.client.luau"
+        },
+        "Sprint": {
+          "$path": "src/world/Sprint.client.luau"
+        }
+      },
+      "StarterCharacterScripts": {
+        "Health": {
+          "$path": "src/world/Health.server.luau"
         }
       }
     },

@@ -367,7 +367,7 @@ local function attack(target,aim)
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
- if os.clock()-lastAttack<(if isSword then .58 else .75) then return end
+ if os.clock()-lastAttack<(if isSword then .58 else .75)/Food.attackFactor(contexts[player].hunger) then return end
  if not isPick and not isAxe and not isSword then return end
  local hr=root(); if not hr then return end
 
@@ -449,6 +449,66 @@ local function attack(target,aim)
  end)
 end
 local cooking={}
+local eating={}
+local function stopEat(p)
+ local e=eating[p]; if not e then return end
+ eating[p]=nil
+ if e.char then e.char:SetAttribute("WildsEatingAt",nil) end
+end
+local function hungerChanged(p,c)
+ local h=math.ceil(c.hunger)
+ if p:GetAttribute("WildsHunger")~=h then p:SetAttribute("WildsHunger",h) end
+ local factor=Food.attackFactor(c.hunger)
+ if p:GetAttribute("WildsAttackFactor")~=factor then p:SetAttribute("WildsAttackFactor",factor) end
+ local move=Food.moveFactor(c.hunger)
+ if p:GetAttribute("WildsMoveFactor")~=move then p:SetAttribute("WildsMoveFactor",move) end
+end
+local function tickHunger(p)
+ local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if not c or not hr or not hum then return end
+ local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
+ if c.hungerChar~=p.Character then c.hungerChar=p.Character; c.healDelay=now+8; c.lastHp=hum.Health; c.healTime=0; c.starveTime=0; c.lastState=nil end
+ if hum.Health<(c.lastHp or hum.Health) then c.healDelay=now+8; c.healTime=0 end
+ local sea,depth=Water.sample(hr.Position)
+ local swimming=sea~=nil and depth>=3 and hr.Position.Y<=sea+2
+ local velocity=hr.AssemblyLinearVelocity; local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1
+ local sprinting=c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
+ local speed=(if sprinting then 23 else 16)*Food.moveFactor(c.hunger)
+ if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
+ local state=hum:GetState()
+ local spent=Food.drain(dt,moving,sprinting and moving,swimming)
+ if state==Enum.HumanoidStateType.Jumping and c.lastState~=state and not swimming then spent+=.16*.4 end
+ c.lastState=state
+ c.hunger=math.max(0,c.hunger-spent)
+ if c.hunger<=0 then
+  c.starveTime=(c.starveTime or 0)+dt; c.healTime=0
+  if c.starveTime>=6 then c.starveTime=0; local amount=Food.starvationDamage(hum.Health,hum.MaxHealth); if amount>0 then hum:TakeDamage(amount) end end
+ else
+  c.starveTime=0
+  if now>=(c.healDelay or now) and hum.Health<hum.MaxHealth and hum.Health>0 then
+   c.healTime=(c.healTime or 0)+dt
+   if c.healTime>=6 then
+    c.healTime=0
+    local restored=math.min(5,hum.MaxHealth-hum.Health,c.hunger*5)
+    hum.Health+=restored; c.hunger=math.max(0,c.hunger-restored/5)
+   end
+  else c.healTime=0 end
+ end
+ c.lastHp=hum.Health
+ hungerChanged(p,c)
+end
+local function tickEat(p)
+ local e=eating[p]; if not e then return end
+ local slot=inventory.slots[e.index]
+ if p.Character~=e.char or inventory.selected~=e.index or slot~=e.slot or not slot or slot.id~=e.id then stopEat(p); return end
+ if os.clock()-e.started<Food.Eat then return end
+ local c=contexts[p]; if not c then stopEat(p); return end
+ local amount=Items.Definitions[e.id].hunger
+ if c.hunger>=Food.MaxHunger or not amount then stopEat(p); return end
+ slot.n-=1; if slot.n==0 then inventory.slots[e.index]=false end
+ inventory.revision+=1; c.hunger=math.min(Food.MaxHunger,c.hunger+amount); c.healTime=0
+ hungerChanged(p,c); Achievements.record(p,"eat"); Achievements.record(p,"hunger_meal"); stopEat(p); onDirty(); equip(); send()
+end
 local function stopCook(p)
  local state=cooking[p]; if not state then return end
  cooking[p]=nil
@@ -458,11 +518,12 @@ end
 local function startCook()
  local d,slot=selected(); local hr=root()
  if not hr or not slot then return end
- if slot.id=="hare_cooked" then
-  local hum=player.Character:FindFirstChildOfClass("Humanoid")
-  if hum.Health>=hum.MaxHealth then message("Vida cheia."); return end
-  slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
-  inventory.revision+=1; hum.Health=math.min(hum.MaxHealth,hum.Health+(d.heal or 10)); Achievements.record(player,"eat"); onDirty(); equip(); send(); return
+ if d.hunger then
+  if eating[player] or cooking[player] then return end
+  if contexts[player].hunger>=Food.MaxHunger then message("Você não está com fome."); return end
+  local c=player.Character
+  eating[player]={char=c,index=inventory.selected,slot=slot,id=slot.id,started=os.clock()}
+  c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); return
  end
  if slot.id~="hare_raw" or cooking[player] then return end
  local fire=Buildings.fireFor(player)
@@ -513,9 +574,11 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   return
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
+ if action=="sprint" then contexts[p].sprint=a==true; return end
+ if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
- if action=="attack" then stopCook(p); if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b); return end
+ if action=="attack" then stopCook(p); if eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
@@ -523,6 +586,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  actionTokens-=1
  if action=="useFood" then if usable() then startCook() end; return end
  if cooking[p] then stopCook(p) end
+ if eating[p] then stopEat(p) end
  if action=="chestOpen" then if root() then Buildings.openChest(a) end; return end
  if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  if action=="select" then
@@ -691,9 +755,10 @@ function Survival.init(record,p,canEdit,dirty)
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
  Creatures.init(function(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end)
 end
-function Survival.add(p,saved)
+function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end
- contexts[p]={inventory=Inv.new(Items,saved)}
+ contexts[p]={inventory=Inv.new(Items,saved),hunger=Food.normalize(savedHunger)}
+ hungerChanged(p,contexts[p])
  local function attached(c) if selectPlayer(p) then attachCharacter(c); flush() end end
  p.CharacterAdded:Connect(function(c) task.defer(attached,c) end)
  p.CharacterAppearanceLoaded:Connect(function(c) task.defer(attached,c) end)
@@ -703,7 +768,7 @@ end
 function Survival.remove(p)
  flush()
  local c=contexts[p]; if not c then return nil end
- stopCook(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
+ stopCook(p); stopEat(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
  return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear}
 end
@@ -721,7 +786,7 @@ function Survival.start()
    pickupTick()
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
-     tickCook(p)
+     tickHunger(p); tickEat(p); tickCook(p)
      if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); armor(); equip() end
      if stationTick then
       Buildings.tick(root())
@@ -731,12 +796,23 @@ function Survival.start()
       local signature=state and table.concat({Furnace.input(state),state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
       if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
-    elseif cooking[p] then stopCook(p) end
+    else
+     if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
+     if contexts[p] then contexts[p].hungerTick=os.clock(); contexts[p].sprint=false end
+    end
    end
    flush()
    task.wait(.09)
   end
  end)
+end
+function Survival.hunger(p) local c=contexts[p]; return c and c.hunger end
+function Survival.resetHunger(p)
+ local c=contexts[p]; if not c then return end
+ stopEat(p); stopCook(p); c.hunger=Food.MaxHunger; c.sprint=false; hungerChanged(p,c)
+end
+function Survival.hungerSnapshot()
+ local out={}; for p,c in pairs(contexts) do out[tostring(p.UserId)]=c.hunger end; return out
 end
 function Survival.snapshot()
  flush()

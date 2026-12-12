@@ -205,6 +205,7 @@ local function setOpen(value)
  end
  root.Visible=not open; gui.DisplayOrder=if open then 30 else 12
  player:SetAttribute("WildsInventoryOpen",open)
+ if open then remote:FireServer("cancelFood") end
  source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
@@ -588,7 +589,8 @@ local function attack(target,screen)
  if not ready() or open then return end
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
- if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75) then return end
+ if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
+ if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75)/(player:GetAttribute("WildsAttackFactor") or 1) then return end
  if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
@@ -874,6 +876,18 @@ local function animateCharacter(c)
  if not joints or not joints.arm or not joints.arm.Parent then
   joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist"})}; jointCache[c]=joints
  end
+ local eat=c:GetAttribute("WildsEatingAt")
+ if type(eat)=="number" then
+  local t=workspace:GetServerTimeNow()-eat
+  if t>=0 and t<1.8 then
+   local lift=math.sin((t%.40)/.40*math.pi)*.20+.80
+   local blend=math.clamp(math.min(t/.13,(1.8-t)/.15),0,1)
+   offset(joints.arm,108*lift*blend,-12*blend,24*blend)
+   offset(joints.elbow,75*lift*blend,0,0)
+   offset(joints.waist,4*blend,-7*blend,0)
+   return
+  end
+ end
  if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
  local start=c:GetAttribute("WildsSwingAt")
  local localStart=if c==player.Character then c:GetAttribute("LocalSwordStart") else nil
@@ -907,7 +921,7 @@ end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then dismissDemolition(true); setOpen(false); ghost.Visible=false end; syncReady() end)
 player.CharacterRemoving:Connect(function() dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player:GetAttribute("WildsTransition") then dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end end)
-local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(syncReady)

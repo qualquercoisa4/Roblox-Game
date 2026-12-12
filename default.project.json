@@ -31,6 +31,9 @@
       },
       "TreeBits": {
         "$path": "src/shared/TreeBits.luau"
+      },
+      "WorldDirectory": {
+        "$path": "src/shared/WorldDirectory.luau"
       }
     },
     "StarterPlayer": {

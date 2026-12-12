@@ -66,19 +66,45 @@ local listLayout=Instance.new("UIListLayout"); listLayout.Padding=UDim.new(0,5);
 local busy=false
 local current="create"
 local loading
+local editing,mode,access,keep=nil,"N/","Invited",true
+local settings=Instance.new("Frame"); settings.Size=form.Size; settings.Position=form.Position; settings.BackgroundTransparency=1; settings.Visible=false; settings.Parent=panel
+local modes={"N/","PvE","PvP"}; local keys={"Invited","Friends","Public"}; local labelsAccess={Invited="Apenas convidados",Friends="Amigos",Public="Público"}
+local modeButton=text(settings,"",UDim2.fromScale(1,.20),UDim2.fromScale(0,0),15,true)
+local accessButton=text(settings,"",UDim2.fromScale(1,.20),UDim2.fromScale(0,.23),15,true)
+local names=Instance.new("TextBox"); names.Size=UDim2.fromScale(1,.20); names.Position=UDim2.fromScale(0,.46); names.BackgroundColor3=Color3.fromRGB(47,64,51); names.TextColor3=Color3.fromRGB(248,241,219); names.PlaceholderText="Usuários Roblox, separados por vírgula"; names.Text=""; names.TextSize=13; names.ClearTextOnFocus=false; names.Parent=settings; round(names,8)
+local keepButton=text(settings,"",UDim2.fromScale(1,.13),UDim2.fromScale(0,.67),12,true)
+local confirm=text(settings,"CONFIRMAR",UDim2.fromScale(1,.18),UDim2.fromScale(0,.82),15,true)
+local function sync()
+ modeButton.Text=if mode=="N/" then "N/ — Individual" elseif mode=="PvE" then "PvE — Cooperativo" else "PvP — Todos contra todos"
+ accessButton.Text=labelsAccess[access]; accessButton.Visible=mode~="N/"; names.Visible=mode~="N/" and access=="Invited"; keepButton.Visible=editing~=nil and names.Visible
+ keepButton.Text=if keep then "Manter convites anteriores: Sim" else "Manter convites anteriores: Não"
+end
+modeButton.Activated:Connect(function() mode=modes[(table.find(modes,mode) or 1)%3+1]; sync() end)
+accessButton.Activated:Connect(function() access=keys[(table.find(keys,access) or 1)%3+1]; sync() end)
+keepButton.Activated:Connect(function() keep=not keep; sync() end)
+local function openSettings(w)
+ editing=w and w.id or nil; mode=w and w.settings.mode or "N/"; access=w and w.settings.access or "Invited"; names.Text=""; keep=true
+ form.Visible=false; saved.Visible=false; refreshButton.Visible=false; other.Visible=false; settings.Visible=true; title.Text="Multiplayer"; sync()
+end
 local function requestList()
-	status.Text="Carregando..."; event:FireServer("list")
+	status.Text="Carregando..."; event:FireServer(if current=="join" then "discover" else "list")
 end
 refreshButton.Activated:Connect(function() if not busy then requestList() end end)
 local function renderWorlds(worlds,err)
 	for _,child in ipairs(saved:GetChildren()) do if child~=listLayout then child:Destroy() end end
-	status.Text=err or (#worlds==0 and "Nenhum mundo salvo." or "")
+	settings.Visible=false; saved.Visible=true; refreshButton.Visible=true; title.Text=if current=="join" then "Entrar em mundo" else "Meus mundos"
+ status.Text=err or (#worlds==0 and (if current=="join" then "Nenhum mundo disponível." else "Nenhum mundo salvo.") or "")
 	local labels={Small="Pequeno",Medium="Médio",Large="Grande"}
 	for _,w in ipairs(worlds) do
 		local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=Color3.fromRGB(43,57,46); row.Parent=saved; round(row,7)
-		local button=text(row,w.name.."\n"..(labels[w.size] or w.size).." · "..math.floor((w.playTime or 0)/60).." min",UDim2.new(.65,0,1,0),UDim2.fromScale(0,0),14,true)
-		button.Activated:Connect(function() if not busy then busy=true; status.Text="Abrindo mundo..."; event:FireServer("load",w.id); task.delay(65,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end) end end)
-		local del=text(row,"Excluir",UDim2.fromScale(.30,.72),UDim2.fromScale(.68,.14),13,true); del.BackgroundColor3=Color3.fromRGB(112,61,48)
+		local joining=current=="join"
+  local detail=if joining then w.mode.." · "..w.count.."/5" else (labels[w.size] or w.size).." · "..(w.settings and w.settings.mode or "N/")
+  local button=text(row,w.name.."\n"..detail,UDim2.new(if joining then 1 else .52,0,1,0),UDim2.fromScale(0,0),14,true)
+		button.Activated:Connect(function() if not busy then busy=true; status.Text="Abrindo mundo..."; if joining then event:FireServer("join",w.id,w.owner) else event:FireServer("load",w.id) end; task.delay(65,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end) end end)
+		if joining then continue end
+  local edit=text(row,"Config.",UDim2.fromScale(.23,.72),UDim2.fromScale(.53,.14),12,true)
+  edit.Activated:Connect(function() if not busy then openSettings(w) end end)
+  local del=text(row,"Excluir",UDim2.fromScale(.22,.72),UDim2.fromScale(.77,.14),12,true); del.BackgroundColor3=Color3.fromRGB(112,61,48)
 		local confirmed=false
 		del.Activated:Connect(function()
 			if busy then return end
@@ -88,10 +114,12 @@ local function renderWorlds(worlds,err)
 	end
 end
 close.Activated:Connect(function() if not busy then panel.Visible=false end end)
-launch.Activated:Connect(function()
-	if busy then return end
-	busy=true; status.Text="Preparando..."
-	event:FireServer("launch",name.Text,selected)
+launch.Activated:Connect(function() if not busy then openSettings(nil) end end)
+confirm.Activated:Connect(function()
+ if busy then return end
+ busy=true; status.Text="Preparando..."
+ local opts={mode=mode,access=access,names=names.Text,keep=keep}
+ if editing then event:FireServer("configure",editing,opts) else event:FireServer("launch",name.Text,selected,opts) end
 	task.delay(50,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end)
 end)
 local function loadingScreen(worldName)
@@ -106,13 +134,13 @@ end
 local function openPanel(value)
  if busy then return end
  panel.Visible=true; status.Text=""; current=value
- form.Visible=value=="create"; other.Visible=value=="join"
- saved.Visible=value=="saved"; refreshButton.Visible=value=="saved"
+ settings.Visible=false; form.Visible=value=="create"; other.Visible=false
+ saved.Visible=value~="create"; refreshButton.Visible=value~="create"
  status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
  status.TextSize=if value=="saved" then 11 else 13
  if value=="create" then title.Text="Criar mundo"
  elseif value=="saved" then title.Text="Meus mundos"; requestList()
- else title.Text="Entrar em mundo"; other.Text="Convites e partidas públicas ainda não estão disponíveis." end
+ else title.Text="Entrar em mundo"; requestList() end
 end
 -- Compact entry point, initially collapsed on every lobby entry.
 local toggle=text(gui,"Jogar",UDim2.fromOffset(132,44),UDim2.new(1,-14,0,12),17,true)
@@ -152,7 +180,8 @@ end)
 syncMenu()
 event.OnClientEvent:Connect(function(kind,value,token)
 	if kind=="open" then openPanel(value)
-	elseif kind=="worlds" then busy=false; renderWorlds(value,token)
+	elseif kind=="worlds" and current=="saved" then busy=false; renderWorlds(value,token)
+ elseif kind=="discover" and current=="join" then busy=false; renderWorlds(value,token)
 	elseif kind=="busy" then status.Text=value
 	elseif kind=="prepare" then
 		loading=loadingScreen(value)
@@ -167,4 +196,5 @@ event.OnClientEvent:Connect(function(kind,value,token)
 end)
 
 Language.bind(gui)
+task.spawn(function() while gui.Parent do task.wait(10); if current=="join" and panel.Visible and not busy then requestList() end end end)
 task.spawn(function() local map=workspace:WaitForChild("Lobby",15); if map then Language.bind(map) end end)

@@ -64,6 +64,9 @@
       },
       "Buildings": {
         "$path": "src/world/Buildings.luau"
+      },
+      "WorldDirectory": {
+        "$path": "src/shared/WorldDirectory.luau"
       }
     },
     "StarterPlayer": {

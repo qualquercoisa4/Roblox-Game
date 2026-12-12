@@ -282,6 +282,7 @@ local HttpService=game:GetService("HttpService")
 local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
 local pending,lastRequest={},{}
+local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local function fail(player,message)
 	pending[player]=nil
 	if player.Parent then event:FireClient(player,"status",message) end
@@ -292,23 +293,44 @@ local function list(player)
 		event:FireClient(player,"worlds",worlds or {},err)
 	end
 end
-local function prepare(player,entry,id,name)
-	if not player.Parent or pending[player]~=entry then return end
-	entry.data={worldId=id,owner=player.UserId,version=2}
-	event:FireClient(player,"prepare",name,entry.token)
+local function prepare(player,entry,id,name,owner,session)
+ if not player.Parent or pending[player]~=entry then return end
+ local code,private
+ if session then code,private=session.code,session.private else
+  local ok,x,y=pcall(function() return TeleportService:ReserveServer(Config.WorldPlaceId) end)
+  if not ok then fail(player,"Não foi possível reservar servidor."); return end
+  code,private=x,y
+ end
+ if not player.Parent or pending[player]~=entry then return end
+ entry.code=code; entry.data={worldId=id,owner=owner or player.UserId,version=3,code=code,private=private}
+ event:FireClient(player,"prepare",name,entry.token)
 end
-event.OnServerEvent:Connect(function(player,action,arg1,arg2)
+local function parse(raw)
+ if type(raw)~="table" then return Directory.settings(nil) end
+ local s=Directory.settings({mode=raw.mode,access=raw.access})
+ if type(raw.names)=="string" and #raw.names<=500 then
+  for name in raw.names:gmatch("[^,%s]+") do
+   if #s.invites>=20 then break end
+   if #name>20 or not name:match("^[%w_]+$") then return nil,"Usuário inválido." end
+   local ok,id=pcall(function() return Players:GetUserIdFromNameAsync(name) end)
+   if not ok then return nil,"Usuário não encontrado." end
+   if not table.find(s.invites,id) then table.insert(s.invites,id) end
+  end
+ end
+ return s
+end
+event.OnServerEvent:Connect(function(player,action,arg1,arg2,arg3)
 	if action=="ready" then
 		local entry=pending[player]
 		if not entry or not entry.data or entry.token~=arg1 or entry.started then return end
 		entry.started=true
 		local options=Instance.new("TeleportOptions")
-		options.ShouldReserveServer=true; options:SetTeleportData(entry.data)
+		options.ReservedServerAccessCode=entry.code; options:SetTeleportData(entry.data)
 		local ok=pcall(function() TeleportService:TeleportAsync(Config.WorldPlaceId,{player},options) end)
 		if not ok then fail(player,"Não foi possível entrar. O mundo continua salvo.") end
 		return
 	end
-	if pending[player] or not table.find({"launch","load","list","delete"},action) then return end
+	if pending[player] or not table.find({"launch","load","list","delete","configure","discover","join"},action) then return end
 	local now=os.clock()
 	if action~="load" and action~="launch" and now-(lastRequest[player] or -100)<1.5 then
 		event:FireClient(player,"status","Aguarde um instante e tente novamente.")
@@ -316,6 +338,14 @@ event.OnServerEvent:Connect(function(player,action,arg1,arg2)
 	end
 	lastRequest[player]=now
 	if action=="list" then list(player); return end
+ if action=="discover" then local rows=Directory.list(player); event:FireClient(player,"discover",rows or {},if rows then nil else "Lista indisponível."); return end
+ if action=="configure" then
+  if type(arg1)~="string" or #arg1>40 then return end
+  pending[player]={}
+  local settings,err=parse(arg2); if not settings then fail(player,err); return end
+  local ok=Store.configure(player.UserId,arg1,settings,type(arg2)=="table" and arg2.keep==true)
+  pending[player]=nil; list(player); if not ok then event:FireClient(player,"status","Feche o mundo antes de alterar as configurações.") end; return
+ end
 	if action=="delete" then
 		if type(arg1)~="string" or #arg1>40 then return end
 		local ok,err=Store.delete(player.UserId,arg1)
@@ -328,13 +358,22 @@ event.OnServerEvent:Connect(function(player,action,arg1,arg2)
 	pending[player]=entry
 	event:FireClient(player,"busy","Preparando mundo...")
 	task.delay(60,function() if pending[player]==entry then fail(player,"A conexão expirou. Confira Meus mundos.") end end)
-	if action=="load" then
-		if type(arg1)~="string" or #arg1>40 then fail(player,"Mundo inválido."); return end
+	if action=="join" then
+  if type(arg1)~="string" or #arg1>40 or type(arg2)~="number" then fail(player,"Mundo inválido."); return end
+  local session=Directory.get(arg2,arg1)
+  if not session or session.count>=5 or not Directory.allowed(player,arg2,session.settings) then fail(player,"Mundo indisponível ou cheio."); return end
+  prepare(player,entry,arg1,session.name,arg2,session); return
+ end
+ if action=="load" then
+  if type(arg1)~="string" or #arg1>40 then fail(player,"Mundo inválido."); return end
 		local worlds,err=Store.list(player.UserId)
 		if not worlds then fail(player,err); return end
 		for _,w in ipairs(worlds) do
 			if w.id==arg1 then
-				prepare(player,entry,w.id,w.name); return
+				local session=Directory.get(player.UserId,w.id)
+    if session and session.count>=5 then fail(player,"Mundo cheio."); return end
+    if w.active and not session then fail(player,"Mundo ainda aberto."); return end
+    prepare(player,entry,w.id,w.name,player.UserId,session); return
 			end
 		end
 		fail(player,"Mundo não encontrado."); return
@@ -348,7 +387,8 @@ event.OnServerEvent:Connect(function(player,action,arg1,arg2)
 	local ok,filtered=pcall(function() return TextService:FilterStringAsync(name,player.UserId):GetNonChatStringForBroadcastAsync() end)
 	if not player.Parent or pending[player]~=entry then return end
 	if not ok or type(filtered)~="string" or not filtered:find("[^#%s]") then fail(player,"Escolha outro nome."); return end
-	local id,err=Store.create(player.UserId,filtered,arg2,Random.new():NextInteger(1,1000000000),Scale.WidthStuds[arg2])
+	local settings,why=parse(arg3); if not settings then fail(player,why); return end
+ local id,err=Store.create(player.UserId,filtered,arg2,Random.new():NextInteger(1,1000000000),Scale.WidthStuds[arg2],settings)
 	if not id then fail(player,err); return end
 	prepare(player,entry,id,filtered)
 end)

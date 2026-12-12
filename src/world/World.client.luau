@@ -153,18 +153,9 @@ player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(refresh)
 refresh()
 
 local Lighting=game:GetService("Lighting")
-local normal={Ambient=Lighting.Ambient,OutdoorAmbient=Lighting.OutdoorAmbient,Brightness=Lighting.Brightness,ExposureCompensation=Lighting.ExposureCompensation}
-local veil=Instance.new("Frame"); veil.Name="PassageVeil"; veil.Size=UDim2.fromScale(1,1); veil.BackgroundColor3=Color3.fromRGB(10,12,13); veil.BackgroundTransparency=0; veil.ZIndex=10; veil.Visible=false; veil.Parent=gui
-local travelLabel=label(veil,"Entrando na passagem...",UDim2.fromScale(.9,.25),UDim2.fromScale(.05,.38),22); travelLabel.ZIndex=11
 local lamp
 local function caveLight()
  local below=player:GetAttribute("WildsLayer")=="cave"
- if below then
-  Lighting.Ambient=Color3.fromRGB(28,30,34); Lighting.OutdoorAmbient=Color3.fromRGB(19,23,27)
-  Lighting.Brightness=.75; Lighting.ExposureCompensation=-.35
- else
-  for k,v in pairs(normal) do Lighting[k]=v end
- end
  if lamp then lamp:Destroy(); lamp=nil end
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  if below and root then
@@ -172,10 +163,53 @@ local function caveLight()
  end
  refresh()
 end
-player:GetAttributeChangedSignal("WildsLayer"):Connect(caveLight)
--- Passage fade is controlled by WorldLoadingCover, above all gameplay UI.
-player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight() end) end)
-caveLight()
-
+local sky=Lighting:FindFirstChildOfClass("Sky")
+if not sky then sky=Instance.new("Sky"); sky.Name="WildsSky"; sky.Parent=Lighting end
+sky.StarCount=3000; sky.CelestialBodiesShown=true
+local atmosphere=Lighting:WaitForChild("ForestAtmosphere",10)
+local rays=Instance.new("SunRaysEffect"); rays.Name="WildsSunRays"; rays.Intensity=.035; rays.Spread=.72; rays.Parent=Lighting
+local C=Color3.fromRGB
+local frames={
+ {0,C(38,46,68),C(52,63,89),.58,-.23,C(77,95,145),C(31,43,82),0},
+ {4.5,C(43,49,76),C(68,70,100),.64,-.20,C(112,119,172),C(74,57,101),0},
+ {6,C(100,83,86),C(143,115,111),1.35,-.05,C(255,193,150),C(182,101,89),.18},
+ {7.5,C(109,107,96),C(154,158,139),2.1,-.06,C(224,231,219),C(133,151,129),.10},
+ {12,C(105,112,98),C(153,165,145),2.25,-.08,C(220,233,245),C(126,150,163),.045},
+ {16.5,C(111,107,94),C(161,153,128),2.0,-.06,C(244,222,184),C(158,127,104),.12},
+ {18,C(104,74,80),C(144,102,99),1.15,-.06,C(255,166,119),C(177,77,90),.23},
+ {19.5,C(49,48,72),C(70,75,105),.66,-.20,C(126,127,186),C(74,53,105),0},
+ {24,C(38,46,68),C(52,63,89),.58,-.23,C(77,95,145),C(31,43,82),0},
+}
+local stamp=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
+workspace:GetAttributeChangedSignal("WildsElapsed"):Connect(function() elapsed=workspace:GetAttribute("WildsElapsed") or 0; stamp=os.clock() end)
+local function lighting()
+ local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
+ local hour=(6+(seconds%600)*24/600)%24
+ Lighting.ClockTime=hour
+ local below=player:GetAttribute("WildsLayer")=="cave"
+ if below then
+  Lighting.Ambient=C(28,30,34); Lighting.OutdoorAmbient=C(19,23,27); Lighting.Brightness=.75; Lighting.ExposureCompensation=-.35
+  Lighting.ColorShift_Top=C(0,0,0); rays.Enabled=false
+  if atmosphere then atmosphere.Density=0; atmosphere.Haze=0; atmosphere.Glare=0 end
+  return
+ end
+ local a,b=frames[1],frames[#frames]
+ for i=1,#frames-1 do if hour>=frames[i][1] and hour<frames[i+1][1] then a,b=frames[i],frames[i+1]; break end end
+ local t=math.clamp((hour-a[1])/(b[1]-a[1]),0,1); t=t*t*(3-2*t)
+ local function mix(i) return a[i]+(b[i]-a[i])*t end
+ Lighting.Ambient=a[2]:Lerp(b[2],t); Lighting.OutdoorAmbient=a[3]:Lerp(b[3],t); Lighting.Brightness=mix(4); Lighting.ExposureCompensation=mix(5)
+ Lighting.GlobalShadows=true; Lighting.ShadowSoftness=.22
+ local warm=math.max(0,1-math.min(math.abs(hour-6),math.abs(hour-18))/2.1)
+ Lighting.ColorShift_Top=C(52,22,4):Lerp(C(0,0,0),1-warm)
+ rays.Enabled=hour>=5.5 and hour<=18.5; rays.Intensity=.025+warm*.045
+ if not atmosphere then atmosphere=Lighting:FindFirstChild("ForestAtmosphere") end
+ if atmosphere then
+  atmosphere.Density=.22; atmosphere.Haze=1.1+warm*.75; atmosphere.Color=a[6]:Lerp(b[6],t); atmosphere.Decay=a[7]:Lerp(b[7],t); atmosphere.Glare=mix(8)
+ end
+end
+player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
+player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight(); lighting() end) end)
+caveLight(); lighting()
+task.spawn(function() while gui.Parent do lighting(); task.wait(.15) end end)
 Language.bind(gui)
 -- The main world name is preserved; only its second-line label is localized.

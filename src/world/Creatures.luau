@@ -198,18 +198,19 @@ function M.tick(contexts)
  end
  for _,p in ipairs(players) do
   local t=timers[p.p] or {slime=28,hare=rng:NextNumber(3.5,6)}; timers[p.p]=t
+  local night=workspace:GetAttribute("WildsNight")==true
+  if t.night~=night then t.night=night; t.slime=math.min(t.slime,if night then 8 else 28); t.hare=if night then math.max(t.hare,12) else math.min(t.hare,5) end
   t.slime-=dt; t.hare-=dt
   if t.slime<=0 then
-   local night=Lighting.ClockTime<6 or Lighting.ClockTime>=19
-   t.slime=(if night then 17 else 28)*rng:NextNumber(.85,1.15)
+   t.slime=(if night then 12 else 28)*rng:NextNumber(.85,1.15)
    local count=0; for _,e in pairs(live) do if e.kind=="slime" and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end
    local chance=(if night then .95 else .82)*(if Buildings.lit(p.root.Position) then .5 else 1)
-   if ns<12 and count<4 and rng:NextNumber()<chance then if candidate(p,players,"slime") then ns+=1 else t.slime=math.min(t.slime,8) end end
+   if ns<(if night then 18 else 12) and count<(if night then 6 else 4) and rng:NextNumber()<chance then if candidate(p,players,"slime") then ns+=1 else t.slime=math.min(t.slime,8) end end
   end
   if t.hare<=0 then
-   t.hare=rng:NextNumber(3.5,6)
+   t.hare=if night then rng:NextNumber(15,23) else rng:NextNumber(3.5,6)
    local count=0; for _,e in pairs(live) do if e.kind=="hare" and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end
-   if nh<20 and count<8 and candidate(p,players,"hare") then nh+=1 end
+   if nh<(if night then 8 else 20) and count<(if night then 3 else 8) and candidate(p,players,"hare") then nh+=1 end
   end
  end
  for p in pairs(timers) do if not contexts[p] then timers[p]=nil end end

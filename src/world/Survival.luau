@@ -530,7 +530,10 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if ok then
      local key=({bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
-     elseif BuildModels.isPiece(recipe.output) then Achievements.record(player,"pieces",recipe.count or 1) end
+     elseif BuildModels.isPiece(recipe.output) then
+      if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
+      if recipe.output:sub(1,5)=="wood_" then Achievements.record(player,"pieces",recipe.count or 1) end
+     end
      onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name)
     else message(err) end
     break
@@ -555,7 +558,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    elseif slot.id=="torch" then Achievements.record(player,"torch")
    elseif slot.id=="campfire" then Achievements.record(player,"fire_place")
    elseif BuildModels.isPiece(slot.id) then
-    Achievements.record(player,"home"); Achievements.record(player,"architect")
+    if slot.id=="wood_foundation" then Achievements.record(player,"foundation") end
+    if slot.id:sub(1,5)=="wood_" then Achievements.record(player,"home"); Achievements.record(player,"architect") end
     if slot.id=="chest" then Achievements.record(player,"chest") end
    end
    slot.n-=1

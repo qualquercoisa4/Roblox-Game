@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=2
+A.version=3
 A.nodes={
  {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=3},
  {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=3},
@@ -21,9 +21,11 @@ A.nodes={
  {id="axe_craft",name="Lenhador de verdade",description="Fabrique um machado de pedra na bancada.",goal="Fabrique um machado de pedra",target=1,icon="stone_axe",parents={"rock"},x=7,y=1},
  {id="sword_craft",name="Afiando a lâmina",description="Fabrique uma espada de pedra na bancada.",goal="Fabrique uma espada de pedra",target=1,icon="stone_sword",parents={"rock"},x=8,y=1},
  {id="hammer",name="O primeiro projeto",description="Use 6 madeiras para fabricar um martelo à mão.",goal="Fabrique um martelo",target=1,icon="wood_hammer",parents={"wood"},x=3,y=1},
- {id="pieces",name="Pelas próprias mãos",description="Fabrique fundações, paredes ou outras peças na bancada.",goal="Fabrique peças de construção",target=4,icon="wood_foundation",parents={"bench","hammer"},x=5,y=1},
- {id="home",name="Lar, doce lar",description="Posicione peças para formar seu próprio refúgio.",goal="Posicione peças de construção",target=10,icon="wood_wall",parents={"pieces"},x=6,y=1},
- {id="architect",name="Arquiteto",description="Amplie seu refúgio com novas construções.",goal="Posicione peças de construção",target=50,icon="wood_roof",parents={"home"},x=6,y=0},
+ {id="foundation_craft",name="A base de tudo",description="Fabrique uma fundação de madeira na bancada.",goal="Fabrique uma fundação",target=1,icon="wood_foundation",parents={"bench","hammer"},x=4,y=1},
+ {id="foundation",name="Um chão para chamar de seu",description="Posicione uma fundação de madeira em terreno firme.",goal="Posicione uma fundação",target=1,icon="wood_foundation",parents={"foundation_craft"},x=5,y=1},
+ {id="pieces",name="Pelas próprias mãos",description="Fabrique fundações, paredes ou outras peças na bancada.",goal="Fabrique peças de construção",target=4,icon="wood_foundation",parents={"foundation"},x=6,y=1},
+ {id="home",name="Lar, doce lar",description="Posicione peças para formar seu próprio refúgio.",goal="Posicione peças de construção",target=10,icon="wood_wall",parents={"pieces"},x=9,y=1},
+ {id="architect",name="Arquiteto",description="Amplie seu refúgio com novas construções.",goal="Posicione peças de construção",target=50,icon="wood_roof",parents={"home"},x=10,y=1},
  {id="chest_craft",name="Um lugar seguro",description="Use 10 madeiras na bancada para fabricar um baú.",goal="Fabrique um baú",target=1,icon="chest",parents={"bench"},x=5,y=0},
  {id="chest",name="Lugar para tudo",description="Posicione o baú e abra-o para guardar recursos.",goal="Posicione um baú",target=1,icon="chest",parents={"chest_craft"},x=7,y=0},
  {id="slime",name="Gosma à vista",description="Use sua espada para derrotar um slime da floresta.",goal="Derrote um slime",target=1,icon="slime_gel",parents={"journey"},x=1,y=4},
@@ -36,6 +38,42 @@ A.nodes={
  {id="ocean",name="Além do horizonte",description="Entre nas águas que cercam a floresta.",goal="Entre no oceano",target=1,icon="coal",parents={"journey"},x=2,y=6},
  {id="coop",name="Melhor acompanhado",description="Compartilhe uma aventura em um mundo multiplayer.",goal="Jogue com outra pessoa",target=1,icon="wood_table",parents={"journey"},x=1,y=0},
  {id="pvp",name="Que vença o melhor",description="Derrote um adversário em um mundo com PvP habilitado.",goal="Derrote outro jogador no PvP",target=1,icon="stone_sword",parents={"coop"},x=2,y=0},
+}
+local v2={
+ {id="journey",target=1,parents={}},
+ {id="tree",target=1,parents={"journey"}},
+ {id="wood",target=10,parents={"tree"}},
+ {id="bench_craft",target=1,parents={"wood"}},
+ {id="bench",target=1,parents={"bench_craft"}},
+ {id="cave",target=1,parents={"bench"}},
+ {id="rock",target=6,parents={"cave"}},
+ {id="stone",target=1,parents={"rock"}},
+ {id="coal",target=3,parents={"cave"}},
+ {id="iron",target=5,parents={"stone"}},
+ {id="furnace_craft",target=1,parents={"rock"}},
+ {id="furnace",target=1,parents={"furnace_craft"}},
+ {id="bars",target=5,parents={"iron","furnace"}},
+ {id="charcoal",target=3,parents={"furnace"}},
+ {id="torch_craft",target=5,parents={"coal"}},
+ {id="torch",target=5,parents={"torch_craft"}},
+ {id="axe_craft",target=1,parents={"rock"}},
+ {id="sword_craft",target=1,parents={"rock"}},
+ {id="hammer",target=1,parents={"wood"}},
+ {id="pieces",target=4,parents={"bench","hammer"}},
+ {id="home",target=10,parents={"pieces"}},
+ {id="architect",target=50,parents={"home"}},
+ {id="chest_craft",target=1,parents={"bench"}},
+ {id="chest",target=1,parents={"chest_craft"}},
+ {id="slime",target=1,parents={"journey"}},
+ {id="hare",target=1,parents={"journey"}},
+ {id="fire_craft",target=1,parents={"rock"}},
+ {id="fire_place",target=1,parents={"fire_craft"}},
+ {id="cook",target=1,parents={"fire_place"}},
+ {id="eat",target=1,parents={"cook"}},
+ {id="chunks",target=50,parents={"journey"}},
+ {id="ocean",target=1,parents={"journey"}},
+ {id="coop",target=1,parents={"journey"}},
+ {id="pvp",target=1,parents={"coop"}},
 }
 local legacy={
  {id="journey",target=1,parents={}},
@@ -63,7 +101,7 @@ function A.completed(state)
  for _,n in ipairs(A.nodes) do
   local unlocked=true
   for _,id in ipairs(n.parents) do if not done[id] then unlocked=false; break end end
-  if (state.legacy and state.legacy[n.id]) or (unlocked and (state.progress[n.id] or 0)>=n.target) then done[n.id]=true end
+  if (state.earned and state.earned[n.id]) or (state.legacy and state.legacy[n.id]) or (unlocked and (state.progress[n.id] or 0)>=n.target) then done[n.id]=true end
  end
  return done
 end
@@ -85,20 +123,23 @@ function A.next(state,previous)
 end
 function A.new(saved)
  saved=type(saved)=="table" and saved or {}
- local state={version=A.version,progress={},visited={},legacy={},pinned=false,auto=saved.auto~=false}
+ local state={version=A.version,progress={},visited={},earned={},pinned=false,auto=saved.auto~=false}
  local source=type(saved.progress)=="table" and saved.progress or {}
- for _,n in ipairs(A.nodes) do
-  local v=source[n.id]
-  state.progress[n.id]=if type(v)=="number" and v==v then math.clamp(math.floor(v),0,n.target) else 0
+ local function validId(id) return type(id)=="string" and #id<=80 end
+ -- Retain counters and earned IDs even if a node disappears from a future catalog.
+ for id,v in pairs(source) do if validId(id) and type(v)=="number" and v==v and v>=0 and v<1e9 then state.progress[id]=math.floor(v) end end
+ for _,n in ipairs(A.nodes) do state.progress[n.id]=state.progress[n.id] or 0 end
+ for _,ledger in ipairs({type(saved.earned)=="table" and saved.earned or {},type(saved.legacy)=="table" and saved.legacy or {}}) do
+  for id,value in pairs(ledger) do if validId(id) and value==true then state.earned[id]=true end end
  end
- -- Preserve only genuinely completed old achievements, not hypothetical crafting history.
- if saved.version~=A.version then
-  for _,n in ipairs(legacy) do
-   local ok=true; for _,id in ipairs(n.parents) do if not state.legacy[id] then ok=false; break end end
-   if ok and state.progress[n.id]>=n.target then state.legacy[n.id]=true end
+ -- Reconstruct historical completions using the catalog in effect when the save was made.
+ -- Never use today's prerequisites to revoke an earned ID.
+ if saved.version==2 or saved.version==1 or saved.version==nil then
+  local graph=if saved.version==2 then v2 else legacy
+  for _,n in ipairs(graph) do
+   local ok=true; for _,id in ipairs(n.parents) do if not state.earned[id] then ok=false; break end end
+   if ok and (state.progress[n.id] or 0)>=n.target then state.earned[n.id]=true end
   end
- elseif type(saved.legacy)=="table" then
-  for _,n in ipairs(legacy) do if saved.legacy[n.id]==true and state.progress[n.id]>=n.target then state.legacy[n.id]=true end end
  end
  -- Cap distinct chunk records at the goal, never retain an unbounded travel history.
  if type(saved.visited)=="table" then
@@ -108,6 +149,7 @@ function A.new(saved)
  end
  state.progress.chunks=math.max(state.progress.chunks,#state.visited)
  local done=A.completed(state)
+ for id in pairs(done) do state.earned[id]=true end
  if saved.pinned==nil then state.pinned=A.next(state)
  elseif A.byId[saved.pinned] and not done[saved.pinned] and A.unlocked(A.byId[saved.pinned],done) then state.pinned=saved.pinned
  elseif saved.pinned~=false and state.auto then state.pinned=A.next(state,saved.pinned) end
@@ -118,11 +160,11 @@ function A.add(state,id,amount)
  if not n or type(amount)~="number" or amount~=amount or amount<=0 then return false,{} end
  local old=state.progress[id] or 0
  local value=math.min(n.target,old+math.floor(amount))
- if value==old then return false,{} end
+ if value<=old then return false,{} end
  local before=A.completed(state)
  state.progress[id]=value
  local done=A.completed(state); local completed={}
- for _,node in ipairs(A.nodes) do if done[node.id] and not before[node.id] then table.insert(completed,node.id) end end
+ for _,node in ipairs(A.nodes) do if done[node.id] then state.earned[node.id]=true; if not before[node.id] then table.insert(completed,node.id) end end end
  if state.pinned and done[state.pinned] then state.pinned=if state.auto then A.next(state,state.pinned) else false end
  return true,completed
 end

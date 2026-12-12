@@ -89,6 +89,7 @@ local function save(release)
  for uid,inv in pairs(inventories) do members[uid]=members[uid] or {}; members[uid].inventory=inv end
  for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=if p[2]<-184 then "cave" else "surface" end
  for uid,h in pairs(healths) do members[uid]=members[uid] or {}; members[uid].health=h end
+ for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
  local own=members[tostring(ownerId)] or {}
 	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
@@ -447,10 +448,11 @@ Players.PlayerRemoving:Connect(function(p)
   if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
   if healths[uid] then members[uid].health=healths[uid] end
  end
- Achievements.remove(p)
+ local achievementState=Achievements.remove(p)
+ if achievementState then local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].achievements=achievementState end
  readyPlayers[p]=nil; busy[p]=nil; joining[p]=nil; respawns[p]=nil; travelTimes[p]=nil; lastNativeSave[p]=nil
  if acquired and not released and not starting then
-  if next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) else task.spawn(publish) end
+  if next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) else task.spawn(publish); if achievementState then save(false) end end
  end
 end)
 game:BindToClose(function()

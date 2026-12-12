@@ -6,7 +6,7 @@ local A={}
 local states,lastRequest={},{}
 local function send(p,new)
  local state=states[p]
- if state and p.Parent then event:FireClient(p,{progress=state.progress,pinned=state.pinned,auto=state.auto},new or {}) end
+ if state and p.Parent then event:FireClient(p,{progress=state.progress,earned=state.earned,pinned=state.pinned,auto=state.auto},new or {}) end
 end
 function A.add(p,saved)
  local state=Rules.new(saved)
@@ -14,6 +14,9 @@ function A.add(p,saved)
  local _,done=Rules.add(state,"journey",1)
  send(p,done)
  return state
+end
+function A.snapshot()
+ local out={}; for p,state in pairs(states) do out[tostring(p.UserId)]=state end; return out
 end
 function A.remove(p) local state=states[p]; states[p]=nil; lastRequest[p]=nil; return state end
 function A.record(p,id,amount)

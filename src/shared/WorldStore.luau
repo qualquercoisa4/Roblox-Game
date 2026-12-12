@@ -128,7 +128,24 @@ function Store.save(owner,id,token,snapshot,release)
 		if snapshot.minedOres then w.minedOres=snapshot.minedOres end
 		if snapshot.benches then w.benches=snapshot.benches end
 		if snapshot.buildings then w.buildings=snapshot.buildings end
-  if snapshot.members then w.members=snapshot.members end
+  if snapshot.members then
+   -- Member records may be absent in an older/in-flight snapshot. Never erase another player's data.
+   local previous=w.members or {}; local incoming=snapshot.members
+   for uid,old in pairs(previous) do
+    if not incoming[uid] then incoming[uid]=old
+    elseif type(old.achievements)=="table" then
+     local current=incoming[uid]; local prior=old.achievements
+     if type(current.achievements)~="table" then current.achievements=prior
+     else
+      local nextState=current.achievements
+      nextState.earned=nextState.earned or {}; nextState.progress=nextState.progress or {}
+      for _,ledger in ipairs({prior.earned or {},prior.legacy or {}}) do for achievement,value in pairs(ledger) do if value==true then nextState.earned[achievement]=true end end end
+      for achievement,value in pairs(prior.progress or {}) do if type(value)=="number" and value>(nextState.progress[achievement] or 0) then nextState.progress[achievement]=value end end
+     end
+    end
+   end
+   w.members=incoming
+  end
   if snapshot.health then w.health=snapshot.health end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
 		w.lease=if release then nil else {token=token,expires=now+Store.LeaseSeconds}

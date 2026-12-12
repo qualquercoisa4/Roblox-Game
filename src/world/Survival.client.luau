@@ -548,6 +548,10 @@ local function attack(target,screen)
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
  local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
+ if d.kind=="weapon" and target and target:IsA("Model") then
+  local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); local part=target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart")
+  if hr and part then local delta=part.Position-hr.Position; if delta.Magnitude>.05 and delta.Magnitude<=13.8 then dir=delta.Unit end end
+ end
  if d.kind=="weapon" then
   local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir) end
  end
@@ -748,7 +752,7 @@ local function jointAt(c,names)
   if j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) then return j end
  end
 end
-local cachedChar,joints
+local jointCache={}
 local function offset(j,x,y,z)
  if not j or not j.Parent then return end
  local old=j.Transform
@@ -771,15 +775,14 @@ local function v(x,y,z) return Vector3.new(x,y,z) end
 local arm={{0,v(0,0,0)},{.17,v(125,-22,25)},{.30,v(30,24,-26)},{.40,v(7,15,-12)},{.65,v(0,0,0)}}
 local elbow={{0,v(0,0,0)},{.17,v(65,0,0)},{.30,v(8,0,0)},{.40,v(5,0,0)},{.65,v(0,0,0)}}
 local waist={{0,v(0,0,0)},{.17,v(-7,-27,-8)},{.30,v(13,26,8)},{.40,v(8,14,3)},{.65,v(0,0,0)}}
-Run.PreSimulation:Connect(function()
- local c=player.Character
- if not c then return end
- if cachedChar~=c or not joints or not joints.arm or not joints.arm.Parent then
-  cachedChar=c; joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist","RootJoint"})}
+local function animateCharacter(c)
+ local joints=jointCache[c]
+ if not joints or not joints.arm or not joints.arm.Parent then
+  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist","RootJoint"})}; jointCache[c]=joints
  end
  if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
  local start=c:GetAttribute("WildsSwingAt")
- local localStart=c:GetAttribute("LocalSwordStart")
+ local localStart=if c==player.Character then c:GetAttribute("LocalSwordStart") else nil
  local predicted=type(localStart)=="number" and workspace:GetServerTimeNow()-localStart<.65 and (not start or start-localStart<.4)
  if predicted then start=localStart end
  if not start then return end
@@ -792,6 +795,14 @@ Run.PreSimulation:Connect(function()
   d=sample(t,{{0,v(0,0,0)},{.08,v(0,-28,0)},{.15,v(0,38,0)},{.30,v(0,15,0)},{.58,v(0,0,0)}})
  else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
+end
+Run.PreSimulation:Connect(function()
+ local camera=workspace.CurrentCamera
+ for _,p in ipairs(Players:GetPlayers()) do
+  local ch=p.Character; local hr=ch and ch:FindFirstChild("HumanoidRootPart")
+  if ch and hr and (p==player or not camera or (hr.Position-camera.CFrame.Position).Magnitude<100) then animateCharacter(ch) end
+ end
+ for ch in pairs(jointCache) do if not ch.Parent then jointCache[ch]=nil end end
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then setOpen(false); ghost.Visible=false end; syncReady() end)
 player.CharacterRemoving:Connect(function() if open then setOpen(false); ghost.Visible=false end end)

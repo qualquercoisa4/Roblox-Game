@@ -75,9 +75,9 @@ Run.RenderStepped:Connect(function()
   if first then basis=camera.CFrame*CFrame.new(.45-.8*q,-.08,-4.16)*CFrame.Angles(0,0,-.22+.42*q)
   else
    local at=e.root.Position+Vector3.new(0,.5,0)
-   basis=CFrame.lookAt(at,at+e.dir)*CFrame.Angles(-math.pi/2,0,0)*CFrame.new(0,4.9,0)
+   basis=CFrame.lookAt(at,at+e.dir)*CFrame.Angles(-math.pi/2,0,0)*CFrame.new(0,8.8,0)
   end
-  local scale=if first then 2.76*(.9+.26*q) else 8.8+2.5*q
+  local scale=if first then 2.76*(.9+.26*q) else 9.0+2.5*q
   for _,tri in ipairs(e.triangles) do
    G.placeTriangle(basis:PointToWorldSpace(tri[1]*scale),basis:PointToWorldSpace(tri[2]*scale),basis:PointToWorldSpace(tri[3]*scale),tri[4],tri[5])
    local alpha=if t<0 then 1 else math.clamp((if tri.inner then .47 else .12)+q*.85,0,1)

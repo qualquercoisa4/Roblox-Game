@@ -366,7 +366,15 @@ local function attack(target,aim)
  local attacker=player; local c=attacker.Character; local item=slot.id; local layer=attacker:GetAttribute("WildsLayer")
  local swingDir=hr.CFrame.LookVector
  if isSword and typeof(aim)=="Vector3" and aim.X==aim.X and aim.Y==aim.Y and aim.Z==aim.Z and aim.Magnitude>.01 and aim.Magnitude<2 then swingDir=aim.Unit end
- if isSword then local flat=Vector3.new(swingDir.X,0,swingDir.Z); if flat.Magnitude>.01 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+flat) end end
+ if isSword then
+  local mob=Creatures.targets()[target]
+  local other=target and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target)
+  local validTarget=mob and layer~="cave" or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
+  local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
+  if validTarget and part and (part.Position-hr.Position).Magnitude<=13.8 and (part.Position-hr.Position).Magnitude>.05 then swingDir=(part.Position-hr.Position).Unit end
+  local flat=Vector3.new(swingDir.X,0,swingDir.Z)
+  if flat.Magnitude>.01 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+flat) end
+ end
  c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool")
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  task.delay(if isSword then .15 else .30,function()

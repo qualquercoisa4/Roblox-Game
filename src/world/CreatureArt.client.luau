@@ -28,7 +28,7 @@ end
 local function makeHare(model,variant,high)
  local fur=if variant<.65 then Color3.fromHex("#95704d") else Color3.fromHex("#786657")
  local pale=Color3.fromHex("#dfc9a6"); local dark=fur:Lerp(Color3.new(0,0,0),.22)
- local detail=if high then {8,4} else {5,2}
+ local detail=if high then {8,4} else {6,3}
  local small=if high then {6,3} else {4,2}
  local body=group(model,"Body",CFrame.identity)
  attach(body,v(0,.32,.08),v(.40,.50,.68),fur,detail,-12)
@@ -93,12 +93,14 @@ folder.ChildAdded:Connect(function(m) task.defer(add,m) end)
 folder.DescendantAdded:Connect(function(p) if p.Name=="CreatureRoot" and p.Parent then add(p.Parent) end end)
 folder.ChildRemoved:Connect(function(m) local e=states[m]; if e then destroy(e); states[m]=nil end end)
 local lastLOD=0
+local lastScan=0
 Run.RenderStepped:Connect(function(dt)
  local camera=workspace.CurrentCamera; if not camera then return end
  local now=workspace:GetServerTimeNow()
  -- Only nearest visible creatures get full original tessellation. Remote creatures keep simplified facets.
  if os.clock()-lastLOD>.3 then
   lastLOD=os.clock()
+  if lastLOD-lastScan>1 then lastScan=lastLOD; for _,m in ipairs(folder:GetChildren()) do add(m) end end
   local ranked={}
   for _,e in pairs(states) do if e.root.Parent then table.insert(ranked,{e=e,d=(e.root.Position-camera.CFrame.Position).Magnitude}) end end
   table.sort(ranked,function(a,b) return a.d<b.d end)
@@ -112,6 +114,10 @@ Run.RenderStepped:Connect(function(dt)
  for m,e in pairs(states) do
   if not e.art or not e.root.Parent then continue end
   local target=e.root.CFrame
+  local far=(target.Position-camera.CFrame.Position).Magnitude>70
+  e.step=(e.step or 0)+dt
+  if far and e.step<.065 then continue end
+  local dt=e.step; e.step=0
   if (target.Position-e.pose.Position).Magnitude>20 then e.pose=target else e.pose=e.pose:Lerp(target,1-math.exp(-dt*18)) end
   local base=e.pose*CFrame.new(0,-e.root.Size.Y*.5,0)
   local motion=m:GetAttribute("Motion") or "idle"

@@ -66,7 +66,7 @@ function Chunk.init(seed,size,version,record)
   profiles[patch]={
    height=raw.height and function(x,z,base) local h=base(x,z); return h+(raw.height(x,z,base)-h)*weight(x,z) end or nil,
    surface=raw.surface and function(x,z,base) return if weight(x,z)>.5 then raw.surface(x,z,base) else base end or nil,
-   populate=raw.populate,
+   populate=raw.populate,mapWater=raw.mapWater,
   }
  end
  if layout.natural then
@@ -85,6 +85,24 @@ end
 function Chunk.height(x,z)
  if not Chunk.land(math.floor(x/64),math.floor(z/64)) then return Coast.height(x,z) end
  return landHeight(x,z,active.height)
+end
+function Chunk.mapSample(x,z)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ local h=Chunk.height(x,z)
+ local land=Chunk.land(cx,cz)
+ local biome=if land then Chunk.biome(x,z) else "beach"
+ local wet=false
+ if natural and natural.protect(x,z)>.90 then wet=natural.wet(x,z,h)~=nil end
+ if not wet and not land and h<12 then wet=true end
+ if not wet and land and (not natural or natural.protect(x,z)==0) then
+  local p=oldProfile(cx,cz); if p and p.mapWater then wet=p.mapWater(x,z,h) end
+ end
+ -- When terrain is streamed, prefer actual water geometry at this point.
+ if Chunk.has(cx,cz) then
+  local level=Water.surfaceAt(Vector3.new(x,h,z))
+  if level then wet=level>h+.1 end
+ end
+ return biome,h,wet
 end
 function Chunk.has(cx,cz) return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
 local function profile(cx,cz)

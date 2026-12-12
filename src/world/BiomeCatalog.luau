@@ -107,6 +107,7 @@ local function river(record,patch)
   return best
  end
  return {
+  mapWater=function(x,z,height) return info(x,z)<5 and height<level end,
   height=function(x,z,base)
    local h=base(x,z); local d=info(x,z)
    local bank=math.clamp(48+math.abs(h-level)*1.35,56,140)

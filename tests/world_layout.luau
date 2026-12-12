@@ -107,3 +107,17 @@ local a,b=V.cave(256,32); assert(a==55 and b==124)
 local c,d=V.cave(0,32); assert(c<d and d>=76)
 assert(V.CameraMax==32)
 print("Atmosphere foreground protection and cave visibility passed")
+
+local Map=require("../src/shared/MapRules")
+local tiles={}
+assert(Map.step(4096)==16 and Map.step(16384)==32)
+assert(Map.put(tiles,-1,-17,"a"))
+assert(Map.get(tiles,-1,-17)=="a" and Map.get(tiles,-2,-17)==".")
+assert(not Map.put(tiles,-1,-17,"i") and Map.get(tiles,-1,-17)=="a")
+assert(Map.put(tiles,16,16,"i") and Map.get(tiles,16,16)=="i")
+for _,value in pairs(tiles) do assert(#value==256) end
+assert(Map.color("desert",40,false)=="e" and Map.color("forest",40,true)=="i")
+assert(Map.color(nil,nil,nil,2)=="j")
+assert(Map.origin(0,400,-1000,1000)==-200)
+assert(Map.origin(-999,400,-1000,1000)==-1000)
+print("Persistent cartography tiles, palette and pan limits passed")

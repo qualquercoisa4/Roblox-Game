@@ -73,6 +73,9 @@
       },
       "Creatures": {
         "$path": "src/world/Creatures.luau"
+      },
+      "Cartography": {
+        "$path": "src/world/Cartography.luau"
       }
     },
     "StarterPlayer": {
@@ -208,6 +211,9 @@
       },
       "VisibilityRules": {
         "$path": "src/shared/VisibilityRules.luau"
+      },
+      "MapRules": {
+        "$path": "src/shared/MapRules.luau"
       }
     }
   }

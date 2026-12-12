@@ -14,6 +14,7 @@ local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Survival=require(script.Parent:WaitForChild("Survival"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
+local Cartography=require(script.Parent:WaitForChild("Cartography"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local LOBBY=106517157314333
@@ -252,6 +253,7 @@ local function loadPlayer(player)
  readyPlayers[player]=true
  Survival.add(player,saved.inventory,saved.hunger)
  members[uid]=saved; saved.achievements=Achievements.add(player,saved.achievements)
+ Cartography.add(player,saved)
  player.RespawnLocation=spawn
  local first=true
  local function respawn() if player.Parent and readyPlayers[player] then player:LoadCharacter() end end
@@ -311,6 +313,7 @@ local function start(player,record)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
 	Chunk.init(record.seed,size,record.generator,record)
 	Caves.init(record,travel,Chunk.generate)
+ Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)
 	if upgradeCave then
 		-- Old cave geometry may have been isolated; relocate old subterranean drops to a safe junction.
 		for _,drop in pairs(record.drops or {}) do
@@ -390,6 +393,7 @@ local function start(player,record)
  end)
 	Survival.start()
 	loadPlayer(player)
+ task.spawn(function() while not released do if not closing then local ok,err=pcall(Cartography.tick); if not ok then warn("Cartography:",err) end end; task.wait(.55) end end)
 	lastSave=os.clock()
 	task.spawn(function()
   while not released do
@@ -496,6 +500,7 @@ local function added(player)
 end
 Players.PlayerAdded:Connect(added)
 Players.PlayerRemoving:Connect(function(p)
+ Cartography.remove(p)
 	if readyPlayers[p] then
   capture(p); local hunger=Survival.hunger(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end; if hunger~=nil then members[uid].hunger=hunger end
   if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end

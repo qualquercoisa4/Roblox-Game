@@ -1,0 +1,40 @@
+-- Compact, persistent cartography. One byte per sampled cell, 16x16 cells per tile.
+local M={Tile=16,SurfaceRadius=128,CaveRadius=64,MiniSpan=400,MaxZoom=12,Unknown="."}
+M.Empty=string.rep(M.Unknown,256)
+M.Palette={
+ a={100,141,76},b={93,131,71},c={84,119,64},d={73,105,57},
+ e={201,164,96},f={186,152,89},g={168,138,81},h={151,123,72},
+ i={54,126,171},j={48,43,54},k={102,92,80},l={135,119,98},m={168,146,115},n={198,174,135},
+ o={194,177,132},p={164,151,116}
+}
+function M.step(width) return math.max(16,math.ceil(width/512/4)*4) end
+function M.address(x,z)
+ local tx,tz=math.floor(x/16),math.floor(z/16)
+ return tx..":"..tz,(z-tz*16)*16+(x-tx*16)+1
+end
+function M.get(tiles,x,z)
+ local k,i=M.address(x,z); local tile=tiles[k]
+ return if tile then tile:sub(i,i) else M.Unknown
+end
+function M.put(tiles,x,z,color)
+ if not M.Palette[color] then return nil end
+ local k,i=M.address(x,z); local tile=tiles[k] or M.Empty
+ if tile:sub(i,i)~=M.Unknown then return nil end
+ tiles[k]=tile:sub(1,i-1)..color..tile:sub(i+1)
+ return k
+end
+function M.color(biome,height,water,clearance)
+ if clearance~=nil then
+  if clearance<=6 then return "j" end
+  return ({"k","l","m","n"})[math.clamp(math.floor(clearance/8)+1,1,4)]
+ end
+ if water then return "i" end
+ if biome=="beach" then return if height>28 then "p" else "o" end
+ local n=math.clamp(math.floor(math.max(0,height-48)/30)+1,1,4)
+ return (if biome=="desert" then {"e","f","g","h"} else {"a","b","c","d"})[n]
+end
+function M.origin(center,span,min,max)
+ if max-min<=span then return (min+max-span)/2 end
+ return math.clamp(center-span/2,min,max-span)
+end
+return M

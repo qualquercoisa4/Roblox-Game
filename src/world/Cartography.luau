@@ -1,0 +1,142 @@
+-- Server authoritative exploration. Persistent maps belong to the member, not the server.
+local RS=game:GetService("ReplicatedStorage")
+local Players=game:GetService("Players")
+local Rules=require(RS:WaitForChild("MapRules"))
+local Chunk=require(script.Parent:WaitForChild("Chunks"))
+local Caves=require(script.Parent:WaitForChild("Caves"))
+local Layout=require(script.Parent:WaitForChild("WorldLayout"))
+local event=Instance.new("RemoteEvent"); event.Name="CartographyEvent"; event.Parent=RS
+local Map={}
+local record,bounds,owner,ready,oldExploration
+local states={}
+local function layer(p) return if p:GetAttribute("WildsLayer")=="cave" then "cave" else "surface" end
+local function inside(x,z,which)
+ local pad=if which=="surface" then 6 else 0
+ return x>=(bounds.minX-pad)*64 and x<(bounds.maxX+pad+1)*64 and z>=(bounds.minZ-pad)*64 and z<(bounds.maxZ+pad+1)*64
+end
+local function sample(s,which,ix,iz)
+ local x,z=(ix+.5)*s.data.step,(iz+.5)*s.data.step
+ if not inside(x,z,which) then return end
+ local tiles=s.data[which]
+ if Rules.get(tiles,ix,iz)~=Rules.Unknown then return end
+ local color
+ if which=="cave" then
+  local _,clearance=Caves.height(x,z); color=Rules.color(nil,nil,nil,clearance)
+ else
+  local biome,h,wet=Chunk.mapSample(x,z); color=Rules.color(biome,h,wet)
+ end
+ local k=Rules.put(tiles,ix,iz,color)
+ if k then s.dirty[which][k]=true end
+end
+local function gateAt(s,which,g,k)
+ local x,z
+ if which=="surface" then x,z=g.x,g.z else x,z=g.hub.x*4,g.hub.z*4 end
+ if Rules.get(s.data[which],math.floor(x/s.data.step),math.floor(z/s.data.step))~=Rules.Unknown and not s.data.gates[which][k] then
+  s.data.gates[which][k]={x,z}; s.gateDirty=true
+ end
+end
+local function discover(s,which,x,z)
+ local step=s.data.step; local ix,iz=math.floor(x/step),math.floor(z/step)
+ if s.lastX==ix and s.lastZ==iz and s.lastLayer==which then return end
+ s.lastX,s.lastZ,s.lastLayer=ix,iz,which
+ local radius=math.ceil((if which=="surface" then Rules.SurfaceRadius else Rules.CaveRadius)/step)
+ for dx=-radius,radius do for dz=-radius,radius do
+  if dx*dx+dz*dz<=radius*radius then sample(s,which,ix+dx,iz+dz) end
+ end end
+end
+local function migrate(s,budget)
+ if not s.old then return end
+ local step=s.data.step
+ for _=1,budget do
+  local entry=s.old[s.oldIndex]
+  if not entry then s.old=nil; s.data.migrated=true; return end
+  local cx,cz=entry[1],entry[2]
+  local x,z=math.floor(cx*64/step),math.floor(cz*64/step)
+  local nx,nz=math.ceil((cx+1)*64/step)-x,math.ceil((cz+1)*64/step)-z
+  local i=s.oldCell
+  sample(s,"surface",x+i%nx,z+math.floor(i/nx))
+  s.oldCell+=1
+  if s.oldCell>=nx*nz then s.oldCell=0; s.oldIndex+=1 end
+ end
+end
+function Map.init(r,uid,isReady)
+ record=r; bounds=r.layout.bounds; owner=uid; ready=isReady
+ oldExploration=table.clone(r.layout.explored or {})
+end
+function Map.add(p,saved)
+ local data=type(saved.cartography)=="table" and saved.cartography or nil
+ if not data or data.version~=1 then
+  data={version=1,step=Rules.step(math.max((bounds.maxX-bounds.minX+1)*64,(bounds.maxZ-bounds.minZ+1)*64)),surface={},cave={},gates={surface={},cave={}}}
+ end
+ saved.cartography=data
+ local s={data=data,dirty={surface={},cave={}},gateDirty=true,lastRequest=-10}
+ if not data.migrated and p.UserId==owner then
+  local old={}
+  for k,tile in pairs(oldExploration) do
+   local tx,tz=k:match("^(-?%d+):(-?%d+)$")
+   if tx and tz then
+    tx,tz=tonumber(tx),tonumber(tz)
+    for i=0,1023 do
+     local n=tonumber(tile:sub(math.floor(i/4)+1,math.floor(i/4)+1),16) or 0
+     if bit32.band(n,bit32.lshift(1,i%4))~=0 then table.insert(old,{tx*32+i%32,tz*32+math.floor(i/32)}) end
+    end
+   end
+  end
+  s.old=old; s.oldIndex=1; s.oldCell=0
+ else data.migrated=true end
+ states[p]=s
+end
+function Map.remove(p) states[p]=nil end
+local function sendTiles(p,which,tiles,filter)
+ local out={}; local count=0
+ for k,value in pairs(tiles) do
+  if not filter or filter[k] then
+   out[k]=value; count+=1
+   if count>=24 then event:FireClient(p,"tiles",which,out); out={}; count=0 end
+  end
+ end
+ if count>0 then event:FireClient(p,"tiles",which,out) end
+end
+event.OnServerEvent:Connect(function(p,action)
+ local s=states[p]
+ if action~="sync" or not s or not ready(p) or os.clock()-s.lastRequest<3 then return end
+ s.lastRequest=os.clock(); s.synced=true
+ event:FireClient(p,"init",s.data.step,bounds)
+ sendTiles(p,"surface",s.data.surface); sendTiles(p,"cave",s.data.cave)
+ event:FireClient(p,"gates",s.data.gates)
+ s.dirty={surface={},cave={}}; s.gateDirty=false
+end)
+function Map.tick()
+ local markers={}
+ for p,s in pairs(states) do
+  local c=p.Character; local root=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid")
+  if p.Parent and ready(p) and root and hum and hum.Health>0 and not p:GetAttribute("WildsTransition") then
+   local at=root.Position; local which=layer(p)
+   if inside(at.X,at.Z,which) then
+    discover(s,which,at.X,at.Z)
+    local cx,cz=math.floor(at.X/64),math.floor(at.Z/64)
+    for dx=-3,3 do for dz=-3,3 do
+     local gx,gz=cx+dx,cz+dz; local g=Caves.knownGate(gx,gz)
+     if g then gateAt(s,which,g,gx..":"..gz) end
+    end end
+   end
+   local look=root.CFrame.LookVector
+   table.insert(markers,{id=p.UserId,name=p.DisplayName,x=at.X,z=at.Z,layer=which,dx=look.X,dz=look.Z})
+   migrate(s,64)
+  end
+ end
+ for p,s in pairs(states) do
+  if p.Parent and s.synced then
+   for _,which in ipairs({"surface","cave"}) do
+    if next(s.dirty[which]) then
+     -- Send only the changed tiles, not the full explored history.
+     local delta={}; for k in pairs(s.dirty[which]) do delta[k]=s.data[which][k] end
+     sendTiles(p,which,delta); table.clear(s.dirty[which])
+    end
+   end
+   if s.gateDirty then event:FireClient(p,"gates",s.data.gates); s.gateDirty=false end
+   event:FireClient(p,"players",markers)
+  end
+ end
+end
+return Map

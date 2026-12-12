@@ -229,6 +229,8 @@ function Caves.decorate(cx,cz,parent,height)
  ladder(shaft,gx,bottom,gz-7,math.max(8,hi-bottom+1.5))
  prompt(shaft,Vector3.new(gx,lo-1,gz-5),cx,cz,false)
 end
+-- Cartography must not cause new chunks to generate.
+function Caves.knownGate(cx,cz) return gates[key(cx,cz)] or nil end
 function Caves.gate(cx,cz)
  local k=key(cx,cz)
  if gates[k]==nil and plan.sites[k] then ensureSurface(cx,cz) end

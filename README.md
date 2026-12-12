@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.6b
+# Blank Wilds 0.1.6c
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -95,3 +95,6 @@ Craft anvil at bench (8 iron bars + 4 stone); forge iron pickaxe/axe/sword/hamme
 Temporarily detach classic clothing and avatar accessories (including layered clothing) whenever armor is equipped; restore the originals after the last armor piece is removed. Preserve body, face, game backpack and held items. Recheck cosmetics even when armor geometry is cached to handle late avatar appearance. Disable the default moon disc and hide celestial bodies at night/in caves to mitigate the reported black rendering artifact; preserve daytime sun, stars and dynamic lighting. No changes to saves, equipment stats or achievements. Live mobile visual confirmation is required.
 
 Development workflow: implement requested changes directly in this repository on main via the GitHub integration, and verify the GitHub Actions publish run. Planning-only requests do not change code.
+
+## 0.1.6c — Independent armor cosmetic visibility
+Hide avatar cosmetics only in the region covered by the equipped armor: head (hats, hair, face accessories), chest (classic shirts, T-shirts, layered tops and torso accessories), legs (classic pants, layered bottoms, footwear and waist accessories). Restore each uncovered region immediately, even while other armor remains equipped. Unknown accessories use attachment/weld classification, otherwise remain visible. Body, face decals, game backpack, saves, equipment statistics and achievements unchanged. Runtime layered clothing restoration still requires avatar testing.

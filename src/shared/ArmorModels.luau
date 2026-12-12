@@ -65,39 +65,90 @@ function A.icon(kind)
 end
 local groups={head={{"Head","head"}},chest={{"UpperTorso","chest"},{"LeftUpperArm","shoulder"},{"RightUpperArm","shoulder"},{"Torso","chest"},{"Left Arm","shoulder"},{"Right Arm","shoulder"}},legs={{"LowerTorso","waist"},{"LeftUpperLeg","leg"},{"RightUpperLeg","leg"},{"LeftLowerLeg","leg"},{"RightLowerLeg","leg"},{"LeftFoot","boot"},{"RightFoot","boot"},{"Left Leg","leg"},{"Right Leg","leg"}}}
 local cosmetics=setmetatable({},{__mode="k"})
-local function isCosmetic(item)
- return item:IsA("Accessory") or item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic")
+-- Classify cosmetics by body region, not by whether ANY armor is equipped.
+local accessorySlots={
+ Hat="head",Hair="head",Face="head",Eyebrow="head",Eyelash="head",
+ Neck="chest",Shoulder="chest",Front="chest",Back="chest",
+ TShirt="chest",Shirt="chest",Jacket="chest",Sweater="chest",
+ Waist="legs",Pants="legs",Shorts="legs",DressSkirt="legs",LeftShoe="legs",RightShoe="legs",
+}
+local bodySlots={
+ Head="head",UpperTorso="chest",Torso="chest",LeftUpperArm="chest",RightUpperArm="chest",
+ LeftLowerArm="chest",RightLowerArm="chest",LeftHand="chest",RightHand="chest",
+ ["Left Arm"]="chest",["Right Arm"]="chest",LowerTorso="legs",
+ LeftUpperLeg="legs",RightUpperLeg="legs",LeftLowerLeg="legs",RightLowerLeg="legs",
+ LeftFoot="legs",RightFoot="legs",["Left Leg"]="legs",["Right Leg"]="legs",
+}
+local attachmentSlots={
+ HatAttachment="head",HairAttachment="head",FaceFrontAttachment="head",FaceCenterAttachment="head",
+ NeckAttachment="chest",BodyFrontAttachment="chest",BodyBackAttachment="chest",
+ LeftCollarAttachment="chest",RightCollarAttachment="chest",LeftShoulderAttachment="chest",RightShoulderAttachment="chest",
+ WaistFrontAttachment="legs",WaistCenterAttachment="legs",WaistBackAttachment="legs",
+ LeftFootAttachment="legs",RightFootAttachment="legs",
+}
+local function cosmeticSlot(item,character)
+ if item:IsA("Shirt") or item:IsA("ShirtGraphic") then return "chest" end
+ if item:IsA("Pants") then return "legs" end
+ if not item:IsA("Accessory") then return nil end
+ local slot=accessorySlots[item.AccessoryType.Name]
+ if slot then return slot end
+ -- Legacy and unknown UGC accessories can be identified by their attachment.
+ local handle=item:FindFirstChild("Handle")
+ if not handle then return nil end
+ local weld=handle:FindFirstChild("AccessoryWeld")
+ if weld and weld:IsA("JointInstance") then
+  for _,part in ipairs({weld.Part0 or handle,weld.Part1 or handle}) do
+   if part.Parent==character and bodySlots[part.Name] then return bodySlots[part.Name] end
+  end
+ end
+ for _,attachment in ipairs(handle:GetChildren()) do
+  if attachment:IsA("Attachment") then
+   local known=attachmentSlots[attachment.Name]
+   if known then return known end
+   for name,region in pairs(bodySlots) do
+    local limb=character:FindFirstChild(name)
+    if limb and limb:FindFirstChild(attachment.Name) then return region end
+   end
+  end
+ end
+ return nil
+end
+local function restore(item,character)
+ local humanoid=character:FindFirstChildOfClass("Humanoid")
+ if item:IsA("Accessory") and humanoid then
+  local handle=item:FindFirstChild("Handle")
+  local weld=handle and handle:FindFirstChild("AccessoryWeld")
+  if weld and weld:IsA("JointInstance") and weld.Part1 and weld.Part1:IsDescendantOf(character) then
+   item.Parent=character
+  else
+   local ok=pcall(function() humanoid:AddAccessory(item) end)
+   if not ok or item.Parent~=character then item.Parent=character end
+  end
+ else item.Parent=character end
 end
 local function syncCosmetics(character,gear)
- local hidden=gear.head or gear.chest or gear.legs
- local stash=cosmetics[character]
- if hidden then
-  if not stash then
-   stash=Instance.new("Folder"); stash.Name="WildsCosmeticsStash"
-   -- Unparented storage: layered clothing must leave the character hierarchy entirely.
-   cosmetics[character]=stash
-   character.Destroying:Once(function()
-    cosmetics[character]=nil; stash:Destroy()
-   end)
+ local state=cosmetics[character]
+ -- Restore each newly uncovered region even if another armor slot remains occupied.
+ if state then
+  for _,item in ipairs(state.folder:GetChildren()) do
+   local slot=state.slots[item] or cosmeticSlot(item,character)
+   if not slot or not gear[slot] then
+    restore(item,character); state.slots[item]=nil
+   end
   end
-  for _,item in ipairs(character:GetChildren()) do
-   if isCosmetic(item) then item.Parent=stash end
+ end
+ if not (gear.head or gear.chest or gear.legs) then return end
+ for _,item in ipairs(character:GetChildren()) do
+  local slot=cosmeticSlot(item,character)
+  if slot and gear[slot] then
+   if not state then
+    local folder=Instance.new("Folder"); folder.Name="WildsCosmeticsStash"
+    state={folder=folder,slots={}}; cosmetics[character]=state
+    character.Destroying:Once(function() cosmetics[character]=nil; folder:Destroy() end)
+   end
+   state.slots[item]=slot
+   item.Parent=state.folder
   end
- elseif stash then
-  local humanoid=character:FindFirstChildOfClass("Humanoid")
-  for _,item in ipairs(stash:GetChildren()) do
-   if item:IsA("Accessory") and humanoid then
-    local handle=item:FindFirstChild("Handle")
-    local weld=handle and handle:FindFirstChild("AccessoryWeld")
-    if weld and weld:IsA("JointInstance") and weld.Part1 and weld.Part1:IsDescendantOf(character) then
-     item.Parent=character
-    else
-     local ok=pcall(function() humanoid:AddAccessory(item) end)
-     if not ok or item.Parent~=character then item.Parent=character end
-    end
-   else item.Parent=character end
-  end
-  cosmetics[character]=nil; stash:Destroy()
  end
 end
 function A.apply(character,gear)

@@ -177,6 +177,8 @@ local function travel(player,cx,cz,below,source)
  player:SetAttribute("WildsTransition",true)
  local anchored=root.Anchored; root.Anchored=true
  local ok,err=xpcall(function()
+  -- Allow the client to reach fully opaque before changing any terrain.
+  task.wait(.42)
   prewarm(math.floor(x/64),math.floor(z/64),nextLayer,if nextLayer=="cave" then 2 else 1)
   if not player.Parent or character~=player.Character then return end
   local y=layerGround(x,z,nextLayer)
@@ -193,6 +195,7 @@ local function travel(player,cx,cz,below,source)
   positions[tostring(player.UserId)]={stand.X,stand.Y,stand.Z}
   if player.UserId==ownerId then layer=nextLayer; lastPos=positions[tostring(player.UserId)] end
   survivalRevision+=1
+  task.wait(.20)
  end,debug.traceback)
  if root.Parent then root.Anchored=anchored end
  transitioning=false
@@ -201,6 +204,7 @@ local function travel(player,cx,cz,below,source)
 end
 local function loadPlayer(player)
  if not player.Parent or readyPlayers[player] or closing then return end
+ player:SetAttribute("WildsSpawnReady",false)
  local uid=tostring(player.UserId)
  local saved=members[uid] or (if player.UserId==ownerId then {inventory=config.inventory,position=config.position,health=config.health,layer=layer} else {})
  local position=spawn.Position; local which=if player.UserId==ownerId then layer else "surface"
@@ -230,11 +234,16 @@ local function loadPlayer(player)
   if not hum or not root or not readyPlayers[player] then return end
   hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
   first=false
-  character:PivotTo(CFrame.new(respawns[player]+Vector3.new(0,3,0)))
+  local stand=respawns[player]+Vector3.new(0,3,0)
+  root.Anchored=true
+  character:PivotTo(CFrame.new(stand))
+  pcall(function() player:RequestStreamAroundAsync(stand,5) end)
+  if character~=player.Character or not root.Parent then return end
+  root.Anchored=false; player:SetAttribute("WildsSpawnReady",true)
   local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
   healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) healths[uid]=if h>0 then h else 50 end)
-  hum.Died:Connect(function() task.delay(3,respawn) end)
+  hum.Died:Connect(function() player:SetAttribute("WildsSpawnReady",false); task.delay(3,respawn) end)
  end)
  task.spawn(respawn)
 end

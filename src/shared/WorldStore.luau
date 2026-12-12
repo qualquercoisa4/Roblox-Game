@@ -125,7 +125,14 @@ function Store.save(owner,id,token,snapshot,release)
 		if snapshot.treeTiles then w.treeTiles=snapshot.treeTiles end
 		if snapshot.cavePlan then w.cavePlan=snapshot.cavePlan end
 		if snapshot.layer then w.layer=snapshot.layer end
-		if snapshot.minedOres then w.minedOres=snapshot.minedOres end
+		if snapshot.minedOres then
+   local nextOres=snapshot.minedOres
+   for key,old in pairs(w.minedOres or {}) do
+    local bits=nextOres[key] or {0,0}; nextOres[key]=bits
+    for i,value in pairs(old) do if type(value)=="number" then bits[i]=bit32.bor(bits[i] or 0,value) end end
+   end
+   w.minedOres=nextOres
+  end
 		if snapshot.benches then w.benches=snapshot.benches end
 		if snapshot.buildings then w.buildings=snapshot.buildings end
   if snapshot.members then

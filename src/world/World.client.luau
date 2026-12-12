@@ -135,7 +135,7 @@ local function refresh()
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
-	overlay.Visible=not workspace:GetAttribute("WorldReady")
+	overlay.Visible=false
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen")
  header.Visible=showTitle and not overlay.Visible and not blocked and not menuOpen
  healthBox.Visible=not overlay.Visible and not menuOpen and not blocked
@@ -173,7 +173,7 @@ local function caveLight()
  refresh()
 end
 player:GetAttributeChangedSignal("WildsLayer"):Connect(caveLight)
-player:GetAttributeChangedSignal("WildsTransition"):Connect(function() veil.Visible=player:GetAttribute("WildsTransition")==true end)
+-- Passage fade is controlled by WorldLoadingCover, above all gameplay UI.
 player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight() end) end)
 caveLight()
 

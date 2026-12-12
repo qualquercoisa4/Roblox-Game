@@ -53,27 +53,13 @@ local function rock(parent,kind,pos,cx,cz,i,rng,layer)
 end
 function Minerals.populate(cx,cz,parent,height,hub,hasGate)
  local rng=Random.new(bit32.band(bit32.bxor(seed,cx*73856093,cz*19349663),0x7fffffff))
- local wanted=rng:NextInteger(3,8); local count=0; local offset=rng:NextInteger(0,48)
- local sites,used={},{}
- local placed=0
- local function spawn(site,kind)
-  if used[site.i] then return end
-  if hasGate and (site.x-hub.x*4)^2+(site.z-hub.z*4)^2<9^2 then return end
-  local ground=footing(site.x,site.z,site.y,site.h)
-  if not ground then return end
-  used[site.i]=true; placed+=1
-  if not Ore.has(exhausted,cx,cz,site.i) then
-   rock(parent,kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
-  end
- end
- -- Keep the original sequence of site positions and mineral rolls unchanged.
+ local wanted=rng:NextInteger(3,8); local offset=rng:NextInteger(0,48)
+ local count=0; local sites={}
  for j=0,48 do
   local i=(offset+j*23)%49
   local x=cx*64+(1.7+i%7*2.1+rng:NextNumber(-.15,.15))*4
   local z=cz*64+(1.7+math.floor(i/7)*2.1+rng:NextNumber(-.15,.15))*4
   local y,h=height(x,z)
-  local site={i=i,x=x,z=z,y=y,h=h}
-  table.insert(sites,site)
   local clear=(x-hub.x*4)^2+(z-hub.z*4)^2>11.6^2
   if clear and h>11.6 and count<wanted then
    local good=true
@@ -81,18 +67,21 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate)
     local f,c=height(x+d[1],z+d[2]); if c<10 or math.abs(f-y)>2 then good=false end
    end
    if good then
-    site.kind=Ore.kind(rng:NextInteger(0,100)); count+=1
-    spawn(site,site.kind)
+    local kind=Ore.kind(rng:NextInteger(0,100)); count+=1
+    table.insert(sites,{i=i,x=x,z=z,y=y,h=h,kind=kind})
    end
   end
  end
- -- Fill remaining usable sites, including central chambers with no ladder.
- -- Depleted sites count towards the quota, so mining never respawns resources.
- local extra=Random.new(bit32.band(bit32.bxor(seed,cx*17431,cz*91357,81691),0x7fffffff))
- local quota=extra:NextInteger(9,13)
- for _,site in ipairs(sites) do
-  local kind=site.kind or Ore.kind(extra:NextInteger(0,99))
-  if placed<quota and site.h>=9 then spawn(site,kind) end
+ -- Choose a fixed subset before querying physical terrain, including exhausted sites.
+ -- Some chunks are empty; occasional rich chambers offer a small cluster.
+ local roll=Random.new(bit32.band(bit32.bxor(seed,cx*17431,cz*91357,81691),0x7fffffff))
+ local chance=roll:NextNumber()
+ local quota=if chance<.22 then 0 elseif chance<.74 then roll:NextInteger(1,2) elseif chance<.95 then 3 else 4
+ for j=1,math.min(quota,#sites) do
+  local site=sites[j]
+  if Ore.has(exhausted,cx,cz,site.i) then continue end
+  local ground=footing(site.x,site.z,site.y,site.h)
+  if ground then rock(parent,site.kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave") end
  end
 end
 function Minerals.mine(m)

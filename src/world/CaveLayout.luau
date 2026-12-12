@@ -105,6 +105,19 @@ function Cave:sample(x,z)
   -- A broad flat core prevents narrow room entrances at voxel scale.
   h=math.max(h,(1-smooth(n.r*.64,n.r+1.0,d+rough*.48))*n.crown)
   if dx*dx+dz*dz<=3.15^2 then h=math.max(h,4.8) end
+  -- Regional variation: occasional vaulted halls and asymmetric side chambers.
+  local hx,hz=math.floor(n.x/S),math.floor(n.z/S)
+  local variant=hash(self.seed,hx+1831,hz-2903)%12
+  if variant<=2 then
+   local radius=if variant==0 then 11.4 else 8.4
+   local crown=if variant==0 then 13.6 else 9.1
+   local hall=math.sqrt((u*.83)^2+(v*.88)^2)
+   h=math.max(h,(1-smooth(radius*.53,radius+1,hall+rough*.72))*crown)
+  elseif variant<=5 then
+   local side=if variant%2==0 then 1 else -1
+   local pocket=math.sqrt((u-side*4.1)^2+(v+2.8)^2)
+   h=math.max(h,(1-smooth(3.2,6.2,pocket+rough*.6))*7.2)
+  end
  end
  for _,l in ipairs(net.links) do
   local d=math.min(segment(x,z,l.ax,l.az,l.mx,l.mz),segment(x,z,l.mx,l.mz,l.bx,l.bz))

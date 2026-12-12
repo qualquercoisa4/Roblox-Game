@@ -260,8 +260,8 @@ local function loadPlayer(player)
   root.Anchored=false; player:SetAttribute("WildsSpawnReady",true)
   local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
   healths[uid]=hum.Health
-  hum.HealthChanged:Connect(function(h) healths[uid]=if h>0 then h else 50 end)
-  hum.Died:Connect(function() player:SetAttribute("WildsSpawnReady",false); task.delay(3,respawn) end)
+  hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
+  hum.Died:Connect(function() if player.Character~=character then return end; Survival.resetHunger(player); player:SetAttribute("WildsSpawnReady",false); task.delay(3,respawn) end)
  end)
  task.spawn(respawn)
 end

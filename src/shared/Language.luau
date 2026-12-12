@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Comendo..."]={"Eating...","Comiendo..."},
  ["Mar de areia"]={"Sea of sand","Mar de arena"},
  ["Encontre e explore o deserto de dunas."]={"Find and explore the dune desert.","Encuentra y explora el desierto de dunas."},
  ["Visite o deserto"]={"Visit the desert","Visita el desierto"},

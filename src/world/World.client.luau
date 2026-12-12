@@ -23,12 +23,12 @@ local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
  hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
  hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(210,146,52)
- hungerText.Text=tostring(h).." / 20"
+ hungerText.Text=string.format("%.1f / 20",h)
 end
 player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
  local h=c:WaitForChild("Humanoid",10); if not h then return end
- local function draw() healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text=math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
+ local function draw() if player.Character~=c then return end; healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text=math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
  h.HealthChanged:Connect(draw); h:GetPropertyChangedSignal("MaxHealth"):Connect(draw); draw()
 end
 player.CharacterAdded:Connect(health); if player.Character then task.spawn(health,player.Character) end

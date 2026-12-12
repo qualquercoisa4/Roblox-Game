@@ -67,7 +67,7 @@ Run.PreSimulation:Connect(function()
  if not char then return end
  hum=hum or char:FindFirstChildOfClass("Humanoid")
  root=root or char:FindFirstChild("HumanoidRootPart")
- if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") then
+ if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsLayer")=="cave" then
   if swimming then stop() end
   return
  end
@@ -77,6 +77,12 @@ Run.PreSimulation:Connect(function()
   local minDepth=if swimming then 2.25 else 3.2
   local height=if swimming then 2.4 else 1
   local wet=surface and depth>=minDepth and root.Position.Y<=surface+height and os.clock()>=suppressUntil
+  -- A dock/foundation at the waterline must remain a solid walking surface.
+  if wet then
+   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={char}; q.RespectCanCollide=true
+   local floor=workspace:Raycast(root.Position,Vector3.new(0,-(hum.HipHeight+root.Size.Y*.5+.7),0),q)
+   if floor and floor.Instance~=workspace.Terrain and floor.Position.Y>=surface-.35 then wet=false end
+  end
   if wet and not swimming then start()
   elseif not wet and swimming then stop() end
  end

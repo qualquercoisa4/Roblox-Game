@@ -127,7 +127,7 @@ local function tuft(parent,x,y,z,rng)
 		blade.Parent=parent
 	end
 end
-function Forest.populate(parent,cx,cz,seedX,seedZ,height)
+function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree)
 	local x0,z0=cx*SIZE,cz*SIZE
 	local hash=math.floor((cx*73856093+cz*19349663+seedX*100000+seedZ*10000)%2147483647)
 	local rng=Random.new(hash)
@@ -150,11 +150,15 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height)
 		if x*x+z*z>28*28 and rng:NextNumber()<chance and slopeAt(x,z,height)<.78 then
 			local variant=rng:NextInteger(1,#templates)
 			if density<-.10 and variant==4 then variant=2 end
-			local m=templates[variant]:Clone()
-			m.Name=string.format("Tree_%d_%d_%d_%d",cx,cz,ix,iz)
-			m:ScaleTo(rng:NextNumber(.73,1.12))
-			m:PivotTo(CFrame.new(x,ground(x,z)-.65,z)*CFrame.Angles(0,rng:NextNumber(0,math.pi*2),0))
-			m.Parent=parent
+			-- Consume identical random draws even when the climate rejects this tree.
+			local scale=rng:NextNumber(.73,1.12); local yaw=rng:NextNumber(0,math.pi*2)
+			if not allowTree or allowTree(x,z) then
+				local m=templates[variant]:Clone()
+				m.Name=string.format("Tree_%d_%d_%d_%d",cx,cz,ix,iz)
+				m:ScaleTo(scale)
+				m:PivotTo(CFrame.new(x,ground(x,z)-.65,z)*CFrame.Angles(0,yaw,0))
+				m.Parent=parent
+			end
 		end
 	end end
 	-- Small clusters instead of isolated green spheres.

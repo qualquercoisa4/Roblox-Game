@@ -66,3 +66,29 @@ for _,source in ipairs(fresh.sources) do
 end
 local _,again=Layout.enableNatural(migrated); assert(again==false)
 print("Natural climate, nearby river sources, safe migration and persistence passed")
+
+-- Survey several seeds and sizes, verify mouth levels and repeatability.
+for _,width in ipairs({4096,8192,16384}) do
+ local b=Layout.new(width,false).bounds
+ for _,seed in ipairs({7,12345,983127}) do
+  local a=Natural.new(seed,b,function() return false end)
+  local again=Natural.new(seed,b,function() return false end)
+  local near=math.huge
+  for i,src in ipairs(a.sources) do
+   near=math.min(near,math.sqrt(src.x^2+src.z^2))
+   assert(src.x==again.sources[i].x and src.z==again.sources[i].z)
+   local d,w,y=a.river(src.x,src.z)
+   assert(d<.001 and w>10 and y>=12 and y<=28)
+  end
+  assert(near<800)
+  local count=0
+  for i=-4,4 do for j=-4,4 do
+   local x,z=i*width/10,j*width/10
+   local h=a.height(x,z,40,false)
+   assert(h==h and h>-24 and h<112)
+   if a.biome(x,z)=="desert" then count+=1 end
+  end end
+  assert(count>0 and count<81)
+ end
+end
+print("Multi-seed natural world survey passed")

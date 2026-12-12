@@ -672,6 +672,7 @@ local heldUse=false; local useInput; local cookStart=nil; local cookedReady=fals
 local function beginUse(input)
  if heldUse or not ready() or open or pending then return end
  local slot=slots[selected]; if not slot or Items.Definitions[slot.id].kind~="food" then return end
+ if Items.Definitions[slot.id].hunger then remote:FireServer("useFood"); return end
  heldUse=true; useInput=input; remote:FireServer("useFood")
 end
 local function endUse()
@@ -684,14 +685,19 @@ local keep=0
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse)
- foodButton.Text=if heldUse then "Soltar" elseif slot and slot.id=="hare_cooked" then "Comer [F]" else "Usar [F]"
+ local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
+ foodButton.Text=if eatingAt then "Comendo..." elseif heldUse then "Soltar" elseif slot and slot.id=="hare_cooked" then "Comer [F]" else "Usar [F]"
+ foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
  if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end
  if cookStart then
   local elapsed=os.clock()-cookStart
   cookLabel.Visible=ready() and not open
   cookLabel.Text=if cookedReady then string.format("Solte! %.1f s para queimar",math.max(0,8-elapsed)) else string.format("Cozinhando... %.1f / 5 s",math.min(5,elapsed))
- end
+ elseif type(eatingAt)=="number" then
+  cookLabel.Visible=ready() and not open
+  cookLabel.Text="Comendo..."
+ else cookLabel.Visible=false end
 end)
 local confirmationGui=Instance.new("ScreenGui"); confirmationGui.Name="DemolitionConfirmation"; confirmationGui.ResetOnSpawn=false; confirmationGui.IgnoreGuiInset=true; confirmationGui.DisplayOrder=60; confirmationGui.Enabled=false; confirmationGui.Parent=player:WaitForChild("PlayerGui")
 local dim=Instance.new("TextButton"); dim.Text=""; dim.AutoButtonColor=false; dim.Size=UDim2.fromScale(1,1); dim.BackgroundColor3=Color3.fromRGB(8,18,14); dim.BackgroundTransparency=.36; dim.BorderSizePixel=0; dim.Modal=true; dim.Parent=confirmationGui

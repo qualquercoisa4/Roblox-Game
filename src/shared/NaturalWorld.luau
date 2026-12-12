@@ -22,15 +22,21 @@ function M.new(seed,bounds,frozen)
   local radius=span*r(.26,.43)
   table.insert(sites,{x=math.clamp(math.cos(a)*radius,minX+192,maxX-192),z=math.clamp(math.sin(a)*radius,minZ+192,maxZ-192),hot=i%3==1,w=r(.82,1.28)})
  end
- local bins={}
+ local bins={}; local binCount=0
  local function protect(x,z)
   local cx,cz=math.floor(x/64),math.floor(z/64); local k=key(cx,cz)
   local near=bins[k]
-  if not near then
-   near={}
-   for dx=-2,2 do for dz=-2,2 do if frozen(cx+dx,cz+dz) then table.insert(near,{cx+dx,cz+dz}) end end end
-   bins[k]=near
+  if near==nil then
+   if binCount>=4096 then table.clear(bins); binCount=0 end
+   if frozen(cx,cz) then near=false
+   else
+    near={}
+    for dx=-2,2 do for dz=-2,2 do if frozen(cx+dx,cz+dz) then table.insert(near,{cx+dx,cz+dz}) end end end
+   end
+   bins[k]=near; binCount+=1
   end
+  if near==false then return 0 end
+  if #near==0 then return 1 end
   local d=math.huge
   for _,p in ipairs(near) do
    local dx=math.max(p[1]*64-x,0,x-(p[1]+1)*64)
@@ -101,16 +107,17 @@ function M.new(seed,bounds,frozen)
    if ax*ax+az*az>340^2 then course(ax,az,(ax+join.x)*.5-b.dz*60,(az+join.z)*.5+b.dx*60,join.x,join.z,w*.67,r(0,math.pi*2)) end
   end
  end
- local riverBins={}
+ local riverBins={}; local riverBinCount=0
  local function river(x,z)
   local cx,cz=math.floor(x/64),math.floor(z/64); local k=key(cx,cz)
   local list=riverBins[k]
   if not list then
+   if riverBinCount>=4096 then table.clear(riverBins); riverBinCount=0 end
    list={}
    for _,s in ipairs(segments) do
     if cx*64<=s.maxX and (cx+1)*64>=s.minX and cz*64<=s.maxZ and (cz+1)*64>=s.minZ then table.insert(list,s) end
    end
-   riverBins[k]=list
+   riverBins[k]=list; riverBinCount+=1
   end
   local d,w=math.huge,20
   for _,s in ipairs(list) do

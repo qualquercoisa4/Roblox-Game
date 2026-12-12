@@ -457,7 +457,7 @@ local function stopEat(p)
  if e.char then e.char:SetAttribute("WildsEatingAt",nil) end
 end
 local function hungerChanged(p,c)
- local h=math.ceil(c.hunger)
+ local h=math.floor(c.hunger*10+.00001)/10
  if p:GetAttribute("WildsHunger")~=h then p:SetAttribute("WildsHunger",h) end
  local factor=Food.attackFactor(c.hunger)
  if p:GetAttribute("WildsAttackFactor")~=factor then p:SetAttribute("WildsAttackFactor",factor) end
@@ -810,7 +810,7 @@ function Survival.start()
      end
     else
      if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
-     if contexts[p] then contexts[p].hungerTick=os.clock(); contexts[p].sprint=false end
+     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") then contexts[p].sprint=false end end
     end
    end
    flush()

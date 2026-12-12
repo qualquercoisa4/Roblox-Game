@@ -50,8 +50,12 @@ function Chunk.has(cx,cz) return generated[key(cx,cz)]~=nil end
 function Chunk.generate(cx,cz,profile)
 	if not Chunk.valid(cx,cz) or Chunk.has(cx,cz) then return end
 	local x0,z0=cx*SIZE,cz*SIZE
+	local memo={}
 	local function height(x,z)
-		return if profile and profile.height then profile.height(x,z,Chunk.height) else Chunk.height(x,z)
+		local row=memo[x]; if not row then row={}; memo[x]=row end
+		local h=row[z]
+		if h==nil then h=if profile and profile.height then profile.height(x,z,Chunk.height) else Chunk.height(x,z); row[z]=h end
+		return h
 	end
 	local materials,occupancies=table.create(N),table.create(N)
 	for x=1,N do
@@ -80,12 +84,20 @@ function Chunk.generate(cx,cz,profile)
 	local f=Instance.new("Folder")
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
-	if profile and profile.populate then profile.populate(f,cx,cz,seedX,seedZ,height) else Forest.populate(f,cx,cz,seedX,seedZ,height) end
-	for _,obj in ipairs(f:GetChildren()) do
-		if obj:IsA("BasePart") and obj.Name=="Stone" then obj:Destroy() end
+	local populated,failure=pcall(function()
+		if profile and profile.populate then profile.populate(f,cx,cz,seedX,seedZ,height) else Forest.populate(f,cx,cz,seedX,seedZ,height) end
+		for _,obj in ipairs(f:GetChildren()) do
+			if obj:IsA("BasePart") and obj.Name=="Stone" then obj:Destroy() end
+		end
+		Caves.decorate(cx,cz,f,height)
+		Edits.apply(cx,cz,f)
+	end)
+	if not populated then
+		-- Don't mark a failed partial chunk as loaded forever.
+		f:Destroy(); generated[key(cx,cz)]=nil
+		terrain:FillBlock(CFrame.new(cx*SIZE+SIZE/2,(MIN_Y+MAX_Y)/2,cz*SIZE+SIZE/2),Vector3.new(SIZE,MAX_Y-MIN_Y,SIZE),Enum.Material.Air)
+		error(string.format("Populate chunk (%d,%d): %s",cx,cz,tostring(failure)))
 	end
-	Caves.decorate(cx,cz,f,height)
-	Edits.apply(cx,cz,f)
 end
 function Chunk.entries() return generated end
 function Chunk.remove(cx,cz)

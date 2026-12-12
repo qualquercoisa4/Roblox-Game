@@ -145,7 +145,7 @@ function Caves.decorate(cx,cz,parent,height)
  if not plan or not plan.sites[key(cx,cz)] then return end
  local k=key(cx,cz)
  local patch=Layout.patchAt(layout,cx,cz)
- if not layout.natural and patch and patch.id=="river_valley" then gates[k]=false; return end
+ if patch and patch.id=="river_valley" and (not layout.natural or Layout.seen({explored=layout.natural.protected},cx,cz)) then gates[k]=false; return end
  if gates[k]==false then return end
  local gate=gates[k]
  local starter=plan.starter

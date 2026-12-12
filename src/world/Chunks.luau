@@ -32,7 +32,7 @@ local function landHeight(x,z,base)
  if factor<=0 then return oldHeight(x,z,base) end
  local h=base(x,z)
  -- Fade old patch topography out near protected land. No sudden cliffs at old chunk edges.
- if factor<1 then h=oldHeight(x,z,base)+(h-oldHeight(x,z,base))*factor end
+ if factor<1 then local old=oldHeight(x,z,base); h=old+(h-old)*factor end
  return natural.height(x,z,h,false)
 end
 local function waterStrips(parent,cx,cz,height)
@@ -98,7 +98,11 @@ local function profile(cx,cz)
    return if d<w+6 or natural.biome(x,z)=="desert" then Enum.Material.Sand else base
   end,
   populate=function(parent,x,z,sx,sz,height)
-   Forest.populate(parent,x,z,sx,sz,height)
+   Forest.populate(parent,x,z,sx,sz,height,function(px,pz)
+    if natural.protect(px,pz)<=.55 then return true end
+    local d,w=natural.river(px,pz)
+    return natural.biome(px,pz)~="desert" and d>=w+9
+   end)
    for _,obj in ipairs(parent:GetChildren()) do
     if obj:IsA("Model") or obj:IsA("BasePart") then
      local at=obj:GetPivot().Position

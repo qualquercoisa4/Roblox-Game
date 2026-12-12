@@ -7,6 +7,7 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Cycle=require(RS:WaitForChild("WorldCycle"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
@@ -260,7 +261,7 @@ end
 local function start(player,record)
 	config=record
 	workspace:SetAttribute("WildsElapsed",math.max(0,record.worldTime or 0))
-	workspace:SetAttribute("WildsNight",(record.worldTime or 0)%600>=300)
+	workspace:SetAttribute("WildsNight",Cycle.night(record.worldTime or 0))
 	lastPos=copy(record.position)
 	baseTime=record.playTime or 0
 	sessionStart=os.time()
@@ -364,7 +365,7 @@ local function start(player,record)
   local prev=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
   while not released do
    task.wait(.5); local now=os.clock()
-   if not closing then elapsed+=math.max(0,now-prev); workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",elapsed%600>=300)
+   if not closing then elapsed+=math.max(0,now-prev); workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",Cycle.night(elapsed))
     if now-lastGrowth>=5 then lastGrowth=now; Edits.grow(Chunk.entries()) end
    end
    prev=now

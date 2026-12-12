@@ -656,8 +656,10 @@ Run.RenderStepped:Connect(function()
   end
   preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
   if kind=="wood_foundation" then
-   if c and not c.support then BuildRules.extendFoundation(preview,c,player:GetAttribute("WildsLayer") or "surface")
-   else for _,p in ipairs(preview:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end end
+   local signature=if c then tostring(c.p)..":"..tostring(c.angle)..":"..tostring(c.support) else ""
+   if c and not c.support then
+    if preview:GetAttribute("SupportPreview")~=signature then BuildRules.extendFoundation(preview,c,player:GetAttribute("WildsLayer") or "surface"); preview:SetAttribute("SupportPreview",signature) end
+   else preview:SetAttribute("SupportPreview",nil); for _,p in ipairs(preview:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end end
   end
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
  end

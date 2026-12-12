@@ -586,7 +586,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not usable() or not slot or not BuildModels.isHammer(slot.id) or not head or c~=inventory.revision or dropCount>=MAX_DROPS or player:GetAttribute("WildsLayer")=="cave" or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) or typeof(b)~="Instance" or not b:IsA("BasePart") then send(ack); return end
   local id=b:GetAttribute("WildsStumpId"); local d=a-head.Position
   if type(id)~="string" or d.Magnitude<.05 or not b.Parent then send(ack); return end
-  local cx,cz=math.floor(b.Position.X/64),math.floor(b.Position.Z/64)
+  local k=b.Parent.Name; local x,z=k:match("^(-?%d+):(-?%d+)$"); local cx,cz=tonumber(x),tonumber(z)
+  if not cx or not cz then send(ack); return end
   local entry=Chunk.entries()[cx..":"..cz]
   if not entry or entry.folder~=b.Parent then send(ack); return end
   local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}

@@ -180,6 +180,9 @@
       },
       "ArmorModels": {
         "$path": "src/shared/ArmorModels.luau"
+      },
+      "WorldCycle": {
+        "$path": "src/shared/WorldCycle.luau"
       }
     }
   }

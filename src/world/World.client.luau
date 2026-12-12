@@ -153,6 +153,7 @@ player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(refresh)
 refresh()
 
 local Lighting=game:GetService("Lighting")
+local Cycle=require(RS:WaitForChild("WorldCycle"))
 local lamp
 local function caveLight()
  local below=player:GetAttribute("WildsLayer")=="cave"
@@ -184,9 +185,10 @@ local stamp=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 
 workspace:GetAttributeChangedSignal("WildsElapsed"):Connect(function() elapsed=workspace:GetAttribute("WildsElapsed") or 0; stamp=os.clock() end)
 local function lighting()
  local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
- local hour=(6+(seconds%600)*24/600)%24
+ local hour=Cycle.hour(seconds)
  Lighting.ClockTime=hour
  local below=player:GetAttribute("WildsLayer")=="cave"
+ if not atmosphere then atmosphere=Lighting:FindFirstChild("ForestAtmosphere") end
  if below then
   Lighting.Ambient=C(28,30,34); Lighting.OutdoorAmbient=C(19,23,27); Lighting.Brightness=.75; Lighting.ExposureCompensation=-.35
   Lighting.ColorShift_Top=C(0,0,0); rays.Enabled=false

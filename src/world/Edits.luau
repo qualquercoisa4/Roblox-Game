@@ -1,6 +1,7 @@
 local Edits={}
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
+local Cycle=require(game:GetService("ReplicatedStorage"):WaitForChild("WorldCycle"))
 local data,tiles,cleared,plants
 local plantCount=0
 local MAX_PLANTS=2500
@@ -16,7 +17,7 @@ function Edits.plants() return plants end
 local function plantBucket(cx,cz) return plants[cx..":"..cz] end
 local function growthStage(v)
  local elapsed=workspace:GetAttribute("WildsElapsed") or 0
- return math.clamp(math.floor((elapsed-v.born)/60),0,20)
+ return Cycle.stage(elapsed,v.born)
 end
 local function refreshPlant(folder,id,v)
  if v.felled then Edits.stump(folder,id,v.pos); return end
@@ -48,10 +49,7 @@ function Edits.clearStump(cx,cz,id)
   return true
  end
  local n=Bits.index(id,cx,cz)
- if n then
-  if not Bits.has(tiles,cx,cz,n) then return false end
-  return Bits.set(cleared,cx,cz,n)
- end
+ if n and Bits.has(tiles,cx,cz,n) then return Bits.set(cleared,cx,cz,n) end
  local old=bucket(cx,cz)
  if not old or not old.trees or not old.trees[id] or old.trees[id].stumpCleared then return false end
  old.trees[id].stumpCleared=true; return true
@@ -108,7 +106,8 @@ function Edits.apply(cx,cz,folder)
 	if not b then return end
 	for id,v in pairs(b.trees or {}) do
   local tree=folder:FindFirstChild(id); if tree then tree:Destroy() end
-  if type(v)=="table" and v.pos and not v.stumpCleared then Edits.stump(folder,id,v.pos) end
+  local idx=Bits.index(id,cx,cz)
+  if type(v)=="table" and v.pos and not v.stumpCleared and not (idx and Bits.has(cleared,cx,cz,idx)) then Edits.stump(folder,id,v.pos) end
  end
 	for id,p in pairs(b.parts or {}) do block(folder,id,p) end
 end

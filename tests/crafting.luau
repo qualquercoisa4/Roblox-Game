@@ -108,3 +108,16 @@ local oldLedger=Ach.new({version=3,progress={bars=5},earned={bars=true,home=true
 assert(Ach.completed(oldLedger).bars and Ach.completed(oldLedger).home and oldLedger.earned.retired)
 assert(not Ach.completed(oldLedger).anvil_craft)
 print("Iron equipment transactions and achievement retention passed")
+
+local Cycle=require("../src/shared/WorldCycle")
+assert(Cycle.hour(0)==6 and Cycle.hour(300)==18 and Cycle.hour(450)==0 and Cycle.hour(600)==6)
+assert(not Cycle.night(299.9) and Cycle.night(300) and not Cycle.night(600))
+assert(Cycle.stage(0,0)==0 and Cycle.stage(60,0)==1 and Cycle.stage(600,0)==10 and Cycle.stage(1199,0)==19 and Cycle.stage(1200,0)==20)
+assert(Cycle.stage(2400,1200)==20 and Cycle.stage(400,500)==0)
+local StumpBits=require("../src/shared/TreeBits")
+local felled,cleared={},{}
+assert(StumpBits.set(felled,-2,3,7) and not StumpBits.has(cleared,-2,3,7))
+assert(StumpBits.set(cleared,-2,3,7) and not StumpBits.set(cleared,-2,3,7))
+assert(StumpBits.has(felled,-2,3,7) and StumpBits.has(cleared,-2,3,7) and not StumpBits.has(cleared,-2,3,8))
+assert(Items.Definitions.tree_seed.max==99)
+print("World cycle, tree growth and stump flags passed")

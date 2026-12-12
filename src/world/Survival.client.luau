@@ -444,7 +444,10 @@ for key,g in pairs(gearCells) do
    local d=Items.Definitions[slots[source].id]
    if d.slot~=key then showNotice("Equipamento incompatível."); return end
    request("equipArmor",source,key); source=false; split=false; refresh()
-  elseif gearState[key] then request("unequipArmor",key,false) end
+  elseif gearState[key] then
+   local free=false; for i=1,Items.Slots do if not slots[i] then free=true; break end end
+   if free then request("unequipArmor",key,false) else showNotice("Inventário cheio.") end
+  end
  end)
 end
 local function move(a,b)

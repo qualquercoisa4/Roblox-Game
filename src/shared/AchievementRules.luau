@@ -43,7 +43,7 @@ A.nodes={
  {id="iron_pick",name="O ferro abre caminho",description="Use a bigorna para forjar uma picareta de ferro.",goal="Fabrique uma picareta de ferro",target=1,icon="iron_pickaxe",parents={"anvil_place"},x=12,y=3},
  {id="iron_blade",name="Aço de vontade",description="Forje uma lâmina de ferro na bigorna.",goal="Fabrique uma espada de ferro",target=1,icon="iron_sword",parents={"anvil_place"},x=12,y=2},
  {id="iron_wood",name="Corte preciso",description="Forje um machado de ferro na bigorna.",goal="Fabrique um machado de ferro",target=1,icon="iron_axe",parents={"anvil_place"},x=12,y=4},
- {id="iron_armor",name="Vestido para a batalha",description="Use ferro e couro na bigorna.",goal="Fabrique peças de armadura de ferro",target=1,icon="iron_chestplate",parents={"anvil_place"},x=13,y=3},
+ {id="iron_armor",name="Vestido para a batalha",description="Use barras de ferro na bigorna.",goal="Fabrique uma peça de armadura de ferro",target=1,icon="iron_chestplate",parents={"anvil_place"},x=13,y=3},
  {id="armor_wear",name="Proteção de ferro",description="Selecione uma peça e coloque-a no espaço correspondente.",goal="Equipe uma armadura",target=1,icon="iron_helmet",parents={"iron_armor"},x=14,y=3},
 }
 local v2={

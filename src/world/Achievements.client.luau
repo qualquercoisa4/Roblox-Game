@@ -116,7 +116,7 @@ local function updateTracker()
  if not state then objective.Text="Carregando conquistas..."; goal.Text=""; bar.Visible=false
  elseif n then objective.Text=n.name; goal.Text=goalText(n); bar.Visible=true; fill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
  else objective.Text="Nenhum objetivo fixado."; goal.Text=Language.text("Clique para escolher um."); bar.Visible=false end
- tracker.Visible=workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible
+ tracker.Visible=workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible
 end
 local function icon(parent,n)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-10,1,-10); view.Position=UDim2.fromOffset(5,5); view.BackgroundTransparency=1; view.ZIndex=parent.ZIndex+1; view.Active=false; view.Ambient=Color3.fromRGB(207,207,194); view.LightColor=Color3.fromRGB(255,241,210); view.LightDirection=Vector3.new(-1,-1,-1); view.Parent=parent
@@ -213,6 +213,7 @@ local function visibility()
  if player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") then toast.Visible=false else toastNext() end
 end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(visibility)
+player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(visibility)

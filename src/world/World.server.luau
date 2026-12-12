@@ -133,7 +133,12 @@ local function ground(x,z)
 	local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-150,0),terrainParams)
 	return if hit then hit.Position.Y else Chunk.height(x,z)
 end
-event.OnServerEvent:Connect(function(player,action)
+local passageReady={}
+event.OnServerEvent:Connect(function(player,action,nonce)
+ if action=="passageCovered" then
+  local request=passageReady[player]; if request and nonce==request.nonce and os.clock()-request.start>=.25 then request.covered=true end
+  return
+ end
 	if action=="return" then returnLobby(player)
 	elseif (action=="save" or action=="nativeSave") and readyPlayers[player] and acquired and not released and not closing and not transitioning and not busy[player] and workspace:GetAttribute("WorldReady")==true then
 		local now=os.clock()
@@ -174,16 +179,20 @@ local function travel(player,cx,cz,below,source)
  local x,z=Caves.destination(cx,cz,below)
  if not x then return end
  transitioning=true
+ local nonce=tostring(os.clock())..":"..tostring(player.UserId)
+ local cover={nonce=nonce,start=os.clock(),covered=false}; passageReady[player]=cover
+ player:SetAttribute("WildsPassageNonce",nonce)
  player:SetAttribute("WildsTransition",true)
  local anchored=root.Anchored; root.Anchored=true
  local ok,err=xpcall(function()
-  -- Allow the client to reach fully opaque before changing any terrain.
-  task.wait(.42)
+  -- Abort rather than expose a teleport if the cover has not appeared.
+  while not cover.covered and player.Parent and os.clock()-cover.start<4 do task.wait(.05) end
+  if not cover.covered or not player.Parent or character~=player.Character then error("Passage cover not acknowledged") end
   prewarm(math.floor(x/64),math.floor(z/64),nextLayer,if nextLayer=="cave" then 2 else 1)
   if not player.Parent or character~=player.Character then return end
   local y=layerGround(x,z,nextLayer)
   local stand=Vector3.new(x,y+math.max(3,hum.HipHeight+root.Size.Y/2+.5),z)
-  pcall(function() player:RequestStreamAroundAsync(stand,3) end)
+  pcall(function() player:RequestStreamAroundAsync(stand,5) end)
   if not player.Parent or character~=player.Character then return end
   character:PivotTo(CFrame.new(stand))
   root.AssemblyLinearVelocity=Vector3.zero
@@ -198,7 +207,7 @@ local function travel(player,cx,cz,below,source)
   task.wait(.20)
  end,debug.traceback)
  if root.Parent then root.Anchored=anchored end
- transitioning=false
+ passageReady[player]=nil; transitioning=false
  if player.Parent then player:SetAttribute("WildsTransition",false) end
  if not ok then warn("Cave passage failed:",err); notify(player,"Não foi possível usar a passagem.") end
 end
@@ -256,7 +265,7 @@ local function start(player,record)
 	members=record.members or {}; record.members=members
  workspace:SetAttribute("WorldMode",Directory.settings(record.settings).mode)
  Survival.init(record,player,function(who)
-  return acquired and not released and not closing and not busy[who] and not who:GetAttribute("WildsTransition") and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[who]==true
+  return acquired and not released and not closing and not busy[who] and not who:GetAttribute("WildsTransition") and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[who]==true and who:GetAttribute("WildsSpawnReady")==true
 	end,function() survivalRevision+=1 end)
 	workspace:SetAttribute("WorldName",record.name)
 	workspace:SetAttribute("WorldSize",record.size)

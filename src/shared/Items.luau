@@ -1,13 +1,13 @@
 local Items={}
 Items.Definitions={
- anvil={name="Bigorna",kind="placeable",max=16,model="anvil"},
+ anvil={name="Bigorna",kind="placeable",max=1,model="anvil"},
  iron_pickaxe={name="Picareta de ferro",kind="tool",max=1,model="iron_pickaxe",tier=3,power=3},
  iron_axe={name="Machado de ferro",kind="tool",max=1,model="iron_axe",power=3},
  iron_sword={name="Espada de ferro",kind="weapon",max=1,model="iron_sword",damage=12},
  iron_hammer={name="Martelo de ferro",kind="tool",max=1,model="iron_hammer"},
  iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=.04},
- iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=.07},
- iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=.04},
+ iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=.06},
+ iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=.05},
  slime_gel={name="Gosma",kind="material",max=99,model="slime_gel"},
  leather={name="Couro",kind="material",max=99,model="leather"},
  fur={name="Pelos",kind="material",max=99,model="fur"},

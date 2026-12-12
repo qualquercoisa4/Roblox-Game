@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local RS=game:GetService("ReplicatedStorage")
 local Language=require(RS:WaitForChild("Language"))
+local event=RS:WaitForChild("WorldEvent")
 local p=Players.LocalPlayer
 local gui=Instance.new("ScreenGui"); gui.Name="WorldLoadingCover"; gui.IgnoreGuiInset=true; gui.ResetOnSpawn=false; gui.DisplayOrder=1000; gui.Parent=p:WaitForChild("PlayerGui")
 local root=Instance.new("CanvasGroup"); root.Size=UDim2.fromScale(1,1); root.BackgroundColor3=Color3.fromRGB(12,23,20); root.BorderSizePixel=0; root.Active=true; root.Parent=gui
@@ -18,7 +19,7 @@ end end
 table.sort(cells,function(a,b) if a.d~=b.d then return a.d<b.d end; if a.z~=b.z then return a.z<b.z end; return a.x<b.x end)
 local status=label("Gerando terreno...",86,36,14)
 local percent=label("",124,24,13)
-local painted=0; local tween; local serial=0; local mode=""
+local painted=0; local tween; local serial=0; local mode="init"
 local function paint(progress,cave)
  local n=math.floor(progress*#cells+.5)
  for i,c in ipairs(cells) do
@@ -38,7 +39,8 @@ local function update()
    local was=gui.Enabled; gui.Enabled=true
    if mode=="travel" then
     if not was then root.GroupTransparency=1 end
-    tween=Tween:Create(root,TweenInfo.new(.30,Enum.EasingStyle.Quad),{GroupTransparency=0}); tween:Play()
+    tween=Tween:Create(root,TweenInfo.new(.30,Enum.EasingStyle.Quad),{GroupTransparency=0})
+    tween.Completed:Once(function(state) if serial==id and state==Enum.PlaybackState.Completed then event:FireServer("passageCovered",p:GetAttribute("WildsPassageNonce")) end end); tween:Play()
    else root.GroupTransparency=0 end
   else
    tween=Tween:Create(root,TweenInfo.new(.45,Enum.EasingStyle.Quad),{GroupTransparency=1}); tween.Completed:Once(function(state) if serial==id and state==Enum.PlaybackState.Completed then gui.Enabled=false end end); tween:Play()

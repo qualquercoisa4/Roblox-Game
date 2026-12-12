@@ -539,13 +539,19 @@ local function targetAt(screen)
  end
 end
 local lastSwing=-10
-local function attack(target)
+local function attack(target,screen)
  if not ready() or open then return end
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75) then return end
  if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.kind~="weapon" then return end
- lastSwing=os.clock(); remote:FireServer("attack",target)
+ lastSwing=os.clock()
+ local cam=workspace.CurrentCamera
+ local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
+ if d.kind=="weapon" then
+  local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir) end
+ end
+ remote:FireServer("attack",target,dir)
 end
 local rotation=0
 local inverted=false
@@ -646,7 +652,7 @@ local function useWorld(screen)
   else showNotice("Encaixe inválido.") end
  elseif slots[selected] and BuildModels.isHammer(slots[selected].id) then
   local hit=getPoint(if UIS.TouchEnabled then aimedScreen() else screen); if hit then request("demolish",hit.Position,false) end
- else attack(targetAt(screen)) end
+ else attack(targetAt(screen),screen) end
 end
 UIS.TouchTapInWorld:Connect(function(pos,processed)
  if not processed and not open and not inCell(pos) then useWorld(pos) end
@@ -773,14 +779,17 @@ Run.PreSimulation:Connect(function()
  end
  if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
  local start=c:GetAttribute("WildsSwingAt")
+ local localStart=c:GetAttribute("LocalSwordStart")
+ local predicted=type(localStart)=="number" and workspace:GetServerTimeNow()-localStart<.65 and (not start or start-localStart<.4)
+ if predicted then start=localStart end
  if not start then return end
  local t=workspace:GetServerTimeNow()-start
  if t<0 or t>.65 then return end
  local a,b,d
- if c:GetAttribute("WildsSwingKind")=="sword" then
-  a=sample(t,{{0,v(65,-65,28)},{.085,v(87,30,-48)},{.23,v(58,70,-34)},{.58,v(0,0,0)}})
-  b=sample(t,{{0,v(30,0,0)},{.085,v(8,0,0)},{.58,v(0,0,0)}})
-  d=sample(t,{{0,v(0,-22,0)},{.085,v(0,35,0)},{.58,v(0,0,0)}})
+ if predicted or c:GetAttribute("WildsSwingKind")=="sword" then
+  a=sample(t,{{0,v(28,0,10)},{.08,v(65,-64,55)},{.15,v(88,25,-65)},{.25,v(65,65,-48)},{.42,v(22,10,-8)},{.58,v(0,0,0)}})
+  b=sample(t,{{0,v(12,0,0)},{.08,v(48,0,0)},{.15,v(8,0,0)},{.30,v(15,0,0)},{.58,v(0,0,0)}})
+  d=sample(t,{{0,v(0,0,0)},{.08,v(0,-28,0)},{.15,v(0,38,0)},{.30,v(0,15,0)},{.58,v(0,0,0)}})
  else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end)

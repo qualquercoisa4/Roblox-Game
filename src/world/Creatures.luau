@@ -27,49 +27,55 @@ local function sight(from,to,exclude,target)
  local hit=workspace:Raycast(from,to-from,q)
  return not hit or (target and hit.Instance:IsDescendantOf(target))
 end
+-- Anchored, server-authoritative collider; rendering never relies on sleeping rigid bodies.
 local function spawn(kind,at)
  local slime=kind=="slime"
  local m=Instance.new("Model"); m.Name=if slime then "ForestSlime" else "Hare"
- local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if slime then Vector3.new(3.05,2.55,3.05) else Vector3.new(1.85,1.75,2.65)
- root.Transparency=1; root.CanCollide=true; root.CanTouch=false; root.Anchored=false; root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2+.08,0)); root.Parent=m
- root.CustomPhysicalProperties=PhysicalProperties.new(.65,.7,0,1,1)
- local function part(name,size,x,y,z,col,shape,angle)
-  local p=Instance.new("Part"); p.Name=name; p.Size=size; p.Color=col; p.Material=Enum.Material.SmoothPlastic; p.Shape=shape or Enum.PartType.Block
-  p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Massless=true; p.CastShadow=false; p.CFrame=root.CFrame*CFrame.new(x,y,z)*CFrame.Angles(0,0,angle or 0); p.Parent=m
-  local w=Instance.new("Weld"); w.Part0=root; w.Part1=p; w.C0=root.CFrame:ToObjectSpace(p.CFrame); w.Parent=p
-  return p
- end
- if slime then
-  local col=Color3.fromRGB(117,168,75):Lerp(Color3.fromRGB(152,188,93),rng:NextNumber(0,.65))
-  local p=part("Gel",Vector3.new(3.5,2.65,3.5),0,0,0,col,Enum.PartType.Ball); p.Transparency=.13
-  part("Core",Vector3.new(2.4,1.65,2.4),0,-.2,0,col,Enum.PartType.Ball)
-  for _,x in ipairs({-.66,.66}) do part("Eye",Vector3.new(.28,.36,.16),x,.25,-1.55,Color3.fromRGB(39,55,29),Enum.PartType.Ball) end
- else
-  local fur=if rng:NextNumber()<.65 then Color3.fromRGB(149,112,77) else Color3.fromRGB(120,102,87)
-  local pale=Color3.fromRGB(223,201,166)
-  part("Body",Vector3.new(1.6,1.8,2.65),0,.1,.32,fur,Enum.PartType.Ball)
-  part("Belly",Vector3.new(1.2,1.1,1.5),0,-.25,-.48,pale,Enum.PartType.Ball)
-  part("Tail",Vector3.new(.68,.7,.7),0,.25,1.55,pale,Enum.PartType.Ball)
-  part("Head",Vector3.new(1.32,1.25,1.35),0,.74,-.98,fur,Enum.PartType.Ball)
-  part("Muzzle",Vector3.new(.9,.62,.8),0,.45,-1.55,pale,Enum.PartType.Ball)
-  part("Nose",Vector3.new(.26,.21,.23),0,.62,-1.93,Color3.fromRGB(66,48,49),Enum.PartType.Ball)
-  for _,x in ipairs({-1,1}) do
-   part("Ear",Vector3.new(.4,1.7,.48),x*.4,1.9,-.85,fur,Enum.PartType.Ball,x*-.17)
-   part("InnerEar",Vector3.new(.23,1.31,.24),x*.4,1.9,-1.07,Color3.fromRGB(199,154,146),Enum.PartType.Ball,x*-.17)
-   part("Eye",Vector3.new(.23,.26,.23),x*.58,.91,-1.35,Color3.fromRGB(36,30,28),Enum.PartType.Ball)
-   part("HindLeg",Vector3.new(.76,.85,1.25),x*.6,-.44,.64,fur,Enum.PartType.Ball)
-   part("Foreleg",Vector3.new(.4,.72,.48),x*.39,-.48,-.72,pale,Enum.PartType.Ball)
-  end
- end
- local a=Instance.new("Attachment"); a.Parent=root
- local buoy=Instance.new("VectorForce"); buoy.Attachment0=a; buoy.RelativeTo=Enum.ActuatorRelativeTo.World; buoy.ApplyAtCenterOfMass=true; buoy.Force=Vector3.new(0,root.AssemblyMass*math.max(0,workspace.Gravity-72),0); buoy.Parent=root
- local align=Instance.new("AlignOrientation"); align.Mode=Enum.OrientationAlignmentMode.OneAttachment; align.Attachment0=a; align.MaxTorque=1e6; align.Responsiveness=22; align.CFrame=CFrame.identity; align.Parent=root
- m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",if slime then 15 else 9); m:SetAttribute("MaxHealth",if slime then 15 else 9); m.Parent=folder
- buoy.Force=Vector3.new(0,root.AssemblyMass*math.max(0,workspace.Gravity-72),0)
- pcall(function() root:SetNetworkOwner(nil) end)
+ local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if slime then Vector3.new(3.08,2.68,3.08) else Vector3.new(1.84,2.56,1.84)
+ root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
+ root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
  local hp=if slime then 15 else 9
- live[m]={kind=kind,root=root,align=align,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,hit=false,alert=0,flee=0,goal=at,dir=Vector3.zAxis,investigate=nil,recoil=0}
+ m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
+ m:SetAttribute("FurVariant",rng:NextNumber()); m:SetAttribute("Motion","idle"); m.Parent=folder
+ live[m]={kind=kind,root=root,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,grounded=true,hit=false,alert=0,flee=0,goal=at,dir=Vector3.new(0,0,-1),investigate=nil,recoil=0,velocity=Vector3.zero,feet=at,blocked=0}
  return live[m]
+end
+-- The cast excludes characters and other creatures, but not solid terrain, doors or walls.
+local moveQuery=RaycastParams.new(); moveQuery.FilterType=Enum.RaycastFilterType.Exclude; moveQuery.RespectCanCollide=true; moveQuery.IgnoreWater=true
+local function move(e,dt,desired,players)
+ local feet=e.feet; local half=e.root.Size.Y*.5
+ local excluded={folder}; for _,p in ipairs(players) do table.insert(excluded,p.char) end
+ moveQuery.FilterDescendantsInstances=excluded
+ local delta=planar(desired)*dt; local nextFeet=feet+delta
+ local terrain=surface(nextFeet)
+ if not terrain or (e.grounded and terrain.Y-feet.Y>2.2) then delta=Vector3.zero; nextFeet=feet end
+ if delta.Magnitude>.001 then
+  local center=feet+Vector3.new(0,half+.35,0)
+  local hit=workspace:Blockcast(CFrame.new(center),Vector3.new(e.root.Size.X*.78,e.root.Size.Y*.65,e.root.Size.Z*.78),delta,moveQuery)
+  if hit then
+   local travel=math.max(0,hit.Distance-.10)
+   nextFeet=feet+delta.Unit*math.min(delta.Magnitude,travel)
+   if travel<delta.Magnitude*.3 then e.blocked=math.min(3,e.blocked+1) end
+  else e.blocked=math.max(0,e.blocked-1) end
+ end
+ local floor=workspace:Raycast(Vector3.new(nextFeet.X,feet.Y+2.3,nextFeet.Z),Vector3.new(0,-20,0),moveQuery)
+ local floorY=floor and floor.Normal.Y>.48 and floor.Position.Y or nil
+ if not floorY then local g=surface(nextFeet); if g and g.Y<=feet.Y+2.3 then floorY=g.Y end end
+ if e.grounded and desired.Y<=0 and floorY and math.abs(floorY-feet.Y)<=2.3 then
+  nextFeet=Vector3.new(nextFeet.X,floorY,nextFeet.Z); e.velocity=Vector3.new(desired.X,0,desired.Z)
+ else
+  local vy=desired.Y-72*dt; local dy=(desired.Y+vy)*.5*dt
+  if dy>0 then
+   local roof=workspace:Blockcast(CFrame.new(nextFeet+Vector3.new(0,half,0)),e.root.Size*.72,Vector3.new(0,dy,0),moveQuery)
+   if roof then dy=math.max(0,roof.Distance-.06); vy=0 end
+  end
+  local y=feet.Y+dy
+  if floorY and vy<=0 and y<=floorY then y=floorY; vy=0; e.grounded=true else e.grounded=false end
+  nextFeet=Vector3.new(nextFeet.X,y,nextFeet.Z); e.velocity=Vector3.new(desired.X,vy,desired.Z)
+ end
+ e.feet=nextFeet
+ local center=nextFeet+Vector3.new(0,half,0)
+ e.root.CFrame=CFrame.lookAt(center,center+e.dir)
 end
 function M.init(fn)
  loot=fn; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
@@ -80,7 +86,8 @@ function M.hit(m,amount,origin,attacker)
  local e=live[m]; if not e or amount<=0 then return false end
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
  e.flee=5; e.alert=5; e.lastSeen=origin; e.timer=0; e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
- e.root.AssemblyLinearVelocity=e.dir*27+Vector3.new(0,12,0)
+ e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true
+ m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
   local at=e.root.Position
@@ -116,14 +123,14 @@ local function candidate(p,players,kind)
    local roof=RaycastParams.new(); roof.FilterType=Enum.RaycastFilterType.Exclude; roof.FilterDescendantsInstances={folder}
    local cover=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,22,0),roof)
    if slime and cover and cover.Instance:IsDescendantOf(workspace:FindFirstChild("PlacedBuildings") or folder) then continue end
-   local e=spawn(kind,at); if slime and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=12 end
+   local e=spawn(kind,at); if slime and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
    return true
   end
  end
  return false
 end
 function M.tick(contexts)
- local now=os.clock(); local dt=math.clamp(now-last,0,.25); last=now
+ local now=os.clock(); local dt=math.clamp(now-last,0,.12); last=now
  local players={}
  for p in pairs(contexts) do
   local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local root=c and c:FindFirstChild("HumanoidRootPart")
@@ -135,30 +142,32 @@ function M.tick(contexts)
   local g=surface(pos)
   if not victim or distance>(if slime then 176 else 152) or pos.Y< -12 or not g then remove(m); continue end
   if slime then ns+=1 else nh+=1 end
-  local grounded=g and pos.Y-root.Size.Y/2<=g.Y+.55 and root.AssemblyLinearVelocity.Y<=2
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
   local delta=victim.root.Position-pos
+  local motion="idle"; local desired=e.velocity
   if slime then
-   if distance<68 and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position end
-   if grounded and e.air then e.air=false; e.timer=rng:NextNumber(.35,1) end
-   if grounded and e.timer<=0 and e.recoil<=0 then
+   if distance<68 and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
+   if distance>96 then e.alert=0 end
+   if e.grounded and e.air then e.air=false; e.timer=rng:NextNumber(.35,1) end
+   if e.grounded and e.timer<=0 and e.recoil<=0 then
     local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
-     dir=unit(planar(e.lastSeen-pos))
-     if rng:NextNumber()<.1 then dir=-dir end
+     dir=unit(planar(e.lastSeen-pos)); if rng:NextNumber()<.1 then dir=-dir end
      dir=rotated(dir,rng:NextNumber(-.45,.45))
-    elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=unit(planar(e.investigate-pos)); speed*=.9
+    elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=rotated(unit(planar(e.investigate-pos)),rng:NextNumber(-.30,.30)); speed*=.9
     else speed*=.55 end
-    if not surface(pos+dir*8) then dir=Vector3.zero end
-    e.dir=dir; if dir.Magnitude>.01 then e.align.CFrame=CFrame.lookAt(Vector3.zero,dir) end
-    root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,rng:NextNumber(18.4,33.6),0)
-    e.air=true; e.hit=false; e.timer=1
-   elseif grounded and not e.air and e.recoil<=0 then root.AssemblyLinearVelocity=Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
+    if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
+    if not surface(pos+dir*8) then speed=0 end
+    e.dir=dir; desired=dir*speed+Vector3.new(0,rng:NextNumber(18.4,33.6),0)
+    e.air=true; e.hit=false; e.grounded=false; e.timer=1
+   elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
+   motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif e.timer<.20 then "crouch" else "idle"
+   move(e,dt,desired,players)
    if e.air and not e.hit and e.recoil<=0 then
     for _,p in ipairs(players) do
-     local near=p.root.Position-pos
-     if planar(near).Magnitude<3.5 and math.abs(near.Y)<4.5 and sight(pos,p.root.Position,{m},p.char) then
+     local near=p.root.Position-e.root.Position
+     if planar(near).Magnitude<3.5 and math.abs(near.Y)<4.5 and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
       if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage(4); e.hit=true; break end
      end
@@ -176,14 +185,16 @@ function M.tick(contexts)
     local dir=unit(d); local ahead=if moving then surface(pos+dir*3) else nil
     if not ahead or (g and math.abs(ahead.Y-g.Y)>2.2) or (moving and not sight(pos,pos+dir*3,{m})) then moving=false; if e.state~="idle" then e.timer=0 end end
     if moving then
-     e.align.CFrame=CFrame.lookAt(Vector3.zero,dir)
+     e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*10)))
      local speed=if e.state=="flee" then 19.2 else 6.6
-     local vy=root.AssemblyLinearVelocity.Y
-     if grounded then vy=if e.state=="flee" then 12 else 8 end
-     root.AssemblyLinearVelocity=dir*speed+Vector3.new(0,vy,0)
-    else root.AssemblyLinearVelocity=Vector3.new(0,root.AssemblyLinearVelocity.Y,0) end
-   end
+     desired=dir*speed+Vector3.new(0,e.velocity.Y,0)
+     motion=if e.state=="flee" then "flee" else "walk"
+    else desired=Vector3.new(0,e.velocity.Y,0) end
+   else motion="hurt" end
+   move(e,dt,desired,players)
   end
+  if m:GetAttribute("Motion")~=motion then m:SetAttribute("Motion",motion) end
+
  end
  for _,p in ipairs(players) do
   local t=timers[p.p] or {slime=28,hare=rng:NextNumber(3.5,6)}; timers[p.p]=t

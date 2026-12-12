@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.5a
+# Blank Wilds 0.1.5b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -61,3 +61,6 @@ First surface creatures from BPG7 0.9.9.35: green forest slime (15 HP, 4 contact
 
 ## 0.1.5a
 Trajectory gravity adapted to the original 18 m/s² at 4 studs/m; creatures no longer despawn merely on steep slopes, area damage ignores intervening eligible creatures while walls still block. Continuous fire-facing and movement cancellation during cooking, local progressive raw-to-roasted-to-charred tint on held meat, preview without live fire effects. No save changes.
+
+## 0.1.5b — Creature art and combat feedback
+Replace rigid-body fauna movement with server-controlled kinematic movement and floor/obstacle casts, independent of physics sleep and collider corner contact. 20 Hz movement target; cosmetic client animation and interpolation. Restore original faceted, faceless slime silhouette and hare proportions/articulation from BPG7 forest_slime.gd, hare.gd and nature_art.gd. Sword uses view aim and immediate local wind-up, authoritative contact and damage feedback; no change to HP, drops, spawn cadence, damage-sharing or saves. Objective tracker starts expanded on all devices. Achievement redesign deferred. Live mobile testing required.

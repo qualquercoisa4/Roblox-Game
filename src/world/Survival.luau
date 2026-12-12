@@ -350,7 +350,7 @@ local function mine(m,def)
  if kind~="stone" then addDrop(id.."_stone","stone",1,p+Vector3.new(.5,0,0),os.time()) end
  damage[id]=nil; m:Destroy(); onDirty()
 end
-local function attack(target)
+local function attack(target,aim)
  local def,slot=selected()
  if not def or not slot then return end
  local isPick=def.tier~=nil
@@ -364,9 +364,12 @@ local function attack(target)
  local tree,entry
  if isPick then tree=findOre(hr,target) elseif isAxe then tree,entry=findTree(hr,target) end
  local attacker=player; local c=attacker.Character; local item=slot.id; local layer=attacker:GetAttribute("WildsLayer")
+ local swingDir=hr.CFrame.LookVector
+ if isSword and typeof(aim)=="Vector3" and aim.X==aim.X and aim.Y==aim.Y and aim.Z==aim.Z and aim.Magnitude>.01 and aim.Magnitude<2 then swingDir=aim.Unit end
+ if isSword then local flat=Vector3.new(swingDir.X,0,swingDir.Z); if flat.Magnitude>.01 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+flat) end end
  c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool")
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
- task.delay(if isSword then .085 else .30,function()
+ task.delay(if isSword then .15 else .30,function()
   if not selectPlayer(attacker) then return end
   if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer then return end
   local d,current=selected()
@@ -375,12 +378,15 @@ local function attack(target)
   if isSword then
    local targets={}
    local origin=now.Position
-   local forward=now.CFrame.LookVector
+   local forward=swingDir
+   local flatForward=Vector3.new(forward.X,0,forward.Z)
+   if flatForward.Magnitude>.01 then flatForward=flatForward.Unit else flatForward=now.CFrame.LookVector end
    local excluded={c}; for model in pairs(Creatures.targets()) do table.insert(excluded,model) end
    for other in pairs(contexts) do if other.Character and other~=player then table.insert(excluded,other.Character) end end
    local function canHit(model,at)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
-    if delta.Magnitude>13.8 or flat.Magnitude<.05 or forward:Dot(flat.Unit)<.66 then return false end
+    if delta.Magnitude>13.8 or math.abs(delta.Y)>7.5 then return false end
+    if flat.Magnitude>2.1 and flatForward:Dot(flat.Unit)<.57 then return false end
     local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=excluded; q.IgnoreWater=true
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
@@ -398,8 +404,14 @@ local function attack(target)
    end
    local share=Food.share(d.damage or 5,#targets)
    for _,t in ipairs(targets) do
-    if t.hum then local before=t.hum.Health; t.hum:TakeDamage(share); if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
-    else Creatures.hit(t.model,share,origin,attacker) end
+    if t.hum then
+     local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share)
+     if t.hum.Health<before then remote:FireAllClients("combatHit",at,before-t.hum.Health,attacker.UserId,t.hum.Health,t.hum.MaxHealth) end
+     if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
+    else
+     local e=Creatures.targets()[t.model]
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then remote:FireAllClients("combatHit",at,math.min(share,before),attacker.UserId,math.max(0,before-share),if e.kind=="slime" then 15 else 9) end end
+    end
    end
    return
   end
@@ -477,7 +489,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not started or not allowed or not allowed(p) then send(ack); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
- if action=="attack" then stopCook(p); if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
+ if action=="attack" then stopCook(p); if not root() then return end; attack(if typeof(a)=="Instance" then a else nil,b); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
@@ -596,12 +608,13 @@ function Survival.prepareBuildings(position,layer)
 end
 function Survival.start()
  started=true
+ local accumulated=0
+ Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then accumulated=0; Creatures.tick(contexts) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18
    if stationTick then lastStation=os.clock(); Buildings.tickAll(contexts); if Benches.tickAll(contexts) then onDirty() end end
    pickupTick()
-   Creatures.tick(contexts)
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
      tickCook(p)

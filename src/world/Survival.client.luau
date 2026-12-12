@@ -553,7 +553,7 @@ local function attack(target,screen)
   if hr and part then local delta=part.Position-hr.Position; if delta.Magnitude>.05 and delta.Magnitude<=13.8 then dir=delta.Unit end end
  end
  if d.kind=="weapon" then
-  local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir) end
+  local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir); ch:SetAttribute("LocalSwordSide",if ch:GetAttribute("LocalSwordSide")==1 then -1 else 1) end
  end
  remote:FireServer("attack",target,dir)
 end
@@ -775,10 +775,13 @@ local function v(x,y,z) return Vector3.new(x,y,z) end
 local arm={{0,v(0,0,0)},{.17,v(125,-22,25)},{.30,v(30,24,-26)},{.40,v(7,15,-12)},{.65,v(0,0,0)}}
 local elbow={{0,v(0,0,0)},{.17,v(65,0,0)},{.30,v(8,0,0)},{.40,v(5,0,0)},{.65,v(0,0,0)}}
 local waist={{0,v(0,0,0)},{.17,v(-7,-27,-8)},{.30,v(13,26,8)},{.40,v(8,14,3)},{.65,v(0,0,0)}}
+local swordArm={{0,v(0,0,0)},{.065,v(55,-62,46)},{.12,v(88,24,-60)},{.22,v(62,64,-42)},{.38,v(18,12,-8)},{.51,v(0,0,0)}}
+local swordElbow={{0,v(0,0,0)},{.065,v(42,0,0)},{.12,v(5,0,0)},{.22,v(12,0,0)},{.51,v(0,0,0)}}
+local swordWaist={{0,v(0,0,0)},{.065,v(0,-18,0)},{.12,v(0,22,0)},{.22,v(0,12,0)},{.51,v(0,0,0)}}
 local function animateCharacter(c)
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
-  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist","RootJoint"})}; jointCache[c]=joints
+  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist"})}; jointCache[c]=joints
  end
  if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
  local start=c:GetAttribute("WildsSwingAt")
@@ -790,9 +793,13 @@ local function animateCharacter(c)
  if t<0 or t>.65 then return end
  local a,b,d
  if predicted or c:GetAttribute("WildsSwingKind")=="sword" then
-  a=sample(t,{{0,v(28,0,10)},{.08,v(65,-64,55)},{.15,v(88,25,-65)},{.25,v(65,65,-48)},{.42,v(22,10,-8)},{.58,v(0,0,0)}})
-  b=sample(t,{{0,v(12,0,0)},{.08,v(48,0,0)},{.15,v(8,0,0)},{.30,v(15,0,0)},{.58,v(0,0,0)}})
-  d=sample(t,{{0,v(0,0,0)},{.08,v(0,-28,0)},{.15,v(0,38,0)},{.30,v(0,15,0)},{.58,v(0,0,0)}})
+  local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
+  local hit=c==player.Character and c:GetAttribute("LocalConfirmedHitAt")
+  -- Only the cosmetic arm follow-through gets a brief elastic recoil; movement never pauses.
+  local rebound=if type(hit)=="number" then math.max(0,1-(workspace:GetServerTimeNow()-hit)/.09)*6 else 0
+  a=sample(t,swordArm); b=sample(t,swordElbow); d=sample(t,swordWaist)
+  a=Vector3.new(a.X+rebound,a.Y*side,a.Z*side); d=Vector3.new(d.X,d.Y*side,d.Z)
+
  else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end

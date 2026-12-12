@@ -122,17 +122,30 @@ Run.RenderStepped:Connect(function(dt)
   local base=e.pose*CFrame.new(0,-e.root.Size.Y*.5,0)
   local motion=m:GetAttribute("Motion") or "idle"
   local hit=m:GetAttribute("HitAt"); local age=if type(hit)=="number" then now-hit else 100
-  e.flash.Enabled=age>=0 and age<.16
+  e.flash.Enabled=age>=0 and age<.19
   local hp,max=m:GetAttribute("Health"),m:GetAttribute("MaxHealth")
   e.bar.Enabled=type(hp)=="number" and type(max)=="number" and hp<max and hp>0 and age<6
   if e.bar.Enabled then e.fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); e.label.Text=string.format("%g / %g",math.floor(hp*10+.5)/10,max) end
   local rig=e.rig
   if e.kind=="slime" then
-   local wanted=if motion=="crouch" then .76 elseif motion=="jump" then 1.13 elseif motion=="hurt" then .90 else 1
+   local wanted=if age>=0 and age<.16 then .72 elseif motion=="crouch" then .76 elseif motion=="jump" then 1.13 elseif motion=="hurt" then .90 else 1
    rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)
    local scale=Vector3.new(1/math.sqrt(rig.squash),rig.squash,1/math.sqrt(rig.squash))
    -- Each original triangle is transformed relative to the ground, never the hitbox.
-   for _,t in ipairs(rig.triangles) do G.placeTriangle(base:PointToWorldSpace(t[1]*scale),base:PointToWorldSpace(t[2]*scale),base:PointToWorldSpace(t[3]*scale),t[4],t[5]) end
+   -- Recompute wedge geometry only when the shape actually changes. Rigid transforms use BulkMoveTo.
+   local changed=not rig.cachedScale or math.abs(rig.cachedScale-rig.squash)>.018
+   if changed then
+    rig.parts=rig.parts or {}; rig.poses=rig.poses or {}; rig.frames=rig.frames or {}; table.clear(rig.parts); table.clear(rig.poses)
+    for _,t in ipairs(rig.triangles) do
+     G.placeTriangle(t[1]*scale,t[2]*scale,t[3]*scale,t[4],t[5])
+     for i=4,5 do table.insert(rig.parts,t[i]); table.insert(rig.poses,t[i].CFrame) end
+    end
+    rig.cachedScale=rig.squash
+   end
+   if changed or not rig.lastBase or (base.Position-rig.lastBase.Position).Magnitude>.01 or base.LookVector:Dot(rig.lastBase.LookVector)<.9998 then
+    for i,pose in ipairs(rig.poses) do rig.frames[i]=base*pose end
+    workspace:BulkMoveTo(rig.parts,rig.frames,Enum.BulkMoveMode.FireCFrameChanged); rig.lastBase=base
+   end
   else
    local moving=motion=="walk" or motion=="flee"
    if moving then e.phase+=dt*(if motion=="flee" then 12.5 else 8) end

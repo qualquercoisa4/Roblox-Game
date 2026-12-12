@@ -50,7 +50,7 @@ local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(1
 local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); stroke(panel,C.edge,1.5)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
 local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=Enum.Font.GothamBold
-local total=text(panel,"0 / 16",UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.gold
+local total=text(panel,"0 / "..#Rules.nodes,UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.gold
 local close=button(panel,"×",UDim2.fromOffset(35,30),UDim2.new(1,-42,0,4),14); close.TextSize=22
 local auto=button(panel,"Fixar próximo: Sim",UDim2.new(.48,-12,0,28),UDim2.fromOffset(12,36),14); auto.TextSize=11
 local minus=button(panel,"−",UDim2.fromOffset(32,28),UDim2.new(1,-78,0,36),14); minus.TextSize=19
@@ -59,17 +59,32 @@ local scroll=Instance.new("ScrollingFrame"); scroll.Name="AchievementTree"; scro
 local detail=frame(panel,UDim2.new(.40,-16,1,-78),UDim2.new(.60,4,0,69),C.panel,12); round(detail,6)
 local detailName=text(detail,"Selecione uma conquista.",UDim2.new(1,-18,.22,0),UDim2.fromOffset(9,4),17,13); detailName.Font=Enum.Font.GothamBold
 local status=text(detail,"",UDim2.new(1,-18,.09,0),UDim2.new(0,9,.23,0),11,13); status.TextColor3=C.gold
-local desc=text(detail,"",UDim2.new(1,-18,.25,0),UDim2.new(0,9,.33,0),12,13)
-local requirement=text(detail,"",UDim2.new(1,-18,.17,0),UDim2.new(0,9,.58,0),12,13); requirement.Font=Enum.Font.GothamBold
+local desc=text(detail,"",UDim2.new(1,-18,.20,0),UDim2.new(0,9,.33,0),12,13)
+local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,13); requirement.Font=Enum.Font.GothamBold
 local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,13); round(progress,2)
 local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
 local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
 local toast=frame(gui,UDim2.fromOffset(186,38),UDim2.fromOffset(12,81),C.bg,8); toast.AnchorPoint=Vector2.new(0,0); toast.Visible=false; round(toast,8); stroke(toast,C.gold,1.5)
 local toastMax=Instance.new("UISizeConstraint"); toastMax.MinSize=Vector2.new(156,38); toastMax.MaxSize=Vector2.new(186,38); toastMax.Parent=toast
+toast.ClipsDescendants=true
+local toastRim=toast:FindFirstChildOfClass("UIStroke")
 local toastTitle=text(toast,"Conquista concluída!",UDim2.new(1,-12,0,13),UDim2.fromOffset(6,3),10,9); toastTitle.TextColor3=C.gold
 local toastName=text(toast,"",UDim2.new(1,-12,0,19),UDim2.fromOffset(6,16),11,9); toastName.Font=Enum.Font.GothamBold; toastName.TextTruncate=Enum.TextTruncate.AtEnd; toastName.TextWrapped=false
-local sound=Instance.new("Sound"); sound.SoundId="rbxasset://sounds/electronicpingshort.wav"; sound.Volume=.45; sound.Parent=gui
-local state,selected,zoom=nil,"wood",.65
+local sweep=frame(toast,UDim2.fromOffset(22,65),UDim2.fromOffset(-30,-12),C.gold,9); sweep.BackgroundTransparency=.73; sweep.Rotation=25
+local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=Enum.Font.GothamBold
+toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
+toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
+local notes={}
+for i,pitch in ipairs({1,1.2599,1.4983,2}) do
+ local sound=Instance.new("Sound"); sound.SoundId="rbxasset://sounds/electronicpingshort.wav"; sound.Volume=if i==4 then .28 else .22; sound.PlaybackSpeed=pitch; sound.Parent=gui; notes[i]=sound
+end
+task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(notes) end) end)
+local function chime()
+ for i,s in ipairs(notes) do task.delay((i-1)*.075,function() if s.Parent then s.TimePosition=0; s:Play() end end) end
+end
+local state,selected,zoom=nil,"tree",.65
+local maxX,maxY=0,0
+for _,n in ipairs(Rules.nodes) do maxX=math.max(maxX,n.x); maxY=math.max(maxY,n.y) end
 local nodes,lines={},{}
 local made=false
 local done={}
@@ -79,8 +94,16 @@ local showing=false
 local function toastNext()
  if showing or #queue==0 or shade.Visible or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") then return end
  showing=true; local id=table.remove(queue,1); local n=Rules.byId[id]
- if n then toastName.Text=n.name; toast.Visible=true; pcall(function() sound:Play() end) end
- task.delay(2.1,function() toast.Visible=false; showing=false; toastNext() end)
+ if n then
+  toastName.Text=n.name; toast.Position=UDim2.fromOffset(-192,81); toast.BackgroundTransparency=.05; toast.Visible=true
+  badge.TextTransparency=0; toastTitle.TextTransparency=0; toastName.TextTransparency=0; sweep.Position=UDim2.fromOffset(-30,-12)
+  Tween:Create(toast,TweenInfo.new(.25,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(12,81)}):Play()
+  Tween:Create(sweep,TweenInfo.new(.65,Enum.EasingStyle.Quad),{Position=UDim2.fromOffset(206,-12)}):Play()
+  if toastRim then toastRim.Thickness=3; Tween:Create(toastRim,TweenInfo.new(.55),{Thickness=1.5}):Play() end
+  chime()
+  task.delay(1.65,function() if toast.Visible then Tween:Create(toast,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromOffset(-192,81)}):Play() end end)
+ end
+ task.delay(1.93,function() toast.Visible=false; showing=false; toastNext() end)
 end
 local function goalText(n)
  return Language.text(n.goal).." ("..tostring((state and state.progress[n.id]) or 0).."/"..n.target..")"
@@ -108,7 +131,8 @@ local function drawDetail()
  detailName.Text=n.name; desc.Text=n.description
  status.Text=if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada"
  status.TextColor3=if completed then Color3.fromRGB(174,218,132) elseif unlocked then C.gold else C.muted
- requirement.Text=goalText(n); progressFill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
+ local missing={}; if not unlocked and not completed then for _,id in ipairs(n.parents) do if not done[id] then table.insert(missing,Language.text(Rules.byId[id].name)) end end end
+ requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else ""); progressFill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
  pin.Text=if state.pinned==n.id then "Desfixar objetivo" else "Fixar objetivo"
  pin.Active=unlocked and not completed; pin.AutoButtonColor=pin.Active; pin.BackgroundColor3=if pin.Active then C.active else C.locked
 end
@@ -130,7 +154,7 @@ end
 local function layout()
  local step=90*zoom; local side=57*zoom; local margin=16
  local function center(n) return margin+n.x*step+side/2,margin+n.y*step+side/2 end
- scroll.CanvasSize=UDim2.fromOffset(margin*2+6*step+side,margin*2+5*step+side)
+ scroll.CanvasSize=UDim2.fromOffset(margin*2+maxX*step+side,margin*2+maxY*step+side)
  for id,v in pairs(nodes) do local x,y=center(Rules.byId[id]); v.button.Size=UDim2.fromOffset(side,side); v.button.Position=UDim2.fromOffset(x-side/2,y-side/2) end
  for _,l in ipairs(lines) do
   local a,b=Rules.byId[l.parent],Rules.byId[l.child]
@@ -159,7 +183,7 @@ local function setOpen(value)
  if value then
   selected=state.pinned or selected; build()
   local size=scroll.AbsoluteWindowSize
-  zoom=math.clamp(math.min((size.X-32)/597,(size.Y-32)/507),.38,1)
+  zoom=math.clamp(math.min((size.X-32)/(maxX*90+57),(size.Y-32)/(maxY*90+57)),.58,1)
   layout(); refresh()
   local n=Rules.byId[selected]
   if n then scroll.CanvasPosition=Vector2.new(math.max(0,16+n.x*90*zoom-scroll.AbsoluteWindowSize.X/2),math.max(0,16+n.y*90*zoom-scroll.AbsoluteWindowSize.Y/2)) end
@@ -171,7 +195,7 @@ body.Activated:Connect(function() setOpen(true) end)
 close.Activated:Connect(function() setOpen(false) end)
 pin.Activated:Connect(function() if state and pin.Active then event:FireServer("pin",if state.pinned==selected then false else selected) end end)
 auto.Activated:Connect(function() if state then event:FireServer("auto",not state.auto) end end)
-local function changeZoom(delta) zoom=math.clamp(zoom+delta,.38,1.4); layout() end
+local function changeZoom(delta) zoom=math.clamp(zoom+delta,.45,1.4); layout() end
 minus.Activated:Connect(function() changeZoom(-.15) end); plus.Activated:Connect(function() changeZoom(.15) end)
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() then return end

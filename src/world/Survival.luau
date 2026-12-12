@@ -373,12 +373,12 @@ local function attack(target,aim)
   local validTarget=mob and layer~="cave" or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
   local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
   if validTarget and part and (part.Position-hr.Position).Magnitude<=13.8 and (part.Position-hr.Position).Magnitude>.05 then swingDir=(part.Position-hr.Position).Unit end
-  local flat=Vector3.new(swingDir.X,0,swingDir.Z)
-  if flat.Magnitude>.01 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+flat) end
+  c:SetAttribute("WildsSwingAim",swingDir)
+  c:SetAttribute("WildsSwingSide",if c:GetAttribute("WildsSwingSide")==1 then -1 else 1)
  end
  c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool")
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
- task.delay(if isSword then .15 else .30,function()
+ task.delay(if isSword then .12 else .30,function()
   if not selectPlayer(attacker) then return end
   if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer then return end
   local d,current=selected()
@@ -412,16 +412,18 @@ local function attack(target,aim)
     end
    end
    local share=Food.share(d.damage or 5,#targets)
+   local hits={}
    for _,t in ipairs(targets) do
     if t.hum then
      local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share)
-     if t.hum.Health<before then remote:FireAllClients("combatHit",at,before-t.hum.Health,attacker.UserId,t.hum.Health,t.hum.MaxHealth) end
+     if t.hum.Health<before then table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then remote:FireAllClients("combatHit",at,math.min(share,before),attacker.UserId,math.max(0,before-share),if e.kind=="slime" then 15 else 9); if before-share<=0 then Achievements.record(attacker,e.kind=="slime" and "slime" or "hare") end end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0}); if before-share<=0 then Achievements.record(attacker,e.kind=="slime" and "slime" or "hare") end end end
     end
    end
+   if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end
    return
   end
   if not tree or not tree.Parent then return end
@@ -498,7 +500,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not started or not allowed or not allowed(p) then send(ack); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
- if action=="attack" then stopCook(p); if not root() then return end; attack(if typeof(a)=="Instance" then a else nil,b); return end
+ if action=="attack" then stopCook(p); if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now

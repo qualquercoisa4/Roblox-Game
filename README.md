@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.6a
+# Blank Wilds 0.1.6b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -90,3 +90,8 @@ Craft anvil at bench (8 iron bars + 4 stone); forge iron pickaxe/axe/sword/hamme
 - Side-snapped foundations keep the adjacent deck elevation, even over deep downhill ground. Individual timber supports extend to the terrain rather than the old 11.2-stud maximum; preview uses the same support geometry. Terrain above the target deck and underwater terrain remain invalid rather than burying the floor or modifying terrain.
 - Passage fade uses a plain full-screen frame with ScreenInsets.None and device-safe clipping disabled; 0.85 s fade to opaque, acknowledged by the client, 3-chunk radius prewarm, streaming requests and 1 s additional hold, then 1.2 s fade out. Physical streaming completion is best effort; verify on phones.
 - Persisted 600 s day/night cycle (300 s each), dawn starts at 06:00. Interpolated local lighting, atmosphere, sun rays, moon/stars and global shadows. Caves retain darkness. Night slimes spawn more frequently (12 s vs 28 s base), with higher caps; hares spawn less often (15–23 s vs 3.5–6 s), with reduced caps. Existing creatures are not abruptly removed. No changes to combat or achievements.
+
+## 0.1.6b — Avatar cosmetics and night sky
+Temporarily detach classic clothing and avatar accessories (including layered clothing) whenever armor is equipped; restore the originals after the last armor piece is removed. Preserve body, face, game backpack and held items. Recheck cosmetics even when armor geometry is cached to handle late avatar appearance. Disable the default moon disc and hide celestial bodies at night/in caves to mitigate the reported black rendering artifact; preserve daytime sun, stars and dynamic lighting. No changes to saves, equipment stats or achievements. Live mobile visual confirmation is required.
+
+Development workflow: implement requested changes directly in this repository on main via the GitHub integration, and verify the GitHub Actions publish run. Planning-only requests do not change code.

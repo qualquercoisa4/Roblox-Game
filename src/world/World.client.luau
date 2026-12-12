@@ -166,7 +166,7 @@ local function caveLight()
 end
 local sky=Lighting:FindFirstChildOfClass("Sky")
 if not sky then sky=Instance.new("Sky"); sky.Name="WildsSky"; sky.Parent=Lighting end
-sky.StarCount=3000; sky.CelestialBodiesShown=true
+sky.StarCount=3000; sky.MoonAngularSize=0; sky.CelestialBodiesShown=false
 local atmosphere=Lighting:WaitForChild("ForestAtmosphere",10)
 local rays=Instance.new("SunRaysEffect"); rays.Name="WildsSunRays"; rays.Intensity=.035; rays.Spread=.72; rays.Parent=Lighting
 local C=Color3.fromRGB
@@ -188,6 +188,10 @@ local function lighting()
  local hour=Cycle.hour(seconds)
  Lighting.ClockTime=hour
  local below=player:GetAttribute("WildsLayer")=="cave"
+ -- Suppress the default moon disk at night (and all celestial bodies underground).
+ -- Preserve the visible sun during the day; sky stars and the lighting cycle are independent.
+ local showSun=not below and hour>=5.5 and hour<=18.5
+ if sky.CelestialBodiesShown~=showSun then sky.CelestialBodiesShown=showSun end
  if not atmosphere then atmosphere=Lighting:FindFirstChild("ForestAtmosphere") end
  if below then
   Lighting.Ambient=C(28,30,34); Lighting.OutdoorAmbient=C(19,23,27); Lighting.Brightness=.75; Lighting.ExposureCompensation=-.35

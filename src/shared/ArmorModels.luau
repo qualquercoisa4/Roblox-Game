@@ -64,8 +64,46 @@ function A.icon(kind)
  m.PrimaryPart=m:FindFirstChildWhichIsA("BasePart",true); m.PrimaryPart.PivotOffset=m.PrimaryPart.CFrame:ToObjectSpace(CFrame.identity); return m
 end
 local groups={head={{"Head","head"}},chest={{"UpperTorso","chest"},{"LeftUpperArm","shoulder"},{"RightUpperArm","shoulder"},{"Torso","chest"},{"Left Arm","shoulder"},{"Right Arm","shoulder"}},legs={{"LowerTorso","waist"},{"LeftUpperLeg","leg"},{"RightUpperLeg","leg"},{"LeftLowerLeg","leg"},{"RightLowerLeg","leg"},{"LeftFoot","boot"},{"RightFoot","boot"},{"Left Leg","leg"},{"Right Leg","leg"}}}
+local cosmetics=setmetatable({},{__mode="k"})
+local function isCosmetic(item)
+ return item:IsA("Accessory") or item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic")
+end
+local function syncCosmetics(character,gear)
+ local hidden=gear.head or gear.chest or gear.legs
+ local stash=cosmetics[character]
+ if hidden then
+  if not stash then
+   stash=Instance.new("Folder"); stash.Name="WildsCosmeticsStash"
+   -- Unparented storage: layered clothing must leave the character hierarchy entirely.
+   cosmetics[character]=stash
+   character.Destroying:Once(function()
+    cosmetics[character]=nil; stash:Destroy()
+   end)
+  end
+  for _,item in ipairs(character:GetChildren()) do
+   if isCosmetic(item) then item.Parent=stash end
+  end
+ elseif stash then
+  local humanoid=character:FindFirstChildOfClass("Humanoid")
+  for _,item in ipairs(stash:GetChildren()) do
+   if item:IsA("Accessory") and humanoid then
+    local handle=item:FindFirstChild("Handle")
+    local weld=handle and handle:FindFirstChild("AccessoryWeld")
+    if weld and weld:IsA("JointInstance") and weld.Part1 and weld.Part1:IsDescendantOf(character) then
+     item.Parent=character
+    else
+     local ok=pcall(function() humanoid:AddAccessory(item) end)
+     if not ok or item.Parent~=character then item.Parent=character end
+    end
+   else item.Parent=character end
+  end
+  cosmetics[character]=nil; stash:Destroy()
+ end
+end
 function A.apply(character,gear)
  if not character then return end
+ -- Run even on cached armor fits: avatar appearance can finish loading after equipment.
+ syncCosmetics(character,gear)
  local old=character:FindFirstChild("WildsArmor")
  local signature={}
  for _,key in ipairs({"head","chest","legs"}) do

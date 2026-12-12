@@ -91,7 +91,7 @@ local function save(release)
  for uid,h in pairs(healths) do members[uid]=members[uid] or {}; members[uid].health=h end
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
  local own=members[tostring(ownerId)] or {}
-	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
+	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
@@ -258,10 +258,12 @@ local function loadPlayer(player)
 end
 local function start(player,record)
 	config=record
+	workspace:SetAttribute("WildsElapsed",math.max(0,record.worldTime or 0))
+	workspace:SetAttribute("WildsNight",(record.worldTime or 0)%600>=300)
 	lastPos=copy(record.position)
 	baseTime=record.playTime or 0
 	sessionStart=os.time()
-	Edits.init(record.edits,Store.MaxEdits,record.treeTiles)
+	Edits.init(record.edits,Store.MaxEdits,record.treeTiles,record.clearedStumps,record.plantedTrees)
 	members=record.members or {}; record.members=members
  workspace:SetAttribute("WorldMode",Directory.settings(record.settings).mode)
  Survival.init(record,player,function(who)
@@ -356,6 +358,17 @@ local function start(player,record)
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	workspace:SetAttribute("WorldReady",true)
 	workspace:SetAttribute("SaveStatus","Salvo")
+ local lastGrowth=0
+ task.spawn(function()
+  local prev=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
+  while not released do
+   task.wait(.5); local now=os.clock()
+   if not closing then elapsed+=math.max(0,now-prev); workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",elapsed%600>=300)
+    if now-lastGrowth>=5 then lastGrowth=now; Edits.grow(Chunk.entries()) end
+   end
+   prev=now
+  end
+ end)
 	Survival.start()
 	loadPlayer(player)
 	lastSave=os.clock()
@@ -448,7 +461,7 @@ local function added(player)
 	end
 	acquired=true; leaseUntil=os.time()+Store.LeaseSeconds
 	config=record; members=record.members or {}; lastPos=copy(record.position); layer=record.layer or "surface"; baseTime=record.playTime or 0; sessionStart=os.time()
-	Edits.init(record.edits,Store.MaxEdits,record.treeTiles)
+	Edits.init(record.edits,Store.MaxEdits,record.treeTiles,record.clearedStumps,record.plantedTrees)
 	if not player.Parent then starting=false; joining[player]=nil; closing=true; save(true); return end
 	local ok,failure=xpcall(function() start(player,record) end,debug.traceback)
  starting=false; joining[player]=nil

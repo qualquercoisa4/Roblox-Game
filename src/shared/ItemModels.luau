@@ -86,7 +86,11 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="hare_raw" or kind=="hare_cooked" then
+ if kind=="tree_seed" then
+  root=p("Seed",Vector3.new(.52,.38,.77),0,0,0,Color3.fromRGB(124,83,46),Enum.Material.Wood,Enum.PartType.Ball)
+  p("Leaf",Vector3.new(.37,.095,.49),.14,.24,-.13,Color3.fromRGB(110,151,64),Enum.Material.SmoothPlastic)
+  p("Stem",Vector3.new(.085,.25,.085),0,.19,0,Color3.fromRGB(83,119,50),Enum.Material.Wood)
+ elseif kind=="hare_raw" or kind=="hare_cooked" then
   local col=if kind=="hare_raw" then Color3.fromRGB(184,82,77) else Color3.fromRGB(121,66,35)
   root=p("Meat",Vector3.new(.7,.54,1.05),0,0,0,col,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
   p("Bone",Vector3.new(.24,.25,.76),0,0,.53,Color3.fromRGB(225,207,169),Enum.Material.SmoothPlastic)

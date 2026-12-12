@@ -123,6 +123,9 @@ function Store.save(owner,id,token,snapshot,release)
 		if snapshot.inventory then w.inventory=snapshot.inventory end
 		if snapshot.drops then w.drops=snapshot.drops end
 		if snapshot.treeTiles then w.treeTiles=snapshot.treeTiles end
+  if snapshot.clearedStumps then w.clearedStumps=snapshot.clearedStumps end
+  if snapshot.plantedTrees then w.plantedTrees=snapshot.plantedTrees end
+  if snapshot.worldTime then w.worldTime=math.max(w.worldTime or 0,snapshot.worldTime) end
 		if snapshot.cavePlan then w.cavePlan=snapshot.cavePlan end
 		if snapshot.layer then w.layer=snapshot.layer end
 		if snapshot.minedOres then

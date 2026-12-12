@@ -99,6 +99,15 @@ function Forest.init()
 		templates[i]=model
 	end
 end
+function Forest.planted(id,position,variant,yaw,stage)
+ local template=templates[variant] or templates[1]
+ if not template then return nil end
+ local m=template:Clone(); m.Name=id
+ m:ScaleTo(.06+.94*(stage/20)^1.25)
+ m:PivotTo(CFrame.new(position)*CFrame.Angles(0,yaw,0))
+ m:SetAttribute("PlantedStage",stage)
+ return m
+end
 local function slopeAt(x,z,height)
 	return math.max(math.abs(height(x+4,z)-height(x-4,z)),math.abs(height(x,z+4)-height(x,z-4)))/8
 end

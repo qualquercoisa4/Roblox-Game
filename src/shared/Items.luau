@@ -1,5 +1,6 @@
 local Items={}
 Items.Definitions={
+ tree_seed={name="Semente de árvore",kind="seed",max=99,model="tree_seed"},
  anvil={name="Bigorna",kind="placeable",max=1,model="anvil"},
  iron_pickaxe={name="Picareta de ferro",kind="tool",max=1,model="iron_pickaxe",tier=3,power=3},
  iron_axe={name="Machado de ferro",kind="tool",max=1,model="iron_axe",power=3},

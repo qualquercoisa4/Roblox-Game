@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.3a
+# Blank Wilds 0.1.4
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -43,3 +43,6 @@ Multiplayer resource hotfix: one authoritative magnet target per drop (nearest e
 
 ### Playtest feedback — pending design discussion
 - Early gameplay feels repetitive/boring: mostly chopping trees and mining rocks. Future planning should add meaningful objectives, exploration rewards and gameplay variety. No progression changes in this hotfix.
+
+## 0.1.4 — Achievements and progression
+16 per-world, per-player achievements with server-verified counters, dependency tree, compact objective tracker below pause, native scroll/pan and zoom controls, item-model icons, details and pin/unpin, optional auto-pin next objective (default on), completion toast and local sound, PT/EN/ES localization. No material or cosmetic rewards. Old worlds start achievement tracking upon first entry in this version (no retroactive inference). Progress can accrue before its prerequisites are complete; unlocks cascade when dependencies are satisfied. Wood counts magnetic pickups, iron counts mined deposits, iron bars count retrieval from furnace output (shared furnaces cannot uniquely attribute production), construction counts successful placement operations, exploration counts 50 distinct surface chunks. Progress and display preferences persist through existing member records and five-minute/manual/exit saves. No client-authoritative counter changes or save-schema migration. Live touch UI and multiplayer tests still required.

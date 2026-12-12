@@ -67,6 +67,9 @@
       },
       "WorldDirectory": {
         "$path": "src/shared/WorldDirectory.luau"
+      },
+      "Achievements": {
+        "$path": "src/world/Achievements.luau"
       }
     },
     "StarterPlayer": {
@@ -82,6 +85,9 @@
         },
         "ResourceEffects": {
           "$path": "src/world/ResourceEffects.client.luau"
+        },
+        "AchievementUI": {
+          "$path": "src/world/Achievements.client.luau"
         }
       }
     },
@@ -144,6 +150,9 @@
       },
       "ChestRules": {
         "$path": "src/shared/ChestRules.luau"
+      },
+      "AchievementRules": {
+        "$path": "src/shared/AchievementRules.luau"
       }
     }
   }

@@ -19,3 +19,19 @@ for i=1,18 do full.slots[i]={id="wood",n=99} end
 assert(not Inv.craft(Items,full,Recipes[1]))
 assert(Inv.amount(full,"wood")==18*99)
 print("Crafting and mining rules passed")
+
+-- Achievement rules: old saves, independent counters, dependency cascades, manual unpin, bounded exploration.
+local Ach=require("../src/shared/AchievementRules")
+local a=Ach.new(nil); local other=Ach.new(nil)
+assert(a.pinned=="journey")
+assert(Ach.add(a,"journey",1)); assert(a.pinned=="wood")
+assert(Ach.add(a,"bench",1)); assert(not Ach.completed(a).bench)
+assert(Ach.add(a,"wood",10)); assert(Ach.completed(a).bench); assert(a.pinned=="stone")
+assert(other.progress.wood==0)
+assert(Ach.pin(a,false)); assert(Ach.add(a,"stone",1)); assert(a.pinned==false)
+assert(not Ach.pin(a,"bars")); assert(Ach.pin(a,"cave"))
+a.auto=false; assert(Ach.add(a,"cave",1)); assert(a.pinned==false)
+for i=1,60 do Ach.visit(a,i..":0"); Ach.visit(a,i..":0") end
+assert(a.progress.chunks==50 and #a.visited==50)
+local restored=Ach.new(a); assert(restored.progress.wood==10 and restored.pinned==false and not restored.auto and #restored.visited==50)
+print("Achievement rules OK")

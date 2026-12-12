@@ -1,0 +1,40 @@
+-- Server-only progress. Client requests may change display preferences, never counters.
+local RS=game:GetService("ReplicatedStorage")
+local Rules=require(RS:WaitForChild("AchievementRules"))
+local event=Instance.new("RemoteEvent"); event.Name="AchievementEvent"; event.Parent=RS
+local A={}
+local states,lastRequest={},{}
+local function send(p,new)
+ local state=states[p]
+ if state and p.Parent then event:FireClient(p,{progress=state.progress,pinned=state.pinned,auto=state.auto},new or {}) end
+end
+function A.add(p,saved)
+ local state=Rules.new(saved)
+ states[p]=state
+ local _,done=Rules.add(state,"journey",1)
+ send(p,done)
+ return state
+end
+function A.remove(p) local state=states[p]; states[p]=nil; lastRequest[p]=nil; return state end
+function A.record(p,id,amount)
+ local state=states[p]; if not state then return end
+ local changed,new=Rules.add(state,id,amount or 1)
+ if changed then send(p,new) end
+end
+function A.visit(p,x,z)
+ local state=states[p]; if not state then return end
+ local changed,new=Rules.visit(state,x..":"..z)
+ if changed then send(p,new) end
+end
+function A.coop(players)
+ local n=0; for p in pairs(players) do if states[p] and p.Parent and p.Character then n+=1 end end
+ if n>=2 then for p in pairs(players) do if states[p] and p.Parent and p.Character then A.record(p,"coop") end end end
+end
+event.OnServerEvent:Connect(function(p,action,value)
+ local state=states[p]; if not state then return end
+ local now=os.clock(); if now-(lastRequest[p] or -10)<.15 then return end; lastRequest[p]=now
+ if action=="sync" then send(p)
+ elseif action=="pin" then Rules.pin(state,value); send(p)
+ elseif action=="auto" and type(value)=="boolean" then state.auto=value; send(p) end
+end)
+return A

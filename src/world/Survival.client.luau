@@ -166,7 +166,7 @@ local function refresh()
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") end
+local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled and revision<0 then remote:FireServer("sync") end
@@ -688,7 +688,9 @@ Run.PreSimulation:Connect(function()
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(syncReady)
-player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(function() if player:GetAttribute("WildsMenuOpen") then setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end)
+local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
+player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
 syncReady()
 task.spawn(function()
  while revision<0 do

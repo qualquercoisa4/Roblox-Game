@@ -15,6 +15,7 @@ local Ore=require(RS:WaitForChild("OreRules"))
 local Recipes=require(RS:WaitForChild("Recipes"))
 local Benches=require(script.Parent:WaitForChild("Benches"))
 local Buildings=require(script.Parent:WaitForChild("Buildings"))
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
@@ -195,6 +196,7 @@ local function pickupTick()
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
+       if d.id=="wood" then Achievements.record(target,"wood",n) end
       end
       magnets[id]=nil
       if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
@@ -339,6 +341,7 @@ local function mine(m,def)
   return
  end
  if not Minerals.mine(m) then return end
+ if kind=="iron_ore" then Achievements.record(player,"iron") end
  local p=m:GetPivot().Position+Vector3.new(0,1,0)
  local rng=Random.new()
  addDrop(id.."_ore",kind,rng:NextInteger(rule.min,rule.max),p,os.time())
@@ -382,7 +385,7 @@ local function attack(target)
      end
     end
    end
-   if best then best:TakeDamage(d.damage or 5) end
+   if best then local before=best.Health; best:TakeDamage(d.damage or 5); if before>0 and best.Health<=0 then Achievements.record(player,"pvp") end end
    return
   end
   if not tree or not tree.Parent then return end
@@ -424,7 +427,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if recipe.id==a then
     if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
-    if ok then onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name) else message(err) end
+    if ok then if recipe.output=="stone_pickaxe" then Achievements.record(player,"stone",recipe.count or 1) end; onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name) else message(err) end
     break
    end
   end
@@ -442,6 +445,13 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   if not err then err="Encaixe inválido." end
   if ok then
+   if slot.id=="bench" then Achievements.record(player,"bench")
+   elseif slot.id=="furnace" then Achievements.record(player,"furnace")
+   elseif slot.id=="torch" then Achievements.record(player,"torch")
+   elseif BuildModels.isPiece(slot.id) then
+    Achievements.record(player,"home"); Achievements.record(player,"architect")
+    if slot.id=="chest" then Achievements.record(player,"chest") end
+   end
    slot.n-=1
    if slot.n==0 then inventory.slots[inventory.selected]=false end
    inventory.revision+=1; onDirty(); equip()
@@ -464,7 +474,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local state=Benches.access(a,hr.Position)
   if not state then message("Aproxime-se da fornalha."); send(ack); return end
   local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
-  if n>0 then onDirty(); equip() else message("Item incompatível ou sem espaço.") end
+  if n>0 then if b.role=="output" and b.deposit~=true then Achievements.record(player,"bars",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
   send(ack)
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then

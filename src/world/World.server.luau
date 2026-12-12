@@ -11,6 +11,7 @@ local Water=require(RS:WaitForChild("WaterSurface"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Survival=require(script.Parent:WaitForChild("Survival"))
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local LOBBY=106517157314333
@@ -57,13 +58,14 @@ local function capture(player)
 	if root and hum and hum.Health>0 and safePosition(root.Position) then
 		local p=root.Position
 		local which=player:GetAttribute("WildsLayer") or "surface"
+  if which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
   healths[tostring(player.UserId)]=hum.Health
   if config.layout and which=="surface" then
 			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
 			for dx=-1,1 do for dz=-1,1 do Layout.mark(config.layout,cx+dx,cz+dz) end end
 		end
 		local sea,depth
-		if which=="surface" then sea,depth=Water.sample(p) end
+		if which=="surface" then sea,depth=Water.sample(p); if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,"ocean") end end
 		if hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
 			positions[tostring(player.UserId)]={p.X,p.Y,p.Z}
    if player.UserId==ownerId then lastPos=positions[tostring(player.UserId)]; layer=which end
@@ -185,6 +187,7 @@ local function travel(player,cx,cz,below,source)
   root.AssemblyAngularVelocity=Vector3.zero
   travelTimes[player]=os.clock()
   player:SetAttribute("WildsLayer",nextLayer)
+  if nextLayer=="cave" then Achievements.record(player,"cave") end
   respawns[player]=Vector3.new(x,y+.5,z)
   positions[tostring(player.UserId)]={stand.X,stand.Y,stand.Z}
   if player.UserId==ownerId then layer=nextLayer; lastPos=positions[tostring(player.UserId)] end
@@ -216,6 +219,7 @@ local function loadPlayer(player)
  player:SetAttribute("WildsLayer",which)
  readyPlayers[player]=true
  Survival.add(player,saved.inventory)
+ members[uid]=saved; saved.achievements=Achievements.add(player,saved.achievements)
  player.RespawnLocation=spawn
  local first=true
  local function respawn() if player.Parent and readyPlayers[player] then player:LoadCharacter() end end
@@ -338,6 +342,7 @@ local function start(player,record)
 	task.spawn(function()
   while not released do
    if transitioning or closing then task.wait(.1); continue end
+   Achievements.coop(readyPlayers)
    local wanted,retain={surface={},cave={}},{surface={},cave={}}
    for p in pairs(readyPlayers) do
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -442,6 +447,7 @@ Players.PlayerRemoving:Connect(function(p)
   if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
   if healths[uid] then members[uid].health=healths[uid] end
  end
+ Achievements.remove(p)
  readyPlayers[p]=nil; busy[p]=nil; joining[p]=nil; respawns[p]=nil; travelTimes[p]=nil; lastNativeSave[p]=nil
  if acquired and not released and not starting then
   if next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) else task.spawn(publish) end

@@ -65,7 +65,7 @@ local menuStatus=label(panel,"",UDim2.new(1,-24,.1,0),UDim2.new(0,12,.90,0),11);
 local controls
 task.spawn(function()
  local ok,result=pcall(function() return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls() end)
- if ok then controls=result; if menuOpen then controls:Disable() end end
+ if ok then controls=result; if menuOpen or player:GetAttribute("WildsAchievementsOpen") then controls:Disable() end end
 end)
 local function updateSettings()
  local labels={auto="Automático",pt="Português",en="English",es="Español"}
@@ -73,12 +73,16 @@ local function updateSettings()
  titleButton.Text=if showTitle then "Sim" else "Não"
 end
 local function setMenu(value)
+ if player:GetAttribute("WildsAchievementsOpen") then return end
  if waiting and not value then return end
  menuOpen=value; shade.Visible=value; settingsOpen=false
  actions.Visible=true; settings.Visible=false; heading.Text="Pausa"
  player:SetAttribute("WildsMenuOpen",value)
  if controls then if value then controls:Disable() else controls:Enable() end end
 end
+player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(function()
+ if controls then if menuOpen or player:GetAttribute("WildsAchievementsOpen") then controls:Disable() else controls:Enable() end end
+end)
 pause.Activated:Connect(function() setMenu(not menuOpen) end)
 resume.Activated:Connect(function() setMenu(false) end)
 settingsButton.Activated:Connect(function()
@@ -114,7 +118,7 @@ UIS.InputBegan:Connect(function(input,processed)
 end)
 local notice=label(gui,"",UDim2.new(.65,0,0,30),UDim2.new(.175,0,0,64),13)
 notice.TextStrokeTransparency=.35
-local saveStatus=label(gui,"",UDim2.fromOffset(160,25),UDim2.new(1,-170,0,52),12)
+local saveStatus=label(gui,"",UDim2.fromOffset(160,25),UDim2.new(.5,-80,0,52),12)
 saveStatus.TextStrokeTransparency=.35
 local serial=0
 event.OnClientEvent:Connect(function(msg)

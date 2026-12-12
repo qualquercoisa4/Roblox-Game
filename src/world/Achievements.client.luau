@@ -1,0 +1,185 @@
+local RS=game:GetService("ReplicatedStorage")
+local Players=game:GetService("Players")
+local UIS=game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
+local player=Players.LocalPlayer
+local event=RS:WaitForChild("AchievementEvent")
+local Rules=require(RS:WaitForChild("AchievementRules"))
+local Items=require(RS:WaitForChild("Items"))
+local Models=require(RS:WaitForChild("ItemModels"))
+local Language=require(RS:WaitForChild("Language"))
+local C={bg=Color3.fromRGB(30,36,29),panel=Color3.fromRGB(42,48,39),edge=Color3.fromRGB(123,115,85),gold=Color3.fromRGB(229,197,119),text=Color3.fromRGB(248,239,217),muted=Color3.fromRGB(183,188,166),locked=Color3.fromRGB(52,58,49),active=Color3.fromRGB(111,85,43),done=Color3.fromRGB(68,91,53)}
+local gui=Instance.new("ScreenGui"); gui.Name="AchievementsHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=23; gui.Parent=player:WaitForChild("PlayerGui")
+local function round(o,r) local u=Instance.new("UICorner"); u.CornerRadius=UDim.new(0,r); u.Parent=o end
+local function stroke(o,col,width) local u=Instance.new("UIStroke"); u.Color=col; u.Thickness=width or 1; u.Parent=o; return u end
+local function frame(p,size,pos,color,z)
+ local f=Instance.new("Frame"); f.Size=size; f.Position=pos; f.BackgroundColor3=color; f.BorderSizePixel=0; f.ZIndex=z or 1; f.Parent=p; return f
+end
+local function text(p,value,size,pos,font,z)
+ local t=Instance.new("TextLabel"); t.Size=size; t.Position=pos; t.BackgroundTransparency=1; t.Text=value; t.TextSize=font; t.TextColor3=C.text; t.Font=Enum.Font.GothamMedium; t.TextWrapped=true; t.ZIndex=z or 2; t.Parent=p; return t
+end
+local function button(p,value,size,pos,z)
+ local t=Instance.new("TextButton"); t.Size=size; t.Position=pos; t.Text=value; t.TextColor3=C.text; t.TextSize=13; t.Font=Enum.Font.GothamBold; t.TextWrapped=true; t.BackgroundColor3=C.panel; t.BorderSizePixel=0; t.ZIndex=z or 3; t.Parent=p; round(t,6); return t
+end
+local tracker=button(gui,"",UDim2.new(.29,0,0,76),UDim2.new(1,-13,0,58),3); tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundColor3=C.bg; tracker.BackgroundTransparency=.08; stroke(tracker,C.edge)
+local clamp=Instance.new("UISizeConstraint"); clamp.MinSize=Vector2.new(150,76); clamp.MaxSize=Vector2.new(236,76); clamp.Parent=tracker
+local top=text(tracker,"Objetivo atual",UDim2.new(1,-16,0,15),UDim2.fromOffset(8,4),10,4); top.TextColor3=C.gold; top.TextXAlignment=Enum.TextXAlignment.Left
+local objective=text(tracker,"Carregando conquistas...",UDim2.new(1,-16,0,20),UDim2.fromOffset(8,19),13,4); objective.Font=Enum.Font.GothamBold; objective.TextXAlignment=Enum.TextXAlignment.Left; objective.TextTruncate=Enum.TextTruncate.AtEnd
+local goal=text(tracker,"",UDim2.new(1,-16,0,25),UDim2.fromOffset(8,39),11,4); goal.TextXAlignment=Enum.TextXAlignment.Left
+local bar=frame(tracker,UDim2.new(1,-16,0,4),UDim2.fromOffset(8,67),C.locked,4); round(bar,2)
+local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,5); round(fill,2)
+local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
+local panel=frame(shade,UDim2.fromScale(.94,.94),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); stroke(panel,C.edge,1.5)
+local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
+local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=Enum.Font.GothamBold
+local total=text(panel,"0 / 16",UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.gold
+local close=button(panel,"×",UDim2.fromOffset(35,30),UDim2.new(1,-42,0,4),14); close.TextSize=22
+local auto=button(panel,"Fixar próximo: Sim",UDim2.new(.48,-12,0,28),UDim2.fromOffset(12,36),14); auto.TextSize=11
+local minus=button(panel,"−",UDim2.fromOffset(32,28),UDim2.new(1,-78,0,36),14); minus.TextSize=19
+local plus=button(panel,"+",UDim2.fromOffset(32,28),UDim2.new(1,-42,0,36),14); plus.TextSize=19
+local scroll=Instance.new("ScrollingFrame"); scroll.Name="AchievementTree"; scroll.Size=UDim2.new(.60,-14,1,-78); scroll.Position=UDim2.fromOffset(10,69); scroll.BackgroundColor3=Color3.fromRGB(25,32,26); scroll.BorderSizePixel=0; scroll.ScrollBarThickness=5; scroll.ScrollingDirection=Enum.ScrollingDirection.XY; scroll.CanvasSize=UDim2.fromOffset(690,480); scroll.ZIndex=12; scroll.Parent=panel; round(scroll,6)
+local detail=frame(panel,UDim2.new(.40,-16,1,-78),UDim2.new(.60,4,0,69),C.panel,12); round(detail,6)
+local detailName=text(detail,"Selecione uma conquista.",UDim2.new(1,-18,.22,0),UDim2.fromOffset(9,4),17,13); detailName.Font=Enum.Font.GothamBold
+local status=text(detail,"",UDim2.new(1,-18,.09,0),UDim2.new(0,9,.23,0),11,13); status.TextColor3=C.gold
+local desc=text(detail,"",UDim2.new(1,-18,.25,0),UDim2.new(0,9,.33,0),12,13)
+local requirement=text(detail,"",UDim2.new(1,-18,.17,0),UDim2.new(0,9,.58,0),12,13); requirement.Font=Enum.Font.GothamBold
+local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,13); round(progress,2)
+local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
+local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
+local toast=frame(gui,UDim2.new(.38,0,0,65),UDim2.new(.5,0,0,10),C.bg,8); toast.AnchorPoint=Vector2.new(.5,0); toast.Visible=false; round(toast,8); stroke(toast,C.gold,1.5)
+local toastMax=Instance.new("UISizeConstraint"); toastMax.MinSize=Vector2.new(176,65); toastMax.MaxSize=Vector2.new(310,65); toastMax.Parent=toast
+local toastTitle=text(toast,"Conquista concluída!",UDim2.new(1,-12,0,21),UDim2.fromOffset(6,6),13,9); toastTitle.TextColor3=C.gold
+local toastName=text(toast,"",UDim2.new(1,-12,0,29),UDim2.fromOffset(6,27),15,9); toastName.Font=Enum.Font.GothamBold
+local sound=Instance.new("Sound"); sound.SoundId="rbxasset://sounds/electronicpingshort.wav"; sound.Volume=.45; sound.Parent=gui
+local state,selected,zoom=nil,"wood",1
+local nodes,lines={},{}
+local made=false
+local done={}
+local serial=0
+local queue={}
+local showing=false
+local function toastNext()
+ if showing or #queue==0 then return end
+ showing=true; local id=table.remove(queue,1); local n=Rules.byId[id]
+ if n then toastName.Text=n.name; toast.Visible=true; pcall(function() sound:Play() end) end
+ task.delay(3,function() toast.Visible=false; showing=false; toastNext() end)
+end
+local function goalText(n)
+ return Language.text(n.goal).." ("..tostring((state and state.progress[n.id]) or 0).."/"..n.target..")"
+end
+-- Dynamic compound strings are explicitly localized; do not feed translated text into Language.bind.
+goal:SetAttribute("WildsNoTranslate",true); requirement:SetAttribute("WildsNoTranslate",true)
+local function updateTracker()
+ local n=state and Rules.byId[state.pinned]
+ if not state then objective.Text="Carregando conquistas..."; goal.Text=""; bar.Visible=false
+ elseif n then objective.Text=n.name; goal.Text=goalText(n); bar.Visible=true; fill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
+ else objective.Text="Nenhum objetivo fixado."; goal.Text=Language.text("Clique para escolher um."); bar.Visible=false end
+ tracker.Visible=workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not shade.Visible
+end
+local function icon(parent,n)
+ local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-10,1,-10); view.Position=UDim2.fromOffset(5,5); view.BackgroundTransparency=1; view.ZIndex=parent.ZIndex+1; view.Active=false; view.Ambient=Color3.fromRGB(207,207,194); view.LightColor=Color3.fromRGB(255,241,210); view.LightDirection=Vector3.new(-1,-1,-1); view.Parent=parent
+ local def=Items.Definitions[n.icon]; if not def then return end
+ local ok,model=pcall(Models.make,def.model,true)
+ if not ok or not model then return end
+ model:PivotTo(CFrame.Angles(math.rad(-12),math.rad(24),math.rad(-19))); model.Parent=view
+ local cf,size=model:GetBoundingBox(); local cam=Instance.new("Camera"); cam.FieldOfView=35; cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,0,math.max(size.X,size.Y,size.Z)*2.05+.15),cf.Position); cam.Parent=view; view.CurrentCamera=cam
+end
+local function drawDetail()
+ local n=Rules.byId[selected]; if not n or not state then return end
+ local unlocked=Rules.unlocked(n,done); local completed=done[n.id]==true
+ detailName.Text=n.name; desc.Text=n.description
+ status.Text=if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada"
+ status.TextColor3=if completed then Color3.fromRGB(174,218,132) elseif unlocked then C.gold else C.muted
+ requirement.Text=goalText(n); progressFill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
+ pin.Text=if state.pinned==n.id then "Desfixar objetivo" else "Fixar objetivo"
+ pin.Active=unlocked and not completed; pin.AutoButtonColor=pin.Active; pin.BackgroundColor3=if pin.Active then C.active else C.locked
+end
+local function refresh()
+ done=state and Rules.completed(state) or {}
+ local count=0; for _ in pairs(done) do count+=1 end
+ total.Text=count.." / "..#Rules.nodes
+ auto.Text=if not state or state.auto then "Fixar próximo: Sim" else "Fixar próximo: Não"
+ for id,v in pairs(nodes) do
+  local n=Rules.byId[id]
+  v.button.BackgroundColor3=if done[id] then C.done elseif Rules.unlocked(n,done) then C.active else C.locked
+  v.outline.Color=if id==selected then C.gold elseif done[id] then Color3.fromRGB(140,174,100) else C.edge
+  v.outline.Thickness=if id==selected then 2.5 else 1
+  v.mark.Text=if done[id] then "✓" elseif state and state.pinned==id then "◆" else ""
+ end
+ for _,l in ipairs(lines) do l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
+ drawDetail(); updateTracker()
+end
+local function layout()
+ local step=90*zoom; local side=57*zoom; local margin=28
+ local function center(n) return margin+n.x*step+side/2,margin+n.y*step+side/2 end
+ scroll.CanvasSize=UDim2.fromOffset(margin*2+6*step+side,margin*2+5*step+side)
+ for id,v in pairs(nodes) do local x,y=center(Rules.byId[id]); v.button.Size=UDim2.fromOffset(side,side); v.button.Position=UDim2.fromOffset(x-side/2,y-side/2) end
+ for _,l in ipairs(lines) do
+  local a,b=Rules.byId[l.parent],Rules.byId[l.child]
+  local x1,y1=center(a); local x2,y2=center(b); local mid=(x1+x2)/2; local width=math.max(1,2*zoom)
+  if l.segment==1 then l.frame.Position=UDim2.fromOffset(math.min(x1,mid),y1-width/2); l.frame.Size=UDim2.fromOffset(math.abs(mid-x1)+width,width)
+  elseif l.segment==2 then l.frame.Position=UDim2.fromOffset(mid-width/2,math.min(y1,y2)); l.frame.Size=UDim2.fromOffset(width,math.abs(y2-y1)+width)
+  else l.frame.Position=UDim2.fromOffset(math.min(mid,x2),y2-width/2); l.frame.Size=UDim2.fromOffset(math.abs(x2-mid)+width,width) end
+ end
+end
+local function build()
+ if made then return end; made=true
+ for _,n in ipairs(Rules.nodes) do for _,parent in ipairs(n.parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
+ for _,n in ipairs(Rules.nodes) do
+  local b=button(scroll,"",UDim2.fromOffset(57,57),UDim2.fromOffset(0,0),14)
+  local rim=stroke(b,C.edge,1); icon(b,n)
+  local mark=text(b,"",UDim2.fromOffset(18,18),UDim2.new(1,-20,0,0),13,16); mark.TextColor3=C.gold
+  nodes[n.id]={button=b,outline=rim,mark=mark}
+  b.Activated:Connect(function() selected=n.id; refresh() end)
+ end
+ layout()
+end
+local function setOpen(value)
+ if value and (not state or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") or player:GetAttribute("WildsTransition")) then return end
+ shade.Visible=value; player:SetAttribute("WildsAchievementsOpen",value)
+ if value then
+  selected=state.pinned or selected; build(); refresh()
+  local n=Rules.byId[selected]
+  if n then scroll.CanvasPosition=Vector2.new(math.max(0,28+n.x*90*zoom-scroll.AbsoluteWindowSize.X/2),math.max(0,28+n.y*90*zoom-scroll.AbsoluteWindowSize.Y/2)) end
+ end
+ updateTracker()
+end
+tracker.Activated:Connect(function() setOpen(true) end)
+close.Activated:Connect(function() setOpen(false) end)
+pin.Activated:Connect(function() if state and pin.Active then event:FireServer("pin",if state.pinned==selected then false else selected) end end)
+auto.Activated:Connect(function() if state then event:FireServer("auto",not state.auto) end end)
+local function changeZoom(delta) zoom=math.clamp(zoom+delta,.65,1.4); layout() end
+minus.Activated:Connect(function() changeZoom(-.15) end); plus.Activated:Connect(function() changeZoom(.15) end)
+UIS.InputBegan:Connect(function(input,processed)
+ if processed or UIS:GetFocusedTextBox() then return end
+ if input.KeyCode==Enum.KeyCode.J then setOpen(not shade.Visible) end
+end)
+event.OnClientEvent:Connect(function(data,new)
+ if type(data)~="table" or type(data.progress)~="table" then return end
+ state=data; refresh()
+ if type(new)=="table" then for _,id in ipairs(new) do if Rules.byId[id] then table.insert(queue,id) end end; toastNext() end
+end)
+local function visibility()
+ if shade.Visible and (player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") or not workspace:GetAttribute("WorldReady")) then setOpen(false) end
+ updateTracker()
+end
+workspace:GetAttributeChangedSignal("WorldReady"):Connect(visibility)
+player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(visibility)
+player:GetAttributeChangedSignal("WildsTransition"):Connect(visibility)
+-- Changing language re-renders dynamic goal strings through a lightweight local change signal.
+Language.bind(gui)
+player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(refresh)
+player:GetPropertyChangedSignal("LocaleId"):Connect(refresh)
+local function responsive()
+ local narrow=panel.AbsoluteSize.X<520
+ if narrow then
+  scroll.Size=UDim2.new(1,-20,.53,-35); scroll.Position=UDim2.fromOffset(10,69)
+  detail.Size=UDim2.new(1,-20,.47,-42); detail.Position=UDim2.new(0,10,.53,40)
+ else
+  scroll.Size=UDim2.new(.60,-14,1,-78); scroll.Position=UDim2.fromOffset(10,69)
+  detail.Size=UDim2.new(.40,-16,1,-78); detail.Position=UDim2.new(.60,4,0,69)
+ end
+end
+panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(responsive); responsive()
+updateTracker()
+task.spawn(function() while not state do if workspace:GetAttribute("WorldReady")==true then event:FireServer("sync") end; task.wait(1) end end)

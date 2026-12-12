@@ -96,13 +96,13 @@ function B.make(kind,icon)
   local ember=box("Embers",0,.23,0,.37,.10,.37,Color3.fromRGB(219,76,25)); ember.Material=Enum.Material.Neon; ember:SetAttribute("Decor",true)
   if not icon then
    local fire=Instance.new("Fire"); fire.Color=Color3.fromRGB(255,191,79); fire.SecondaryColor=Color3.fromRGB(245,81,21); fire.Size=5; fire.Heat=7; fire.Parent=ember
-   local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,161,71); light.Range=35; light.Brightness=2.6; light.Shadows=false; light.Parent=ember
+   local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,161,71); light.Range=30; light.Brightness=1.15; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",1.15); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=ember
    local sparks=Instance.new("ParticleEmitter"); sparks.Texture="rbxasset://textures/particles/sparkles_main.dds"; sparks.Color=ColorSequence.new(Color3.fromRGB(255,204,100),Color3.fromRGB(255,95,25)); sparks.Rate=5; sparks.Lifetime=NumberRange.new(.5,1.25); sparks.Speed=NumberRange.new(2,5); sparks.SpreadAngle=Vector2.new(20,20); sparks.LightEmission=1; sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.14),NumberSequenceKeypoint.new(1,0)}); sparks.Parent=ember
   end
  elseif kind=="torch" then
   box("Handle",0,.34,0,.10,.68,.10,dark)
   local flame=box("Flame",0,.83,0,.17,.22,.17,Color3.fromHex("#ffae42")); flame.Material=Enum.Material.Neon
-  if not icon then local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,174,77); light.Range=26; light.Brightness=2; light.Parent=flame end
+  if not icon then local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,174,77); light.Range=22; light.Brightness=.85; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.85); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=flame end
  elseif B.isHammer(kind) then
   box("Handle",0,.22,0,.065,.70,.065,dark)
   local head=box("Head",0,.59,0,.38,.19,.19,if kind=="stone_hammer" then Color3.fromRGB(125,132,126) else wood)

@@ -106,7 +106,8 @@ local function toastNext()
  task.delay(1.93,function() toast.Visible=false; showing=false; toastNext() end)
 end
 local function goalText(n)
- return Language.text(n.goal).." ("..tostring((state and state.progress[n.id]) or 0).."/"..n.target..")"
+ local amount=if done[n.id] then n.target else math.min(n.target,(state and state.progress[n.id]) or 0)
+ return Language.text(n.goal).." ("..tostring(amount).."/"..n.target..")"
 end
 -- Dynamic compound strings are explicitly localized; do not feed translated text into Language.bind.
 goal:SetAttribute("WildsNoTranslate",true); requirement:SetAttribute("WildsNoTranslate",true)
@@ -132,7 +133,7 @@ local function drawDetail()
  status.Text=if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada"
  status.TextColor3=if completed then Color3.fromRGB(174,218,132) elseif unlocked then C.gold else C.muted
  local missing={}; if not unlocked and not completed then for _,id in ipairs(n.parents) do if not done[id] then table.insert(missing,Language.text(Rules.byId[id].name)) end end end
- requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else ""); progressFill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
+ requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else ""); progressFill.Size=UDim2.fromScale(if completed then 1 else math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
  pin.Text=if state.pinned==n.id then "Desfixar objetivo" else "Fixar objetivo"
  pin.Active=unlocked and not completed; pin.AutoButtonColor=pin.Active; pin.BackgroundColor3=if pin.Active then C.active else C.locked
 end

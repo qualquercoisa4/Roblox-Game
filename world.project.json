@@ -97,6 +97,9 @@
         },
         "CreatureArt": {
           "$path": "src/world/CreatureArt.client.luau"
+        },
+        "LightBudget": {
+          "$path": "src/world/LightBudget.client.luau"
         }
       }
     },

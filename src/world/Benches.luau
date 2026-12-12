@@ -24,7 +24,7 @@ local function flames(m,e)
   hearth.Anchored=true; hearth.CanCollide=false; hearth.CanQuery=false; hearth.CanTouch=false
   hearth.CastShadow=false; hearth.CFrame=m:GetPivot()*CFrame.new(0,.85,-.6); hearth.Parent=m
   local fire=Instance.new("Fire"); fire.Name="Flame"; fire.Color=Color3.fromRGB(255,174,57); fire.SecondaryColor=Color3.fromRGB(240,64,12); fire.Size=3.1; fire.Heat=4; fire.Parent=hearth
-  local light=Instance.new("PointLight"); light.Name="Glow"; light.Color=Color3.fromRGB(255,154,61); light.Range=21; light.Brightness=2.2; light.Shadows=false; light.Parent=hearth
+  local light=Instance.new("PointLight"); light.Name="Glow"; light.Color=Color3.fromRGB(255,154,61); light.Range=19; light.Brightness=.85; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.85); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=hearth
  end
  hearth.Material=if active then Enum.Material.Neon else Enum.Material.Slate
  hearth.Color=if active then Color3.fromRGB(255,101,22) else Color3.fromRGB(38,32,29)

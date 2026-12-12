@@ -12,9 +12,9 @@ B.sizes={
  wood_ramp=Vector3.new(3.2,2.8,3.2)*S,wood_stairs=Vector3.new(3.12,2.8,3.2)*S,
  wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
  wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
- campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S}
-function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" end
-function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" end
+ campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" end
+function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon)
  local m=Instance.new("Model"); m.Name=kind
  local function box(name,x,y,z,w,h,d,col,angle,class,roll)

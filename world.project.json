@@ -177,6 +177,9 @@
       },
       "CombatRules": {
         "$path": "src/shared/CombatRules.luau"
+      },
+      "ArmorModels": {
+        "$path": "src/shared/ArmorModels.luau"
       }
     }
   }

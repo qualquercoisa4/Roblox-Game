@@ -1,0 +1,89 @@
+local A={}
+local steel=Color3.fromRGB(143,155,157)
+local bright=Color3.fromRGB(194,205,203)
+local shadow=Color3.fromRGB(82,94,97)
+local leather=Color3.fromRGB(79,57,41)
+local function component(parent,limb,name,size,offset,color,angle)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.Color=color; p.Material=if color==leather then Enum.Material.Fabric else Enum.Material.Metal
+ p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Massless=true; p.CastShadow=false; p.Anchored=limb==nil
+ local cf=offset*(angle or CFrame.identity); p.CFrame=if limb then limb.CFrame*cf else cf
+ p.Parent=parent
+ if limb then local w=Instance.new("Weld"); w.Part0=limb; w.Part1=p; w.C0=cf; w.Parent=p end
+ return p
+end
+-- Each section is measured independently, including R6, R15 and scaled bundles.
+local function shell(parent,limb,size,style)
+ local function p(name,x,y,z,w,h,d,col,rx,ry,rz)
+  return component(parent,limb,name,Vector3.new(math.max(.055,w*size.X),math.max(.055,h*size.Y),math.max(.055,d*size.Z)),CFrame.new(x*size.X,y*size.Y,z*size.Z),col,CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0)))
+ end
+ if style=="head" then
+  p("Crown",0,.49,0,1.15,.18,1.14,steel)
+  p("Crest",0,.59,0,.19,.12,1.05,bright)
+  p("Brow",0,.30,-.53,1.12,.18,.16,bright)
+  p("Nape",0,.03,.53,1.1,.76,.16,steel)
+  for _,side in ipairs({-1,1}) do
+   p("Temple",side*.54,.12,0,.16,.65,1.03,steel)
+   p("Cheek",side*.39,-.24,-.53,.23,.45,.15,shadow,0,0,side*10)
+   p("Rivet",side*.62,.22,-.26,.06,.09,.09,bright)
+  end
+ elseif style=="chest" then
+  p("Breastplate",0,.12,-.55,.91,.72,.14,steel,-5)
+  p("Backplate",0,.10,.55,.94,.72,.14,shadow,5)
+  p("CentralRidge",0,.10,-.635,.095,.65,.07,bright,-5)
+  for _,side in ipairs({-1,1}) do
+   p("Flank",side*.52,.09,0,.14,.71,.91,steel)
+   p("Collar",side*.26,.43,-.56,.48,.12,.15,bright,0,0,side*12)
+   p("Rivet",side*.35,-.12,-.635,.08,.08,.055,bright)
+  end
+  p("LowerBand",0,-.33,-.53,.96,.18,.16,shadow)
+ elseif style=="shoulder" then
+  p("Pauldron",0,.34,0,1.23,.33,1.21,steel)
+  p("ShoulderBand",0,.12,-.56,1.05,.22,.15,bright)
+ elseif style=="waist" then
+  p("Belt",0,.12,-.54,1.04,.23,.15,leather)
+  p("Buckle",0,.12,-.65,.23,.19,.09,bright)
+ elseif style=="leg" then
+  p("Greave",0,.03,-.54,.91,.88,.15,steel)
+  p("Ridge",0,.03,-.635,.13,.78,.05,bright)
+  for _,side in ipairs({-1,1}) do p("SidePlate",side*.52,.03,0,.14,.85,.85,shadow) end
+  p("UpperBand",0,.39,-.55,.98,.13,.17,bright)
+ elseif style=="boot" then
+  p("Toe",0,.03,-.15,1.04,.62,1.12,steel)
+ end
+end
+function A.icon(kind)
+ local m=Instance.new("Model"); m.Name=kind
+ if kind=="iron_helmet" then shell(m,nil,Vector3.new(1.7,1.65,1.45),"head")
+ elseif kind=="iron_chestplate" then shell(m,nil,Vector3.new(2.0,2.1,.85),"chest")
+ else
+  for _,x in ipairs({-.46,.46}) do
+   local temp=Instance.new("Model"); temp.Parent=m; shell(temp,nil,Vector3.new(.8,2.2,.8),"leg")
+   for _,p in ipairs(temp:GetChildren()) do p.CFrame+=Vector3.new(x,0,0) end
+  end
+ end
+ m.PrimaryPart=m:FindFirstChildWhichIsA("BasePart",true); m.PrimaryPart.PivotOffset=m.PrimaryPart.CFrame:ToObjectSpace(CFrame.identity); return m
+end
+local groups={head={{"Head","head"}},chest={{"UpperTorso","chest"},{"LeftUpperArm","shoulder"},{"RightUpperArm","shoulder"},{"Torso","chest"},{"Left Arm","shoulder"},{"Right Arm","shoulder"}},legs={{"LowerTorso","waist"},{"LeftUpperLeg","leg"},{"RightUpperLeg","leg"},{"LeftLowerLeg","leg"},{"RightLowerLeg","leg"},{"LeftFoot","boot"},{"RightFoot","boot"},{"Left Leg","leg"},{"Right Leg","leg"}}}
+function A.apply(character,gear)
+ if not character then return end
+ local old=character:FindFirstChild("WildsArmor")
+ local signature={}
+ for _,key in ipairs({"head","chest","legs"}) do
+  table.insert(signature,tostring(gear[key]))
+  if gear[key] then for _,entry in ipairs(groups[key]) do local limb=character:FindFirstChild(entry[1]); if limb and limb:IsA("BasePart") then table.insert(signature,limb.Name..tostring(limb.Size)) end end end
+ end
+ local key=table.concat(signature,"|")
+ if old and old:GetAttribute("Fit")==key then return end
+ if old then old:Destroy() end
+ local m=Instance.new("Model"); m.Name="WildsArmor"; m:SetAttribute("Fit",key)
+ for slot,entries in pairs(groups) do
+  if gear[slot] then
+   for _,entry in ipairs(entries) do
+    local limb=character:FindFirstChild(entry[1])
+    if limb and limb:IsA("BasePart") then shell(m,limb,limb.Size,entry[2]) end
+   end
+  end
+ end
+ m.Parent=character
+end
+return A

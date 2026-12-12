@@ -1,6 +1,7 @@
 local Models={}
 local RS=game:GetService("ReplicatedStorage")
 local BuildModels=require(RS:WaitForChild("BuildModels"))
+local ArmorModels=require(RS:WaitForChild("ArmorModels"))
 function Models.asset(kind)
  local folder=RS:FindFirstChild("WildsAssetModels")
  return folder and folder:FindFirstChild(kind)
@@ -23,6 +24,54 @@ local function wedge(m,name,size,cf,color,mat)
  return p
 end
 function Models.make(kind,icon)
+ if kind=="iron_helmet" or kind=="iron_chestplate" or kind=="iron_leggings" then return ArmorModels.icon(kind) end
+ local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")
+ if upgraded and (upgraded=="sword" or upgraded=="axe" or upgraded=="pickaxe" or upgraded=="hammer") then
+  local iron=kind:sub(1,5)=="iron_"
+  local m=Instance.new("Model"); m.Name=kind
+  local metal=if iron then Color3.fromRGB(151,165,169) else Color3.fromRGB(112,121,115)
+  local light=if iron then Color3.fromRGB(209,218,216) else Color3.fromRGB(174,181,166)
+  local darkMetal=if iron then Color3.fromRGB(81,95,102) else Color3.fromRGB(75,83,77)
+  local mat=if iron then Enum.Material.Metal else Enum.Material.Slate
+  local function p(name,x,y,z,w,h,d,col,material,rot)
+   return part(m,name,Vector3.new(w,h,d),CFrame.new(x,y,z)*CFrame.Angles(0,0,math.rad(rot or 0)),col,material)
+  end
+  local root=p("Handle",0,if upgraded=="sword" then .10 else .75,0,.23,if upgraded=="sword" then 1.0 else 2.65,.23,wood,Enum.Material.Wood,0)
+  p("Grip",0,-.20,0,.29,.67,.29,dark,Enum.Material.Fabric)
+  for i=0,3 do p("LeatherWrap",0,-.48+i*.15,0,.32,.065,.32,Color3.fromRGB(134,108,76),Enum.Material.Fabric) end
+  if upgraded=="sword" then
+   p("Guard",0,.67,0,1.10,.18,.32,darkMetal,mat)
+   p("GuardTrim",0,.75,0,.91,.08,.36,light,mat)
+   p("Blade",0,1.87,0,.52,2.16,.19,metal,mat)
+   p("Fuller",0,1.86,-.11,.13,1.91,.04,darkMetal,mat)
+   for _,side in ipairs({-1,1}) do
+    p("Bevel",side*.23,1.86,0,.12,2.12,.15,light,mat,0)
+    wedge(m,"Point",Vector3.new(.18,.56,.29),CFrame.new(side*.13,3.20,0)*CFrame.Angles(0,side*math.pi/2,0),light,mat)
+   end
+   p("Pommel",0,-.59,0,.39,.22,.36,darkMetal,mat)
+  elseif upgraded=="axe" then
+   p("Eye",0,1.85,0,.45,.51,.43,darkMetal,mat)
+   p("Cheek",.48,1.84,0,.76,.70,.31,metal,mat)
+   p("Blade",.91,1.84,0,.30,1.18,.23,light,mat)
+   for _,side in ipairs({-1,1}) do p("Flare",.73,1.84+side*.35,0,.51,.22,.26,metal,mat,side*29) end
+   p("Counterweight",-.31,1.84,0,.28,.42,.33,darkMetal,mat)
+  elseif upgraded=="pickaxe" then
+   p("Eye",0,1.85,0,.43,.52,.43,darkMetal,mat)
+   p("Head",0,2.04,0,1.34,.28,.29,metal,mat)
+   for _,side in ipairs({-1,1}) do
+    p("CurvedArm",side*.87,1.90,0,.62,.27,.27,metal,mat,-side*22)
+    p("Tip",side*1.19,1.64,0,.45,.19,.22,light,mat,-side*48)
+   end
+  else
+   p("Eye",0,1.85,0,.46,.59,.44,darkMetal,mat)
+   p("Head",0,1.96,0,1.37,.61,.59,metal,mat)
+   for _,side in ipairs({-1,1}) do p("StrikingFace",side*.69,1.96,0,.16,.69,.68,light,mat) end
+  end
+  if not iron and upgraded~="sword" then
+   for j=1,3 do p("Binding",0,1.52+j*.12,0,.47,.08,.47,Color3.fromRGB(139,110,78),Enum.Material.Fabric,0) end
+  end
+  m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
+ end
  if BuildModels.isPiece(kind) or BuildModels.isHammer(kind) then return BuildModels.make(kind,icon) end
  -- Icons use a canonical, broad-sided silhouette so imported grip rotations do not affect legibility.
  local template=if icon and (kind=="sword" or kind=="axe" or kind=="pickaxe") then nil else Models.asset(kind)
@@ -49,6 +98,13 @@ function Models.make(kind,icon)
   local col=if kind=="leather" then Color3.fromRGB(146,100,63) else Color3.fromRGB(192,173,139)
   root=p("Hide",Vector3.new(.95,.17,1.1),0,0,0,col,Enum.Material.Fabric)
   for _,x in ipairs({-.46,.46}) do for _,z in ipairs({-.46,.46}) do p("Edge",Vector3.new(.30,.14,.33),x,0,z,col,Enum.Material.Fabric) end end
+ elseif kind=="anvil" then
+  root=p("Base",Vector3.new(3.6,.5,2.7),0,.25,0,Color3.fromRGB(91,79,63),Enum.Material.WoodPlanks)
+  p("Foot",Vector3.new(2.65,.42,1.75),0,.72,0,Color3.fromRGB(74,87,94),Enum.Material.Metal)
+  p("Waist",Vector3.new(1.65,1.05,1.25),0,1.35,0,Color3.fromRGB(99,112,119),Enum.Material.Metal)
+  p("Face",Vector3.new(3.35,.53,1.72),0,2.12,0,Color3.fromRGB(166,177,181),Enum.Material.Metal)
+  wedge(m,"Horn",Vector3.new(1.7,.52,1.33),CFrame.new(-2.26,2.12,0)*CFrame.Angles(0,math.pi/2,0),Color3.fromRGB(145,158,161),Enum.Material.Metal)
+  p("Heel",Vector3.new(.61,.42,1.45),1.74,2.04,0,Color3.fromRGB(121,135,139),Enum.Material.Metal)
  elseif kind=="furnace" then
   local rock=Color3.fromRGB(112,110,103)
   root=p("Base",Vector3.new(4.7,.48,3.1),0,.24,0,rock,Enum.Material.Slate)
@@ -147,6 +203,6 @@ function Models.healthy(m,limb,kind)
  local p=m.PrimaryPart
  local w=p:FindFirstChildWhichIsA("Weld")
  return w~=nil and w.Part0==limb and w.Part1==p and p:IsDescendantOf(workspace)
-  and (m:GetAttribute("Official")==true)==(Models.asset(kind)~=nil)
+  and (kind:sub(1,6)=="stone_" or kind:sub(1,5)=="iron_" or (m:GetAttribute("Official")==true)==(Models.asset(kind)~=nil))
 end
 return Models

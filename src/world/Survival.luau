@@ -6,6 +6,7 @@ local Tags=game:GetService("CollectionService")
 local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
+local ArmorModels=require(RS:WaitForChild("ArmorModels"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
@@ -49,7 +50,7 @@ local function selectPlayer(p)
  Buildings.setPlayer(p); return true
 end
 local function send(ack)
- if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision,ack) end
+ if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision,ack,inventory.gear) end
 end
 local function message(text)
  if player and player.Parent then remote:FireClient(player,"notice",text) end
@@ -92,9 +93,14 @@ local function repairBackpack(c)
  local ok,model=pcall(Models.attach,"backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
  if ok then bag=model else warn("Backpack visual:",model) end
 end
+local function armor()
+ local c=player.Character; if not c then return end
+ c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
+ local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
+end
 local function attachCharacter(c)
  if player.Character~=c then return end
- repairBackpack(c); equip(); send()
+ repairBackpack(c); armor(); equip(); send()
 end
 local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}; params.IgnoreWater=true
 local function ground(x,z)
@@ -213,7 +219,7 @@ local function pickupTick()
  for p,loot in pairs(changed) do
   local inv=active[p].inv
   if p.Parent then
-   remote:FireClient(p,"state",inv.slots,inv.selected,inv.revision)
+   remote:FireClient(p,"state",inv.slots,inv.selected,inv.revision,nil,inv.gear)
    local parts={}
    for id,n in pairs(loot) do table.insert(parts,"+"..n.." "..Items.Definitions[id].name) end
    table.sort(parts); remote:FireClient(p,"notice",table.concat(parts," · "))
@@ -356,7 +362,7 @@ local function attack(target,aim)
  local def,slot=selected()
  if not def or not slot then return end
  local isPick=def.tier~=nil
- local isAxe=def.model=="axe" or def.model=="stone_axe"
+ local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
  if os.clock()-lastAttack<(if isSword then .58 else .75) then return end
  if not isPick and not isAxe and not isSword then return end
@@ -419,7 +425,7 @@ local function attack(target,aim)
    local hits={}
    for _,t in ipairs(targets) do
     if t.hum then
-     local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share)
+     local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)))
      if t.hum.Health<before then table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
@@ -492,7 +498,7 @@ local function tickCook(p)
  end
 end
 local demolitionRequests={}
-local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true}
+local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -523,11 +529,16 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if c~=inventory.revision then send(ack); return end
   if Inv.move(Items,inventory,a,b,action=="split") then onDirty() end
   send(ack); equip()
+ elseif action=="equipArmor" or action=="unequipArmor" then
+  if not usable() or c~=inventory.revision then send(ack); return end
+  local changed=if action=="equipArmor" then Inv.equip(Items,inventory,a,b) else Inv.unequip(Items,inventory,a,b)
+  if changed then onDirty(); armor(); equip() end; send(ack)
  elseif action=="craft" then
   if not root() or c~=inventory.revision then send(ack); return end
   for _,recipe in ipairs(Recipes) do
    if recipe.id==a then
     if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
+    if recipe.station=="anvil" and not Benches.near(root().Position,"anvil") then message("Aproxime-se de uma bigorna."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
      local key=({bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft"})[recipe.output]
@@ -549,7 +560,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local ok,err
   if BuildModels.isPiece(slot.id) then
    ok=Buildings.place(slot.id,a,b); err=if ok then "Construção posicionada." else "Encaixe inválido."
-  elseif slot.id=="bench" or slot.id=="furnace" then
+  elseif slot.id=="bench" or slot.id=="furnace" or slot.id=="anvil" then
    if type(b)=="table" then local candidate=Buildings.stationCandidate(slot.id,a,b); if candidate then ok,err=Benches.place(player,a,0,slot.id,candidate) end
    else ok,err=Benches.place(player,a,b,slot.id) end
   end
@@ -650,7 +661,7 @@ function Survival.remove(p)
  local c=contexts[p]; if not c then return nil end
  stopCook(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
- return {slots=c.inventory.slots,selected=c.inventory.selected}
+ return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear}
 end
 function Survival.prepareBuildings(position,layer)
  return Buildings.prepare(position,layer)
@@ -667,11 +678,12 @@ function Survival.start()
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
      tickCook(p)
-     if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); equip() end
+     if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); armor(); equip() end
      if stationTick then
       Buildings.tick(root())
       local id,state=Benches.nearest(root().Position)
       p:SetAttribute("NearWorkbench",Benches.near(root().Position))
+      p:SetAttribute("NearAnvil",Benches.near(root().Position,"anvil"))
       local signature=state and table.concat({Furnace.input(state),state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
       if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
@@ -685,7 +697,7 @@ end
 function Survival.snapshot()
  flush()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear} end
  return out,drops
 end
 return Survival

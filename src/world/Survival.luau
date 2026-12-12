@@ -532,7 +532,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  elseif action=="equipArmor" or action=="unequipArmor" then
   if not usable() or c~=inventory.revision then send(ack); return end
   local changed=if action=="equipArmor" then Inv.equip(Items,inventory,a,b) else Inv.unequip(Items,inventory,a,b)
-  if changed then onDirty(); armor(); equip() end; send(ack)
+  if changed then if action=="equipArmor" then Achievements.record(player,"armor_wear") end; onDirty(); armor(); equip() end; send(ack)
  elseif action=="craft" then
   if not root() or c~=inventory.revision then send(ack); return end
   for _,recipe in ipairs(Recipes) do
@@ -541,7 +541,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if recipe.station=="anvil" and not Benches.near(root().Position,"anvil") then message("Aproxime-se de uma bigorna."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
-     local key=({bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft"})[recipe.output]
+     local key=({bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
       if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
@@ -568,6 +568,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if ok then
    if slot.id=="bench" then Achievements.record(player,"bench")
    elseif slot.id=="furnace" then Achievements.record(player,"furnace")
+   elseif slot.id=="anvil" then Achievements.record(player,"anvil_place")
    elseif slot.id=="torch" then Achievements.record(player,"torch")
    elseif slot.id=="campfire" then Achievements.record(player,"fire_place")
    elseif BuildModels.isPiece(slot.id) then

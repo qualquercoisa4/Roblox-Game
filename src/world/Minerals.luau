@@ -80,8 +80,8 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate)
  for j=1,math.min(quota,#sites) do
   local site=sites[j]
   if Ore.has(exhausted,cx,cz,site.i) then continue end
-  local ground=footing(site.x,site.z,site.y,site.h)
-  if ground then rock(parent,site.kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave") end
+  local ground=footing(site.x,site.z,site.y,site.h) or site.y
+  rock(parent,site.kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
  end
 end
 function Minerals.mine(m)

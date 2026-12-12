@@ -78,6 +78,7 @@ local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(900,34); tabs.Posit
 local bagTab=button(tabs,"Inventário",UDim2.fromScale(0,0),UDim2.new(.2,-4,1,0))
 local handTab=button(tabs,"À mão",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
 local benchTab=button(tabs,"Bancada",UDim2.fromScale(.4,0),UDim2.new(.2,-4,1,0))
+local anvilTab=button(tabs,"Bigorna",UDim2.fromScale(.6,0),UDim2.new(.2,-4,1,0)); anvilTab.Visible=false
 local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.6,0),UDim2.new(.2,-4,1,0))
 local chestTab=button(tabs,"Baú",UDim2.fromScale(.8,0),UDim2.new(.2,-4,1,0)); chestTab.Visible=false
 furnaceTab.Visible=false
@@ -86,16 +87,22 @@ local title=label(bag,"Mochila",UDim2.fromOffset(0,158),UDim2.fromOffset(200,20)
 local count=label(bag,"0 / 9 espaços",UDim2.fromOffset(265,158),UDim2.fromOffset(176,20),12,C.muted); count.TextXAlignment=Enum.TextXAlignment.Right
 local close=button(bag,"×",UDim2.fromOffset(858,0),UDim2.fromOffset(42,34)); close.TextSize=22
 local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.fromOffset(441,backpackRows*rowHeight); bagRow.Position=UDim2.fromOffset(0,180); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
-local gear=Instance.new("Frame"); gear.Name="FutureEquipment"; gear.Position=UDim2.fromOffset(465,83); gear.Size=UDim2.fromOffset(435,250); gear.BackgroundTransparency=1; gear.Parent=bag
+local gearState={head=false,chest=false,legs=false}
+local gearCells={}
+local gear=Instance.new("Frame"); gear.Name="Equipment"; gear.Position=UDim2.fromOffset(465,83); gear.Size=UDim2.fromOffset(435,250); gear.BackgroundTransparency=1; gear.Parent=bag
 local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
 for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3"}) do
  local col=if i<=3 then 0 else 1; local row=(i-1)%3
  local x=col*220; local y=31+row*64
  local caption=label(gear,name,UDim2.fromOffset(x,y),UDim2.fromOffset(146,50),14); caption.TextXAlignment=Enum.TextXAlignment.Left
- local cell=Instance.new("Frame"); cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
+ local cell=Instance.new(if i<=3 then "TextButton" else "Frame"); if i<=3 then cell.Text=""; cell.AutoButtonColor=false end; cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
  local mark=label(cell,"—",UDim2.fromScale(0,0),UDim2.fromScale(1,1),15,C.muted); mark.TextTransparency=.4
+ if i<=3 then
+  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-4); view.Position=UDim2.fromOffset(2,2); view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(207,211,205); view.LightColor=Color3.fromRGB(248,245,230); view.Parent=cell
+  gearCells[({"head","chest","legs"})[i]]={cell=cell,mark=mark,view=view}
+ end
 end
-local gearHint=label(gear,"Equipamentos ainda não disponíveis",UDim2.fromOffset(0,224),UDim2.fromOffset(430,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
+local gearHint=label(gear,"Selecione ou arraste uma armadura para equipar.",UDim2.fromOffset(0,224),UDim2.fromOffset(430,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
 local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
 local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
 local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34))
@@ -143,7 +150,7 @@ local function renderModel(view,id)
  local m=Models.make(kind,true)
  m.Name="IconModel"
  -- Wide face toward the viewer, small yaw reveals thickness, diagonal silhouette.
- local rotation=if kind=="wood" then CFrame.Angles(math.rad(-12),math.rad(12),math.rad(31)) else CFrame.Angles(math.rad(-8),math.rad(18),math.rad(-34))
+ local rotation=if Items.Definitions[id].kind=="armor" then CFrame.Angles(math.rad(-8),math.rad(165),0) elseif kind=="anvil" then CFrame.Angles(math.rad(-15),math.rad(155),0) elseif kind=="wood" then CFrame.Angles(math.rad(-12),math.rad(12),math.rad(31)) else CFrame.Angles(math.rad(-8),math.rad(18),math.rad(-34))
  m:PivotTo(rotation)
  m.Parent=view
  local cam=Instance.new("Camera"); cam.FieldOfView=34; cam.Parent=view; view.CurrentCamera=cam
@@ -201,6 +208,13 @@ local function setOpen(value)
  source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
+ for key,g in pairs(gearCells) do
+  local id=gearState[key] or nil
+  if g.id~=id then renderModel(g.view,id); g.id=id end
+  g.mark.Visible=not id; g.cell.BackgroundTransparency=if id then 0 else .25
+ end
+ local defense=0; for _,id in pairs(gearState) do if id and Items.Definitions[id] then defense+=Items.Definitions[id].defense or 0 end end
+ gearHint.Text=string.format("Defesa: %d%%",math.floor(defense*100+.5))
  local used=0
  for i,c in ipairs(cells) do
   local s=slots[i]
@@ -221,7 +235,7 @@ local function refresh()
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTransition") end
+local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTransition") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled and revision<0 then remote:FireServer("sync") end
@@ -237,10 +251,12 @@ local function request(action,a,b)
  end
  requestId+=1; local id=requestId
  pending=true
- local draft=Inv.new(Items,{slots=slots,selected=selected})
+ local draft=Inv.new(Items,{slots=slots,selected=selected,gear=gearState})
  local changed=false
  if action=="select" then changed=Inv.select(draft,a)
  elseif action=="move" or action=="split" then changed=Inv.move(Items,draft,a,b,action=="split")
+ elseif action=="equipArmor" then changed=Inv.equip(Items,draft,a,b)
+ elseif action=="unequipArmor" then changed=Inv.unequip(Items,draft,a,b)
  elseif action=="discard" then changed=Inv.take(Items,draft,a)~=nil
  elseif action=="craft" then
   for _,r in ipairs(Recipes) do if r.id==a then changed=Inv.craft(Items,draft,r); break end end
@@ -252,7 +268,7 @@ local function request(action,a,b)
   changed=Furnace.transfer(Items,draft,state,b.role,b.index,b.deposit,b.half,Inv.add)>0
   if changed then predictedFurnace=state; furnaceState=state end
  end
- if changed then slots,selected=draft.slots,draft.selected; refresh() end
+ if changed then slots,selected,gearState=draft.slots,draft.selected,draft.gear; refresh() end
  remote:FireServer(action,a,b,revision,id)
  task.spawn(function()
   for _=1,3 do
@@ -284,6 +300,7 @@ for _,recipe in ipairs(Recipes) do
  make.Activated:Connect(function()
   if not open or tab~=recipe.station then return end
   if recipe.station=="bench" and not player:GetAttribute("NearWorkbench") then return end
+  if recipe.station=="anvil" and not player:GetAttribute("NearAnvil") then return end
   for id,n in pairs(recipe.cost) do if amount(id)<n then showNotice("Materiais insuficientes."); return end end
   request("craft",recipe.id,false)
  end)
@@ -343,18 +360,22 @@ local function drawFurnace()
 end
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
+ local nearAnvil=player:GetAttribute("NearAnvil")==true
+ if tab=="anvil" and not nearAnvil then tab="hand" end
+ anvilTab.Visible=nearAnvil
  if tab=="bench" and not near then tab="hand" end
  if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
  benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
- local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
+ local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if nearAnvil then table.insert(shown,anvilTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
  local chosen=Color3.fromRGB(65,96,77)
  bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
  handTab.BackgroundColor3=if tab=="hand" then chosen else C.slot
  benchTab.BackgroundColor3=if tab=="bench" then chosen else C.slot
+ anvilTab.BackgroundColor3=if tab=="anvil" then chosen else C.slot
  furnaceTab.BackgroundColor3=if tab=="furnace" then chosen else C.slot
  chestTab.BackgroundColor3=if tab=="chest" then chosen else C.slot
- local machine=tab=="furnace"; local chestMode=tab=="chest"; local crafting=tab=="hand" or tab=="bench"
+ local machine=tab=="furnace"; local chestMode=tab=="chest"; local crafting=tab=="hand" or tab=="bench" or tab=="anvil"
  bagRow.Visible=true; title.Visible=true; count.Visible=true; hint.Visible=true; divide.Visible=true; discard.Visible=not machine and not chestMode; transferButton.Visible=machine or chestMode
  gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine
  if refreshChest then refreshChest(chestMode) end
@@ -414,6 +435,18 @@ benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") th
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
 chestTab.Activated:Connect(function() if chestId then switchTab("chest"); remote:FireServer("chestRead",chestId) end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
+player:GetAttributeChangedSignal("NearAnvil"):Connect(refresh)
+anvilTab.Activated:Connect(function() if player:GetAttribute("NearAnvil") then switchTab("anvil") end end)
+for key,g in pairs(gearCells) do
+ g.cell.Activated:Connect(function()
+  if not open or tab~="bag" or pending or os.clock()<suppressUntil then return end
+  if source and slots[source] then
+   local d=Items.Definitions[slots[source].id]
+   if d.slot~=key then showNotice("Equipamento incompatível."); return end
+   request("equipArmor",source,key); source=false; split=false; refresh()
+  elseif gearState[key] then request("unequipArmor",key,false) end
+ end)
+end
 local function move(a,b)
  if pending then return end
  if a~=b then request(if split then "split" else "move",a,b) end
@@ -524,6 +557,13 @@ UIS.InputEnded:Connect(function(input)
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then transfer(role,p.index,true); return end
   end
  end
+ if tab=="bag" and slots[p.index] then
+  for key,g in pairs(gearCells) do local a,b=g.cell.AbsolutePosition,g.cell.AbsoluteSize
+   if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then
+    if Items.Definitions[slots[p.index].id].slot==key then request("equipArmor",p.index,key); source=false; split=false; refresh() else showNotice("Equipamento incompatível.") end; return
+   end
+  end
+ end
  local dest=inCell(pos)
  if dest and dest~=p.index and slots[p.index] then move(p.index,dest) end
 end)
@@ -546,7 +586,7 @@ local function attack(target,screen)
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75) then return end
- if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.kind~="weapon" then return end
+ if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
  local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
@@ -707,10 +747,10 @@ UIS.InputBegan:Connect(function(input,processed)
  if slot and not open then request("select",slot,false); return end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
 end)
-remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
+remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
  if kind=="state" then
   if c>=revision and (not pending or ack==requestId) then
-   slots,selected,revision=a,b,c; pending=false; predictedFurnace=nil; refresh()
+   slots,selected,revision=a,b,c; if type(gearData)=="table" then gearState=gearData end; pending=false; predictedFurnace=nil; refresh()
    if queuedSelection then local nextSlot=queuedSelection; queuedSelection=nil; if nextSlot~=selected then request("select",nextSlot,false) end end
   end
  elseif kind=="demolishConfirm" then
@@ -856,6 +896,7 @@ player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player
 local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
+player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(syncReady)
 syncReady()
 task.spawn(function()
  while revision<0 do

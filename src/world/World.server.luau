@@ -327,6 +327,7 @@ local function start(player,record)
 		local starter=record.cavePlan.starter
 		if starter then addRegion(starter.cx,starter.cz,0) end
 	end
+	table.sort(jobs,function(a,b) local da=(a[1]-sx)^2+(a[2]-sz)^2; local db=(b[1]-sx)^2+(b[2]-sz)^2; if da~=db then return da<db end; if a[1]~=b[1] then return a[1]<b[1] end; return a[2]<b[2] end)
 	for i,job in ipairs(jobs) do
 		if released or not player.Parent then return end
 		workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de %d...",i,#jobs))

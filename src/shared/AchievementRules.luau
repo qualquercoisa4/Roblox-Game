@@ -38,6 +38,13 @@ A.nodes={
  {id="ocean",name="Além do horizonte",description="Entre nas águas que cercam a floresta.",goal="Entre no oceano",target=1,icon="coal",parents={"journey"},x=2,y=6},
  {id="coop",name="Melhor acompanhado",description="Compartilhe uma aventura em um mundo multiplayer.",goal="Jogue com outra pessoa",target=1,icon="wood_table",parents={"journey"},x=1,y=0},
  {id="pvp",name="Que vença o melhor",description="Derrote um adversário em um mundo com PvP habilitado.",goal="Derrote outro jogador no PvP",target=1,icon="stone_sword",parents={"coop"},x=2,y=0},
+ {id="anvil_craft",name="O peso do progresso",description="Combine 8 barras de ferro e 4 pedras na bancada.",goal="Fabrique uma bigorna",target=1,icon="anvil",parents={"bars"},x=10,y=3},
+ {id="anvil_place",name="Uma nova oficina",description="Coloque a bigorna em um local acessível.",goal="Posicione uma bigorna",target=1,icon="anvil",parents={"anvil_craft"},x=11,y=3},
+ {id="iron_pick",name="O ferro abre caminho",description="Use a bigorna para forjar uma picareta de ferro.",goal="Fabrique uma picareta de ferro",target=1,icon="iron_pickaxe",parents={"anvil_place"},x=12,y=3},
+ {id="iron_blade",name="Aço de vontade",description="Forje uma lâmina de ferro na bigorna.",goal="Fabrique uma espada de ferro",target=1,icon="iron_sword",parents={"anvil_place"},x=12,y=2},
+ {id="iron_wood",name="Corte preciso",description="Forje um machado de ferro na bigorna.",goal="Fabrique um machado de ferro",target=1,icon="iron_axe",parents={"anvil_place"},x=12,y=4},
+ {id="iron_armor",name="Vestido para a batalha",description="Use ferro e couro na bigorna.",goal="Fabrique peças de armadura de ferro",target=1,icon="iron_chestplate",parents={"anvil_place"},x=13,y=3},
+ {id="armor_wear",name="Proteção de ferro",description="Selecione uma peça e coloque-a no espaço correspondente.",goal="Equipe uma armadura",target=1,icon="iron_helmet",parents={"iron_armor"},x=14,y=3},
 }
 local v2={
  {id="journey",target=1,parents={}},
@@ -109,7 +116,7 @@ function A.unlocked(n,done)
  for _,id in ipairs(n.parents) do if not done[id] then return false end end
  return true
 end
-local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars"}
+local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars","anvil_craft","anvil_place","iron_pick"}
 function A.next(state,previous)
  local done=A.completed(state)
  local function available(id) local n=A.byId[id]; return n and not done[id] and A.unlocked(n,done) end

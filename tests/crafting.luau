@@ -89,3 +89,22 @@ local fresh=Ach.new({version=3,progress={journey=1,tree=1,wood=10,bench_craft=1,
 assert(not Ach.completed(fresh).home)
 assert(Ach.add(fresh,"foundation_craft",1)); assert(Ach.add(fresh,"foundation",1)); assert(Ach.completed(fresh).home and fresh.earned.home)
 print("Permanent achievement ledger and foundation migration passed")
+
+-- Armor transactions, legacy inventory compatibility and recipe restrictions.
+local armorInv=Inv.new(Items,nil)
+assert(Inv.defense(Items,armorInv)==0)
+assert(Inv.add(Items,armorInv,"iron_helmet",1)==1)
+assert(not Inv.equip(Items,armorInv,4,"chest"))
+assert(Inv.equip(Items,armorInv,4,"head") and armorInv.gear.head=="iron_helmet" and not armorInv.slots[4])
+assert(math.abs(Inv.defense(Items,armorInv)-.04)<.0001)
+local reload=Inv.new(Items,armorInv)
+assert(reload.gear.head=="iron_helmet" and Inv.unequip(Items,reload,"head",4))
+assert(reload.slots[4].id=="iron_helmet" and not reload.gear.head)
+assert(Items.Definitions.iron_pickaxe.tier>Items.Definitions.stone_pickaxe.tier)
+local equippedSave=Inv.new(Items,{slots=armorInv.slots,selected=1,gear=armorInv.gear})
+for i=1,Items.Slots do equippedSave.slots[i]={id="wood",n=99} end
+assert(not Inv.unequip(Items,equippedSave,"head",false) and equippedSave.gear.head=="iron_helmet")
+local oldLedger=Ach.new({version=3,progress={bars=5},earned={bars=true,home=true,retired=true}})
+assert(Ach.completed(oldLedger).bars and Ach.completed(oldLedger).home and oldLedger.earned.retired)
+assert(not Ach.completed(oldLedger).anvil_craft)
+print("Iron equipment transactions and achievement retention passed")

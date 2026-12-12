@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.10a
+# Blank Wilds 0.1.10b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -144,3 +144,6 @@ BPG7 original catalog and command workflow adapted to existing Roblox items, wit
 
 ### 0.1.10a — Free mode cleanup
 Upright flight orientation, layer-specific altitude limits, save flight state before cleanup on departure, use requested cave Y within safe clearance, lazy-load free catalog models and item grant notices. Unconfigured pass displays Em breve rather than a purchase button that cannot work. Mobile sprint stays above the joystick area where space permits. No new content or structures.
+
+### 0.1.10b — Free mode pass activation
+Configure the creator-provided Game Pass ID 2121694597. The lobby prompts purchase for non-owners and the server verifies ownership before creating a Free world. Existing saves unchanged. Sale status, price and purchase flow must be verified on Roblox.

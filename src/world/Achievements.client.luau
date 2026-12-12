@@ -5,6 +5,7 @@ local Tween=game:GetService("TweenService")
 local player=Players.LocalPlayer
 local event=RS:WaitForChild("AchievementEvent")
 local Rules=require(RS:WaitForChild("AchievementRules"))
+local HUD=require(RS:WaitForChild("HUDLayout"))
 local Items=require(RS:WaitForChild("Items"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Language=require(RS:WaitForChild("Language"))
@@ -34,18 +35,29 @@ local objective=text(body,"Carregando conquistas...",UDim2.new(1,-14,0,14),UDim2
 local goal=text(body,"",UDim2.new(1,-14,0,25),UDim2.fromOffset(7,14),10,5); goal.TextXAlignment=Enum.TextXAlignment.Left
 local bar=frame(body,UDim2.new(1,-14,0,3),UDim2.fromOffset(7,40),C.locked,5); round(bar,2)
 local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,6); round(fill,2)
-local trackerTween
-local function setExpanded(value)
- expanded=value; toggleTracker.Text=if value then "−" else "+"
- if trackerTween then trackerTween:Cancel() end
- if value then body.Visible=true end
- trackerTween=Tween:Create(tracker,TweenInfo.new(.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(if value then 190 else 112,if value then 76 else 30)})
- local current=trackerTween
- current.Completed:Once(function(status) if trackerTween==current and status==Enum.PlaybackState.Completed then body.Visible=expanded end end)
- current:Play()
+local function layoutTracker()
+ local size=gui.AbsoluteSize
+ local h=HUD.metrics(size.X,size.Y,UIS.TouchEnabled,player:GetAttribute("WildsMapExpanded")~=false,expanded)
+ tracker.Position=UDim2.new(1,-h.right,0,h.top+(player:GetAttribute("WildsMapHUDHeight") or 0))
+ tracker.Size=UDim2.fromOffset(h.goalWidth,h.goalHeight)
+ local header=if UIS.TouchEnabled then 23 else 30
+ openTree.Size=UDim2.new(1,-28,0,header); toggleTracker.Size=UDim2.fromOffset(28,header)
+ body.Position=UDim2.fromOffset(0,header); body.Size=UDim2.new(1,0,1,-header)
+ objective.Position=UDim2.fromOffset(6,0); objective.Size=UDim2.new(1,-12,0,if UIS.TouchEnabled then 12 else 14)
+ objective.TextSize=if UIS.TouchEnabled then 10 else 11
+ goal.Position=UDim2.fromOffset(6,if UIS.TouchEnabled then 12 else 14)
+ goal.Size=UDim2.new(1,-12,1,if UIS.TouchEnabled then -15 else -19)
+ goal.TextSize=if UIS.TouchEnabled then 9 else 10; goal.TextTruncate=Enum.TextTruncate.AtEnd
+ bar.Position=UDim2.new(0,6,1,-4); bar.Size=UDim2.new(1,-12,0,2)
+ body.Visible=h.body; toggleTracker.Text=if h.body then "−" else "+"
 end
-body.Visible=expanded
+local function setExpanded(value)
+ expanded=value; player:SetAttribute("WildsObjectivesExpanded",value); layoutTracker()
+end
 toggleTracker.Activated:Connect(function() setExpanded(not expanded) end)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTracker)
+player:GetAttributeChangedSignal("WildsMapExpanded"):Connect(layoutTracker)
+setExpanded(true)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
 local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); stroke(panel,C.edge,1.5)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
@@ -111,10 +123,7 @@ local function goalText(n)
 end
 -- Dynamic compound strings are explicitly localized; do not feed translated text into Language.bind.
 goal:SetAttribute("WildsNoTranslate",true); requirement:SetAttribute("WildsNoTranslate",true)
-local function positionTracker()
- tracker.Position=UDim2.new(1,-13,0,58+(player:GetAttribute("WildsMapHUDHeight") or 0))
-end
-player:GetAttributeChangedSignal("WildsMapHUDHeight"):Connect(positionTracker); positionTracker()
+player:GetAttributeChangedSignal("WildsMapHUDHeight"):Connect(layoutTracker); layoutTracker()
 local function updateTracker()
  local n=state and Rules.byId[state.pinned]
  if not state then objective.Text="Carregando conquistas..."; goal.Text=""; bar.Visible=false

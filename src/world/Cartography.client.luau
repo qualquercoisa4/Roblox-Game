@@ -6,8 +6,9 @@ local Run=game:GetService("RunService")
 local p=Players.LocalPlayer
 local event=RS:WaitForChild("CartographyEvent")
 local Rules=require(RS:WaitForChild("MapRules"))
+local HUD=require(RS:WaitForChild("HUDLayout"))
 local Language=require(RS:WaitForChild("Language"))
-local C={bg=Color3.fromRGB(21,28,37),panel=Color3.fromRGB(19,39,34),edge=Color3.fromRGB(198,183,138),gold=Color3.fromRGB(255,243,169),text=Color3.fromRGB(239,234,219),other=Color3.fromRGB(113,212,240)}
+local C={bg=Color3.fromRGB(23,34,40),panel=Color3.fromRGB(19,39,34),edge=Color3.fromRGB(112,137,119),gold=Color3.fromRGB(255,243,169),text=Color3.fromRGB(239,234,219),other=Color3.fromRGB(113,212,240)}
 local palette={}
 for key,rgb in pairs(Rules.Palette) do palette[key]=Color3.fromRGB(table.unpack(rgb)) end
 local gui=Instance.new("ScreenGui"); gui.Name="CartographyHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=26; gui.Parent=p:WaitForChild("PlayerGui")
@@ -25,19 +26,21 @@ local function border(o)
  local b=Instance.new("UIStroke"); b.Color=C.edge; b.Thickness=1.5; b.Parent=o
 end
 local mini=frame(gui,UDim2.fromOffset(148,172),UDim2.new(1,-13,0,58),C.panel,2); mini.AnchorPoint=Vector2.new(1,0)
-local miniTitle=button(mini,"Mapa [M]",UDim2.new(1,-29,0,24),UDim2.fromOffset(0,0),4)
+local miniTitle=button(mini,if UIS.TouchEnabled then "Mapa" else "Mapa [M]",UDim2.new(1,-29,0,24),UDim2.fromOffset(0,0),4)
 local fold=button(mini,"−",UDim2.fromOffset(28,24),UDim2.new(1,-28,0,0),5); fold.TextSize=18
 local miniHost=frame(mini,UDim2.new(1,-8,1,-48),UDim2.fromOffset(4,24),C.bg,3)
-local miniLayer=button(mini,"Superfície",UDim2.new(1,-8,0,22),UDim2.new(0,4,1,-23),4)
+local miniLayer=button(mini,"S",UDim2.fromOffset(27,24),UDim2.fromOffset(4,0),22); miniLayer.TextSize=11; miniLayer.BackgroundTransparency=.12
+local rim=Instance.new("UICorner"); rim.CornerRadius=UDim.new(0,7); rim.Parent=mini; border(mini)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(16,23,32),10); shade.Active=true; shade.Visible=false
-local close=button(shade,"‹  Mapa [M]",UDim2.fromOffset(114,32),UDim2.fromOffset(10,8),14)
+local close=button(shade,"‹",UDim2.fromOffset(42,32),UDim2.fromOffset(8,5),14); close.TextSize=24
 local surface=button(shade,"Superfície",UDim2.fromOffset(100,32),UDim2.new(.5,-103,0,8),14)
 local cave=button(shade,"Cavernas",UDim2.fromOffset(100,32),UDim2.new(.5,3,0,8),14)
 local minus=button(shade,"−",UDim2.fromOffset(34,34),UDim2.new(1,-86,.5,-40),14); minus.TextSize=22
 local plus=button(shade,"+",UDim2.fromOffset(34,34),UDim2.new(1,-44,.5,-40),14); plus.TextSize=22
 local recenter=button(shade,"◎",UDim2.fromOffset(76,32),UDim2.new(1,-86,.5,2),14); recenter.TextSize=22
-local help=label(shade,"Arraste para mover · Zoom +/−",UDim2.new(1,-16,0,20),UDim2.new(0,8,1,-24),14)
-local fullHost=frame(shade,UDim2.fromOffset(250,250),UDim2.fromScale(.5,.5),C.bg,11); fullHost.AnchorPoint=Vector2.new(.5,.5)
+local help=label(shade,"▲ Você  ·  ▲ Jogadores  ·  ◆ Passagens",UDim2.new(1,-16,0,20),UDim2.new(0,8,1,-24),14)
+local fullHost=frame(shade,UDim2.new(1,-16,1,-66),UDim2.fromOffset(8,43),C.bg,11)
+local north=label(shade,"N ↑",UDim2.fromOffset(36,23),UDim2.fromOffset(13,46),17); north.TextColor3=C.gold
 local canvas=frame(miniHost,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); canvas.ClipsDescendants=true; canvas.Active=true; border(canvas)
 local tileLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); tileLayer.ClipsDescendants=true
 local markerLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,13); markerLayer.BackgroundTransparency=1; markerLayer.ClipsDescendants=true
@@ -71,19 +74,28 @@ local function blocked()
 end
 local function relayout()
  local size=gui.AbsoluteSize
- local side=math.clamp(math.floor(size.Y*.25),104,174)
- mini.Size=UDim2.fromOffset(side+8,if expanded then side+48 else 24)
- miniHost.Visible=expanded; miniLayer.Visible=expanded
- fold.Text=if expanded then "−" else "+"
- local h=math.max(70,math.min(size.X-190,size.Y-78))
- fullHost.Size=UDim2.fromOffset(h,h)
+ local h=HUD.metrics(size.X,size.Y,UIS.TouchEnabled,expanded,p:GetAttribute("WildsObjectivesExpanded")~=false)
+ mini.Position=UDim2.new(1,-h.right,0,h.top); mini.Size=UDim2.fromOffset(h.width,h.height)
+ miniTitle.Size=UDim2.new(1,-28,0,26); miniTitle.TextSize=11; fold.Size=UDim2.fromOffset(28,26)
+ miniHost.Position=UDim2.fromOffset((h.width-h.side)/2,29); miniHost.Size=UDim2.fromOffset(h.side,h.side)
+ miniLayer.Position=UDim2.fromOffset((h.width-h.side)/2+3,h.side+3)
+ miniHost.Visible=h.show; miniLayer.Visible=h.show; fold.Text=if h.show then "−" else "+"
+ local tabW=if size.X<420 then 82 else 110
+ surface.Size=UDim2.fromOffset(tabW,32); surface.Position=UDim2.new(.5,-tabW-2,0,5)
+ cave.Size=UDim2.fromOffset(tabW,32); cave.Position=UDim2.new(.5,2,0,5)
+ fullHost.Size=UDim2.new(1,-16,1,-66)
+ plus.Position=UDim2.new(1,-45,.5,-57); minus.Position=UDim2.new(1,-45,.5,-19); recenter.Position=UDim2.new(1,-45,.5,19); recenter.Size=UDim2.fromOffset(34,34)
+ for _,b in ipairs({plus,minus,recenter}) do b.BackgroundTransparency=.12 end
+ help.TextSize=10
  local visible=not blocked() and not full
  mini.Visible=visible
- p:SetAttribute("WildsMapHUDHeight",if visible then (if expanded then side+48 else 24)+8 else 0)
+ p:SetAttribute("WildsMapHUDHeight",if visible then h.height+5 else 0)
+ p:SetAttribute("WildsMapHUDWidth",h.width)
+ p:SetAttribute("WildsMapExpanded",expanded)
  dirty=true
 end
 local function layerText()
- miniLayer.Text=if selected=="cave" then "Cavernas" else "Superfície"
+ miniLayer.Text=if selected=="cave" then "C" else "S"
  surface.BackgroundColor3=if selected=="surface" then Color3.fromRGB(73,101,75) else C.panel
  cave.BackgroundColor3=if selected=="cave" then Color3.fromRGB(73,101,75) else C.panel
 end
@@ -92,12 +104,17 @@ local function setLayer(which,automatic)
  if full then center=ownPosition() end
  layerText(); dirty=true
 end
+local function spans()
+ if not full then return Rules.MiniSpan,Rules.MiniSpan end
+ local a,b,c,d=area(); local size=canvas.AbsoluteSize
+ return HUD.spans(b-a,d-c,math.max(1,size.X)/math.max(1,size.Y),zoom)
+end
 local function setOpen(value)
  if value and blocked() then return end
  if full==value then return end
  full=value; shade.Visible=value
- if value then center=ownPosition(); zoom=1 end
  canvas.Parent=if value then fullHost else miniHost
+ if value then local a,b,c,d=area(); local sz=fullHost.AbsoluteSize; local fit=HUD.spans(b-a,d-c,math.max(1,sz.X)/math.max(1,sz.Y),1); center=ownPosition(); zoom=math.clamp(fit/1500,1.5,Rules.MaxZoom) end
  gui.DisplayOrder=if value then 45 else 26
  p:SetAttribute("WildsMapOpen",value)
  relayout(); dirty=true
@@ -123,6 +140,7 @@ workspace:GetAttributeChangedSignal("WorldReady"):Connect(visibility)
 p:GetAttributeChangedSignal("WildsLayer"):Connect(function() setLayer(ownLayer(),true); if full then center=ownPosition() end end)
 p.CharacterRemoving:Connect(function() setOpen(false) end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
+p:GetAttributeChangedSignal("WildsObjectivesExpanded"):Connect(relayout)
 UIS.InputBegan:Connect(function(input,processed)
  if UIS:GetFocusedTextBox() then return end
  if input.KeyCode==Enum.KeyCode.M and (not processed or full) then setOpen(not full)
@@ -140,7 +158,8 @@ UIS.InputChanged:Connect(function(input)
   if pos.X>=origin.X and pos.X<=origin.X+size.X and pos.Y>=origin.Y and pos.Y<=origin.Y+size.Y then changeZoom(if input.Position.Z>0 then 1.25 else .8) end
  elseif drag and (input==drag or input.UserInputType==Enum.UserInputType.MouseMovement and drag.UserInputType==Enum.UserInputType.MouseButton1) then
   local now=Vector2.new(input.Position.X,input.Position.Y)
-  center-=(now-last)*(worldSpan()/zoom/math.max(1,canvas.AbsoluteSize.X))
+  local sx,sz=spans(); local delta=now-last
+  center-=Vector2.new(delta.X*sx/math.max(1,canvas.AbsoluteSize.X),delta.Y*sz/math.max(1,canvas.AbsoluteSize.Y))
   local a,b,c,d=area(); center=Vector2.new(math.clamp(center.X,a,b),math.clamp(center.Y,c,d)); last=now; dirty=true
  end
 end)
@@ -152,10 +171,10 @@ miniTap.Activated:Connect(function() setOpen(true) end)
 -- no entire-world texture rebuild, no millions of GUI elements.
 local function renderMap(origin,span,grid)
  local raster={}
- for z=1,grid do raster[z]={} end
- local data=tiles[selected]; local scale=grid/span
+ for z=1,grid.Y do raster[z]={} end
+ local data=tiles[selected]; local scaleX,scaleZ=grid.X/span.X,grid.Y/span.Y
  local minX,minZ=math.floor(origin.X/step),math.floor(origin.Y/step)
- local maxX,maxZ=math.ceil((origin.X+span)/step),math.ceil((origin.Y+span)/step)
+ local maxX,maxZ=math.ceil((origin.X+span.X)/step),math.ceil((origin.Y+span.Y)/step)
  for tz=math.floor(minZ/16),math.floor(maxZ/16) do
   for tx=math.floor(minX/16),math.floor(maxX/16) do
    local tile=data[tx..":"..tz]
@@ -168,10 +187,10 @@ local function renderMap(origin,span,grid)
      if cx<minX or cx>=maxX then continue end
      local k=tile:sub(j*16+i+1,j*16+i+1)
      if not palette[k] then continue end
-     local x0=math.clamp(math.floor((cx*step-origin.X)*scale)+1,1,grid)
-     local z0=math.clamp(math.floor((cz*step-origin.Y)*scale)+1,1,grid)
-     local x1=math.clamp(math.ceil(((cx+1)*step-origin.X)*scale),1,grid)
-     local z1=math.clamp(math.ceil(((cz+1)*step-origin.Y)*scale),1,grid)
+     local x0=math.clamp(math.floor((cx*step-origin.X)*scaleX)+1,1,grid.X)
+     local z0=math.clamp(math.floor((cz*step-origin.Y)*scaleZ)+1,1,grid.Y)
+     local x1=math.clamp(math.ceil(((cx+1)*step-origin.X)*scaleX),1,grid.X)
+     local z1=math.clamp(math.ceil(((cz+1)*step-origin.Y)*scaleZ),1,grid.Y)
      for z=z0,z1 do for x=x0,x1 do
       -- Preserve narrow rivers when several terrain samples share a coarse pixel.
       if raster[z][x]~="i" then raster[z][x]=k end
@@ -180,24 +199,30 @@ local function renderMap(origin,span,grid)
    end
   end
  end
- local n=0
- for z=1,grid do
-  local row=raster[z]; local x=1
-  while x<=grid do
+ local n=0; local previous={}
+ for z=1,grid.Y do
+  local row=raster[z]; local x=1; local current={}
+  while x<=grid.X do
    local k=row[x]; local start=x; x+=1
-   while x<=grid and row[x]==k do x+=1 end
+   while x<=grid.X and row[x]==k do x+=1 end
    if k then
-    n+=1; local o=cellPool[n]
-    if not o then o=frame(tileLayer,UDim2.fromScale(0,0),UDim2.fromScale(0,0),palette[k],12); cellPool[n]=o end
-    o.BackgroundColor3=palette[k]; o.Position=UDim2.fromScale((start-1)/grid,(z-1)/grid)
-    o.Size=UDim2.fromScale((x-start)/grid,1/grid); o.Visible=true
+    local key=k..":"..start..":"..x; local prior=previous[key]
+    if prior then
+     prior.rows+=1; prior.o.Size=UDim2.fromScale((x-start)/grid.X,prior.rows/grid.Y); current[key]=prior
+    else
+     n+=1; local o=cellPool[n]
+     if not o then o=frame(tileLayer,UDim2.fromScale(0,0),UDim2.fromScale(0,0),palette[k],12); cellPool[n]=o end
+     o.BackgroundColor3=palette[k]; o.Position=UDim2.fromScale((start-1)/grid.X,(z-1)/grid.Y)
+     o.Size=UDim2.fromScale((x-start)/grid.X,1/grid.Y); o.Visible=true; current[key]={o=o,rows=1}
+    end
    end
   end
+  previous=current
  end
  for i=n+1,#cellPool do cellPool[i].Visible=false end
 end
 local function marker(id,name,x,z,dx,dz,kind,origin,span)
- local u,v=(x-origin.X)/span,(z-origin.Y)/span
+ local u,v=(x-origin.X)/span.X,(z-origin.Y)/span.Y
  if u<0 or u>1 or v<0 or v>1 then return end
  local o=markerPool[id]
  if not o then
@@ -208,14 +233,23 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  end
  o.Position=UDim2.fromScale(u,v); o.Visible=true
  local glyph=o.Glyph; local title=o.Title
- glyph.Text=if kind=="gate" then (if selected=="surface" then "▼" else "▲") else "▲"
+ glyph.Text=if kind=="gate" then "◆" else "▲"
+ glyph.TextSize=if kind=="own" then 21 elseif kind=="gate" then (if full then 15 else 11) else 16
+ glyph.ZIndex=if kind=="own" then 19 elseif kind=="other" then 18 else 16
  glyph.Rotation=if kind=="gate" then 0 else math.deg(math.atan2(dx,-dz))
  glyph.TextColor3=if kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
- title.Text=name; title.Visible=full and name~=""
+ title.Text=name; title.Visible=full and kind=="other" and name~="" and zoom>=2
 end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
- for id,at in pairs(gates[selected]) do marker("gate:"..id,if selected=="surface" then Language.text("Entrada") else Language.text("Saída"),at[1],at[2],0,-1,"gate",origin,span) end
+ local occupied={}; local size=canvas.AbsoluteSize
+ for id,at in pairs(gates[selected]) do
+  local u,v=(at[1]-origin.X)/span.X,(at[2]-origin.Y)/span.Y
+  if u>=0 and u<=1 and v>=0 and v<=1 then
+   local key=math.floor(u*size.X/17)..":"..math.floor(v*size.Y/17)
+   if not occupied[key] then occupied[key]=true; marker("gate:"..id,"",at[1],at[2],0,-1,"gate",origin,span) end
+  end
+ end
  for _,entry in ipairs(players) do
   if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
  end
@@ -234,18 +268,18 @@ end)
 task.spawn(function() while not step do if ready() then event:FireServer("sync") end; task.wait(2) end end)
 local acc=0
 Run.RenderStepped:Connect(function(dt)
- if not step or blocked() or (not full and not expanded) then return end
+ if not step or blocked() or (not full and not miniHost.Visible) then return end
  acc+=dt
- if acc<.12 then return end
+ if acc<(if full then .075 else .12) then return end
  acc=0
- local span=if full then worldSpan()/zoom else Rules.MiniSpan
+ local sx,sz=spans(); local span=Vector2.new(sx,sz)
  local at=if full then center else ownPosition()
  local a,b,c,d=area()
- local origin=Vector2.new(Rules.origin(at.X,span,a,b),Rules.origin(at.Y,span,c,d))
- -- Miniature follows the player continuously; quantize background only to a cartography cell.
- local grid=if full then 72 else math.clamp(math.ceil(span/step),16,40)
- local quantum=span/grid
- origin=Vector2.new(math.floor(origin.X/quantum)*quantum,math.floor(origin.Y/quantum)*quantum)
+ local origin=Vector2.new(Rules.origin(at.X,sx,a,b),Rules.origin(at.Y,sz,c,d))
+ local size=canvas.AbsoluteSize
+ local grid=if full then Vector2.new(math.clamp(math.floor(size.X/4),48,168),math.clamp(math.floor(size.Y/4),30,100)) else Vector2.new(32,32)
+ local qx,qz=sx/grid.X,sz/grid.Y
+ origin=Vector2.new(math.floor(origin.X/qx)*qx,math.floor(origin.Y/qz)*qz)
  if dirty or origin~=lastOrigin or span~=lastSpan or grid~=lastGrid then
   renderMap(origin,span,grid); lastOrigin,lastSpan,lastGrid=origin,span,grid; dirty=false
  end

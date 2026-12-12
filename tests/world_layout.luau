@@ -121,3 +121,15 @@ assert(Map.color(nil,nil,nil,2)=="j")
 assert(Map.origin(0,400,-1000,1000)==-200)
 assert(Map.origin(-999,400,-1000,1000)==-1000)
 print("Persistent cartography tiles, palette and pan limits passed")
+
+local HUD=require("../src/shared/HUDLayout")
+for _,size in ipairs({{568,260},{640,300},{800,350},{960,380},{1280,520},{390,720}}) do
+ for _,expanded in ipairs({true,false}) do for _,goals in ipairs({true,false}) do
+  local h=HUD.metrics(size[1],size[2],true,expanded,goals)
+  assert(h.top+h.height+5+h.goalHeight<=size[2]-(if size[2]>=500 then 184 else 145))
+  assert(h.width<=size[1] and h.goalWidth<=size[1])
+ end end
+end
+local sx,sz=HUD.spans(4096,4096,2.5,5)
+assert(math.abs(sx/sz-2.5)<.001 and sz<4096)
+print("Responsive HUD action reserve and rectangular map aspect passed")

@@ -1,10 +1,10 @@
 -- Compact, persistent cartography. One byte per sampled cell, 16x16 cells per tile.
-local M={Tile=16,SurfaceRadius=128,CaveRadius=64,MiniSpan=400,MaxZoom=12,Unknown="."}
+local M={Tile=16,SurfaceRadius=128,CaveRadius=64,MiniSpan=320,MaxZoom=12,Unknown="."}
 M.Empty=string.rep(M.Unknown,256)
 M.Palette={
- a={100,141,76},b={93,131,71},c={84,119,64},d={73,105,57},
+ a={105,153,87},b={92,136,77},c={79,120,71},d={66,103,62},
  e={201,164,96},f={186,152,89},g={168,138,81},h={151,123,72},
- i={54,126,171},j={48,43,54},k={102,92,80},l={135,119,98},m={168,146,115},n={198,174,135},
+ i={48,139,181},j={48,43,54},k={102,92,80},l={135,119,98},m={168,146,115},n={198,174,135},
  o={194,177,132},p={164,151,116}
 }
 function M.step(width) return math.max(16,math.ceil(width/512/4)*4) end

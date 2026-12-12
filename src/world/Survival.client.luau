@@ -58,8 +58,9 @@ local function button(parent,txt,pos,size,color)
  b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextColor3=C.text; b.BackgroundColor3=color or C.slot
  b.AutoButtonColor=true; b.BorderSizePixel=0; b.Parent=parent; corner(b,2); stroke(b,C.edge,1); return b
 end
+local HUD=require(RS:WaitForChild("HUDLayout"))
 local root=Instance.new("Frame")
-root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .78 else .83,0,0,54)
+root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .67 else .83,0,0,54)
 root.BackgroundTransparency=1; root.Parent=gui
 local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
 local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,5); stroke(bar,C.edge,2)
@@ -667,6 +668,13 @@ Run.RenderStepped:Connect(function()
  end
 end)
 local foodButton=button(gui,"Usar [F]",UDim2.new(1,-116,1,-152),UDim2.fromOffset(104,38)); foodButton.Visible=false
+local function actionLayout()
+ if UIS.TouchEnabled then
+  local sz=gui.AbsoluteSize; root.Size=UDim2.fromOffset(math.min(640,math.max(180,sz.X-200)),48)
+  foodButton.Size=UDim2.fromOffset(82,36); foodButton.Position=UDim2.new(1,-147,1,-HUD.controlBottom(sz.Y)-40)
+ end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(actionLayout); actionLayout()
 local cookLabel=label(gui,"",UDim2.new(.5,-112,1,-126),UDim2.fromOffset(224,24),12,C.gold); cookLabel.Visible=false
 local heldUse=false; local useInput; local cookStart=nil; local cookedReady=false
 local function beginUse(input)
@@ -686,7 +694,7 @@ Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse)
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
- foodButton.Text=if eatingAt then "Comendo..." elseif heldUse then "Soltar" elseif slot and slot.id=="hare_cooked" then "Comer [F]" else "Usar [F]"
+ foodButton.Text=if eatingAt then "Comendo..." elseif heldUse then "Soltar" elseif slot and slot.id=="hare_cooked" then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
  if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end

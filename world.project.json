@@ -217,6 +217,9 @@
       },
       "MapRules": {
         "$path": "src/shared/MapRules.luau"
+      },
+      "HUDLayout": {
+        "$path": "src/shared/HUDLayout.luau"
       }
     }
   }

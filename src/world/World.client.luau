@@ -50,6 +50,10 @@ local function button(parent,txt,size,pos,color)
  round(b,7); return b
 end
 local pause=button(gui,"Ⅱ",UDim2.fromOffset(42,38),UDim2.new(1,-55,0,13),Color3.fromRGB(40,48,37))
+local function positionPause()
+ if UIS.TouchEnabled then pause.Size=UDim2.fromOffset(34,32); pause.Position=UDim2.new(1,-(player:GetAttribute("WildsMapHUDWidth") or 100)-48,0,6) end
+end
+player:GetAttributeChangedSignal("WildsMapHUDWidth"):Connect(positionPause); positionPause()
 pause.TextSize=23; pause.ZIndex=12
 local shade=Instance.new("Frame"); shade.Name="PauseOverlay"; shade.Size=UDim2.fromScale(1,1); shade.BackgroundColor3=Color3.fromRGB(10,13,11)
 shade.BackgroundTransparency=.3; shade.Active=true; shade.Visible=false; shade.ZIndex=20; shade.Parent=gui

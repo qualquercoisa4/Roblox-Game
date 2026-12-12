@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.9
+# Blank Wilds 0.1.9a
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -130,3 +130,7 @@ Persistent per-member surface/cave discovery, sampled palette from BPG7 field_ma
 
 ### 0.1.9 — Map interface
 North-up miniature at upper right, collapsible independently of objective tracker; tap or M opens full map. Two selectable layers, automatic layer switch on passage, zoom 1–12, wheel or +/−, mouse/touch drag and recenter. Yellow own heading arrow, cyan other player arrows and names on full map, gold entrance/exit marks. Map colors follow original BPG7 palette, black-blue unknown and gold border. Bounded pooled horizontal runs instead of an asset-dependent image; reduced overview resolution at low zoom, full sample detail on zoom. Full map suspends local movement, inventory, attack and sprint inputs, not the server simulation. Translated labels. Free mode and paid pass deferred; no changes to achievements or world modes. Live UI/mobile/multiplayer validation still needed.
+
+
+### 0.1.9a — Mobile cartography polish
+Shared safe-area HUD sizing, compact collapsible minimap/goal stack at top right, pause beside map, mobile action reserve, separate custom hold-to-sprint button, narrower hotbar and independent food action. On extremely short screens the map/goal body can be automatically folded. Full map now fills a rectangular viewport with aspect-correct coordinates, opens zoomed toward player, more detailed pooled color runs merged vertically, grouped zoom controls and legend. No repeating cave labels, passage markers clustered by screen cells. Saved map codes remain compatible. No game mode or save changes. Automated layout math tests; physical device and native Roblox touch-control validation still required.

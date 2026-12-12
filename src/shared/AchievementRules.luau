@@ -1,22 +1,59 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
+A.version=2
 A.nodes={
- {id="journey",name="Uma nova jornada",description="Toda aventura começa com um primeiro passo.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=3},
- {id="wood",name="Todo começo é pequeno",description="A floresta oferece os primeiros recursos para sua jornada.",goal="Colete madeira",target=10,icon="wood",parents={"journey"},x=1,y=3},
- {id="bench",name="Mãos à obra",description="Uma bancada abre novas possibilidades de fabricação.",goal="Posicione uma bancada",target=1,icon="bench",parents={"wood"},x=2,y=3},
- {id="stone",name="A idade da pedra",description="Ferramentas melhores permitem minerar novos recursos.",goal="Fabrique uma picareta de pedra",target=1,icon="stone_pickaxe",parents={"bench"},x=3,y=3},
- {id="home",name="Lar, doce lar",description="Erga seu próprio refúgio nas terras selvagens.",goal="Posicione peças de construção",target=10,icon="wood_foundation",parents={"bench"},x=3,y=1},
- {id="architect",name="Arquiteto",description="Transforme um pequeno refúgio em algo maior.",goal="Posicione peças de construção",target=50,icon="wood_roof",parents={"home"},x=4,y=1},
- {id="chest",name="Lugar para tudo",description="Organize os materiais que encontrou pelo caminho.",goal="Posicione um baú",target=1,icon="chest",parents={"bench"},x=3,y=2},
- {id="cave",name="Nas profundezas",description="Existe um mundo inteiro abaixo dos seus pés.",goal="Entre em uma caverna",target=1,icon="stone_pickaxe",parents={"stone"},x=4,y=3},
- {id="torch",name="Luz na escuridão",description="Ilumine o caminho para suas próximas descobertas.",goal="Posicione tochas",target=5,icon="torch",parents={"cave"},x=5,y=2},
- {id="furnace",name="Fogo e metal",description="O calor transforma pedra em novas possibilidades.",goal="Posicione uma fornalha",target=1,icon="furnace",parents={"cave"},x=5,y=3},
- {id="iron",name="Um brilho diferente",description="Encontre um metal que mudará sua jornada.",goal="Minere depósitos de ferro",target=5,icon="iron_ore",parents={"cave"},x=5,y=4},
- {id="bars",name="A era do ferro",description="Retire o metal fundido e prepare-se para o futuro.",goal="Retire barras de ferro da fornalha",target=5,icon="iron_bar",parents={"furnace","iron"},x=6,y=3},
- {id="chunks",name="Terras distantes",description="Vá além das regiões que você já conhece.",goal="Explore chunks diferentes na superfície",target=50,icon="starter_axe",parents={"journey"},x=1,y=5},
- {id="ocean",name="Além do horizonte",description="Descubra as águas que cercam as terras selvagens.",goal="Entre no oceano",target=1,icon="coal",parents={"journey"},x=2,y=5},
- {id="coop",name="Melhor acompanhado",description="Compartilhe uma aventura com outro explorador.",goal="Jogue com outra pessoa",target=1,icon="wood_table",parents={"journey"},x=1,y=0},
- {id="pvp",name="Que vença o melhor",description="Prove sua habilidade em um mundo PvP.",goal="Derrote outro jogador no PvP",target=1,icon="stone_sword",parents={"coop"},x=2,y=0},
+ {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=3},
+ {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=3},
+ {id="wood",name="Todo começo é pequeno",description="Recolha a madeira que cair no chão.",goal="Colete madeira",target=10,icon="wood",parents={"tree"},x=2,y=3},
+ {id="bench_craft",name="Mãos à obra",description="Abra a fabricação à mão e use 10 madeiras.",goal="Fabrique uma bancada",target=1,icon="bench",parents={"wood"},x=3,y=3},
+ {id="bench",name="Oficina improvisada",description="Selecione a bancada e encontre um local para posicioná-la.",goal="Posicione uma bancada",target=1,icon="bench",parents={"bench_craft"},x=4,y=3},
+ {id="cave",name="Nas profundezas",description="Procure uma entrada de caverna na floresta. Leve a picareta inicial.",goal="Entre em uma caverna",target=1,icon="starter_pickaxe",parents={"bench"},x=5,y=3},
+ {id="rock",name="Pedra sobre pedra",description="Minere rochas com a picareta inicial e recolha a pedra.",goal="Colete pedra",target=6,icon="stone",parents={"cave"},x=6,y=3},
+ {id="stone",name="A idade da pedra",description="Na bancada, combine 3 madeiras e 6 pedras.",goal="Fabrique uma picareta de pedra",target=1,icon="stone_pickaxe",parents={"rock"},x=7,y=3},
+ {id="coal",name="Uma chama em potencial",description="Minere carvão na caverna e recolha o recurso.",goal="Colete carvão",target=3,icon="coal",parents={"cave"},x=6,y=2},
+ {id="iron",name="Um brilho diferente",description="A picareta de pedra é capaz de romper depósitos de ferro.",goal="Minere depósitos de ferro",target=5,icon="iron_ore",parents={"stone"},x=8,y=3},
+ {id="furnace_craft",name="O calor da invenção",description="Use 10 pedras na bancada para fabricar uma fornalha.",goal="Fabrique uma fornalha",target=1,icon="furnace",parents={"rock"},x=7,y=4},
+ {id="furnace",name="Fogo e metal",description="Coloque a fornalha em um local acessível.",goal="Posicione uma fornalha",target=1,icon="furnace",parents={"furnace_craft"},x=8,y=4},
+ {id="bars",name="A era do ferro",description="Coloque minério e combustível na fornalha; retire as barras prontas.",goal="Retire barras de ferro da fornalha",target=5,icon="iron_bar",parents={"iron","furnace"},x=9,y=3},
+ {id="charcoal",name="Da madeira às brasas",description="Processe madeira na fornalha com combustível separado.",goal="Retire carvão vegetal da fornalha",target=3,icon="charcoal",parents={"furnace"},x=9,y=4},
+ {id="torch_craft",name="Uma luz no bolso",description="Combine madeira e carvão na fabricação à mão.",goal="Fabrique tochas",target=5,icon="torch",parents={"coal"},x=7,y=2},
+ {id="torch",name="Luz na escuridão",description="Use as tochas para marcar seu caminho.",goal="Posicione tochas",target=5,icon="torch",parents={"torch_craft"},x=8,y=2},
+ {id="axe_craft",name="Lenhador de verdade",description="Fabrique um machado de pedra na bancada.",goal="Fabrique um machado de pedra",target=1,icon="stone_axe",parents={"rock"},x=7,y=1},
+ {id="sword_craft",name="Afiando a lâmina",description="Fabrique uma espada de pedra na bancada.",goal="Fabrique uma espada de pedra",target=1,icon="stone_sword",parents={"rock"},x=8,y=1},
+ {id="hammer",name="O primeiro projeto",description="Use 6 madeiras para fabricar um martelo à mão.",goal="Fabrique um martelo",target=1,icon="wood_hammer",parents={"wood"},x=3,y=1},
+ {id="pieces",name="Pelas próprias mãos",description="Fabrique fundações, paredes ou outras peças na bancada.",goal="Fabrique peças de construção",target=4,icon="wood_foundation",parents={"bench","hammer"},x=5,y=1},
+ {id="home",name="Lar, doce lar",description="Posicione peças para formar seu próprio refúgio.",goal="Posicione peças de construção",target=10,icon="wood_wall",parents={"pieces"},x=6,y=1},
+ {id="architect",name="Arquiteto",description="Amplie seu refúgio com novas construções.",goal="Posicione peças de construção",target=50,icon="wood_roof",parents={"home"},x=6,y=0},
+ {id="chest_craft",name="Um lugar seguro",description="Use 10 madeiras na bancada para fabricar um baú.",goal="Fabrique um baú",target=1,icon="chest",parents={"bench"},x=5,y=0},
+ {id="chest",name="Lugar para tudo",description="Posicione o baú e abra-o para guardar recursos.",goal="Posicione um baú",target=1,icon="chest",parents={"chest_craft"},x=7,y=0},
+ {id="slime",name="Gosma à vista",description="Use sua espada para derrotar um slime da floresta.",goal="Derrote um slime",target=1,icon="slime_gel",parents={"journey"},x=1,y=4},
+ {id="hare",name="Caçada na floresta",description="Aproxime-se de uma lebre e acerte-a antes que fuja.",goal="Derrote uma lebre",target=1,icon="hare_raw",parents={"journey"},x=2,y=5},
+ {id="fire_craft",name="Chama acolhedora",description="Combine 5 madeiras, 3 pedras e carvão ou carvão vegetal.",goal="Fabrique uma fogueira",target=1,icon="campfire",parents={"rock"},x=7,y=5},
+ {id="fire_place",name="Ao redor do fogo",description="Encontre um local seguro e posicione a fogueira.",goal="Posicione uma fogueira",target=1,icon="campfire",parents={"fire_craft"},x=8,y=5},
+ {id="cook",name="O jantar está pronto",description="Segure a carne crua perto da fogueira por 5 segundos e solte antes de queimar.",goal="Cozinhe carne de lebre",target=1,icon="hare_cooked",parents={"fire_place"},x=9,y=5},
+ {id="eat",name="De volta à ativa",description="Com a vida incompleta, coma carne cozida para recuperar vida.",goal="Coma carne cozida",target=1,icon="hare_cooked",parents={"cook"},x=10,y=5},
+ {id="chunks",name="Terras distantes",description="Explore 50 regiões diferentes na superfície.",goal="Explore regiões diferentes",target=50,icon="starter_axe",parents={"journey"},x=1,y=6},
+ {id="ocean",name="Além do horizonte",description="Entre nas águas que cercam a floresta.",goal="Entre no oceano",target=1,icon="coal",parents={"journey"},x=2,y=6},
+ {id="coop",name="Melhor acompanhado",description="Compartilhe uma aventura em um mundo multiplayer.",goal="Jogue com outra pessoa",target=1,icon="wood_table",parents={"journey"},x=1,y=0},
+ {id="pvp",name="Que vença o melhor",description="Derrote um adversário em um mundo com PvP habilitado.",goal="Derrote outro jogador no PvP",target=1,icon="stone_sword",parents={"coop"},x=2,y=0},
+}
+local legacy={
+ {id="journey",target=1,parents={}},
+ {id="wood",target=10,parents={"journey"}},
+ {id="bench",target=1,parents={"wood"}},
+ {id="stone",target=1,parents={"bench"}},
+ {id="home",target=10,parents={"bench"}},
+ {id="architect",target=50,parents={"home"}},
+ {id="chest",target=1,parents={"bench"}},
+ {id="cave",target=1,parents={"stone"}},
+ {id="torch",target=5,parents={"cave"}},
+ {id="furnace",target=1,parents={"cave"}},
+ {id="iron",target=5,parents={"cave"}},
+ {id="bars",target=5,parents={"furnace","iron"}},
+ {id="chunks",target=50,parents={"journey"}},
+ {id="ocean",target=1,parents={"journey"}},
+ {id="coop",target=1,parents={"journey"}},
+ {id="pvp",target=1,parents={"coop"}},
 }
 A.byId={}
 for _,n in ipairs(A.nodes) do A.byId[n.id]=n end
@@ -26,7 +63,7 @@ function A.completed(state)
  for _,n in ipairs(A.nodes) do
   local unlocked=true
   for _,id in ipairs(n.parents) do if not done[id] then unlocked=false; break end end
-  if unlocked and (state.progress[n.id] or 0)>=n.target then done[n.id]=true end
+  if (state.legacy and state.legacy[n.id]) or (unlocked and (state.progress[n.id] or 0)>=n.target) then done[n.id]=true end
  end
  return done
 end
@@ -44,11 +81,20 @@ function A.next(state,previous)
 end
 function A.new(saved)
  saved=type(saved)=="table" and saved or {}
- local state={progress={},visited={},pinned=false,auto=saved.auto~=false}
+ local state={version=A.version,progress={},visited={},legacy={},pinned=false,auto=saved.auto~=false}
  local source=type(saved.progress)=="table" and saved.progress or {}
  for _,n in ipairs(A.nodes) do
   local v=source[n.id]
   state.progress[n.id]=if type(v)=="number" and v==v then math.clamp(math.floor(v),0,n.target) else 0
+ end
+ -- Preserve only genuinely completed old achievements, not hypothetical crafting history.
+ if saved.version~=A.version then
+  for _,n in ipairs(legacy) do
+   local ok=true; for _,id in ipairs(n.parents) do if not state.legacy[id] then ok=false; break end end
+   if ok and state.progress[n.id]>=n.target then state.legacy[n.id]=true end
+  end
+ elseif type(saved.legacy)=="table" then
+  for _,n in ipairs(legacy) do if saved.legacy[n.id]==true and state.progress[n.id]>=n.target then state.legacy[n.id]=true end end
  end
  -- Cap distinct chunk records at the goal, never retain an unbounded travel history.
  if type(saved.visited)=="table" then
@@ -60,7 +106,7 @@ function A.new(saved)
  local done=A.completed(state)
  if saved.pinned==nil then state.pinned=A.next(state)
  elseif A.byId[saved.pinned] and not done[saved.pinned] and A.unlocked(A.byId[saved.pinned],done) then state.pinned=saved.pinned
- elseif A.byId[saved.pinned] and done[saved.pinned] and state.auto then state.pinned=A.next(state,saved.pinned) end
+ elseif saved.pinned~=false and state.auto then state.pinned=A.next(state,saved.pinned) end
  return state
 end
 function A.add(state,id,amount)

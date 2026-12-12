@@ -198,7 +198,7 @@ local function pickupTick()
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
-       if d.id=="wood" then Achievements.record(target,"wood",n) end
+       local achievement=({wood="wood",stone="rock",coal="coal"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
       end
       magnets[id]=nil
       if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
@@ -291,6 +291,7 @@ local function impact(tree,entry,hr)
  local dropsTotal=Random.new():NextInteger(5,10)
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
+ Achievements.record(player,"tree")
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
   local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
@@ -418,7 +419,7 @@ local function attack(target,aim)
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then remote:FireAllClients("combatHit",at,math.min(share,before),attacker.UserId,math.max(0,before-share),if e.kind=="slime" then 15 else 9) end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then remote:FireAllClients("combatHit",at,math.min(share,before),attacker.UserId,math.max(0,before-share),if e.kind=="slime" then 15 else 9); if before-share<=0 then Achievements.record(attacker,e.kind=="slime" and "slime" or "hare") end end end
     end
    end
    return
@@ -446,7 +447,7 @@ local function startCook()
   local hum=player.Character:FindFirstChildOfClass("Humanoid")
   if hum.Health>=hum.MaxHealth then message("Vida cheia."); return end
   slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
-  inventory.revision+=1; hum.Health=math.min(hum.MaxHealth,hum.Health+(d.heal or 10)); onDirty(); equip(); send(); return
+  inventory.revision+=1; hum.Health=math.min(hum.MaxHealth,hum.Health+(d.heal or 10)); Achievements.record(player,"eat"); onDirty(); equip(); send(); return
  end
  if slot.id~="hare_raw" or cooking[player] then return end
  local fire=Buildings.fireFor(player)
@@ -472,7 +473,7 @@ local function tickCook(p)
  if state.stage==0 and now-state.start>=Food.Cook then
   local index,ref=Food.replace(Items,inventory,state.index,"hare_raw","hare_cooked")
   if not index then message("Sem espaço para a carne cozida."); stopCook(p); return end
-  state.output=index; state.slot=ref; state.stage=1; onDirty(); equip(); send()
+  state.output=index; state.slot=ref; state.stage=1; Achievements.record(p,"cook"); onDirty(); equip(); send()
   remote:FireClient(p,"cookReady")
  elseif state.stage==1 and now-state.start>=Food.Burn then
   local index=Food.replace(Items,inventory,state.output,"hare_cooked","charcoal")
@@ -520,7 +521,12 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if recipe.id==a then
     if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
-    if ok then if recipe.output=="stone_pickaxe" then Achievements.record(player,"stone",recipe.count or 1) end; onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name) else message(err) end
+    if ok then
+     local key=({bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft"})[recipe.output]
+     if key then Achievements.record(player,key,recipe.count or 1)
+     elseif BuildModels.isPiece(recipe.output) then Achievements.record(player,"pieces",recipe.count or 1) end
+     onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name)
+    else message(err) end
     break
    end
   end
@@ -541,6 +547,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if slot.id=="bench" then Achievements.record(player,"bench")
    elseif slot.id=="furnace" then Achievements.record(player,"furnace")
    elseif slot.id=="torch" then Achievements.record(player,"torch")
+   elseif slot.id=="campfire" then Achievements.record(player,"fire_place")
    elseif BuildModels.isPiece(slot.id) then
     Achievements.record(player,"home"); Achievements.record(player,"architect")
     if slot.id=="chest" then Achievements.record(player,"chest") end
@@ -566,8 +573,9 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if b.role~="ore" and b.role~="fuel" and b.role~="output" then send(ack); return end
   local state=Benches.access(a,hr.Position)
   if not state then message("Aproxime-se da fornalha."); send(ack); return end
+  local outputKind=Furnace.output(state)
   local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
-  if n>0 then if b.role=="output" and b.deposit~=true and Furnace.output(state)=="iron_bar" then Achievements.record(player,"bars",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
+  if n>0 then if b.role=="output" and b.deposit~=true then Achievements.record(player,if outputKind=="iron_bar" then "bars" else "charcoal",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
   send(ack)
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then

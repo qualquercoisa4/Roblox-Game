@@ -133,3 +133,10 @@ end
 local sx,sz=HUD.spans(4096,4096,2.5,5)
 assert(math.abs(sx/sz-2.5)<.001 and sz<4096)
 print("Responsive HUD action reserve and rectangular map aspect passed")
+
+local Commands=require("../src/shared/CommandRules")
+local cmd,args=Commands.parse("/teleport ~10 ~ ~ superficie"); assert(cmd=="tp" and #args==4)
+assert(Commands.coord("~10",100)==110 and Commands.coord("~",3)==3 and Commands.coord("nan",1)==nil)
+assert(not Commands.canModify(false,"free") and Commands.canModify(true,"free") and not Commands.canModify(true,"survival"))
+assert(Commands.item("14",{torch=true})=="torch")
+print("Free mode command and authorization rules passed")

@@ -4,6 +4,8 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Terminal [T]"]={"Terminal [T]","Terminal [T]"},
+ ["Voar"]={"Fly","Volar"}, ["Pousar"]={"Land","Aterrizar"}, ["Subir"]={"Ascend","Subir"}, ["Descer"]={"Descend","Bajar"}, ["Adicionar"]={"Add","Añadir"}, ["Pesquisar nome ou ID"]={"Search name or ID","Buscar nombre o ID"}, ["CATÁLOGO LIVRE · Itens sem custo"]={"FREE CATALOG · Free items","CATÁLOGO LIBRE · Artículos gratis"}, ["Executar"]={"Run","Ejecutar"},
  ["Sobrevivência"]={"Survival","Supervivencia"},
  ["Livre"]={"Free","Libre"},
  ["Livre · Bloqueado"]={"Free · Locked","Libre · Bloqueado"},

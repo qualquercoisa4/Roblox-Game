@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.9a
+# Blank Wilds 0.1.10
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -138,3 +138,6 @@ Shared safe-area HUD sizing, compact collapsible minimap/goal stack at top right
 
 ## 0.1.10 — Free world foundation
 Separate immutable freeWorld eligibility from active gameMode and multiplayer mode. Server validates pass ownership at creation; no achievements in free-origin worlds even after mode switch. Studio-only testing allowed. FreePass.Id defaults to 0 until a real pass ID is configured; production remains locked. Free construction, full health and hunger, catalog grant server function, batched reveal, toggle sprint on left.
+
+### 0.1.10 — Terminal and Free mode
+BPG7 original catalog and command workflow adapted to existing Roblox items, with original numeric ID aliases. T opens terminal, history and Enter, V toggles collision-based flight; touch fly/land/up/down. Personal grants/reveal/teleport require free mode, global mode/time owner only. Read-only commands work in survival; original structures, construction-world editor and water resizing are not yet present and return explicit unavailable messages. Free-world eligibility is permanent and achievements never accrue. Pass ID remains zero pending real Creator Dashboard ID. Flight/cave physics, safe teleport, UI and real purchase require live tests.

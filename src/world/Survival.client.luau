@@ -81,6 +81,7 @@ local handTab=button(tabs,"À mão",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
 local benchTab=button(tabs,"Bancada",UDim2.fromScale(.4,0),UDim2.new(.2,-4,1,0))
 local anvilTab=button(tabs,"Bigorna",UDim2.fromScale(.6,0),UDim2.new(.2,-4,1,0)); anvilTab.Visible=false
 local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.6,0),UDim2.new(.2,-4,1,0))
+local freeTab=button(tabs,"Livre",UDim2.fromScale(.8,0),UDim2.new(.2,-4,1,0)); freeTab.Visible=false
 local chestTab=button(tabs,"Baú",UDim2.fromScale(.8,0),UDim2.new(.2,-4,1,0)); chestTab.Visible=false
 furnaceTab.Visible=false
 local quickTitle=label(bag,"Barra rápida",UDim2.fromOffset(0,83),UDim2.fromOffset(220,20),14,C.gold); quickTitle.TextXAlignment=Enum.TextXAlignment.Left
@@ -237,7 +238,7 @@ local function refresh()
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsTransition") end
+local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsTerminalOpen") and not player:GetAttribute("WildsTransition") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled and revision<0 then remote:FireServer("sync") end
@@ -360,6 +361,29 @@ local function drawFurnace()
  burn.Size=UDim2.fromScale(math.clamp((remaining/6+furnaceState.energy)/2,0,1),1)
  furnaceStatus.Text=if remaining>0 then string.format("%s · %.1f s",if Furnace.input(furnaceState)=="wood" then "Carvão vegetal" else "Fundindo ferro",remaining) elseif furnaceState.output>=99 then "Saída cheia" elseif furnaceState.ore==0 then "Adicione madeira ou minério" else "Adicione combustível"
 end
+local freePanel=Instance.new("Frame"); freePanel.Size=UDim2.fromOffset(435,contentHeight-20); freePanel.Position=UDim2.fromOffset(465,83); freePanel.BackgroundTransparency=1; freePanel.Visible=false; freePanel.Parent=bag
+label(freePanel,"CATÁLOGO LIVRE · Itens sem custo",UDim2.fromOffset(0,0),UDim2.fromOffset(435,25),16,C.gold)
+local search=Instance.new("TextBox"); search.Size=UDim2.fromOffset(435,32); search.Position=UDim2.fromOffset(0,30); search.PlaceholderText="Pesquisar nome ou ID"; search.Text=""; search.ClearTextOnFocus=false; search.TextColor3=C.text; search.BackgroundColor3=C.slot; search.TextSize=14; search.Parent=freePanel; corner(search,4)
+local catalog=Instance.new("ScrollingFrame"); catalog.Position=UDim2.fromOffset(0,70); catalog.Size=UDim2.new(1,0,1,-72); catalog.BackgroundTransparency=1; catalog.ScrollBarThickness=5; catalog.AutomaticCanvasSize=Enum.AutomaticSize.Y; catalog.CanvasSize=UDim2.new(); catalog.Parent=freePanel
+local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,4); list.Parent=catalog
+local CommandRules=require(RS:WaitForChild("CommandRules"))
+local rows={}
+local ids={}; for id in pairs(Items.Definitions) do table.insert(ids,id) end
+table.sort(ids,function(a,b) return Items.Definitions[a].name<Items.Definitions[b].name end)
+for _,id in ipairs(ids) do
+ local def=Items.Definitions[id]
+ local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,43); row.BackgroundColor3=C.base; row.Parent=catalog
+ local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(42,42); view.BackgroundTransparency=1; view.Parent=row
+ renderModel(view,id)
+ local name=label(row,def.name.." · "..id,UDim2.fromOffset(45,0),UDim2.new(1,-143,1,0),13); name.TextXAlignment=Enum.TextXAlignment.Left
+ local add=button(row,"Adicionar",UDim2.new(1,-94,0,4),UDim2.fromOffset(91,35))
+ add.Activated:Connect(function() if open and tab=="free" and workspace:GetAttribute("WildsGameMode")=="free" then remote:FireServer("freeGive",id) end end)
+ rows[id]=row
+end
+search:GetPropertyChangedSignal("Text"):Connect(function()
+ local q=CommandRules.plain(search.Text)
+ for id,row in pairs(rows) do row.Visible=q=="" or CommandRules.plain(Items.Definitions[id].name):find(q,1,true)~=nil or id:find(q,1,true)~=nil or CommandRules.Legacy[tonumber(q) or -1]==id end
+end)
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  local nearAnvil=player:GetAttribute("NearAnvil")==true
@@ -368,7 +392,9 @@ refreshCraft=function()
  if tab=="bench" and not near then tab="hand" end
  if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
  benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
- local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if nearAnvil then table.insert(shown,anvilTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
+ local free=workspace:GetAttribute("WildsGameMode")=="free"; freeTab.Visible=free
+ if not free and tab=="free" then tab="bag" end
+ local shown={bagTab,handTab}; if free then table.insert(shown,freeTab) end; if near then table.insert(shown,benchTab) end; if nearAnvil then table.insert(shown,anvilTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
  local chosen=Color3.fromRGB(65,96,77)
  bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
@@ -379,7 +405,7 @@ refreshCraft=function()
  chestTab.BackgroundColor3=if tab=="chest" then chosen else C.slot
  local machine=tab=="furnace"; local chestMode=tab=="chest"; local crafting=tab=="hand" or tab=="bench" or tab=="anvil"
  bagRow.Visible=true; title.Visible=true; count.Visible=true; hint.Visible=true; divide.Visible=true; discard.Visible=not machine and not chestMode; transferButton.Visible=machine or chestMode
- gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine
+ gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine; freePanel.Visible=tab=="free"; freeTab.BackgroundColor3=if tab=="free" then chosen else C.slot
  if refreshChest then refreshChest(chestMode) end
  if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then
@@ -432,6 +458,8 @@ local function switchTab(t)
  tab=t; source=false; furnaceSource=nil; chestSource=nil; split=false; pointer=nil; refresh()
 end
 bagTab.Activated:Connect(function() switchTab("bag") end)
+freeTab.Activated:Connect(function() if workspace:GetAttribute("WildsGameMode")=="free" then switchTab("free") end end)
+workspace:GetAttributeChangedSignal("WildsGameMode"):Connect(refresh)
 handTab.Activated:Connect(function() switchTab("hand") end)
 benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") then switchTab("bench") end end)
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
@@ -609,6 +637,7 @@ local function attack(target,screen)
 end
 local rotation=0
 local inverted=false
+RS:WaitForChild("FreeModeEvent").OnClientEvent:Connect(function(action) if action=="invert" then inverted=not inverted end end)
 local preview,placementPoint
 local rotateButton=button(gui,"Girar 15° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
 local invertButton=button(gui,"Inverter [X]",UDim2.new(.5,70,1,-120),UDim2.fromOffset(105,32)); invertButton.Visible=false
@@ -954,10 +983,11 @@ end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then dismissDemolition(true); setOpen(false); ghost.Visible=false end; syncReady() end)
 player.CharacterRemoving:Connect(function() dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player:GetAttribute("WildsTransition") then dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end end)
-local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsMapOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsMapOpen"):Connect(onMenu)
+player:GetAttributeChangedSignal("WildsTerminalOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(syncReady)
 syncReady()
 task.spawn(function()

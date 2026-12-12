@@ -70,7 +70,7 @@ local function ready()
  return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsTransition")
 end
 local function blocked()
- return not ready() or p:GetAttribute("WildsMenuOpen") or p:GetAttribute("WildsInventoryOpen") or p:GetAttribute("WildsAchievementsOpen")
+ return not ready() or p:GetAttribute("WildsMenuOpen") or p:GetAttribute("WildsInventoryOpen") or p:GetAttribute("WildsAchievementsOpen") or p:GetAttribute("WildsTerminalOpen")
 end
 local function relayout()
  local size=gui.AbsoluteSize
@@ -135,7 +135,7 @@ local function visibility()
  if full and blocked() then setOpen(false) end
  relayout()
 end
-for _,name in ipairs({"WildsSpawnReady","WildsTransition","WildsMenuOpen","WildsInventoryOpen","WildsAchievementsOpen"}) do p:GetAttributeChangedSignal(name):Connect(visibility) end
+for _,name in ipairs({"WildsSpawnReady","WildsTransition","WildsMenuOpen","WildsInventoryOpen","WildsAchievementsOpen","WildsTerminalOpen"}) do p:GetAttributeChangedSignal(name):Connect(visibility) end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(visibility)
 p:GetAttributeChangedSignal("WildsLayer"):Connect(function() setLayer(ownLayer(),true); if full then center=ownPosition() end end)
 p.CharacterRemoving:Connect(function() setOpen(false) end)

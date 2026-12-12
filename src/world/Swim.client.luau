@@ -67,7 +67,7 @@ Run.PreSimulation:Connect(function()
  if not char then return end
  hum=hum or char:FindFirstChildOfClass("Humanoid")
  root=root or char:FindFirstChild("HumanoidRootPart")
- if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsLayer")=="cave" then
+ if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsFlying") or player:GetAttribute("WildsLayer")=="cave" then
   if swimming then stop() end
   return
  end

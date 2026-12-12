@@ -76,6 +76,9 @@
       },
       "Cartography": {
         "$path": "src/world/Cartography.luau"
+      },
+      "FreeMode": {
+        "$path": "src/world/FreeMode.luau"
       }
     },
     "StarterPlayer": {
@@ -112,6 +115,9 @@
         },
         "CartographyHUD": {
           "$path": "src/world/Cartography.client.luau"
+        },
+        "FreeModeUI": {
+          "$path": "src/world/FreeMode.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -223,6 +229,9 @@
       },
       "FreePass": {
         "$path": "src/shared/FreePass.luau"
+      },
+      "CommandRules": {
+        "$path": "src/shared/CommandRules.luau"
       }
     }
   }

@@ -129,7 +129,7 @@ local function updateTracker()
  if not state then objective.Text="Carregando conquistas..."; goal.Text=""; bar.Visible=false
  elseif n then objective.Text=n.name; goal.Text=goalText(n); bar.Visible=true; fill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
  else objective.Text="Nenhum objetivo fixado."; goal.Text=Language.text("Clique para escolher um."); bar.Visible=false end
- tracker.Visible=workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible and not player:GetAttribute("WildsMapOpen")
+ tracker.Visible=not workspace:GetAttribute("WildsFreeWorld") and not player:GetAttribute("WildsTerminalOpen") and workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible and not player:GetAttribute("WildsMapOpen")
 end
 local function icon(parent,n)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-10,1,-10); view.Position=UDim2.fromOffset(5,5); view.BackgroundTransparency=1; view.ZIndex=parent.ZIndex+1; view.Active=false; view.Ambient=Color3.fromRGB(207,207,194); view.LightColor=Color3.fromRGB(255,241,210); view.LightDirection=Vector3.new(-1,-1,-1); view.Parent=parent
@@ -191,7 +191,7 @@ local function build()
  layout()
 end
 local function setOpen(value)
- if value and (not state or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") or player:GetAttribute("WildsTransition")) then return end
+ if value and (workspace:GetAttribute("WildsFreeWorld") or player:GetAttribute("WildsTerminalOpen") or not state or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") or player:GetAttribute("WildsTransition")) then return end
  shade.Visible=value; gui.DisplayOrder=if value then 32 else 25; player:SetAttribute("WildsAchievementsOpen",value)
  if value then toast.Visible=false end
  if value then
@@ -231,6 +231,8 @@ player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsMapOpen"):Connect(visibility)
+player:GetAttributeChangedSignal("WildsTerminalOpen"):Connect(visibility)
+workspace:GetAttributeChangedSignal("WildsFreeWorld"):Connect(visibility)
 -- Changing language re-renders dynamic goal strings through a lightweight local change signal.
 Language.bind(gui)
 player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(refresh)

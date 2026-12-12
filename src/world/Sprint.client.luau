@@ -11,7 +11,7 @@ local b=Instance.new("TextButton"); b.Name="SprintButton"; b.Size=UDim2.fromOffs
 local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,9); corner.Parent=b
 local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(89,120,105); stroke.Parent=b
 local function ready()
- return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsInventoryOpen") and not p:GetAttribute("WildsAchievementsOpen") and not p:GetAttribute("WildsMenuOpen") and not p:GetAttribute("WildsMapOpen") and not p:GetAttribute("WildsTransition")
+ return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsInventoryOpen") and not p:GetAttribute("WildsAchievementsOpen") and not p:GetAttribute("WildsMenuOpen") and not p:GetAttribute("WildsMapOpen") and not p:GetAttribute("WildsTerminalOpen") and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
 end
 local function change(value)
  if value~=held then held=value; remote:FireServer("sprint",value) end
@@ -27,7 +27,7 @@ CAS:BindAction("WildsSprint",function(_,state)
  return Enum.ContextActionResult.Pass
 end,false,Enum.KeyCode.LeftShift,Enum.KeyCode.ButtonL3)
 b.Activated:Connect(function() if ready() then change(not held) end end)
-for _,a in ipairs({"WildsSpawnReady","WildsInventoryOpen","WildsAchievementsOpen","WildsMenuOpen","WildsTransition","WildsMapOpen","WildsLanguageRevision"}) do p:GetAttributeChangedSignal(a):Connect(update) end
+for _,a in ipairs({"WildsSpawnReady","WildsInventoryOpen","WildsAchievementsOpen","WildsMenuOpen","WildsTransition","WildsMapOpen","WildsTerminalOpen","WildsFlying","WildsLanguageRevision"}) do p:GetAttributeChangedSignal(a):Connect(update) end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 p.CharacterRemoving:Connect(function() change(false) end)

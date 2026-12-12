@@ -290,23 +290,22 @@ for _,recipe in ipairs(Recipes) do
  recipeRows[recipe.id]={row=row,cost=cost,button=make,recipe=recipe}
 end
 local furnacePanel=Instance.new("Frame")
-furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(465,112); furnacePanel.Size=UDim2.fromOffset(435,165)
+furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(465,112); furnacePanel.Size=UDim2.fromOffset(435,190)
 furnacePanel.BackgroundColor3=C.base; furnacePanel.Parent=bag; furnacePanel.Visible=false
 corner(furnacePanel,5); stroke(furnacePanel,C.edge,1)
-local roles={{role="ore",title="Ingrediente",x=.07,y=4},{role="fuel",title="Combustível",x=.07,y=61},{role="output",title="Resultado",x=.72,y=29}}
+local roles={{role="ore",title="Ingrediente",x=18,y=26},{role="fuel",title="Combustível",x=18,y=106},{role="output",title="Resultado",x=325,y=66}}
 local function transfer(role,index,deposit)
  if pending or not furnaceId or not furnaceState or tab~="furnace" then return end
  request("furnace",furnaceId,{role=role,index=index,deposit=deposit,half=split})
  source=false; furnaceSource=nil; split=false; refresh()
 end
 for _,v in ipairs(roles) do
- local box=button(furnacePanel,"",UDim2.new(v.x,0,0,v.y),UDim2.new(.21,0,0,49))
+ local box=button(furnacePanel,"",UDim2.fromOffset(v.x,v.y),UDim2.fromOffset(92,49))
  local icon=Instance.new("ViewportFrame"); icon.Size=UDim2.new(.62,0,1,-4); icon.Position=UDim2.fromOffset(2,2); icon.BackgroundTransparency=1; icon.Parent=box; icon.Active=false
  icon.Ambient=Color3.fromRGB(200,200,184); icon.LightColor=Color3.fromRGB(255,241,213)
  icon:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(icon) end)
  local qty=label(box,"0",UDim2.new(.55,0,.52,0),UDim2.new(.43,0,.45,0),12,C.text)
- local caption=label(furnacePanel,v.title,UDim2.new(v.x+.215,3,0,v.y),UDim2.new(.22,0,0,16),11,C.muted)
- if v.role=="output" then caption.Position=UDim2.new(.72,0,0,8); caption.Size=UDim2.new(.21,0,0,17) end
+ local caption=label(furnacePanel,v.title,UDim2.fromOffset(v.x-6,v.y-20),UDim2.fromOffset(104,18),11,C.muted)
  furnaceCells[v.role]={button=box,icon=icon,qty=qty,id=nil}
  box.Activated:Connect(function()
   if os.clock()<suppressUntil or (pointer and pointer.drag) or pending or not open or tab~="furnace" then return end
@@ -320,12 +319,14 @@ for _,v in ipairs(roles) do
   end
  end)
 end
-local arrow=label(furnacePanel,"→",UDim2.new(.43,0,0,20),UDim2.new(.24,0,0,33),27,C.gold)
-local track=Instance.new("Frame"); track.Size=UDim2.new(.24,0,0,9); track.Position=UDim2.new(.43,0,0,56); track.BackgroundColor3=C.base; track.Parent=furnacePanel; corner(track,3)
+local arrow=label(furnacePanel,"→",UDim2.fromOffset(148,26),UDim2.fromOffset(140,27),24,C.gold)
+label(furnacePanel,"Progresso",UDim2.fromOffset(148,58),UDim2.fromOffset(140,16),11,C.muted)
+label(furnacePanel,"Combustível",UDim2.fromOffset(148,99),UDim2.fromOffset(140,16),11,C.muted)
+local track=Instance.new("Frame"); track.Size=UDim2.fromOffset(140,9); track.Position=UDim2.fromOffset(148,78); track.BackgroundColor3=C.slot; track.Parent=furnacePanel; corner(track,3)
 local progress=Instance.new("Frame"); progress.Size=UDim2.fromScale(0,1); progress.BackgroundColor3=C.gold; progress.Parent=track; corner(progress,3)
-local fuelTrack=Instance.new("Frame"); fuelTrack.Size=UDim2.new(.24,0,0,5); fuelTrack.Position=UDim2.new(.43,0,0,68); fuelTrack.BackgroundColor3=C.base; fuelTrack.Parent=furnacePanel; corner(fuelTrack,2)
+local fuelTrack=Instance.new("Frame"); fuelTrack.Size=UDim2.fromOffset(140,7); fuelTrack.Position=UDim2.fromOffset(148,120); fuelTrack.BackgroundColor3=C.slot; fuelTrack.Parent=furnacePanel; corner(fuelTrack,2)
 local burn=Instance.new("Frame"); burn.Size=UDim2.fromScale(0,1); burn.BackgroundColor3=Color3.fromRGB(242,132,49); burn.Parent=fuelTrack; corner(burn,2)
-local furnaceStatus=label(furnacePanel,"",UDim2.new(.29,0,0,80),UDim2.new(.69,-3,0,30),11,C.muted)
+local furnaceStatus=label(furnacePanel,"",UDim2.fromOffset(12,158),UDim2.new(1,-24,0,24),11,C.muted)
 local function drawFurnace()
  if not furnaceState then return end
  for role,cell in pairs(furnaceCells) do
@@ -641,7 +642,28 @@ Run.RenderStepped:Connect(function()
   cookLabel.Text=if cookedReady then string.format("Solte! %.1f s para queimar",math.max(0,8-elapsed)) else string.format("Cozinhando... %.1f / 5 s",math.min(5,elapsed))
  end
 end)
+local confirmationGui=Instance.new("ScreenGui"); confirmationGui.Name="DemolitionConfirmation"; confirmationGui.ResetOnSpawn=false; confirmationGui.IgnoreGuiInset=true; confirmationGui.DisplayOrder=60; confirmationGui.Enabled=false; confirmationGui.Parent=player:WaitForChild("PlayerGui")
+local dim=Instance.new("TextButton"); dim.Text=""; dim.AutoButtonColor=false; dim.Size=UDim2.fromScale(1,1); dim.BackgroundColor3=Color3.fromRGB(8,18,14); dim.BackgroundTransparency=.36; dim.BorderSizePixel=0; dim.Modal=true; dim.Parent=confirmationGui
+local dialog=Instance.new("Frame"); dialog.AnchorPoint=Vector2.new(.5,.5); dialog.Position=UDim2.fromScale(.5,.5); dialog.Size=UDim2.new(.83,0,0,170); dialog.BackgroundColor3=C.base; dialog.BorderSizePixel=0; dialog.Parent=dim; corner(dialog,6); stroke(dialog,C.edge,1)
+local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(420,170); max.Parent=dialog
+local confirmHeading=label(dialog,"Desmontar construção?",UDim2.fromOffset(12,8),UDim2.new(1,-24,0,28),18,C.gold)
+local confirmKind=label(dialog,"",UDim2.fromOffset(12,39),UDim2.new(1,-24,0,22),15,C.text)
+local confirmText=label(dialog,"A construção e os itens armazenados cairão no chão.",UDim2.fromOffset(12,64),UDim2.new(1,-24,0,42),12,C.muted)
+local cancelDemolish=button(dialog,"Cancelar",UDim2.new(0,12,1,-51),UDim2.new(.5,-18,0,38))
+local acceptDemolish=button(dialog,"Desmontar",UDim2.new(.5,6,1,-51),UDim2.new(.5,-18,0,38),Color3.fromRGB(125,63,48))
+local highlight=Instance.new("Highlight"); highlight.Name="DemolitionTarget"; highlight.DepthMode=Enum.HighlightDepthMode.Occluded; highlight.FillColor=Color3.fromRGB(220,92,70); highlight.FillTransparency=.75; highlight.OutlineColor=Color3.fromRGB(255,168,132); highlight.Enabled=false; highlight.Parent=workspace
+local confirmToken
+local function dismissDemolition(cancel)
+ local token=confirmToken; confirmToken=nil; confirmationGui.Enabled=false; highlight.Enabled=false; highlight.Adornee=nil
+ if cancel and token then remote:FireServer("demolishCancel") end
+end
+cancelDemolish.Activated:Connect(function() dismissDemolition(true) end)
+acceptDemolish.Activated:Connect(function()
+ if pending or not confirmToken then return end
+ local token=confirmToken; dismissDemolition(false); request("demolishConfirm",token,false)
+end)
 local function useWorld(screen)
+ if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
  if clicked then
   local node=clicked.Instance
@@ -658,7 +680,13 @@ local function useWorld(screen)
   if hit and BuildRules.candidate(player.Character,slots[selected].id,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface") then request("place",hit.Position,{step=rotation,inverted=inverted}); rotation=0
   else showNotice("Encaixe inválido.") end
  elseif slots[selected] and BuildModels.isHammer(slots[selected].id) then
-  local hit=getPoint(if UIS.TouchEnabled then aimedScreen() else screen); if hit then request("demolish",hit.Position,false) end
+  if not clicked then return end
+  local model=BuildRules.owner(clicked.Instance)
+  if not model then
+   local folder=workspace:FindFirstChild("PlacedBenches"); local node=clicked.Instance
+   while folder and node and node~=folder do if node:IsA("Model") and node.Parent==folder then model=node; break end; node=node.Parent end
+  end
+  if model then request("demolish",clicked.Position,model) end
  else attack(targetAt(screen),screen) end
 end
 UIS.TouchTapInWorld:Connect(function(pos,processed)
@@ -666,6 +694,7 @@ UIS.TouchTapInWorld:Connect(function(pos,processed)
 end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
 UIS.InputBegan:Connect(function(input,processed)
+ if confirmToken then if input.KeyCode==Enum.KeyCode.Escape then dismissDemolition(true) end; return end
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
  if input.KeyCode==Enum.KeyCode.E then endUse(); toggle(); return end
  if not open and (input.KeyCode==Enum.KeyCode.F or input.UserInputType==Enum.UserInputType.MouseButton2) then beginUse(input); return end
@@ -684,6 +713,11 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
    slots,selected,revision=a,b,c; pending=false; predictedFurnace=nil; refresh()
    if queuedSelection then local nextSlot=queuedSelection; queuedSelection=nil; if nextSlot~=selected then request("select",nextSlot,false) end end
   end
+ elseif kind=="demolishConfirm" then
+  if ready() and not open and slots[selected] and BuildModels.isHammer(slots[selected].id) and typeof(c)=="Instance" and c.Parent then
+   confirmToken=a; confirmKind.Text=Items.Definitions[b] and Items.Definitions[b].name or tostring(b); highlight.Adornee=c; highlight.Enabled=true; confirmationGui.Enabled=true
+   task.delay(20,function() if confirmToken==a then dismissDemolition(true) end end)
+  else remote:FireServer("demolishCancel") end
  elseif kind=="chestOpen" then
   if ready() then setOpen(true); chestId=a; chestSlots=b; chestSource=nil; tab="chest"; refresh()
   else remote:FireServer("chestClose") end
@@ -817,9 +851,9 @@ Run.PreSimulation:Connect(function()
  for ch in pairs(jointCache) do if not ch.Parent then jointCache[ch]=nil end end
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then setOpen(false); ghost.Visible=false end; syncReady() end)
-player.CharacterRemoving:Connect(function() if open then setOpen(false); ghost.Visible=false end end)
+player.CharacterRemoving:Connect(function() dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player:GetAttribute("WildsTransition") and open then setOpen(false); ghost.Visible=false end end)
-local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
 syncReady()
@@ -832,5 +866,6 @@ end)
 
 local Language=require(RS:WaitForChild("Language"))
 Language.bind(gui)
+Language.bind(confirmationGui)
 -- Localize streamed cave prompts too; no translation of player-created names.
 game:GetService("ProximityPromptService").PromptShown:Connect(function(prompt) Language.bindPrompt(prompt) end)

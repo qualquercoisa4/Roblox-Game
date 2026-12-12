@@ -491,6 +491,8 @@ local function tickCook(p)
   onDirty(); equip(); send(); message("A carne queimou!"); stopCook(p)
  end
 end
+local demolitionRequests={}
+local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -567,12 +569,33 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    inventory.revision+=1; onDirty(); equip()
   end
   message(err); send(ack)
- elseif action=="demolish" then
+ elseif action=="demolishCancel" then
+  demolitionRequests[p]=nil; send(ack)
+ elseif action=="demolish" or action=="demolishConfirm" then
   local _,slot=selected()
-  if not slot or not BuildModels.isHammer(slot.id) then send(ack); return end
-  local loot,at=Buildings.demolish(a,function(n) return dropCount+n<=MAX_DROPS end)
-  if not loot then loot,at=Benches.demolish(player,a,function(n) return dropCount+n<=MAX_DROPS end) end
-  if loot then for _,s in ipairs(loot) do addDrop(Http:GenerateGUID(false),s.id,s.n,at,os.time()+1) end; onDirty(); message("Construção desmontada.") end
+  if not usable() or not slot or not BuildModels.isHammer(slot.id) then demolitionRequests[p]=nil; send(ack); return end
+  local point,model
+  if action=="demolishConfirm" then
+   local ticket=demolitionRequests[p]; demolitionRequests[p]=nil
+   if not ticket or ticket.token~=a or os.clock()>ticket.expires or ticket.char~=p.Character or ticket.layer~=p:GetAttribute("WildsLayer") then message("Confirmação expirada."); send(ack); return end
+   point,model=ticket.point,ticket.model
+  else
+   demolitionRequests[p]=nil; point,model=a,b
+  end
+  local kind=Buildings.demolitionTarget(point,model)
+  local building=kind~=nil
+  if not kind then kind=Benches.demolitionTarget(p,point,model) end
+  if not kind then message("Não foi possível alcançar essa construção."); send(ack); return end
+  if action=="demolish" and protectedDemolition[kind] then
+   local token=Http:GenerateGUID(false)
+   demolitionRequests[p]={token=token,point=point,model=model,char=p.Character,layer=p:GetAttribute("WildsLayer"),expires=os.clock()+20}
+   send(ack); remote:FireClient(p,"demolishConfirm",token,kind,model); return
+  end
+  local canDrop=function(n) return dropCount+n<=MAX_DROPS end
+  local loot,at
+  if building then loot,at=Buildings.demolish(point,canDrop,model) else loot,at=Benches.demolish(p,point,canDrop,model) end
+  if loot then for _,item in ipairs(loot) do addDrop(Http:GenerateGUID(false),item.id,item.n,at,os.time()+1) end; onDirty(); message("Construção desmontada.")
+  else message("Não foi possível desmontar essa construção.") end
   send(ack)
  elseif action=="chest" then
   if c==inventory.revision and Buildings.transfer(a,inventory,b) then onDirty(); equip() end
@@ -625,7 +648,7 @@ end
 function Survival.remove(p)
  flush()
  local c=contexts[p]; if not c then return nil end
- stopCook(p); contexts[p]=nil; Buildings.removePlayer(p)
+ stopCook(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
  return {slots=c.inventory.slots,selected=c.inventory.selected}
 end

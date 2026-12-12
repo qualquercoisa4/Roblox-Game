@@ -181,9 +181,15 @@ function B.stationCandidate(k,point,options)
  local hit=aim(point); if not hit or type(options)~="table" then return nil end
  return Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,player:GetAttribute("WildsLayer") or "surface")
 end
-function B.demolish(point,canDrop)
+function B.demolitionTarget(point,expected)
+ if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
- if not e or not near(e,30) then return nil end
+ if m~=expected or not e or live[id]~=m or not near(e,30) then return nil end
+ return e.kind
+end
+function B.demolish(point,canDrop,expected)
+ if not B.demolitionTarget(point,expected) then return nil end
+ local m=expected; local id=m.Name; local e=records[id]
  for childId,other in pairs(records) do
   if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall") then return nil end
  end

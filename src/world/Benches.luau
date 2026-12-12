@@ -89,17 +89,26 @@ function B.place(player,point,turn,kind,candidate)
  spawn(id,records[id])
  return true,if kind=="furnace" then "Fornalha posicionada." else "Bancada posicionada."
 end
-function B.demolish(player,point,canDrop)
- if typeof(point)~="Vector3" then return nil end
+function B.demolitionTarget(player,point,expected)
+ if typeof(expected)~="Instance" or not expected:IsA("Model") or typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end
  local char=player.Character; local head=char and char:FindFirstChild("Head")
  if not head or (head.Position-point).Magnitude>26 then return nil end
  local delta=point-head.Position; if delta.Magnitude<.05 then return nil end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={char}
  local hit=workspace:Raycast(head.Position,delta.Unit*(delta.Magnitude+.7),q)
  if not hit or (hit.Position-point).Magnitude>2 then return nil end
- local model=hit.Instance:FindFirstAncestorOfClass("Model")
- for id,m in pairs(live) do if model==m then
-  local e=records[id]; local kind=e.kind or "bench"; local loot={{id=kind,n=1}}
+ if not hit.Instance:IsDescendantOf(expected) then return nil end
+ for id,m in pairs(live) do if expected==m then
+  local e=records[id]; if not e then return nil end
+  local cave=cf(e).Position.Y< -184; if cave~=(player:GetAttribute("WildsLayer")=="cave") then return nil end
+  return e.kind or "bench",id
+ end end
+end
+function B.demolish(player,point,canDrop,expected)
+ local kind,id=B.demolitionTarget(player,point,expected); if not id then return nil end
+ local m,e=live[id],records[id]
+ local loot={{id=kind,n=1}}
+ do
   if kind=="furnace" then
    local s=e.state
    for _,v in ipairs({{F.input(s),s.ore+(if s.remaining>0 then 1 else 0)},{F.output(s),s.output},{"wood",s.wood},{"coal",s.coal},{"charcoal",s.charcoal}}) do if v[2]>0 then table.insert(loot,{id=v[1],n=v[2]}) end end
@@ -107,6 +116,6 @@ function B.demolish(player,point,canDrop)
   if not canDrop(#loot) then return nil end
   local p=cf(e).Position; m:Destroy(); live[id]=nil; records[id]=nil
   return loot,p+Vector3.new(0,1.4,0)
- end end
+ end
 end
 return B

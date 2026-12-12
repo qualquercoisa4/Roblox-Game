@@ -538,6 +538,7 @@ local function targetAt(screen)
   node=node.Parent
  end
 end
+local Combat=require(RS:WaitForChild("CombatRules"))
 local lastSwing=-10
 local function attack(target,screen)
  if not ready() or open then return end
@@ -550,10 +551,12 @@ local function attack(target,screen)
  local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
  if d.kind=="weapon" and target and target:IsA("Model") then
   local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); local part=target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart")
-  if hr and part then local delta=part.Position-hr.Position; if delta.Magnitude>.05 and delta.Magnitude<=13.8 then dir=delta.Unit end end
+  if hr and part then local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z); if flat.Magnitude>.05 and Combat.inReach(flat.Magnitude,delta.Y) then dir=flat.Unit end end
  end
  if d.kind=="weapon" then
   local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir); ch:SetAttribute("LocalSwordSide",if ch:GetAttribute("LocalSwordSide")==1 then -1 else 1) end
+ else
+  local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",nil) end
  end
  remote:FireServer("attack",target,dir)
 end
@@ -786,19 +789,21 @@ local function animateCharacter(c)
  if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
  local start=c:GetAttribute("WildsSwingAt")
  local localStart=if c==player.Character then c:GetAttribute("LocalSwordStart") else nil
- local predicted=type(localStart)=="number" and workspace:GetServerTimeNow()-localStart<.65 and (not start or start-localStart<.4)
- if predicted then start=localStart end
+ local kind=c:GetAttribute("WildsSwingKind")
+ local predicted=false
+ if c==player.Character then
+  -- Own sword animation is played only from the local input. An acknowledgement cannot restart it.
+  if type(localStart)=="number" then start=localStart; predicted=true; kind="sword"
+  elseif kind=="sword" then return end
+ end
  if not start then return end
  local t=workspace:GetServerTimeNow()-start
- if t<0 or t>.65 then return end
+ if t<0 or t>(if kind=="sword" then .51 else .65) then return end
  local a,b,d
- if predicted or c:GetAttribute("WildsSwingKind")=="sword" then
+ if kind=="sword" then
   local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
-  local hit=c==player.Character and c:GetAttribute("LocalConfirmedHitAt")
-  -- Only the cosmetic arm follow-through gets a brief elastic recoil; movement never pauses.
-  local rebound=if type(hit)=="number" then math.max(0,1-(workspace:GetServerTimeNow()-hit)/.09)*6 else 0
   a=sample(t,swordArm); b=sample(t,swordElbow); d=sample(t,swordWaist)
-  a=Vector3.new(a.X+rebound,a.Y*side,a.Z*side); d=Vector3.new(d.X,d.Y*side,d.Z)
+  a=Vector3.new(a.X,a.Y*side,a.Z*side); d=Vector3.new(d.X,d.Y*side,d.Z)
 
  else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)

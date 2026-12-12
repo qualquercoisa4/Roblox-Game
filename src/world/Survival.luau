@@ -19,6 +19,7 @@ local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local Food=require(RS:WaitForChild("FoodRules"))
+local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
@@ -372,7 +373,10 @@ local function attack(target,aim)
   local other=target and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target)
   local validTarget=mob and layer~="cave" or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
   local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
-  if validTarget and part and (part.Position-hr.Position).Magnitude<=13.8 and (part.Position-hr.Position).Magnitude>.05 then swingDir=(part.Position-hr.Position).Unit end
+  if validTarget and part then
+   local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z)
+   if Combat.inReach(flat.Magnitude,delta.Y) and flat.Magnitude>.05 then swingDir=flat.Unit end
+  end
   c:SetAttribute("WildsSwingAim",swingDir)
   c:SetAttribute("WildsSwingSide",if c:GetAttribute("WildsSwingSide")==1 then -1 else 1)
  end
@@ -394,8 +398,8 @@ local function attack(target,aim)
    for other in pairs(contexts) do if other.Character and other~=player then table.insert(excluded,other.Character) end end
    local function canHit(model,at)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
-    if delta.Magnitude>13.8 or math.abs(delta.Y)>7.5 then return false end
-    if flat.Magnitude>2.1 and flatForward:Dot(flat.Unit)<.57 then return false end
+    local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
+    if not Combat.contains(flat.Magnitude,delta.Y,dot) then return false end
     local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=excluded; q.IgnoreWater=true
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
@@ -416,11 +420,11 @@ local function attack(target,aim)
    for _,t in ipairs(targets) do
     if t.hum then
      local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share)
-     if t.hum.Health<before then table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0}) end
+     if t.hum.Health<before then table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0}); if before-share<=0 then Achievements.record(attacker,e.kind=="slime" and "slime" or "hare") end end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}); if before-share<=0 then Achievements.record(attacker,e.kind=="slime" and "slime" or "hare") end end end
     end
    end
    if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end

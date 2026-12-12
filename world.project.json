@@ -168,6 +168,9 @@
       },
       "FacetedGeometry": {
         "$path": "src/shared/FacetedGeometry.luau"
+      },
+      "CombatRules": {
+        "$path": "src/shared/CombatRules.luau"
       }
     }
   }

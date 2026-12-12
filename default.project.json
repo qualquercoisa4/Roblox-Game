@@ -14,6 +14,9 @@
       },
       "Language": {
         "$path": "src/shared/Language.luau"
+      },
+      "FreePass": {
+        "$path": "src/shared/FreePass.luau"
       }
     },
     "ServerScriptService": {

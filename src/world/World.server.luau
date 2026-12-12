@@ -74,7 +74,7 @@ local function capture(player)
    sea,depth=Water.sample(p)
    if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,if Chunk.land(cx,cz) then "river_swim" else "ocean") end
   end
-		if hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
+		if player:GetAttribute("WildsFlying") or hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
 			positions[tostring(player.UserId)]={p.X,p.Y,p.Z}
    if player.UserId==ownerId then lastPos=positions[tostring(player.UserId)]; layer=which end
 		end
@@ -100,7 +100,7 @@ local function save(release)
  for uid,h in pairs(Survival.hungerSnapshot()) do members[uid]=members[uid] or {}; members[uid].hunger=h end
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
  local own=members[tostring(ownerId)] or {}
-	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
+	local snapshot={gameMode=workspace:GetAttribute("WildsGameMode"),edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
@@ -272,6 +272,7 @@ local function loadPlayer(player)
   updateVisibility(player,root.Position,player:GetAttribute("WildsLayer") or "surface")
   root.Anchored=false; player:SetAttribute("WildsSpawnReady",true)
   local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
+  if workspace:GetAttribute("WildsGameMode")=="free" then local shield=Instance.new("ForceField"); shield.Name="FreeProtection"; shield.Visible=false; shield.Parent=character; hum.Health=hum.MaxHealth end
   healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
   hum.Died:Connect(function() if player.Character~=character then return end; Survival.resetHunger(player); player:SetAttribute("WildsSpawnReady",false); task.delay(3,respawn) end)
@@ -288,6 +289,8 @@ local function start(player,record)
 	Edits.init(record.edits,Store.MaxEdits,record.treeTiles,record.clearedStumps,record.plantedTrees)
 	members=record.members or {}; record.members=members
  workspace:SetAttribute("WorldMode",Directory.settings(record.settings).mode)
+ workspace:SetAttribute("WildsFreeWorld",record.freeWorld==true)
+ workspace:SetAttribute("WildsGameMode",if record.freeWorld and record.gameMode=="free" then "free" else "survival")
  Survival.init(record,player,function(who)
   return acquired and not released and not closing and not busy[who] and not who:GetAttribute("WildsTransition") and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[who]==true and who:GetAttribute("WildsSpawnReady")==true
 	end,function() survivalRevision+=1 end)
@@ -385,7 +388,7 @@ local function start(player,record)
   local prev=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
   while not released do
    task.wait(.5); local now=os.clock()
-   if not closing then elapsed+=math.max(0,now-prev); workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",Cycle.night(elapsed))
+   if not closing then elapsed=(workspace:GetAttribute("WildsElapsed") or elapsed)+math.max(0,now-prev); workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",Cycle.night(elapsed))
     if now-lastGrowth>=5 then lastGrowth=now; Edits.grow(Chunk.entries()) end
    end
    prev=now

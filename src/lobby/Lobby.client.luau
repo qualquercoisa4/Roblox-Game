@@ -6,6 +6,10 @@ player.CameraMinZoomDistance=0.5
 player.CameraMaxZoomDistance=22
 local event=RS:WaitForChild("LobbyEvent")
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Pass=require(RS:WaitForChild("FreePass"))
+local Market=game:GetService("MarketplaceService")
+local gameMode="survival"
+local owns=false
 local Language=require(RS:WaitForChild("Language"))
 local gui=Instance.new("ScreenGui")
 gui.Name="BlankWildsLobby"
@@ -42,12 +46,12 @@ name.Size=UDim2.fromScale(1,.19); name.Position=UDim2.fromScale(0,.14)
 name.BackgroundColor3=Color3.fromRGB(47,64,51); name.TextColor3=Color3.fromRGB(248,241,219)
 name.PlaceholderText="Meu mundo"; name.PlaceholderColor3=Color3.fromRGB(181,192,174)
 name.Text=Language.text("Meu mundo"); name.ClearTextOnFocus=false; name.TextSize=18; name.Font=Enum.Font.GothamMedium; name.Parent=form; round(name,8)
-text(form,"TAMANHO",UDim2.fromScale(1,.12),UDim2.fromScale(0,.36),14,false)
+text(form,"TAMANHO",UDim2.fromScale(1,.12),UDim2.fromScale(0,.32),14,false)
 local choices={{"Pequeno","Small"},{"Médio","Medium"},{"Grande","Large"}}
 local selected="Medium"
 local buttons={}
 for i,choice in ipairs(choices) do
-	local b=text(form,choice[1].."\n"..Scale.WidthChunks[choice[2]].." × "..Scale.WidthChunks[choice[2]].." chunks",UDim2.fromScale(.31,.24),UDim2.fromScale((i-1)*.345,.50),14,true)
+	local b=text(form,choice[1].."\n"..Scale.WidthChunks[choice[2]].." × "..Scale.WidthChunks[choice[2]].." chunks",UDim2.fromScale(.31,.17),UDim2.fromScale((i-1)*.345,.43),14,true)
 	buttons[choice[2]]=b
 	b.Activated:Connect(function()
 		selected=choice[2]
@@ -55,7 +59,24 @@ for i,choice in ipairs(choices) do
 	end)
 	b.BackgroundColor3=if choice[2]==selected then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
 end
-local launch=text(form,"CONTINUAR",UDim2.fromScale(1,.22),UDim2.fromScale(0,.78),17,true)
+local launch=text(form,"CONTINUAR",UDim2.fromScale(1,.16),UDim2.fromScale(0,.84),15,true)
+local survivalChoice=text(form,"Sobrevivência",UDim2.fromScale(.49,.15),UDim2.fromScale(0,.62),12,true)
+local freeChoice=text(form,"Livre · Bloqueado",UDim2.fromScale(.49,.15),UDim2.fromScale(.51,.62),12,true)
+local warning=text(form,"Modo Livre não contabiliza conquistas.",UDim2.fromScale(1,.07),UDim2.fromScale(0,.77),10,false)
+warning.TextColor3=Color3.fromRGB(229,197,119)
+local function modeUI()
+ survivalChoice.BackgroundColor3=if gameMode=="survival" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
+ freeChoice.BackgroundColor3=if gameMode=="free" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
+ freeChoice.Text=if owns then "Livre" else "Livre · Bloqueado"
+end
+survivalChoice.Activated:Connect(function() gameMode="survival"; modeUI() end)
+freeChoice.Activated:Connect(function()
+ if owns then gameMode="free"; modeUI() elseif Pass.Id>0 then pcall(function() Market:PromptGamePassPurchase(player,Pass.Id) end) end
+end)
+local function refreshPass() owns=Pass.owns(player.UserId); modeUI() end
+task.spawn(refreshPass)
+Market.PromptGamePassPurchaseFinished:Connect(function(who,id,success) if who==player and id==Pass.Id and success then task.spawn(refreshPass) end end)
+modeUI()
 local status=text(panel,"",UDim2.new(1,-28,.15,0),UDim2.new(0,14,.85,0),13,false)
 local other=text(panel,"",UDim2.new(1,-36,.60,0),UDim2.new(0,18,.22,0),17,false)
 local saved=Instance.new("ScrollingFrame")
@@ -98,7 +119,7 @@ local function renderWorlds(worlds,err)
 	for _,w in ipairs(worlds) do
 		local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=Color3.fromRGB(43,57,46); row.Parent=saved; round(row,7)
 		local joining=current=="join"
-  local detail=if joining then w.mode.." · "..w.count.."/5" else (labels[w.size] or w.size).." · "..(w.settings and w.settings.mode or "N/")
+  local detail=if joining then w.mode.." · "..w.count.."/5" else (labels[w.size] or w.size).." · "..(w.settings and w.settings.mode or "N/")..(if w.freeWorld then " · Livre" else "")
   local button=text(row,w.name.."\n"..detail,UDim2.new(if joining then 1 else .52,0,1,0),UDim2.fromScale(0,0),14,true)
 		button.Activated:Connect(function() if not busy then busy=true; status.Text="Abrindo mundo..."; if joining then event:FireServer("join",w.id,w.owner) else event:FireServer("load",w.id) end; task.delay(65,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end) end end)
 		if joining then continue end
@@ -118,7 +139,7 @@ launch.Activated:Connect(function() if not busy then openSettings(nil) end end)
 confirm.Activated:Connect(function()
  if busy then return end
  busy=true; status.Text="Preparando..."
- local opts={mode=mode,access=access,names=names.Text,keep=keep}
+ local opts={mode=mode,access=access,names=names.Text,keep=keep,gameMode=gameMode}
  if editing then event:FireServer("configure",editing,opts) else event:FireServer("launch",name.Text,selected,opts) end
 	task.delay(50,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end)
 end)
@@ -138,7 +159,7 @@ local function openPanel(value)
  saved.Visible=value~="create"; refreshButton.Visible=value~="create"
  status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
  status.TextSize=if value=="saved" then 11 else 13
- if value=="create" then title.Text="Criar mundo"
+ if value=="create" then title.Text="Criar mundo"; gameMode="survival"; modeUI(); task.spawn(refreshPass)
  elseif value=="saved" then title.Text="Meus mundos"; requestList()
  else title.Text="Entrar em mundo"; requestList() end
 end

@@ -220,6 +220,9 @@
       },
       "HUDLayout": {
         "$path": "src/shared/HUDLayout.luau"
+      },
+      "FreePass": {
+        "$path": "src/shared/FreePass.luau"
       }
     }
   }

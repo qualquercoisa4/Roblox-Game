@@ -468,6 +468,7 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
+ if workspace:GetAttribute("WildsGameMode")=="free" then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth; hum.WalkSpeed=if c.sprint then 23 else 16; return end
  if c.hungerChar~=p.Character then c.hungerChar=p.Character; c.healDelay=now+8; c.lastHp=hum.Health; c.healTime=0; c.starveTime=0; c.lastState=nil end
  if hum.Health<(c.lastHp or hum.Health) then c.healDelay=now+8; c.healTime=0 end
  local sea,depth=Water.sample(hr.Position)
@@ -587,6 +588,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
  if action=="sprint" then contexts[p].sprint=a==true; return end
+ if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-lastAction>.15 then lastAction=os.clock(); Survival.give(p,a,Items.Definitions[a].max) end; return end
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
@@ -695,8 +697,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if slot.id:sub(1,5)=="wood_" then Achievements.record(player,"home"); Achievements.record(player,"architect") end
     if slot.id=="chest" then Achievements.record(player,"chest") end
    end
-   slot.n-=1
-   if slot.n==0 then inventory.slots[inventory.selected]=false end
+   if workspace:GetAttribute("WildsGameMode")~="free" then slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end end
    inventory.revision+=1; onDirty(); equip()
   end
   message(err); send(ack)
@@ -817,6 +818,10 @@ function Survival.start()
    task.wait(.09)
   end
  end)
+end
+function Survival.give(p,id,n)
+ if workspace:GetAttribute("WildsGameMode")~="free" or not Items.Definitions[id] or not contexts[p] or not selectPlayer(p) or not usable() then return 0 end
+ local added=Inv.add(Items,inventory,id,math.clamp(math.floor(n),1,999)); onDirty(); equip(); send(); flush(); return added or 0
 end
 function Survival.hunger(p) local c=contexts[p]; return c and c.hunger end
 function Survival.resetHunger(p)

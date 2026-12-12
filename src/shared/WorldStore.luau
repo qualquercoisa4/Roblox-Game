@@ -49,12 +49,12 @@ function Store.list(owner)
 	if not ok then return nil,"Falha ao carregar mundos." end
 	local result={}
 	for id,w in pairs(normalize(doc).worlds) do
-		table.insert(result,{id=id,name=w.name,size=w.size,created=w.created,lastPlayed=w.lastPlayed,playTime=w.playTime or 0,settings=Directory.settings(w.settings),active=type(w.lease)=="table" and w.lease.expires>os.time()})
+		table.insert(result,{id=id,name=w.name,size=w.size,created=w.created,lastPlayed=w.lastPlayed,playTime=w.playTime or 0,settings=Directory.settings(w.settings),freeWorld=w.freeWorld==true,active=type(w.lease)=="table" and w.lease.expires>os.time()})
 	end
 	table.sort(result,function(a,b) return a.lastPlayed>b.lastPlayed end)
 	return result
 end
-function Store.create(owner,name,size,seed,width,settings)
+function Store.create(owner,name,size,seed,width,settings,free)
 	local id=Http:GenerateGUID(false)
 	local reason
 	local ok=update(owner,function(doc)
@@ -64,7 +64,7 @@ function Store.create(owner,name,size,seed,width,settings)
 		for _ in pairs(doc.worlds) do count+=1 end
 		if count>=Store.MaxWorlds then reason="Limite de 6 mundos atingido."; return nil end
 		local now=os.time()
-		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={},layout=Layout.new(width,false),settings=Directory.settings(settings)}
+		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={},layout=Layout.new(width,false),settings=Directory.settings(settings),freeWorld=free==true,gameMode=if free then "free" else "survival"}
 		return doc
 	end)
 	if not ok then return nil,"Falha ao salvar o novo mundo." end
@@ -125,7 +125,8 @@ function Store.save(owner,id,token,snapshot,release)
 		if snapshot.treeTiles then w.treeTiles=snapshot.treeTiles end
   if snapshot.clearedStumps then w.clearedStumps=snapshot.clearedStumps end
   if snapshot.plantedTrees then w.plantedTrees=snapshot.plantedTrees end
-  if snapshot.worldTime then w.worldTime=math.max(w.worldTime or 0,snapshot.worldTime) end
+  if snapshot.worldTime then w.worldTime=if w.freeWorld then snapshot.worldTime else math.max(w.worldTime or 0,snapshot.worldTime) end
+  if w.freeWorld then w.gameMode=if snapshot.gameMode=="free" then "free" else "survival" end
 		if snapshot.cavePlan then w.cavePlan=snapshot.cavePlan end
 		if snapshot.layer then w.layer=snapshot.layer end
 		if snapshot.minedOres then

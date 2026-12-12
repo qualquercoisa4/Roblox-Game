@@ -134,3 +134,7 @@ North-up miniature at upper right, collapsible independently of objective tracke
 
 ### 0.1.9a — Mobile cartography polish
 Shared safe-area HUD sizing, compact collapsible minimap/goal stack at top right, pause beside map, mobile action reserve, separate custom hold-to-sprint button, narrower hotbar and independent food action. On extremely short screens the map/goal body can be automatically folded. Full map now fills a rectangular viewport with aspect-correct coordinates, opens zoomed toward player, more detailed pooled color runs merged vertically, grouped zoom controls and legend. No repeating cave labels, passage markers clustered by screen cells. Saved map codes remain compatible. No game mode or save changes. Automated layout math tests; physical device and native Roblox touch-control validation still required.
+
+
+## 0.1.10 — Free world foundation
+Separate immutable freeWorld eligibility from active gameMode and multiplayer mode. Server validates pass ownership at creation; no achievements in free-origin worlds even after mode switch. Studio-only testing allowed. FreePass.Id defaults to 0 until a real pass ID is configured; production remains locked. Free construction, full health and hunger, catalog grant server function, batched reveal, toggle sprint on left.

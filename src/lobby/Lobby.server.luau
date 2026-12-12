@@ -283,6 +283,7 @@ local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
 local pending,lastRequest={},{}
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
+local Pass=require(game:GetService("ReplicatedStorage"):WaitForChild("FreePass"))
 local function fail(player,message)
 	pending[player]=nil
 	if player.Parent then event:FireClient(player,"status",message) end
@@ -389,7 +390,9 @@ event.OnServerEvent:Connect(function(player,action,arg1,arg2,arg3)
 	if not player.Parent or pending[player]~=entry then return end
 	if not ok or type(filtered)~="string" or not filtered:find("[^#%s]") then fail(player,"Escolha outro nome."); return end
 	local settings,why=parse(arg3); if not settings then fail(player,why); return end
- local id,err=Store.create(player.UserId,filtered,arg2,Random.new():NextInteger(1,1000000000),Scale.WidthStuds[arg2],settings)
+ local free=type(arg3)=="table" and arg3.gameMode=="free"
+ if free and not Pass.owns(player.UserId) then fail(player,"Modo Livre requer o passe."); return end
+ local id,err=Store.create(player.UserId,filtered,arg2,Random.new():NextInteger(1,1000000000),Scale.WidthStuds[arg2],settings,free)
 	if not id then fail(player,err); return end
 	prepare(player,entry,id,filtered)
 end)

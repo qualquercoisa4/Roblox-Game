@@ -86,6 +86,26 @@ function Map.add(p,saved)
  else data.migrated=true end
  states[p]=s
 end
+function Map.reveal(p)
+ local s=states[p]; if not s or workspace:GetAttribute("WildsGameMode")~="free" or s.revealing then return false end
+ s.revealing=true
+ task.spawn(function()
+  local step=s.data.step
+  for _,which in ipairs({"surface","cave"}) do
+   local pad=if which=="surface" then 6 else 0
+   local minX=math.floor((bounds.minX-pad)*64/step); local maxX=math.ceil((bounds.maxX+pad+1)*64/step)-1
+   local minZ=math.floor((bounds.minZ-pad)*64/step); local maxZ=math.ceil((bounds.maxZ+pad+1)*64/step)-1
+   local count=0
+   for z=minZ,maxZ do for x=minX,maxX do
+    if states[p]~=s or workspace:GetAttribute("WildsGameMode")~="free" then s.revealing=false; return end
+    sample(s,which,x,z); count+=1
+    if count%128==0 then task.wait() end
+   end end
+  end
+  s.revealing=false
+ end)
+ return true
+end
 function Map.remove(p) states[p]=nil end
 local function sendTiles(p,which,tiles,filter)
  local out={}; local count=0

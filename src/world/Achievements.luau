@@ -11,7 +11,8 @@ end
 function A.add(p,saved)
  local state=Rules.new(saved)
  states[p]=state
- local _,done=Rules.add(state,"journey",1)
+ local done={}
+ if not workspace:GetAttribute("WildsFreeWorld") then local _,new=Rules.add(state,"journey",1); done=new end
  send(p,done)
  return state
 end
@@ -20,11 +21,13 @@ function A.snapshot()
 end
 function A.remove(p) local state=states[p]; states[p]=nil; lastRequest[p]=nil; return state end
 function A.record(p,id,amount)
+ if workspace:GetAttribute("WildsFreeWorld") then return end
  local state=states[p]; if not state then return end
  local changed,new=Rules.add(state,id,amount or 1)
  if changed then send(p,new) end
 end
 function A.visit(p,x,z)
+ if workspace:GetAttribute("WildsFreeWorld") then return end
  local state=states[p]; if not state then return end
  local changed,new=Rules.visit(state,x..":"..z)
  if changed then send(p,new) end

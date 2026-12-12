@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.4a
+# Blank Wilds 0.1.4b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -49,3 +49,9 @@ Multiplayer resource hotfix: one authoritative magnet target per drop (nearest e
 
 ## 0.1.4a — UI and individual chest interaction
 Blank Pixel-inspired dark green full-screen inventory modal with fixed logical layout scaled to the viewport; 9 hotbar + 9 usable backpack slots, 18 reserved visually locked slots and 3 armor/3 accessory placeholders, no new storage capacity or equipment functionality. Inventory stays visible alongside crafting, furnace and selected chest. Compact achievement toast, fit-to-view tree zoom, desktop drag and touch scrolling; hide health/title/pause/other game HUD during modals and suspend character controls. Chest tabs only appear after opening the specific physical chest by click/tap or prompt; server binds one chest session per player, validates range/layer and closes it on departure or destruction. Shared chest changes sent only to its viewers. No save schema changes. Live mobile layout and chest switching still require playtesting.
+
+## 0.1.4b — Compact HUD and capacity-aware inventory
+Removed all inactive backpack cells and future-slot labels. Only Items.Slots minus the nine hotbar slots are rendered; additional capacity defined by the inventory catalog automatically creates centered rows, and the panel scales to its content height. Equipment placeholders remain unchanged. The pinned-objective tracker starts collapsed on touch devices, expanded on desktop; independent header opens the achievement tree, while the +/− button smoothly expands or collapses details (220ms TweenService transition). No XP, rewards, currencies, unlocks, capacity changes or save changes in this patch. Mobile visual tests still required.
+
+### Future progression discussion
+Consider one-time XP from achievements, character or account levels, and meaningful level rewards. Initial idea: 10 XP for a normal achievement, 100 XP to reach level 2. Decide scope, reward curve and whether progression should influence biome access before implementation.

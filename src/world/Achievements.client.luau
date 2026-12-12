@@ -21,13 +21,31 @@ end
 local function button(p,value,size,pos,z)
  local t=Instance.new("TextButton"); t.Size=size; t.Position=pos; t.Text=value; t.TextColor3=C.text; t.TextSize=13; t.Font=Enum.Font.GothamBold; t.TextWrapped=true; t.BackgroundColor3=C.panel; t.BorderSizePixel=0; t.ZIndex=z or 3; t.Parent=p; round(t,6); return t
 end
-local tracker=button(gui,"",UDim2.new(.29,0,0,76),UDim2.new(1,-13,0,58),3); tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundColor3=C.bg; tracker.BackgroundTransparency=.08; stroke(tracker,C.edge)
-local clamp=Instance.new("UISizeConstraint"); clamp.MinSize=Vector2.new(150,76); clamp.MaxSize=Vector2.new(236,76); clamp.Parent=tracker
-local top=text(tracker,"Objetivo atual",UDim2.new(1,-16,0,15),UDim2.fromOffset(8,4),10,4); top.TextColor3=C.gold; top.TextXAlignment=Enum.TextXAlignment.Left
-local objective=text(tracker,"Carregando conquistas...",UDim2.new(1,-16,0,20),UDim2.fromOffset(8,19),13,4); objective.Font=Enum.Font.GothamBold; objective.TextXAlignment=Enum.TextXAlignment.Left; objective.TextTruncate=Enum.TextTruncate.AtEnd
-local goal=text(tracker,"",UDim2.new(1,-16,0,25),UDim2.fromOffset(8,39),11,4); goal.TextXAlignment=Enum.TextXAlignment.Left
-local bar=frame(tracker,UDim2.new(1,-16,0,4),UDim2.fromOffset(8,67),C.locked,4); round(bar,2)
-local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,5); round(fill,2)
+-- The header always opens the achievement tree; a separate arrow folds the tracker.
+local expanded=not UIS.TouchEnabled
+local tracker=frame(gui,UDim2.fromOffset(if expanded then 190 else 112,if expanded then 76 else 30),UDim2.new(1,-13,0,58),C.bg,3)
+tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); stroke(tracker,C.edge)
+local openTree=button(tracker,"Objetivos",UDim2.new(1,-34,0,30),UDim2.fromOffset(0,0),5)
+openTree.BackgroundTransparency=1; openTree.TextSize=11; openTree.TextColor3=C.gold; openTree.TextXAlignment=Enum.TextXAlignment.Center
+local toggleTracker=button(tracker,if expanded then "−" else "+",UDim2.fromOffset(30,30),UDim2.new(1,-30,0,0),6)
+toggleTracker.BackgroundTransparency=.5; toggleTracker.TextSize=18
+local body=button(tracker,"",UDim2.new(1,0,0,46),UDim2.fromOffset(0,30),4); body.BackgroundTransparency=1
+local objective=text(body,"Carregando conquistas...",UDim2.new(1,-14,0,14),UDim2.fromOffset(7,0),11,5); objective.Font=Enum.Font.GothamBold; objective.TextXAlignment=Enum.TextXAlignment.Left; objective.TextTruncate=Enum.TextTruncate.AtEnd; objective.TextWrapped=false
+local goal=text(body,"",UDim2.new(1,-14,0,25),UDim2.fromOffset(7,14),10,5); goal.TextXAlignment=Enum.TextXAlignment.Left
+local bar=frame(body,UDim2.new(1,-14,0,3),UDim2.fromOffset(7,40),C.locked,5); round(bar,2)
+local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,6); round(fill,2)
+local trackerTween
+local function setExpanded(value)
+ expanded=value; toggleTracker.Text=if value then "−" else "+"
+ if trackerTween then trackerTween:Cancel() end
+ if value then body.Visible=true end
+ trackerTween=Tween:Create(tracker,TweenInfo.new(.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(if value then 190 else 112,if value then 76 else 30)})
+ local current=trackerTween
+ current.Completed:Once(function(status) if trackerTween==current and status==Enum.PlaybackState.Completed then body.Visible=expanded end end)
+ current:Play()
+end
+body.Visible=expanded
+toggleTracker.Activated:Connect(function() setExpanded(not expanded) end)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
 local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); stroke(panel,C.edge,1.5)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
@@ -148,7 +166,8 @@ local function setOpen(value)
  end
  updateTracker(); if not value then toastNext() end
 end
-tracker.Activated:Connect(function() setOpen(true) end)
+openTree.Activated:Connect(function() setOpen(true) end)
+body.Activated:Connect(function() setOpen(true) end)
 close.Activated:Connect(function() setOpen(false) end)
 pin.Activated:Connect(function() if state and pin.Active then event:FireServer("pin",if state.pinned==selected then false else selected) end end)
 auto.Activated:Connect(function() if state then event:FireServer("auto",not state.auto) end end)

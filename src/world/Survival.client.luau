@@ -16,7 +16,13 @@ local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local BuildRules=require(RS:WaitForChild("BuildRules"))
 local ChestRules=require(RS:WaitForChild("ChestRules"))
-local slots=table.create(18,false)
+local hotbarSize=9
+local backpackSize=math.max(0,Items.Slots-hotbarSize)
+local rowHeight=47
+local backpackRows=math.max(1,math.ceil(backpackSize/hotbarSize))
+local contentHeight=math.max(250,144+backpackRows*rowHeight)
+local panelHeight=160+contentHeight
+local slots=table.create(Items.Slots,false)
 local selected,revision=1,-1
 local open=false
 local tab="bag"
@@ -60,11 +66,11 @@ local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundCo
 -- Full modal, styled after the original Blank Pixel inventory. Fixed logical coordinates;
 -- UIScale fits the entire panel to safe screen space without reflowing touch targets.
 local shade=Instance.new("Frame"); shade.Name="InventoryShade"; shade.Size=UDim2.fromScale(1,1); shade.BackgroundColor3=Color3.fromRGB(11,30,25); shade.BackgroundTransparency=.12; shade.BorderSizePixel=0; shade.Active=true; shade.Visible=false; shade.Parent=gui
-local bag=Instance.new("Frame"); bag.Name="InventoryPanel"; bag.AnchorPoint=Vector2.new(.5,.5); bag.Position=UDim2.new(.5,0,.5,22); bag.Size=UDim2.fromOffset(900,410); bag.BackgroundTransparency=1; bag.Parent=shade; bag.Visible=false
+local bag=Instance.new("Frame"); bag.Name="InventoryPanel"; bag.AnchorPoint=Vector2.new(.5,.5); bag.Position=UDim2.new(.5,0,.5,22); bag.Size=UDim2.fromOffset(900,panelHeight); bag.BackgroundTransparency=1; bag.Parent=shade; bag.Visible=false
 local modalScale=Instance.new("UIScale"); modalScale.Parent=bag
 local function resizeModal()
  local size=shade.AbsoluteSize
- modalScale.Scale=math.max(.25,math.min(1.12,(size.X-24)/900,(size.Y-76)/410))
+ modalScale.Scale=math.max(.25,math.min(1.12,(size.X-24)/900,(size.Y-76)/panelHeight))
 end
 shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeModal); resizeModal()
 local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(320,34),27); heading.Font=Enum.Font.GothamBold; heading.TextXAlignment=Enum.TextXAlignment.Left
@@ -79,13 +85,7 @@ local quickTitle=label(bag,"Barra rápida",UDim2.fromOffset(0,83),UDim2.fromOffs
 local title=label(bag,"Mochila",UDim2.fromOffset(0,158),UDim2.fromOffset(200,20),14,C.gold); title.TextXAlignment=Enum.TextXAlignment.Left
 local count=label(bag,"0 / 9 espaços",UDim2.fromOffset(265,158),UDim2.fromOffset(176,20),12,C.muted); count.TextXAlignment=Enum.TextXAlignment.Right
 local close=button(bag,"×",UDim2.fromOffset(858,0),UDim2.fromOffset(42,34)); close.TextSize=22
-local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.fromOffset(441,47); bagRow.Position=UDim2.fromOffset(0,180); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
-local future=Instance.new("Frame"); future.Size=UDim2.fromOffset(441,94); future.Position=UDim2.fromOffset(0,227); future.BackgroundTransparency=1; future.Parent=bag
-for i=0,17 do
- local cell=Instance.new("Frame"); cell.Size=UDim2.fromOffset(45,43); cell.Position=UDim2.fromOffset((i%9)*49+2,math.floor(i/9)*47+2); cell.BackgroundColor3=C.base; cell.BackgroundTransparency=.38; cell.BorderSizePixel=0; cell.Parent=future; stroke(cell,C.edge,1)
- local mark=label(cell,"·",UDim2.fromScale(0,0),UDim2.fromScale(1,1),17,C.muted); mark.TextTransparency=.62
-end
-local futureLabel=label(bag,"Espaços futuros",UDim2.fromOffset(0,320),UDim2.fromOffset(441,16),11,C.muted); futureLabel.TextXAlignment=Enum.TextXAlignment.Left
+local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.fromOffset(441,backpackRows*rowHeight); bagRow.Position=UDim2.fromOffset(0,180); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
 local gear=Instance.new("Frame"); gear.Name="FutureEquipment"; gear.Position=UDim2.fromOffset(465,83); gear.Size=UDim2.fromOffset(435,250); gear.BackgroundTransparency=1; gear.Parent=bag
 local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
 for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3"}) do
@@ -149,11 +149,19 @@ local function renderModel(view,id)
  local cam=Instance.new("Camera"); cam.FieldOfView=34; cam.Parent=view; view.CurrentCamera=cam
  fitIcon(view)
 end
-for i=1,18 do
+for i=1,Items.Slots do
  local parent=if i<=9 then bar else bagRow
- local j=(i-1)%9
+ local j=(i-1)%hotbarSize
+ local row=if i<=hotbarSize then 0 else math.floor((i-hotbarSize-1)/hotbarSize)
  local cell=Instance.new("TextButton"); cell.Name="Slot"..i; cell.Text=""; cell.AutoButtonColor=false
- cell.Position=UDim2.new(j/9,3,0,3); cell.Size=UDim2.new(1/9,-6,1,-6); cell.BackgroundColor3=C.slot
+ if i<=hotbarSize then
+  cell.Position=UDim2.new(j/hotbarSize,3,0,3); cell.Size=UDim2.new(1/hotbarSize,-6,1,-6)
+ else
+  local rowCount=math.min(hotbarSize,backpackSize-row*hotbarSize)
+  local left=(hotbarSize-rowCount)*.5
+  cell.Position=UDim2.new((left+j)/hotbarSize,3,0,row*rowHeight+3); cell.Size=UDim2.new(1/hotbarSize,-6,0,rowHeight-6)
+ end
+ cell.BackgroundColor3=C.slot
  cell.Parent=parent; corner(cell,3)
  local outline=stroke(cell,C.edge,1.4)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
@@ -168,11 +176,23 @@ local function releaseChest()
  if chestId then remote:FireServer("chestClose") end
  chestId=nil; chestSlots=nil; chestSource=nil
 end
+local function layoutInventory()
+ local groupHeight=97+backpackRows*rowHeight
+ local y=83+math.max(0,math.floor((contentHeight-groupHeight)/2))
+ quickTitle.Position=UDim2.fromOffset(0,y)
+ bar.Position=UDim2.fromOffset(0,y+22)
+ title.Position=UDim2.fromOffset(0,y+75); count.Position=UDim2.fromOffset(265,y+75)
+ bagRow.Position=UDim2.fromOffset(0,y+97)
+ gear.Position=UDim2.fromOffset(465,83+math.max(0,math.floor((contentHeight-250)/2)))
+ local footerY=83+contentHeight+11
+ hint.Position=UDim2.fromOffset(0,footerY)
+ for _,v in ipairs({divide,discard,transferButton,closeFooter}) do v.Position=UDim2.new(v.Position.X.Scale,v.Position.X.Offset,0,footerY+30) end
+end
 local function setOpen(value)
  open=value; bag.Visible=open; shade.Visible=open
  if not open then tab="bag"; releaseChest() end
  if open then
-  bar.Parent=bag; bar.Position=UDim2.fromOffset(0,105); bar.Size=UDim2.fromOffset(441,47); bar.BackgroundTransparency=1
+  bar.Parent=bag; bar.Size=UDim2.fromOffset(441,47); bar.BackgroundTransparency=1; layoutInventory()
  else
   bar.Parent=root; bar.Position=UDim2.fromScale(0,0); bar.Size=UDim2.fromScale(1,1); bar.BackgroundTransparency=0
  end
@@ -192,7 +212,7 @@ local function refresh()
   c.outline.Thickness=if source==i or selected==i then 2.4 else 1
   c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(59,93,76) else C.slot
  end
- count.Text=used.." / 9 espaços"
+ count.Text=used.." / "..backpackSize.." espaços"
  local s=slots[source or selected]
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  itemName.Visible=not open

@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Objetivos"]={"Objectives","Objetivos"},
  ["MOCHILA"]={"BACKPACK","MOCHILA"},
  ["Inventário"]={"Inventory","Inventario"},
  ["Barra rápida"]={"Hotbar","Barra rápida"},

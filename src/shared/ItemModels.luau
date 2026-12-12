@@ -37,7 +37,19 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="furnace" then
+ if kind=="hare_raw" or kind=="hare_cooked" then
+  local col=if kind=="hare_raw" then Color3.fromRGB(184,82,77) else Color3.fromRGB(121,66,35)
+  root=p("Meat",Vector3.new(.7,.54,1.05),0,0,0,col,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  p("Bone",Vector3.new(.24,.25,.76),0,0,.53,Color3.fromRGB(225,207,169),Enum.Material.SmoothPlastic)
+  p("Joint",Vector3.new(.38,.29,.27),0,0,.85,Color3.fromRGB(225,207,169),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+ elseif kind=="slime_gel" then
+  root=p("Gel",Vector3.new(.87,.55,.87),0,0,0,Color3.fromRGB(115,174,66),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  root.Transparency=.13
+ elseif kind=="leather" or kind=="fur" then
+  local col=if kind=="leather" then Color3.fromRGB(146,100,63) else Color3.fromRGB(192,173,139)
+  root=p("Hide",Vector3.new(.95,.17,1.1),0,0,0,col,Enum.Material.Fabric)
+  for _,x in ipairs({-.46,.46}) do for _,z in ipairs({-.46,.46}) do p("Edge",Vector3.new(.30,.14,.33),x,0,z,col,Enum.Material.Fabric) end end
+ elseif kind=="furnace" then
   local rock=Color3.fromRGB(112,110,103)
   root=p("Base",Vector3.new(4.7,.48,3.1),0,.24,0,rock,Enum.Material.Slate)
   p("Back",Vector3.new(4.55,3.3,.7),0,1.91,.94,rock,Enum.Material.Rock)

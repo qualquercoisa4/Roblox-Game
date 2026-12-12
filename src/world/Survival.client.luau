@@ -338,7 +338,7 @@ local function drawFurnace()
  local remaining=furnaceState.remaining
  progress.Size=UDim2.fromScale(if remaining>0 then math.clamp(1-remaining/6,0,1) else 0,1)
  burn.Size=UDim2.fromScale(math.clamp((remaining/6+furnaceState.energy)/2,0,1),1)
- furnaceStatus.Text=if remaining>0 then string.format("Fundindo ferro · %.1f s",remaining) elseif furnaceState.output>=99 then "Saída cheia" elseif furnaceState.ore==0 then "Adicione minério de ferro" else "Adicione combustível"
+ furnaceStatus.Text=if remaining>0 then string.format("%s · %.1f s",if Furnace.input(furnaceState)=="wood" then "Carvão vegetal" else "Fundindo ferro",remaining) elseif furnaceState.output>=99 then "Saída cheia" elseif furnaceState.ore==0 then "Adicione madeira ou minério" else "Adicione combustível"
 end
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
@@ -534,15 +534,16 @@ local function targetAt(screen)
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
  local node=hit and hit.Instance
  while node and node~=workspace do
-  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("OreKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
+  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
   node=node.Parent
  end
 end
 local lastSwing=-10
 local function attack(target)
- if not ready() or open or os.clock()-lastSwing<.75 then return end
+ if not ready() or open then return end
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
+ if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75) then return end
  if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.kind~="weapon" then return end
  lastSwing=os.clock(); remote:FireServer("attack",target)
 end
@@ -600,6 +601,33 @@ Run.RenderStepped:Connect(function()
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
  end
 end)
+local foodButton=button(gui,"Usar [F]",UDim2.new(1,-116,1,-152),UDim2.fromOffset(104,38)); foodButton.Visible=false
+local cookLabel=label(gui,"",UDim2.new(.5,-112,1,-126),UDim2.fromOffset(224,24),12,C.gold); cookLabel.Visible=false
+local heldUse=false; local useInput; local cookStart=nil; local cookedReady=false
+local function beginUse(input)
+ if heldUse or not ready() or open or pending then return end
+ local slot=slots[selected]; if not slot or Items.Definitions[slot.id].kind~="food" then return end
+ heldUse=true; useInput=input; remote:FireServer("useFood")
+end
+local function endUse()
+ if heldUse then remote:FireServer("cookStop") end
+ heldUse=false; useInput=nil; cookStart=nil; cookLabel.Visible=false
+end
+foodButton.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then beginUse(input) end end)
+UIS.InputEnded:Connect(function(input) if input==useInput or input.KeyCode==Enum.KeyCode.F or input.UserInputType==Enum.UserInputType.MouseButton2 then endUse() end end)
+local keep=0
+Run.RenderStepped:Connect(function()
+ local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
+ foodButton.Visible=ready() and not open and (food or heldUse)
+ foodButton.Text=if heldUse then "Soltar" elseif slot and slot.id=="hare_cooked" then "Comer [F]" else "Usar [F]"
+ if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
+ if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end
+ if cookStart then
+  local elapsed=os.clock()-cookStart
+  cookLabel.Visible=ready() and not open
+  cookLabel.Text=if cookedReady then string.format("Solte! %.1f s para queimar",math.max(0,8-elapsed)) else string.format("Cozinhando... %.1f / 5 s",math.min(5,elapsed))
+ end
+end)
 local function useWorld(screen)
  local clicked=getPoint(screen)
  if clicked then
@@ -626,7 +654,8 @@ end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
 UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
- if input.KeyCode==Enum.KeyCode.E then toggle(); return end
+ if input.KeyCode==Enum.KeyCode.E then endUse(); toggle(); return end
+ if not open and (input.KeyCode==Enum.KeyCode.F or input.UserInputType==Enum.UserInputType.MouseButton2) then beginUse(input); return end
  if input.KeyCode==Enum.KeyCode.R and placing() then
   local step=if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then 6 else 1
   rotation=(rotation+(if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then -step else step))%24; return
@@ -655,6 +684,9 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
   if open then
    if changed then refresh() elseif tab=="furnace" then drawFurnace() end
   end
+ elseif kind=="cookStart" then cookStart=os.clock(); cookedReady=false
+ elseif kind=="cookReady" then cookedReady=true
+ elseif kind=="cookEnd" then heldUse=false; useInput=nil; cookStart=nil; cookLabel.Visible=false
  elseif kind=="notice" then showNotice(a)
  elseif kind=="hit" and typeof(a)=="Instance" and a.Parent then
   local trunk=a:FindFirstChild("Trunk") or a.PrimaryPart
@@ -739,11 +771,17 @@ Run.PreSimulation:Connect(function()
  if cachedChar~=c or not joints or not joints.arm or not joints.arm.Parent then
   cachedChar=c; joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist","RootJoint"})}
  end
+ if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
  local start=c:GetAttribute("WildsSwingAt")
  if not start then return end
  local t=workspace:GetServerTimeNow()-start
  if t<0 or t>.65 then return end
- local a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist)
+ local a,b,d
+ if c:GetAttribute("WildsSwingKind")=="sword" then
+  a=sample(t,{{0,v(65,-65,28)},{.085,v(87,30,-48)},{.23,v(58,70,-34)},{.58,v(0,0,0)}})
+  b=sample(t,{{0,v(30,0,0)},{.085,v(8,0,0)},{.58,v(0,0,0)}})
+  d=sample(t,{{0,v(0,-22,0)},{.085,v(0,35,0)},{.58,v(0,0,0)}})
+ else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then setOpen(false); ghost.Visible=false end; syncReady() end)

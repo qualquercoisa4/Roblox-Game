@@ -35,3 +35,15 @@ for i=1,60 do Ach.visit(a,i..":0"); Ach.visit(a,i..":0") end
 assert(a.progress.chunks==50 and #a.visited==50)
 local restored=Ach.new(a); assert(restored.progress.wood==10 and restored.pinned==false and not restored.auto and #restored.visited==50)
 print("Achievement rules OK")
+
+local F=require("../src/shared/FurnaceRules")
+local Food=require("../src/shared/FoodRules")
+local bag=Inv.new(Items,nil); bag.slots[4]={id="wood",n=3}; bag.slots[5]={id="coal",n=2}
+local kiln=F.new(); assert(F.transfer(Items,bag,kiln,"ore",4,true,false,Inv.add)==3); assert(F.transfer(Items,bag,kiln,"fuel",5,true,false,Inv.add)==2)
+assert(F.advance(kiln,6)); assert(F.output(kiln)=="charcoal" and kiln.output==1)
+bag.slots[6]={id="iron_ore",n=1}; assert(F.transfer(Items,bag,kiln,"ore",6,true,false,Inv.add)==0)
+assert(F.transfer(Items,bag,kiln,"output",7,false,false,Inv.add)==1 and bag.slots[7].id=="charcoal")
+assert(F.output(F.new())=="iron_bar")
+bag.slots[8]={id="hare_raw",n=2}; local index=Food.replace(Items,bag,8,"hare_raw","hare_cooked"); assert(index and bag.slots[8].n==1 and bag.slots[index].id=="hare_cooked")
+assert(Food.replace(Items,bag,index,"hare_cooked","charcoal")); assert(Food.share(5,2)==2.5 and Food.share(5,0)==0)
+print("Cooking, charcoal and shared damage rules OK")

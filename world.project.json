@@ -70,6 +70,9 @@
       },
       "Achievements": {
         "$path": "src/world/Achievements.luau"
+      },
+      "Creatures": {
+        "$path": "src/world/Creatures.luau"
       }
     },
     "StarterPlayer": {
@@ -88,6 +91,9 @@
         },
         "AchievementUI": {
           "$path": "src/world/Achievements.client.luau"
+        },
+        "SwordEffects": {
+          "$path": "src/world/SwordEffects.client.luau"
         }
       }
     },
@@ -153,6 +159,9 @@
       },
       "AchievementRules": {
         "$path": "src/shared/AchievementRules.luau"
+      },
+      "FoodRules": {
+        "$path": "src/shared/FoodRules.luau"
       }
     }
   }

@@ -1,5 +1,11 @@
 local Items={}
 Items.Definitions={
+ slime_gel={name="Gosma",kind="material",max=99,model="slime_gel"},
+ leather={name="Couro",kind="material",max=99,model="leather"},
+ fur={name="Pelos",kind="material",max=99,model="fur"},
+ hare_raw={name="Carne de lebre crua",kind="food",max=99,model="hare_raw"},
+ hare_cooked={name="Carne de lebre cozida",kind="food",max=99,model="hare_cooked",heal=10},
+ campfire={name="Fogueira",kind="placeable",max=5,model="campfire"},
  starter_sword={name="Espada inicial",kind="weapon",max=1,model="sword",damage=5},
  starter_axe={name="Machado inicial",kind="tool",max=1,model="axe"},
  starter_pickaxe={name="Picareta inicial",kind="tool",max=1,model="pickaxe",tier=1,power=1},

@@ -102,7 +102,7 @@ function B.demolish(player,point,canDrop)
   local e=records[id]; local kind=e.kind or "bench"; local loot={{id=kind,n=1}}
   if kind=="furnace" then
    local s=e.state
-   for _,v in ipairs({{"iron_ore",s.ore},{"iron_bar",s.output},{"wood",s.wood},{"coal",s.coal},{"charcoal",s.charcoal}}) do if v[2]>0 then table.insert(loot,{id=v[1],n=v[2]}) end end
+   for _,v in ipairs({{F.input(s),s.ore+(if s.remaining>0 then 1 else 0)},{F.output(s),s.output},{"wood",s.wood},{"coal",s.coal},{"charcoal",s.charcoal}}) do if v[2]>0 then table.insert(loot,{id=v[1],n=v[2]}) end end
   end
   if not canDrop(#loot) then return nil end
   local p=cf(e).Position; m:Destroy(); live[id]=nil; records[id]=nil

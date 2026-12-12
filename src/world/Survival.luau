@@ -18,6 +18,8 @@ local Buildings=require(script.Parent:WaitForChild("Buildings"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
+local Food=require(RS:WaitForChild("FoodRules"))
+local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
@@ -66,7 +68,7 @@ end
 local function equipUnsafe()
  local c=player.Character
  local d=selected()
- local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch") and d.model or nil
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.kind=="food") and d.model or nil
  local hand=c and (c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
  if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
@@ -349,12 +351,12 @@ local function mine(m,def)
  damage[id]=nil; m:Destroy(); onDirty()
 end
 local function attack(target)
- if os.clock()-lastAttack<.75 then return end
  local def,slot=selected()
  if not def or not slot then return end
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe"
  local isSword=def.kind=="weapon"
+ if os.clock()-lastAttack<(if isSword then .58 else .75) then return end
  if not isPick and not isAxe and not isSword then return end
  local hr=root(); if not hr then return end
 
@@ -362,30 +364,41 @@ local function attack(target)
  local tree,entry
  if isPick then tree=findOre(hr,target) elseif isAxe then tree,entry=findTree(hr,target) end
  local attacker=player; local c=attacker.Character; local item=slot.id; local layer=attacker:GetAttribute("WildsLayer")
+ c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool")
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
- task.delay(.30,function()
+ task.delay(if isSword then .085 else .30,function()
   if not selectPlayer(attacker) then return end
   if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer then return end
   local d,current=selected()
   if not current or current.id~=item then return end
   local now=root()
   if isSword then
-   if workspace:GetAttribute("WorldMode")~="PvP" then return end
-   local best,score
-   for other in pairs(contexts) do
-    if other~=player and other.Parent and not other:GetAttribute("WildsTransition") and other:GetAttribute("WildsLayer")==layer then
-     local ch=other.Character; local h=ch and ch:FindFirstChildOfClass("Humanoid"); local part=ch and ch:FindFirstChild("HumanoidRootPart")
-     if h and h.Health>0 and part then
-      local delta=part.Position-now.Position; local distance=delta.Magnitude
-      if distance>.05 and distance<=9 and (target==ch or now.CFrame.LookVector:Dot(delta.Unit)>.15) then
-       local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances={c}; params.IgnoreWater=true
-       local hit=workspace:Raycast(now.Position,delta,params)
-       if (not hit or hit.Instance:IsDescendantOf(ch)) and (not score or distance<score) then best,score=h,distance end
-      end
+   local targets={}
+   local origin=now.Position
+   local forward=now.CFrame.LookVector
+   local function canHit(model,at)
+    local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
+    if delta.Magnitude>13.8 or flat.Magnitude<.05 or forward:Dot(flat.Unit)<.66 then return false end
+    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={c}; q.IgnoreWater=true
+    local hit=workspace:Raycast(origin,delta,q)
+    return not hit or hit.Instance:IsDescendantOf(model)
+   end
+   if layer~="cave" then
+    for model,e in pairs(Creatures.targets()) do if canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
+   end
+   if workspace:GetAttribute("WorldMode")=="PvP" then
+    for other in pairs(contexts) do
+     if other~=player and other.Parent and not other:GetAttribute("WildsTransition") and other:GetAttribute("WildsLayer")==layer then
+      local ch=other.Character; local h=ch and ch:FindFirstChildOfClass("Humanoid"); local part=ch and ch:FindFirstChild("HumanoidRootPart")
+      if h and h.Health>0 and part and canHit(ch,part.Position) then table.insert(targets,{hum=h,model=ch}) end
      end
     end
    end
-   if best then local before=best.Health; best:TakeDamage(d.damage or 5); if before>0 and best.Health<=0 then Achievements.record(player,"pvp") end end
+   local share=Food.share(d.damage or 5,#targets)
+   for _,t in ipairs(targets) do
+    if t.hum then local before=t.hum.Health; t.hum:TakeDamage(share); if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
+    else Creatures.hit(t.model,share,origin,attacker) end
+   end
    return
   end
   if not tree or not tree.Parent then return end
@@ -396,6 +409,54 @@ local function attack(target)
    if actual==tree and actualEntry==entry then impact(tree,entry,now) end
   end
  end)
+end
+local cooking={}
+local function stopCook(p)
+ local state=cooking[p]; if not state then return end
+ cooking[p]=nil
+ local ch=p.Character; if ch then ch:SetAttribute("WildsCooking",false); ch:SetAttribute("WildsCookingAt",nil) end
+ if p.Parent then remote:FireClient(p,"cookEnd") end
+end
+local function startCook()
+ local d,slot=selected(); local hr=root()
+ if not hr or not slot then return end
+ if slot.id=="hare_cooked" then
+  local hum=player.Character:FindFirstChildOfClass("Humanoid")
+  if hum.Health>=hum.MaxHealth then message("Vida cheia."); return end
+  slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
+  inventory.revision+=1; hum.Health=math.min(hum.MaxHealth,hum.Health+(d.heal or 10)); onDirty(); equip(); send(); return
+ end
+ if slot.id~="hare_raw" or cooking[player] then return end
+ local fire=Buildings.fireFor(player)
+ if not fire then message("Aproxime-se de uma fogueira."); return end
+ if slot.n>1 and capacity("hare_cooked",inventory)==0 then message("Sem espaço para a carne cozida."); return end
+ local now=os.clock(); local ch=player.Character
+ cooking[player]={char=ch,index=inventory.selected,slot=slot,id=fire.id,start=now,keep=now,stage=0}
+ local at=Vector3.new(fire.at.X,hr.Position.Y,fire.at.Z)
+ if (at-hr.Position).Magnitude>.1 then hr.CFrame=CFrame.lookAt(hr.Position,at) end
+ ch:SetAttribute("WildsCookingAt",workspace:GetServerTimeNow()); ch:SetAttribute("WildsCooking",true)
+ remote:FireClient(player,"cookStart")
+end
+local function tickCook(p)
+ local state=cooking[p]; if not state then return end
+ local now=os.clock()
+ if not usable() or p.Character~=state.char or inventory.selected~=state.index or now-state.keep>.8 or not Buildings.fireFor(p,state.id) then stopCook(p); return end
+ local slot=inventory.slots[if state.stage==0 then state.index else state.output]
+ if slot~=state.slot or not slot or slot.id~=(if state.stage==0 then "hare_raw" else "hare_cooked") then stopCook(p); return end
+ if state.stage==0 and now-state.start>=Food.Cook then
+  local index,ref=Food.replace(Items,inventory,state.index,"hare_raw","hare_cooked")
+  if not index then message("Sem espaço para a carne cozida."); stopCook(p); return end
+  state.output=index; state.slot=ref; state.stage=1; onDirty(); equip(); send()
+  remote:FireClient(p,"cookReady")
+ elseif state.stage==1 and now-state.start>=Food.Burn then
+  local index=Food.replace(Items,inventory,state.output,"hare_cooked","charcoal")
+  if not index then
+   if dropCount>=MAX_DROPS then stopCook(p); return end
+   slot.n-=1; if slot.n==0 then inventory.slots[state.output]=false end; inventory.revision+=1
+   addDrop(Http:GenerateGUID(false),"charcoal",1,root().Position,os.time())
+  end
+  onDirty(); equip(); send(); message("A carne queimou!"); stopCook(p)
+ end
 end
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not inventory then return end
@@ -408,12 +469,16 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   return
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
- if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
+ if action=="cookStop" then stopCook(p); return end
+ if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
+ if action=="attack" then stopCook(p); if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
  if actionTokens<1 then send(ack); return end
  actionTokens-=1
+ if action=="useFood" then if usable() then startCook() end; return end
+ if cooking[p] then stopCook(p) end
  if action=="chestOpen" then if root() then Buildings.openChest(a) end; return end
  if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  if action=="select" then
@@ -476,7 +541,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local state=Benches.access(a,hr.Position)
   if not state then message("Aproxime-se da fornalha."); send(ack); return end
   local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
-  if n>0 then if b.role=="output" and b.deposit~=true then Achievements.record(player,"bars",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
+  if n>0 then if b.role=="output" and b.deposit~=true and Furnace.output(state)=="iron_bar" then Achievements.record(player,"bars",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
   send(ack)
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then
@@ -502,6 +567,7 @@ function Survival.init(record,p,canEdit,dirty)
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
+ Creatures.init(function(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end)
 end
 function Survival.add(p,saved)
  if contexts[p] then return end
@@ -515,7 +581,7 @@ end
 function Survival.remove(p)
  flush()
  local c=contexts[p]; if not c then return nil end
- contexts[p]=nil; Buildings.removePlayer(p)
+ stopCook(p); contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
  return {slots=c.inventory.slots,selected=c.inventory.selected}
 end
@@ -529,14 +595,16 @@ function Survival.start()
    local stationTick=os.clock()-lastStation>=.18
    if stationTick then lastStation=os.clock(); Buildings.tickAll(contexts); if Benches.tickAll(contexts) then onDirty() end end
    pickupTick()
+   Creatures.tick(contexts)
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
+     tickCook(p)
      if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); equip() end
      if stationTick then
       Buildings.tick(root())
       local id,state=Benches.nearest(root().Position)
       p:SetAttribute("NearWorkbench",Benches.near(root().Position))
-      local signature=state and table.concat({state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
+      local signature=state and table.concat({Furnace.input(state),state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
       if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
     end

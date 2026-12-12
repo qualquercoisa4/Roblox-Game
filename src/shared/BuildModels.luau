@@ -12,7 +12,7 @@ B.sizes={
  wood_ramp=Vector3.new(3.2,2.8,3.2)*S,wood_stairs=Vector3.new(3.12,2.8,3.2)*S,
  wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
  wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
- torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S}
+ campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S}
 function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" end
 function B.make(kind,icon)
@@ -86,6 +86,19 @@ function B.make(kind,icon)
   box("Lid",0,.62,0,1.14,.18,.98,pale)
   for _,x in ipairs({-.43,.43}) do box("Band",x,.35,0,.09,.70,1,dark) end
   box("Latch",0,.47,.50,.19,.20,.055,Color3.fromHex("#beaa75"))
+ elseif kind=="campfire" then
+  local rocks={Color3.fromRGB(104,109,100),Color3.fromRGB(128,125,112),Color3.fromRGB(91,95,88)}
+  for i=0,9 do
+   local a=i*math.pi/5; local p=box("Stone",math.cos(a)*.48,.12,math.sin(a)*.48,.29,.24,.27,rocks[i%3+1],0,nil,a)
+   p.Material=Enum.Material.Slate
+  end
+  for i=0,2 do local p=box("Log",0,.16+i*.045,0,.86,.12,.14,dark,0,nil,i*math.pi/3); p.Material=Enum.Material.Wood end
+  local ember=box("Embers",0,.23,0,.37,.10,.37,Color3.fromRGB(219,76,25)); ember.Material=Enum.Material.Neon; ember:SetAttribute("Decor",true)
+  if not icon then
+   local fire=Instance.new("Fire"); fire.Color=Color3.fromRGB(255,191,79); fire.SecondaryColor=Color3.fromRGB(245,81,21); fire.Size=5; fire.Heat=7; fire.Parent=ember
+   local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,161,71); light.Range=35; light.Brightness=2.6; light.Shadows=false; light.Parent=ember
+   local sparks=Instance.new("ParticleEmitter"); sparks.Texture="rbxasset://textures/particles/sparkles_main.dds"; sparks.Color=ColorSequence.new(Color3.fromRGB(255,204,100),Color3.fromRGB(255,95,25)); sparks.Rate=5; sparks.Lifetime=NumberRange.new(.5,1.25); sparks.Speed=NumberRange.new(2,5); sparks.SpreadAngle=Vector2.new(20,20); sparks.LightEmission=1; sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.14),NumberSequenceKeypoint.new(1,0)}); sparks.Parent=ember
+  end
  elseif kind=="torch" then
   box("Handle",0,.34,0,.10,.68,.10,dark)
   local flame=box("Flame",0,.83,0,.17,.22,.17,Color3.fromHex("#ffae42")); flame.Material=Enum.Material.Neon

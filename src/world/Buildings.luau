@@ -208,4 +208,29 @@ function B.transfer(id,bag,options)
  for who,openedId in pairs(openChests) do if openedId==id and who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
  return true
 end
+function B.fireFor(who,id)
+ local ch=who.Character; local hr=ch and ch:FindFirstChild("HumanoidRootPart")
+ local head=ch and ch:FindFirstChild("Head")
+ if not hr or not head then return nil end
+ local best,dist=nil,13
+ for key in pairs(nearbyIds(hr.Position,who:GetAttribute("WildsLayer") or "surface",1)) do
+  local e=records[key]; local m=live[key]
+  if e and m and e.kind=="campfire" and (not id or id==key) then
+   local at=pos(e)+Vector3.new(0,1.15,0); local d=(at-hr.Position).Magnitude
+   if d<=dist then
+    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={ch}; q.IgnoreWater=true
+    local hit=workspace:Raycast(head.Position,at-head.Position,q)
+    if not hit or hit.Instance:IsDescendantOf(m) then best,dist={id=key,at=at},d end
+   end
+  end
+ end
+ return best
+end
+function B.lit(at)
+ for id in pairs(nearbyIds(at,"surface",1)) do
+  local e=records[id]
+  if (e.kind=="torch" or e.kind=="campfire") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 else 26) then return true end
+ end
+ return false
+end
 return B

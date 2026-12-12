@@ -67,7 +67,7 @@ warning.TextColor3=Color3.fromRGB(229,197,119)
 local function modeUI()
  survivalChoice.BackgroundColor3=if gameMode=="survival" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
  freeChoice.BackgroundColor3=if gameMode=="free" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
- freeChoice.Text=if owns then "Livre" else "Livre · Bloqueado"
+ freeChoice.Text=if owns then "Livre" elseif Pass.Id<=0 then "Livre · Em breve" else "Livre · Bloqueado"
 end
 survivalChoice.Activated:Connect(function() gameMode="survival"; modeUI() end)
 freeChoice.Activated:Connect(function()

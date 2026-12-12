@@ -367,8 +367,10 @@ local search=Instance.new("TextBox"); search.Size=UDim2.fromOffset(435,32); sear
 local catalog=Instance.new("ScrollingFrame"); catalog.Position=UDim2.fromOffset(0,70); catalog.Size=UDim2.new(1,0,1,-72); catalog.BackgroundTransparency=1; catalog.ScrollBarThickness=5; catalog.AutomaticCanvasSize=Enum.AutomaticSize.Y; catalog.CanvasSize=UDim2.new(); catalog.Parent=freePanel
 local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,4); list.Parent=catalog
 local CommandRules=require(RS:WaitForChild("CommandRules"))
-local rows={}
-local ids={}; for id in pairs(Items.Definitions) do table.insert(ids,id) end
+local rows={}; local catalogBuilt=false
+local function buildFreeCatalog()
+ if catalogBuilt then return end; catalogBuilt=true
+ local ids={}; for id in pairs(Items.Definitions) do table.insert(ids,id) end
 table.sort(ids,function(a,b) return Items.Definitions[a].name<Items.Definitions[b].name end)
 for _,id in ipairs(ids) do
  local def=Items.Definitions[id]
@@ -379,6 +381,7 @@ for _,id in ipairs(ids) do
  local add=button(row,"Adicionar",UDim2.new(1,-94,0,4),UDim2.fromOffset(91,35))
  add.Activated:Connect(function() if open and tab=="free" and workspace:GetAttribute("WildsGameMode")=="free" then remote:FireServer("freeGive",id) end end)
  rows[id]=row
+end
 end
 search:GetPropertyChangedSignal("Text"):Connect(function()
  local q=CommandRules.plain(search.Text)
@@ -405,7 +408,7 @@ refreshCraft=function()
  chestTab.BackgroundColor3=if tab=="chest" then chosen else C.slot
  local machine=tab=="furnace"; local chestMode=tab=="chest"; local crafting=tab=="hand" or tab=="bench" or tab=="anvil"
  bagRow.Visible=true; title.Visible=true; count.Visible=true; hint.Visible=true; divide.Visible=true; discard.Visible=not machine and not chestMode; transferButton.Visible=machine or chestMode
- gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine; freePanel.Visible=tab=="free"; freeTab.BackgroundColor3=if tab=="free" then chosen else C.slot
+ gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine; freePanel.Visible=tab=="free"; if freePanel.Visible then buildFreeCatalog() end; freeTab.BackgroundColor3=if tab=="free" then chosen else C.slot
  if refreshChest then refreshChest(chestMode) end
  if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then

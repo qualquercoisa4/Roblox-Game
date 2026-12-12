@@ -18,7 +18,7 @@ local function change(value)
  b.BackgroundColor3=if held then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
 end
 local function update()
- b.Position=UDim2.new(0,12,1,-HUD.controlBottom(gui.AbsoluteSize.Y)); b.Visible=UIS.TouchEnabled and ready(); b.Text=Language.text("Correr")
+ b.Position=UDim2.new(0,12,1,-math.max(116,HUD.controlBottom(gui.AbsoluteSize.Y))); b.Visible=UIS.TouchEnabled and ready(); b.Text=Language.text("Correr")
  if not ready() then change(false) end
 end
 CAS:BindAction("WildsSprint",function(_,state)

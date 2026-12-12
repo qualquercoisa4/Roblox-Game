@@ -11,7 +11,7 @@ local function free() return Rules.canModify(workspace:GetAttribute("WildsFreeWo
 local function stop(p)
  local f=flights[p]; flights[p]=nil; p:SetAttribute("WildsFlying",false)
  if not f then return end
- f.velocity:Destroy(); f.attach:Destroy()
+ f.velocity:Destroy(); f.orientation:Destroy(); f.attach:Destroy()
  if f.root.Parent then
   f.root.AssemblyLinearVelocity=Vector3.zero
   pcall(function() f.root:SetNetworkOwnershipAuto() end)
@@ -26,7 +26,10 @@ local function toggle(p)
  local a=Instance.new("Attachment"); a.Parent=root
  local v=Instance.new("LinearVelocity"); v.Attachment0=a; v.RelativeTo=Enum.ActuatorRelativeTo.World; v.MaxForce=math.max(1,root.AssemblyMass)*workspace.Gravity*7; v.VectorVelocity=Vector3.zero; v.Parent=root
  pcall(function() root:SetNetworkOwner(nil) end)
- h.PlatformStand=true; flights[p]={root=root,hum=h,attach=a,velocity=v,dir=Vector3.zero,last=os.clock(),fast=false}
+ local orientation=Instance.new("AlignOrientation"); orientation.Attachment0=a; orientation.Mode=Enum.OrientationAlignmentMode.OneAttachment; orientation.Responsiveness=12; orientation.MaxTorque=math.max(1,root.AssemblyMass)*5000
+ local look=root.CFrame.LookVector; local horizontal=Vector3.new(look.X,0,look.Z)
+ orientation.CFrame=CFrame.lookAt(Vector3.zero,if horizontal.Magnitude>.01 then horizontal.Unit else Vector3.new(0,0,-1)); orientation.Parent=root
+ h.PlatformStand=true; flights[p]={root=root,hum=h,attach=a,velocity=v,orientation=orientation,dir=Vector3.zero,last=os.clock(),fast=false}
  p:SetAttribute("WildsFlying",true)
  return "Voo ligado: Espaço sobe, Ctrl desce, Shift acelera."
 end
@@ -124,10 +127,14 @@ Run.Heartbeat:Connect(function()
    local nextPos=f.root.Position+dir*speed*.45
    if not ctx.loaded(p,nextPos) then dir=Vector3.zero end
    local y=f.root.Position.Y
-   if (y>172 and dir.Y>0) or (y< -305 and dir.Y<0) then dir=Vector3.new(dir.X,0,dir.Z) end
+   local cave=p:GetAttribute("WildsLayer")=="cave"
+   local top,bottom=if cave then -190 else 172,if cave then -305 else -16
+   if (y>=top and dir.Y>0) or (y<=bottom and dir.Y<0) then dir=Vector3.new(dir.X,0,dir.Z) end
+   local horizontal=Vector3.new(dir.X,0,dir.Z)
+   if horizontal.Magnitude>.1 then f.orientation.CFrame=CFrame.lookAt(Vector3.zero,horizontal.Unit) end
    f.velocity.VectorVelocity=dir*speed
   end
  end
 end)
-Players.PlayerRemoving:Connect(function(p) stop(p); rate[p]=nil end)
+function M.remove(p) stop(p); rate[p]=nil end
 return M

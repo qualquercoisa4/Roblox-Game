@@ -588,7 +588,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
  if action=="sprint" then contexts[p].sprint=a==true; return end
- if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-lastAction>.15 then lastAction=os.clock(); Survival.give(p,a,Items.Definitions[a].max) end; return end
+ if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-lastAction>.15 and workspace:GetAttribute("WildsGameMode")=="free" then lastAction=os.clock(); local n=Survival.give(p,a,Items.Definitions[a].max); if n>0 then message(Items.Definitions[a].name.." × "..n) else message("Inventário cheio.") end end; return end
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end

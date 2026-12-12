@@ -239,7 +239,7 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
   assert(cover.covered and p.Parent and char==p.Character,"cover")
   prewarm(cx,cz,which,2)
   local floor=layerGround(x,z,which); local standY=floor+math.max(3,hum.HipHeight+root.Size.Y/2+.5)
-  if which=="cave" then local _,clearance=Caves.height(x,z); assert(clearance>8,"solid cave") else
+  if which=="cave" then local caveFloor,clearance=Caves.height(x,z); assert(clearance>8,"solid cave"); standY=math.clamp(y,standY,math.max(standY,caveFloor+clearance-3)) else
    if not spawnCommand then standY=math.clamp(y,standY,170) end
   end
   local stand=Vector3.new(x,standY,z)
@@ -354,7 +354,7 @@ local function start(player,record)
 	Chunk.init(record.seed,size,record.generator,record)
 	Caves.init(record,travel,Chunk.generate)
  Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)
- FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return if p:GetAttribute("WildsLayer")=="cave" then Caves.has(x,z) else Chunk.has(x,z) end})
+ FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return if p:GetAttribute("WildsLayer")=="cave" then Caves.has(x,z) else Chunk.has(x,z) end})
 	if upgradeCave then
 		-- Old cave geometry may have been isolated; relocate old subterranean drops to a safe junction.
 		for _,drop in pairs(record.drops or {}) do
@@ -547,6 +547,7 @@ Players.PlayerRemoving:Connect(function(p)
   if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
   if healths[uid] then members[uid].health=healths[uid] end
  end
+ FreeMode.remove(p)
  local achievementState=Achievements.remove(p)
  if achievementState then local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].achievements=achievementState end
  readyPlayers[p]=nil; busy[p]=nil; joining[p]=nil; respawns[p]=nil; travelTimes[p]=nil; lastNativeSave[p]=nil

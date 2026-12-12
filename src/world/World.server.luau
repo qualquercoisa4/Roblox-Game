@@ -12,6 +12,7 @@ local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Survival=require(script.Parent:WaitForChild("Survival"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
+local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
 local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=5,7,3
@@ -26,8 +27,16 @@ local acquired,starting,closing,saving,released=false,false,false,false,false
 local lastPos,lastSave,sessionStart,baseTime=nil,0,0,0
 local AUTOSAVE_SECONDS=300
 local lastSaveAttempt=-math.huge
-local lastNativeSave=-math.huge
-local readyPlayers,busy={},{}
+local lastNativeSave={}
+local readyPlayers,busy,joining={},{},{}
+local members,positions,healths,respawns,travelTimes={},{},{},{},{}
+local reservedCode,privateId
+local function publish()
+ if acquired and not released and not closing and config and reservedCode and workspace:GetAttribute("WorldReady")==true then
+  local n=0; for _ in pairs(readyPlayers) do n+=1 end
+  Directory.publish(ownerId,worldId,{owner=ownerId,id=worldId,name=config.name,settings=Directory.settings(config.settings),count=n,code=reservedCode,private=privateId,job=game.JobId})
+ end
+end
 local survivalRevision,savedSurvivalRevision=0,0
 local layer="surface"
 local transitioning=false
@@ -47,14 +56,17 @@ local function capture(player)
 	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if root and hum and hum.Health>0 and safePosition(root.Position) then
 		local p=root.Position
-		if config.layout and layer=="surface" then
+		local which=player:GetAttribute("WildsLayer") or "surface"
+  healths[tostring(player.UserId)]=hum.Health
+  if config.layout and which=="surface" then
 			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
 			for dx=-1,1 do for dz=-1,1 do Layout.mark(config.layout,cx+dx,cz+dz) end end
 		end
 		local sea,depth
-		if layer=="surface" then sea,depth=Water.sample(p) end
+		if which=="surface" then sea,depth=Water.sample(p) end
 		if hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
-			lastPos={p.X,p.Y,p.Z}
+			positions[tostring(player.UserId)]={p.X,p.Y,p.Z}
+   if player.UserId==ownerId then lastPos=positions[tostring(player.UserId)]; layer=which end
 		end
 	end
 end
@@ -71,14 +83,18 @@ local function save(release)
 	lastSaveAttempt=os.clock()
 	workspace:SetAttribute("SaveStatus","Salvando...")
 	local revision=survivalRevision
-	local inventory,drops=Survival.snapshot()
-	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(inventory),drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
+	local inventories,drops=Survival.snapshot()
+ for uid,inv in pairs(inventories) do members[uid]=members[uid] or {}; members[uid].inventory=inv end
+ for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=if p[2]<-184 then "cave" else "surface" end
+ for uid,h in pairs(healths) do members[uid]=members[uid] or {}; members[uid].health=h end
+ local own=members[tostring(ownerId)] or {}
+	local snapshot={edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
 		lastSave=os.clock()
 		savedSurvivalRevision=revision
-		if release then released=true else leaseUntil=os.time()+Store.LeaseSeconds end
+		if release then released=true; task.spawn(Directory.remove,ownerId,worldId,game.JobId) else leaseUntil=os.time()+Store.LeaseSeconds end
 		workspace:SetAttribute("SaveStatus","Salvo")
 	else
 		workspace:SetAttribute("SaveStatus","Falha ao salvar — tentando novamente")
@@ -90,8 +106,7 @@ local function returnLobby(player)
 	if transitioning then notify(player,"Aguarde a passagem terminar."); return end
 	if busy[player] then return end
 	busy[player]=true
-	if acquired and not released and player.UserId==ownerId then
-		closing=true
+	if acquired and not released and readyPlayers[player] then
 		capture(player)
 		if not save(false) then
 			closing=false; busy[player]=nil
@@ -100,13 +115,13 @@ local function returnLobby(player)
 		end
 	end
 	local ok=pcall(function() TeleportService:TeleportAsync(LOBBY,{player}) end)
-	if not ok then if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Não foi possível retornar.") end
+	if not ok then busy[player]=nil; notify(player,"Não foi possível retornar.") end
 	task.delay(15,function()
-		if player.Parent and busy[player] then if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Tente retornar novamente.") end
+		if player.Parent and busy[player] then busy[player]=nil; notify(player,"Tente retornar novamente.") end
 	end)
 end
 TeleportService.TeleportInitFailed:Connect(function(player)
-	if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Não foi possível retornar.")
+	busy[player]=nil; notify(player,"Não foi possível retornar.")
 end)
 local terrainParams=RaycastParams.new()
 terrainParams.FilterType=Enum.RaycastFilterType.Include
@@ -117,12 +132,12 @@ local function ground(x,z)
 end
 event.OnServerEvent:Connect(function(player,action)
 	if action=="return" then returnLobby(player)
-	elseif (action=="save" or action=="nativeSave") and player.UserId==ownerId and acquired and not released and not closing and not transitioning and not busy[player] and workspace:GetAttribute("WorldReady")==true then
+	elseif (action=="save" or action=="nativeSave") and readyPlayers[player] and acquired and not released and not closing and not transitioning and not busy[player] and workspace:GetAttribute("WorldReady")==true then
 		local now=os.clock()
 		if action=="nativeSave" then
 			-- Debounce only rapid repeated native menu openings; do not delay manual saves.
-			if now-lastNativeSave<15 or saving then return end
-			lastNativeSave=now
+			if now-(lastNativeSave[player] or -100)<15 or saving then return end
+   lastNativeSave[player]=now
 		end
 		busy[player]=true; capture(player)
 		local ok=save(false); busy[player]=nil
@@ -146,8 +161,8 @@ local function prewarm(cx,cz,which,radius)
  end end
 end
 local function travel(player,cx,cz,below,source)
- if transitioning or closing or released or not readyPlayers[player] or player.UserId~=ownerId or os.clock()-lastTravel<1.5 then return end
- if below~=(layer=="cave") then return end
+ if transitioning or closing or released or not readyPlayers[player] or os.clock()-(travelTimes[player] or -10)<1.5 then return end
+ if below~=(player:GetAttribute("WildsLayer")=="cave") then return end
  local character=player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local hum=character and character:FindFirstChildOfClass("Humanoid")
@@ -168,10 +183,11 @@ local function travel(player,cx,cz,below,source)
   character:PivotTo(CFrame.new(stand))
   root.AssemblyLinearVelocity=Vector3.zero
   root.AssemblyAngularVelocity=Vector3.zero
-  layer=nextLayer; lastTravel=os.clock()
-  player:SetAttribute("WildsLayer",layer)
-  spawn.Position=Vector3.new(x,y+.5,z)
-  lastPos={stand.X,stand.Y,stand.Z}
+  travelTimes[player]=os.clock()
+  player:SetAttribute("WildsLayer",nextLayer)
+  respawns[player]=Vector3.new(x,y+.5,z)
+  positions[tostring(player.UserId)]={stand.X,stand.Y,stand.Z}
+  if player.UserId==ownerId then layer=nextLayer; lastPos=positions[tostring(player.UserId)] end
   survivalRevision+=1
  end,debug.traceback)
  if root.Parent then root.Anchored=anchored end
@@ -180,17 +196,40 @@ local function travel(player,cx,cz,below,source)
  if not ok then warn("Cave passage failed:",err); notify(player,"Não foi possível usar a passagem.") end
 end
 local function loadPlayer(player)
-	if not player.Parent or readyPlayers[player] then return end
-	readyPlayers[player]=true
-	player.RespawnLocation=spawn
-	local function respawn()
-		if player.Parent and readyPlayers[player] then player:LoadCharacter() end
-	end
-	player.CharacterAdded:Connect(function(character)
-		local hum=character:WaitForChild("Humanoid",10)
-		if hum then hum.Died:Connect(function() task.delay(3,respawn) end) end
-	end)
-	respawn()
+ if not player.Parent or readyPlayers[player] or closing then return end
+ local uid=tostring(player.UserId)
+ local saved=members[uid] or (if player.UserId==ownerId then {inventory=config.inventory,position=config.position,health=config.health,layer=layer} else {})
+ local position=spawn.Position; local which=if player.UserId==ownerId then layer else "surface"
+ if player.UserId~=ownerId and spawn.Position.Y< -184 then position=Vector3.new(0,Chunk.height(0,0)+1,0) end
+ if type(saved.position)=="table" then
+  local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=if p.Y< -184 then "cave" else "surface" end
+ end
+ if which=="cave" and not Caves.valid(math.floor(position.X/64),math.floor(position.Z/64)) then position=spawn.Position; which=layer end
+ prewarm(math.floor(position.X/64),math.floor(position.Z/64),which,1)
+ local groundY=layerGround(position.X,position.Z,which); local buildY=Survival.prepareBuildings(position,which)
+ if buildY and buildY>groundY then groundY=buildY end
+ local sea,depth; if which=="surface" then sea,depth=Water.sample(position) end
+ local y=if sea and depth>=3 then math.max(sea-.5,position.Y-2) else groundY+1
+ if not player.Parent then return end
+ respawns[player]=Vector3.new(position.X,y,position.Z)
+ player:SetAttribute("WildsLayer",which)
+ readyPlayers[player]=true
+ Survival.add(player,saved.inventory)
+ player.RespawnLocation=spawn
+ local first=true
+ local function respawn() if player.Parent and readyPlayers[player] then player:LoadCharacter() end end
+ player.CharacterAdded:Connect(function(character)
+  local hum=character:WaitForChild("Humanoid",10)
+  local root=character:WaitForChild("HumanoidRootPart",10)
+  if not hum or not root or not readyPlayers[player] then return end
+  hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
+  first=false
+  character:PivotTo(CFrame.new(respawns[player]+Vector3.new(0,3,0)))
+  local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
+  hum.HealthChanged:Connect(function(h) healths[uid]=if h>0 then h else 50 end)
+  hum.Died:Connect(function() task.delay(3,respawn) end)
+ end)
+ task.spawn(respawn)
 end
 local function start(player,record)
 	config=record
@@ -198,8 +237,10 @@ local function start(player,record)
 	baseTime=record.playTime or 0
 	sessionStart=os.time()
 	Edits.init(record.edits,Store.MaxEdits,record.treeTiles)
-	Survival.init(record,player,function()
-		return acquired and not released and not closing and not transitioning and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[player]==true
+	members=record.members or {}; record.members=members
+ workspace:SetAttribute("WorldMode",Directory.settings(record.settings).mode)
+ Survival.init(record,player,function(who)
+  return acquired and not released and not closing and not busy[who] and not who:GetAttribute("WildsTransition") and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[who]==true
 	end,function() survivalRevision+=1 end)
 	workspace:SetAttribute("WorldName",record.name)
 	workspace:SetAttribute("WorldSize",record.size)
@@ -290,103 +331,91 @@ local function start(player,record)
 	workspace:SetAttribute("WorldReady",true)
 	workspace:SetAttribute("SaveStatus","Salvo")
 	Survival.start()
-	task.spawn(loadPlayer,player)
+	loadPlayer(player)
 	lastSave=os.clock()
 	task.spawn(function()
-		while not released do
-			if transitioning then task.wait(.1); continue end
-			local which=layer
-			local wanted,retain={},{}
-			local radius=if which=="cave" then 3 else GENERATE_RADIUS
-			local retainRadius=if which=="cave" then 5 else RETAIN_RADIUS
-			local valid=if which=="cave" then Caves.valid else Chunk.valid
-			local has=if which=="cave" then Caves.has else Chunk.has
-			local generate=if which=="cave" then Caves.generate else Chunk.generate
-			local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			if root and readyPlayers[player] then
-				local v=root.Position
-				local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
-				local limit=Layout.OceanLimit*CHUNK
-				local invalid=if which=="cave" then v.Y< -310 or v.Y> -184 or not Caves.valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
-				if invalid then
-					player.Character:PivotTo(spawn.CFrame+Vector3.new(0,5,0))
-					cx,cz=math.floor(spawn.Position.X/CHUNK),math.floor(spawn.Position.Z/CHUNK)
-				else
-					if which=="surface" then
-						local gx,gz,g=Caves.autoGate(v)
-						if g and os.clock()-lastTravel>=1.5 then
-							task.spawn(travel,player,gx,gz,false,Vector3.new(g.x,g.y,g.z))
-						end
-					end
-					capture(player)
-				end
-				for dx=-retainRadius,retainRadius do for dz=-retainRadius,retainRadius do
-					local x,z=cx+dx,cz+dz
-					if valid(x,z) then
-						local k=x..":"..z; retain[k]=true
-						local dist=math.max(math.abs(dx),math.abs(dz))
-						if dist<=radius and not has(x,z) then wanted[k]={x=x,z=z,dist=dist} end
-					end
-				end end
-			end
-			local queue={}
-			for _,v in pairs(wanted) do table.insert(queue,v) end
-			table.sort(queue,function(a,b) return a.dist<b.dist end)
-			for i=1,math.min(if which=="cave" then 2 else 3,#queue) do
-				if transitioning or layer~=which then break end
-				local q=queue[i]
-				local ok,err=pcall(generate,q.x,q.z)
-				if not ok then warn("Chunk generation:",q.x,q.z,err); task.wait(.5) end
-				task.wait()
-			end
-			if transitioning or layer~=which then continue end
-			-- Only the active layer is kept around the player. Geometry of the other layer is released.
-			local budget=3
-			for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"}}) do
-				for k,v in pairs(set.entries()) do
-					if budget<=0 or transitioning or layer~=which then break end
-					if set.layer~=which or not retain[k] then
-						-- Keep the current respawn chunk and its immediate neighbors in the active layer.
-						local px,pz=math.floor(spawn.Position.X/64),math.floor(spawn.Position.Z/64)
-						if set.layer~=which or math.abs(v.x-px)>1 or math.abs(v.z-pz)>1 then
-							set.remove(v.x,v.z); budget-=1; task.wait()
-						end
-					end
-				end
-			end
-			task.wait(.18)
-		end
+  while not released do
+   if transitioning or closing then task.wait(.1); continue end
+   local wanted,retain={surface={},cave={}},{surface={},cave={}}
+   for p in pairs(readyPlayers) do
+    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+    local which=p:GetAttribute("WildsLayer") or "surface"
+    if root then
+     local v=root.Position; local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
+     local limit=Layout.OceanLimit*CHUNK
+     local invalid=if which=="cave" then v.Y< -310 or v.Y> -184 or not Caves.valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
+     if invalid then local at=respawns[p] or spawn.Position; p.Character:PivotTo(CFrame.new(at+Vector3.new(0,5,0))); cx,cz=math.floor(at.X/CHUNK),math.floor(at.Z/CHUNK)
+     else
+      if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end end
+      capture(p)
+     end
+     local radius=if which=="cave" then 3 else GENERATE_RADIUS
+     local keepRadius=if which=="cave" then 5 else RETAIN_RADIUS
+     local valid=if which=="cave" then Caves.valid else Chunk.valid
+     local has=if which=="cave" then Caves.has else Chunk.has
+     for dx=-keepRadius,keepRadius do for dz=-keepRadius,keepRadius do
+      local x,z=cx+dx,cz+dz
+      if valid(x,z) then
+       local k=x..":"..z; retain[which][k]=true; local d=math.max(math.abs(dx),math.abs(dz))
+       if d<=radius and not has(x,z) and (not wanted[which][k] or d<wanted[which][k].dist) then wanted[which][k]={x=x,z=z,dist=d,layer=which} end
+      end
+     end end
+    end
+    local at=respawns[p]; if at then for dx=-1,1 do for dz=-1,1 do retain[which][(math.floor(at.X/64)+dx)..":"..(math.floor(at.Z/64)+dz)]=true end end end
+   end
+   local queue={}; for _,set in pairs(wanted) do for _,q in pairs(set) do table.insert(queue,q) end end
+   table.sort(queue,function(a,b) return a.dist<b.dist end)
+   for i=1,math.min(3,#queue) do if transitioning or closing then break end; local q=queue[i]; local ok,err=pcall(if q.layer=="cave" then Caves.generate else Chunk.generate,q.x,q.z); if not ok then warn("Chunk generation:",err) end; task.wait() end
+   local budget=3
+   for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"}}) do
+    for k,v in pairs(set.entries()) do
+     if budget<=0 or transitioning or closing then break end
+     if not retain[set.layer][k] then set.remove(v.x,v.z); budget-=1; task.wait() end
+    end
+   end
+   task.wait(.18)
+  end
 	end)
 	task.spawn(function()
-		while not released and player.Parent do
+		while not released do
 			task.wait(2)
-			if not closing and not saving and not transitioning and os.clock()-lastSave>=AUTOSAVE_SECONDS and os.clock()-lastSaveAttempt>=15 then capture(player); save(false) end
+			if not closing and not saving and not transitioning and os.clock()-lastSave>=AUTOSAVE_SECONDS and os.clock()-lastSaveAttempt>=15 then for p in pairs(readyPlayers) do capture(p) end; save(false) end
 		end
 	end)
+ task.spawn(function() while not released do publish(); task.wait(12) end end)
 end
+local function deny(p,reason) notify(p,reason); task.delay(1,function() if p.Parent then returnLobby(p) end end) end
 local function added(player)
-	if starting or acquired then
-		notify(player,"Este mundo está reservado ao proprietário.")
-		task.delay(1,function() if player.Parent then returnLobby(player) end end)
-		return
-	end
-	local join=player:GetJoinData()
-	local d=join.TeleportData
-	local studio=RunService:IsStudio()
-	if not studio and (join.SourcePlaceId~=LOBBY or type(d)~="table" or d.version~=2 or d.owner~=player.UserId or type(d.worldId)~="string" or #d.worldId>40) then
-		workspace:SetAttribute("GenerationStatus","Entre pelo lobby para abrir um mundo salvo.")
-		return
-	end
-	starting=true
-	ownerId=player.UserId; token=Http:GenerateGUID(false)
-	if studio then
-		worldId=Store.create(ownerId,"Mundo de teste","Small",12345,Scale.WidthStuds.Small)
-	else worldId=d.worldId end
-	if not worldId then workspace:SetAttribute("GenerationStatus","Falha ao criar mundo de teste."); starting=false; return end
+ local join=player:GetJoinData(); local d=join.TeleportData; local studio=RunService:IsStudio()
+ if not studio and (join.SourcePlaceId~=LOBBY or type(d)~="table" or d.version~=3 or type(d.owner)~="number" or type(d.worldId)~="string" or #d.worldId>40 or d.private~=game.PrivateServerId) then deny(player,"Entre pelo lobby."); return end
+ if starting or acquired then
+  if not studio and (d.owner~=ownerId or d.worldId~=worldId) then deny(player,"Mundo inválido."); return end
+  local n=0; for p in pairs(readyPlayers) do n+=1 end; for p in pairs(joining) do if not readyPlayers[p] then n+=1 end end
+  if n>=5 or closing or released then deny(player,"Mundo cheio ou encerrando."); return end
+  joining[player]=true
+  local deadline=os.clock()+90
+  while starting and os.clock()<deadline and player.Parent and not released do task.wait(.25) end
+  if not config or not workspace:GetAttribute("WorldReady") or closing or released or not Directory.allowed(player,ownerId,config.settings) then joining[player]=nil; deny(player,"Você não tem acesso a este mundo."); return end
+  if player.Parent then
+   local ok,err=pcall(loadPlayer,player); if not ok then warn("Member spawn:",err); deny(player,"Falha ao carregar jogador.") end
+  end
+  joining[player]=nil; task.spawn(publish); return
+ end
+ if not studio and d.owner~=player.UserId then deny(player,"O proprietário precisa abrir o mundo primeiro."); return end
+ starting=true; joining[player]=true
+ ownerId=player.UserId; token=Http:GenerateGUID(false)
+ if studio then worldId=Store.create(ownerId,"Mundo de teste","Small",12345,Scale.WidthStuds.Small,{mode="PvP",access="Public"})
+ else
+  worldId=d.worldId; privateId=d.private
+  local reservation=Directory.reservation(privateId)
+  if not reservation or reservation.owner~=ownerId or reservation.id~=worldId then starting=false; joining[player]=nil; deny(player,"Reserva inválida."); return end
+  reservedCode=reservation.code
+ end
+ if not worldId then starting=false; joining[player]=nil; deny(player,"Mundo inválido."); return end
 	local record,err=Store.acquire(ownerId,worldId,token)
 	if not record then
 		workspace:SetAttribute("GenerationStatus",err or "Mundo indisponível.")
-		starting=false
+		starting=false; joining[player]=nil
 		return
 	end
 	acquired=true; leaseUntil=os.time()+Store.LeaseSeconds
@@ -394,6 +423,7 @@ local function added(player)
 	Edits.init(record.edits,Store.MaxEdits,record.treeTiles)
 	if not player.Parent then save(true); return end
 	local ok,failure=xpcall(function() start(player,record) end,debug.traceback)
+ starting=false; joining[player]=nil
 	if not ok then
 		warn("World generation failed:",failure)
 		workspace:SetAttribute("GenerationStatus","Falha ao gerar terreno. Volte ao lobby.")
@@ -403,13 +433,18 @@ local function added(player)
 end
 Players.PlayerAdded:Connect(added)
 Players.PlayerRemoving:Connect(function(p)
-	if p.UserId==ownerId then closing=true; capture(p); if acquired then save(true) end end
-	readyPlayers[p]=nil; busy[p]=nil
+	if readyPlayers[p] then
+  capture(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end
+ end
+ readyPlayers[p]=nil; busy[p]=nil; joining[p]=nil; respawns[p]=nil; travelTimes[p]=nil; lastNativeSave[p]=nil
+ if acquired and not released and not starting then
+  if next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) else task.spawn(publish) end
+ end
 end)
 game:BindToClose(function()
 	closing=true
 	if acquired and not released then
-		for _,p in ipairs(Players:GetPlayers()) do if p.UserId==ownerId then capture(p) end end
+		for p in pairs(readyPlayers) do capture(p) end
 		save(true)
 	end
 end)

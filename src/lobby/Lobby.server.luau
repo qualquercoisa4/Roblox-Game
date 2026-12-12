@@ -302,7 +302,8 @@ local function prepare(player,entry,id,name,owner,session)
   code,private=x,y
  end
  if not player.Parent or pending[player]~=entry then return end
- entry.code=code; entry.data={worldId=id,owner=owner or player.UserId,version=3,code=code,private=private}
+ if not session and not Directory.reserve(private,{code=code,owner=owner or player.UserId,id=id}) then fail(player,"Não foi possível registrar servidor."); return end
+ entry.code=code; entry.data={worldId=id,owner=owner or player.UserId,version=3,private=private}
  event:FireClient(player,"prepare",name,entry.token)
 end
 local function parse(raw)

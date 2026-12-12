@@ -1,6 +1,9 @@
 local MS=game:GetService("MemoryStoreService")
 local map=MS:GetSortedMap("WildsSessions_v3")
 local D={}
+local reservations=MS:GetHashMap("WildsReservations_v3")
+function D.reserve(private,v) local ok=pcall(function() reservations:SetAsync(private,v,120) end); return ok end
+function D.reservation(private) local ok,v=pcall(function() return reservations:GetAsync(private) end); return if ok then v else nil end end
 function D.settings(v)
  v=type(v)=="table" and v or {}
  local mode=if v.mode=="PvP" or v.mode=="PvE" then v.mode else "N/"

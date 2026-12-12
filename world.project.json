@@ -6,8 +6,8 @@
       "$className": "Workspace",
       "$properties": {
         "StreamingEnabled": true,
-        "StreamingMinRadius": 192,
-        "StreamingTargetRadius": 384
+        "StreamingMinRadius": 256,
+        "StreamingTargetRadius": 448
       }
     },
     "ServerScriptService": {
@@ -136,8 +136,8 @@
         "EnvironmentDiffuseScale": 0.5,
         "EnvironmentSpecularScale": 0,
         "GlobalShadows": true,
-        "FogStart": 24,
-        "FogEnd": 64,
+        "FogStart": 99999,
+        "FogEnd": 100000,
         "FogColor": [
           0.67,
           0.72,

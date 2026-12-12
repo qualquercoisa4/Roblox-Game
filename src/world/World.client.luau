@@ -182,31 +182,65 @@ end
 local sky=Lighting:FindFirstChildOfClass("Sky")
 if not sky then sky=Instance.new("Sky"); sky.Name="WildsSky"; sky.Parent=Lighting end
 sky.StarCount=3000; sky.MoonAngularSize=0; sky.CelestialBodiesShown=false
--- Legacy Atmosphere and linear Fog cannot be used together.
-for _,effect in ipairs(Lighting:GetChildren()) do if effect:IsA("Atmosphere") then effect:Destroy() end end
-Lighting.ChildAdded:Connect(function(effect) if effect:IsA("Atmosphere") then effect:Destroy() end end)
-local fogEnd=12
-local nightAmount=0
-local previousLayer
+-- Surface: actual atmospheric scattering, never a flat opaque Lighting.FogColor.
+-- Cave: independent black distance fog, with no surface Atmosphere in Lighting.
+local atmosphere=Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+atmosphere.Name="WildsAtmosphere"
+atmosphere.Density=.58
+atmosphere.Offset=.035
+atmosphere.Haze=.48
+atmosphere.Glare=0
+local supportsStart=pcall(function() atmosphere.StartDistance=Visibility.SurfaceStart end)
+if not supportsStart then
+ -- Older clients keep a clear foreground with the former gentle atmosphere;
+ -- do not switch back to the broken opaque fog.
+ atmosphere.Density=.26
+end
+atmosphere.Parent=Lighting
+local fogStart,fogEnd=Visibility.SurfaceStart,Visibility.CaveEnd
+local density=if supportsStart then .58 else .26
+local lastLayer
 local function visibility(dt)
  local below=player:GetAttribute("WildsLayer")=="cave"
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  local camera=workspace.CurrentCamera
  local sample=player:GetAttribute("WildsFogSample")
- local clearance=64
- local offset=Visibility.CameraMax
+ local clearance=Visibility.StreamingMin
+ local offset=0
  if root then
   if camera then offset=(camera.CFrame.Position-root.Position).Magnitude end
   if typeof(sample)=="Vector3" then
    clearance=math.max(0,sample.Y-Vector2.new(root.Position.X-sample.X,root.Position.Z-sample.Z).Magnitude)
   end
  end
- local _,target=Visibility.range(below,clearance,offset,nightAmount)
- -- Tighten instantly to hide missing terrain; reveal more distance gradually.
- if previousLayer~=below or target<fogEnd then fogEnd=target else fogEnd+=(target-fogEnd)*(1-math.exp(-dt*2.8)) end
- previousLayer=below
- Lighting.FogEnd=fogEnd
- Lighting.FogStart=fogEnd*(if below then .26 else .46)
+ if lastLayer~=below then
+  atmosphere.Parent=if below then nil else Lighting
+  if below then
+   Lighting.FogColor=Color3.new(0,0,0)
+   fogStart,fogEnd=Visibility.cave(clearance,offset)
+   Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
+  else
+   -- In case of an engine/client with a delayed atmosphere update.
+   Lighting.FogEnd=100000; Lighting.FogStart=99999
+  end
+  lastLayer=below
+ end
+ local alpha=1-math.exp(-dt*1.8)
+ if below then
+  local a,b=Visibility.cave(clearance,offset)
+  fogStart+=(a-fogStart)*alpha; fogEnd+=(b-fogEnd)*alpha
+  Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
+ else
+  local start,target=Visibility.surface(clearance,offset)
+  if supportsStart then
+   fogStart+=(start-fogStart)*alpha
+   atmosphere.StartDistance=fogStart
+   density+=(target-density)*alpha
+   atmosphere.Density=density
+  else
+   atmosphere.Density=.26
+  end
+ end
 end
 Run:BindToRenderStep("WildsVisibility",Enum.RenderPriority.Camera.Value+1,visibility)
 local rays=Instance.new("SunRaysEffect"); rays.Name="WildsSunRays"; rays.Intensity=.035; rays.Spread=.72; rays.Parent=Lighting
@@ -248,11 +282,14 @@ local function lighting()
  local warm=math.max(0,1-math.min(math.abs(hour-6),math.abs(hour-18))/2.1)
  Lighting.ColorShift_Top=C(52,22,4):Lerp(C(0,0,0),1-warm)
  rays.Enabled=hour>=5.5 and hour<=18.5; rays.Intensity=.025+warm*.045
- -- Horizon shades are muted versions of the existing sky/ambient color keys.
- local horizon=a[6]:Lerp(b[6],t)
- local ambient=a[2]:Lerp(b[2],t)
- Lighting.FogColor=horizon:Lerp(ambient,.23)
- nightAmount=1-math.clamp(math.min((hour-4.5)/3,(19.5-hour)/3),0,1)
+ -- Preserve a visible sky and blend the horizon rather than tinting silhouettes.
+ local night=1-math.clamp(math.min((hour-4.5)/3,(19.5-hour)/3),0,1)
+ atmosphere.Color=a[6]:Lerp(b[6],t):Lerp(C(35,43,66),night*.55)
+ atmosphere.Decay=a[7]:Lerp(b[7],t):Lerp(C(24,30,48),night*.55)
+ atmosphere.Haze=.48+warm*.25-night*.20
+ atmosphere.Glare=math.min(.08,mix(8))*(1-night)
+ atmosphere.Offset=.035
+
 end
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
 player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight(); lighting() end) end)

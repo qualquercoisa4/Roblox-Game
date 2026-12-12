@@ -1,5 +1,5 @@
 -- Shared fog/zoom limits; distances in Roblox studs.
-local V={CameraMin=.5,CameraMax=32,StreamingMin=192,SurfaceEnd=140,CaveEnd=84,Margin=18}
+local V={CameraMin=.5,CameraMax=32,StreamingMin=256,SurfaceStart=112,CaveStart=55,CaveEnd=124,Margin=16}
 -- Distance from the player to the nearest ungenerated chunk, including world edges.
 function V.clearance(x,z,chunk,has,valid)
  local cx,cz=math.floor(x/chunk),math.floor(z/chunk)
@@ -15,11 +15,17 @@ function V.clearance(x,z,chunk,has,valid)
  end end
  return math.floor(distance/4)*4
 end
-function V.range(below,clearance,offset,night)
- local cap=if below then V.CaveEnd else V.SurfaceEnd-12*math.clamp(night or 0,0,1)
- -- Extra room for camera perspective, movement and replication delay.
- local finish=math.max(12,math.min(cap,(math.min(clearance,V.StreamingMin)-math.max(0,offset)-V.Margin)*.82))
- local start=finish*(if below then .26 else .46)
- return start,finish
+-- Never pull the surface fog onto the player to disguise a temporary chunk delay.
+-- StartDistance is camera-relative. Density/offset blend distant geometry with the sky.
+function V.surface(clearance,offset)
+ local available=math.max(0,clearance-math.max(0,offset))
+ local start=math.clamp(available*.56,88,V.SurfaceStart)
+ local pressure=math.clamp((220-available)/132,0,1)
+ return start,.58+pressure*.10
+end
+function V.cave(clearance,offset)
+ local available=math.max(0,clearance-math.max(0,offset)-V.Margin)
+ local finish=math.clamp(available,76,V.CaveEnd)
+ return math.min(V.CaveStart,finish*.66),finish
 end
 return V

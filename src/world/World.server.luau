@@ -18,7 +18,7 @@ local Caves=require(script.Parent:WaitForChild("Caves"))
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
-local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=5,7,3
+local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=5,7,4
 Players.CharacterAutoLoads=false
 workspace:SetAttribute("WorldReady",false)
 workspace:SetAttribute("GenerationStatus","Carregando dados...")
@@ -323,7 +323,7 @@ local function start(player,record)
 		end
 	end
 	local lighting=game:GetService("Lighting")
-	-- Atmosphere overrides distance-based fog. The client applies its own day/night palette.
+	-- Each client creates its own atmosphere; underground and surface can coexist.
 	for _,effect in ipairs(lighting:GetChildren()) do if effect:IsA("Atmosphere") then effect:Destroy() end end
 	local pos=Vector3.zero
 	if type(lastPos)=="table" and type(lastPos[1])=="number" and type(lastPos[2])=="number" and type(lastPos[3])=="number" then
@@ -410,15 +410,16 @@ local function start(player,record)
      end
      updateVisibility(p,root.Position,which)
      local multiplayer=workspace:GetAttribute("WorldMode")~="N/"
-     local radius=if which=="cave" or multiplayer then 3 else GENERATE_RADIUS
-     local keepRadius=if which=="cave" or multiplayer then 5 else RETAIN_RADIUS
+     local radius=if which=="cave" then 3 elseif multiplayer then 4 else GENERATE_RADIUS
+     local keepRadius=if which=="cave" then 5 elseif multiplayer then 6 else RETAIN_RADIUS
      local valid=if which=="cave" then Caves.valid else Chunk.valid
      local has=if which=="cave" then Caves.has else Chunk.has
      for dx=-keepRadius,keepRadius do for dz=-keepRadius,keepRadius do
       local x,z=cx+dx,cz+dz
       if valid(x,z) then
        local k=x..":"..z; retain[which][k]=true; local d=math.max(math.abs(dx),math.abs(dz))
-       if d<=radius and not has(x,z) and (not wanted[which][k] or d<wanted[which][k].dist) then wanted[which][k]={x=x,z=z,dist=d,layer=which} end
+       local priority=(x*CHUNK+CHUNK*.5-v.X)^2+(z*CHUNK+CHUNK*.5-v.Z)^2
+       if d<=radius and not has(x,z) and (not wanted[which][k] or priority<wanted[which][k].dist) then wanted[which][k]={x=x,z=z,dist=priority,layer=which} end
       end
      end end
     end

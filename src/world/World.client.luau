@@ -65,7 +65,7 @@ local menuStatus=label(panel,"",UDim2.new(1,-24,.1,0),UDim2.new(0,12,.90,0),11);
 local controls
 task.spawn(function()
  local ok,result=pcall(function() return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls() end)
- if ok then controls=result; if menuOpen or player:GetAttribute("WildsAchievementsOpen") then controls:Disable() end end
+ if ok then controls=result; if menuOpen or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") then controls:Disable() end end
 end)
 local function updateSettings()
  local labels={auto="Automático",pt="Português",en="English",es="Español"}
@@ -73,7 +73,7 @@ local function updateSettings()
  titleButton.Text=if showTitle then "Sim" else "Não"
 end
 local function setMenu(value)
- if player:GetAttribute("WildsAchievementsOpen") then return end
+ if player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") then return end
  if waiting and not value then return end
  menuOpen=value; shade.Visible=value; settingsOpen=false
  actions.Visible=true; settings.Visible=false; heading.Text="Pausa"
@@ -81,7 +81,7 @@ local function setMenu(value)
  if controls then if value then controls:Disable() else controls:Enable() end end
 end
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(function()
- if controls then if menuOpen or player:GetAttribute("WildsAchievementsOpen") then controls:Disable() else controls:Enable() end end
+ if controls then if menuOpen or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") then controls:Disable() else controls:Enable() end end
 end)
 pause.Activated:Connect(function() setMenu(not menuOpen) end)
 resume.Activated:Connect(function() setMenu(false) end)
@@ -136,11 +136,20 @@ local function refresh()
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
 	overlay.Visible=not workspace:GetAttribute("WorldReady")
-	header.Visible=showTitle and not overlay.Visible
- healthBox.Visible=not overlay.Visible and not menuOpen
-	saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and saveStatus.Text~="Salvo"
+	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen")
+ header.Visible=showTitle and not overlay.Visible and not blocked and not menuOpen
+ healthBox.Visible=not overlay.Visible and not menuOpen and not blocked
+ pause.Visible=not overlay.Visible and not blocked
+ notice.Visible=not blocked and not menuOpen
+ saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and saveStatus.Text~="Salvo"
 end
 for _,a in ipairs({"WorldName","WorldSize","WorldReady","GenerationStatus","GenerationError","GenerationProgress","SaveStatus"}) do workspace:GetAttributeChangedSignal(a):Connect(refresh) end
+player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(refresh)
+player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(function()
+ if controls then if menuOpen or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsAchievementsOpen") then controls:Disable() else controls:Enable() end end
+ refresh()
+end)
+player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(refresh)
 refresh()
 
 local Lighting=game:GetService("Lighting")

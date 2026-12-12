@@ -24,7 +24,6 @@ local recipeRows={}
 local refreshCraft
 local furnaceId,furnaceState
 local chestId,chestSlots,chestSource
-local nearChestId,nearChestSlots
 local refreshChest
 local furnaceCells={}
 local furnaceSource
@@ -36,7 +35,7 @@ local predictedFurnace
 local pointer
 local suppressUntil=0
 local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
-local C={base=Color3.fromRGB(31,30,26),slot=Color3.fromRGB(56,52,43),edge=Color3.fromRGB(111,100,78),gold=Color3.fromRGB(229,194,113),text=Color3.fromRGB(247,236,209),muted=Color3.fromRGB(192,180,151)}
+local C={base=Color3.fromRGB(20,40,35),slot=Color3.fromRGB(35,65,56),edge=Color3.fromRGB(89,120,105),gold=Color3.fromRGB(229,194,113),text=Color3.fromRGB(247,236,209),muted=Color3.fromRGB(177,194,181)}
 local function corner(o,r)
  local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
 end
@@ -51,32 +50,57 @@ end
 local function button(parent,txt,pos,size,color)
  local b=Instance.new("TextButton"); b.Text=txt; b.Position=pos; b.Size=size
  b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextColor3=C.text; b.BackgroundColor3=color or C.slot
- b.AutoButtonColor=true; b.Parent=parent; corner(b,8); stroke(b,C.edge,1); return b
+ b.AutoButtonColor=true; b.BorderSizePixel=0; b.Parent=parent; corner(b,2); stroke(b,C.edge,1); return b
 end
 local root=Instance.new("Frame")
 root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .78 else .83,0,0,54)
 root.BackgroundTransparency=1; root.Parent=gui
 local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
 local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,5); stroke(bar,C.edge,2)
-local bag=Instance.new("Frame"); bag.AnchorPoint=Vector2.new(.5,1); bag.Position=UDim2.new(.5,0,0,-38); bag.Size=UDim2.new(1,0,0,152)
-bag.BackgroundColor3=C.base; bag.Parent=root; bag.Visible=false; corner(bag,6); stroke(bag,C.edge,2)
-local title=label(bag,"INVENTÁRIO",UDim2.fromOffset(8,35),UDim2.new(.46,0,0,13),11,C.muted)
-local tabs=Instance.new("Frame"); tabs.Size=UDim2.new(1,-45,0,29); tabs.Position=UDim2.fromOffset(7,4); tabs.BackgroundTransparency=1; tabs.Parent=bag
-local bagTab=button(tabs,"Mochila",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
-local handTab=button(tabs,"À mão",UDim2.fromScale(1/3,0),UDim2.new(1/3,-4,1,0))
-local benchTab=button(tabs,"Bancada",UDim2.fromScale(2/3,0),UDim2.new(1/3,-4,1,0))
-local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.75,0),UDim2.new(.25,-4,1,0))
+-- Full modal, styled after the original Blank Pixel inventory. Fixed logical coordinates;
+-- UIScale fits the entire panel to safe screen space without reflowing touch targets.
+local shade=Instance.new("Frame"); shade.Name="InventoryShade"; shade.Size=UDim2.fromScale(1,1); shade.BackgroundColor3=Color3.fromRGB(11,30,25); shade.BackgroundTransparency=.12; shade.BorderSizePixel=0; shade.Active=true; shade.Visible=false; shade.Parent=gui
+local bag=Instance.new("Frame"); bag.Name="InventoryPanel"; bag.AnchorPoint=Vector2.new(.5,.5); bag.Position=UDim2.new(.5,0,.5,22); bag.Size=UDim2.fromOffset(900,410); bag.BackgroundTransparency=1; bag.Parent=shade; bag.Visible=false
+local modalScale=Instance.new("UIScale"); modalScale.Parent=bag
+local function resizeModal()
+ local size=shade.AbsoluteSize
+ modalScale.Scale=math.max(.25,math.min(1.12,(size.X-24)/900,(size.Y-76)/410))
+end
+shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeModal); resizeModal()
+local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(320,34),27); heading.Font=Enum.Font.GothamBold; heading.TextXAlignment=Enum.TextXAlignment.Left
+local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(900,34); tabs.Position=UDim2.fromOffset(0,40); tabs.BackgroundTransparency=1; tabs.Parent=bag
+local bagTab=button(tabs,"Inventário",UDim2.fromScale(0,0),UDim2.new(.2,-4,1,0))
+local handTab=button(tabs,"À mão",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
+local benchTab=button(tabs,"Bancada",UDim2.fromScale(.4,0),UDim2.new(.2,-4,1,0))
+local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.6,0),UDim2.new(.2,-4,1,0))
 local chestTab=button(tabs,"Baú",UDim2.fromScale(.8,0),UDim2.new(.2,-4,1,0)); chestTab.Visible=false
 furnaceTab.Visible=false
-title.TextXAlignment=Enum.TextXAlignment.Left
-local count=label(bag,"0 / 9 espaços",UDim2.new(.47,0,0,35),UDim2.new(.46,-5,0,13),11,C.muted)
-count.TextXAlignment=Enum.TextXAlignment.Right
-local close=button(bag,"×",UDim2.new(1,-32,0,4),UDim2.fromOffset(27,25))
-close.TextSize=20
-local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.new(1,0,0,54); bagRow.Position=UDim2.fromOffset(0,49); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
-local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.new(0,8,0,107),UDim2.new(1,-16,0,22),11,C.muted)
-local divide=button(bag,"Dividir pilha",UDim2.new(0,8,0,134),UDim2.new(.48,-10,0,25))
-local discard=button(bag,"Descartar",UDim2.new(.52,0,0,134),UDim2.new(.48,-8,0,25),Color3.fromRGB(103,62,48))
+local quickTitle=label(bag,"Barra rápida",UDim2.fromOffset(0,83),UDim2.fromOffset(220,20),14,C.gold); quickTitle.TextXAlignment=Enum.TextXAlignment.Left
+local title=label(bag,"Mochila",UDim2.fromOffset(0,158),UDim2.fromOffset(200,20),14,C.gold); title.TextXAlignment=Enum.TextXAlignment.Left
+local count=label(bag,"0 / 9 espaços",UDim2.fromOffset(265,158),UDim2.fromOffset(176,20),12,C.muted); count.TextXAlignment=Enum.TextXAlignment.Right
+local close=button(bag,"×",UDim2.fromOffset(858,0),UDim2.fromOffset(42,34)); close.TextSize=22
+local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.fromOffset(441,47); bagRow.Position=UDim2.fromOffset(0,180); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
+local future=Instance.new("Frame"); future.Size=UDim2.fromOffset(441,94); future.Position=UDim2.fromOffset(0,227); future.BackgroundTransparency=1; future.Parent=bag
+for i=0,17 do
+ local cell=Instance.new("Frame"); cell.Size=UDim2.fromOffset(45,43); cell.Position=UDim2.fromOffset((i%9)*49+2,math.floor(i/9)*47+2); cell.BackgroundColor3=C.base; cell.BackgroundTransparency=.38; cell.BorderSizePixel=0; cell.Parent=future; stroke(cell,C.edge,1)
+ local mark=label(cell,"·",UDim2.fromScale(0,0),UDim2.fromScale(1,1),17,C.muted); mark.TextTransparency=.62
+end
+local futureLabel=label(bag,"Espaços futuros",UDim2.fromOffset(0,320),UDim2.fromOffset(441,16),11,C.muted); futureLabel.TextXAlignment=Enum.TextXAlignment.Left
+local gear=Instance.new("Frame"); gear.Name="FutureEquipment"; gear.Position=UDim2.fromOffset(465,83); gear.Size=UDim2.fromOffset(435,250); gear.BackgroundTransparency=1; gear.Parent=bag
+local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
+for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3"}) do
+ local col=if i<=3 then 0 else 1; local row=(i-1)%3
+ local x=col*220; local y=31+row*64
+ local caption=label(gear,name,UDim2.fromOffset(x,y),UDim2.fromOffset(146,50),14); caption.TextXAlignment=Enum.TextXAlignment.Left
+ local cell=Instance.new("Frame"); cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
+ local mark=label(cell,"—",UDim2.fromScale(0,0),UDim2.fromScale(1,1),15,C.muted); mark.TextTransparency=.4
+end
+local gearHint=label(gear,"Equipamentos ainda não disponíveis",UDim2.fromOffset(0,224),UDim2.fromOffset(430,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
+local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
+local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
+local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34))
+local transferButton=button(bag,"Transferir",UDim2.fromOffset(450,374),UDim2.fromOffset(215,34))
+local closeFooter=button(bag,"Fechar",UDim2.fromOffset(675,374),UDim2.fromOffset(225,34))
 local bagButton=button(root,"MOCHILA  [E]",UDim2.new(1,-118,0,-31),UDim2.fromOffset(118,26))
 local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-126,0,25),13)
 itemName.TextXAlignment=Enum.TextXAlignment.Left
@@ -140,9 +164,20 @@ for i=1,18 do
  local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
  cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil}
 end
+local function releaseChest()
+ if chestId then remote:FireServer("chestClose") end
+ chestId=nil; chestSlots=nil; chestSource=nil
+end
 local function setOpen(value)
- open=value; bag.Visible=open
- if not open then tab="bag"; chestId=nil; chestSlots=nil; chestSource=nil end
+ open=value; bag.Visible=open; shade.Visible=open
+ if not open then tab="bag"; releaseChest() end
+ if open then
+  bar.Parent=bag; bar.Position=UDim2.fromOffset(0,105); bar.Size=UDim2.fromOffset(441,47); bar.BackgroundTransparency=1
+ else
+  bar.Parent=root; bar.Position=UDim2.fromScale(0,0); bar.Size=UDim2.fromScale(1,1); bar.BackgroundTransparency=0
+ end
+ root.Visible=not open; gui.DisplayOrder=if open then 30 else 12
+ player:SetAttribute("WildsInventoryOpen",open)
  source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
 end
 local function refresh()
@@ -155,7 +190,7 @@ local function refresh()
   c.qty.Text=if s and Items.Definitions[s.id].max>1 then tostring(s.n) else ""
   c.outline.Color=if source==i then Color3.fromRGB(249,221,153) elseif selected==i then C.gold else C.edge
   c.outline.Thickness=if source==i or selected==i then 2.4 else 1
-  c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(94,77,42) else C.slot
+  c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(59,93,76) else C.slot
  end
  count.Text=used.." / 9 espaços"
  local s=slots[source or selected]
@@ -173,7 +208,7 @@ local function syncReady()
  refresh()
 end
 local function toggle() if ready() then setOpen(not open); refresh() end end
-bagButton.Activated:Connect(toggle); close.Activated:Connect(toggle)
+bagButton.Activated:Connect(toggle); close.Activated:Connect(toggle); closeFooter.Activated:Connect(toggle)
 local function request(action,a,b)
  if revision<0 then return end
  if pending then
@@ -210,7 +245,7 @@ local function request(action,a,b)
  end)
 end
 local craft=Instance.new("ScrollingFrame")
-craft.Name="CraftRecipes"; craft.Size=UDim2.new(1,-14,1,-43); craft.Position=UDim2.fromOffset(7,37)
+craft.Name="CraftRecipes"; craft.Size=UDim2.fromOffset(435,250); craft.Position=UDim2.fromOffset(465,83)
 craft.BackgroundTransparency=1; craft.ScrollBarThickness=4; craft.AutomaticCanvasSize=Enum.AutomaticSize.Y
 craft.CanvasSize=UDim2.new(); craft.Visible=false; craft.Parent=bag
 local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.Parent=craft
@@ -235,8 +270,8 @@ for _,recipe in ipairs(Recipes) do
  recipeRows[recipe.id]={row=row,cost=cost,button=make,recipe=recipe}
 end
 local furnacePanel=Instance.new("Frame")
-furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(7,37); furnacePanel.Size=UDim2.new(1,-14,0,116)
-furnacePanel.BackgroundColor3=Color3.fromRGB(39,36,30); furnacePanel.Parent=bag; furnacePanel.Visible=false
+furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(465,112); furnacePanel.Size=UDim2.fromOffset(435,165)
+furnacePanel.BackgroundColor3=C.base; furnacePanel.Parent=bag; furnacePanel.Visible=false
 corner(furnacePanel,5); stroke(furnacePanel,C.edge,1)
 local roles={{role="ore",title="Ingrediente",x=.07,y=4},{role="fuel",title="Combustível",x=.07,y=61},{role="output",title="Resultado",x=.72,y=29}}
 local function transfer(role,index,deposit)
@@ -289,28 +324,19 @@ refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  if tab=="bench" and not near then tab="hand" end
  if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
- benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=nearChestId~=nil or chestId~=nil
+ benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
  local shown={bagTab,handTab}; if near then table.insert(shown,benchTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
- bagTab.BackgroundColor3=if tab=="bag" then Color3.fromRGB(104,85,48) else C.slot
- handTab.BackgroundColor3=if tab=="hand" then Color3.fromRGB(75,88,57) else C.slot
- benchTab.BackgroundColor3=if tab=="bench" then Color3.fromRGB(75,88,57) else C.slot
- furnaceTab.BackgroundColor3=if tab=="furnace" then Color3.fromRGB(104,85,48) else C.slot
- chestTab.BackgroundColor3=if tab=="chest" then Color3.fromRGB(104,85,48) else C.slot
- local machine=tab=="furnace"
- local chestMode=tab=="chest"
- local inventoryView=tab=="bag" or machine or chestMode
- bagRow.Visible=inventoryView; title.Visible=inventoryView; count.Visible=inventoryView; hint.Visible=inventoryView; divide.Visible=inventoryView and not chestMode; discard.Visible=tab=="bag"
- craft.Visible=not inventoryView; furnacePanel.Visible=machine
+ local chosen=Color3.fromRGB(65,96,77)
+ bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
+ handTab.BackgroundColor3=if tab=="hand" then chosen else C.slot
+ benchTab.BackgroundColor3=if tab=="bench" then chosen else C.slot
+ furnaceTab.BackgroundColor3=if tab=="furnace" then chosen else C.slot
+ chestTab.BackgroundColor3=if tab=="chest" then chosen else C.slot
+ local machine=tab=="furnace"; local chestMode=tab=="chest"; local crafting=tab=="hand" or tab=="bench"
+ bagRow.Visible=true; title.Visible=true; count.Visible=true; hint.Visible=true; divide.Visible=true; discard.Visible=not machine and not chestMode; transferButton.Visible=machine or chestMode
+ gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine
  if refreshChest then refreshChest(chestMode) end
- bag.Size=UDim2.new(1,0,0,if chestMode then 306 elseif machine then 244 elseif inventoryView then 168 else 224)
- title.Position=UDim2.fromOffset(8,if chestMode then 218 elseif machine then 154 else 35)
- count.Position=UDim2.new(.47,0,0,if chestMode then 218 elseif machine then 154 else 35)
- bagRow.Position=UDim2.fromOffset(0,if chestMode then 232 elseif machine then 168 else 49)
- hint.Position=UDim2.fromOffset(8,if chestMode then 286 elseif machine then 222 else 107)
- hint.Size=UDim2.new(if machine then .73 else 1,-16,0,22)
- divide.Position=UDim2.new(if machine then .73 else 0,8,0,if machine then 221 else 134)
- divide.Size=UDim2.new(if machine then .27 else .48,-10,0,22)
  if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then
   hint.Text=if source then "Escolha ingrediente ou combustível." elseif furnaceSource then "Escolha um espaço ou toque novamente para retirar." else "Toque ou arraste os itens para a fornalha."
@@ -331,11 +357,12 @@ refreshCraft=function()
   entry.button.Text=if ok then "Fabricar" else "Faltam itens"
  end
 end
-local chestPanel=Instance.new("Frame"); chestPanel.Size=UDim2.new(1,-14,0,172); chestPanel.Position=UDim2.fromOffset(7,37); chestPanel.BackgroundColor3=C.base; chestPanel.Visible=false; chestPanel.Parent=bag
+local chestPanel=Instance.new("Frame"); chestPanel.Size=UDim2.fromOffset(435,174); chestPanel.Position=UDim2.fromOffset(465,108); chestPanel.BackgroundTransparency=1; chestPanel.Visible=false; chestPanel.Parent=bag
+local chestTitle=label(chestPanel,"Baú selecionado",UDim2.fromOffset(0,-25),UDim2.fromOffset(435,22),14,C.gold); chestTitle.TextXAlignment=Enum.TextXAlignment.Left
 local chestCells={}
 for i=1,27 do
  local col,row=(i-1)%9,math.floor((i-1)/9)
- local b=button(chestPanel,"",UDim2.new(col/9,2,0,row*57),UDim2.new(1/9,-4,0,54))
+ local b=button(chestPanel,"",UDim2.new(col/9,2,0,row*49),UDim2.new(1/9,-4,0,45))
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-3,1,-4); view.BackgroundTransparency=1; view.Parent=b
  local qty=label(b,"",UDim2.new(0,2,1,-15),UDim2.new(1,-4,0,14),11); qty.TextXAlignment=Enum.TextXAlignment.Right
  chestCells[i]={button=b,view=view,qty=qty}
@@ -364,7 +391,7 @@ bagTab.Activated:Connect(function() switchTab("bag") end)
 handTab.Activated:Connect(function() switchTab("hand") end)
 benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") then switchTab("bench") end end)
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
-chestTab.Activated:Connect(function() if nearChestId then chestId=nearChestId; chestSlots=nearChestSlots; switchTab("chest"); remote:FireServer("chestRead",chestId) end end)
+chestTab.Activated:Connect(function() if chestId then switchTab("chest"); remote:FireServer("chestRead",chestId) end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
 local function move(a,b)
  if pending then return end
@@ -372,7 +399,7 @@ local function move(a,b)
  source=false; split=false; refresh()
 end
 divide.Activated:Connect(function()
- if (source and slots[source] and slots[source].n>1) or furnaceSource then split=not split; refresh() else showNotice("Selecione uma pilha com pelo menos 2 itens.") end
+ if (source and slots[source] and slots[source].n>1) or furnaceSource or (chestSource and chestSlots and chestSlots[chestSource] and chestSlots[chestSource].n>1) then split=not split; refresh() else showNotice("Selecione uma pilha com pelo menos 2 itens.") end
 end)
 discard.Activated:Connect(function()
  if source and not pending then
@@ -380,13 +407,19 @@ discard.Activated:Connect(function()
   source=false; split=false; refresh()
  end
 end)
+transferButton.Activated:Connect(function()
+ if tab=="chest" and chestId and not pending then
+  if chestSource then request("chest",chestId,{from=chestSource,deposit=false,half=split}) elseif source then request("chest",chestId,{from=source,deposit=true,half=split}) end
+  source=false; chestSource=nil; split=false; refresh()
+ elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,false,false) end
+end)
 local function point(input)
  if input.UserInputType==Enum.UserInputType.MouseButton1 then return UIS:GetMouseLocation() end
  return Vector2.new(input.Position.X,input.Position.Y)
 end
 local function inCell(pos)
  for i,c in ipairs(cells) do
-  if i<=9 or (open and (tab=="bag" or tab=="furnace" or tab=="chest")) then
+  if i<=9 or open then
    local a,b=c.cell.AbsolutePosition,c.cell.AbsoluteSize
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then return i end
   end
@@ -405,7 +438,6 @@ local function activate(i)
   elseif source and source~=i then move(source,i)
   elseif source==i or (slots[i] and UIS:IsKeyDown(Enum.KeyCode.LeftShift)) then request("chest",chestId,{from=i,deposit=true}); source=false
   elseif slots[i] then source=i end; refresh()
- elseif tab~="bag" and tab~="furnace" then return
  elseif source then
   if source==i then source=false; split=false; refresh() else move(source,i) end
  elseif slots[i] then source=i; refresh() end
@@ -413,7 +445,7 @@ end
 for i,c in ipairs(cells) do
  c.cell.Activated:Connect(function() task.defer(activate,i) end)
  c.cell.InputBegan:Connect(function(input)
-  if not open or (tab~="bag" and tab~="furnace" and tab~="chest") or not slots[i] or not ready() then return end
+  if not open or not slots[i] or not ready() then return end
   if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
   if pointer then return end
   pointer={input=input,index=i,initial=point(input)}
@@ -549,6 +581,17 @@ Run.RenderStepped:Connect(function()
  end
 end)
 local function useWorld(screen)
+ local clicked=getPoint(screen)
+ if clicked then
+  local node=clicked.Instance
+  while node and node~=workspace do
+   if node:IsA("Model") and node:GetAttribute("BuildKind")=="chest" then
+    if not (slots[selected] and BuildModels.isHammer(slots[selected].id)) then remote:FireServer("chestOpen",clicked.Position); return end
+    break
+   end
+   node=node.Parent
+  end
+ end
  if placing() then
   local hit=getPoint(if UIS.TouchEnabled then aimedScreen() else screen)
   if hit and BuildRules.candidate(player.Character,slots[selected].id,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface") then request("place",hit.Position,{step=rotation,inverted=inverted}); rotation=0
@@ -579,14 +622,10 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack)
    slots,selected,revision=a,b,c; pending=false; predictedFurnace=nil; refresh()
    if queuedSelection then local nextSlot=queuedSelection; queuedSelection=nil; if nextSlot~=selected then request("select",nextSlot,false) end end
   end
- elseif kind=="chestNear" then
-  nearChestId,nearChestSlots=a,b
-  if not a and tab=="chest" then chestId=nil; chestSlots=nil; chestSource=nil; tab="bag" end
-  if open then refresh() end
  elseif kind=="chestOpen" then
-  if ready() then setOpen(true); chestId=a; chestSlots=b; chestSource=nil; tab="chest"; refresh() end
+  if ready() then setOpen(true); chestId=a; chestSlots=b; chestSource=nil; tab="chest"; refresh()
+  else remote:FireServer("chestClose") end
  elseif kind=="chestState" then
-  if a==nearChestId then nearChestSlots=b end
   if a==chestId then chestSlots=b; if not b then chestId=nil; chestSource=nil; tab="bag" end; refresh() end
  elseif kind=="furnace" then
   local changed=a~=furnaceId
@@ -687,7 +726,9 @@ Run.PreSimulation:Connect(function()
  local a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist)
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end)
-workspace:GetAttributeChangedSignal("WorldReady"):Connect(syncReady)
+workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then setOpen(false); ghost.Visible=false end; syncReady() end)
+player.CharacterRemoving:Connect(function() if open then setOpen(false); ghost.Visible=false end end)
+player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player:GetAttribute("WildsTransition") and open then setOpen(false); ghost.Visible=false end end)
 local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") then setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)

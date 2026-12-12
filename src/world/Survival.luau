@@ -409,11 +409,13 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
  if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
- if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
+ if action=="chestClose" then Buildings.closeChest(); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
  if actionTokens<1 then send(ack); return end
  actionTokens-=1
+ if action=="chestOpen" then if root() then Buildings.openChest(a) end; return end
+ if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  if action=="select" then
   if Inv.select(inventory,a) then onDirty() end
   send(ack); equip()

@@ -11,9 +11,9 @@ local B={}
 local records,folder,player,allowed,dirty,notify
 local live,index={},{}
 local doorTweens={}
-local nearChests={}
+local openChests={}
 function B.setPlayer(p) player=p end
-function B.removePlayer(p) nearChests[p]=nil end
+function B.removePlayer(p) openChests[p]=nil end
 local count=0
 local MAX=2500
 local function pos(e) return Vector3.new(e.p[1],e.p[2],e.p[3]) end
@@ -80,7 +80,9 @@ local function spawn(id,e)
    e.open=not e.open; door(m,e,true); dirty()
   end) end
  elseif e.kind=="chest" then
-  prompt(m.PrimaryPart,"Abrir","Baú",function() if near(e,20) then notify(player,"chestOpen",id,e.slots) end end)
+  prompt(m.PrimaryPart,"Abrir","Baú",function()
+   if near(e,18) and live[id] then openChests[player]=id; notify(player,"chestOpen",id,e.slots) end
+  end)
  end
 end
 function B.init(record,p,canEdit,onDirty,send)
@@ -125,10 +127,15 @@ function B.tickAll(contexts)
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
 end
 function B.tick(root)
- local layer=player:GetAttribute("WildsLayer") or "surface"
- local closest,dist=nil,20
- for id in pairs(nearbyIds(root.Position,layer,1)) do local e=records[id]; if e.kind=="chest" and live[id] then local d=(pos(e)-root.Position).Magnitude; if d<=dist then closest,dist=id,d end end end
- if closest~=nearChests[player] then nearChests[player]=closest; notify(player,"chestNear",closest,closest and records[closest].slots or nil) end
+ local id=openChests[player]
+ if not id then return end
+ local e=records[id]
+ if not e or not live[id] or not near(e,20) then
+  openChests[player]=nil; notify(player,"chestState",id,nil)
+ end
+end
+function B.closeChest()
+ openChests[player]=nil
 end
 local function aim(point)
  if typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end
@@ -138,6 +145,12 @@ local function aim(point)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={char}; q.IgnoreWater=true
  local hit=workspace:Raycast(head.Position,delta.Unit*(delta.Magnitude+.65),q)
  if hit and (hit.Position-point).Magnitude<=2 then return hit end
+end
+function B.openChest(point)
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
+ local id=m and m.Name; local e=id and records[id]
+ if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
+ openChests[player]=id; notify(player,"chestOpen",id,e.slots); return true
 end
 function B.place(k,point,options)
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
@@ -178,12 +191,13 @@ function B.demolish(point,canDrop)
  if e.slots then for _,s in ipairs(e.slots) do if s then table.insert(loot,{id=s.id,n=s.n}) end end end
  if not canDrop(#loot) then return nil end
  for childId,other in pairs(records) do if other.support==id then other.support=nil; if live[childId] then live[childId]:SetAttribute("BuildSupport",nil) end end end
+ for who,openedId in pairs(openChests) do if openedId==id then openChests[who]=nil; notify(who,"chestState",id,nil) end end
  indexRemove(id,e); records[id]=nil; count-=1; m:Destroy(); live[id]=nil
  return loot,pos(e)+Vector3.new(0,1.4,0)
 end
 local function chest(id)
  local e=type(id)=="string" and records[id]
- if e and e.kind=="chest" and near(e,20) and live[id] then return e end
+ if e and openChests[player]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
 end
 function B.chestState(id)
  local e=chest(id); return e and e.slots
@@ -191,7 +205,7 @@ end
 function B.transfer(id,bag,options)
  local e=chest(id)
  if not e or not ChestRules.transfer(Items,bag,e.slots,options) then return false end
- for who in pairs(nearChests) do if who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 then notify(who,"chestState",id,e.slots) end end end
+ for who,openedId in pairs(openChests) do if openedId==id and who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
  return true
 end
 return B

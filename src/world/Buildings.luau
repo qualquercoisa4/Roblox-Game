@@ -48,16 +48,7 @@ local function spawn(id,e)
  local center=e.center and Vector3.new(table.unpack(e.center)) or pos(e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}
  Rules.apply(m,c)
- if e.kind=="wood_foundation" and not e.support then
-  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
-  local cf=Rules.frame(c)
-  for _,x in ipairs({-5.36,5.36}) do for _,z in ipairs({-5.36,5.36}) do
-   local q=cf:PointToWorldSpace(Vector3.new(x,0,z)); local hit=workspace:Raycast(q+Vector3.new(0,.2,0),Vector3.new(0,-11.4,0),ray)
-   if hit and q.Y-hit.Position.Y>.16 then
-    local extension=math.min(11.2,q.Y-hit.Position.Y); local foot=Instance.new("Part"); foot.Name="FoundationExtension"; foot.Anchored=true; foot.Size=Vector3.new(1.12,extension,1.12); foot.CFrame=cf*CFrame.new(x,-extension/2,z); foot.Color=Color3.fromHex("#65452e"); foot.Material=Enum.Material.Wood; foot.Parent=m
-   end
-  end end
- end
+ if e.kind=="wood_foundation" and not e.support then Rules.extendFoundation(m,c,e.layer) end
  m:SetAttribute("BuildKind",e.kind); m:SetAttribute("BuildOrigin",pos(e)); m:SetAttribute("BuildAngle",e.angle)
  m:SetAttribute("BuildInverted",e.inverted==true); m:SetAttribute("ModuleCenter",center); m:SetAttribute("ModuleAngle",e.moduleAngle or e.angle)
  if e.support and records[e.support] then m:SetAttribute("BuildSupport",e.support) end

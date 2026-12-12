@@ -88,15 +88,17 @@ local function terrain(character,p,k,a,layer,snapped)
   local q=p+basis(a):VectorToWorldSpace(V(x*math.max(.12,size.X/2-.24),0,z*math.max(.12,size.Z/2-.24)))
   local up=if layer=="cave" then 4.4 else 16
   if not isFoundation then up=2.6 end
-  local hit=workspace:Raycast(q+V(0,up,0),V(0,-(up+(if isFoundation then 20 else 2.6)),0),ray)
+  if isFoundation and snapped then up=if layer=="cave" then B+.3 else math.max(16,120-q.Y) end
+  local down=if isFoundation then (if snapped then (if layer=="cave" then math.max(0,q.Y+320) else math.max(0,q.Y+25)) else 20) else 2.6
+  local hit=workspace:Raycast(q+V(0,up,0),V(0,-(up+down),0),ray)
   if not hit or (not isFoundation and hit.Normal.Y<.78) then return nil end
   local sea=if layer=="surface" then Water.surfaceAt(q) else nil
   if sea and sea>hit.Position.Y then return nil end
   hi=math.max(hi,hit.Position.Y); lo=math.min(lo,hit.Position.Y)
  end end
  if isFoundation then
-  if not snapped or p.Y+B<hi+.28 then p=y(p,hi+.8-B) end
-  if p.Y+B<hi+.2 or p.Y+B>lo+11.2 then return nil end
+  if not snapped then p=y(p,hi+.8-B) end
+  if p.Y+B<hi+.2 then return nil end
  else
   if hi-lo>1 then return nil end
   p=y(p,hi+.06)
@@ -121,12 +123,12 @@ function R.candidate(character,k,hit,step,inverted,layer)
    else
     p=o+rot:VectorToWorldSpace(dirs[edge(q)]*M)
     if tk=="wood_roof" then p=y(p,top(target)-B)
-    elseif not target:GetAttribute("BuildSupport") then p=terrain(character,p,k,a,layer,true); support=nil end
+    else p=terrain(character,p,k,a,layer,true); support=nil end
    end
   elseif target and wall(tk) then p=y(module(target),top(target)); a=yaw(target)+turn
   elseif hit.Instance==workspace.Terrain then
    local best=5.4; local snap
-   for _,m in ipairs(nearby(p,24)) do if kind(m)=="wood_foundation" and math.abs(top(m)-p.Y)<11.2 then
+   for _,m in ipairs(nearby(p,64)) do if kind(m)=="wood_foundation" then
     for _,d in ipairs(dirs) do local q=base(m)+basis(yaw(m)):VectorToWorldSpace(d*M); local dist=(y(q,p.Y)-p).Magnitude
      if dist<best then best=dist; snap=q; a=yaw(m)+turn end
     end
@@ -195,6 +197,21 @@ function R.candidate(character,k,hit,step,inverted,layer)
  return {p=p,angle=a,center=center or p,support=support, mount=mount,inverted=k=="wood_triangle" and inverted==true,moduleAngle=if center and support then (support:GetAttribute("ModuleAngle") or yaw(support)) else a}
 end
 function R.frame(c) return CFrame.new(c.p)*basis(c.angle) end
+function R.extendFoundation(m,c,layer)
+ local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
+ local cf=R.frame(c)
+ for _,p in ipairs(m:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end
+ for _,x in ipairs({-5.36,5.36}) do for _,z in ipairs({-5.36,5.36}) do
+  local q=cf:PointToWorldSpace(Vector3.new(x,0,z))
+  local bottom=if layer=="cave" then -320 else -24
+  local depth=math.max(.2,q.Y-bottom)
+  local hit=workspace:Raycast(q+Vector3.new(0,.15,0),Vector3.new(0,-depth-.15,0),ray)
+  if hit and q.Y-hit.Position.Y>.16 then
+   local extension=q.Y-hit.Position.Y+.1
+   local foot=Instance.new("Part"); foot.Name="FoundationExtension"; foot.Anchored=true; foot.Size=Vector3.new(1.12,extension,1.12); foot.CFrame=cf*CFrame.new(x,-extension/2,z); foot.Color=Color3.fromHex("#65452e"); foot.Material=Enum.Material.Wood; foot.CanCollide=false; foot.CanQuery=false; foot.CanTouch=false; foot.Parent=m
+  end
+ end end
+end
 function R.apply(m,c)
  m:PivotTo(R.frame(c))
  if c.inverted then

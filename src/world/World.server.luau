@@ -186,13 +186,13 @@ local function travel(player,cx,cz,below,source)
  local anchored=root.Anchored; root.Anchored=true
  local ok,err=xpcall(function()
   -- Abort rather than expose a teleport if the cover has not appeared.
-  while not cover.covered and player.Parent and os.clock()-cover.start<4 do task.wait(.05) end
+  while not cover.covered and player.Parent and os.clock()-cover.start<8 do task.wait(.05) end
   if not cover.covered or not player.Parent or character~=player.Character then error("Passage cover not acknowledged") end
-  prewarm(math.floor(x/64),math.floor(z/64),nextLayer,if nextLayer=="cave" then 2 else 1)
+  prewarm(math.floor(x/64),math.floor(z/64),nextLayer,3)
   if not player.Parent or character~=player.Character then return end
   local y=layerGround(x,z,nextLayer)
   local stand=Vector3.new(x,y+math.max(3,hum.HipHeight+root.Size.Y/2+.5),z)
-  pcall(function() player:RequestStreamAroundAsync(stand,5) end)
+  pcall(function() player:RequestStreamAroundAsync(stand,8) end)
   if not player.Parent or character~=player.Character then return end
   character:PivotTo(CFrame.new(stand))
   root.AssemblyLinearVelocity=Vector3.zero
@@ -204,7 +204,8 @@ local function travel(player,cx,cz,below,source)
   positions[tostring(player.UserId)]={stand.X,stand.Y,stand.Z}
   if player.UserId==ownerId then layer=nextLayer; lastPos=positions[tostring(player.UserId)] end
   survivalRevision+=1
-  task.wait(.20)
+  pcall(function() player:RequestStreamAroundAsync(stand,5) end)
+  task.wait(1.0)
  end,debug.traceback)
  if root.Parent then root.Anchored=anchored end
  passageReady[player]=nil; transitioning=false

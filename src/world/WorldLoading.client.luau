@@ -4,8 +4,9 @@ local RS=game:GetService("ReplicatedStorage")
 local Language=require(RS:WaitForChild("Language"))
 local event=RS:WaitForChild("WorldEvent")
 local p=Players.LocalPlayer
-local gui=Instance.new("ScreenGui"); gui.Name="WorldLoadingCover"; gui.IgnoreGuiInset=true; gui.ResetOnSpawn=false; gui.DisplayOrder=1000; gui.Parent=p:WaitForChild("PlayerGui")
-local root=Instance.new("CanvasGroup"); root.Size=UDim2.fromScale(1,1); root.BackgroundColor3=Color3.fromRGB(12,23,20); root.BorderSizePixel=0; root.Active=true; root.Parent=gui
+local gui=Instance.new("ScreenGui"); gui.Name="WorldLoadingCover"; gui.IgnoreGuiInset=true; gui.ScreenInsets=Enum.ScreenInsets.None; gui.ClipToDeviceSafeArea=false; gui.ResetOnSpawn=false; gui.DisplayOrder=1000; gui.Parent=p:WaitForChild("PlayerGui")
+local backdrop=Instance.new("Frame"); backdrop.Name="FullScreenShade"; backdrop.Size=UDim2.new(1,8,1,8); backdrop.Position=UDim2.fromOffset(-4,-4); backdrop.BackgroundColor3=Color3.fromRGB(12,23,20); backdrop.BorderSizePixel=0; backdrop.Active=true; backdrop.Parent=gui
+local root=Instance.new("Frame"); root.Size=UDim2.fromScale(1,1); root.BackgroundTransparency=1; root.BorderSizePixel=0; root.Parent=gui
 local function label(text,y,height,font)
  local l=Instance.new("TextLabel"); l.Size=UDim2.new(.9,0,0,height); l.Position=UDim2.new(.05,0,.5,y); l.BackgroundTransparency=1; l.TextColor3=Color3.fromRGB(241,229,197); l.Font=Enum.Font.GothamMedium; l.TextSize=font; l.TextWrapped=true; l.Text=text; l.Parent=root; return l
 end
@@ -38,12 +39,13 @@ local function update()
   if mode~="" then
    local was=gui.Enabled; gui.Enabled=true
    if mode=="travel" then
-    if not was then root.GroupTransparency=1 end
-    tween=Tween:Create(root,TweenInfo.new(.30,Enum.EasingStyle.Quad),{GroupTransparency=0})
-    tween.Completed:Once(function(state) if serial==id and state==Enum.PlaybackState.Completed then event:FireServer("passageCovered",p:GetAttribute("WildsPassageNonce")) end end); tween:Play()
-   else root.GroupTransparency=0 end
+    if not was then backdrop.BackgroundTransparency=1 end
+    root.Visible=false
+    tween=Tween:Create(backdrop,TweenInfo.new(.85,Enum.EasingStyle.Sine),{BackgroundTransparency=0})
+    tween.Completed:Once(function(state) if serial==id and state==Enum.PlaybackState.Completed then root.Visible=true; event:FireServer("passageCovered",p:GetAttribute("WildsPassageNonce")) end end); tween:Play()
+   else backdrop.BackgroundTransparency=0; root.Visible=true end
   else
-   tween=Tween:Create(root,TweenInfo.new(.45,Enum.EasingStyle.Quad),{GroupTransparency=1}); tween.Completed:Once(function(state) if serial==id and state==Enum.PlaybackState.Completed then gui.Enabled=false end end); tween:Play()
+   root.Visible=false; tween=Tween:Create(backdrop,TweenInfo.new(1.20,Enum.EasingStyle.Sine),{BackgroundTransparency=1}); tween.Completed:Once(function(state) if serial==id and state==Enum.PlaybackState.Completed then gui.Enabled=false end end); tween:Play()
   end
  end
  if mode=="load" then

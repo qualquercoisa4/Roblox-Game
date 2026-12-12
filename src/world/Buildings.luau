@@ -11,7 +11,9 @@ local B={}
 local records,folder,player,allowed,dirty,notify
 local live,index={},{}
 local doorTweens={}
-local nearChest
+local nearChests={}
+function B.setPlayer(p) player=p end
+function B.removePlayer(p) nearChests[p]=nil end
 local count=0
 local MAX=2500
 local function pos(e) return Vector3.new(e.p[1],e.p[2],e.p[3]) end
@@ -24,7 +26,7 @@ local function near(e,reach)
 end
 local function prompt(part,action,object,fn)
  local p=Instance.new("ProximityPrompt"); p.ActionText=action; p.ObjectText=object; p.MaxActivationDistance=18; p.RequiresLineOfSight=true; p.Parent=part
- p.Triggered:Connect(function(who) if who==player and allowed() then fn() end end)
+ p.Triggered:Connect(function(who) if allowed(who) then local previous=player; player=who; fn(); player=previous end end)
 end
 local function door(m,e,animate)
  local leaf=m:FindFirstChild("DoorLeaf"); if not leaf then return end
@@ -78,7 +80,7 @@ local function spawn(id,e)
    e.open=not e.open; door(m,e,true); dirty()
   end) end
  elseif e.kind=="chest" then
-  prompt(m.PrimaryPart,"Abrir","Baú",function() if near(e,20) then notify("chestOpen",id,e.slots) end end)
+  prompt(m.PrimaryPart,"Abrir","Baú",function() if near(e,20) then notify(player,"chestOpen",id,e.slots) end end)
  end
 end
 function B.init(record,p,canEdit,onDirty,send)
@@ -86,7 +88,7 @@ function B.init(record,p,canEdit,onDirty,send)
  folder=Instance.new("Folder"); folder.Name="PlacedBuildings"; folder.Parent=workspace
  for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); count+=1 end end
 end
-local lastCell,lastLayer,lastTick
+local lastSignature
 local wanted,queue={},{}
 local function nearbyIds(position,layer,radius)
  local cx,cz=math.floor(position.X/64),math.floor(position.Z/64); local out={}
@@ -103,19 +105,30 @@ function B.prepare(position,layer)
  local hit=workspace:Raycast(position+Vector3.new(0,.5,0),Vector3.new(0,-24,0),ray)
  if hit and hit.Normal.Y>.55 then return hit.Position.Y end
 end
-function B.tick(root)
- local now=os.clock(); if lastTick and now-lastTick<.18 then return end; lastTick=now
- local c=cell(root.Position); local layer=player:GetAttribute("WildsLayer") or "surface"
- if c~=lastCell or layer~=lastLayer then
-  lastCell,lastLayer=c,layer; wanted=nearbyIds(root.Position,layer,3); queue={}
+function B.tickAll(contexts)
+ local sig={}; local all={}; local roots={}
+ for p in pairs(contexts) do
+  local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if hr then
+   local layer=p:GetAttribute("WildsLayer") or "surface"; table.insert(sig,tostring(p.UserId)..":"..cell(hr.Position)..":"..layer); table.insert(roots,hr.Position)
+   for id in pairs(nearbyIds(hr.Position,layer,3)) do all[id]=true end
+  end
+ end
+ table.sort(sig); local signature=table.concat(sig,"|")
+ if signature~=lastSignature then
+  lastSignature=signature; wanted=all; queue={}
   for id,m in pairs(live) do if not wanted[id] then m:Destroy(); live[id]=nil end end
   for id in pairs(wanted) do if not live[id] then table.insert(queue,id) end end
-  table.sort(queue,function(a,b) return (pos(records[a])-root.Position).Magnitude>(pos(records[b])-root.Position).Magnitude end)
+  local function distance(id) local d=math.huge; for _,p in ipairs(roots) do d=math.min(d,(pos(records[id])-p).Magnitude) end; return d end
+  table.sort(queue,function(a,b) return distance(a)>distance(b) end)
  end
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
+end
+function B.tick(root)
+ local layer=player:GetAttribute("WildsLayer") or "surface"
  local closest,dist=nil,20
  for id in pairs(nearbyIds(root.Position,layer,1)) do local e=records[id]; if e.kind=="chest" and live[id] then local d=(pos(e)-root.Position).Magnitude; if d<=dist then closest,dist=id,d end end end
- if closest~=nearChest then nearChest=closest; notify("chestNear",closest,closest and records[closest].slots or nil) end
+ if closest~=nearChests[player] then nearChests[player]=closest; notify(player,"chestNear",closest,closest and records[closest].slots or nil) end
 end
 local function aim(point)
  if typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end
@@ -177,6 +190,8 @@ function B.chestState(id)
 end
 function B.transfer(id,bag,options)
  local e=chest(id)
- return e~=nil and ChestRules.transfer(Items,bag,e.slots,options)
+ if not e or not ChestRules.transfer(Items,bag,e.slots,options) then return false end
+ for who,nearId in pairs(nearChests) do if who~=player and nearId==id and who.Parent then notify(who,"chestState",id,e.slots) end end
+ return true
 end
 return B

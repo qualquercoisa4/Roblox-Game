@@ -482,7 +482,7 @@ local function targetAt(screen)
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
  local node=hit and hit.Instance
  while node and node~=workspace do
-  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("OreKind")) then return node end
+  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("OreKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
   node=node.Parent
  end
 end
@@ -491,7 +491,7 @@ local function attack(target)
  if not ready() or open or os.clock()-lastSwing<.75 then return end
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
- if not d.tier and d.model~="axe" and d.model~="stone_axe" then return end
+ if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.kind~="weapon" then return end
  lastSwing=os.clock(); remote:FireServer("attack",target)
 end
 local rotation=0

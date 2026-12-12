@@ -29,6 +29,18 @@ local lastFurnaceId,lastFurnaceSignature
 local dropCount=0
 local MAX_DROPS=3500
 local started=false
+local contexts={}
+local function flush()
+ local c=player and contexts[player]; if not c then return end
+ c.inventory=inventory; c.lastAttack=lastAttack; c.lastAction=lastAction; c.lastSync=lastSync; c.actionTokens=actionTokens
+ c.equipped=equipped; c.rig=rig; c.bag=bag; c.lastRepair=lastRepair; c.lastFurnaceId=lastFurnaceId; c.lastFurnaceSignature=lastFurnaceSignature
+end
+local function selectPlayer(p)
+ flush(); local c=contexts[p]; if not c then return false end
+ player=p; inventory=c.inventory; lastAttack=c.lastAttack or -10; lastAction=c.lastAction or 0; lastSync=c.lastSync or 0; actionTokens=c.actionTokens or 24
+ equipped=c.equipped; rig=c.rig; bag=c.bag; lastRepair=c.lastRepair or 0; lastFurnaceId=c.lastFurnaceId; lastFurnaceSignature=c.lastFurnaceSignature
+ Buildings.setPlayer(p); return true
+end
 local function send(ack)
  if player and player.Parent and inventory then remote:FireClient(player,"state",inventory.slots,inventory.selected,inventory.revision,ack) end
 end
@@ -41,7 +53,7 @@ local function root()
  if h and h.Health>0 then return c:FindFirstChild("HumanoidRootPart") end
 end
 local function usable()
- return started and allowed and allowed() and root()~=nil
+ return started and allowed and allowed(player) and root()~=nil
 end
 local function selected()
  local s=inventory and inventory.slots[inventory.selected]
@@ -119,8 +131,8 @@ local function pickupTick()
  for id,d in pairs(drops) do
   local origin=Vector3.new(d.p[1],d.p[2],d.p[3])
   local distance=(origin-pos).Magnitude
-  if distance>96 or os.time()<d.available then deleteVisual(id)
-  else
+  if os.time()<d.available then deleteVisual(id)
+  elseif distance<=96 then
    local m=visuals[id] or spawnDrop(id,d)
    local target=pos+Vector3.new(0,.25,0)
    local current=m:GetPivot()
@@ -286,19 +298,41 @@ local function attack(target)
  if not def or not slot then return end
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe"
- if not isPick and not isAxe then return end
+ local isSword=def.kind=="weapon"
+ if not isPick and not isAxe and not isSword then return end
  local hr=root(); if not hr then return end
 
  lastAttack=os.clock()
  local tree,entry
- if isPick then tree=findOre(hr,target) else tree,entry=findTree(hr,target) end
- local c=player.Character; local item=slot.id; local layer=player:GetAttribute("WildsLayer")
+ if isPick then tree=findOre(hr,target) elseif isAxe then tree,entry=findTree(hr,target) end
+ local attacker=player; local c=attacker.Character; local item=slot.id; local layer=attacker:GetAttribute("WildsLayer")
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  task.delay(.30,function()
-  if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer or not tree or not tree.Parent then return end
+  if not selectPlayer(attacker) then return end
+  if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer then return end
   local d,current=selected()
   if not current or current.id~=item then return end
   local now=root()
+  if isSword then
+   if workspace:GetAttribute("WorldMode")~="PvP" then return end
+   local best,score
+   for other in pairs(contexts) do
+    if other~=player and allowed(other) and other:GetAttribute("WildsLayer")==layer then
+     local ch=other.Character; local h=ch and ch:FindFirstChildOfClass("Humanoid"); local part=ch and ch:FindFirstChild("HumanoidRootPart")
+     if h and h.Health>0 and part then
+      local delta=part.Position-now.Position; local distance=delta.Magnitude
+      if distance>.05 and distance<=9 and (target==ch or now.CFrame.LookVector:Dot(delta.Unit)>.15) then
+       local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances={c}; params.IgnoreWater=true
+       local hit=workspace:Raycast(now.Position,delta,params)
+       if (not hit or hit.Instance:IsDescendantOf(ch)) and (not score or distance<score) then best,score=h,distance end
+      end
+     end
+    end
+   end
+   if best then best:TakeDamage(d.damage or 5) end
+   return
+  end
+  if not tree or not tree.Parent then return end
   if isPick then
    if findOre(now,tree)==tree then mine(tree,d) end
   else
@@ -308,7 +342,7 @@ local function attack(target)
  end)
 end
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
- if p~=player or not inventory then return end
+ if not contexts[p] or not selectPlayer(p) or not inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
  if action=="sync" then
   if os.clock()-lastSync>.25 then
@@ -317,7 +351,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   return
  end
- if not started or not allowed or not allowed() then send(ack); return end
+ if not started or not allowed or not allowed(p) then send(ack); return end
  if action=="attack" then if not root() then return end; attack(if typeof(a)=="Instance" then a else nil); return end
  if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  local now=os.clock()
@@ -396,47 +430,62 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
 end)
 function Survival.init(record,p,canEdit,dirty)
- player=p; allowed=canEdit; onDirty=dirty
- inventory=Inv.new(Items,record.inventory)
+ allowed=canEdit; onDirty=dirty
  Benches.init(record)
- Buildings.init(record,p,canEdit,dirty,function(...) if p.Parent then remote:FireClient(p,...) end end)
+ Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end)
  drops=record.drops or {}
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
- player.CharacterAdded:Connect(function(c) task.defer(attachCharacter,c) end)
- player.CharacterAppearanceLoaded:Connect(function(c) task.defer(attachCharacter,c) end)
- if player.Character then task.spawn(attachCharacter,player.Character) end
+end
+function Survival.add(p,saved)
+ if contexts[p] then return end
+ contexts[p]={inventory=Inv.new(Items,saved)}
+ local function attached(c) if selectPlayer(p) then attachCharacter(c); flush() end end
+ p.CharacterAdded:Connect(function(c) task.defer(attached,c) end)
+ p.CharacterAppearanceLoaded:Connect(function(c) task.defer(attached,c) end)
+ if p.Character then task.defer(attached,p.Character) end
+ selectPlayer(p); send()
+end
+function Survival.remove(p)
+ flush()
+ local c=contexts[p]; if not c then return nil end
+ contexts[p]=nil; Buildings.removePlayer(p)
+ if player==p then player=nil; inventory=nil end
+ return {slots=c.inventory.slots,selected=c.inventory.selected}
 end
 function Survival.prepareBuildings(position,layer)
  return Buildings.prepare(position,layer)
 end
 function Survival.start()
- started=true; send()
+ started=true
  task.spawn(function()
-  while player.Parent do
-   if usable() then
-    pickupTick()
-    if os.clock()-lastRepair>=.5 then
-     lastRepair=os.clock(); repairBackpack(player.Character); equip()
-    end
-    if os.clock()-lastStation>=.18 then
-     lastStation=os.clock()
-     Buildings.tick(root())
-     local changed,id,state=Benches.tick(player,root())
-     if changed then onDirty() end
-     local signature=state and table.concat({state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
-     if id~=lastFurnaceId or signature~=lastFurnaceSignature then
-      lastFurnaceId,lastFurnaceSignature=id,signature
-      remote:FireClient(player,"furnace",id,state)
+  while started do
+   local stationTick=os.clock()-lastStation>=.18
+   if stationTick then lastStation=os.clock(); Buildings.tickAll(contexts); if Benches.tickAll(contexts) then onDirty() end end
+   for p in pairs(contexts) do
+    if p.Parent and selectPlayer(p) and usable() then
+     pickupTick()
+     if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); equip() end
+     if stationTick then
+      Buildings.tick(root())
+      local id,state=Benches.nearest(root().Position)
+      p:SetAttribute("NearWorkbench",Benches.near(root().Position))
+      local signature=state and table.concat({state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
+      if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
     end
    end
+   flush()
+   if stationTick then for id,m in pairs(visuals) do local d=drops[id]; local close=false; if d then local at=Vector3.new(table.unpack(d.p)); for p in pairs(contexts) do local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-at).Magnitude<=96 then close=true; break end end end; if not close then deleteVisual(id) end end end
    task.wait(.09)
   end
  end)
 end
 function Survival.snapshot()
- return inventory and {slots=inventory.slots,selected=inventory.selected} or nil,drops
+ flush()
+ local out={}
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected} end
+ return out,drops
 end
 return Survival

@@ -56,22 +56,17 @@ function B.access(id,pos)
  local e=type(id)=="string" and records[id]
  if e and e.kind=="furnace" and (cf(e).Position-pos).Magnitude<=15 then return e.state end
 end
-function B.tick(player,root)
- local pos=root.Position
+function B.tickAll(contexts)
  local now=os.clock(); local dt=math.clamp(now-lastTick,0,1); lastTick=now
  local changed=false
  for id,e in pairs(records) do
   if e.kind=="furnace" and F.advance(e.state,dt) then changed=true end
-  local distance=(cf(e).Position-pos).Magnitude
-  if distance<=190 then
-   if not live[id] then spawn(id,e) end
-   if e.kind=="furnace" then flames(live[id],e) end
+  local close=false
+  for p in pairs(contexts) do local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart"); if hr and (cf(e).Position-hr.Position).Magnitude<=190 then close=true; break end end
+  if close then if not live[id] then spawn(id,e) end; if e.kind=="furnace" then flames(live[id],e) end
   elseif live[id] then live[id]:Destroy(); live[id]=nil end
  end
- local near=B.near(pos)
- if player:GetAttribute("NearWorkbench")~=near then player:SetAttribute("NearWorkbench",near) end
- local id,state=B.nearest(pos)
- return changed,id,state
+ return changed
 end
 function B.place(player,point,turn,kind,candidate)
  if kind~="bench" and kind~="furnace" then return false,"Estação inválida." end

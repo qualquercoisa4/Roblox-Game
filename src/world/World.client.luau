@@ -13,6 +13,15 @@ end
 local loading=label(overlay,"Gerando terreno...",UDim2.fromScale(.9,.3),UDim2.fromScale(.05,.35),26)
 local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
+local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); healthBox.Position=UDim2.fromOffset(12,52); healthBox.BackgroundColor3=Color3.fromRGB(42,29,29); healthBox.Parent=gui
+local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(174,55,53); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
+local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2
+local function health(c)
+ local h=c:WaitForChild("Humanoid",10); if not h then return end
+ local function draw() healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text=math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
+ h.HealthChanged:Connect(draw); h:GetPropertyChangedSignal("MaxHealth"):Connect(draw); draw()
+end
+player.CharacterAdded:Connect(health); if player.Character then task.spawn(health,player.Character) end
 local UIS=game:GetService("UserInputService")
 local GuiService=game:GetService("GuiService")
 local Language=require(RS:WaitForChild("Language"))
@@ -124,6 +133,7 @@ local function refresh()
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
 	overlay.Visible=not workspace:GetAttribute("WorldReady")
 	header.Visible=showTitle and not overlay.Visible
+ healthBox.Visible=not overlay.Visible and not menuOpen
 	saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and saveStatus.Text~="Salvo"
 end
 for _,a in ipairs({"WorldName","WorldSize","WorldReady","GenerationStatus","GenerationError","GenerationProgress","SaveStatus"}) do workspace:GetAttributeChangedSignal(a):Connect(refresh) end

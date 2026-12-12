@@ -79,6 +79,9 @@
         },
         "SwimController": {
           "$path": "src/world/Swim.client.luau"
+        },
+        "ResourceEffects": {
+          "$path": "src/world/ResourceEffects.client.luau"
         }
       }
     },

@@ -2,6 +2,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local Tween=game:GetService("TweenService")
 local Run=game:GetService("RunService")
+local Tags=game:GetService("CollectionService")
 local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
@@ -21,6 +22,8 @@ CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
 local player,inventory,drops,allowed,onDirty,dropFolder,fallFolder
 local visuals,damage={},{}
+local magnets={}
+local EFFECT_TAG="WildsResourceMotion"
 local lastAttack,lastAction,lastSync=0,0,0
 local actionTokens=24
 local equipped,rig,bag
@@ -99,11 +102,12 @@ local function ground(x,z)
  local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-155,0),params)
  return if hit then hit.Position.Y else Chunk.height(x,z)
 end
-local function capacity(id)
+local function capacity(id,inv)
  local d=Items.Definitions[id]
+ if not d then return 0 end
  local n=0
  for i=1,Items.Slots do
-  local s=inventory.slots[i]
+  local s=inv.slots[i]
   if not s then n+=d.max elseif s.id==id then n+=d.max-s.n end
  end
  return n
@@ -117,6 +121,11 @@ local function spawnDrop(id,d)
  local m=Models.make(kind); m.Name="Drop_"..id
  m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" or kind=="stone" or kind=="coal" or kind=="iron_ore" or kind=="bench" then 0 else math.pi/2))
  if kind=="bench" or kind=="furnace" then m:ScaleTo(.3) elseif BuildModels.isPiece(kind) then m:ScaleTo(.12) end
+ m:SetAttribute("MotionKind","drop")
+ m:SetAttribute("MotionBase",m:GetPivot())
+ m:SetAttribute("MagnetUser",0)
+ for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end end
+ Tags:AddTag(m,EFFECT_TAG)
  m.Parent=dropFolder
  visuals[id]=m
  return m
@@ -124,34 +133,100 @@ end
 local function deleteVisual(id)
  if visuals[id] then visuals[id]:Destroy(); visuals[id]=nil end
 end
+-- Single authoritative attraction per drop, regardless of player iteration order.
+-- The server never moves the replicated model every tick; only target changes replicate.
 local function pickupTick()
- local hr=root()
- if not hr then return end
- local pos=hr.Position
+ flush()
+ local now=workspace:GetServerTimeNow()
+ local unix=os.time()
+ local active={}
+ for p,c in pairs(contexts) do
+  local char=p.Character
+  local h=char and char:FindFirstChildOfClass("Humanoid")
+  local hr=char and char:FindFirstChild("HumanoidRootPart")
+  if p.Parent and h and h.Health>0 and hr and allowed(p) then
+   active[p]={pos=hr.Position,inv=c.inventory,layer=p:GetAttribute("WildsLayer") or "surface"}
+  end
+ end
+ local changed={}
+ local spawned=0
  for id,d in pairs(drops) do
   local origin=Vector3.new(d.p[1],d.p[2],d.p[3])
-  local distance=(origin-pos).Magnitude
-  if os.time()<d.available then deleteVisual(id)
-  elseif distance<=96 then
-   local m=visuals[id] or spawnDrop(id,d)
-   local target=pos+Vector3.new(0,.25,0)
-   local current=m:GetPivot()
-   if distance<=12 and capacity(d.id)>0 then
-    local delta=target-current.Position
-    if delta.Magnitude<=2.3 then
-     -- One non-yielding transaction: inventory + persistent drop balance.
-     local n=Inv.add(Items,inventory,d.id,d.n)
-     if n>0 then
-      d.n-=n
-      if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
-      else m:PivotTo(CFrame.new(origin)); end
-      onDirty(); send(); equip(); message("+"..n.." "..Items.Definitions[d.id].name)
-     end
-    else m:PivotTo(current+delta.Unit*math.min(delta.Magnitude,2.7)) end
-   elseif (current.Position-origin).Magnitude>.1 then
-    m:PivotTo(CFrame.new(origin)*current.Rotation)
+  local layer=if origin.Y< -184 then "cave" else "surface"
+  local visible=false
+  local target,dist=nil,12
+  for p,c in pairs(active) do
+   if c.layer==layer then
+    local distance=(origin-c.pos).Magnitude
+    if distance<=96 then visible=true end
+    if distance<=12 and capacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
    end
   end
+  local current=magnets[id]
+  if current then
+   local c=active[current.player]
+   if c and c.layer==layer and (origin-c.pos).Magnitude<=12 and capacity(d.id,c.inv)>0 then
+    target=current.player; dist=(origin-c.pos).Magnitude
+   else
+    magnets[id]=nil; current=nil
+    if visuals[id] then visuals[id]:SetAttribute("MagnetUser",0) end
+   end
+  end
+  if not visible or unix<d.available then
+   magnets[id]=nil; deleteVisual(id)
+  else
+   local model=visuals[id]
+   if not model and spawned<12 then model=spawnDrop(id,d); spawned+=1 end
+   if model then
+    if target and not current then
+     -- Set the timing first, then publish the target as the final change.
+     local duration=math.clamp(dist/30,.12,.40)
+     current={player=target,start=now,duration=duration}
+     magnets[id]=current
+     model:SetAttribute("MagnetStart",now)
+     model:SetAttribute("MagnetDuration",duration)
+     model:SetAttribute("MagnetUser",target.UserId)
+    end
+    if current and target and now>=current.start+current.duration then
+     local c=active[target]
+     if c and (origin-c.pos).Magnitude<=12 then
+      local n=Inv.add(Items,c.inv,d.id,d.n)
+      if n>0 then
+       d.n-=n; onDirty()
+       changed[target]=changed[target] or {}
+       changed[target][d.id]=(changed[target][d.id] or 0)+n
+      end
+      magnets[id]=nil
+      if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
+      else model:SetAttribute("MagnetUser",0) end
+     end
+    end
+   end
+  end
+ end
+ -- One inventory snapshot and one notice per player per tick, not per item.
+ for p,loot in pairs(changed) do
+  local inv=active[p].inv
+  if p.Parent then
+   remote:FireClient(p,"state",inv.slots,inv.selected,inv.revision)
+   local parts={}
+   for id,n in pairs(loot) do table.insert(parts,"+"..n.." "..Items.Definitions[id].name) end
+   table.sort(parts); remote:FireClient(p,"notice",table.concat(parts," · "))
+  end
+ end
+end
+local function motion(model,kind,base,axis,duration)
+ local start=workspace:GetServerTimeNow()
+ model:SetAttribute("MotionBase",base)
+ model:SetAttribute("MotionAxis",axis)
+ model:SetAttribute("MotionDuration",duration)
+ model:SetAttribute("MotionStart",start)
+ model:SetAttribute("MotionKind",kind)
+ Tags:AddTag(model,EFFECT_TAG)
+ if kind~="fall" then
+  task.delay(duration+.1,function()
+   if model.Parent and model:GetAttribute("MotionStart")==start and model:GetAttribute("MotionKind")==kind then Tags:RemoveTag(model,EFFECT_TAG) end
+  end)
  end
 end
 local function findTree(hr,target)
@@ -194,22 +269,11 @@ local function impact(tree,entry,hr)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
  remote:FireClient(player,"hit",tree,math.max(0,10-n))
  if n<10 then
-  -- Shake from a fixed pivot, restore exactly, never fight the fall animation.
   local original=tree:GetPivot()
   local p=original.Position
   local d=Vector3.new(p.X-hr.Position.X,0,p.Z-hr.Position.Z)
   local dir=if d.Magnitude>.01 then d.Unit else Vector3.xAxis
-  local axis=Vector3.yAxis:Cross(dir)
-  task.spawn(function()
-   local start=os.clock()
-   while tree.Parent and not tree:GetAttribute("Falling") do
-    local t=math.clamp((os.clock()-start)/.32,0,1)
-    local angle=math.sin(t*math.pi*3.6)*(1-t)*math.rad(3.4)
-    tree:PivotTo(CFrame.new(p)*CFrame.fromAxisAngle(axis,angle)*original.Rotation)
-    if t>=1 then tree:PivotTo(original); break end
-    task.wait(.025)
-   end
-  end)
+  motion(tree,"shake",original,Vector3.yAxis:Cross(dir),.32)
   return
  end
  if dropCount+3>MAX_DROPS then
@@ -233,17 +297,8 @@ local function impact(tree,entry,hr)
  for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
  Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
  onDirty()
- local axis=Vector3.yAxis:Cross(dir)
- task.spawn(function()
-  local startedAt=os.clock()
-  while tree.Parent do
-   local t=math.clamp((os.clock()-startedAt)/2.5,0,1)
-   tree:PivotTo(CFrame.new(q)*CFrame.fromAxisAngle(axis,math.rad(89)*(t*t))*base.Rotation)
-   if t>=1 then break end
-   task.wait(.033)
-  end
-  if tree.Parent then tree:Destroy() end
- end)
+ motion(tree,"fall",base,Vector3.yAxis:Cross(dir),2.5)
+ task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
 end
 local function findOre(hr,target)
  local p=hr.Position; local best,score
@@ -280,9 +335,7 @@ local function mine(m,def)
  m:SetAttribute("HitsRemaining",left)
  remote:FireClient(player,"hit",m,left)
  if left>0 then
-  local base=m:GetPivot()
-  m:PivotTo(base*CFrame.new(.18,0,0))
-  task.delay(.12,function() if m.Parent then m:PivotTo(base) end end)
+  motion(m,"ore",m:GetPivot(),Vector3.xAxis,.18)
   return
  end
  if not Minerals.mine(m) then return end
@@ -463,9 +516,9 @@ function Survival.start()
   while started do
    local stationTick=os.clock()-lastStation>=.18
    if stationTick then lastStation=os.clock(); Buildings.tickAll(contexts); if Benches.tickAll(contexts) then onDirty() end end
+   pickupTick()
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
-     pickupTick()
      if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); equip() end
      if stationTick then
       Buildings.tick(root())
@@ -477,7 +530,6 @@ function Survival.start()
     end
    end
    flush()
-   if stationTick then for id,m in pairs(visuals) do local d=drops[id]; local close=false; if d then local at=Vector3.new(table.unpack(d.p)); for p in pairs(contexts) do local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-at).Magnitude<=96 then close=true; break end end end; if not close then deleteVisual(id) end end end
    task.wait(.09)
   end
  end)

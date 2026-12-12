@@ -94,6 +94,9 @@
         },
         "SwordEffects": {
           "$path": "src/world/SwordEffects.client.luau"
+        },
+        "CreatureArt": {
+          "$path": "src/world/CreatureArt.client.luau"
         }
       }
     },
@@ -162,6 +165,9 @@
       },
       "FoodRules": {
         "$path": "src/shared/FoodRules.luau"
+      },
+      "FacetedGeometry": {
+        "$path": "src/shared/FacetedGeometry.luau"
       }
     }
   }

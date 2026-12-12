@@ -1,79 +1,136 @@
--- Base generator version remains frozen. New biome patches are separate profiles.
+-- Retain the exact pre-0.1.8 profiles for protected chunks; new terrain uses the natural field.
 local Versions=require(script.Parent:WaitForChild("GeneratorVersions"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Coast=require(script.Parent:WaitForChild("Coast"))
+local Forest=require(script.Parent:WaitForChild("ForestV1"))
+local RS=game:GetService("ReplicatedStorage")
+local Natural=require(RS:WaitForChild("NaturalWorld"))
+local Water=require(RS:WaitForChild("WaterSurface"))
 local Chunk={Size=64,Resolution=4}
 local modules={[1]="GeneratorV1"}
-local active,layout
+local active,layout,natural
 local profiles={}
+local function oldProfile(cx,cz)
+ local p=Layout.patchAt(layout,cx,cz)
+ if not p then return nil end
+ local pr=profiles[p]
+ if cx==p.minX or cx==p.maxX or cz==p.minZ or cz==p.maxZ then return {height=pr.height,surface=pr.surface} end
+ return pr
+end
+local function oldHeight(x,z,base)
+ local p=oldProfile(math.floor(x/64),math.floor(z/64))
+ return if p and p.height then p.height(x,z,base) else base(x,z)
+end
+local function oldBiome(x,z)
+ local p=Layout.patchAt(layout,math.floor(x/64),math.floor(z/64))
+ return if p and p.id=="desert" and math.min(x-p.minX*64,(p.maxX+1)*64-x,z-p.minZ*64,(p.maxZ+1)*64-z)>64 then "desert" else "forest"
+end
+local function landHeight(x,z,base)
+ if not natural then return oldHeight(x,z,base) end
+ local factor=natural.protect(x,z)
+ if factor<=0 then return oldHeight(x,z,base) end
+ local h=base(x,z)
+ -- Fade old patch topography out near protected land. No sudden cliffs at old chunk edges.
+ if factor<1 then h=oldHeight(x,z,base)+(h-oldHeight(x,z,base))*factor end
+ return natural.height(x,z,h,false)
+end
+local function waterStrips(parent,cx,cz,height)
+ for iz=0,15 do
+  local z=cz*64+iz*4+2; local start=nil; local last=nil
+  for ix=0,16 do
+   local x=cx*64+ix*4+2
+   local level=if ix<16 then natural.wet(x,z,height(x,z)) else nil
+   if level~=last then
+    if start~=nil then
+     local length=(ix-start)*4
+     Water.create(parent,cx*64+start*4+length*.5,z,last,4,{width=length,length=4,depth=24,color=Color3.fromRGB(58,139,150),transparency=.23})
+    end
+    start=if level then ix else nil; last=level
+   end
+  end
+ end
+end
 function Chunk.init(seed,size,version,record)
-	assert(Versions.supports(version) and modules[version],"Unsupported generator version")
-	assert(not active,"Generator already selected")
-	active=require(script.Parent:WaitForChild(modules[version]))
-	assert(active.Size==Chunk.Size,"Unsupported chunk scale")
-	layout=record.layout
-	for _,patch in ipairs(layout.patches) do
-		local def=Catalog.find(patch.id,patch.revision)
-		assert(def and def.profile,"Missing saved biome profile: "..tostring(patch.id))
-		local raw=def.profile(record,patch)
-		local function weight(x,z)
-			local d=math.min(x-patch.minX*64,(patch.maxX+1)*64-x,z-patch.minZ*64,(patch.maxZ+1)*64-z)
-			local t=math.clamp(d/128,0,1)
-			return t*t*(3-2*t)
-		end
-		profiles[patch]={
-			height=raw.height and function(x,z,base)
-				local t=weight(x,z)
-				local h=base(x,z)
-				return h+(raw.height(x,z,base)-h)*t
-			end or nil,
-			surface=raw.surface and function(x,z,base)
-				return if weight(x,z)>.5 then raw.surface(x,z,base) else base
-			end or nil,
-			populate=raw.populate,
-		}
-	end
-	active.init(seed,size,layout.bounds)
-	Coast.init(layout.bounds,Chunk.height)
+ assert(Versions.supports(version) and modules[version],"Unsupported generator version")
+ assert(not active,"Generator already selected")
+ active=require(script.Parent:WaitForChild(modules[version]))
+ layout=record.layout
+ for _,patch in ipairs(layout.patches) do
+  local def=Catalog.find(patch.id,patch.revision); assert(def and def.profile,"Missing saved biome profile")
+  local raw=def.profile(record,patch)
+  local function weight(x,z)
+   local d=math.min(x-patch.minX*64,(patch.maxX+1)*64-x,z-patch.minZ*64,(patch.maxZ+1)*64-z)
+   local t=math.clamp(d/128,0,1); return t*t*(3-2*t)
+  end
+  profiles[patch]={
+   height=raw.height and function(x,z,base) local h=base(x,z); return h+(raw.height(x,z,base)-h)*weight(x,z) end or nil,
+   surface=raw.surface and function(x,z,base) return if weight(x,z)>.5 then raw.surface(x,z,base) else base end or nil,
+   populate=raw.populate,
+  }
+ end
+ if layout.natural then
+  local frozen={explored=layout.natural.protected}
+  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end)
+ end
+ active.init(seed,size,layout.bounds)
+ Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)
 end
 function Chunk.land(cx,cz) return Layout.inside(layout.bounds,cx,cz) end
-function Chunk.valid(cx,cz)
-	return cx>=-Layout.OceanLimit and cx<Layout.OceanLimit and cz>=-Layout.OceanLimit and cz<Layout.OceanLimit
-end
-local function profile(cx,cz)
-	local p=Layout.patchAt(layout,cx,cz)
-	if not p then return nil end
-	local pr=profiles[p]
-	-- Keep base vegetation in the transition ring; new vegetation starts inside.
-	if cx==p.minX or cx==p.maxX or cz==p.minZ or cz==p.maxZ then return {height=pr.height,surface=pr.surface} end
-	return pr
-end
+function Chunk.valid(cx,cz) return cx>=-Layout.OceanLimit and cx<Layout.OceanLimit and cz>=-Layout.OceanLimit and cz<Layout.OceanLimit end
 function Chunk.biome(x,z)
- local cx,cz=math.floor(x/64),math.floor(z/64)
- local p=Layout.patchAt(layout,cx,cz)
- if not p then return "forest" end
- if p.id=="desert" and math.min(x-p.minX*64,(p.maxX+1)*64-x,z-p.minZ*64,(p.maxZ+1)*64-z)>64 then return "desert" end
- return "forest"
+ if natural and natural.protect(x,z)>=.55 then return natural.biome(x,z) end
+ return oldBiome(x,z)
 end
 function Chunk.height(x,z)
-	local cx,cz=math.floor(x/64),math.floor(z/64)
-	if not Chunk.land(cx,cz) then return Coast.height(x,z) end
-	local p=profile(cx,cz)
-	return if p and p.height then p.height(x,z,active.height) else active.height(x,z)
+ if not Chunk.land(math.floor(x/64),math.floor(z/64)) then return Coast.height(x,z) end
+ return landHeight(x,z,active.height)
 end
 function Chunk.has(cx,cz) return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
+local function profile(cx,cz)
+ local old=oldProfile(cx,cz)
+ if not natural or natural.protect(cx*64+32,cz*64+32)==0 then return old end
+ return {
+  height=landHeight,
+  surface=function(x,z,base)
+   if natural.protect(x,z)<.55 then return if old and old.surface then old.surface(x,z,base) else base end
+   local d,w=natural.river(x,z)
+   return if d<w+6 or natural.biome(x,z)=="desert" then Enum.Material.Sand else base
+  end,
+  populate=function(parent,x,z,sx,sz,height)
+   Forest.populate(parent,x,z,sx,sz,height)
+   for _,obj in ipairs(parent:GetChildren()) do
+    if obj:IsA("Model") or obj:IsA("BasePart") then
+     local at=obj:GetPivot().Position
+     local d,w=natural.river(at.X,at.Z)
+     if natural.protect(at.X,at.Z)>.55 and (natural.biome(at.X,at.Z)=="desert" or d<w+(if obj:IsA("Model") then 9 else 3)) then obj:Destroy() end
+    end
+   end
+   local rng=Random.new((x*73856093+z*19349663+math.floor(sx*100000)+math.floor(sz*10000)+7643)%2147483647)
+   for i=1,4 do
+    local px,pz=x*64+rng:NextNumber(6,58),z*64+rng:NextNumber(6,58)
+    local d,w=natural.river(px,pz)
+    if natural.biome(px,pz)=="desert" and d>w+12 and rng:NextNumber()<.48 then
+     local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}
+     local hit=workspace:Raycast(Vector3.new(px,115,pz),Vector3.new(0,-145,0),params)
+     if hit and hit.Normal.Y>.72 then Catalog.cactus(parent,px,hit.Position.Y,pz,rng:NextNumber(.65,1.15),rng:NextNumber(0,math.pi*2)) end
+    end
+   end
+   waterStrips(parent,x,z,height)
+  end
+ }
+end
 function Chunk.generate(cx,cz)
-	if not Chunk.valid(cx,cz) then return end
-	if Chunk.land(cx,cz) then active.generate(cx,cz,profile(cx,cz)) else Coast.generate(cx,cz) end
+ if not Chunk.valid(cx,cz) then return end
+ if Chunk.land(cx,cz) then active.generate(cx,cz,profile(cx,cz)) else Coast.generate(cx,cz) end
 end
 function Chunk.entries()
-	local all={}
-	for k,v in pairs(active.entries()) do all[k]=v end
-	for k,v in pairs(Coast.entries()) do all[k]=v end
-	return all
+ local all={}
+ for k,v in pairs(active.entries()) do all[k]=v end
+ for k,v in pairs(Coast.entries()) do all[k]=v end
+ return all
 end
 function Chunk.remove(cx,cz)
-	if Chunk.land(cx,cz) then active.remove(cx,cz) else Coast.remove(cx,cz) end
+ if Chunk.land(cx,cz) then active.remove(cx,cz) else Coast.remove(cx,cz) end
 end
 return Chunk

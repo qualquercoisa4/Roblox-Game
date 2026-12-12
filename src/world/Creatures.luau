@@ -11,15 +11,15 @@ local last=os.clock()
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function unit(v) return if v.Magnitude>.01 then v.Unit else Vector3.zAxis end
 local function rotated(v,a) return CFrame.Angles(0,a,0):VectorToWorldSpace(v) end
+local surfaceRay=RaycastParams.new(); surfaceRay.FilterType=Enum.RaycastFilterType.Include; surfaceRay.FilterDescendantsInstances={workspace.Terrain}; surfaceRay.IgnoreWater=true
 local function surface(at,strict)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
- if not Chunk.land(x,z) or not Chunk.has(x,z) or Chunk.biome(at.X,at.Z)=="desert" then return nil end
+ if not Chunk.has(x,z) or Chunk.biome(at.X,at.Z)=="desert" then return nil end
  local y=Chunk.height(at.X,at.Z)
- local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace.Terrain}; q.IgnoreWater=true
- local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),q)
+ local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),surfaceRay)
  if not hit or (strict and hit.Normal.Y<.76) then return nil end
  local sea=Water.surfaceAt(hit.Position)
- if sea and sea>hit.Position.Y then return nil end
+ if sea and sea-hit.Position.Y>.4 then return nil end
  return hit.Position
 end
 local function sight(from,to,exclude,target)

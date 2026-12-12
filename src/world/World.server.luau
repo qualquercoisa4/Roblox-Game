@@ -282,7 +282,7 @@ local function start(player,record)
 	workspace:SetAttribute("WorldSize",record.size)
 	workspace:SetAttribute("WorldSeed",record.seed)
 	workspace:SetAttribute("WorldId",worldId)
-	local layout,changed=Layout.plan(record,Catalog.Definitions)
+	local layout,changed=Layout.enableNatural(record)
 	record.layout=layout
 	local upgradeCave=not record.cavePlan or record.cavePlan.networkVersion~=2
 	local cavePlan,caveChanged=Caves.plan(record)

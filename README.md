@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.7a
+# Blank Wilds 0.1.8
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -108,3 +108,7 @@ Add immutable desert and river-valley patches via existing layout planner, prese
 
 ### 0.1.7a — Eating feedback
 Three .40s bites progressively shrink the cooked meat mesh while retaining the bone, with lightweight local crumbs at the mouth. Restore original mesh size on cancellation or completion. No new sound asset assumed; animation requires R6/R15 and mobile live testing.
+
+
+## 0.1.8 — Natural world generation and coastline fixes
+Continuous climate nuclei with noise-warped desert boundaries, broad dune regions and vegetation based on the local climate rather than a square patch. Four to seven seed-dependent radial rivers, with sources near spawn, meanders, branches, variable widths and mouths extending through the shore to the ocean; graded beds and custom swimming water. Existing worlds freeze explored/edited chunks, buildings, planted trees, member positions, drops and starter cave at migration. Unprotected regions use the natural generator; old saved patch profiles remain available inside protected chunks and fade into new terrain. Legacy worlds without exploration history keep original land; previously explored terrain is deliberately not overwritten, so some old square desert or interrupted river courses can remain in old saves. Frozen snapshot is immutable after migration. Creature movement now accepts loaded dry coast, rejects actual water rather than nonland chunks; cached terrain ray. Cave entrance sites reject flooded terrain. Unit tests cover climate diversity, source proximity, channel depth, and migration. Live Roblox terrain visuals and controls still require playtesting.

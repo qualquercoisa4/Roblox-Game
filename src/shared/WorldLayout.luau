@@ -40,7 +40,7 @@ end
 function Layout.patchAt(l,x,z)
 	for _,p in ipairs(l.patches) do if inside(p,x,z) then return p end end
 end
-local function blockedMap(record,l)
+local function blockedMap(record,l,ignorePatches)
 	local map={}
 	local function reserve(x,z,r)
 		for dx=-r,r do for dz=-r,r do map[(x+dx)..":"..(z+dz)]=true end end
@@ -72,7 +72,7 @@ local function blockedMap(record,l)
   if x and z then reserve(tonumber(x),tonumber(z),Layout.Buffer) end
  end
 	-- Existing biomes cannot be silently overwritten by later releases.
-	for _,p in ipairs(l.patches) do
+	for _,p in ipairs(if ignorePatches then {} else l.patches) do
 		for x=p.minX-1,p.maxX+1 do for z=p.minZ-1,p.maxZ+1 do map[x..":"..z]=true end end
 	end
 	return function(x,z)
@@ -165,5 +165,21 @@ function Layout.plan(record,definitions)
 		end
 	end
 	return l,changed
+end
+-- Snapshot the old geometry once. Later exploration must not change the generator.
+-- Existing patch definitions remain available as the baseline of protected chunks.
+function Layout.enableNatural(record)
+ local l=record.layout or Layout.new(record.width,true)
+ if l.natural then return l,false end
+ local blocked=blockedMap(record,l,true)
+ local frozen={explored={}}
+ -- Include the old beach and near ocean, so an explored shore cannot be cut by a new mouth.
+ for x=l.bounds.minX-5,l.bounds.maxX+5 do
+  for z=l.bounds.minZ-5,l.bounds.maxZ+5 do
+   if blocked(x,z) then Layout.mark(frozen,x,z) end
+  end
+ end
+ l.natural={version=1,protected=frozen.explored}
+ return l,true
 end
 return Layout

@@ -38,3 +38,31 @@ local nextLayout=Layout.plan(safe,{{id="desert",revision=1,side=14},{id="river_v
 for _,p in ipairs(nextLayout.patches) do for _,pos in ipairs({{10,10},{-10,-10},{10,-10}}) do assert(not Layout.inside(p,pos[1],pos[2])) end end
 assert(#nextLayout.patches==2)
 print("Protected region migrations passed")
+
+local Natural=require("../src/shared/NaturalWorld")
+local migrated=make(false)
+Layout.mark(migrated.layout,4,6); migrated.buildings={base={p={640,40,640},layer="surface"}}
+local l,changed=Layout.enableNatural(migrated)
+assert(changed and l.natural.version==1)
+local frozen={explored=l.natural.protected}
+assert(Layout.seen(frozen,4,6) and Layout.seen(frozen,10,10))
+assert(not Layout.seen(frozen,-22,-22))
+local m=Natural.new(migrated.seed,l.bounds,function(x,z) return Layout.seen(frozen,x,z) end)
+assert(m.protect(4*64+32,6*64+32)==0)
+assert(m.height(4*64+32,6*64+32,40,false)==40)
+assert(m.biome(0,0)=="forest")
+assert(#m.sources>=4)
+local fresh=Natural.new(12345,l.bounds,function() return false end)
+local nDesert,nForest=0,0
+for x=-1900,1900,100 do for z=-1900,1900,100 do
+ if fresh.biome(x,z)=="desert" then nDesert+=1 else nForest+=1 end
+end end
+assert(nDesert>100 and nForest>100)
+for _,source in ipairs(fresh.sources) do
+ assert(source.x^2+source.z^2<900^2)
+ local d,w,level=fresh.river(source.x,source.z); assert(d<.01 and w>10)
+ assert(fresh.height(source.x,source.z,40,false)<level-4)
+ assert(fresh.wet(source.x,source.z,fresh.height(source.x,source.z,40,false)))
+end
+local _,again=Layout.enableNatural(migrated); assert(again==false)
+print("Natural climate, nearby river sources, safe migration and persistence passed")

@@ -3,6 +3,7 @@ local Math=require(script.Parent:WaitForChild("CaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
 local Caves={}
+local Water=require(game:GetService("ReplicatedStorage"):WaitForChild("WaterSurface"))
 local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local terrain=workspace.Terrain
 local MIN,MAX,BASE=-320,-184,-300
@@ -144,7 +145,7 @@ function Caves.decorate(cx,cz,parent,height)
  if not plan or not plan.sites[key(cx,cz)] then return end
  local k=key(cx,cz)
  local patch=Layout.patchAt(layout,cx,cz)
- if patch and patch.id=="river_valley" then return end
+ if not layout.natural and patch and patch.id=="river_valley" then gates[k]=false; return end
  if gates[k]==false then return end
  local gate=gates[k]
  local starter=plan.starter
@@ -166,13 +167,14 @@ function Caves.decorate(cx,cz,parent,height)
    -- Site search follows BPG: central 8x8 metre region, flat ground, away from trees.
    local x,z=cx*64+(4+index%8+.5)*4,cz*64+(4+math.floor(index/8)+.5)*4
    local y=height(x,z); local lo,hi=y,y
-   local clear=(x*x+z*z)>36^2
+   local clear=(x*x+z*z)>36^2 and not Water.surfaceAt(Vector3.new(x,y,z))
    for _,t in ipairs(trees) do if (t.X-x)^2+(t.Z-z)^2<13.2^2 then clear=false; break end end
    if clear then
     for _,dx in ipairs({-12,-4,0,4,12}) do for _,dz in ipairs({-12,-4,0,4,12}) do
      local v=height(x+dx,z+dz); lo=math.min(lo,v); hi=math.max(hi,v)
+     local sea=Water.surfaceAt(Vector3.new(x+dx,v,z+dz)); if sea and sea>v then clear=false end
     end end
-    if hi-lo<11.2 and lo>18 then
+    if clear and hi-lo<11.2 and lo>18 then
      gate={x=x,y=y,z=z,bottom=math.min(y-16,lo-12),hub=hub}; gates[k]=gate; break
     end
    end

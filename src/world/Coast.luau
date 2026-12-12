@@ -5,17 +5,17 @@ local terrain=workspace.Terrain
 local SIZE,N=64,16
 local MIN_Y,MAX_Y,SEA=-24,112,12
 local NY=(MAX_Y-MIN_Y)/4
-local bounds,landHeight,folder
+local bounds,landHeight,folder,riverHeight,riverWater
 local generated={}
 local function key(x,z) return x..":"..z end
-function Coast.init(b,height)
-	bounds=b; landHeight=height
+function Coast.init(b,height,channel,water)
+	bounds=b; landHeight=height; riverHeight=channel; riverWater=water
 	folder=Instance.new("Folder"); folder.Name="OceanChunks"; folder.Parent=workspace
 	terrain:SetMaterialColor(Enum.Material.Sand,Color3.fromRGB(194,177,132))
 end
 local function lerp(a,b,t) return a+(b-a)*t end
 local function smooth(t) t=math.clamp(t,0,1); return t*t*(3-2*t) end
-function Coast.height(x,z)
+local function baseHeight(x,z)
 	local px=math.clamp(x,bounds.minX*SIZE+.01,(bounds.maxX+1)*SIZE-.01)
 	local pz=math.clamp(z,bounds.minZ*SIZE+.01,(bounds.maxZ+1)*SIZE-.01)
 	local d=math.max(math.abs(x-px),math.abs(z-pz))
@@ -26,6 +26,10 @@ function Coast.height(x,z)
 	if d<128 then return lerp(h,SEA+3,smooth(d/128)) end
 	if d<192 then return lerp(SEA+3,SEA-8,smooth((d-128)/64)) end
 	return lerp(SEA-8,-20,smooth((d-192)/96))
+end
+function Coast.height(x,z)
+ local h=baseHeight(x,z)
+ return if riverHeight then riverHeight(x,z,h) else h
 end
 function Coast.has(x,z) return generated[key(x,z)]~=nil end
 function Coast.entries() return generated end
@@ -63,7 +67,7 @@ function Coast.generate(cx,cz)
 	end
 	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+SIZE,MAX_Y,z0+SIZE)):ExpandToGrid(4)
 	terrain:WriteVoxels(region,4,mats,occ)
-	if wet then Water.create(f,x0+SIZE/2,z0+SIZE/2,SEA,SIZE,{depth=36}) end
+	if wet then Water.create(f,x0+SIZE/2,z0+SIZE/2,SEA,SIZE,{depth=36}) elseif riverWater then riverWater(f,cx,cz,Coast.height) end
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
 end
 function Coast.remove(cx,cz)

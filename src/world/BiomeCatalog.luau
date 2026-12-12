@@ -29,6 +29,7 @@ local function cactus(parent,x,y,z,scale,yaw)
  stem(Vector3.new(0,5.8,0),Vector3.new(2.36,6.25,0),.62,green)
  stem(Vector3.new(2.36,6.1,0),Vector3.new(2.36,9.8,0),.55,light)
 end
+Catalog.cactus=cactus
 local function desert(record,patch)
  local shift=record.seed%8191*.13
  return {

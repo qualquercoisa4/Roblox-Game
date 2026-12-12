@@ -453,6 +453,7 @@ local eating={}
 local function stopEat(p)
  local e=eating[p]; if not e then return end
  eating[p]=nil
+ if e.meat and e.meat.Parent and e.originalSize then e.meat.Size=e.originalSize end
  if e.char then e.char:SetAttribute("WildsEatingAt",nil) end
 end
 local function hungerChanged(p,c)
@@ -501,7 +502,18 @@ local function tickEat(p)
  local e=eating[p]; if not e then return end
  local slot=inventory.slots[e.index]
  if p.Character~=e.char or inventory.selected~=e.index or slot~=e.slot or not slot or slot.id~=e.id then stopEat(p); return end
- if os.clock()-e.started<Food.Eat then return end
+ local elapsed=os.clock()-e.started
+ local stage=math.min(3,math.floor(elapsed/.40))
+ local held=e.char:FindFirstChild("WildsHeld")
+ local meat=held and held:FindFirstChild("Meat",true)
+ if meat and meat:IsA("BasePart") then
+  if e.meat~=meat then e.meat=meat; e.originalSize=meat.Size; e.stage=-1 end
+  if e.stage~=stage then
+   e.stage=stage
+   meat.Size=e.originalSize*(1-stage*.23)
+  end
+ end
+ if elapsed<Food.Eat then return end
  local c=contexts[p]; if not c then stopEat(p); return end
  local amount=Items.Definitions[e.id].hunger
  if c.hunger>=Food.MaxHunger or not amount then stopEat(p); return end

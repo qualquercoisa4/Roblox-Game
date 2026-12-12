@@ -871,6 +871,22 @@ local waist={{0,v(0,0,0)},{.17,v(-7,-27,-8)},{.30,v(13,26,8)},{.40,v(8,14,3)},{.
 local swordArm={{0,v(0,0,0)},{.065,v(55,-62,46)},{.12,v(88,24,-60)},{.22,v(62,64,-42)},{.38,v(18,12,-8)},{.51,v(0,0,0)}}
 local swordElbow={{0,v(0,0,0)},{.065,v(42,0,0)},{.12,v(5,0,0)},{.22,v(12,0,0)},{.51,v(0,0,0)}}
 local swordWaist={{0,v(0,0,0)},{.065,v(0,-18,0)},{.12,v(0,22,0)},{.22,v(0,12,0)},{.51,v(0,0,0)}}
+local function biteCrumbs(c)
+ local head=c:FindFirstChild("Head")
+ if not head then return end
+ local at=head.CFrame:PointToWorldSpace(Vector3.new(.15,-head.Size.Y*.18,-head.Size.Z*.52))
+ for i=1,4 do
+  local crumb=Instance.new("Part"); crumb.Name="LocalFoodCrumb"
+  local size=.07+math.random()*.07
+  crumb.Size=Vector3.new(size,size,size); crumb.CFrame=CFrame.new(at); crumb.Anchored=true
+  crumb.CanCollide=false; crumb.CanTouch=false; crumb.CanQuery=false; crumb.CastShadow=false
+  crumb.Material=Enum.Material.SmoothPlastic; crumb.Color=Color3.fromRGB(151+math.random(0,35),89+math.random(0,25),45)
+  crumb.Parent=workspace
+  local endAt=at+Vector3.new((math.random()-.5)*.8,-.45-math.random()*.45,(math.random()-.5)*.8)
+  Tween:Create(crumb,TweenInfo.new(.35,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=endAt,Transparency=1,Size=Vector3.new(.025,.025,.025)}):Play()
+  game:GetService("Debris"):AddItem(crumb,.4)
+ end
+end
 local function animateCharacter(c)
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
@@ -880,6 +896,9 @@ local function animateCharacter(c)
  if type(eat)=="number" then
   local t=workspace:GetServerTimeNow()-eat
   if t>=0 and t<1.8 then
+   if joints.eatStamp~=eat then joints.eatStamp=eat; joints.eatBites=0 end
+   local bite=math.min(3,math.floor(t/.40))
+   if bite>(joints.eatBites or 0) then joints.eatBites=bite; biteCrumbs(c) end
    local lift=math.sin((t%.40)/.40*math.pi)*.20+.80
    local blend=math.clamp(math.min(t/.13,(1.8-t)/.15),0,1)
    offset(joints.arm,108*lift*blend,-12*blend,24*blend)

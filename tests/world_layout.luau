@@ -92,3 +92,16 @@ for _,width in ipairs({4096,8192,16384}) do
  end
 end
 print("Multi-seed natural world survey passed")
+
+local V=require("../src/shared/VisibilityRules")
+local all=function() return true end
+local loaded=function(x,z) return math.abs(x)<=1 and math.abs(z)<=1 end
+assert(V.clearance(32,32,64,all,all)==192)
+assert(V.clearance(32,32,64,loaded,all)==96)
+assert(V.clearance(63,32,64,function(x,z) return x<=0 end,all)==0)
+local start,finish=V.range(false,192,32,0)
+assert(start>0 and finish<=140 and finish+32+V.Margin<=192)
+local a,b=V.range(true,192,32,0); assert(a<b and b<=84)
+local _,small=V.range(false,64,32,0); assert(small<finish)
+local _,night=V.range(false,192,0,1); assert(night<=128)
+print("Fog range, unloaded boundaries and camera limits passed")

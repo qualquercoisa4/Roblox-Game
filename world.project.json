@@ -6,7 +6,7 @@
       "$className": "Workspace",
       "$properties": {
         "StreamingEnabled": true,
-        "StreamingMinRadius": 128,
+        "StreamingMinRadius": 192,
         "StreamingTargetRadius": 384
       }
     },
@@ -112,6 +112,10 @@
         "Health": {
           "$path": "src/world/Health.server.luau"
         }
+      },
+      "$properties": {
+        "CameraMinZoomDistance": 0.5,
+        "CameraMaxZoomDistance": 32
       }
     },
     "Lighting": {
@@ -131,7 +135,14 @@
         "ExposureCompensation": -0.1,
         "EnvironmentDiffuseScale": 0.5,
         "EnvironmentSpecularScale": 0,
-        "GlobalShadows": true
+        "GlobalShadows": true,
+        "FogStart": 24,
+        "FogEnd": 64,
+        "FogColor": [
+          0.67,
+          0.72,
+          0.72
+        ]
       }
     },
     "ReplicatedStorage": {
@@ -194,6 +205,9 @@
       },
       "NaturalWorld": {
         "$path": "src/shared/NaturalWorld.luau"
+      },
+      "VisibilityRules": {
+        "$path": "src/shared/VisibilityRules.luau"
       }
     }
   }

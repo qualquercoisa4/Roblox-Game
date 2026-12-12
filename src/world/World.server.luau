@@ -7,6 +7,7 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Visibility=require(RS:WaitForChild("VisibilityRules"))
 local Cycle=require(RS:WaitForChild("WorldCycle"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
@@ -219,6 +220,15 @@ local function travel(player,cx,cz,below,source)
  if player.Parent then player:SetAttribute("WildsTransition",false) end
  if not ok then warn("Cave passage failed:",err); notify(player,"Não foi possível usar a passagem.") end
 end
+local function updateVisibility(p,position,which)
+ local valid=if which=="cave" then Caves.valid else Chunk.valid
+ local has=if which=="cave" then Caves.has else Chunk.has
+ local clearance=Visibility.clearance(position.X,position.Z,CHUNK,has,valid)
+ local last=p:GetAttribute("WildsFogSample")
+ if not last or last.Y~=clearance or math.abs(last.X-position.X)+math.abs(last.Z-position.Z)>6 then
+  p:SetAttribute("WildsFogSample",Vector3.new(position.X,clearance,position.Z))
+ end
+end
 local function loadPlayer(player)
  if not player.Parent or readyPlayers[player] or closing then return end
  player:SetAttribute("WildsSpawnReady",false)
@@ -257,6 +267,7 @@ local function loadPlayer(player)
   character:PivotTo(CFrame.new(stand))
   pcall(function() player:RequestStreamAroundAsync(stand,5) end)
   if character~=player.Character or not root.Parent then return end
+  updateVisibility(player,root.Position,player:GetAttribute("WildsLayer") or "surface")
   root.Anchored=false; player:SetAttribute("WildsSpawnReady",true)
   local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
   healths[uid]=hum.Health
@@ -312,9 +323,8 @@ local function start(player,record)
 		end
 	end
 	local lighting=game:GetService("Lighting")
-	local atmosphere=Instance.new("Atmosphere")
-	atmosphere.Name="ForestAtmosphere"; atmosphere.Density=.22; atmosphere.Offset=.1; atmosphere.Haze=1.15; atmosphere.Glare=0
-	atmosphere.Color=Color3.fromRGB(224,231,219); atmosphere.Decay=Color3.fromRGB(133,151,129); atmosphere.Parent=lighting
+	-- Atmosphere overrides distance-based fog. The client applies its own day/night palette.
+	for _,effect in ipairs(lighting:GetChildren()) do if effect:IsA("Atmosphere") then effect:Destroy() end end
 	local pos=Vector3.zero
 	if type(lastPos)=="table" and type(lastPos[1])=="number" and type(lastPos[2])=="number" and type(lastPos[3])=="number" then
 		local candidate=Vector3.new(lastPos[1],lastPos[2],lastPos[3])
@@ -398,6 +408,7 @@ local function start(player,record)
       if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end end
       capture(p)
      end
+     updateVisibility(p,root.Position,which)
      local multiplayer=workspace:GetAttribute("WorldMode")~="N/"
      local radius=if which=="cave" or multiplayer then 3 else GENERATE_RADIUS
      local keepRadius=if which=="cave" or multiplayer then 5 else RETAIN_RADIUS

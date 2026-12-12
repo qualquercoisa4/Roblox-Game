@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.8a
+# Blank Wilds 0.1.8b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -115,3 +115,7 @@ Continuous climate nuclei with noise-warped desert boundaries, broad dune region
 
 ### 0.1.8a — Follow-up audit
 Bound climate/river spatial caches, memoize per-chunk heights, avoid cloning trees rejected by climate, and roll back failed chunk decoration so the streamer can retry. Allow dry beach traversal even adjacent to desert. Preserve previously suppressed entrances in frozen river patches. Swimming now stops during transitions and does not activate while standing on a dock/foundation at the waterline. Hunger HUD shows tenths instead of misleading rounded-up integers; distinguish eating from hold-to-cook; reset hunger on death even if the player disconnects before respawn, preserve sprint request during temporary saves and ignore stale health callbacks. Multi-seed and size procedural survey added. No achievement IDs or inventory format changes.
+
+
+### 0.1.8b — Adaptive visibility
+Replace Atmosphere with local distance fog (Roblox hides FogStart/FogEnd when Atmosphere exists). Surface fog blends with existing dawn/day/dusk/night lighting keys, darkens at night, and is pure black underground. Cap at 140 studs outside (128 at night), 84 underground; shorten instantly when the server reports missing chunks nearby or camera moves back, expand gradually as loading catches up. Server reports nearest ungenerated/invalid chunk per player; client subtracts camera offset, sample movement and margin. StreamingMinRadius 192 (was 128), target unchanged 384; extra client memory may be needed, verify mobile performance. Normal Roblox camera range .5–32 studs (first person to third person); no forced camera angle. No save/achievement/generator changes. Tests verify fog math and chunk distance; actual visual blending, client streaming and FPS require Roblox playtest.

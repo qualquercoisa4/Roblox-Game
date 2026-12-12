@@ -718,12 +718,17 @@ local function useWorld(screen)
    node=node.Parent
   end
  end
+ if slots[selected] and slots[selected].id=="tree_seed" then
+  if clicked then request("plantSeed",clicked.Position,false) end
+  return
+ end
  if placing() then
   local hit=getPoint(if UIS.TouchEnabled then aimedScreen() else screen)
   if hit and BuildRules.candidate(player.Character,slots[selected].id,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface") then request("place",hit.Position,{step=rotation,inverted=inverted}); rotation=0
   else showNotice("Encaixe inválido.") end
  elseif slots[selected] and BuildModels.isHammer(slots[selected].id) then
   if not clicked then return end
+  if clicked.Instance:GetAttribute("WildsStumpId") then request("clearStump",clicked.Position,clicked.Instance); return end
   local model=BuildRules.owner(clicked.Instance)
   if not model then
    local folder=workspace:FindFirstChild("PlacedBenches"); local node=clicked.Instance

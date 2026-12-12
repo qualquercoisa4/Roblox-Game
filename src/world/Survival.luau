@@ -6,6 +6,7 @@ local Tags=game:GetService("CollectionService")
 local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
+local Water=require(RS:WaitForChild("WaterSurface"))
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
@@ -70,7 +71,7 @@ end
 local function equipUnsafe()
  local c=player.Character
  local d=selected()
- local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.kind=="food") and d.model or nil
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.kind=="food" or d.kind=="seed") and d.model or nil
  local hand=c and (c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
  if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
@@ -275,6 +276,8 @@ end
 local function impact(tree,entry,hr)
  if not tree.Parent or tree:GetAttribute("Falling") then return end
  local id=tree.Name
+ local stage=tree:GetAttribute("PlantedStage")
+ if stage and stage<20 then message("A árvore ainda está crescendo."); return end
  local def=selected()
  local n=(damage[id] or 0)+(def and def.power or 1)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
@@ -551,6 +554,45 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     else message(err) end
     break
    end
+  end
+  send(ack)
+ elseif action=="plantSeed" then
+  if not usable() or c~=inventory.revision or player:GetAttribute("WildsLayer")=="cave" then send(ack); return end
+  local _,slot=selected(); local hr=root(); local head=player.Character:FindFirstChild("Head")
+  if not slot or slot.id~="tree_seed" or not head or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) then send(ack); return end
+  local d=a-head.Position
+  if d.Magnitude<.05 then send(ack); return end
+  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=false
+  local hit=workspace:Raycast(head.Position,d.Unit*(d.Magnitude+.75),ray)
+  if not hit or hit.Instance~=workspace.Terrain or (hit.Position-a).Magnitude>2 or hit.Normal.Y<.72 or (hit.Material~=Enum.Material.Grass and hit.Material~=Enum.Material.LeafyGrass and hit.Material~=Enum.Material.Ground) then message("Plante em terra firme."); send(ack); return end
+  local pos=hit.Position; local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
+  local entry=Chunk.entries()[cx..":"..cz]
+  local sea=Water.surfaceAt(pos)
+  if not entry or not Chunk.land(cx,cz) or (sea and sea>pos.Y) or math.abs(pos.Y-Chunk.height(pos.X,pos.Z))>5 then message("Plante em terra firme."); send(ack); return end
+  local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character,workspace.Terrain,dropFolder,fallFolder}
+  local blocked=false
+  for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos+Vector3.new(0,3,0)),Vector3.new(11,6,11),q)) do
+   if part.CanCollide then blocked=true; break end
+  end
+  if blocked then message("Não há espaço para plantar."); send(ack); return end
+  local rng=Random.new()
+  if Edits.plant(cx,cz,"Tree_P_"..Http:GenerateGUID(false),{pos.X,pos.Y-.1,pos.Z},entry.folder,rng:NextInteger(1,4),rng:NextNumber(0,2*math.pi)) then
+   slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
+   inventory.revision+=1; onDirty(); equip(); message("Semente plantada.")
+  else message("Limite de árvores plantadas atingido.") end
+  send(ack)
+ elseif action=="clearStump" then
+  local _,slot=selected(); local hr=root(); local head=player.Character and player.Character:FindFirstChild("Head")
+  if not usable() or not slot or not BuildModels.isHammer(slot.id) or not head or c~=inventory.revision or dropCount>=MAX_DROPS or player:GetAttribute("WildsLayer")=="cave" or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) or typeof(b)~="Instance" or not b:IsA("BasePart") then send(ack); return end
+  local id=b:GetAttribute("WildsStumpId"); local d=a-head.Position
+  if type(id)~="string" or d.Magnitude<.05 or not b.Parent then send(ack); return end
+  local cx,cz=math.floor(b.Position.X/64),math.floor(b.Position.Z/64)
+  local entry=Chunk.entries()[cx..":"..cz]
+  if not entry or entry.folder~=b.Parent then send(ack); return end
+  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}
+  local hit=workspace:Raycast(head.Position,d.Unit*(d.Magnitude+.65),ray)
+  if hit and hit.Instance==b and (hit.Position-a).Magnitude<=2 and Edits.clearStump(cx,cz,id) then
+   local pos=b.Position; b:Destroy(); addDrop(Http:GenerateGUID(false),"tree_seed",1,pos+Vector3.new(0,1,0),os.time()+1); onDirty(); message("Toco removido.")
   end
   send(ack)
  elseif action=="place" then

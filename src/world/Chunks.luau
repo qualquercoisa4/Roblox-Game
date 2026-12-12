@@ -49,6 +49,13 @@ local function profile(cx,cz)
 	if cx==p.minX or cx==p.maxX or cz==p.minZ or cz==p.maxZ then return {height=pr.height,surface=pr.surface} end
 	return pr
 end
+function Chunk.biome(x,z)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ local p=Layout.patchAt(layout,cx,cz)
+ if not p then return "forest" end
+ if p.id=="desert" and math.min(x-p.minX*64,(p.maxX+1)*64-x,z-p.minZ*64,(p.maxZ+1)*64-z)>64 then return "desert" end
+ return "forest"
+end
 function Chunk.height(x,z)
 	local cx,cz=math.floor(x/64),math.floor(z/64)
 	if not Chunk.land(cx,cz) then return Coast.height(x,z) end

@@ -32,3 +32,9 @@ for x=-60,60 do for z=-60,60 do Layout.mark(blocked.layout,x,z) end end
 local none=Layout.plan(blocked,defs)
 assert(#none.patches==0)
 print("World layout tests passed")
+
+local safe=make(false); safe.plantedTrees={["10:10"]={}}; safe.members={guest={position={-640,40,-640}}}; safe.drops={item={p={640,40,-640}}}
+local nextLayout=Layout.plan(safe,{{id="desert",revision=1,side=14},{id="river_valley",revision=1,side=20}})
+for _,p in ipairs(nextLayout.patches) do for _,pos in ipairs({{10,10},{-10,-10},{10,-10}}) do assert(not Layout.inside(p,pos[1],pos[2])) end end
+assert(#nextLayout.patches==2)
+print("Protected region migrations passed")

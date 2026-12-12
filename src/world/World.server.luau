@@ -66,7 +66,12 @@ local function capture(player)
 			for dx=-1,1 do for dz=-1,1 do Layout.mark(config.layout,cx+dx,cz+dz) end end
 		end
 		local sea,depth
-		if which=="surface" then sea,depth=Water.sample(p); if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,"ocean") end end
+		if which=="surface" then
+   local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
+   if Chunk.biome(p.X,p.Z)=="desert" then Achievements.record(player,"desert_visit") end
+   sea,depth=Water.sample(p)
+   if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,if Chunk.land(cx,cz) then "river_swim" else "ocean") end
+  end
 		if hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
 			positions[tostring(player.UserId)]={p.X,p.Y,p.Z}
    if player.UserId==ownerId then lastPos=positions[tostring(player.UserId)]; layer=which end

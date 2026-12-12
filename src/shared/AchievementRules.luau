@@ -46,6 +46,8 @@ A.nodes={
  {id="iron_armor",name="Vestido para a batalha",description="Use barras de ferro na bigorna.",goal="Fabrique uma peça de armadura de ferro",target=1,icon="iron_chestplate",parents={"anvil_place"},x=13,y=3},
  {id="armor_wear",name="Proteção de ferro",description="Selecione uma peça e coloque-a no espaço correspondente.",goal="Equipe uma armadura",target=1,icon="iron_helmet",parents={"iron_armor"},x=14,y=3},
  {id="hunger_meal",name="Estômago cheio",description="Coma uma refeição para recuperar pontos de fome.",goal="Recupere fome com alimento",target=1,icon="hare_cooked",parents={"cook"},x=11,y=5},
+ {id="desert_visit",name="Mar de areia",description="Encontre e explore o deserto de dunas.",goal="Visite o deserto",target=1,icon="wood_hammer",parents={"journey"},x=3,y=6},
+ {id="river_swim",name="Contra a correnteza",description="Entre nas águas de um rio no interior do mundo.",goal="Nade em um rio",target=1,icon="coal",parents={"journey"},x=4,y=6},
 }
 local v2={
  {id="journey",target=1,parents={}},

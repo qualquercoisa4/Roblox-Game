@@ -53,6 +53,18 @@ local function blockedMap(record,l)
 		if x and z then reserve(tonumber(x),tonumber(z),Layout.Buffer) end
 	end
 	Bits.eachChunk(record.treeTiles,function(x,z) reserve(x,z,Layout.Buffer) end)
+ Bits.eachChunk(record.clearedStumps,function(x,z) reserve(x,z,Layout.Buffer) end)
+ local function reserveKey(k,r)
+  local x,z=k:match("^(-?%d+):(-?%d+)$"); if x and z then reserve(tonumber(x),tonumber(z),r) end
+ end
+ for k in pairs(record.plantedTrees or {}) do reserveKey(k,Layout.Buffer) end
+ local starter=(record.cavePlan or {}).starter; if starter then reserve(starter.cx,starter.cz,Layout.Buffer) end
+ for _,member in pairs(record.members or {}) do
+  local p=member.position; if type(p)=="table" and type(p[1])=="number" and type(p[3])=="number" and (p[2] or 0)>-184 then reserve(math.floor(p[1]/64),math.floor(p[3]/64),Layout.Buffer) end
+ end
+ for _,drop in pairs(record.drops or {}) do
+  local p=drop.p; if type(p)=="table" and type(p[1])=="number" and type(p[3])=="number" and (p[2] or 0)>-184 then reserve(math.floor(p[1]/64),math.floor(p[3]/64),Layout.Buffer) end
+ end
  for _,e in pairs(record.benches or {}) do reserve(math.floor(e.p[1]/64),math.floor(e.p[3]/64),Layout.Buffer) end
  for _,e in pairs(record.buildings or {}) do if e.layer~="cave" and type(e.p)=="table" then reserve(math.floor(e.p[1]/64),math.floor(e.p[3]/64),Layout.Buffer) end end
  for k in pairs(record.minedOres or {}) do

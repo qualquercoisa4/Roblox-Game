@@ -13,7 +13,7 @@ local function unit(v) return if v.Magnitude>.01 then v.Unit else Vector3.zAxis 
 local function rotated(v,a) return CFrame.Angles(0,a,0):VectorToWorldSpace(v) end
 local function surface(at,strict)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
- if not Chunk.land(x,z) or not Chunk.has(x,z) then return nil end
+ if not Chunk.land(x,z) or not Chunk.has(x,z) or Chunk.biome(at.X,at.Z)=="desert" then return nil end
  local y=Chunk.height(at.X,at.Z)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace.Terrain}; q.IgnoreWater=true
  local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),q)

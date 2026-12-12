@@ -37,7 +37,7 @@ function Caves.plan(record)
   for cx=math.floor(b.minX/6),math.floor(b.maxX/6) do
    local h=Math.hash(record.seed,cx+531,cz+889)
    local x,z=cx*6+1+h%4,cz*6+1+bit32.rshift(h,8)%4
-   if x>b.minX and x<b.maxX and z>b.minZ and z<b.maxZ and not blocked[key(x,z)] and not Layout.seen(record.layout,x,z) then
+   if x>b.minX and x<b.maxX and z>b.minZ and z<b.maxZ and not blocked[key(x,z)] and not Layout.seen(record.layout,x,z) and not Layout.patchAt(record.layout,x,z) then
     result.sites[key(x,z)]=true
    end
   end
@@ -143,6 +143,8 @@ end
 function Caves.decorate(cx,cz,parent,height)
  if not plan or not plan.sites[key(cx,cz)] then return end
  local k=key(cx,cz)
+ local patch=Layout.patchAt(layout,cx,cz)
+ if patch and patch.id=="river_valley" then return end
  if gates[k]==false then return end
  local gate=gates[k]
  local starter=plan.starter

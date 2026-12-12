@@ -201,6 +201,7 @@ local function loadPlayer(player)
  local saved=members[uid] or (if player.UserId==ownerId then {inventory=config.inventory,position=config.position,health=config.health,layer=layer} else {})
  local position=spawn.Position; local which=if player.UserId==ownerId then layer else "surface"
  if player.UserId~=ownerId and spawn.Position.Y< -184 then position=Vector3.new(0,Chunk.height(0,0)+1,0) end
+ if player.UserId==ownerId and not members[uid] then saved.position=lastPos end
  if type(saved.position)=="table" then
   local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=if p.Y< -184 then "cave" else "surface" end
  end
@@ -226,6 +227,7 @@ local function loadPlayer(player)
   first=false
   character:PivotTo(CFrame.new(respawns[player]+Vector3.new(0,3,0)))
   local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
+  healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) healths[uid]=if h>0 then h else 50 end)
   hum.Died:Connect(function() task.delay(3,respawn) end)
  end)
@@ -349,8 +351,9 @@ local function start(player,record)
       if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end end
       capture(p)
      end
-     local radius=if which=="cave" then 3 else GENERATE_RADIUS
-     local keepRadius=if which=="cave" then 5 else RETAIN_RADIUS
+     local multiplayer=workspace:GetAttribute("WorldMode")~="N/"
+     local radius=if which=="cave" or multiplayer then 3 else GENERATE_RADIUS
+     local keepRadius=if which=="cave" or multiplayer then 5 else RETAIN_RADIUS
      local valid=if which=="cave" then Caves.valid else Chunk.valid
      local has=if which=="cave" then Caves.has else Chunk.has
      for dx=-keepRadius,keepRadius do for dz=-keepRadius,keepRadius do
@@ -395,11 +398,11 @@ local function added(player)
   joining[player]=true
   local deadline=os.clock()+90
   while starting and os.clock()<deadline and player.Parent and not released do task.wait(.25) end
-  if not config or not workspace:GetAttribute("WorldReady") or closing or released or not Directory.allowed(player,ownerId,config.settings) then joining[player]=nil; deny(player,"Você não tem acesso a este mundo."); return end
+  if not config or not workspace:GetAttribute("WorldReady") or closing or released or not Directory.allowed(player,ownerId,config.settings) then joining[player]=nil; deny(player,"Você não tem acesso a este mundo."); if acquired and not released and not starting and next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) end; return end
   if player.Parent then
-   local ok,err=pcall(loadPlayer,player); if not ok then warn("Member spawn:",err); deny(player,"Falha ao carregar jogador.") end
+   local ok,err=pcall(loadPlayer,player); if not ok then readyPlayers[player]=nil; Survival.remove(player); warn("Member spawn:",err); deny(player,"Falha ao carregar jogador.") end
   end
-  joining[player]=nil; task.spawn(publish); return
+  joining[player]=nil; if next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) else task.spawn(publish) end; return
  end
  if not studio and d.owner~=player.UserId then deny(player,"O proprietário precisa abrir o mundo primeiro."); return end
  starting=true; joining[player]=true
@@ -419,11 +422,12 @@ local function added(player)
 		return
 	end
 	acquired=true; leaseUntil=os.time()+Store.LeaseSeconds
-	config=record; lastPos=copy(record.position); baseTime=record.playTime or 0; sessionStart=os.time()
+	config=record; members=record.members or {}; lastPos=copy(record.position); layer=record.layer or "surface"; baseTime=record.playTime or 0; sessionStart=os.time()
 	Edits.init(record.edits,Store.MaxEdits,record.treeTiles)
-	if not player.Parent then save(true); return end
+	if not player.Parent then starting=false; joining[player]=nil; closing=true; save(true); return end
 	local ok,failure=xpcall(function() start(player,record) end,debug.traceback)
  starting=false; joining[player]=nil
+ if ok and not workspace:GetAttribute("WorldReady") then closing=true; save(true); return end
 	if not ok then
 		warn("World generation failed:",failure)
 		workspace:SetAttribute("GenerationStatus","Falha ao gerar terreno. Volte ao lobby.")
@@ -435,6 +439,8 @@ Players.PlayerAdded:Connect(added)
 Players.PlayerRemoving:Connect(function(p)
 	if readyPlayers[p] then
   capture(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end
+  if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
+  if healths[uid] then members[uid].health=healths[uid] end
  end
  readyPlayers[p]=nil; busy[p]=nil; joining[p]=nil; respawns[p]=nil; travelTimes[p]=nil; lastNativeSave[p]=nil
  if acquired and not released and not starting then

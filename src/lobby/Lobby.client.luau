@@ -55,7 +55,7 @@ for i,choice in ipairs(choices) do
 	end)
 	b.BackgroundColor3=if choice[2]==selected then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
 end
-local launch=text(form,"CRIAR MUNDO",UDim2.fromScale(1,.22),UDim2.fromScale(0,.78),17,true)
+local launch=text(form,"CONTINUAR",UDim2.fromScale(1,.22),UDim2.fromScale(0,.78),17,true)
 local status=text(panel,"",UDim2.new(1,-28,.15,0),UDim2.new(0,14,.85,0),13,false)
 local other=text(panel,"",UDim2.new(1,-36,.60,0),UDim2.new(0,18,.22,0),17,false)
 local saved=Instance.new("ScrollingFrame")
@@ -103,7 +103,7 @@ local function renderWorlds(worlds,err)
 		button.Activated:Connect(function() if not busy then busy=true; status.Text="Abrindo mundo..."; if joining then event:FireServer("join",w.id,w.owner) else event:FireServer("load",w.id) end; task.delay(65,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end) end end)
 		if joining then continue end
   local edit=text(row,"Config.",UDim2.fromScale(.23,.72),UDim2.fromScale(.53,.14),12,true)
-  edit.Activated:Connect(function() if not busy then openSettings(w) end end)
+  edit.Activated:Connect(function() if not busy then if w.active then status.Text="Feche o mundo antes de alterar as configurações." else openSettings(w) end end end)
   local del=text(row,"Excluir",UDim2.fromScale(.22,.72),UDim2.fromScale(.77,.14),12,true); del.BackgroundColor3=Color3.fromRGB(112,61,48)
 		local confirmed=false
 		del.Activated:Connect(function()

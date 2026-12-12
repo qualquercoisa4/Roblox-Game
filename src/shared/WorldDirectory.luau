@@ -22,20 +22,20 @@ function D.allowed(p,owner,s)
 end
 local function key(owner,id) return tostring(owner)..":"..id end
 function D.get(owner,id)
- local ok,v=pcall(function() return map:GetAsync(key(owner,id)) end); return if ok then v else nil
+ local ok,v=pcall(function() return map:GetAsync(key(owner,id)) end); return if ok and v and not v.closed then v else nil
 end
 function D.publish(owner,id,v)
  pcall(function() map:SetAsync(key(owner,id),v,45,os.time()) end)
 end
 function D.remove(owner,id,job)
- pcall(function() local v=map:GetAsync(key(owner,id)); if v and v.job==job then map:RemoveAsync(key(owner,id)) end end)
+ pcall(function() map:UpdateAsync(key(owner,id),function(v) if v and v.job==job then v.count=5; v.closed=true; return v end; return nil end,1) end)
 end
 function D.list(p)
  local ok,rows=pcall(function() return map:GetRangeAsync(Enum.SortDirection.Descending,100) end)
  if not ok then return nil end
  local out={}
  for _,row in ipairs(rows) do local v=row.value
-  if v and v.owner~=p.UserId and D.allowed(p,v.owner,v.settings) then table.insert(out,{id=v.id,owner=v.owner,name=v.name,mode=v.settings.mode,count=v.count,max=5}) end
+  if v and not v.closed and v.owner~=p.UserId and D.allowed(p,v.owner,v.settings) then table.insert(out,{id=v.id,owner=v.owner,name=v.name,mode=v.settings.mode,count=v.count,max=5}) end
  end
  return out
 end

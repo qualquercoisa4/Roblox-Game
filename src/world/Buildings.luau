@@ -71,9 +71,9 @@ local function spawn(id,e)
   if part then prompt(part,"Abrir / fechar","Porta",function()
    if not near(e,24) then return end
    if e.open then
-    local char=player.Character
-    if char then
-     local query=OverlapParams.new(); query.FilterType=Enum.RaycastFilterType.Include; query.FilterDescendantsInstances={char}
+    local chars={}; for _,p in ipairs(game:GetService("Players"):GetPlayers()) do if p.Character then table.insert(chars,p.Character) end end
+    if #chars>0 then
+     local query=OverlapParams.new(); query.FilterType=Enum.RaycastFilterType.Include; query.FilterDescendantsInstances=chars
      if #workspace:GetPartBoundsInBox(CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(0,4.44,0),Vector3.new(5.92,8.88,4.8),query)>0 then return end
     end
    end
@@ -191,7 +191,7 @@ end
 function B.transfer(id,bag,options)
  local e=chest(id)
  if not e or not ChestRules.transfer(Items,bag,e.slots,options) then return false end
- for who,nearId in pairs(nearChests) do if who~=player and nearId==id and who.Parent then notify(who,"chestState",id,e.slots) end end
+ for who in pairs(nearChests) do if who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 then notify(who,"chestState",id,e.slots) end end end
  return true
 end
 return B

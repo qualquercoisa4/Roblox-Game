@@ -317,7 +317,7 @@ local function attack(target)
    if workspace:GetAttribute("WorldMode")~="PvP" then return end
    local best,score
    for other in pairs(contexts) do
-    if other~=player and allowed(other) and other:GetAttribute("WildsLayer")==layer then
+    if other~=player and other.Parent and not other:GetAttribute("WildsTransition") and other:GetAttribute("WildsLayer")==layer then
      local ch=other.Character; local h=ch and ch:FindFirstChildOfClass("Humanoid"); local part=ch and ch:FindFirstChild("HumanoidRootPart")
      if h and h.Health>0 and part then
       local delta=part.Position-now.Position; local distance=delta.Magnitude

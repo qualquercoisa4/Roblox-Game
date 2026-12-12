@@ -71,12 +71,16 @@ function A.unlocked(n,done)
  for _,id in ipairs(n.parents) do if not done[id] then return false end end
  return true
 end
+local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars"}
 function A.next(state,previous)
  local done=A.completed(state)
- if previous then
-  for _,n in ipairs(A.nodes) do if table.find(n.parents,previous) and not done[n.id] and A.unlocked(n,done) then return n.id end end
+ local function available(id) local n=A.byId[id]; return n and not done[id] and A.unlocked(n,done) end
+ -- If the player deliberately pinned a side branch, continue that branch first.
+ if previous and not table.find(main,previous) then
+  for _,n in ipairs(A.nodes) do if table.find(n.parents,previous) and not table.find(main,n.id) and available(n.id) then return n.id end end
  end
- for _,n in ipairs(A.nodes) do if not done[n.id] and A.unlocked(n,done) then return n.id end end
+ for _,id in ipairs(main) do if available(id) then return id end end
+ for _,n in ipairs(A.nodes) do if available(n.id) then return n.id end end
  return false
 end
 function A.new(saved)

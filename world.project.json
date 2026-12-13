@@ -83,6 +83,12 @@
       },
       "DeepCaves": {
         "$path": "src/world/DeepCaves.luau"
+      },
+      "GenerationHistory": {
+        "$path": "src/shared/GenerationHistory.luau"
+      },
+      "MixedCaveLayout": {
+        "$path": "src/world/MixedCaveLayout.luau"
       }
     },
     "StarterPlayer": {

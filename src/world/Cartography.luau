@@ -6,6 +6,7 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
+local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local event=Instance.new("RemoteEvent"); event.Name="CartographyEvent"; event.Parent=RS
 local Map={}
 local record,bounds,owner,ready,oldExploration
@@ -29,7 +30,7 @@ local function sample(s,which,ix,iz)
   local biome,h,wet=Chunk.mapSample(x,z); color=Rules.color(biome,h,wet)
  end
  local k=Rules.put(tiles,ix,iz,color)
- if k then s.dirty[which][k]=true end
+ if k then s.dirty[which][k]=true; History.note(record.layout,which,math.floor(x/64),math.floor(z/64),0) end
 end
 local function gateAt(s,which,g,k)
  local x,z

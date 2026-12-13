@@ -15,6 +15,7 @@ local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Survival=require(script.Parent:WaitForChild("Survival"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Cartography=require(script.Parent:WaitForChild("Cartography"))
+local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local FreeMode=require(script.Parent:WaitForChild("FreeMode"))
 local CommandRules=require(RS:WaitForChild("CommandRules"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
@@ -72,10 +73,7 @@ local function capture(player)
 		local which=player:GetAttribute("WildsLayer") or "surface"
   if which=="deep" then Achievements.record(player,"deep_enter"); if Deep.nearCrystal(p) then Achievements.record(player,"deep_crystal") end elseif which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
   healths[tostring(player.UserId)]=hum.Health
-  if config.layout and which=="surface" then
-			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
-			for dx=-1,1 do for dz=-1,1 do Layout.mark(config.layout,cx+dx,cz+dz) end end
-		end
+  if config.layout then History.note(config.layout,which,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK),1) end
 		local sea,depth
 		if which=="surface" then
    local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
@@ -391,12 +389,20 @@ local function start(player,record)
 	workspace:SetAttribute("WorldSize",record.size)
 	workspace:SetAttribute("WorldSeed",record.seed)
 	workspace:SetAttribute("WorldId",worldId)
-	local layout,changed=Layout.enableNatural(record)
+	local historyChanged=History.prepare(record)
+ local layout,changed=Layout.enableNatural(record)
 	record.layout=layout
- changed=Layout.enableSnow(record) or changed
+ changed=Layout.enableSnow(record) or changed or historyChanged
+ local priorGeometry=record.cavePlan and (record.cavePlan.geometry or 1) or 2
+ local priorDeep=record.cavePlan and record.cavePlan.deep and priorGeometry or 2
 	local upgradeCave=not record.cavePlan or record.cavePlan.networkVersion~=2
 	local cavePlan,caveChanged=Caves.plan(record)
 	record.cavePlan=cavePlan
+ -- Keep the global flag as the historical baseline; select geometry per chunk instead.
+ cavePlan.geometry=priorGeometry
+ changed=History.upgrade(layout,"surface",1,History.Current.surface) or changed
+ changed=History.upgrade(layout,"cave",priorGeometry,History.Current.cave) or changed
+ changed=History.upgrade(layout,"deep",priorDeep,History.Current.deep) or changed
 	layer=if lastPos and type(lastPos[2])=="number" then Layers.fromY(lastPos[2]) else (record.layer or "surface")
 	player:SetAttribute("WildsLayer",layer)
 	local size=record.width
@@ -418,7 +424,7 @@ local function start(player,record)
 		-- Old cave geometry may have been isolated; relocate old subterranean drops to a safe junction.
 		for _,drop in pairs(record.drops or {}) do
 			local p=drop.p
-			if type(p)=="table" and type(p[2])=="number" and p[2]< -184 then
+			if type(p)=="table" and type(p[2])=="number" and p[2]< -184 and p[2]> -400 then
 				local cx,cz=math.floor(p[1]/64),math.floor(p[3]/64)
 				if not Caves.valid(cx,cz) then cx,cz=0,0 end
 				local x,y,z=Caves.safeCenter(cx,cz); drop.p={x,y+1,z}

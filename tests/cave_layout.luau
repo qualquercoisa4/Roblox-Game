@@ -86,3 +86,30 @@ for _,seed in ipairs({1,12345,999999937}) do
  end end
 end
 print("Organic cave ceiling and walkable centerlines passed")
+
+-- Legacy world upgrade: frozen chunks, separate layers, persistent revisions, same old geometry.
+local H=require("../src/shared/GenerationHistory")
+local L=require("../src/shared/WorldLayout")
+local Mixed=require("../src/world/MixedCaveLayout")
+local r={width=4096,seed=12345,layout=L.new(4096,false),members={guest={position={0,-250,0},cartography={step=16,cave={["1:1"]="k"..string.rep(".",255)},deep={["-1:-1"]="s"..string.rep(".",255)}}}},minedOres={["8:8"]={1,0}},buildings={b={p={-640,-590,640}}},cavePlan={geometry=1,deep={opened={["2:2"]=true}}}}
+assert(H.prepare(r))
+assert(H.upgrade(r.layout,"cave",1,2) and H.upgrade(r.layout,"deep",1,2))
+H.upgrade(r.layout,"surface",1,1)
+assert(H.versionAt(r.layout,"cave",0,0)==1 and H.versionAt(r.layout,"cave",4,4)==1)
+assert(H.versionAt(r.layout,"cave",8,8)==1 and H.versionAt(r.layout,"deep",-10,10)==1)
+assert(H.versionAt(r.layout,"deep",-4,-4)==1 and H.versionAt(r.layout,"cave",24,24)==2)
+local m=Mixed.normal(r.seed,512,r.layout)
+local old=C.new(r.seed,512,r.layout.bounds,false)
+local fresh=C.new(r.seed,512,r.layout.bounds,true)
+for x=0,15 do for z=0,15 do local a,b=m:sample(x+.5,z+.5); local c,d=old:sample(x+.5,z+.5); assert(a==c and b==d) end end
+for x=384,399 do for z=384,399 do local a,b=m:sample(x+.5,z+.5); local c,d=fresh:sample(x+.5,z+.5); assert(a==c and b==d) end end
+local md=Mixed.deep(r.seed,r.layout)
+local od=Deep.new(r.seed,r.layout.bounds,false)
+local nd=Deep.new(r.seed,r.layout.bounds,true)
+for x=-638,-582,4 do for z=642,698,4 do local a,b=md:sample(x,z); local c,d=od:sample(x,z); assert(a==c and b==d) end end
+local a,b=md:sample(1500,1500); local c,d=nd:sample(1500,1500); assert(a==c and b==d)
+H.note(r.layout,"cave",24,24,0)
+assert(H.versionAt(r.layout,"cave",24,24)==2 and not H.prepare(r) and not H.upgrade(r.layout,"cave",1,2))
+assert(H.upgrade(r.layout,"cave",1,3))
+assert(H.versionAt(r.layout,"cave",0,0)==1 and H.versionAt(r.layout,"cave",24,24)==2 and H.versionAt(r.layout,"cave",30,30)==3)
+print("Legacy per-layer protection, exact old and new geometry, and idempotent revision history passed")

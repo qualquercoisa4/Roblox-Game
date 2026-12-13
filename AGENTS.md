@@ -14,3 +14,6 @@
 
 - Preserve existing saves, gameplay, and translations unless explicitly asked to change them.
 - Use the connected GitHub repository, check current main before writing, record versions in README, and report verified deployment status rather than assuming publication.
+
+## Generator compatibility (mandatory)
+- Use `GenerationHistory` per layer for new generator revisions; retain immutable implementations and existing version masks. Never edit a published generator in place if that would change protected terrain. Explicitly dispatch new revisions and add seamless transition logic, including surface climate/hydrology, entrances, resource site IDs and cartography. Existing surface natural/snow snapshots remain supported. Capture all member map/visit and modification evidence before migration; additive content may be inserted only when its footprint is safe. Test old and new saves, mixed seams, depletion and idempotence before publication.

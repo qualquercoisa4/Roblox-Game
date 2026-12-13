@@ -1,5 +1,6 @@
 -- Separate streamed underground layer; surface shafts and cave ladders share chunk IDs.
 local Math=require(script.Parent:WaitForChild("CaveLayout"))
+local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
 local Caves={}
@@ -108,7 +109,7 @@ function Caves.init(record,travel,ensure)
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  Minerals.init(record)
  assert(plan.version==1,"Unsupported cave layout version")
- model=Math.new(seed,record.width/8,layout.bounds,plan.geometry==2)
+ model=Mixed.normal(seed,record.width/8,layout)
  if plan.starter then
   workspace:SetAttribute("StarterCaveX",plan.starter.x)
   workspace:SetAttribute("StarterCaveZ",plan.starter.z)

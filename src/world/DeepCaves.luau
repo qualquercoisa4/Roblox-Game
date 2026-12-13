@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local D=require(RS:WaitForChild("DeepLayout"))
+local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
 local Collection=game:GetService("CollectionService")
 local M={}
 local terrain=workspace.Terrain
@@ -15,7 +16,7 @@ local function part(parent,name,size,cf,color,mat,collision,class)
  return p
 end
 function M.init(r,caves,fn,onDirty)
- record=r; normal=caves; travel=fn; dirty=onDirty; model=D.new(r.seed,r.layout.bounds,r.cavePlan.geometry==2)
+ record=r; normal=caves; travel=fn; dirty=onDirty; model=Mixed.deep(r.seed,r.layout)
  local changed=not r.cavePlan.deep
  r.cavePlan.deep=r.cavePlan.deep or {version=1,opened={},blocked={}}
  plan=r.cavePlan.deep; assert(plan.version==1,"Unsupported deep cave version")
@@ -32,6 +33,47 @@ function M.init(r,caves,fn,onDirty)
    end
   end
  end
+ -- Supplemental persisted entrance near the starter cave, including pre-deep saves.
+ -- Never replace an existing gate or place a new one in an occupied/altered chunk.
+ plan.extra=plan.extra or {}
+ if not next(plan.extra) then
+  local occupied={}
+  local function protect(p)
+   if type(p)=="table" and type(p[2])=="number" and p[2]<-184 then
+    local x,z=math.floor(p[1]/64),math.floor(p[3]/64)
+    for dx=-1,1 do for dz=-1,1 do occupied[key(x+dx,z+dz)]=true end end
+   end
+  end
+  protect(r.position)
+  for _,member in pairs(r.members or {}) do protect(member.position) end
+  for _,group in ipairs({r.buildings or {},r.benches or {},r.drops or {}}) do
+   for _,e in pairs(group) do protect(e.p) end
+  end
+  local starter=r.cavePlan.starter or {cx=0,cz=0}
+  local candidates={}
+  for dz=-8,8 do for dx=-8,8 do
+   local cx,cz=starter.cx+dx,starter.cz+dz; local k=key(cx,cz)
+   if model:valid(cx,cz) and not occupied[k] and not plan.blocked[k] and not plan.opened[k]
+    and not r.cavePlan.sites[k] and not (r.minedOres or {})[k] and not plan.mined[k] and not model:gate(cx,cz) then
+    table.insert(candidates,{cx=cx,cz=cz,d=dx*dx+dz*dz})
+   end
+  end end
+  table.sort(candidates,function(a,b) if a.d~=b.d then return a.d<b.d end; if a.cx~=b.cx then return a.cx<b.cx end; return a.cz<b.cz end)
+  for _,c in ipairs(candidates) do
+   local k=key(c.cx,c.cz)
+   local x,y,z=normal.safeCenter(c.cx,c.cz)
+   local _,h=normal.height(x+6,z); local _,h2=normal.height(x-6,z)
+   if math.max(h,h2)>=16 then
+    for _,offset in ipairs({{32,32},{20,20},{44,20},{20,44},{44,44}}) do
+     local dx,dz=c.cx*64+offset[1],c.cz*64+offset[2]; local floor,clearance=model:sample(dx,dz)
+     local safe=clearance>=32
+     for _,dir in ipairs({{8,0},{-8,0},{0,8},{0,-8}}) do local _,room=model:sample(dx+dir[1],dz+dir[2]); if room<20 then safe=false end end
+     if safe then plan.extra[k]={x=dx,z=dz}; changed=true; break end
+    end
+   end
+   if next(plan.extra) then break end
+  end
+ end
  folder=Instance.new("Folder"); folder.Name="DeepCaveChunks"; folder.Parent=workspace
  return changed
 end
@@ -46,7 +88,7 @@ function M.safeCenter(cx,cz)
 end
 function M.site(cx,cz)
  local k=key(cx,cz); if plan.blocked[k] then return nil end
- local n=model:gate(cx,cz); if not n then return nil end
+ local n=plan.extra[key(cx,cz)] or model:gate(cx,cz); if not n then return nil end
  if sites[k] then return sites[k] end
  local x,y,z=normal.safeCenter(cx,cz)
  -- Off-centre from the existing surface ladder and within the ore-free hub.

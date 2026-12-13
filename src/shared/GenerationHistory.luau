@@ -1,0 +1,118 @@
+-- Persistent per-layer exploration and immutable migration snapshots.
+local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
+local H={Current={surface=1,cave=2,deep=2}}
+local names={"surface","cave","deep"}
+local function layer(y) return if y < -400 then "deep" elseif y < -184 then "cave" else "surface" end
+local function markSet(set,x,z,r)
+ for dx=-r,r do for dz=-r,r do Layout.mark(set,x+dx,z+dz) end end
+end
+local function coords(k)
+ if type(k)~="string" then return nil end
+ local x,z=k:match("^(-?%d+):(-?%d+)$"); return tonumber(x),tonumber(z)
+end
+function H.note(layout,which,x,z,r)
+ local h=layout.generationHistory
+ if not h or not h.layers[which] then return end
+ markSet(h.layers[which],x,z,r or 0)
+ if which=="surface" then markSet(layout,x,z,r or 0) end
+end
+function H.prepare(record)
+ local l=record.layout or Layout.new(record.width,true)
+ record.layout=l
+ if l.generationHistory then assert(l.generationHistory.schema==1,"Unknown generation history"); return false end
+ local h={schema=1,layers={}}
+ for _,which in ipairs(names) do h.layers[which]={explored={},epochs={}} end
+ l.generationHistory=h
+ h.layers.surface.explored=table.clone(l.explored or {})
+ local function pos(p,r)
+  if type(p)=="table" and type(p[1])=="number" and type(p[2])=="number" and type(p[3])=="number" then
+   H.note(l,layer(p[2]),math.floor(p[1]/64),math.floor(p[3]/64),r)
+  end
+ end
+ pos(record.position,2)
+ for _,member in pairs(record.members or {}) do
+  pos(member.position,2)
+  local m=member.cartography
+  if type(m)=="table" and type(m.step)=="number" and m.step>0 and m.step<=256 then
+   for _,which in ipairs(names) do
+    for k,tile in pairs(m[which] or {}) do
+     local tx,tz=coords(k)
+     if tx and type(tile)=="string" then
+      for i=0,math.min(#tile,256)-1 do
+       if tile:sub(i+1,i+1)~="." then
+        local x,z=(tx*16+i%16)*m.step,(tz*16+math.floor(i/16))*m.step
+        for cx=math.floor(x/64),math.floor((x+m.step-0.001)/64) do
+         for cz=math.floor(z/64),math.floor((z+m.step-0.001)/64) do H.note(l,which,cx,cz,0) end
+        end
+       end
+      end
+     end
+    end
+   end
+  end
+ end
+ for _,group in ipairs({record.buildings or {},record.benches or {},record.drops or {}}) do
+  for _,entry in pairs(group) do pos(entry.p,2) end
+ end
+ for k in pairs(record.minedOres or {}) do
+  local x,z=coords(k); if x then H.note(l,"cave",x,z,1) end
+  if type(k)=="string" then local a,b=k:match("^s(-?%d+):(-?%d+)$"); if a then H.note(l,"surface",tonumber(a),tonumber(b),1) end end
+ end
+ local deep=record.cavePlan and record.cavePlan.deep
+ if deep then
+  for k in pairs(deep.mined or {}) do local x,z=coords(k); if x then H.note(l,"deep",x,z,2) end end
+  for _,gates in ipairs({deep.opened or {},deep.blocked or {}}) do
+   for k in pairs(gates) do local x,z=coords(k); if x then H.note(l,"cave",x,z,1); H.note(l,"deep",x,z,2) end end
+  end
+ end
+ return true
+end
+function H.upgrade(layout,which,previous,current)
+ local state=layout.generationHistory.layers[which]
+ if not state.current then state.current=previous end
+ if state.current==current then return false end
+ assert(state.current<current,"Cannot downgrade generator")
+ table.insert(state.epochs,{version=state.current,protected=table.clone(state.explored)})
+ state.current=current
+ return true
+end
+function H.versionAt(layout,which,x,z)
+ local state=layout.generationHistory.layers[which]
+ for _,epoch in ipairs(state.epochs) do
+  if Layout.seen({explored=epoch.protected},x,z) then return epoch.version end
+ end
+ return state.current
+end
+-- Distance to the nearest protected legacy chunk; fixed after migration.
+function H.distance(layout,which,reach)
+ local cache={}
+ return function(x,z)
+  local cx,cz=math.floor(x/64),math.floor(z/64)
+  local k=cx..":"..cz; local near=cache[k]
+  if near==nil then
+   near={}
+   for dx=-reach,reach do for dz=-reach,reach do
+    if H.versionAt(layout,which,cx+dx,cz+dz)==1 then table.insert(near,{cx+dx,cz+dz}) end
+   end end
+   if #near==0 then near=false end
+   if (cache.count or 0)>=512 then table.clear(cache); cache.count=0 end
+   cache[k]=near; cache.count=(cache.count or 0)+1
+  end
+  local best=math.huge
+  if near then for _,p in ipairs(near) do
+   local dx=math.max(p[1]*64-x,0,x-(p[1]+1)*64)
+   local dz=math.max(p[2]*64-z,0,z-(p[2]+1)*64)
+   best=math.min(best,dx*dx+dz*dz)
+  end end
+  return math.sqrt(best)
+ end
+end
+function H.smooth(a,b,x)
+ local t=math.clamp((x-a)/(b-a),0,1); return t*t*(3-2*t)
+end
+function H.segment(x,z,ax,az,bx,bz)
+ local dx,dz=bx-ax,bz-az
+ local t=math.clamp(((x-ax)*dx+(z-az)*dz)/math.max(.001,dx*dx+dz*dz),0,1)
+ return math.sqrt((x-ax-t*dx)^2+(z-az-t*dz)^2)
+end
+return H

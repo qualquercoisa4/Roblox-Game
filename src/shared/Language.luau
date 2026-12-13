@@ -4,6 +4,8 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Fabricação"]={"Crafting","Fabricación"}, ["Todas"]={"All","Todas"}, ["Ferramentas"]={"Tools","Herramientas"}, ["Armas"]={"Weapons","Armas"}, ["Armaduras"]={"Armor","Armaduras"}, ["Construções"]={"Building","Construcciones"}, ["Utilidades"]={"Utility","Utilidades"}, ["Acessórios"]={"Accessories","Accesorios"}, ["Materiais"]={"Materials","Materiales"},
+ ["Requer bigorna"]={"Needs anvil","Requiere yunque"}, ["Requer bancada"]={"Needs workbench","Requiere banco de trabajo"}, ["Nenhuma receita nesta categoria. Recolha ingredientes para descobrir receitas."]={"No recipes in this category. Gather ingredients to discover recipes.","No hay recetas en esta categoría. Reúne ingredientes para descubrir recetas."},
  ["Retornar ao Modo Livre"]={"Return to Free mode","Volver al modo libre"},
  ["Abissalite"]={"Abyssalite","Abisalita"}, ["Lanterna de Abissalite"]={"Abyssalite Lantern","Linterna de abisalita"}, ["Vidro"]={"Glass","Vidrio"}, ["Tocha colorida"]={"Colored torch","Antorcha de color"}, ["Mudar cor"]={"Change color","Cambiar color"}, ["Saída"]={"Exit","Salida"},
  ["Abissalite: necessita de uma picareta de força 30% ou superior."]={"Abyssalite: requires a pickaxe of at least 30% strength.","Abisalita: requiere un pico de fuerza 30% o superior."},

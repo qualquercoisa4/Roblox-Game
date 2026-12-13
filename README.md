@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.13a
+# Blank Wilds 0.1.13b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -183,3 +183,6 @@ Opened deep exits have a visible ladder, illuminated arch, sign and map marker; 
 
 ### 0.1.13a — Free-only terminal
 Terminal button, T shortcut, command submission and server command authorization require the active individual Free mode in a Free-origin world. Closing or changing mode clears input focus and hides flight controls. To avoid locking the owner out after /mode me survival, only the owner of a Free-origin world can return to Free through Pause > Settings; this dedicated server action cannot operate in ordinary Survival worlds. Guest mode changes still require the Free owner. No save reset.
+
+### 0.1.13b — Unified crafting
+One persistent Crafting tab replaces Hand/Workbench/Anvil tabs. Show a recipe only while at least one ingredient is in the player's current inventory, regardless of station proximity. Category filters, ingredient counts, required station and actionable craft status. Lazy-load visible recipe previews. Server keeps full ingredient and station validation; furnace and chest retain dedicated contextual interfaces. No recipe costs, save schema or building cap changes.

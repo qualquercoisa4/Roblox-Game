@@ -57,6 +57,18 @@ function Items.canEquip(id,key)
  local d=Items.Definitions[id]; if not d then return false end
  return (d.kind=="armor" and d.slot==key) or (d.kind=="accessory" and (key=="accessory1" or key=="accessory2" or key=="accessory3"))
 end
+function Items.recipeCategory(id)
+ local d=Items.Definitions[id]
+ if not d then return "utility" end
+ if d.kind=="tool" then return "tools" end
+ if d.kind=="weapon" then return "weapons" end
+ if d.kind=="armor" then return "armor" end
+ if d.kind=="accessory" then return "accessories" end
+ if d.kind=="placeable" and id:sub(1,5)=="wood_" and id~="wood_table" and id~="wood_chair" then return "construction" end
+ if d.kind=="material" then return "materials" end
+ if d.kind=="food" then return "food" end
+ return "utility"
+end
 Items.Slots=18
 function Items.validIndex(i) return type(i)=="number" and i%1==0 and i>=1 and i<=Items.Slots end
 return Items

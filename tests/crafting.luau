@@ -138,3 +138,18 @@ local newRecipes={}; for _,r in ipairs(Recipes) do newRecipes[r.id]=r end
 local ab=Inv.new(Items,nil); Inv.add(Items,ab,"abissalite",5); Inv.add(Items,ab,"coal",2); Inv.add(Items,ab,"iron_bar",2); Inv.add(Items,ab,"torch",1)
 assert(Inv.craft(Items,ab,newRecipes.abissalite_lantern) and Inv.amount(ab,"abissalite_lantern")==1)
 assert(Inv.craft(Items,ab,newRecipes.colored_torch) and Inv.amount(ab,"colored_torch")==1)
+
+-- Recipe discovery uses any current ingredient, independent of station proximity.
+local discovery=Inv.new(Items,nil)
+assert(not Inv.recipeVisible(discovery,Recipes[1]))
+Inv.add(Items,discovery,"stone",1)
+assert(Inv.recipeVisible(discovery,Recipes[2]) and not Inv.recipeVisible(discovery,Recipes[1]))
+assert(not Inv.craft(Items,discovery,Recipes[2]))
+Inv.add(Items,discovery,"wood",1)
+assert(Inv.recipeVisible(discovery,Recipes[1]))
+Inv.take(Items,discovery,5)
+assert(not Inv.recipeVisible(discovery,Recipes[1]))
+assert(Items.recipeCategory("stone_pickaxe")=="tools" and Items.recipeCategory("iron_sword")=="weapons")
+assert(Items.recipeCategory("wood_foundation")=="construction" and Items.recipeCategory("wood_hammer")=="tools")
+assert(Items.recipeCategory("wood_table")=="utility" and Items.recipeCategory("iron_helmet")=="armor" and Items.recipeCategory("abissalite_lantern")=="accessories")
+print("Crafting discovery and categories passed")

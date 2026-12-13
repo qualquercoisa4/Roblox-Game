@@ -103,6 +103,10 @@ function Inventory.amount(inv,id)
  for _,s in ipairs(inv.slots) do if s and s.id==id then n+=s.n end end
  return n
 end
+function Inventory.recipeVisible(inv,recipe)
+ for id in pairs(recipe.cost) do if Inventory.amount(inv,id)>0 then return true end end
+ return false
+end
 function Inventory.craft(catalog,inv,recipe)
  for id,n in pairs(recipe.cost) do if Inventory.amount(inv,id)<n then return false,"Materiais insuficientes." end end
  local draft=Inventory.new(catalog,inv)

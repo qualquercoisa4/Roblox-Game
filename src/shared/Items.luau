@@ -75,7 +75,7 @@ Items.Definitions={
 }
 Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
 Items.Legacy={frost_charm="excavation_gloves"}
-function Items.resolve(id) return Items.Legacy[id] or id end
+function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
 local types={material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
  wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
@@ -96,7 +96,7 @@ function Items.info(id)
  if d.kind=="tool" then
   if d.tier then table.insert(lines,"Força de picareta: "..tostring((d.power or 1)*10).."%")
   elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")
-  elseif d.model:find("hammer",1,true) then table.insert(lines,"Desmontagem de construções e tocos (1 ação)") end
+  elseif d.model:find("hammer",1,true) then table.insert(lines,"Força de martelo: desmonta em 1 ação") end
  end
  if d.defense then table.insert(lines,"Defesa: "..math.floor(d.defense*100+.5).."%") end
  if d.hunger then table.insert(lines,"Fome restaurada: "..d.hunger) end

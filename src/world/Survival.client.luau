@@ -956,7 +956,7 @@ local jointCache={}
 local function offset(j,x,y,z)
  if not j or not j.Parent then return end
  local old=j.Transform
- previous[j]=old
+ if previous[j]==nil then previous[j]=old end
  j.Transform=CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))*old
 end
 local function sample(t,frames)
@@ -995,14 +995,13 @@ local function biteCrumbs(c)
  end
 end
 local function animateCharacter(c)
- local crouching=c:GetAttribute("WildsCrouching")==true
- if crouching then
-  for _,side in ipairs({"Left","Right"}) do offset(jointAt(c,{side.."Hip",side.." Hip"}),-20,0,0); offset(jointAt(c,{side.."Knee"}),35,0,0) end
-  offset(jointAt(c,{"Waist"}),16,0,0)
- end
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
-  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist"})}; jointCache[c]=joints
+  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist"}),lh=jointAt(c,{"LeftHip","Left Hip"}),rh=jointAt(c,{"RightHip","Right Hip"}),lk=jointAt(c,{"LeftKnee"}),rk=jointAt(c,{"RightKnee"}),root=jointAt(c,{"Root","RootJoint"})}; jointCache[c]=joints
+ end
+ if c:GetAttribute("WildsCrouching") then
+  offset(joints.lh,-25,0,0); offset(joints.rh,-25,0,0); offset(joints.lk,40,0,0); offset(joints.rk,40,0,0); offset(joints.waist,16,0,0)
+  if joints.root then local j=joints.root; if previous[j]==nil then previous[j]=j.Transform end; j.Transform=CFrame.new(0,-.35,0)*j.Transform end
  end
  local eat=c:GetAttribute("WildsEatingAt")
  if type(eat)=="number" then
@@ -1072,7 +1071,8 @@ local Language=require(RS:WaitForChild("Language"))
 local tooltip=Instance.new("Frame"); tooltip.Name="ItemTooltip"; tooltip.BackgroundColor3=C.base; tooltip.BackgroundTransparency=.03; tooltip.Size=UDim2.fromOffset(260,120); tooltip.Visible=false; tooltip.ZIndex=70; tooltip.Parent=gui; corner(tooltip,7); stroke(tooltip,C.edge,1)
 local tipText=label(tooltip,"",UDim2.fromOffset(9,6),UDim2.new(1,-18,1,-12),13,C.text); tipText.TextXAlignment=Enum.TextXAlignment.Left; tipText.TextYAlignment=Enum.TextYAlignment.Top; tipText.ZIndex=71; tipText.RichText=true; tipText.AutoLocalize=false; tipText:SetAttribute("WildsNoTranslate",true)
 local tipOwner,tipTouch,tipStart
-local function hideTip() tooltip.Visible=false; tipOwner=nil; tipTouch=nil end
+local tipSerial=0
+local function hideTip() tipSerial+=1; tooltip.Visible=false; tipOwner=nil; tipTouch=nil end
 local function showTip(owner,id,pos)
  local info=Items.info(id)
  if not info then hideTip(); return end
@@ -1090,7 +1090,7 @@ local function bindTip(btn,get)
  btn.InputBegan:Connect(function(input)
   if input.UserInputType~=Enum.UserInputType.Touch then return end
   local pos=Vector2.new(input.Position.X,input.Position.Y)
-  tipTouch=input; tipStart=pos; showTip(btn,get(),pos); if tooltip.Visible then tipTouch=input end
+  tipSerial+=1; tipTouch=input; tipStart=pos; showTip(btn,get(),pos); if tooltip.Visible then tipTouch=input end
  end)
 end
 for i,v in ipairs(cells) do bindTip(v.cell,function() return slots[i] and slots[i].id end) end
@@ -1104,7 +1104,10 @@ UIS.InputChanged:Connect(function(input)
   local pos=UIS:GetMouseLocation(); local s=tooltip.AbsoluteSize; tooltip.Position=UDim2.fromOffset(math.clamp(pos.X+12,6,math.max(6,gui.AbsoluteSize.X-s.X-6)),math.clamp(pos.Y-s.Y-10,6,math.max(6,gui.AbsoluteSize.Y-s.Y-6)))
  end
 end)
-UIS.InputEnded:Connect(function(input) if input==tipTouch then hideTip() end end)
+UIS.InputEnded:Connect(function(input) if input==tipTouch then
+ tipTouch=nil; tipSerial+=1; local serial=tipSerial
+ task.delay(2.5,function() if serial==tipSerial then hideTip() end end)
+ end end)
 player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(hideTip)
 gui:GetPropertyChangedSignal("Enabled"):Connect(hideTip)
 Language.bind(gui)

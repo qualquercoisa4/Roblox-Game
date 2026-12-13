@@ -275,6 +275,9 @@ local function frozen(e,m,victim,players,dt,now)
  local visible=dist<66*detection(victim) and math.abs(victim.root.Position.Y-e.root.Position.Y)<16 and sight(e.root.Position,victim.root.Position,{folder},victim.char)
  local retreat=dist<18 and -dir*8.8 or (dist>32 and dir*8 or Vector3.zero)
  if e.blocked>0 then retreat=rotated(retreat,1.25) end
+ if victim.char:GetAttribute("WildsStealth") and not visible then
+  e.state="seek"; e.timer=0; move(e,dt,Vector3.new(0,e.velocity.Y,0),players); return "idle"
+ end
  if e.state=="gather" then
   if e.timer<=0 then e.state="throw"; e.timer=.7; e.hit=false; m:SetAttribute("AttackAt",workspace:GetServerTimeNow()) end
  elseif e.state=="throw" then

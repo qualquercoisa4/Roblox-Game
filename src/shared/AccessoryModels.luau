@@ -47,15 +47,18 @@ function A.apply(c,boots,gloves,cloak)
  end
 end
 local original=setmetatable({},{__mode="k"})
+local active=setmetatable({},{__mode="k"})
 function A.effects(c,boost,stealth)
  local m=c:FindFirstChild("WildsAccessories")
- if m then for _,p in ipairs(m:GetDescendants()) do if p:IsA("ParticleEmitter") then p.Enabled=boost end end end
+ if m then for _,p in ipairs(m:GetDescendants()) do if p:IsA("ParticleEmitter") and p.Enabled~=boost then p.Enabled=boost end end end
  -- Replicate actual transparency to all clients and preserve every original alpha.
+ if not stealth and not active[c] then return end
+ active[c]=if stealth then true else nil
  for _,p in ipairs(c:GetDescendants()) do
   if p:IsA("BasePart") or p:IsA("Decal") or p:IsA("Texture") then
    if stealth then
     if original[p]==nil then original[p]=p.Transparency end
-    p.Transparency=original[p]+(1-original[p])*.7
+    local alpha=original[p]+(1-original[p])*.7; if p.Transparency~=alpha then p.Transparency=alpha end
    elseif original[p]~=nil then p.Transparency=original[p]; original[p]=nil end
   end
  end

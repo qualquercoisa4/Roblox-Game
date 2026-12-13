@@ -528,7 +528,7 @@ local function tickHunger(p)
  local char=p.Character; local cfg=Items.Accessory
  local crouch=c.crouch==true and not swimming and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
  local sprinting=not crouch and c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
- local walking=moving and hum.MoveDirection.Magnitude>.1 and not swimming and not crouch and not p:GetAttribute("WildsFlying")
+ local walking=moving and hum.FloorMaterial~=Enum.Material.Air and not swimming and not crouch and not p:GetAttribute("WildsFlying")
  if char:GetAttribute("WildsTrailBoots") and walking then c.trailTime=(c.trailTime or 0)+dt else c.trailTime=0 end
  if crouch and char:GetAttribute("WildsOldCloak") then c.cloakTime=(c.cloakTime or 0)+dt else c.cloakTime=0 end
  local boost=c.trailTime>=cfg.BootDelay; local stealth=c.cloakTime>=cfg.CloakDelay

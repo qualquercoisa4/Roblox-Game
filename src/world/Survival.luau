@@ -11,6 +11,8 @@ local ArmorModels=require(RS:WaitForChild("ArmorModels"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
+local Deep=require(script.Parent:WaitForChild("DeepCaves"))
+local Layers=require(RS:WaitForChild("LayerRules"))
 local Survival={}
 local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local Ore=require(RS:WaitForChild("OreRules"))
@@ -105,8 +107,8 @@ local function attachCharacter(c)
 end
 local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}; params.IgnoreWater=true
 local function ground(x,z)
- if player and player:GetAttribute("WildsLayer")=="cave" then
-  local f,h=Caves.height(x,z)
+ if player and Layers.underground(player:GetAttribute("WildsLayer")) then
+  local f,h=(if player:GetAttribute("WildsLayer")=="deep" then Deep.height else Caves.height)(x,z)
   local hit=workspace:Raycast(Vector3.new(x,f+math.min(7,h*.5),z),Vector3.new(0,-18,0),params)
   return if hit then hit.Position.Y else f
  end
@@ -163,7 +165,7 @@ local function pickupTick()
  local spawned=0
  for id,d in pairs(drops) do
   local origin=Vector3.new(d.p[1],d.p[2],d.p[3])
-  local layer=if origin.Y< -184 then "cave" else "surface"
+  local layer=Layers.fromY(origin.Y)
   local visible=false
   local target,dist=nil,12
   for p,c in pairs(active) do
@@ -246,7 +248,7 @@ local function findTree(hr,target)
  local forward=Vector3.new(hr.CFrame.LookVector.X,0,hr.CFrame.LookVector.Z)
  local best,bestScore,bestEntry
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
- local entries=if player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
+ local entries=if player:GetAttribute("WildsLayer")=="deep" then Deep.entries() elseif player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
   local entry=entries[x..":"..z]
   if entry then
@@ -318,7 +320,7 @@ end
 local function findOre(hr,target)
  local p=hr.Position; local best,score
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
- local entries=if player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
+ local entries=if player:GetAttribute("WildsLayer")=="deep" then Deep.entries() elseif player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
   local e=entries[x..":"..z]
   if e then for _,m in ipairs(e.folder:GetChildren()) do
@@ -342,15 +344,20 @@ local function mine(m,def)
  local kind=m:GetAttribute("OreKind")
  local rule=Ore.Defs[kind]
  if not rule then return end
- if (def.tier or 0)<rule.tier then message("Necessita de uma picareta de pedra ou superior."); return end
+ if kind=="deep_gate" and (def.power or 0)<3 then message("Rocha resistente: necessita de uma picareta de força 30% ou superior."); return end
+ if kind~="deep_gate" and (def.tier or 0)<rule.tier then message("Necessita de uma picareta de pedra ou superior."); return end
  local id=m.Name
  local left=math.max(0,rule.hp-(damage[id] or 0)-(def.power or 1))
- if left==0 and dropCount+2>MAX_DROPS then message("Recolha os recursos no chão."); return end
+ if kind~="deep_gate" and left==0 and dropCount+2>MAX_DROPS then message("Recolha os recursos no chão."); return end
  damage[id]=rule.hp-left
  m:SetAttribute("HitsRemaining",left)
  remote:FireClient(player,"hit",m,left)
  if left>0 then
   motion(m,"ore",m:GetPivot(),Vector3.xAxis,.18)
+  return
+ end
+ if kind=="deep_gate" then
+  if Deep.breakGate(m,def.power) then damage[id]=nil; Achievements.record(player,"deep_break"); message("Passagem profunda liberada!"); onDirty() end
   return
  end
  if not Minerals.mine(m) then return end
@@ -380,7 +387,7 @@ local function attack(target,aim)
  if isSword then
   local mob=Creatures.targets()[target]
   local other=target and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target)
-  local validTarget=mob and layer~="cave" or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
+  local validTarget=mob and layer=="surface" or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
   local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
   if validTarget and part then
    local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z)
@@ -413,7 +420,7 @@ local function attack(target,aim)
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
-   if layer~="cave" then
+   if layer=="surface" then
     for model,e in pairs(Creatures.targets()) do if e.hp>0 and canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
@@ -636,7 +643,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   send(ack)
  elseif action=="plantSeed" then
-  if not usable() or c~=inventory.revision or player:GetAttribute("WildsLayer")=="cave" then send(ack); return end
+  if not usable() or c~=inventory.revision or player:GetAttribute("WildsLayer")~="surface" then send(ack); return end
   local _,slot=selected(); local hr=root(); local head=player.Character:FindFirstChild("Head")
   if not slot or slot.id~="tree_seed" or not head or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) then send(ack); return end
   local d=a-head.Position
@@ -662,7 +669,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   send(ack)
  elseif action=="clearStump" then
   local _,slot=selected(); local hr=root(); local head=player.Character and player.Character:FindFirstChild("Head")
-  if not usable() or not slot or not BuildModels.isHammer(slot.id) or not head or c~=inventory.revision or dropCount>=MAX_DROPS or player:GetAttribute("WildsLayer")=="cave" or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) or typeof(b)~="Instance" or not b:IsA("BasePart") then send(ack); return end
+  if not usable() or not slot or not BuildModels.isHammer(slot.id) or not head or c~=inventory.revision or dropCount>=MAX_DROPS or player:GetAttribute("WildsLayer")~="surface" or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) or typeof(b)~="Instance" or not b:IsA("BasePart") then send(ack); return end
   local id=b:GetAttribute("WildsStumpId"); local d=a-head.Position
   if type(id)~="string" or d.Magnitude<.05 or not b.Parent then send(ack); return end
   local k=b.Parent.Name; local x,z=k:match("^(-?%d+):(-?%d+)$"); local cx,cz=tonumber(x),tonumber(z)
@@ -747,7 +754,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  elseif action=="discard" then
   if not root() or c~=inventory.revision or dropCount>=MAX_DROPS then send(ack); return end
   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
-  if player:GetAttribute("WildsLayer")=="cave" then
+  if Layers.underground(player:GetAttribute("WildsLayer")) then
    local _,clearance=Caves.height(p.X,p.Z)
    if clearance<9 then p=hr.Position end
   end

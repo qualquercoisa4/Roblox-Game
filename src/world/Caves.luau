@@ -11,6 +11,8 @@ local SIZE,N=64,16
 local NY=(MAX-MIN)/4
 local seed,layout,plan,model,folder,callback,ensureSurface
 local entries,gates={},{}
+local deepDecorator
+function Caves.setDeepDecorator(fn) deepDecorator=fn end
 local function key(x,z) return x..":"..z end
 function Caves.plan(record)
  local previous=record.cavePlan
@@ -266,6 +268,7 @@ function Caves.generate(cx,cz)
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
  Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil)
+ if deepDecorator then deepDecorator(cx,cz,f) end
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4
   local floor,clearance=Caves.height(x,z)

@@ -18,6 +18,9 @@ local Cartography=require(script.Parent:WaitForChild("Cartography"))
 local FreeMode=require(script.Parent:WaitForChild("FreeMode"))
 local CommandRules=require(RS:WaitForChild("CommandRules"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
+local Deep=require(script.Parent:WaitForChild("DeepCaves"))
+local Layers=require(RS:WaitForChild("LayerRules"))
+local function chunksFor(which) return if which=="deep" then Deep elseif which=="cave" then Caves else Chunk end
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
@@ -54,7 +57,7 @@ local function copy(v)
 	return out
 end
 local function safePosition(v)
-	return config and typeof(v)=="Vector3" and math.abs(v.X)<Layout.OceanLimit*CHUNK-4 and math.abs(v.Z)<Layout.OceanLimit*CHUNK-4 and ((v.Y>-22 and v.Y<180) or (v.Y>-310 and v.Y< -184))
+	return config and typeof(v)=="Vector3" and math.abs(v.X)<Layout.OceanLimit*CHUNK-4 and math.abs(v.Z)<Layout.OceanLimit*CHUNK-4 and Layers.validY(Layers.fromY(v.Y),v.Y)
 end
 local function capture(player)
 	if transitioning then return end
@@ -63,7 +66,7 @@ local function capture(player)
 	if root and hum and hum.Health>0 and safePosition(root.Position) then
 		local p=root.Position
 		local which=player:GetAttribute("WildsLayer") or "surface"
-  if which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
+  if which=="deep" then Achievements.record(player,"deep_enter") elseif which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
   healths[tostring(player.UserId)]=hum.Health
   if config.layout and which=="surface" then
 			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
@@ -97,7 +100,7 @@ local function save(release)
 	local revision=survivalRevision
 	local inventories,drops=Survival.snapshot()
  for uid,inv in pairs(inventories) do members[uid]=members[uid] or {}; members[uid].inventory=inv end
- for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=if p[2]<-184 then "cave" else "surface" end
+ for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=Layers.fromY(p[2])
  for uid,h in pairs(healths) do members[uid]=members[uid] or {}; members[uid].health=h end
  for uid,h in pairs(Survival.hungerSnapshot()) do members[uid]=members[uid] or {}; members[uid].hunger=h end
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
@@ -165,8 +168,8 @@ event.OnServerEvent:Connect(function(player,action,nonce)
 	end
 end)
 local function layerGround(x,z,which)
- if which=="cave" then
-  local floor,clearance=Caves.height(x,z)
+ if Layers.underground(which) then
+  local floor,clearance=chunksFor(which).height(x,z)
   local hit=workspace:Raycast(Vector3.new(x,floor+math.min(7,clearance*.5),z),Vector3.new(0,-16,0),terrainParams)
   return if hit then hit.Position.Y else floor
  end
@@ -175,20 +178,22 @@ end
 local function prewarm(cx,cz,which,radius)
  for dz=-radius,radius do for dx=-radius,radius do
   local x,z=cx+dx,cz+dz
-  if which=="cave" then
-   if Caves.valid(x,z) then Caves.generate(x,z) end
-  elseif Chunk.valid(x,z) then Chunk.generate(x,z) end
+  local generator=chunksFor(which); if generator.valid(x,z) then generator.generate(x,z) end
  end end
 end
-local function travel(player,cx,cz,below,source)
+local function travel(player,cx,cz,below,source,deepGate)
  if transitioning or closing or released or not readyPlayers[player] or os.clock()-(travelTimes[player] or -10)<1.5 then return end
- if below~=(player:GetAttribute("WildsLayer")=="cave") then return end
+ local current=player:GetAttribute("WildsLayer")
+ if deepGate then
+  if current~=(if below then "deep" else "cave") or not Deep.isOpen(cx,cz) then return end
+ elseif current~=(if below then "cave" else "surface") then return end
  local character=player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
  local hum=character and character:FindFirstChildOfClass("Humanoid")
  if not root or not hum or hum.Health<=0 or (root.Position-source).Magnitude>18 then return end
- local nextLayer=if below then "surface" else "cave"
- local x,z=Caves.destination(cx,cz,below)
+ local nextLayer=if deepGate then (if below then "cave" else "deep") else (if below then "surface" else "cave")
+ local x,z
+ if deepGate then x,z=if below then deepGate.rx else deepGate.dx,if below then deepGate.rz else deepGate.dz else x,z=Caves.destination(cx,cz,below) end
  if not x then return end
  transitioning=true
  local nonce=tostring(os.clock())..":"..tostring(player.UserId)
@@ -211,7 +216,7 @@ local function travel(player,cx,cz,below,source)
   root.AssemblyAngularVelocity=Vector3.zero
   travelTimes[player]=os.clock()
   player:SetAttribute("WildsLayer",nextLayer)
-  if nextLayer=="cave" then Achievements.record(player,"cave") end
+  if nextLayer=="deep" then Achievements.record(player,"deep_enter") elseif nextLayer=="cave" then Achievements.record(player,"cave") end
   respawns[player]=Vector3.new(x,y+.5,z)
   positions[tostring(player.UserId)]={stand.X,stand.Y,stand.Z}
   if player.UserId==ownerId then layer=nextLayer; lastPos=positions[tostring(player.UserId)] end
@@ -227,7 +232,7 @@ end
 local function commandTeleport(p,x,y,z,which,spawnCommand)
  if transitioning or closing or released or not readyPlayers[p] then return "Aguarde a passagem atual." end
  local cx,cz=math.floor(x/64),math.floor(z/64)
- if not (if which=="cave" then Caves.valid(cx,cz) else Chunk.valid(cx,cz)) then return "Destino fora do continente." end
+ if not chunksFor(which).valid(cx,cz) then return "Destino fora do continente." end
  local char=p.Character; local root=char and char:FindFirstChild("HumanoidRootPart"); local hum=char and char:FindFirstChildOfClass("Humanoid")
  if not root or not hum then return "Personagem indisponível." end
  transitioning=true
@@ -240,7 +245,7 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
   assert(cover.covered and p.Parent and char==p.Character,"cover")
   prewarm(cx,cz,which,2)
   local floor=layerGround(x,z,which); local built=Survival.prepareBuildings(Vector3.new(x,floor,z),which); if built and built>floor then floor=built end; local standY=floor+math.max(3,hum.HipHeight+root.Size.Y/2+.5)
-  if which=="cave" then local caveFloor,clearance=Caves.height(x,z); assert(clearance>8,"solid cave"); standY=math.clamp(y,standY,math.max(standY,caveFloor+clearance-3)) else
+  if Layers.underground(which) then local caveFloor,clearance=chunksFor(which).height(x,z); assert(clearance>8,"solid cave"); standY=math.clamp(y,standY,math.max(standY,caveFloor+clearance-3)) else
    if not spawnCommand then standY=math.clamp(y,standY,170) end
   end
   local stand=Vector3.new(x,standY,z)
@@ -259,8 +264,8 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
  return if ok then "Teleport complete." else "Destination unavailable or blocked."
 end
 local function updateVisibility(p,position,which)
- local valid=if which=="cave" then Caves.valid else Chunk.valid
- local has=if which=="cave" then Caves.has else Chunk.has
+ local valid=chunksFor(which).valid
+ local has=chunksFor(which).has
  local clearance=Visibility.clearance(position.X,position.Z,CHUNK,has,valid)
  local last=p:GetAttribute("WildsFogSample")
  if not last or last.Y~=clearance or math.abs(last.X-position.X)+math.abs(last.Z-position.Z)>6 then
@@ -276,9 +281,14 @@ local function loadPlayer(player)
  if player.UserId~=ownerId and spawn.Position.Y< -184 then position=Vector3.new(0,Chunk.height(0,0)+1,0) end
  if player.UserId==ownerId and not members[uid] then saved.position=lastPos end
  if type(saved.position)=="table" then
-  local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=if p.Y< -184 then "cave" else "surface" end
+  local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=Layers.fromY(p.Y) end
  end
- if which=="cave" and not Caves.valid(math.floor(position.X/64),math.floor(position.Z/64)) then position=spawn.Position; which=layer end
+ if Layers.underground(which) then
+  local gen=chunksFor(which); local cx,cz=math.floor(position.X/64),math.floor(position.Z/64)
+  if not gen.valid(cx,cz) then cx,cz=0,0 end
+  local _,h=gen.height(position.X,position.Z)
+  if not gen.valid(math.floor(position.X/64),math.floor(position.Z/64)) or h<12 then local x,y,z=gen.safeCenter(cx,cz); position=Vector3.new(x,y+3,z) end
+ end
  prewarm(math.floor(position.X/64),math.floor(position.Z/64),which,1)
  local groundY=layerGround(position.X,position.Z,which); local buildY=Survival.prepareBuildings(position,which)
  if buildY and buildY>groundY then groundY=buildY end
@@ -343,7 +353,7 @@ local function start(player,record)
 	local upgradeCave=not record.cavePlan or record.cavePlan.networkVersion~=2
 	local cavePlan,caveChanged=Caves.plan(record)
 	record.cavePlan=cavePlan
-	layer=if record.layer=="cave" or (lastPos and type(lastPos[2])=="number" and lastPos[2]< -184) then "cave" else "surface"
+	layer=if lastPos and type(lastPos[2])=="number" then Layers.fromY(lastPos[2]) else (record.layer or "surface")
 	player:SetAttribute("WildsLayer",layer)
 	local size=record.width
 	assert(type(size)=="number" and size>0 and size%(CHUNK*2)==0,"Invalid saved world width")
@@ -356,8 +366,10 @@ local function start(player,record)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
 	Chunk.init(record.seed,size,record.generator,record)
 	Caves.init(record,travel,Chunk.generate)
+ local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
+ Caves.setDeepDecorator(Deep.decorateNormal)
  Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)
- FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,setMode=function(p,value) local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].gameMode=value; members[uid].flying=false end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return if p:GetAttribute("WildsLayer")=="cave" then Caves.has(x,z) else Chunk.has(x,z) end})
+ FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,setMode=function(p,value) local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].gameMode=value; members[uid].flying=false end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return chunksFor(p:GetAttribute("WildsLayer")).has(x,z) end})
 	if upgradeCave then
 		-- Old cave geometry may have been isolated; relocate old subterranean drops to a safe junction.
 		for _,drop in pairs(record.drops or {}) do
@@ -377,17 +389,18 @@ local function start(player,record)
 		local candidate=Vector3.new(lastPos[1],lastPos[2],lastPos[3])
 		if safePosition(candidate) then pos=candidate end
 	end
-	if layer=="cave" then
-		local _,clearance=Caves.height(pos.X,pos.Z)
+	if Layers.underground(layer) then
+  local gen=chunksFor(layer)
+		local _,clearance=gen.height(pos.X,pos.Z)
 		local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
-		if not Caves.valid(cx,cz) then cx,cz=0,0 end
-		if upgradeCave or clearance<16 or pos.Y>=-184 then
-			local x,y,z=Caves.safeCenter(cx,cz)
+		if not gen.valid(cx,cz) then cx,cz=0,0 end
+		if (layer=="cave" and upgradeCave) or clearance<16 or not Layers.validY(layer,pos.Y) then
+			local x,y,z=gen.safeCenter(cx,cz)
 			pos=Vector3.new(x,y+5,z)
 			lastPos={pos.X,pos.Y,pos.Z}
 		end
 	end
-	if (changed or caveChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
+	if (changed or caveChanged or deepChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local sx,sz=math.floor(pos.X/CHUNK),math.floor(pos.Z/CHUNK)
 	local jobs={}
 	local included={}
@@ -395,10 +408,10 @@ local function start(player,record)
 		for dx=-radius,radius do for dz=-radius,radius do
 			local x,z=cx+dx,cz+dz
 			local key=x..":"..z
-			if ((layer=="cave" and Caves.valid(x,z)) or (layer=="surface" and Chunk.valid(x,z))) and not included[key] then included[key]=true; table.insert(jobs,{x,z}) end
+			if chunksFor(layer).valid(x,z) and not included[key] then included[key]=true; table.insert(jobs,{x,z}) end
 		end end
 	end
-	addRegion(sx,sz,if layer=="cave" then 2 else INITIAL_RADIUS)
+	addRegion(sx,sz,if Layers.underground(layer) then 2 else INITIAL_RADIUS)
 	if layer=="surface" then
 		addRegion(0,0,1)
 		local starter=record.cavePlan.starter
@@ -408,7 +421,7 @@ local function start(player,record)
 	for i,job in ipairs(jobs) do
 		if released or not player.Parent then return end
 		workspace:SetAttribute("GenerationStatus",string.format("Gerando chunk %d de %d...",i,#jobs))
-		if layer=="cave" then Caves.generate(job[1],job[2]) else Chunk.generate(job[1],job[2]) end
+		chunksFor(layer).generate(job[1],job[2])
 		workspace:SetAttribute("GenerationProgress",i/#jobs)
 		task.wait()
 	end
@@ -443,14 +456,14 @@ local function start(player,record)
   while not released do
    if transitioning or closing then task.wait(.1); continue end
    Achievements.coop(readyPlayers)
-   local wanted,retain={surface={},cave={}},{surface={},cave={}}
+   local wanted,retain={surface={},cave={},deep={}},{surface={},cave={},deep={}}
    for p in pairs(readyPlayers) do
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     local which=p:GetAttribute("WildsLayer") or "surface"
     if root then
      local v=root.Position; local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
      local limit=Layout.OceanLimit*CHUNK
-     local invalid=if which=="cave" then v.Y< -310 or v.Y> -184 or not Caves.valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
+     local invalid=if Layers.underground(which) then not Layers.validY(which,v.Y) or not chunksFor(which).valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
      if invalid then local at=respawns[p] or spawn.Position; p.Character:PivotTo(CFrame.new(at+Vector3.new(0,5,0))); cx,cz=math.floor(at.X/CHUNK),math.floor(at.Z/CHUNK)
      else
       if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end end
@@ -458,10 +471,10 @@ local function start(player,record)
      end
      updateVisibility(p,root.Position,which)
      local multiplayer=workspace:GetAttribute("WorldMode")~="N/"
-     local radius=if which=="cave" then 3 elseif multiplayer then 4 else GENERATE_RADIUS
-     local keepRadius=if which=="cave" then 5 elseif multiplayer then 6 else RETAIN_RADIUS
-     local valid=if which=="cave" then Caves.valid else Chunk.valid
-     local has=if which=="cave" then Caves.has else Chunk.has
+     local radius=if Layers.underground(which) then 3 elseif multiplayer then 4 else GENERATE_RADIUS
+     local keepRadius=if Layers.underground(which) then 5 elseif multiplayer then 6 else RETAIN_RADIUS
+     local valid=chunksFor(which).valid
+     local has=chunksFor(which).has
      for dx=-keepRadius,keepRadius do for dz=-keepRadius,keepRadius do
       local x,z=cx+dx,cz+dz
       if valid(x,z) then
@@ -475,9 +488,9 @@ local function start(player,record)
    end
    local queue={}; for _,set in pairs(wanted) do for _,q in pairs(set) do table.insert(queue,q) end end
    table.sort(queue,function(a,b) return a.dist<b.dist end)
-   for i=1,math.min(3,#queue) do if transitioning or closing then break end; local q=queue[i]; local ok,err=pcall(if q.layer=="cave" then Caves.generate else Chunk.generate,q.x,q.z); if not ok then warn("Chunk generation:",err) end; task.wait() end
+   for i=1,math.min(3,#queue) do if transitioning or closing then break end; local q=queue[i]; local ok,err=pcall(chunksFor(q.layer).generate,q.x,q.z); if not ok then warn("Chunk generation:",err) end; task.wait() end
    local budget=3
-   for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"}}) do
+   for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"},{entries=Deep.entries,remove=Deep.remove,layer="deep"}}) do
     for k,v in pairs(set.entries()) do
      if budget<=0 or transitioning or closing then break end
      if not retain[set.layer][k] then set.remove(v.x,v.z); budget-=1; task.wait() end
@@ -547,7 +560,7 @@ Players.PlayerRemoving:Connect(function(p)
  Cartography.remove(p)
 	if readyPlayers[p] then
   capture(p); local uidFlight=tostring(p.UserId); members[uidFlight]=members[uidFlight] or {}; members[uidFlight].flying=p:GetAttribute("WildsFlying")==true; members[uidFlight].gameMode=p:GetAttribute("WildsGameMode"); local hunger=Survival.hunger(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end; if hunger~=nil then members[uid].hunger=hunger end
-  if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
+  if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=Layers.fromY(positions[uid][2])
   if healths[uid] then members[uid].health=healths[uid] end
  end
  FreeMode.remove(p)

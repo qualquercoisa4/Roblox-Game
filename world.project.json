@@ -79,6 +79,9 @@
       },
       "FreeMode": {
         "$path": "src/world/FreeMode.luau"
+      },
+      "DeepCaves": {
+        "$path": "src/world/DeepCaves.luau"
       }
     },
     "StarterPlayer": {
@@ -232,6 +235,12 @@
       },
       "CommandRules": {
         "$path": "src/shared/CommandRules.luau"
+      },
+      "DeepLayout": {
+        "$path": "src/shared/DeepLayout.luau"
+      },
+      "LayerRules": {
+        "$path": "src/shared/LayerRules.luau"
       }
     }
   }

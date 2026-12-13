@@ -168,3 +168,6 @@ Reverse sword pitch from +90 to -90 degrees so the blade points forward. Skeleto
 
 ### 0.1.11d — Original-style boar remodel
 Port the original BPG7 boar.gd proportions and palette through the same FacetedGeometry/attach pipeline already used for the hare. Replace all smooth body spheres with flat-shaded geometry; preserve body, head, ears, four legs and tail pivots, existing animations, AI, hitbox, loot and saves. Near/far detail remains bounded by the existing client LOD system. See AGENTS.md for the mandatory art direction for subsequent models. Live visual and mobile performance validation still required.
+
+### Deep caves (foundation, pending UI integration)
+Separate deterministic deep layer below normal caverns. New gate data stored in existing cavePlan.deep, no old terrain changes. 30% mining power (power>=3) resistant stone; persistent shared unlock. New large vaults, branching and rejoining veins, decorative colored crystals. No new mineable ore. Additional integrations follow.

@@ -1,0 +1,154 @@
+local RS=game:GetService("ReplicatedStorage")
+local D=require(RS:WaitForChild("DeepLayout"))
+local Collection=game:GetService("CollectionService")
+local M={}
+local terrain=workspace.Terrain
+local model,plan,folder,normal,travel,dirty,record
+local entries,liveGates,sites={}, {}, {}
+local MIN,MAX=D.MinY,D.MaxY
+local NY=(MAX-MIN)/4
+local function key(x,z) return x..":"..z end
+local function part(parent,name,size,cf,color,mat,collision,class)
+ local p=Instance.new(class or "Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=mat
+ p.Anchored=true; p.CanCollide=collision==true; p.CanQuery=collision==true; p.CanTouch=false; p.CastShadow=false; p.Parent=parent
+ return p
+end
+function M.init(r,caves,fn,onDirty)
+ record=r; normal=caves; travel=fn; dirty=onDirty; model=D.new(r.seed,r.layout.bounds)
+ local changed=not r.cavePlan.deep
+ r.cavePlan.deep=r.cavePlan.deep or {version=1,opened={},blocked={}}
+ plan=r.cavePlan.deep; assert(plan.version==1,"Unsupported deep cave version")
+ plan.opened=plan.opened or {}; plan.blocked=plan.blocked or {}
+ -- Existing player buildings/benches are never overwritten by a newly introduced gate.
+ if changed then
+  for _,group in ipairs({r.buildings or {},r.benches or {}}) do
+   for _,e in pairs(group) do
+    local p=e.p
+    if type(p)=="table" and type(p[2])=="number" and p[2]<-184 and p[2]>-320 then
+     local cx,cz=math.floor(p[1]/64),math.floor(p[3]/64)
+     if model:gate(cx,cz) then plan.blocked[key(cx,cz)]=true end
+    end
+   end
+  end
+ end
+ folder=Instance.new("Folder"); folder.Name="DeepCaveChunks"; folder.Parent=workspace
+ return changed
+end
+function M.valid(x,z) return model:valid(x,z) end
+function M.height(x,z) return model:sample(x,z) end
+function M.has(x,z) return entries[key(x,z)]~=nil end
+function M.entries() return entries end
+function M.safeCenter(cx,cz)
+ local n=model:node(math.floor(cx/4),math.floor(cz/4))
+ if not n then n=model:node(0,0) end
+ local y=M.height(n.x,n.z); return n.x,y,n.z
+end
+function M.site(cx,cz)
+ local k=key(cx,cz); if plan.blocked[k] then return nil end
+ local n=model:gate(cx,cz); if not n then return nil end
+ if sites[k] then return sites[k] end
+ local x,y,z=normal.safeCenter(cx,cz)
+ -- Off-centre from the existing surface ladder and within the ore-free hub.
+ local sx,sz=x+6,z
+ local sy,h=normal.height(sx,sz)
+ if h<12 then sx,sz=x-6,z; sy,h=normal.height(sx,sz) end
+ if h<12 then return nil end
+ local g={cx=cx,cz=cz,x=sx,y=sy,z=sz,rx=x-4,rz=z+4,dx=n.x,dz=n.z}
+ sites[k]=g; return g
+end
+function M.isOpen(cx,cz) return plan.opened[key(cx,cz)]==true end
+local function gatePrompt(parent,g,deep)
+ local x,z=if deep then g.dx else g.x,if deep then g.dz else g.z
+ local y=if deep then M.height(x,z) else g.y
+ local a=part(parent,"DeepPassage",Vector3.new(.3,.3,.3),CFrame.new(x,y+3,z),Color3.new(),Enum.Material.SmoothPlastic,false); a.Transparency=1
+ local p=Instance.new("ProximityPrompt"); p.ActionText=if deep then "Voltar às cavernas" else "Descer às cavernas profundas"; p.ObjectText="Passagem profunda"
+ p.KeyboardKeyCode=Enum.KeyCode.F; p.GamepadKeyCode=Enum.KeyCode.ButtonX; p.MaxActivationDistance=10; p.RequiresLineOfSight=false; p.HoldDuration=.2; p.Enabled=deep or M.isOpen(g.cx,g.cz); p.Parent=a
+ p.Triggered:Connect(function(who) if M.isOpen(g.cx,g.cz) then travel(who,g,deep,a.Position) end end)
+ return p
+end
+local function rim(parent,x,y,z)
+ local dark=Color3.fromRGB(31,43,57)
+ local disk=part(parent,"DeepShaft",Vector3.new(.18,7,7),CFrame.new(x,y+.15,z)*CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(5,12,22),Enum.Material.SmoothPlastic,false); disk.Shape=Enum.PartType.Cylinder
+ for i=0,7 do local a=i*math.pi/4; part(parent,"StoneRim",Vector3.new(2.8,.65,1.5),CFrame.new(x+math.cos(a)*3.7,y+.35,z+math.sin(a)*3.7)*CFrame.Angles(0,-a,0),dark:Lerp(Color3.fromRGB(74,86,99),i%3*.12),Enum.Material.Slate,false,"WedgePart") end
+end
+function M.decorateNormal(cx,cz,parent)
+ local g=M.site(cx,cz); if not g then return end
+ local k=key(cx,cz)
+ rim(parent,g.x,g.y,g.z)
+ local prompt=gatePrompt(parent,g,false)
+ if M.isOpen(cx,cz) then return end
+ local m=Instance.new("Model"); m.Name="DeepGate_"..cx.."_"..cz
+ local cf=CFrame.new(g.x,g.y+2,g.z)
+ local core=part(m,"Core",Vector3.new(6.5,4,6.5),cf,Color3.fromRGB(77,86,97),Enum.Material.Slate,true)
+ for i=0,5 do local a=i*math.pi/3; part(m,"RockFacet",Vector3.new(3.8,3.5,3.4),cf*CFrame.new(math.cos(a)*1.75,.1,math.sin(a)*1.75)*CFrame.Angles(.24,a,.35),Color3.fromRGB(91+i*4,102+i*3,119+i*3),Enum.Material.Slate,true,"WedgePart") end
+ m.PrimaryPart=core; m:SetAttribute("OreKind","deep_gate"); m:SetAttribute("HitsRemaining",24); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m.Parent=parent
+ liveGates[k]={model=m,prompt=prompt}
+end
+function M.breakGate(m,power)
+ local cx,cz=m:GetAttribute("CX"),m:GetAttribute("CZ"); local k=key(cx,cz)
+ local e=liveGates[k]
+ if not D.canBreak(power) or not e or e.model~=m or not m.Parent or M.isOpen(cx,cz) then return false end
+ plan.opened[k]=true; e.prompt.Enabled=true; liveGates[k]=nil; m:Destroy(); dirty(); return true
+end
+local colors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
+local function crystal(parent,at,up,rng)
+ local m=Instance.new("Model"); m.Name="DeepCrystal"; m.Parent=parent
+ local color=colors[rng:NextInteger(1,#colors)]
+ local main
+ for i=1,rng:NextInteger(3,5) do
+  local a=rng:NextNumber(0,math.pi*2); local axis=(up+Vector3.new(math.cos(a)*.36,0,math.sin(a)*.36)).Unit
+  local h=rng:NextNumber(3,8)*(if i==1 then 1.4 else .8); local r=rng:NextNumber(.65,1.35)
+  local origin=at+Vector3.new(math.cos(a)*1.2,0,math.sin(a)*1.2)
+  local right=axis:Cross(if math.abs(axis.Z)<.9 then Vector3.zAxis else Vector3.xAxis).Unit
+  local frame=CFrame.fromMatrix(origin,right,axis,right:Cross(axis))
+  -- Square prism rotated 45 degrees, capped by four converging planar wedges.
+  local body=part(m,"CrystalPrism",Vector3.new(r*1.5,h*.76,r*1.5),frame*CFrame.new(0,h*.38,0)*CFrame.Angles(0,math.pi/4,0),color,Enum.Material.Neon,false)
+  if i==1 then main=body end
+  for j=0,3 do
+   local yaw=math.pi/4+j*math.pi/2
+   part(m,"CrystalFacet",Vector3.new(r*1.5,h*.24,r*.75),frame*CFrame.new(0,h*.88,0)*CFrame.Angles(0,yaw,0)*CFrame.new(0,0,-r*.375),color:Lerp(Color3.new(1,1,1),j*.08),Enum.Material.Neon,false,"WedgePart")
+  end
+ end
+ if main then
+  m.PrimaryPart=main
+  local light=Instance.new("PointLight"); light.Color=color; light.Brightness=.85; light.Range=30; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.85); Collection:AddTag(light,"WildsManagedLight"); light.Parent=main
+  Collection:AddTag(main,"WildsDeepCrystal")
+ end
+end
+function M.generate(cx,cz)
+ if not M.valid(cx,cz) or M.has(cx,cz) then return end
+ local x0,z0=cx*64,cz*64; local mats,occ={},{}
+ for x=1,16 do
+  local mx,ox={},{}; mats[x],occ[x]=mx,ox
+  for y=1,NY do mx[y]={}; ox[y]={} end
+  for z=1,16 do
+   local floor,h=M.height(x0+(x-.5)*4,z0+(z-.5)*4); local roof=floor+h
+   for y=1,NY do
+    local bottom=MIN+(y-1)*4
+    local solid=if h<1 then 1 else 1-math.clamp((math.min(roof,bottom+4)-math.max(floor,bottom))/4,0,1)
+    mx[y][z]=if solid<=.01 then Enum.Material.Air else Enum.Material.Slate; ox[y][z]=solid
+   end
+  end
+ end
+ local region=Region3.new(Vector3.new(x0,MIN,z0),Vector3.new(x0+64,MAX,z0+64))
+ terrain:WriteVoxels(region,4,mats,occ)
+ local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
+ entries[key(cx,cz)]={x=cx,z=cz,folder=f}
+ local g=M.site(cx,cz)
+ if g then local y=M.height(g.dx,g.dz); rim(f,g.dx,y,g.dz); gatePrompt(f,g,true) end
+ local rng=Random.new(bit32.band(bit32.bxor(record.seed,cx*73856093,cz*19349663,61871),0x7fffffff))
+ local made=0
+ for i=1,6 do
+  local x,z=x0+rng:NextNumber(5,59),z0+rng:NextNumber(5,59); local y,h=M.height(x,z)
+  if h<12 or (g and (x-g.dx)^2+(z-g.dz)^2<12^2) then continue end
+  if made>=2 then break end
+  local ceiling=rng:NextNumber()<.30
+  crystal(f,Vector3.new(x,if ceiling then y+h-.5 else y+.2,z),if ceiling then -Vector3.yAxis else Vector3.yAxis,rng); made+=1
+ end
+end
+function M.remove(cx,cz)
+ local k=key(cx,cz); local e=entries[k]; if not e then return end
+ terrain:FillBlock(CFrame.new(cx*64+32,(MIN+MAX)/2,cz*64+32),Vector3.new(64,MAX-MIN,64),Enum.Material.Air)
+ e.folder:Destroy(); entries[k]=nil
+end
+return M

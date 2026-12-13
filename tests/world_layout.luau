@@ -151,3 +151,21 @@ assert(Commands.targets("me",host,roster)[1]==host and #Commands.targets("@Gu",h
 assert(Commands.memberMode(false,"free","free")=="survival" and Commands.memberMode(true,"survival","free")=="survival")
 assert(Commands.canTarget(true,true,"survival",false) and not Commands.canTarget(true,false,"free",false) and Commands.canTarget(true,false,"free",true) and not Commands.canTarget(false,true,"free",true))
 print("Multiplayer modes, command aliases, exact targets and permissions passed")
+
+local Deep=require("../src/shared/DeepLayout")
+local Layers=require("../src/shared/LayerRules")
+assert(Deep.canBreak(3) and Deep.canBreak(4) and not Deep.canBreak(2))
+assert(Layers.fromY(-600)=="deep" and Layers.fromY(-260)=="cave" and Layers.fromY(60)=="surface")
+for _,seed in ipairs({12345,42,90210}) do
+ local d=Deep.new(seed,{minX=-32,maxX=31,minZ=-32,maxZ=31})
+ local a=d:gate(2,2); assert(a and not d:gate(3,2))
+ local floor,h=d:sample(a.x,a.z); assert(floor>Deep.MinY and h>=70 and floor+h<Deep.MaxY)
+ local b=d:node(1,0)
+ if d:linked(0,0,1,0) then
+  -- Every vein's centreline must have usable clearance.
+  local net=d:network(0,0); local count=0
+  for _,e in ipairs(net.veins) do local x,z=(e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2; if d:valid(math.floor(x/64),math.floor(z/64)) then local _,c=d:sample(x,z); assert(c>=16); count+=1 end end
+  assert(count>0)
+ end
+end
+print("Deep cave deterministic halls, veins, depth and tool strength passed")

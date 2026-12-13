@@ -864,7 +864,7 @@ local function useWorld(screen)
    node=node.Parent
   end
  end
- if slots[selected] and slots[selected].id=="tree_seed" then
+ if slots[selected] and (slots[selected].id=="tree_seed" or slots[selected].id=="strange_miniature") then
   if clicked then request("plantSeed",clicked.Position,false) end
   return
  end

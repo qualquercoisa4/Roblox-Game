@@ -171,4 +171,39 @@ function Art.ancestralTree(at,height)
  m:PivotTo(at or CFrame.identity)
  return m
 end
+-- Sacred Tree matches BPG7's pale gold wood, mint crowns, twin halo and motes.
+Art.SacredHeight=28
+function Art.sacredTree(at)
+ local m=group(nil,"SacredArt",Vector3.zero)
+ local trunk=group(m,"SacredTrunk",Vector3.zero)
+ local gold=C(197,161,108); local rootGold=C(194,161,118); local branchGold=C(219,189,131)
+ loft(trunk,{{V(0,0,0),2.8,2.9},{V(-1,4.2,0),2.3,2.4},{V(-1.5,9.1,.4),1.75,1.8},{V(.8,15.5,-.5),1.35,1.5},{V(.7,22.8,0),.30,.36}},8,gold,Enum.Material.Wood,false)
+ local roots=group(m,"SacredRoots",Vector3.zero)
+ for i=0,5 do
+  local a=i*math.pi/3; local d=V(math.cos(a),0,math.sin(a))
+  loft(roots,{{V(0,1.3,0),1.2,1.3},{d*2.5+V(0,1,0),.95,.85},{d*5.4+V(0,.3,0),.5,.5},{d*7.6,.07,.08}},6,rootGold,Enum.Material.Wood,false,Vector3.yAxis)
+ end
+ for i=0,4 do
+  local a=i*math.pi*2/5+.4; local d=V(math.cos(a),0,math.sin(a)); local base=V(.6,14.8+(i%2)*.7,0); local tip=base+d*8.4+V(0,5.7,0)
+  local b=group(m,"SacredBranch"..i,base)
+  loft(b,{{base,1.35,1.3},{base+d*2.4+V(0,2.5,0),.95,.9},{tip-d*1.5-V(0,1.3,0),.52,.55},{tip,.08,.09}},6,branchGold,Enum.Material.Wood,false)
+  local crown=group(m,"SacredCrown"..i,tip)
+  for j=0,5 do local q=j*math.pi/3; lobe(crown,"Leaf",tip+V(math.cos(q)*2.25,.6+(j%3)*.6,math.sin(q)*2.25),V(5.8,5.0,5.8),if j%2==0 then C(146,213,160) else C(220,240,163),6,3,q,Enum.Material.LeafyGrass,false) end
+  lobe(crown,"CrownTop",tip+V(0,2.6,0),V(7.4,6.1,7),C(241,239,186),7,3,.2,Enum.Material.LeafyGrass,false)
+ end
+ local halo=group(m,"SacredHalo",V(.4,21,0))
+ for i=0,1 do
+  local radius=8+i*1.5; local ringCf=CFrame.new(.4,21,0)*CFrame.Angles(if i==0 then .18 else -.12,0,if i==0 then .19 else -.24)
+  for j=0,27 do
+   local a,b=j*math.pi*2/28,(j+1)*math.pi*2/28
+   local p,q=ringCf:PointToWorldSpace(V(math.cos(a)*radius,0,math.sin(a)*radius)),ringCf:PointToWorldSpace(V(math.cos(b)*radius,0,math.sin(b)*radius))
+   part(halo,"GoldHalo",V(.13,.13,(q-p).Magnitude+.03),CFrame.lookAt((p+q)*.5,q),C(255,230,160),Enum.Material.Neon,false)
+  end
+ end
+ local lightRoot=part(m,"Aura",V(.1,.1,.1),CFrame.new(0,13,0),C(230,255,196),Enum.Material.Neon,false); lightRoot.Transparency=1
+ local light=Instance.new("PointLight"); light.Color=C(230,255,196); light.Range=34; light.Brightness=2; light.Shadows=false; light.Parent=lightRoot
+ local motes=Instance.new("ParticleEmitter"); motes.Texture="rbxasset://textures/particles/sparkles_main.dds"; motes.Color=ColorSequence.new(C(255,240,177)); motes.LightEmission=.75; motes.Rate=10; motes.Lifetime=NumberRange.new(1.4,2.8); motes.Speed=NumberRange.new(1,4); motes.SpreadAngle=Vector2.new(180,180); motes.Acceleration=V(0,1.5,0); motes.Size=NumberSequence.new(.24); motes.Parent=lightRoot
+ m:PivotTo(at or CFrame.identity)
+ return m
+end
 return Art

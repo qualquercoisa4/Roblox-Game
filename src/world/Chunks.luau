@@ -15,6 +15,7 @@ local modules={[1]="GeneratorV1"}
 local active,layout,natural
 local Art=require(RS:WaitForChild("ForestKingArt"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
+local Progress=require(script.Parent:WaitForChild("ForestProgress"))
 local ancestralSites,ancestralSeed
 local ancestralRay=RaycastParams.new(); ancestralRay.FilterType=Enum.RaycastFilterType.Include; ancestralRay.FilterDescendantsInstances={workspace.Terrain}; ancestralRay.IgnoreWater=true
 local profiles={}
@@ -236,6 +237,7 @@ function Chunk.generate(cx,cz)
   active.generate(cx,cz,profile(cx,cz))
   if not already then
    decorateAncestral(cx,cz,active.entries()[cx..":"..cz])
+   Progress.decorate(cx,cz,active.entries()[cx..":"..cz])
    for _,s in ipairs(ruinSites) do if s.cx==cx and (s.cz==cz or (s.design==2 and s.cz+1==cz)) then
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do

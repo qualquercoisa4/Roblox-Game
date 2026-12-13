@@ -1,0 +1,90 @@
+-- Persistent, chunk-local Forest King landmarks; terrain is carved only inside loaded surface chunks.
+local RS=game:GetService("ReplicatedStorage")
+local Edits=require(script.Parent:WaitForChild("Edits"))
+local P={}
+local data,dirty
+local V=Vector3.new
+local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
+local function vector(a) return V(a[1],a[2],a[3]) end
+function P.init(record,onDirty)
+ local d=record.forestKing
+ if type(d)~="table" then d={} end
+ d.craters=d.craters or {}; d.sacred=d.sacred or {}
+ record.forestKing=d; data=d; dirty=onDirty
+ return d
+end
+function P.data() return data end
+local function part(parent,name,size,cf,col,mat)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=col; p.Material=mat; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=parent; return p
+end
+local function flatDistance(a,b) return V(a.X-b.X,0,a.Z-b.Z).Magnitude end
+local function ground(x,z,y)
+ local h=workspace:Raycast(V(x,y+30,z),V(0,-65,0),ray)
+ return h and h.Position.Y or y
+end
+function P.decorate(cx,cz,entry)
+ if not data or not entry then return end
+ local folder=entry.folder
+ for id,rec in pairs(data.craters) do
+  local center=vector(rec.p); local x0,z0=cx*64,cz*64
+  local nearX,nearZ=math.clamp(center.X,x0,x0+64),math.clamp(center.Z,z0,z0+64)
+  local name="KingCrater_"..id
+  if flatDistance(center,V(nearX,center.Y,nearZ))<26 and not folder:FindFirstChild(name) then
+   local marks=Instance.new("Folder"); marks.Name=name; marks.Parent=folder
+   -- Leave protected ancestral trees and player-planted trees untouched; ordinary trees are depleted.
+   for _,obj in ipairs(folder:GetChildren()) do
+    if obj:IsA("Model") and obj.Name:sub(1,5)=="Tree_" and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedStage") and flatDistance(center,obj:GetPivot().Position)<24 then
+     local q=obj:GetPivot().Position
+     if Edits.fell(cx,cz,obj.Name,{q.X,q.Y,q.Z}) then Edits.clearStump(cx,cz,obj.Name) end
+     local hive=folder:FindFirstChild("Hive_"..obj.Name); if hive then Edits.removeResource(cx,cz,hive.Name); hive:Destroy() end
+     obj:Destroy()
+    elseif obj:IsA("BasePart") and obj.Name:sub(1,6)=="Stump_" and flatDistance(center,obj.Position)<24 then obj:Destroy() end
+   end
+   for ix=0,15 do for iz=0,15 do
+    local x,z=x0+ix*4+2,z0+iz*4+2
+    local d=flatDistance(center,V(x,center.Y,z))
+    if d<24 then
+     local y=ground(x,z,center.Y)
+     local depth=9.6*(1-(d/24)^2)
+     if depth>1 then
+      local bottom=y-depth
+      workspace.Terrain:FillBlock(CFrame.new(x,(bottom+y+8)*.5,z),V(4,y+8-bottom,4),Enum.Material.Air)
+      if (ix+iz)%3==0 and d<21 then
+       local floorY=ground(x,z,center.Y)
+       local vein=part(marks,"GlowingCrack",V(2.9,.13,.30),CFrame.new(x,floorY+.13,z)*CFrame.Angles(0,(ix*1.8+iz*.9),0),Color3.fromRGB(91,255,119),Enum.Material.Neon)
+      end
+     end
+    end
+   end end
+   if math.floor(center.X/64)==cx and math.floor(center.Z/64)==cz then
+    local anchor=part(marks,"Glow",V(.4,.4,.4),CFrame.new(center.X,ground(center.X,center.Z,center.Y)+1,center.Z),Color3.new(0,1,0),Enum.Material.Neon)
+    anchor.Transparency=1
+    local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(91,255,126); light.Range=36; light.Brightness=2.5; light.Shadows=false; light.Parent=anchor
+   end
+  end
+ end
+ for id,rec in pairs(data.sacred) do
+  local at=vector(rec.p)
+  if math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
+   local m=Instance.new("Model"); m.Name="SacredTree_"..id; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born)
+   local root=part(m,"SacredRoot",V(4.8,16,4.8),CFrame.new(at+V(0,8,0)),Color3.fromRGB(192,161,108),Enum.Material.Wood)
+   root.Transparency=1; root.CanCollide=true; root.CanQuery=true; root.PivotOffset=CFrame.new(0,-8,0); m.PrimaryPart=root; m.Parent=folder
+   game:GetService("CollectionService"):AddTag(m,"WildsSacredTree")
+  end
+ end
+end
+function P.crater(id,at,entries)
+ if not data.craters[id] then
+  data.craters[id]={p={at.X,at.Y,at.Z}}; dirty()
+  for x=math.floor((at.X-24)/64),math.floor((at.X+24)/64) do for z=math.floor((at.Z-24)/64),math.floor((at.Z+24)/64) do
+   P.decorate(x,z,entries[x..":"..z])
+  end end
+ end
+end
+function P.victory(id,at,entry)
+ if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=os.time()+3}; dirty() end
+ data.active=nil; dirty()
+ -- The marker is created after the death pose; saved sites also restore on chunk load.
+ task.delay(3,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)
+end
+return P

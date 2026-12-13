@@ -101,6 +101,12 @@
       },
       "Bees": {
         "$path": "src/world/Bees.luau"
+      },
+      "ForestProgress": {
+        "$path": "src/world/ForestProgress.luau"
+      },
+      "ForestKing": {
+        "$path": "src/world/ForestKing.luau"
       }
     },
     "StarterPlayer": {

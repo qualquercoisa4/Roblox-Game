@@ -269,3 +269,5 @@ User visual feedback and actual BPG7 0.9.9.35 forest_king.gd reference: staged r
 
 ### 0.1.32 — Forest King progression
 Archived approved lobby animation preview in source; removed its display and controls from active lobby. Ancestral tree now has embedded luminous heart; additive deterministic forest sites with saved locations, iron axe only, 16–24 ancestral wood plus one forest core, no stump or seed. Strange miniature recipe uses 1 forest core, 1 pressure core and 20 ordinary wood at workbench. Region sites target at least one per 5x6 forest chunks where dry, safe land exists; protected construction regions are excluded. Existing terrain and tree IDs unchanged.
+
+Forest King server encounter: original solo HP tiers 1000/1500/2000/3000, +75% HP per additional nearby participant; original raw damage and difficulty modifiers. Uses common creature registry for weapons, server-owned phases and projectiles, one active encounter per world, persistent active HP/position, crater and sacred tree records. Seven-second sacred growth visual pending client integration. No sacred fruit or rewards yet.

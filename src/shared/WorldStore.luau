@@ -122,6 +122,7 @@ function Store.save(owner,id,token,snapshot,release)
 		local now=os.time()
 		w.edits=snapshot.edits; w.position=snapshot.position
 		if snapshot.layout then w.layout=snapshot.layout end
+  if snapshot.forestKing then w.forestKing=snapshot.forestKing end
 		if snapshot.inventory then w.inventory=snapshot.inventory end
 		if snapshot.drops then w.drops=snapshot.drops end
 		if snapshot.treeTiles then w.treeTiles=snapshot.treeTiles end

@@ -10,6 +10,7 @@ local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local M={}
+local King=require(script.Parent:WaitForChild("ForestKing"))
 local mode=Difficulty.Default
 local rules=Difficulty.get(mode)
 local rank=rules.rank
@@ -109,9 +110,15 @@ function M.init(fn)
  loot=function(id,n,at) fn(id,if id=="pressure_core" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
 end
 function M.targets() return live end
+function M.aimPoint(e,origin)
+ if e.kind~="forest_king" then return e.root.Position end
+ local cf=e.root.CFrame; local p=cf:PointToObjectSpace(origin); local half=e.root.Size*.5-Vector3.new(.25,.25,.25)
+ return cf:PointToWorldSpace(Vector3.new(math.clamp(p.X,-half.X,half.X),math.clamp(p.Y,-half.Y,half.Y),math.clamp(p.Z,-half.Z,half.Z)))
+end
 local function remove(m) live[m]=nil; if m.Parent then m:Destroy() end end
 function M.hit(m,amount,origin,attacker)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
+ if e.kind=="forest_king" then return King.hit(m,amount,attacker) end
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
  e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; if e.kind~="abyss_slime" then e.timer=0 end
  if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
@@ -494,6 +501,7 @@ function M.tick(contexts)
  local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
+  if e.kind=="forest_king" then continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=surface(pos,false,e.kind)

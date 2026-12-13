@@ -25,6 +25,7 @@ local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local Food=require(RS:WaitForChild("FoodRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
+local King=require(script.Parent:WaitForChild("ForestKing"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local Bees=require(script.Parent:WaitForChild("Bees"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
@@ -620,7 +621,7 @@ local function tickWaves(dt)
   if w.p.Parent then
    for m,e in pairs(Creatures.targets()) do
     if e.hp>0 and e.layer==w.layer then
-     local at=e.root.Position; local damage=eligible(at,m,m,math.min(e.root.Size.X,e.root.Size.Z)*.35)
+     local at=Creatures.aimPoint(e,w.center); local damage=eligible(at,m,m,if e.kind=="forest_king" then 0 else math.min(e.root.Size.X,e.root.Size.Z)*.35)
      if damage then local before=e.hp; if Creatures.hit(m,damage,w.center,w.p) then table.insert(hits,{at=at,amount=math.min(before,damage),dead=before<=damage,kind=e.kind}); if damage==Items.Maul.WaveDamage then Achievements.record(w.p,"maul_wave") end end end
     end
    end
@@ -714,7 +715,7 @@ local function attack(target,aim,ammo)
   local validTarget=mob and mob.layer==layer or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
   local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
   if validTarget and part then
-   local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z)
+   local delta=(if mob then Creatures.aimPoint(mob,hr.Position) else part.Position)-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z)
    if Combat.inReach(flat.Magnitude,delta.Y,def.reach,def.vertical) and flat.Magnitude>.05 then swingDir=flat.Unit end
   end
   c:SetAttribute("WildsSwingAim",swingDir)
@@ -747,7 +748,7 @@ local function attack(target,aim,ammo)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
    if layer then
-    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
+    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and not e.invulnerable and canHit(model,Creatures.aimPoint(e,origin)) then table.insert(targets,{model=model}) end end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
     for other in pairs(contexts) do
@@ -1006,7 +1007,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  elseif action=="plantSeed" then
   if not usable() or c~=inventory.revision or player:GetAttribute("WildsLayer")~="surface" then send(ack); return end
   local _,slot=selected(); local hr=root(); local head=player.Character:FindFirstChild("Head")
-  if not slot or slot.id~="tree_seed" or not head or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) then send(ack); return end
+  if not slot or (slot.id~="tree_seed" and slot.id~="strange_miniature") or not head or typeof(a)~="Vector3" or not ((a-hr.Position).Magnitude<=22) then send(ack); return end
   local d=a-head.Position
   if d.Magnitude<.05 then send(ack); return end
   local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=false
@@ -1022,6 +1023,14 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if part.CanCollide then blocked=true; break end
   end
   if blocked then message("Não há espaço para plantar."); send(ack); return end
+  if slot.id=="strange_miniature" then
+   local ok,why=King.summon(player,pos)
+   if ok then
+    slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
+    inventory.revision+=1; onDirty(); equip(); message("O Forest King está despertando...")
+   else message(why) end
+   send(ack); return
+  end
   local rng=Random.new()
   if Edits.plant(cx,cz,"Tree_P_"..Http:GenerateGUID(false),{pos.X,pos.Y-.1,pos.Z},entry.folder,rng:NextInteger(1,4),rng:NextNumber(0,2*math.pi)) then
    slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
@@ -1153,6 +1162,7 @@ function Survival.init(record,p,canEdit,dirty)
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
  local function creatureDrop(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end
  Creatures.init(creatureDrop)
+ King.init(record,dirty,Creatures.targets(),canEdit,creatureDrop)
  Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)
 end
 function Survival.add(p,saved,savedHunger)
@@ -1179,7 +1189,7 @@ end
 function Survival.start()
  started=true
  local accumulated=0
- Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts) end end)
+ Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18

@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Flecha de Abissalita"]={"Abissalite arrow","Flecha de Abisalita"}, ["Marreta de Abissalita"]={"Abissalite maul","Maza de Abisalita"}, ["Preparação rápida"]={"Fast draw","Preparación rápida"}, ["Onda de choque: 12 de dano"]={"Shockwave: 12 damage","Onda de choque: 12 de daño"},
  ["Arco de madeira"]={"Wooden bow","Arco de madera"}, ["Flecha de pedra"]={"Stone arrow","Flecha de piedra"}, ["Flecha de ferro"]={"Iron arrow","Flecha de hierro"}, ["Flecha de presa"]={"Tusk arrow","Flecha de colmillo"},
  ["Presa de javali"]={"Boar tusk","Colmillo de jabalí"}, ["Gel abissal denso"]={"Dense abyssal gel","Gel abisal denso"}, ["Núcleo de pressão"]={"Pressure core","Núcleo de presión"}, ["Munição"]={"Ammo","Munición"}, ["Sem flechas."]={"No arrows.","Sin flechas."}, ["Sem flechas"]={"No arrows","Sin flechas"},
  ["Luvas de escavação"]={"Excavation gloves","Guantes de excavación"}, ["Manto velho"]={"Old cloak","Manto viejo"}, ["Agachar"]={"Crouch","Agacharse"},

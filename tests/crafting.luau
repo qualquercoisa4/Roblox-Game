@@ -261,3 +261,11 @@ assert(arrowRecipes.arrow_stone.count==16 and arrowRecipes.arrow_iron.count==16 
 assert(arrowRecipes.wood_bow.cost.wood and arrowRecipes.wood_bow.cost.fur)
 local bprog=Ach.new({version=5,earned={journey=true,bench=true}}); assert(Ach.add(bprog,"bow_craft",1)); assert(Ach.add(bprog,"bow_shot",1)); assert(Ach.add(bprog,"bow_hit",1)); assert(Ach.completed(bprog).bow_hit)
 print("Bow damage, ammo consumption, recipes and achievements passed")
+
+assert(Items.bowDamage("wood_bow","arrow_abissalite")==9)
+assert(Items.bowConfig("arrow_abissalite").Draw<Items.Bow.Draw and Items.bowConfig("arrow_abissalite").Speed>Items.Bow.Speed)
+assert(Items.maulDamage(0)==24 and Items.maulDamage(4)==24 and Items.maulDamage(4.01)==12 and Items.maulDamage(20)==12 and Items.maulDamage(20.01)==0)
+local crystalRecipes={}; for _,r in ipairs(Recipes) do crystalRecipes[r.id]=r end
+assert(crystalRecipes.arrow_abissalite.count==12 and crystalRecipes.arrow_abissalite.cost.stone==1 and crystalRecipes.arrow_abissalite.cost.abissalite==1)
+assert(crystalRecipes.abissalite_maul.cost.pressure_core==1)
+print("Abissalite ammunition and maul damage verified")

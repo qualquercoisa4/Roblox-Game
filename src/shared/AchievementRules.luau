@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=5
+A.version=6
 A.nodes={
  {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -88,6 +88,10 @@ A.nodes={
  {id="iron_arrows",name="Ponta de ferro",description="Fabrique flechas de ferro na bigorna.",goal="Fabrique flechas de ferro",target=16,icon="arrow_iron",parents={"anvil_place"},x=12,y=7},
  {id="tusk_collect",name="Presa conquistada",description="Recolha uma presa de javali.",goal="Colete uma presa de javali",target=1,icon="boar_tusk",parents={"boar"},x=5,y=11},
  {id="tusk_arrows",name="Pontas selvagens",description="Fabrique flechas de presa.",goal="Fabrique flechas de presa",target=8,icon="arrow_tusk",parents={"tusk_collect"},x=6,y=11},
+ {id="abissalite_arrows",name="Luz perfurante",description="Fabrique flechas de Abissalita.",goal="Fabrique flechas de Abissalita",target=12,icon="arrow_abissalite",parents={"abissalite_mine"},x=17,y=8},
+ {id="abissalite_arrow_hit",name="Disparo cristalino",description="Acerte um inimigo com uma flecha de Abissalita.",goal="Acerte com flecha de Abissalita",target=1,icon="arrow_abissalite",parents={"abissalite_arrows","bow_shot"},x=18,y=8},
+ {id="maul_craft",name="Peso das profundezas",description="Fabrique a Marreta de Abissalita na bigorna.",goal="Fabrique a Marreta de Abissalita",target=1,icon="abissalite_maul",parents={"pressure_core","anvil_place"},x=17,y=7},
+ {id="maul_wave",name="Impacto sísmico",description="Acerte inimigos com a onda de choque da marreta.",goal="Acerte com a onda de choque",target=1,icon="abissalite_maul",parents={"maul_craft"},x=18,y=7},
 }
 local v2={
  {id="journey",target=1,parents={}},

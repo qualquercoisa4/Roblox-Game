@@ -674,8 +674,9 @@ local function attack(target,screen)
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
  if d.ranged then
-  local factor=player:GetAttribute("WildsAttackFactor") or 1; if os.clock()-lastSwing<Items.Bow.Cooldown/factor then return end
+  local factor=player:GetAttribute("WildsAttackFactor") or 1
   local ammo=chosenAmmo(); if not ammo then showNotice("Sem flechas."); return end
+  if os.clock()-lastSwing<Items.bowConfig(ammo).Cooldown/factor then return end
   local cam=workspace.CurrentCamera; if not cam then return end
   local ray=if screen then cam:ViewportPointToRay(screen.X,screen.Y) else nil
   local dir=if ray then ray.Direction else cam.CFrame.LookVector
@@ -687,6 +688,12 @@ local function attack(target,screen)
   end
   lastSwing=os.clock(); local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",nil) end
   remote:FireServer("attack",target,dir,ammo); return
+ end
+ if d.slam then
+  if os.clock()-lastSwing<Items.Maul.Cooldown/(player:GetAttribute("WildsAttackFactor") or 1) then return end
+  local cam=workspace.CurrentCamera; if not cam then return end
+  local dir=if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector
+  lastSwing=os.clock(); remote:FireServer("attack",target,dir); return
  end
  local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
  if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end
@@ -834,7 +841,7 @@ local function useWorld(screen)
  if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
- if def and def.ranged then attack(target,screen); return end
+ if def and (def.ranged or def.slam) then attack(target,screen); return end
  if target and target:GetAttribute("BerryBush") and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
  if slots[selected] and slots[selected].id=="glass" then
   if clicked then local m=BuildRules.owner(clicked.Instance); if m and m:GetAttribute("BuildKind")=="wood_window" then request("glaze",clicked.Position,m) else showNotice("Selecione uma parede com janela.") end end
@@ -1086,6 +1093,27 @@ local function animateCharacter(c,dt)
   crouchPose(joints.arm,18-swing*.45,0,weight); crouchPose(joints.ls,18+swing*.45,0,weight)
   crouchPose(joints.elbow,-32,0,weight); crouchPose(joints.le,-32,0,weight)
  end
+ local maul=c:FindFirstChild("WildsHeld")
+ if maul and maul:GetAttribute("Kind")=="abissalite_maul" then
+  local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
+  local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
+  local phase=t/duration
+  if t>=0 and t<duration+.48 then
+   local lift=math.clamp(phase/.76,0,1); lift=lift*lift*(3-2*lift)
+   local swing=math.clamp((phase-.76)/.24,0,1); swing=swing*swing*(3-2*swing)
+   local recovery=math.clamp((t-duration)/.48,0,1)
+   local pitch=(20+lift*134-swing*187)*(1-recovery)
+   local bend=(lift*19-swing*46)*(1-recovery)
+   crouchPose(joints.arm,pitch,0,1-recovery); crouchPose(joints.ls,pitch+8,0,1-recovery)
+   offset(joints.arm,0,0,-18*(1-recovery)); offset(joints.ls,0,0,25*(1-recovery))
+   crouchPose(joints.elbow,-(24+lift*45-swing*42),0,1-recovery); crouchPose(joints.le,-(35+lift*38-swing*35),0,1-recovery)
+   crouchPose(joints.waist,bend,0,1-recovery)
+   crouchPose(joints.lh,12+swing*22,0,1-recovery); crouchPose(joints.rh,12+swing*22,0,1-recovery)
+   crouchPose(joints.lk,-22-swing*25,0,1-recovery); crouchPose(joints.rk,-22-swing*25,0,1-recovery)
+   crouchPose(joints.root,0,.2+swing*.3,1-recovery)
+  end
+  return
+ end
  local bow=c:FindFirstChild("WildsHeld")
  if bow and bow:GetAttribute("Kind")=="wood_bow" then
   local stamp=c:GetAttribute("WildsBowAt"); local duration=c:GetAttribute("WildsBowDuration") or .72
@@ -1095,9 +1123,9 @@ local function animateCharacter(c,dt)
   pull=pull*pull*(3-2*pull)
   local grip=bow:FindFirstChild("BowGrip"); local draw=grip and grip:FindFirstChild("DrawPoint")
   if draw then draw.Position=Vector3.new(0,0,.27+pull*.85) end
-  local ammo=c:GetAttribute("WildsBowAmmo"); local tipColor=if ammo=="arrow_iron" then Color3.fromRGB(180,195,200) elseif ammo=="arrow_tusk" then Color3.fromRGB(226,211,168) else Color3.fromRGB(154,160,151)
+  local ammo=c:GetAttribute("WildsBowAmmo"); local tipColor=if ammo=="arrow_abissalite" then Color3.fromRGB(87,222,255) elseif ammo=="arrow_iron" then Color3.fromRGB(180,195,200) elseif ammo=="arrow_tusk" then Color3.fromRGB(226,211,168) else Color3.fromRGB(154,160,151)
   for _,name in ipairs({"NockedShaft","NockedTip","NockedFeather"}) do
-   local part=bow:FindFirstChild(name); if part then part.Transparency=if drawing then (if c:GetAttribute("WildsStealth") then .7 else 0) else 1; if name=="NockedTip" then part.Color=tipColor end
+   local part=bow:FindFirstChild(name); if part then part.Transparency=if drawing then (if c:GetAttribute("WildsStealth") then .7 else 0) else 1; if name=="NockedTip" then part.Color=tipColor; part.Material=if ammo=="arrow_abissalite" then Enum.Material.Neon else Enum.Material.Slate end
     local w=part:FindFirstChildWhichIsA("Weld"); if w then local original=w:GetAttribute("BowRest"); if not original then original=w.C0; w:SetAttribute("BowRest",original) end; w.C0=original*CFrame.new(0,0,pull*.85) end
    end
   end

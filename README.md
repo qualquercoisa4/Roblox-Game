@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.22
+# Blank Wilds 0.1.23
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -235,3 +235,6 @@ Small cave slime groups, mineral-bearing slimes, rare large abyssal slimes with 
 - Themed cosmetic boxes: Gelada (ice building set, snowy skins), Solar (solar chest, desert skins), later Abissal and Ancestral. Disclosed rarity odds, duplicate copies tradeable, direct acquisition route, rare/exclusive cosmetics. Gemas earned through play, no paid random boxes planned.
 - Persistent public SMP-style worlds, separate inventories from private worlds, PvE/PvP options, ownership/protection, groups, scalable player caps after load tests. Repeatable Gemas through public events, daily/weekly challenges and eligible PvP with anti-farming. Renewable currency addresses finite achievement rewards.
 - Account-bound cosmetic inventory and equipped appearances, skins for gear/construction/animals, secure server-authoritative trades with unique copy IDs, double confirmation, durable transaction/anti-duplication logs. No implementation of economy or public servers yet.
+
+### 0.1.23 — Abyssal elite and crystal weapons
+Abyssal slime 12×8.6×12 studs, 140 HP, stronger jump, 26 contact damage, nine varied ballistic shards directed at the predicted player position, 12 damage per shard, cyan/pink emissive armor and core. Abissalite arrow (1 stone + 1 abissalite -> 12, 8 ammo damage + bow, fast draw .36 s, 170 studs/s). Abissalite maul (8 abissalite, 1 pressure core, 6 iron bars at anvil): 24 center damage, 12 shockwave damage, 20-stud radius, 2.25 s cooldown, articulated windup and slam. Four new achievements; no generation changes. Runtime visuals, attack pose and combat difficulty need playtest.

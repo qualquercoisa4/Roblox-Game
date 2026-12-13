@@ -628,7 +628,7 @@ local function targetAt(screen)
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
  local node=hit and hit.Instance
  while node and node~=workspace do
-  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
+  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("BerryBush") or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
   node=node.Parent
  end
 end
@@ -640,7 +640,7 @@ local function attack(target,screen)
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
  if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75)/(player:GetAttribute("WildsAttackFactor") or 1) then return end
- if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" then return end
+ if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" and not (target and target:GetAttribute("BerryBush") and d.kind=="tool") then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
  local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
@@ -779,6 +779,8 @@ end)
 local function useWorld(screen)
  if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
+ local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
+ if target and target:GetAttribute("BerryBush") and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
  if slots[selected] and slots[selected].id=="glass" then
   if clicked then local m=BuildRules.owner(clicked.Instance); if m and m:GetAttribute("BuildKind")=="wood_window" then request("glaze",clicked.Position,m) else showNotice("Selecione uma parede com janela.") end end
   return
@@ -962,12 +964,13 @@ local function animateCharacter(c)
  local eat=c:GetAttribute("WildsEatingAt")
  if type(eat)=="number" then
   local t=workspace:GetServerTimeNow()-eat
-  if t>=0 and t<1.8 then
+  local duration=(c:GetAttribute("WildsEatDuration") or 1.65)+.15; local interval=(duration-.15)/4
+  if t>=0 and t<duration then
    if joints.eatStamp~=eat then joints.eatStamp=eat; joints.eatBites=0 end
-   local bite=math.min(3,math.floor(t/.40))
+   local bite=math.min(3,math.floor(t/interval))
    if bite>(joints.eatBites or 0) then joints.eatBites=bite; biteCrumbs(c) end
-   local lift=math.sin((t%.40)/.40*math.pi)*.20+.80
-   local blend=math.clamp(math.min(t/.13,(1.8-t)/.15),0,1)
+   local lift=math.sin((t%interval)/interval*math.pi)*.20+.80
+   local blend=math.clamp(math.min(t/.13,(duration-t)/.15),0,1)
    offset(joints.arm,108*lift*blend,-12*blend,24*blend)
    offset(joints.elbow,75*lift*blend,0,0)
    offset(joints.waist,4*blend,-7*blend,0)

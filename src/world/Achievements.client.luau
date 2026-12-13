@@ -140,7 +140,8 @@ local function icon(parent,n)
  local cf,size=model:GetBoundingBox(); local cam=Instance.new("Camera"); cam.FieldOfView=35; cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,0,math.max(size.X,size.Y,size.Z)*2.05+.15),cf.Position); cam.Parent=view; view.CurrentCamera=cam
 end
 local function drawDetail()
- local n=Rules.byId[selected]; if not n or not state then return end
+ local n=Rules.byId[selected]; if not n or not state or not Rules.revealed(n,done) then detailName.Text="Selecione uma conquista."; desc.Text=""; status.Text=""; requirement.Text=""; progressFill.Size=UDim2.fromScale(0,1); pin.Active=false; pin.Visible=false; return end
+ pin.Visible=true
  local unlocked=Rules.unlocked(n,done); local completed=done[n.id]==true
  detailName.Text=n.name; desc.Text=n.description
  status.Text=if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada"
@@ -153,22 +154,27 @@ end
 local function refresh()
  done=state and Rules.completed(state) or {}
  local count=0; for _ in pairs(done) do count+=1 end
- total.Text=count.." / "..#Rules.nodes
+ local revealed=0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then revealed+=1 end end
+ total.Text=count.." / "..revealed
+ if not Rules.byId[selected] or not Rules.revealed(Rules.byId[selected],done) then selected=(state and state.pinned) or "journey" end
  auto.Text=if not state or state.auto then "Fixar próximo: Sim" else "Fixar próximo: Não"
  for id,v in pairs(nodes) do
   local n=Rules.byId[id]
+  v.button.Visible=Rules.revealed(n,done)
+  if v.button.Visible and not v.iconBuilt then icon(v.button,n); v.iconBuilt=true end
   v.button.BackgroundColor3=if done[id] then C.done elseif Rules.unlocked(n,done) then C.active else C.locked
   v.outline.Color=if id==selected then C.gold elseif done[id] then Color3.fromRGB(140,174,100) else C.edge
   v.outline.Thickness=if id==selected then 2.5 else 1
   v.mark.Text=if done[id] then "✓" elseif state and state.pinned==id then "◆" else ""
  end
- for _,l in ipairs(lines) do l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
+ for _,l in ipairs(lines) do l.frame.Visible=Rules.revealed(Rules.byId[l.parent],done) and Rules.revealed(Rules.byId[l.child],done); l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
  drawDetail(); updateTracker()
 end
 local function layout()
  local step=90*zoom; local side=57*zoom; local margin=16
  local function center(n) return margin+n.x*step+side/2,margin+n.y*step+side/2 end
- scroll.CanvasSize=UDim2.fromOffset(margin*2+maxX*step+side,margin*2+maxY*step+side)
+ local visibleX,visibleY=0,0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then visibleX=math.max(visibleX,n.x); visibleY=math.max(visibleY,n.y) end end
+ scroll.CanvasSize=UDim2.fromOffset(margin*2+visibleX*step+side,margin*2+visibleY*step+side)
  for id,v in pairs(nodes) do local x,y=center(Rules.byId[id]); v.button.Size=UDim2.fromOffset(side,side); v.button.Position=UDim2.fromOffset(x-side/2,y-side/2) end
  for _,l in ipairs(lines) do
   local a,b=Rules.byId[l.parent],Rules.byId[l.child]
@@ -180,13 +186,13 @@ local function layout()
 end
 local function build()
  if made then return end; made=true
- for _,n in ipairs(Rules.nodes) do for _,parent in ipairs(n.parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
+ for _,n in ipairs(Rules.nodes) do local parents=table.clone(n.parents); for _,id in ipairs(n.anyParents or {}) do table.insert(parents,id) end; for _,parent in ipairs(parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
  for _,n in ipairs(Rules.nodes) do
   local b=button(scroll,"",UDim2.fromOffset(57,57),UDim2.fromOffset(0,0),14)
-  local rim=stroke(b,C.edge,1); icon(b,n)
+  local rim=stroke(b,C.edge,1); b.Visible=false
   local mark=text(b,"",UDim2.fromOffset(18,18),UDim2.new(1,-20,0,0),13,16); mark.TextColor3=C.gold
   nodes[n.id]={button=b,outline=rim,mark=mark}
-  b.Activated:Connect(function() selected=n.id; refresh() end)
+  b.Activated:Connect(function() if Rules.revealed(n,done) then selected=n.id; refresh() end end)
  end
  layout()
 end
@@ -217,7 +223,7 @@ UIS.InputBegan:Connect(function(input,processed)
 end)
 event.OnClientEvent:Connect(function(data,new)
  if type(data)~="table" or type(data.progress)~="table" then return end
- state=data; refresh()
+ state=data; refresh(); if made then layout() end
  if type(new)=="table" then for _,id in ipairs(new) do if Rules.byId[id] then table.insert(queue,id) end end; toastNext() end
 end)
 local function visibility()

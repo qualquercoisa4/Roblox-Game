@@ -86,7 +86,10 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="abissalite" then
+ if kind=="red_berry" then
+  root=p("Meat",Vector3.new(.48,.50,.45),0,0,0,Color3.fromRGB(207,37,49),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  p("Stem",Vector3.new(.07,.18,.07),0,.28,0,Color3.fromRGB(78,103,46),Enum.Material.Wood)
+ elseif kind=="abissalite" then
   local blue=Color3.fromRGB(76,198,255); root=p("Crystal",Vector3.new(.52,1.05,.52),0,0,0,blue,Enum.Material.Neon)
   root.CFrame*=CFrame.Angles(0,math.pi/4,0)
   for j=0,3 do local a=math.pi/4+j*math.pi/2; wedge(m,"Facet",Vector3.new(.52,.36,.26),CFrame.new(0,.70,0)*CFrame.Angles(0,a,0)*CFrame.new(0,0,-.13),blue:Lerp(Color3.new(1,1,1),j*.09),Enum.Material.Neon) end

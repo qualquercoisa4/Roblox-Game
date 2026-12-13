@@ -153,3 +153,10 @@ assert(Items.recipeCategory("stone_pickaxe")=="tools" and Items.recipeCategory("
 assert(Items.recipeCategory("wood_foundation")=="construction" and Items.recipeCategory("wood_hammer")=="tools")
 assert(Items.recipeCategory("wood_table")=="utility" and Items.recipeCategory("iron_helmet")=="armor" and Items.recipeCategory("abissalite_lantern")=="accessories")
 print("Crafting discovery and categories passed")
+
+local branch=Ach.new({progress={journey=1,berry_collect=3,hunger_meal=1}})
+assert(Ach.completed(branch).hunger_meal and not Ach.completed(branch).cook)
+assert(not Ach.revealed(Ach.byId.iron_pick,Ach.completed(branch)))
+assert(Ach.revealed(Ach.byId.berry_eat,Ach.completed(branch)))
+assert(Food.eatTime(Items.Definitions.red_berry)<Food.Eat and Items.Definitions.red_berry.hunger<Items.Definitions.hare_cooked.hunger)
+print("Hidden achievements, alternative food route and berry rules passed")

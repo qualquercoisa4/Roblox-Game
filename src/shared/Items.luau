@@ -1,5 +1,6 @@
 local Items={}
 Items.Definitions={
+ red_berry={name="Fruta vermelha",kind="food",max=99,model="red_berry",hunger=2,eatTime=.85},
  abissalite={name="Abissalite",kind="material",max=99,model="abissalite"},
  abissalite_lantern={name="Lanterna de Abissalite",kind="accessory",max=1,model="abissalite_lantern"},
  glass={name="Vidro",kind="material",max=99,model="glass"},

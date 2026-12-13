@@ -1,5 +1,6 @@
 local F={Cook=5,Burn=8,Eat=1.65,MaxHunger=20}
 -- BPG7 0.9.9.35 normal survival.
+function F.eatTime(def) return def and def.eatTime or F.Eat end
 function F.normalize(value) return if type(value)=="number" and value==value then math.clamp(value,0,F.MaxHunger) else F.MaxHunger end
 function F.drain(dt,moving,sprinting,swimming)
  return .4*dt*(1/72+(if moving then 1/145 else 0)+(if sprinting then 1/34 else 0)+(if swimming then 1/28 else 0))

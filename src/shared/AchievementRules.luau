@@ -45,9 +45,13 @@ A.nodes={
  {id="iron_wood",name="Corte preciso",description="Forje um machado de ferro na bigorna.",goal="Fabrique um machado de ferro",target=1,icon="iron_axe",parents={"anvil_place"},x=12,y=4},
  {id="iron_armor",name="Vestido para a batalha",description="Use barras de ferro na bigorna.",goal="Fabrique uma peça de armadura de ferro",target=1,icon="iron_chestplate",parents={"anvil_place"},x=13,y=3},
  {id="armor_wear",name="Proteção de ferro",description="Selecione uma peça e coloque-a no espaço correspondente.",goal="Equipe uma armadura",target=1,icon="iron_helmet",parents={"iron_armor"},x=14,y=3},
- {id="hunger_meal",name="Estômago cheio",description="Coma uma refeição para recuperar pontos de fome.",goal="Recupere fome com alimento",target=1,icon="hare_cooked",parents={"cook"},x=11,y=5},
+ {id="berry_collect",name="Pequenos frutos",description="Bata em um arbusto frutífero e recolha as frutas vermelhas.",goal="Colete frutas vermelhas",target=3,icon="red_berry",parents={"journey"},x=3,y=5},
+ {id="berry_eat",name="Lanche da floresta",description="Coma uma fruta vermelha quando estiver com fome.",goal="Coma uma fruta",target=1,icon="red_berry",parents={"berry_collect"},x=4,y=5},
+ {id="hunger_meal",name="Estômago cheio",description="Coma uma refeição para recuperar pontos de fome.",goal="Recupere fome com alimento",target=1,icon="hare_cooked",parents={},anyParents={"cook","berry_collect"},x=11,y=5},
  {id="desert_visit",name="Mar de areia",description="Encontre e explore o deserto de dunas.",goal="Visite o deserto",target=1,icon="wood_hammer",parents={"journey"},x=3,y=6},
  {id="river_swim",name="Contra a correnteza",description="Entre nas águas de um rio no interior do mundo.",goal="Nade em um rio",target=1,icon="coal",parents={"journey"},x=4,y=6},
+ {id="snow_visit",name="Terra branca",description="Explore a floresta de pinheiros cobertos de neve.",goal="Visite o bioma de neve",target=1,icon="stone_axe",parents={"journey"},x=5,y=6},
+ {id="ice_walk",name="Pista natural",description="Caminhe sobre um rio congelado.",goal="Pise no gelo",target=1,icon="stone",parents={"snow_visit"},x=6,y=6},
  {id="deep_break",name="Além da rocha",description="Quebre uma rocha resistente com uma picareta de força 30% ou superior.",goal="Libere uma passagem profunda",target=1,icon="iron_pickaxe",parents={"iron_pick"},x=13,y=5},
  {id="deep_enter",name="Ao coração do mundo",description="Desça por uma passagem aberta para explorar as Cavernas Profundas.",goal="Entre nas Cavernas Profundas",target=1,icon="iron_pickaxe",parents={"deep_break"},x=14,y=5},
  {id="deep_crystal",name="Luz nas profundezas",description="Aproxime-se de uma formação de cristais luminosos nas Cavernas Profundas.",goal="Descubra uma formação de cristais",target=1,icon="abissalite",parents={"deep_enter"},x=15,y=5},
@@ -117,23 +121,24 @@ for _,n in ipairs(A.nodes) do A.byId[n.id]=n end
 function A.completed(state)
  local done={}
  for _,n in ipairs(A.nodes) do
-  local unlocked=true
-  for _,id in ipairs(n.parents) do if not done[id] then unlocked=false; break end end
+  local unlocked=A.unlocked(n,done)
   if (state.earned and state.earned[n.id]) or (state.legacy and state.legacy[n.id]) or (unlocked and (state.progress[n.id] or 0)>=n.target) then done[n.id]=true end
  end
  return done
 end
 function A.unlocked(n,done)
  for _,id in ipairs(n.parents) do if not done[id] then return false end end
+ if n.anyParents then for _,id in ipairs(n.anyParents) do if done[id] then return true end end; return false end
  return true
 end
 local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars","anvil_craft","anvil_place","iron_pick","deep_break","deep_enter","deep_crystal","abissalite_mine","abissalite_lantern"}
+function A.revealed(n,done) return done[n.id]==true or A.unlocked(n,done) end
 function A.next(state,previous)
  local done=A.completed(state)
  local function available(id) local n=A.byId[id]; return n and not done[id] and A.unlocked(n,done) end
  -- If the player deliberately pinned a side branch, continue that branch first.
  if previous and not table.find(main,previous) then
-  for _,n in ipairs(A.nodes) do if table.find(n.parents,previous) and not table.find(main,n.id) and available(n.id) then return n.id end end
+  for _,n in ipairs(A.nodes) do if (table.find(n.parents,previous) or table.find(n.anyParents or {},previous)) and not table.find(main,n.id) and available(n.id) then return n.id end end
  end
  for _,id in ipairs(main) do if available(id) then return id end end
  for _,n in ipairs(A.nodes) do if available(n.id) then return n.id end end

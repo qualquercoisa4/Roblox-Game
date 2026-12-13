@@ -25,6 +25,7 @@ local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local Food=require(RS:WaitForChild("FoodRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
+local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
@@ -120,7 +121,8 @@ local function ground(x,z)
   return if hit then hit.Position.Y else f
  end
  local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-155,0),params)
- return if hit then hit.Position.Y else Chunk.height(x,z)
+ local floor=if hit then hit.Position.Y else Chunk.height(x,z)
+ return math.max(floor,Water.iceAt(Vector3.new(x,floor,z)) or floor)
 end
 local function capacity(id,inv)
  local d=Items.Definitions[id]
@@ -215,7 +217,7 @@ local function pickupTick()
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
-       local achievement=({wood="wood",stone="rock",coal="coal"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
+       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
       end
       magnets[id]=nil
       if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
@@ -397,8 +399,21 @@ local function attack(target,aim)
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
  if os.clock()-lastAttack<(if isSword then .58 else .75)/Food.attackFactor(contexts[player].hunger) then return end
- if not isPick and not isAxe and not isSword then return end
+ local bush=target and target:IsA("Model") and target:GetAttribute("BerryBush")==true
+ if not isPick and not isAxe and not isSword and not (bush and def.kind=="tool") then return end
  local hr=root(); if not hr then return end
+ if bush then
+  if player:GetAttribute("WildsLayer")~="surface" or not target.PrimaryPart or not target:IsDescendantOf(workspace) then return end
+  local at=target:GetPivot().Position; local cx,cz=math.floor(at.X/64),math.floor(at.Z/64); local e=Chunk.entries()[cx..":"..cz]
+  if not e or target.Parent~=e.folder or (target.PrimaryPart.Position-hr.Position).Magnitude>11 then return end
+  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; q.IgnoreWater=true
+  local hit=workspace:Raycast(hr.Position,target.PrimaryPart.Position-hr.Position,q)
+  if hit and not hit.Instance:IsDescendantOf(target) then return end
+  lastAttack=os.clock(); local c=player.Character; c:SetAttribute("WildsSwingKind","tool"); c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
+  motion(target,"shake",target:GetPivot(),Vector3.zAxis,.55)
+  if dropCount<MAX_DROPS and Forest.harvestBerry(target) then addDrop(Http:GenerateGUID(false),"red_berry",Random.new():NextInteger(2,4),at+Vector3.new(0,1.4,0),os.time()); onDirty() end
+  return
+ end
 
  lastAttack=os.clock()
  local tree,entry
@@ -483,7 +498,7 @@ local function stopEat(p)
  local e=eating[p]; if not e then return end
  eating[p]=nil
  if e.meat and e.meat.Parent and e.originalSize then e.meat.Size=e.originalSize end
- if e.char then e.char:SetAttribute("WildsEatingAt",nil) end
+ if e.char then e.char:SetAttribute("WildsEatingAt",nil); e.char:SetAttribute("WildsEatDuration",nil) end
 end
 local function hungerChanged(p,c)
  local h=math.floor(c.hunger*10+.00001)/10
@@ -533,7 +548,7 @@ local function tickEat(p)
  local slot=inventory.slots[e.index]
  if p.Character~=e.char or inventory.selected~=e.index or slot~=e.slot or not slot or slot.id~=e.id then stopEat(p); return end
  local elapsed=os.clock()-e.started
- local stage=math.min(3,math.floor(elapsed/.40))
+ local duration=Food.eatTime(Items.Definitions[e.id]); local stage=math.min(3,math.floor(elapsed/(duration/4)))
  local held=e.char:FindFirstChild("WildsHeld")
  local meat=held and held:FindFirstChild("Meat",true)
  if meat and meat:IsA("BasePart") then
@@ -543,13 +558,13 @@ local function tickEat(p)
    meat.Size=e.originalSize*(1-stage*.23)
   end
  end
- if elapsed<Food.Eat then return end
+ if elapsed<duration then return end
  local c=contexts[p]; if not c then stopEat(p); return end
  local amount=Items.Definitions[e.id].hunger
  if c.hunger>=Food.MaxHunger or not amount then stopEat(p); return end
  slot.n-=1; if slot.n==0 then inventory.slots[e.index]=false end
  inventory.revision+=1; c.hunger=math.min(Food.MaxHunger,c.hunger+amount); c.healTime=0
- hungerChanged(p,c); Achievements.record(p,"eat"); Achievements.record(p,"hunger_meal"); stopEat(p); onDirty(); equip(); send()
+ hungerChanged(p,c); if e.id=="red_berry" then Achievements.record(p,"berry_eat") else Achievements.record(p,"eat") end; Achievements.record(p,"hunger_meal"); stopEat(p); onDirty(); equip(); send()
 end
 local function stopCook(p)
  local state=cooking[p]; if not state then return end
@@ -565,7 +580,7 @@ local function startCook()
   if contexts[player].hunger>=Food.MaxHunger then message("Você não está com fome."); return end
   local c=player.Character
   eating[player]={char=c,index=inventory.selected,slot=slot,id=slot.id,started=os.clock()}
-  c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); return
+  c:SetAttribute("WildsEatDuration",Food.eatTime(d)); c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); return
  end
  local cooked=d.cooksTo
  if not cooked or not Items.Definitions[cooked] or cooking[player] then return end

@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.10c
+# Blank Wilds 0.1.10d
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -150,3 +150,6 @@ Configure the creator-provided Game Pass ID 2121694597. The lobby prompts purcha
 
 ### 0.1.10c — Multiplayer Free mode
 Per-member persistent active mode. Free-world guests inherit the world's existing default unless they have an individual saved mode. Only the world owner changes modes or targets other players; owner retains admin commands even in Survival within a Free-origin world. Guests in Free can use self commands; normal worlds never permit advantages. /mode me|@username|all free|f|0|creative|c|survival|s|1; /give, /heal, /reveal, /spawn with optional selectors; /tp source destination or coordinates (relative to each player). All targets currently ready in the server; exact case-insensitive usernames, not display names. /players lists usernames/modes. English primary commands, legacy Portuguese aliases retained. /mode all affects current players only, not future joins. Achievement isolation unchanged. Live multiplayer/teleport validation required.
+
+### 0.1.10d — Complimentary Free mode entitlement
+Server-only grant for the creator-authorized exact Roblox username carlaolegalzao, resolved via Players:GetUserIdFromNameAsync and pinned atomically to its numeric UserId in a separate entitlement DataStore. Lobby checks server-side access for both purchases and grants; no client-side privilege assertion. No actual Roblox pass transfer, no price change, no survival save changes. Production user resolution and entitlement need live verification.

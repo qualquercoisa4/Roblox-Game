@@ -37,6 +37,9 @@
       },
       "WorldDirectory": {
         "$path": "src/shared/WorldDirectory.luau"
+      },
+      "FreeEntitlements": {
+        "$path": "src/lobby/FreeEntitlements.luau"
       }
     },
     "StarterPlayer": {

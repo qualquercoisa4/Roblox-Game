@@ -10,6 +10,7 @@ local Pass=require(RS:WaitForChild("FreePass"))
 local Market=game:GetService("MarketplaceService")
 local gameMode="survival"
 local owns=false
+local accessChecked=false
 local Language=require(RS:WaitForChild("Language"))
 local gui=Instance.new("ScreenGui")
 gui.Name="BlankWildsLobby"
@@ -67,14 +68,14 @@ warning.TextColor3=Color3.fromRGB(229,197,119)
 local function modeUI()
  survivalChoice.BackgroundColor3=if gameMode=="survival" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
  freeChoice.BackgroundColor3=if gameMode=="free" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
- freeChoice.Text=if owns then "Livre" elseif Pass.Id<=0 then "Livre · Em breve" else "Livre · Bloqueado"
+ freeChoice.Text=if owns then "Livre" elseif not accessChecked then "Livre · ..." elseif Pass.Id<=0 then "Livre · Em breve" else "Livre · Bloqueado"
 end
 survivalChoice.Activated:Connect(function() gameMode="survival"; modeUI() end)
 freeChoice.Activated:Connect(function()
+ if not accessChecked then event:FireServer("freeAccess"); return end
  if owns then gameMode="free"; modeUI() elseif Pass.Id>0 then pcall(function() Market:PromptGamePassPurchase(player,Pass.Id) end) end
 end)
-local function refreshPass() owns=Pass.owns(player.UserId); modeUI() end
-task.spawn(refreshPass)
+local function refreshPass() accessChecked=false; modeUI(); event:FireServer("freeAccess") end
 Market.PromptGamePassPurchaseFinished:Connect(function(who,id,success) if who==player and id==Pass.Id and success then task.spawn(refreshPass) end end)
 modeUI()
 local status=text(panel,"",UDim2.new(1,-28,.15,0),UDim2.new(0,14,.85,0),13,false)
@@ -200,7 +201,8 @@ panel:GetPropertyChangedSignal("Visible"):Connect(function()
 end)
 syncMenu()
 event.OnClientEvent:Connect(function(kind,value,token)
-	if kind=="open" then openPanel(value)
+ if kind=="freeAccess" then owns=value==true; accessChecked=true; modeUI()
+	elseif kind=="open" then openPanel(value)
 	elseif kind=="worlds" and current=="saved" then busy=false; renderWorlds(value,token)
  elseif kind=="discover" and current=="join" then busy=false; renderWorlds(value,token)
 	elseif kind=="busy" then status.Text=value
@@ -217,5 +219,6 @@ event.OnClientEvent:Connect(function(kind,value,token)
 end)
 
 Language.bind(gui)
+task.spawn(function() while gui.Parent do if not accessChecked then event:FireServer("freeAccess") end; task.wait(3) end end)
 task.spawn(function() while gui.Parent do task.wait(10); if current=="join" and panel.Visible and not busy then requestList() end end end)
 task.spawn(function() local map=workspace:WaitForChild("Lobby",15); if map then Language.bind(map) end end)

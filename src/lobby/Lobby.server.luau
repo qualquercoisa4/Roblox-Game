@@ -283,7 +283,16 @@ local Store=require(script.Parent:WaitForChild("WorldStore"))
 local Scale=require(RS:WaitForChild("WorldScale"))
 local pending,lastRequest={},{}
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
-local Pass=require(game:GetService("ReplicatedStorage"):WaitForChild("FreePass"))
+local Entitlements=require(script.Parent:WaitForChild("FreeEntitlements"))
+local passRequests={}
+local passPending={}
+local function sendPass(player)
+ if passPending[player] or os.clock()-(passRequests[player] or -100)<1 then return end
+ passRequests[player]=os.clock(); passPending[player]=true
+ local owned=Entitlements.owns(player.UserId)
+ passPending[player]=nil
+ if player.Parent then event:FireClient(player,"freeAccess",owned) end
+end
 local function fail(player,message)
 	pending[player]=nil
 	if player.Parent then event:FireClient(player,"status",message) end
@@ -322,6 +331,7 @@ local function parse(raw)
  return s
 end
 event.OnServerEvent:Connect(function(player,action,arg1,arg2,arg3)
+ if action=="freeAccess" then sendPass(player); return end
 	if action=="ready" then
 		local entry=pending[player]
 		if not entry or not entry.data or entry.token~=arg1 or entry.started then return end
@@ -391,10 +401,10 @@ event.OnServerEvent:Connect(function(player,action,arg1,arg2,arg3)
 	if not ok or type(filtered)~="string" or not filtered:find("[^#%s]") then fail(player,"Escolha outro nome."); return end
 	local settings,why=parse(arg3); if not settings then fail(player,why); return end
  local free=type(arg3)=="table" and arg3.gameMode=="free"
- if free and not Pass.owns(player.UserId) then fail(player,"Modo Livre requer o passe."); return end
+ if free and not Entitlements.owns(player.UserId) then fail(player,"Modo Livre requer o passe."); return end
  local id,err=Store.create(player.UserId,filtered,arg2,Random.new():NextInteger(1,1000000000),Scale.WidthStuds[arg2],settings,free)
 	if not id then fail(player,err); return end
 	prepare(player,entry,id,filtered)
 end)
 TeleportService.TeleportInitFailed:Connect(function(player) fail(player,"Falha na transferência. Confira Meus mundos.") end)
-Players.PlayerRemoving:Connect(function(player) pending[player]=nil; lastRequest[player]=nil end)
+Players.PlayerRemoving:Connect(function(player) pending[player]=nil; lastRequest[player]=nil; passRequests[player]=nil; passPending[player]=nil end)

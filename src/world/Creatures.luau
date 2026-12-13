@@ -166,7 +166,7 @@ local function candidate(p,players,kind)
    local roof=RaycastParams.new(); roof.FilterType=Enum.RaycastFilterType.Exclude; roof.FilterDescendantsInstances={folder}
    local cover=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,22,0),roof)
    if hostile and cover and cover.Instance:IsDescendantOf(workspace:FindFirstChild("PlacedBuildings") or folder) then continue end
-   local e=spawn(kind,at); if (slime or kind=="skeleton") and not p.char:GetAttribute("WildsStealth") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
+   local e=spawn(kind,at); if (slime or kind=="skeleton") and rank~=1 and not p.char:GetAttribute("WildsStealth") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
    return true
   end
  end
@@ -471,7 +471,7 @@ local function tickLandingWaves(dt,players,now)
     local sameFloor=floor and math.abs(floor.Position.Y-w.center.Y)<3.5
     local from=w.center+Vector3.new(0,.7,0)
     local to=Vector3.new(pos.X,if floor then floor.Position.Y+.7 else pos.Y,pos.Z)
-    local wall=workspace:Raycast(from,to-from,q)
+    local wall=if (to-from).Magnitude>.01 then workspace:Raycast(from,to-from,q) else nil
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
      v.hum:TakeDamage(14*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
@@ -508,13 +508,19 @@ function M.tick(contexts)
   elseif e.kind=="penguin" then motion=penguin(e,m,victim,players,dt)
   elseif slime then
    if (rank~=1 or e.provoked or abyss) and distance<(if abyss then (if rank>=3 then 110 else 85) else 68)*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
-   if distance>(if abyss and rank>=3 then 125 else 96) then e.alert=0 end
-   if e.grounded and e.air then if abyss and rank==4 then landingWave(e,m) end; e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
+   if distance>(if abyss and rank>=3 then 125 else 96) then e.alert=0; e.chainBounce=false end
+   if e.grounded and e.air then
+    if abyss and rank==4 then landingWave(e,m) end
+    e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1)
+    if rank==4 and e.kind=="slime" and e.alert>0 then
+     if e.chainBounce then e.chainBounce=false; e.timer=1.25 else e.chainBounce=true; e.timer=.25 end
+    end
+   end
    if e.grounded and e.timer<=0 and e.recoil<=0 then
     local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(7,10) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
      local lead=if rank>=3 and not abyss then planar(victim.root.AssemblyLinearVelocity)*(if rank==4 then .75 else .42) else Vector3.zero
-     dir=unit(planar(e.lastSeen-pos)+lead); if rank==4 and cave then dir=rotated(dir,if math.floor(e.root.Position.X)%2==0 then .35 else -.35) end; if not abyss and rng:NextNumber()<.1 then dir=-dir end
+     dir=unit(planar(e.lastSeen-pos)+lead); if rank==4 and cave then dir=rotated(dir,if math.floor(e.root.Position.X)%2==0 then .35 else -.35) end; if not abyss and rank<=2 and rng:NextNumber()<.1 then dir=-dir end
      dir=rotated(dir,rng:NextNumber(if abyss then -.14 else -.45,if abyss then .14 else .45))
     elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=rotated(unit(planar(e.investigate-pos)),rng:NextNumber(-.30,.30)); speed*=.9
     else speed*=.55 end

@@ -128,3 +128,13 @@ assert(H.versionAt(surfaceRecord.layout,"surface",12,12)==2)
 assert(H.versionAt(surfaceRecord.layout,"surface",24,24)==3)
 assert(not H.surface(surfaceRecord.layout))
 print("Historical surface generator masks retained")
+
+-- Surface changes without a map or player position must also survive subsequent updates.
+local Bits=require("../src/shared/TreeBits")
+local editsRecord={width=4096,seed=12,layout=L.new(4096,false),edits={["13:13"]={}},treeTiles={}}
+Bits.set(editsRecord.treeTiles,-12,-12,0)
+H.prepare(editsRecord)
+assert(L.seen(editsRecord.layout.generationHistory.layers.surface,13,13))
+assert(L.seen(editsRecord.layout.generationHistory.layers.surface,-12,-12))
+assert(not L.seen(editsRecord.layout.generationHistory.layers.cave,13,13))
+print("Unmapped surface edits are protected across revisions")

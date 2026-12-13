@@ -1,5 +1,6 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
+local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
 local H={Current={surface=3,cave=2,deep=2}}
 local names={"surface","cave","deep"}
 local function layer(y) return if y < -400 then "deep" elseif y < -184 then "cave" else "surface" end
@@ -40,6 +41,15 @@ function H.refresh(record)
    H.note(l,layer(p[2]),math.floor(p[1]/64),math.floor(p[3]/64),r)
   end
  end
+ -- Surface edits and tree masks are independent of map coverage, especially for older saves.
+ for _,group in ipairs({record.edits or {},record.plantedTrees or {}}) do
+  for k in pairs(group) do local x,z=coords(k); if x then H.note(l,"surface",x,z,Layout.Buffer) end end
+ end
+ for _,tiles in ipairs({record.treeTiles or {},record.clearedStumps or {}}) do
+  Bits.eachChunk(tiles,function(x,z) H.note(l,"surface",x,z,Layout.Buffer) end)
+ end
+ local starter=record.cavePlan and record.cavePlan.starter
+ if starter then H.note(l,"surface",starter.cx,starter.cz,Layout.Buffer) end
  pos(record.position,2)
  for _,member in pairs(record.members or {}) do
   pos(member.position,2)

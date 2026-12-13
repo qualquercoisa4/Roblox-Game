@@ -189,3 +189,6 @@ One persistent Crafting tab replaces Hand/Workbench/Anvil tabs. Show a recipe on
 
 ### 0.1.14 — Snow, foraging and hidden progression
 Seeded snow climate overlay on unprotected natural forest regions; existing explored/edited chunks frozen at migration, no river or terrain-height changes. Full-depth ice strips align with the original water cells, low friction and local momentum control, snowy pine templates, map palette. Larger faceted berry bushes yield 2–4 red berries on tool or weapon hits, 90-second session regrowth shared by players; berries restore 2 hunger in 0.85s. Achievement nodes and links appear only when earned or prerequisites satisfied; food goal accepts cooking OR gathering berries. Snow/penguin original source inspected; penguin port deferred to dedicated fauna update. Live snow/ice and UI validation pending.
+
+### Penguin fauna
+Port BPG7 penguin.gd faceted proportions and articulated animation; snow-only neutral wildlife, seek ice, belly slide, waddle, flee and recoil. 4 HP, leather and cookable meat. Snowball item deferred until throwable system. Bounded server population and client LOD.

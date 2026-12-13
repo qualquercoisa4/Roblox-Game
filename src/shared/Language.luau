@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Carne de pinguim crua"]={"Raw penguin meat","Carne de pingüino cruda"}, ["Carne de pinguim cozida"]={"Cooked penguin meat","Carne de pingüino cocida"},
  ["Fruta vermelha"]={"Red berry","Fruta roja"}, ["Pequenos frutos"]={"Small fruits","Pequeños frutos"}, ["Bata em um arbusto frutífero e recolha as frutas vermelhas."]={"Hit a berry bush and pick up the red berries.","Golpea un arbusto y recoge las frutas rojas."}, ["Colete frutas vermelhas"]={"Collect red berries","Recoge frutas rojas"},
  ["Lanche da floresta"]={"Forest snack","Merienda del bosque"}, ["Coma uma fruta vermelha quando estiver com fome."]={"Eat a red berry when hungry.","Come una fruta roja cuando tengas hambre."}, ["Coma uma fruta"]={"Eat a berry","Come una fruta"},
  ["Terra branca"]={"White land","Tierra blanca"}, ["Explore a floresta de pinheiros cobertos de neve."]={"Explore a snow-covered pine forest.","Explora un bosque de pinos cubiertos de nieve."}, ["Visite o bioma de neve"]={"Visit the snow biome","Visita el bioma nevado"},

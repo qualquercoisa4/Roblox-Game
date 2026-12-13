@@ -16,10 +16,11 @@ local function surface(at,strict,kind)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
  if not Chunk.has(x,z) then return nil end
  local biome=Chunk.land(x,z) and Chunk.biome(at.X,at.Z) or "beach"
- if kind=="boar" then if biome~="desert" then return nil end elseif biome=="desert" or biome=="snow" or (kind=="skeleton" and not Chunk.land(x,z)) then return nil end
+ if kind=="penguin" then if biome~="snow" then return nil end elseif kind=="boar" then if biome~="desert" then return nil end elseif biome=="desert" or biome=="snow" or (kind=="skeleton" and not Chunk.land(x,z)) then return nil end
  local y=Chunk.height(at.X,at.Z)
  local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),surfaceRay)
  if not hit or (strict and hit.Normal.Y<.76) then return nil end
+ if kind=="penguin" then local ice=Water.iceAt(hit.Position); if ice then return Vector3.new(at.X,ice,at.Z) end end
  local sea=Water.surfaceAt(hit.Position)
  if sea and sea-hit.Position.Y>.4 then return nil end
  return hit.Position
@@ -32,11 +33,11 @@ end
 -- Anchored, server-authoritative collider; rendering never relies on sleeping rigid bodies.
 local function spawn(kind,at)
  local slime=kind=="slime"
- local m=Instance.new("Model"); m.Name=if slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="skeleton" then "ForestSkeleton" else "Hare"
- local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif kind=="skeleton" then Vector3.new(3.2,6.2,2.5) else Vector3.new(1.84,2.56,1.84)
+ local m=Instance.new("Model"); m.Name=if slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
+ local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif kind=="skeleton" then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
- local hp=if slime then 15 elseif kind=="boar" then 16 elseif kind=="skeleton" then 24 else 9
+ local hp=if slime then 15 elseif kind=="boar" then 16 elseif kind=="skeleton" then 24 elseif kind=="penguin" then 4 else 9
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
  m:SetAttribute("FurVariant",rng:NextNumber()); m:SetAttribute("Motion","idle"); m.Parent=folder
  live[m]={kind=kind,root=root,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,grounded=true,hit=false,alert=0,flee=0,goal=at,dir=Vector3.new(0,0,-1),investigate=nil,recoil=0,velocity=Vector3.zero,feet=at,blocked=0}
@@ -97,8 +98,9 @@ function M.hit(m,amount,origin,attacker)
   if e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
   elseif e.kind=="boar" then loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
   elseif e.kind=="skeleton" then loot("bone",rng:NextInteger(1,3),at)
+  elseif e.kind=="penguin" then loot("penguin_raw",1,at); loot("leather",1,at)
   else loot("hare_raw",1,at); if rng:NextNumber()<.65 then loot("leather",1,at) end; if rng:NextNumber()<.8 then loot("fur",rng:NextInteger(1,2),at) end end
-  if e.kind=="boar" or e.kind=="skeleton" then e.deadAt=os.clock(); m:SetAttribute("Motion","death"); e.root.CanQuery=false else remove(m) end
+  if e.kind=="boar" or e.kind=="skeleton" or e.kind=="penguin" then e.deadAt=os.clock(); m:SetAttribute("Motion","death"); e.root.CanQuery=false else remove(m) end
  end
  return true
 end
@@ -224,6 +226,44 @@ local function skeleton(e,m,victim,players,dt,now)
  move(e,dt,dir*speed+Vector3.new(0,e.velocity.Y,0),players)
  return motion
 end
+-- Original FieldPenguin: neutral, ice seeking, belly sliding, fleeing.
+local function penguin(e,m,victim,players,dt)
+ local pos=e.feet
+ local ice=Water.iceAt(pos)~=nil
+ local delta=planar(victim.root.Position-pos)
+ if delta.Magnitude<12 then e.flee=math.max(e.flee,2.2) end
+ if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
+ if e.timer<=0 or (e.flee>0 and e.state~="flee") then
+  if e.flee>0 then
+   e.state="flee"; e.goal=pos+rotated(unit(-delta),rng:NextNumber(-.35,.35))*28; e.timer=1.15
+  else
+   local goal
+   if rng:NextNumber()<(if ice then .8 else .55) then
+    for j=1,10 do
+     local at=pos+rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(8,34)
+     local g=surface(at,false,"penguin")
+     if g and Water.iceAt(g) then goal=g; break end
+    end
+   end
+   if goal then e.goal=goal; e.state=if ice then "slide" else "ice_approach"; e.timer=if ice then 1.8 else 3.8; e.slideSpeed=rng:NextNumber(19.2,24.8)
+   elseif rng:NextNumber()<.25 then e.state="idle"; e.timer=rng:NextNumber(.8,1.8)
+   else e.state="wander"; e.goal=pos+rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(8,24); e.timer=rng:NextNumber(1.2,2.5) end
+  end
+ end
+ if e.state=="ice_approach" and ice then e.state="slide"; e.timer=1.8 end
+ if e.state=="slide" and not ice then e.state="wander"; e.timer=.7 end
+ local off=planar(e.goal-pos); local moving=e.state~="idle" and off.Magnitude>2.2
+ local dir=unit(off); local speed=if e.state=="slide" then e.slideSpeed or 21 elseif e.state=="flee" then 14.4 else 6.2
+ local nextAt=pos+dir*math.max(.6,speed*dt)
+ local ground=if moving then surface(nextAt,false,"penguin") else nil
+ if moving and (not ground or math.abs(ground.Y-pos.Y)>(if e.state=="slide" then 1.44 else 2.32) or e.blocked>1) then moving=false; e.timer=0 end
+ local velocity=planar(e.velocity); local wanted=if moving then dir*speed else Vector3.zero
+ if moving and e.state~="slide" then velocity=wanted
+ else local dv=wanted-velocity; if dv.Magnitude>.001 then velocity+=dv.Unit*math.min(dv.Magnitude,dt*(if moving then 12 elseif ice then 20 else 48)) end end
+ if moving then e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*(if e.state=="slide" then 6 else 10)))) end
+ move(e,dt,velocity+Vector3.new(0,e.velocity.Y,0),players)
+ return if moving and e.state=="slide" and ice then "slide" elseif moving then (if e.state=="flee" then "flee" else "walk") else "idle"
+end
 function M.tick(contexts)
  local now=os.clock(); local dt=math.clamp(now-last,0,.12); last=now
  local players={}
@@ -231,19 +271,20 @@ function M.tick(contexts)
   local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local root=c and c:FindFirstChild("HumanoidRootPart")
   if p.Parent and root and h and h.Health>0 and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") then table.insert(players,{p=p,char=c,root=root,hum=h}) end
  end
- local ns,nh,nb,nk=0,0,0,0
+ local ns,nh,nb,nk,np=0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,players); local slime=e.kind=="slime"
   local g=surface(pos,false,e.kind)
   if not victim or distance>(if slime or e.kind=="skeleton" then 176 else 152) or pos.Y< -12 or not g then remove(m); continue end
-  if slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 else nh+=1 end
+  if slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
   local delta=victim.root.Position-pos
   local motion="idle"; local desired=e.velocity
   if e.kind=="boar" then motion=boar(e,m,victim,players,dt,now)
   elseif e.kind=="skeleton" then motion=skeleton(e,m,victim,players,dt,now)
+  elseif e.kind=="penguin" then motion=penguin(e,m,victim,players,dt)
   elseif slime then
    if distance<68 and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
    if distance>96 then e.alert=0 end
@@ -301,6 +342,11 @@ function M.tick(contexts)
   if t.night~=night then t.night=night; t.slime=math.min(t.slime,if night then 8 else 28); t.hare=if night then math.max(t.hare,12) else math.min(t.hare,5) end
   t.slime-=dt; t.hare-=dt; t.boar-=dt; t.skeleton-=dt
   local biome=Chunk.biome(p.root.Position.X,p.root.Position.Z)
+  t.penguin=(t.penguin or 2)-dt
+  if t.penguin<=0 then
+   t.penguin=rng:NextNumber(4,8)
+   if biome=="snow" and np<16 then local count=0; for _,e in pairs(live) do if e.kind=="penguin" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<5 and candidate(p,players,"penguin") then np+=1 end end
+  end
   if t.boar<=0 then
    t.boar=rng:NextNumber(7,13)
    if biome=="desert" and nb<10 then local count=0; for _,e in pairs(live) do if e.kind=="boar" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<3 and candidate(p,players,"boar") then nb+=1 end end

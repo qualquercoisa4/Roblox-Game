@@ -58,6 +58,43 @@ local function makeHare(model,variant,high)
  end
  return {body=body,head=head,ears=ears,legs=legs}
 end
+local function makePenguin(model,variant,high)
+ local back=Color3.fromHex(if variant<.6 then "#263847" else "#314452")
+ local belly=Color3.fromHex("#eef3fb"); local beak=Color3.fromHex("#f0ab46")
+ local detail=if high then {8,4} else {6,3}; local small=if high then {6,3} else {4,2}
+ local body=group(model,"Body")
+ attach(body,v(0,.52,0),v(.72,1.02,.62),back,detail)
+ attach(body,v(0,.45,-.13),v(.52,.72,.33),belly,detail)
+ attach(body,v(0,.08,.05),v(.42,.16,.32),belly,small)
+ local head=group(model,"Head",cf(0,.96,-.06))
+ attach(head,v(0,.03,0),v(.45,.42,.42),back,detail)
+ attach(head,v(0,-.04,-.11),v(.26,.19,.18),belly,small)
+ attach(head,v(0,-.03,-.25),v(.13,.10,.18),beak,small,10)
+ local wings,feet={},{}
+ for _,side in ipairs({-1,1}) do
+  attach(head,v(side*.11,.03,-.17),v(.06,.07,.07),Color3.fromHex("#121a22"),small)
+  if high then attach(head,v(side*.12,.05,-.19),v(.02,.02,.02),Color3.new(1,1,1),{4,2}) end
+  local wing=group(model,"Wing",cf(side*.33,.53,-.02))
+  attach(wing,v(0,-.02,0),v(.14,.52,.31),back,small,10,0,side*14); table.insert(wings,wing)
+  local foot=group(model,"Foot",cf(side*.13,.04,-.10))
+  attach(foot,Vector3.zero,v(.12,.08,.23),beak,small)
+  attach(foot,v(0,-.03,.10),v(.18,.04,.18),beak:Lerp(Color3.new(1,1,1),.08),small); table.insert(feet,foot)
+ end
+ return {body=body,head=head,wings=wings,feet=feet,slide=0,death=0}
+end
+local function animatePenguin(e,r,base,motion,dt,now)
+ local moving=motion=="walk" or motion=="flee" or motion=="slide"
+ if moving then e.phase+=dt*(if motion=="flee" then 13 elseif motion=="slide" then 10 else 7) end
+ r.slide+=(if motion=="slide" then 1-r.slide else -r.slide)*math.min(1,dt*4)
+ r.death=if motion=="death" then math.min(1,r.death+dt*3) else 0
+ local angle=-math.pi*.5*r.slide
+ local bob=if motion=="slide" then math.sin(e.phase*1.8)*.032 elseif moving then math.abs(math.sin(e.phase))*.18 else 0
+ local rot=CFrame.Angles(angle+(1-r.slide)*.04*math.sin(e.phase*2),0,(if moving then math.sin(e.phase)*.09*(1-r.slide) else 0)+r.death*1.45)
+ local pose=base*CFrame.new(0,4*(.52+(.35-.52)*r.slide)+bob-r.death*.65,-1.4*r.slide)*rot*CFrame.new(0,-2.08,0)
+ r.body.root.CFrame=pose; r.head.root.CFrame=pose*r.head.offset*CFrame.Angles(r.slide*.35,if moving then math.sin(e.phase)*.10*(1-r.slide) else 0,0)
+ for j,wing in ipairs(r.wings) do local side=if j==1 then -1 else 1; wing.root.CFrame=pose*wing.offset*CFrame.Angles(0,0,(-.32-.73*r.slide)*side+math.sin(now*3+j)*.035+(if moving then math.sin(e.phase+j*math.pi)*.12*(1-r.slide) else 0)) end
+ for j,foot in ipairs(r.feet) do foot.root.CFrame=pose*foot.offset*CFrame.new(0,0,if moving then .24*math.sin(e.phase+j*math.pi)*(1-r.slide) else 0) end
+end
 local function makeSlime(model,variant,high)
  local color=Color3.fromHex("#75a84b"):Lerp(Color3.fromHex("#98bc5d"),variant*.65)
  -- One opaque low-poly body, no face, no sphere hidden inside.
@@ -241,7 +278,7 @@ local function build(state,high)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"
  state.art=m
  state.detail=high
- state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" then makeSkeleton(m) else makeHare(m,state.variant,high)
+ state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" then makeSkeleton(m) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
  local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" then 4.3 elseif state.kind=="boar" then 3.2 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
@@ -254,7 +291,7 @@ local function add(m)
  if not m:IsA("Model") or states[m] then return end
  local root=m:FindFirstChild("CreatureRoot")
  local kind=m:GetAttribute("CreatureKind")
- if root and (kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
+ if root and (kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
 end
 for _,m in ipairs(folder:GetChildren()) do add(m) end
 folder.ChildAdded:Connect(function(m) task.defer(add,m) end)
@@ -317,6 +354,7 @@ Run.RenderStepped:Connect(function(dt)
    end
   elseif e.kind=="boar" then animateBoar(e,rig,base,motion,dt)
   elseif e.kind=="skeleton" then animateSkeleton(e,rig,base,motion,dt,now)
+  elseif e.kind=="penguin" then animatePenguin(e,rig,base,motion,dt,now)
   else
    local moving=motion=="walk" or motion=="flee"
    if moving then e.phase+=dt*(if motion=="flee" then 12.5 else 8) end

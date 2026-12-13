@@ -1,5 +1,7 @@
 local Items={}
 Items.Definitions={
+ penguin_raw={name="Carne de pinguim crua",kind="food",max=99,model="penguin_raw",cooksTo="penguin_cooked"},
+ penguin_cooked={name="Carne de pinguim cozida",kind="food",max=99,model="penguin_cooked",hunger=7},
  red_berry={name="Fruta vermelha",kind="food",max=99,model="red_berry",hunger=2,eatTime=.85},
  abissalite={name="Abissalite",kind="material",max=99,model="abissalite"},
  abissalite_lantern={name="Lanterna de Abissalite",kind="accessory",max=1,model="abissalite_lantern"},

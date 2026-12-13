@@ -88,7 +88,24 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="abissalite_sword" then
+ if kind=="vine" then
+  root=p("Vine",Vector3.new(.18,1.1,.18),0,0,0,Color3.fromRGB(66,128,55),Enum.Material.Grass)
+  for i=1,6 do local a=i*1.05; local s=p("Twist",Vector3.new(.19,.33,.19),math.sin(a)*.22,i*.12-.4,math.cos(a)*.22,Color3.fromRGB(102,156,56),Enum.Material.Grass); s.CFrame*=CFrame.Angles(.25,a,.4) end
+ elseif kind=="bee_stinger" then
+  root=p("StingerBase",Vector3.new(.36,.30,.36),0,.15,0,Color3.fromRGB(80,55,29),Enum.Material.SmoothPlastic)
+  wedge(m,"Point",Vector3.new(.24,.72,.24),CFrame.new(0,-.35,0)*CFrame.Angles(0,0,math.pi),Color3.fromRGB(50,35,24),Enum.Material.SmoothPlastic)
+ elseif kind=="honey" then
+  root=p("Honeycomb",Vector3.new(.85,.62,.36),0,0,0,Color3.fromRGB(230,153,36),Enum.Material.SmoothPlastic)
+  for i=1,4 do p("HoneyCell",Vector3.new(.25,.25,.12),((i-1)%2-.5)*.35,(math.floor((i-1)/2)-.5)*.28,-.20,Color3.fromRGB(255,207,63),Enum.Material.SmoothPlastic) end
+ elseif kind=="bee_scroll" then
+  root=p("Binding",Vector3.new(.30,1.18,.30),0,0,0,Color3.fromRGB(70,104,45),Enum.Material.Wood)
+  for _,side in ipairs({-1,1}) do
+   local cover=p("Cover",Vector3.new(.89,1.17,.10),side*.42,0,0,Color3.fromRGB(94,126,49),Enum.Material.Wood); cover.CFrame*=CFrame.Angles(0,side*.42,0)
+   local pages=p("Pages",Vector3.new(.81,1.04,.18),side*.40,0,-.12,Color3.fromRGB(239,218,157),Enum.Material.SmoothPlastic); pages.CFrame*=CFrame.Angles(0,side*.42,0)
+   for k=1,3 do local line=p("Rune",Vector3.new(.46,.035,.035),side*.40,.3-k*.19,-.24,Color3.fromRGB(174,115,32),Enum.Material.Neon); line.CFrame*=CFrame.Angles(0,side*.42,0) end
+  end
+  p("AmberSeal",Vector3.new(.29,.29,.14),0,0,-.28,Color3.fromRGB(255,174,41),Enum.Material.Neon,Enum.PartType.Ball)
+ elseif kind=="abissalite_sword" then
   local blue=Color3.fromRGB(74,214,255); local pink=Color3.fromRGB(245,91,213); local dark=Color3.fromRGB(31,43,62)
   root=p("Grip",Vector3.new(.28,.86,.28),0,0,0,dark,Enum.Material.Fabric)
   p("Pommel",Vector3.new(.42,.26,.42),0,-.56,0,pink,Enum.Material.Neon)

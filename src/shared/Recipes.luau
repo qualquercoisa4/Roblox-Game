@@ -8,6 +8,7 @@ return {
  {id="arrow_iron",output="arrow_iron",count=16,station="anvil",cost={wood=2,iron_bar=1}},
  {id="arrow_tusk",output="arrow_tusk",count=8,station="hand",cost={wood=1,boar_tusk=1}},
  {id="arrow_abissalite",output="arrow_abissalite",count=12,station="hand",cost={stone=1,abissalite=1}},
+ {id="bee_scroll",output="bee_scroll",station="bench",cost={vine=8,tree_seed=2,bee_stinger=4,honey=3}},
  {id="abissalite_maul",output="abissalite_maul",station="anvil",cost={abissalite=8,pressure_core=1,iron_bar=6}},
  {id="abissalite_sword",output="abissalite_sword",station="anvil",cost={iron_sword=1,abissalite=12,pressure_core=1}},
  {id="iron_daggers",output="iron_daggers",station="anvil",cost={iron_bar=4,wood=2}},

@@ -251,3 +251,6 @@ Abissalite sword, iron daggers, ruby wall deposits in deep caves (separate mined
 
 ### 0.1.26 — Combat animation polish
 Anatomical joint-space poses with eased windup, strike and recovery; dagger hand alternation; bow draw and crossbow support IK on R15 with R6 fallback; smoother maul and staff poses, slash timing aligned with hit windows. No weapon damage, recipes or attack intervals changed. Live avatar/animation rendering requires playtest.
+
+### 0.1.27 — Jungle and summoner
+Surface revision 4 adds jungle climate without altering terrain heights/rivers or previously protected regions. Tall iron-axe-only jungle trees, vines, persistent hives, wild bees with nonstacking venom, one summoned bee per scroll wielder, target marking, charge and stinger attacks. No monkeys. Forest King next. Weapon balance revisited (daggers 8 damage), provisional values. Performance refactors retain existing simulation rates, render distances and quality; no measured benchmark yet.

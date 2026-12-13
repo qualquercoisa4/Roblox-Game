@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=7
+A.version=8
 A.nodes={
  {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -100,6 +100,13 @@ A.nodes={
  {id="magic_pierce",name="Dois de uma vez",description="Acerte dois inimigos com um único orbe.",goal="Acerte dois inimigos com um orbe",target=1,icon="ruby_staff",parents={"magic_hit"},x=22,y=6},
  {id="crossbow_craft",name="Engenharia de combate",description="Fabrique uma besta de madeira.",goal="Fabrique uma besta",target=1,icon="wood_crossbow",parents={"bow_craft","bars"},x=19,y=8},
  {id="crossbow_shot",name="Carregar e disparar",description="Dispare uma flecha com a besta.",goal="Dispare a besta",target=1,icon="wood_crossbow",parents={"crossbow_craft"},x=20,y=8},
+ {id="jungle_visit",name="Verde infinito",description="Explore a Selva.",goal="Encontre a Selva",target=1,icon="vine",parents={"journey"},x=8,y=12},
+ {id="jungle_tree",name="Gigantes da mata",description="Derrube uma árvore da Selva com um machado de ferro.",goal="Derrube uma árvore da Selva",target=1,icon="iron_axe",parents={"jungle_visit","iron_wood"},x=13,y=12},
+ {id="hive_break",name="Doce perigo",description="Destrua uma colmeia.",goal="Destrua uma colmeia",target=1,icon="honey",parents={"jungle_visit"},x=9,y=12},
+ {id="stinger_collect",name="O preço do mel",description="Recolha um ferrão.",goal="Colete um ferrão",target=1,icon="bee_stinger",parents={"hive_break"},x=10,y=12},
+ {id="bee_scroll_craft",name="Pacto com o enxame",description="Fabrique o Pergaminho da Abelha.",goal="Fabrique o Pergaminho da Abelha",target=1,icon="bee_scroll",parents={"jungle_tree","stinger_collect"},x=14,y=12},
+ {id="bee_mark",name="Alvo escolhido",description="Marque um inimigo com o pergaminho.",goal="Marque um inimigo",target=1,icon="bee_scroll",parents={"bee_scroll_craft"},x=15,y=12},
+ {id="bee_hit",name="Uma aliada alada",description="Acerte um inimigo com sua invocação.",goal="Acerte com a abelha",target=1,icon="bee_stinger",parents={"bee_scroll_craft"},x=15,y=13},
 }
 local v2={
  {id="journey",target=1,parents={}},

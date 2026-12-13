@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Selva"]={"Jungle","Selva"}, ["Vinha"]={"Vine","Enredadera"}, ["Ferrão"]={"Stinger","Aguijón"}, ["Mel"]={"Honey","Miel"}, ["Pergaminho da Abelha"]={"Bee scroll","Pergamino de abeja"}, ["Árvore da Selva: exige machado de ferro."]={"Jungle tree: requires an iron axe.","Árbol de selva: requiere hacha de hierro."},
  ["Espada de Abissalite"]={"Abissalite sword","Espada de Abisalita"}, ["Adagas de Ferro"]={"Iron daggers","Dagas de hierro"}, ["Rubi"]={"Ruby","Rubí"}, ["Cajado de Rubi"]={"Ruby staff","Bastón de rubí"}, ["Besta de madeira"]={"Wooden crossbow","Ballesta de madera"}, ["Carregar"]={"Load","Cargar"}, ["Carregando..."]={"Loading...","Cargando..."}, ["Disparar"]={"Fire","Disparar"}, ["Mana insuficiente."]={"Not enough mana.","Maná insuficiente."},
  ["Dificuldade"]={"Difficulty","Dificultad"}, ["Explorador"]={"Explorer","Explorador"}, ["Sobrevivente"]={"Survivor","Superviviente"}, ["Implacável"]={"Relentless","Implacable"}, ["Cataclismo"]={"Cataclysm","Cataclismo"},
  ["Explore, construa e descubra. O mundo não precisa ser seu inimigo."]={"Explore, build and discover. The world need not be your enemy.","Explora, construye y descubre. El mundo no tiene que ser tu enemigo."},

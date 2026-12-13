@@ -286,3 +286,8 @@ assert(Items.meleeInterval(Items.Definitions.iron_daggers)<Items.meleeInterval(I
 assert(Items.meleeReach(Items.Definitions.iron_daggers)<Items.meleeReach(Items.Definitions.iron_sword))
 assert(Ore.Defs.ruby.tier==3 and Items.Magic.Cost==5 and Items.Magic.Pierce==2)
 print("Alternative weapons rules passed")
+
+assert(Items.Definitions.iron_daggers.damage==8)
+assert(Items.Bee.MarkMultiplier==1.3 and Items.Definitions.bee_scroll.summon)
+local beeRecipe; for _,r in ipairs(Recipes) do if r.id=="bee_scroll" then beeRecipe=r end end
+assert(beeRecipe and beeRecipe.cost.vine and beeRecipe.cost.tree_seed and beeRecipe.cost.bee_stinger and beeRecipe.cost.honey)

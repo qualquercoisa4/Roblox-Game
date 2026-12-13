@@ -1,9 +1,13 @@
 local Items={}
 Items.Definitions={
- abissalite_sword={name="Espada de Abissalite",kind="weapon",max=1,model="abissalite_sword",damage=15,interval=.42,impact=.085,reach=13.8,description="Lâmina cristalina veloz, com dois cristais formando um T na ponta."},
- iron_daggers={name="Adagas de Ferro",kind="weapon",max=1,model="iron_daggers",damage=6,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Duas adagas de curto alcance, com golpes alternados e rápidos."},
+ vine={name="Vinha",kind="material",max=99,model="vine",description="Fibra resistente das árvores da Selva."},
+ bee_stinger={name="Ferrão",kind="material",max=99,model="bee_stinger",description="Ferrão de uma abelha selvagem."},
+ honey={name="Mel",kind="food",max=99,model="honey",hunger=3,eatTime=.8,description="Mel doce das colmeias da Selva."},
+ bee_scroll={name="Pergaminho da Abelha",kind="weapon",max=1,model="bee_scroll",damage=14,summon=true,description="Invoca uma abelha e marca inimigos. Alvos marcados recebem 30% a mais de dano da invocação."},
+ abissalite_sword={name="Espada de Abissalite",kind="weapon",max=1,model="abissalite_sword",damage=13,interval=.48,impact=.085,reach=13.8,description="Lâmina cristalina veloz, com dois cristais formando um T na ponta."},
+ iron_daggers={name="Adagas de Ferro",kind="weapon",max=1,model="iron_daggers",damage=8,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Duas adagas de curto alcance, com golpes alternados e rápidos."},
  ruby={name="Rubi",kind="material",max=99,model="ruby",description="Cristal vermelho encontrado nas paredes das Cavernas Profundas."},
- ruby_staff={name="Cajado de Rubi",kind="weapon",max=1,model="ruby_staff",damage=11,magic=true,description="Dispara orbes de energia que atravessam até dois inimigos. Consome 5 de mana."},
+ ruby_staff={name="Cajado de Rubi",kind="weapon",max=1,model="ruby_staff",damage=13,magic=true,description="Dispara orbes de energia que atravessam até dois inimigos. Consome 5 de mana."},
  wood_crossbow={name="Besta de madeira",kind="weapon",max=1,model="wood_crossbow",damage=5,ranged=true,crossbow=true,description="Carregue com um toque e dispare com outro. Usa as mesmas flechas do arco."},
  arrow_abissalite={name="Flecha de Abissalita",kind="ammo",max=99,model="arrow_abissalite",damage=8,description="Flecha cristalina leve, com preparação rápida, alta velocidade e trajetória mais reta."},
  abissalite_maul={name="Marreta de Abissalita",kind="weapon",max=1,model="abissalite_maul",damage=24,slam=true,description="Golpe pesado no chão. Causa 24 de dano no impacto e 12 na onda de choque."},
@@ -92,15 +96,16 @@ function Items.cloakAlpha(original) return math.max(original,.7) end
 Items.Legacy={frost_charm="excavation_gloves"}
 function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
 Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk","arrow_abissalite"}
-Items.Bow={Draw=.72,Cooldown=1.05,Speed=100,Gravity=34,Life=3.2}
-Items.FastArrow={Draw=.36,Cooldown=.63,Speed=170,Gravity=19,Life=2.6}
+Items.Bow={Draw=.54,Cooldown=.75,Speed=100,Gravity=34,Life=3.2}
+Items.FastArrow={Draw=.27,Cooldown=.48,Speed=170,Gravity=19,Life=2.6}
 function Items.bowConfig(ammo,bow) if bow=="wood_crossbow" then return if ammo=="arrow_abissalite" then Items.FastCrossbow else Items.Crossbow end; return if ammo=="arrow_abissalite" then Items.FastArrow else Items.Bow end
-Items.Crossbow={Draw=1.15,Cooldown=.45,Speed=140,Gravity=24,Life=3.2}
-Items.FastCrossbow={Draw=.72,Cooldown=.45,Speed=195,Gravity=15,Life=2.6}
-Items.Magic={Max=50,Cost=5,Interval=.62,Speed=95,Range=80,Pierce=2,Regen=6,RegenDelay=1.2}
+Items.Crossbow={Draw=.75,Cooldown=.25,Speed=140,Gravity=24,Life=3.2}
+Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
+Items.Magic={Max=50,Cost=5,Interval=.55,Speed=95,Range=80,Pierce=2,Regen=6,RegenDelay=1.2}
+Items.Bee={Interval=.45,Range=100,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end
-Items.Maul={Windup=1.05,Cooldown=2.25,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
+Items.Maul={Windup=1.05,Cooldown=1.75,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
 function Items.maulDamage(distance) return if distance<=Items.Maul.DirectRadius then Items.Maul.DirectDamage elseif distance<=Items.Maul.Radius then Items.Maul.WaveDamage else 0 end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
 local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
@@ -122,6 +127,7 @@ function Items.info(id)
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if d.ranged then " + munição" else "")) end
  if d.slam then table.insert(lines,"Onda de choque: 12 de dano") end
  if d.magic then table.insert(lines,"Mana: 5 por disparo") end
+ if d.summon then table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then

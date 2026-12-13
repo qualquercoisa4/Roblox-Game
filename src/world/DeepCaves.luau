@@ -1,6 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local D=require(RS:WaitForChild("DeepLayout"))
 local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
+local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Collection=game:GetService("CollectionService")
 local M={}
 local terrain=workspace.Terrain
@@ -18,6 +19,7 @@ end
 function M.init(r,caves,fn,onDirty)
  record=r; normal=caves; travel=fn; dirty=onDirty; model=Mixed.deep(r.seed,r.layout)
  local changed=not r.cavePlan.deep
+ local newDeep=changed
  r.cavePlan.deep=r.cavePlan.deep or {version=1,opened={},blocked={}}
  plan=r.cavePlan.deep; assert(plan.version==1,"Unsupported deep cave version")
  plan.opened=plan.opened or {}; plan.blocked=plan.blocked or {}; plan.mined=plan.mined or {}
@@ -49,12 +51,17 @@ function M.init(r,caves,fn,onDirty)
   for _,group in ipairs({r.buildings or {},r.benches or {},r.drops or {}}) do
    for _,e in pairs(group) do protect(e.p) end
   end
+  if newDeep then
+   for k in pairs(occupied) do local a,b=k:match("^(-?%d+):(-?%d+)$"); if a and model:gate(tonumber(a),tonumber(b)) then plan.blocked[k]=true end end
+  end
+  local knownDeep=r.layout.generationHistory.layers.deep
   local starter=r.cavePlan.starter or {cx=0,cz=0}
   local candidates={}
   for dz=-8,8 do for dx=-8,8 do
    local cx,cz=starter.cx+dx,starter.cz+dz; local k=key(cx,cz)
    if model:valid(cx,cz) and not occupied[k] and not plan.blocked[k] and not plan.opened[k]
-    and not r.cavePlan.sites[k] and not (r.minedOres or {})[k] and not plan.mined[k] and not model:gate(cx,cz) then
+    and not r.cavePlan.sites[k] and not (r.minedOres or {})[k] and not plan.mined[k] and not model:gate(cx,cz)
+    and not Layout.seen(knownDeep,cx,cz) then
     table.insert(candidates,{cx=cx,cz=cz,d=dx*dx+dz*dz})
    end
   end end
@@ -83,8 +90,15 @@ function M.has(x,z) return entries[key(x,z)]~=nil end
 function M.entries() return entries end
 function M.safeCenter(cx,cz)
  local n=model:node(math.floor(cx/4),math.floor(cz/4))
- if not n then n=model:node(0,0) end
- local y=M.height(n.x,n.z); return n.x,y,n.z
+ if n then local y,h=M.height(n.x,n.z); if h>=20 then return n.x,y,n.z end end
+ for radius=0,8 do
+  for dx=-radius,radius do for dz=-radius,radius do
+   if math.max(math.abs(dx),math.abs(dz))~=radius or not model:valid(cx+dx,cz+dz) then continue end
+   local x,z=(cx+dx)*64+32,(cz+dz)*64+32; local y,h=M.height(x,z)
+   if h>=24 then return x,y,z end
+  end end
+ end
+ n=model:node(0,0); local y=M.height(n.x,n.z); return n.x,y,n.z
 end
 function M.site(cx,cz)
  local k=key(cx,cz); if plan.blocked[k] then return nil end

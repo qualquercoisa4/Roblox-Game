@@ -400,7 +400,7 @@ local function start(player,record)
 	record.cavePlan=cavePlan
  -- Keep the global flag as the historical baseline; select geometry per chunk instead.
  cavePlan.geometry=priorGeometry
- changed=History.upgrade(layout,"surface",1,History.Current.surface) or changed
+ changed=History.surface(layout) or changed
  changed=History.upgrade(layout,"cave",priorGeometry,History.Current.cave) or changed
  changed=History.upgrade(layout,"deep",priorDeep,History.Current.deep) or changed
 	layer=if lastPos and type(lastPos[2])=="number" then Layers.fromY(lastPos[2]) else (record.layer or "surface")

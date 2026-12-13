@@ -108,8 +108,23 @@ local od=Deep.new(r.seed,r.layout.bounds,false)
 local nd=Deep.new(r.seed,r.layout.bounds,true)
 for x=-638,-582,4 do for z=642,698,4 do local a,b=md:sample(x,z); local c,d=od:sample(x,z); assert(a==c and b==d) end end
 local a,b=md:sample(1500,1500); local c,d=nd:sample(1500,1500); assert(a==c and b==d)
+-- A new-side seam keeps every old passage open for a full chunk before fading.
+for x=48,63 do for z=0,15 do local _,h=m:sample(x+.5,z+.5); local _,legacy=old:sample(x+.5,z+.5); assert(h+1e-6>=legacy,"Legacy seam closed") end end
 H.note(r.layout,"cave",24,24,0)
 assert(H.versionAt(r.layout,"cave",24,24)==2 and not H.prepare(r) and not H.upgrade(r.layout,"cave",1,2))
 assert(H.upgrade(r.layout,"cave",1,3))
 assert(H.versionAt(r.layout,"cave",0,0)==1 and H.versionAt(r.layout,"cave",24,24)==2 and H.versionAt(r.layout,"cave",30,30)==3)
 print("Legacy per-layer protection, exact old and new geometry, and idempotent revision history passed")
+
+local surfaceRecord={width=4096,seed=7,layout=L.new(4096,false)}
+L.mark(surfaceRecord.layout,4,4)
+H.prepare(surfaceRecord)
+L.enableNatural(surfaceRecord)
+L.mark(surfaceRecord.layout,12,12)
+L.enableSnow(surfaceRecord)
+assert(H.surface(surfaceRecord.layout))
+assert(H.versionAt(surfaceRecord.layout,"surface",4,4)==1)
+assert(H.versionAt(surfaceRecord.layout,"surface",12,12)==2)
+assert(H.versionAt(surfaceRecord.layout,"surface",24,24)==3)
+assert(not H.surface(surfaceRecord.layout))
+print("Historical surface generator masks retained")

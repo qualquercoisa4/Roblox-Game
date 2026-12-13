@@ -1,6 +1,7 @@
 -- Retain the exact pre-0.1.8 profiles for protected chunks; new terrain uses the natural field.
 local Versions=require(script.Parent:WaitForChild("GeneratorVersions"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
+local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Coast=require(script.Parent:WaitForChild("Coast"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
@@ -73,8 +74,7 @@ function Chunk.init(seed,size,version,record)
  end
  if layout.natural then
   local frozen={explored=layout.natural.protected}
-  local snowFrozen={explored=layout.snow and layout.snow.protected or {}}
-  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end,function(x,z) return Layout.inside(layout.bounds,x,z) and not Layout.seen(snowFrozen,x,z) end)
+  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end)
  end
  active.init(seed,size,layout.bounds)
  Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)

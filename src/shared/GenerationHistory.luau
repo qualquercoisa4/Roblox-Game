@@ -1,6 +1,6 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
-local H={Current={surface=1,cave=2,deep=2}}
+local H={Current={surface=3,cave=2,deep=2}}
 local names={"surface","cave","deep"}
 local function layer(y) return if y < -400 then "deep" elseif y < -184 then "cave" else "surface" end
 local function markSet(set,x,z,r)
@@ -19,11 +19,22 @@ end
 function H.prepare(record)
  local l=record.layout or Layout.new(record.width,true)
  record.layout=l
- if l.generationHistory then assert(l.generationHistory.schema==1,"Unknown generation history"); return false end
+ if l.generationHistory then
+  assert(l.generationHistory.schema==1,"Unknown generation history")
+  local pending=false
+  for _,which in ipairs(names) do local state=l.generationHistory.layers[which]; if not state.current or state.current<H.Current[which] then pending=true end end
+  if pending then H.refresh(record) end
+  return false
+ end
  local h={schema=1,layers={}}
  for _,which in ipairs(names) do h.layers[which]={explored={},epochs={}} end
  l.generationHistory=h
  h.layers.surface.explored=table.clone(l.explored or {})
+ H.refresh(record)
+ return true
+end
+function H.refresh(record)
+ local l=record.layout
  local function pos(p,r)
   if type(p)=="table" and type(p[1])=="number" and type(p[2])=="number" and type(p[3])=="number" then
    H.note(l,layer(p[2]),math.floor(p[1]/64),math.floor(p[3]/64),r)
@@ -65,6 +76,16 @@ function H.prepare(record)
    for k in pairs(gates) do local x,z=coords(k); if x then H.note(l,"cave",x,z,1); H.note(l,"deep",x,z,2) end end
   end
  end
+end
+-- Seed the surface history from immutable historical natural and snow masks.
+function H.surface(layout)
+ local state=layout.generationHistory.layers.surface
+ if state.current then return H.upgrade(layout,"surface",state.current,H.Current.surface) end
+ state.epochs={
+  {version=1,protected=table.clone(layout.natural.protected)},
+  {version=2,protected=table.clone(layout.snow.protected)}
+ }
+ state.current=3
  return true
 end
 function H.upgrade(layout,which,previous,current)

@@ -324,7 +324,7 @@ function B.fireFor(who,id)
  return best
 end
 function B.lit(at)
- for id in pairs(nearbyIds(at,"surface",1)) do
+ for id in pairs(nearbyIds(at,Layers.fromY(at.Y),1)) do
   local e=records[id]
   if (Shapes.isTorch(e.kind) or e.kind=="campfire") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 else 26) then return true end
  end

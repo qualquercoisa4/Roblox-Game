@@ -217,7 +217,7 @@ local function props(p,t,wrists,body)
    local mouth=body:PointToWorldSpace(V(0,8.2,-4.7))
    local normal=heldPose(wrists[2],p)
    -- Turn the tree toward the mouth while it is carried; chew at the mouth itself.
-   local target=CFrame.new(g.Position:Lerp(mouth,if mode=="chew" then .85 else r*.60))*base.Rotation*CFrame.Angles(math.pi/2,0,0)
+   local target=CFrame.new(g.Position:Lerp(mouth,if mode=="chew" then .85 else r*.85))*base.Rotation*CFrame.Angles(math.pi/2,0,0)
    cf=normal:Lerp(target,r)
    if mode=="chew" then size=math.max(.015,p.propT) end
   elseif mode=="rolling" or mode=="airborne" then

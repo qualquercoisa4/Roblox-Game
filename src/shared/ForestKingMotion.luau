@@ -129,7 +129,9 @@ function M.sample(id,t)
    local q=t-1.77
    roar(p,math.min(q,1.15),false)
    local recover=1-smooth(0,.48,q)
-   p.hand[2]+=vec(-1.3,5.2,-5.2)*recover; p.wrist[2]=-.6*recover
+   p.hand[2]=p.hand[2]*(1-recover)+vec(-1.3,5.2,-5.2)*recover
+   p.body=p.body*(1-recover)+vec(0,.5,0)*recover
+   p.pitch=mix(p.pitch,.10,recover); p.wrist[2]=-.6*recover
    p.prop=if id=="roll" then "rolling" else "airborne"; p.propT=q
    if id=="direct" and q>1.35 then p.prop="none"; p.dust=1 end
   end
@@ -142,8 +144,9 @@ function M.sample(id,t)
   elseif t<3.35 then
    local q=t-1.95
    local bite=.5+.5*math.cos(q*2*pi/.35)
-   p.hand[2]=vec(-5.3,5.4,-3.2); p.jaw=-.12-.68*bite
-   p.pitch=-.05*bite; p.prop="chew"; p.propT=1-smooth(0,1.4,q); p.treeTilt=1
+   p.hand[2]=vec(-5.3,5.4,-3.2); local taper=1-smooth(1.12,1.4,q)
+   p.jaw=(-.12-.68*bite)*taper
+   p.pitch=-.05*bite*taper; p.prop="chew"; p.propT=1-smooth(0,1.4,q); p.treeTilt=1
    p.bites=math.min(4,math.floor(q/.35)+1)
   elseif t<6.60 then
    local r=smooth(3.35,3.85,t)

@@ -137,6 +137,9 @@
         },
         "Paintings": {
           "$path": "src/world/Paintings.client.luau"
+        },
+        "RuinLight": {
+          "$path": "src/world/RuinLight.client.luau"
         }
       },
       "StarterCharacterScripts": {

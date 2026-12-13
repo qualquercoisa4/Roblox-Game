@@ -93,7 +93,7 @@ local function spawn(id,e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}
  Rules.apply(m,c)
  if Shapes.canonical(e.kind)=="wood_foundation" and not e.support then m:SetAttribute("BuildKind",e.kind); Rules.extendFoundation(m,c,e.layer) end
- m:SetAttribute("BuildKind",e.kind); m:SetAttribute("BuildOrigin",pos(e)); m:SetAttribute("BuildAngle",e.angle)
+ m:SetAttribute("BuildKind",e.kind); if e.ruin then m:SetAttribute("WildsRuin",e.ruin) end; m:SetAttribute("BuildOrigin",pos(e)); m:SetAttribute("BuildAngle",e.angle)
  m:SetAttribute("BuildInverted",e.inverted==true); m:SetAttribute("ModuleCenter",center); m:SetAttribute("ModuleAngle",e.moduleAngle or e.angle)
  if e.support and records[e.support] then m:SetAttribute("BuildSupport",e.support) end
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then

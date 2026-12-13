@@ -47,7 +47,12 @@ function B.make(kind,icon)
   return p
  end
  local function plank(i) return colors[i%#colors+1] end
- if kind=="wood_foundation" then
+ if stone and kind=="wood_foundation" then
+  for x=-1,1 do for z=-1,1 do box("FoundationStone",x*1.06,.35,z*1.06,1.06,.70,1.06,wood) end end
+  box("StoneCap",0,.66,0,3.2,.08,3.2,dark)
+ elseif stone and kind=="wood_roof" then
+  for x=-1,1 do for z=-1,1 do box("RoofStone",x*1.067,.1,z*1.067,1.067,.2,1.067,wood) end end
+ elseif kind=="wood_foundation" then
   for i=0,9 do box("Board",0,.62,-1.44+i*.32,3.2,.16,.32,plank(i)) end
   for _,x in ipairs({-1.43,1.43}) do box("Beam",x,.28,0,.25,.56,3.17,dark) end
   for _,z in ipairs({-1.43,0,1.43}) do box("Crossbeam",0,.37,z,3.17,.28,.25,dark) end

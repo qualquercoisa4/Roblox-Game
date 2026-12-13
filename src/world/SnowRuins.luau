@@ -15,14 +15,14 @@ function M.init(record)
  local bounds=layout.bounds; local w=bounds.maxX-bounds.minX+1; local h=bounds.maxZ-bounds.minZ+1
  local rng=Random.new((record.seed+782129)%2147483647)
  local target=Rules.quota(record.size)
- local used={}
  local function fit(cx,cz)
   if not Layout.inside(bounds,cx,cz) or math.abs(cx)<4 and math.abs(cz)<4 then return nil end
   for dx=-1,1 do for dz=-1,1 do
    if Layout.seen(layout,cx+dx,cz+dz) or Layout.seen(layout.generationHistory.layers.surface,cx+dx,cz+dz) then return nil end
   end end
   for _,site in ipairs(sites) do if (cx-site.cx)^2+(cz-site.cz)^2<64 then return nil end end
-  for _,g in pairs(record.cavePlan.gates or {}) do if g.cx==cx and g.cz==cz then return nil end end
+  if (record.cavePlan.sites or {})[cx..":"..cz] then return nil end
+  local starter=record.cavePlan.starter; if starter and starter.cx==cx and starter.cz==cz then return nil end
   local x,z=cx*64+32,cz*64+32; local low,high=math.huge,-math.huge
   for dx=-20,20,5 do for dz=-24,24,6 do
    local b,y,wet=Chunk.paintSample(x+dx,z+dz)

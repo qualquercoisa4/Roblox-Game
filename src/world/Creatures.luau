@@ -133,7 +133,7 @@ local function candidate(p,players,kind)
    local roof=RaycastParams.new(); roof.FilterType=Enum.RaycastFilterType.Exclude; roof.FilterDescendantsInstances={folder}
    local cover=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,22,0),roof)
    if hostile and cover and cover.Instance:IsDescendantOf(workspace:FindFirstChild("PlacedBuildings") or folder) then continue end
-   local e=spawn(kind,at); if slime and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
+   local e=spawn(kind,at); if (slime or kind=="skeleton") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
    return true
   end
  end
@@ -210,6 +210,7 @@ local function skeleton(e,m,victim,players,dt,now)
  -- Free mode protects health, not skeleton detection: allow the same chase and swing animations for testing.
  local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<76 and sight(pos,victim.root.Position,{folder},victim.char)
  local motion="idle"; local speed=0; local dir=e.dir
+ e.investigateTime=math.max(0,(e.investigateTime or 0)-dt)
  if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
  if e.state=="swing" then
   motion="swing"
@@ -217,9 +218,12 @@ local function skeleton(e,m,victim,players,dt,now)
   if e.timer<=0 then e.state="recover"; e.timer=.55 end
  elseif e.state=="recover" and e.timer>0 then motion="recover"
  elseif visible then
+  e.investigate=victim.root.Position; e.investigateTime=18
   dir=unit(delta)
   if dist<5.5 then e.state="swing"; e.timer=.78; e.hit=false; motion="swing"; m:SetAttribute("AttackAt",workspace:GetServerTimeNow())
   else e.state="chase"; speed=9.2; motion="walk" end
+ elseif e.investigate and (e.investigateTime or 0)>0 and planar(e.investigate-pos).Magnitude>5 then
+  dir=unit(planar(e.investigate-pos)); speed=9.2; motion="walk"
  else
   if e.timer<=0 then e.timer=rng:NextNumber(1.8,4); e.state=if rng:NextNumber()<.3 then "idle" else "wander"; e.goal=pos+rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*18 end
   if e.state=="wander" and planar(e.goal-pos).Magnitude>2 then dir=unit(planar(e.goal-pos)); speed=5; motion="walk" end
@@ -444,7 +448,10 @@ function M.tick(contexts)
      if (victim.root.Position-at).Magnitude<9 then continue end
      local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace:FindFirstChild("PlacedBuildings") or folder}
      local ground=workspace:Raycast(at+Vector3.new(0,2,0),Vector3.new(0,-4,0),q)
-     if ground and ground.Normal.Y>.8 then
+     local model=ground and ground.Instance:FindFirstAncestorOfClass("Model")
+     local clear=model and model:GetAttribute("BuildKind")=="stone_foundation" and model:GetAttribute("WildsRuin")==site.id
+     if clear then for _,e in pairs(live) do if not e.deadAt and (e.feet-ground.Position).Magnitude<6 then clear=false; break end end end
+     if clear and ground.Normal.Y>.8 then
       local e=spawn("frozen_skeleton",ground.Position); e.ruin=site.id; nf+=1; ruinTimers[site.id]=now+22; break
      end
     end

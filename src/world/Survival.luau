@@ -414,7 +414,7 @@ local function attack(target,aim)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
    if layer~="cave" then
-    for model,e in pairs(Creatures.targets()) do if canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
+    for model,e in pairs(Creatures.targets()) do if e.hp>0 and canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
     for other in pairs(contexts) do
@@ -538,12 +538,13 @@ local function startCook()
   eating[player]={char=c,index=inventory.selected,slot=slot,id=slot.id,started=os.clock()}
   c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); return
  end
- if slot.id~="hare_raw" or cooking[player] then return end
+ local cooked=d.cooksTo
+ if not cooked or not Items.Definitions[cooked] or cooking[player] then return end
  local fire=Buildings.fireFor(player)
  if not fire then message("Aproxime-se de uma fogueira."); return end
- if slot.n>1 and capacity("hare_cooked",inventory)==0 then message("Sem espaço para a carne cozida."); return end
+ if slot.n>1 and capacity(cooked,inventory)==0 then message("Sem espaço para a carne cozida."); return end
  local now=os.clock(); local ch=player.Character
- cooking[player]={char=ch,index=inventory.selected,slot=slot,id=fire.id,start=now,keep=now,stage=0}
+ cooking[player]={char=ch,index=inventory.selected,slot=slot,id=fire.id,raw=slot.id,cooked=cooked,start=now,keep=now,stage=0}
  local at=Vector3.new(fire.at.X,hr.Position.Y,fire.at.Z)
  if (at-hr.Position).Magnitude>.1 then hr.CFrame=CFrame.lookAt(hr.Position,at) end
  ch:SetAttribute("WildsCookingAt",workspace:GetServerTimeNow()); ch:SetAttribute("WildsCooking",true)
@@ -558,14 +559,14 @@ local function tickCook(p)
  local toward=Vector3.new(at.X,hr.Position.Y,at.Z)-hr.Position
  if toward.Magnitude>.1 and hr.CFrame.LookVector:Dot(toward.Unit)<.98 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+toward) end
  local slot=inventory.slots[if state.stage==0 then state.index else state.output]
- if slot~=state.slot or not slot or slot.id~=(if state.stage==0 then "hare_raw" else "hare_cooked") then stopCook(p); return end
+ if slot~=state.slot or not slot or slot.id~=(if state.stage==0 then state.raw else state.cooked) then stopCook(p); return end
  if state.stage==0 and now-state.start>=Food.Cook then
-  local index,ref=Food.replace(Items,inventory,state.index,"hare_raw","hare_cooked")
+  local index,ref=Food.replace(Items,inventory,state.index,state.raw,state.cooked)
   if not index then message("Sem espaço para a carne cozida."); stopCook(p); return end
   state.output=index; state.slot=ref; state.stage=1; Achievements.record(p,"cook"); onDirty(); equip(); send()
   remote:FireClient(p,"cookReady")
  elseif state.stage==1 and now-state.start>=Food.Burn then
-  local index=Food.replace(Items,inventory,state.output,"hare_cooked","charcoal")
+  local index=Food.replace(Items,inventory,state.output,state.cooked,"charcoal")
   if not index then
    if dropCount>=MAX_DROPS then stopCook(p); return end
    slot.n-=1; if slot.n==0 then inventory.slots[state.output]=false end; inventory.revision+=1

@@ -95,8 +95,8 @@ function M.hit(m,amount,origin,attacker)
  if e.hp<=0 then
   local at=e.root.Position
   if e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
-  elseif e.kind=="boar" then loot("hare_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
-  elseif e.kind=="skeleton" then if rng:NextNumber()<.35 then loot("iron_ore",1,at) else loot("stone",rng:NextInteger(1,2),at) end
+  elseif e.kind=="boar" then loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
+  elseif e.kind=="skeleton" then loot("bone",rng:NextInteger(1,3),at)
   else loot("hare_raw",1,at); if rng:NextNumber()<.65 then loot("leather",1,at) end; if rng:NextNumber()<.8 then loot("fur",rng:NextInteger(1,2),at) end end
   if e.kind=="boar" or e.kind=="skeleton" then e.deadAt=os.clock(); m:SetAttribute("Motion","death"); e.root.CanQuery=false else remove(m) end
  end
@@ -190,7 +190,7 @@ local function boar(e,m,victim,players,dt,now)
  e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*12)))
  local before=e.feet
  move(e,dt,if e.recoil>0 then e.velocity else dir*speed+Vector3.new(0,e.velocity.Y,0),players)
- if state=="charge" and e.recoil<=0 then
+ if state=="charge" and e.recoil<=0 and speed>0 then
   for _,p in ipairs(players) do
    if attack(e,m,p,5,now,4.5) then
     p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass); e.state="recover"; e.timer=1.45; break
@@ -300,8 +300,14 @@ function M.tick(contexts)
   if t.night~=night then t.night=night; t.slime=math.min(t.slime,if night then 8 else 28); t.hare=if night then math.max(t.hare,12) else math.min(t.hare,5) end
   t.slime-=dt; t.hare-=dt; t.boar-=dt; t.skeleton-=dt
   local biome=Chunk.biome(p.root.Position.X,p.root.Position.Z)
-  if t.boar<=0 then t.boar=rng:NextNumber(7,13); if biome=="desert" and nb<10 and candidate(p,players,"boar") then nb+=1 end end
-  if t.skeleton<=0 then t.skeleton=rng:NextNumber(17,26); if night and biome~="desert" and nk<10 and not Buildings.lit(p.root.Position) and candidate(p,players,"skeleton") then nk+=1 end end
+  if t.boar<=0 then
+   t.boar=rng:NextNumber(7,13)
+   if biome=="desert" and nb<10 then local count=0; for _,e in pairs(live) do if e.kind=="boar" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<3 and candidate(p,players,"boar") then nb+=1 end end
+  end
+  if t.skeleton<=0 then
+   t.skeleton=rng:NextNumber(17,26)
+   if night and biome~="desert" and nk<10 and not Buildings.lit(p.root.Position) then local count=0; for _,e in pairs(live) do if e.kind=="skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end; if count<2 and candidate(p,players,"skeleton") then nk+=1 end end
+  end
   if t.slime<=0 then
    t.slime=(if night then 12 else 28)*rng:NextNumber(.85,1.15)
    local count=0; for _,e in pairs(live) do if e.kind=="slime" and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end

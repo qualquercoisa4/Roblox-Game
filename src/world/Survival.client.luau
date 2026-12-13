@@ -726,7 +726,7 @@ Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse)
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
- foodButton.Text=if eatingAt then "Comendo..." elseif heldUse then "Soltar" elseif slot and slot.id=="hare_cooked" then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
+ foodButton.Text=if eatingAt then "Comendo..." elseif heldUse then "Soltar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
  if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end

@@ -125,13 +125,13 @@ local function makeSkeleton(model)
   end
   return g
  end
- local scale=.92
- local torso=limb("Torso",cf(0,.91,0),CFrame.new(0,.80,0),scale)
- local head=limb("Head",cf(0,1.38,0),CFrame.new(0,.42,0),scale)
- local ra=limb("Right Arm",cf(.31,1.32,0),CFrame.new(0,-.9,0),scale)
- local la=limb("Left Arm",cf(-.31,1.32,0),CFrame.new(0,-.9,0),scale)
- local rl=limb("Right Leg",cf(.15,.85,0),CFrame.new(0,-1.65,0),scale)
- local ll=limb("Left Leg",cf(-.15,.85,0),CFrame.new(0,-1.65,0),scale)
+ local scale=1.20
+ local torso=limb("Torso",if template then cf(0,.60,0) else cf(0,.91,0),CFrame.new(0,1.2,0),scale)
+ local head=limb("Head",if template then cf(0,1.20,0) else cf(0,1.38,0),CFrame.new(0,.6,0),scale)
+ local ra=limb("Right Arm",if template then cf(.45,1.20,0) else cf(.31,1.32,0),CFrame.new(0,-1.2,0),scale)
+ local la=limb("Left Arm",if template then cf(-.45,1.20,0) else cf(-.31,1.32,0),CFrame.new(0,-1.2,0),scale)
+ local rl=limb("Right Leg",if template then cf(.15,.60,0) else cf(.15,.85,0),CFrame.new(0,-1.2,0),scale)
+ local ll=limb("Left Leg",if template then cf(-.15,.60,0) else cf(-.15,.85,0),CFrame.new(0,-1.2,0),scale)
  if not template then
   shape(torso,"Spine",{0,.13,0},{.13,.60,.15},bone,Enum.PartType.Block)
   for i=1,4 do shape(torso,"Rib",{0,.05+i*.09,-.015},{.46-i*.025,.07,.28},bone,Enum.PartType.Block) end
@@ -146,7 +146,7 @@ local function makeSkeleton(model)
    shape(g,"End",{0,-length+.055,-.035},{.17,.12,.23},bone)
   end
  end
- local sword=group(model,"Sword",cf(0,-.66,0,90))
+ local sword=group(model,"Sword",cf(0,if template then -.55 else -.66,0,90))
  shape(sword,"Grip",{0,.06,0},{.09,.23,.09},Color3.fromHex("#57402b"),Enum.PartType.Block)
  shape(sword,"Guard",{0,.20,0},{.29,.07,.10},Color3.fromHex("#b59762"),Enum.PartType.Block)
  shape(sword,"Blade",{0,.59,0},{.14,.73,.055},Color3.fromHex("#9fa9a6"),Enum.PartType.Block)

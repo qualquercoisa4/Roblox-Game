@@ -2,7 +2,8 @@
 local C={}
 function C.copy(slots)
  local out=table.create(27,false)
- for i=1,27 do local s=slots[i]; if s then out[i]={id=s.id,n=s.n} end end
+ if type(slots)~="table" then return out end
+ for i=1,27 do local s=slots[i]; if type(s)=="table" and type(s.id)=="string" and type(s.n)=="number" then out[i]={id=s.id,n=s.n} end end
  return out
 end
 function C.transfer(items,bag,chest,opt)

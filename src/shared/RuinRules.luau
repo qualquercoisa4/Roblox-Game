@@ -1,4 +1,4 @@
-local R={Version=1}
+local R={Version=2,Half=32}
 function R.quota(size) return ({Small=1,Medium=2,Large=4,Colossal=6})[size] or 1 end
 local accessories={"frost_charm","trail_boots","abissalite_lantern"}
 function R.loot(rng,count)
@@ -29,6 +29,43 @@ function R.isTarget(token)
 end
 -- The entrance is on the positive-Z side of the ruin, clear of its roof.
 function R.arrival(site)
+ if site.design==2 then return site.x,0,site.z+51 end
  return site.x-6.4,0,site.z+23
 end
+-- Each record uses a real craftable piece, aligned on the shared 12.8-stud module.
+function R.blueprint()
+ local result={}
+ local function add(key,kind,x,y,z,angle) result[#result+1]={key=key,kind=kind,x=x,y=y,z=z,angle=angle or 0} end
+ local step=12.8; local edge=31.64
+ for i=-2,2 do for j=-2,2 do
+  add("floor:"..i..":"..j,"stone_foundation",i*step,-2.8,j*step)
+  add("roof:"..i..":"..j,"stone_roof",i*step,11.2,j*step)
+ end end
+ for i=-2,2 do
+  add("north:"..i,"stone_wall",i*step,0,-edge)
+  add("south:"..i,if i==0 then "stone_doorframe" else "stone_wall",i*step,0,edge)
+  add("west:"..i,"stone_wall",-edge,0,i*step,math.pi/2)
+  add("east:"..i,"stone_wall",edge,0,i*step,math.pi/2)
+ end
+ -- Two side chambers, a rear crypt and the central aisle; accessible doorways.
+ for _,side in ipairs({-1,1}) do
+  for j=-2,0 do
+   add("partition:"..side..":"..j,if j==0 then "stone_doorframe" else "stone_wall",side*12.8,0,j*step,math.pi/2)
+  end
+  add("pillar:front:"..side,"stone_pillar",side*12.8,0,19.2)
+  add("pillar:middle:"..side,"stone_pillar",side*5.7,0,5.6)
+  add("pillar:back:"..side,"stone_pillar",side*5.7,0,-21)
+  add("rear:"..side,"stone_wall",side*6.4,0,-12.8)
+ end
+ add("rearDoor","stone_doorframe",0,0,-12.8)
+ -- Central approach descends to the surrounding snow (rise in local +Z, reversed).
+ add("entranceStairs","stone_stairs",0,-11.2,38.4,math.pi)
+ for i,p in ipairs({{-28,20,math.pi/2},{28,20,-math.pi/2},{-10,0,math.pi/2},{10,0,-math.pi/2},{-28,-18,math.pi/2},{28,-18,-math.pi/2},{0,-28,0}}) do
+  add("torch:"..i,"torch",p[1],4.0,p[2],p[3])
+ end
+ return result
+end
+R.ChestSpots={{-23,-21},{23,-21},{0,-24}}
+R.SpawnSpots={{-21,6},{21,6},{-23,-9},{23,-9},{0,18},{0,-21},{-8,-4},{8,-4}}
+
 return R

@@ -64,10 +64,11 @@ function B.make(kind,icon)
  elseif kind=="wood_wall" or kind=="wood_door" or kind=="wood_window" then
   local function section(x,y,w,h)
    local n=math.ceil(h/(if stone then .46 else .28))
+   if stone then box("MortarBacking",x,y,0,w,h,.18,dark) end
    for i=0,n-1 do
     if stone then
      local count=math.max(1,math.ceil(w/.72)); local step=w/count
-     for j=0,count-1 do box("Masonry",x-w/2+(j+.5)*step,y-h/2+(i+.5)*h/n,0,step-.012,h/n-.012,.18,wood) end
+     for j=0,count-1 do box("Masonry",x-w/2+(j+.5)*step,y-h/2+(i+.5)*h/n,0,step-.012,h/n-.012,.195,wood) end
     else box("Board",x,y-h/2+(i+.5)*h/n,0,w,h/n,.18,plank(i)) end
    end
   end

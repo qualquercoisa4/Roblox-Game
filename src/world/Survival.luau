@@ -650,7 +650,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="useFood" then if usable() then startCook() end; return end
  if cooking[p] then stopCook(p) end
  if eating[p] then stopEat(p) end
- if action=="chestOpen" then if root() then Buildings.openChest(a) end; return end
+ if action=="chestOpen" then if root() and not Buildings.openChest(a) then message("Aproxime-se do baú e tente novamente.") end; return end
  if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  if action=="select" then
   if Inv.select(inventory,a) then onDirty() end

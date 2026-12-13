@@ -166,14 +166,14 @@ function Chunk.generate(cx,cz)
   local already=active.has(cx,cz)
   active.generate(cx,cz,profile(cx,cz))
   if not already then
-   for _,s in ipairs(ruinSites) do if s.cx==cx and s.cz==cz then
+   for _,s in ipairs(ruinSites) do if s.cx==cx and (s.cz==cz or (s.design==2 and s.cz+1==cz)) then
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do
      if obj:IsA("Model") or obj:IsA("BasePart") then
       local p=obj:GetPivot().Position
       -- Only clear ordinary vegetation in the new ruin footprint, not entrances or resources.
       local name=string.lower(obj.Name)
-      if math.abs(p.X-s.x)<19 and math.abs(p.Z-s.z)<25 and (name:find("tree") or name:find("pine") or name:find("grass") or name:find("bush") or name:find("fern")) then obj:Destroy() end
+      if (if s.design==2 then (math.abs(p.X-s.x)<34 and math.abs(p.Z-s.z)<34) or (math.abs(p.X-s.x)<8 and p.Z>s.z+30 and p.Z<s.z+47) else math.abs(p.X-s.x)<19 and math.abs(p.Z-s.z)<25) and (name:find("tree") or name:find("pine") or name:find("grass") or name:find("bush") or name:find("fern")) then obj:Destroy() end
      end
     end end
    end end

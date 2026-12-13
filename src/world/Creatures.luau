@@ -440,10 +440,10 @@ function M.tick(contexts)
  for _,site in ipairs(Ruins.sites()) do
   local center=Vector3.new(site.x,site.y,site.z)
   local victim,d=nearest(center,players)
-  if victim and d<45 and Chunk.has(site.cx,site.cz) then
+  if victim and d<(if site.design==2 then 65 else 45) and Chunk.has(site.cx,site.cz) then
    local count=0; for _,e in pairs(live) do if e.ruin==site.id and not e.deadAt then count+=1 end end
    if count<3 and nf<15 and now>=(ruinTimers[site.id] or 0) then
-    for _,offset in ipairs({{-5,5},{5,-6},{0,-12},{0,12}}) do
+    for _,offset in ipairs(if site.design==2 then require(RS:WaitForChild("RuinRules")).SpawnSpots else {{-5,5},{5,-6},{0,-12},{0,12}}) do
      local at=center+Vector3.new(offset[1],.1,offset[2])
      if (victim.root.Position-at).Magnitude<9 then continue end
      local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace:FindFirstChild("PlacedBuildings") or folder}

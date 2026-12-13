@@ -104,6 +104,7 @@ local function spawn(id,e)
  m.Parent=folder; live[id]=m
  if Fence.is(e.kind) then rebuildFence(id,e) end
  if e.kind=="wood_window" and e.glazed then addGlass(m,e) end
+ if e.ruin and e.kind=="torch" then local flame=m:FindFirstChild("Flame"); local light=flame and flame:FindFirstChildWhichIsA("PointLight"); if light then game:GetService("CollectionService"):RemoveTag(light,"WildsManagedLight"); light.Brightness=1.25; light.Range=23; light.Shadows=true end end
  if e.kind=="colored_torch" then
   e.torchColor=e.torchColor or 1; Shapes.colorTorch(m,e.torchColor)
   local flame=m:FindFirstChild("Flame"); local last=0
@@ -128,7 +129,7 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] then openChests[player]=id; notify(player,"chestOpen",id,e.slots) end
+   if near(e,18) and live[id] then openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
   end)
  end
 end
@@ -151,10 +152,22 @@ function B.addGenerated(id,e)
  if records[id] then return false end
  records[id]=e; indexAdd(id,e); count+=1; return true
 end
+function B.removeGenerated(id,ruin)
+ local e=records[id]; if not e or e.ruin~=ruin then return false end
+ indexRemove(id,e); records[id]=nil; count-=1
+ if live[id] then live[id]:Destroy(); live[id]=nil end
+ return true
+end
+function B.relocateGenerated(id,ruin,p)
+ local e=records[id]; if not e or e.ruin~=ruin then return false end
+ indexRemove(id,e); e.p=p; indexAdd(id,e)
+ if live[id] then live[id]:Destroy(); live[id]=nil end
+ return true
+end
 function B.prepare(position,layer)
  -- Materialize immediate floors before choosing a restored spawn height.
  local ids=nearbyIds(position,layer,1)
- for id in pairs(ids) do if (pos(records[id])-position).Magnitude<=32 then spawn(id,records[id]) end end
+ for id in pairs(ids) do local e=records[id]; local d=pos(e)-position; if d.Magnitude<=32 or (e.ruin and Vector3.new(d.X,0,d.Z).Magnitude<=76) then spawn(id,e) end end
  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={folder}
  local hit=workspace:Raycast(position+Vector3.new(0,.5,0),Vector3.new(0,-24,0),ray)
  if hit and hit.Normal.Y>.55 then return hit.Position.Y end
@@ -203,7 +216,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- openChests[player]=id; notify(player,"chestOpen",id,e.slots); return true
+ openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)); return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]

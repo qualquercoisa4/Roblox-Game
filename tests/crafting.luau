@@ -208,3 +208,15 @@ assert(RuinRules.nearest({},0,0)==nil)
 local x,y,z=RuinRules.arrival(sites[1]); assert(x==93.6 and y==0 and z==43)
 assert(RuinRules.isTarget("ruins") and RuinRules.isTarget("ruinas") and not RuinRules.isTarget("forest"))
 print("Ruin locate and exterior teleport target passed")
+
+local blueprint=RuinRules.blueprint(); local floors,roofs,outer,doors=0,0,0,0; local seenKeys={}
+for _,p in ipairs(blueprint) do
+ assert(not seenKeys[p.key]); seenKeys[p.key]=true; assert(Items.Definitions[p.kind])
+ if p.kind=="stone_foundation" then floors+=1 end
+ if p.kind=="stone_roof" then roofs+=1 end
+ if p.key:match("^north:") or p.key:match("^south:") or p.key:match("^west:") or p.key:match("^east:") then outer+=1 end
+ if p.kind=="stone_doorframe" then doors+=1 end
+end
+assert(floors==25 and roofs==25 and outer==20 and doors>=3)
+local a,b,c=RuinRules.arrival({x=0,z=0,design=2}); assert(a==0 and b==0 and c==51)
+print("Full roof, exterior walls, doors, and new ruin teleport verified")

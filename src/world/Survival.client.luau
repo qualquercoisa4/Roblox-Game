@@ -143,7 +143,7 @@ local function fitIcon(view)
  local d=extent/(2*math.tan(math.rad(cam.FieldOfView*.5)))*1.16+size.Z*.5
  cam.CFrame=CFrame.lookAt(center+Vector3.new(0,0,d),center)
 end
-local function renderModel(view,id)
+local function renderModelUnsafe(view,id)
  view:ClearAllChildren()
  if not id then return end
  local kind=Items.Definitions[id].model
@@ -155,6 +155,17 @@ local function renderModel(view,id)
  m.Parent=view
  local cam=Instance.new("Camera"); cam.FieldOfView=34; cam.Parent=view; view.CurrentCamera=cam
  fitIcon(view)
+end
+local function renderModel(view,id)
+ local ok,err=pcall(renderModelUnsafe,view,id)
+ if not ok then
+  warn("Inventory icon:",id,err)
+  view:ClearAllChildren()
+  if id then
+   local fallback=label(view,Items.Definitions[id] and Items.Definitions[id].name or tostring(id),UDim2.fromScale(0,0),UDim2.fromScale(1,1),9,C.text)
+   fallback.TextScaled=true
+  end
+ end
 end
 for i=1,Items.Slots do
  local parent=if i<=9 then bar else bagRow
@@ -858,10 +869,22 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
    task.delay(20,function() if confirmToken==a then dismissDemolition(true) end end)
   else remote:FireServer("demolishCancel") end
  elseif kind=="chestOpen" then
-  if ready() then setOpen(true); chestId=a; chestSlots=b; chestSource=nil; tab="chest"; refresh()
+  if ready() and type(a)=="string" and type(b)=="table" then
+   local ok,err=pcall(function()
+    chestId=a; chestSlots=ChestRules.copy(b); chestSource=nil; tab="chest"
+    setOpen(true); gui.Enabled=true; refresh()
+   end)
+   if not ok then
+    warn("Chest UI:",err)
+    setOpen(false); gui.Enabled=ready(); showNotice("Não foi possível abrir o baú. Tente novamente.")
+   end
   else remote:FireServer("chestClose") end
  elseif kind=="chestState" then
-  if a==chestId then chestSlots=b; if not b then chestId=nil; chestSource=nil; tab="bag" end; refresh() end
+  if a==chestId then
+   chestSlots=if type(b)=="table" then ChestRules.copy(b) else nil
+   if not chestSlots then setOpen(false); showNotice("Baú fora de alcance.") end
+   refresh()
+  end
  elseif kind=="furnace" then
   local changed=a~=furnaceId
   if changed then furnaceSource=nil; source=false; predictedFurnace=nil end

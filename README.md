@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.17a
+# Blank Wilds 0.1.18
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -213,3 +213,6 @@ Ruins avoid existing cave entrance sites; interior lighting is client-local unde
 
 ### 0.1.17a
 Free terminal `/locate ruins` reports nearest saved ruin coordinates, count and horizontal distance in metres; `/tp ruins` (including existing authorized selectors) loads the surface and arrives outside its entrance. Empty plans report no generated ruin rather than inventing coordinates. Existing worlds and loot unchanged.
+
+### 0.1.18 — Snow ruins rebuild and chest UI resilience
+25-module footprint (64×64 studs), complete roof and perimeter with entrance, interior partitions, rear crypt, pillars, staircase and seven torch positions. Legacy ruin replacement preserves surviving chest IDs and contents, avoids conflicting player records and unsuitable terrain; blocked legacy sites are retained. No new loot in migrated chests. Removed global ruin color correction; torch shadows and stable dedicated lights. Chest data normalized, failed model icons fall back to text, UI errors release the modal, out-of-reach feedback. Runtime testing pending.

@@ -20,6 +20,8 @@ local function sample(site,legacy)
  return math.max(hi+1.3,if legacy then site.y else -math.huge)
 end
 local function userConflict(record,site)
+ if (record.cavePlan.sites or {})[site.cx..":"..(site.cz+1)] then return true end
+ if (record.edits or {})[site.cx..":"..(site.cz+1)] then return true end
  for _,group in ipairs({record.buildings or {},record.benches or {},record.drops or {}}) do
   for _,e in pairs(group) do
    local p=e.p
@@ -69,7 +71,18 @@ function M.init(record)
    local y=sample(site,true)
    -- A legacy site can be steep in its new footprint; use a conservative raised floor
    -- only if the whole site is still dry snow and the approach is traversable.
-   if y then site.y=y; make(site,true,record,rng) else site.upgradeBlocked="terrain" end
+   if y then
+    site.y=y; make(site,true,record,rng)
+    -- An avatar saved in the old interior could otherwise be trapped by new partitions.
+    local function safe(p)
+     if type(p)=="table" and p[2]>-184 and math.abs(p[1]-site.x)<33 and math.abs(p[3]-site.z)<33 then
+      local x,_,z=Rules.arrival(site); return {x,Chunk.height(x,z)+5,z}
+     end
+     return p
+    end
+    record.position=safe(record.position)
+    for _,member in pairs(record.members or {}) do member.position=safe(member.position) end
+   else site.upgradeBlocked="terrain" end
   elseif site.design~=2 then site.upgradeBlocked="player changes" end
  end
  local bounds=layout.bounds; local w=bounds.maxX-bounds.minX+1; local h=bounds.maxZ-bounds.minZ+1

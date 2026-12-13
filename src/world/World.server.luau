@@ -417,6 +417,7 @@ local function start(player,record)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
 	Chunk.init(record.seed,size,record.generator,record)
  local ruinsChanged=SnowRuins.init(record); Chunk.setRuins(SnowRuins.sites())
+ if ruinsChanged then lastPos=copy(record.position) end
 	Caves.init(record,travel,Chunk.generate)
  local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
  Caves.setDeepDecorator(Deep.decorateNormal)

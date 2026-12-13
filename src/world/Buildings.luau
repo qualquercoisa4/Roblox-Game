@@ -129,7 +129,7 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] then openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
+   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
   end)
  end
 end
@@ -216,7 +216,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)); return true
+ if openChests[player]~=id then openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]

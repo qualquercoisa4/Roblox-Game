@@ -55,12 +55,12 @@ function R.blueprint()
   add("pillar:front:"..side,"stone_pillar",side*12.8,0,19.2)
   add("pillar:middle:"..side,"stone_pillar",side*5.7,0,5.6)
   add("pillar:back:"..side,"stone_pillar",side*5.7,0,-21)
-  add("rear:"..side,"stone_wall",side*6.4,0,-12.8)
+  add("rear:"..side,"stone_wall",side*12.8,0,-12.8)
  end
  add("rearDoor","stone_doorframe",0,0,-12.8)
  -- Central approach descends to the surrounding snow (rise in local +Z, reversed).
  add("entranceStairs","stone_stairs",0,-11.2,38.4,math.pi)
- for i,p in ipairs({{-28,20,math.pi/2},{28,20,-math.pi/2},{-10,0,math.pi/2},{10,0,-math.pi/2},{-28,-18,math.pi/2},{28,-18,-math.pi/2},{0,-28,0}}) do
+ for i,p in ipairs({{-28,20,math.pi/2},{28,20,-math.pi/2},{-11.8,-7,math.pi/2},{11.8,-7,-math.pi/2},{-28,-18,math.pi/2},{28,-18,-math.pi/2},{0,-28,0}}) do
   add("torch:"..i,"torch",p[1],4.0,p[2],p[3])
  end
  return result

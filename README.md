@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.12
+# Blank Wilds 0.1.12a
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -174,3 +174,6 @@ Separate deterministic deep layer below normal caverns. New gate data stored in 
 
 ### 0.1.12 — Cavernas Profundas
 A third persistent layer, separate blue cavern lighting, up to 220-stud fog distance, giant irregular vaults and branching vein-like passages; crystal groups with budgeted lights and a local spatial chime (Creator Store asset 158050602; availability checked by client). Normal cave gates require at least iron mining power (3 = 30%), 24 resistance, shared permanent unlock in cavePlan.deep. Existing normal cave terrain and mineral placement preserved. Three new progression achievements, map/minimap third layer, building/bench support and Free commands. New ores deferred. Live geometry, audio asset permissions and device performance still require validation.
+
+### 0.1.12a — Deep shaft and death-loop fix
+Set Workspace.FallenPartsDestroyHeight to -800 in Rojo and guard at server startup; default -500 was above playable deep floor. Validate physical landing with terrain raycasts, recover invalid older deep saves without discarding inventory, reset velocity on out-of-bounds recovery. Opened gates carve actual normal-cave terrain within their chunk, with recessed shaft, landing and ladder. Enter by jumping down or using the existing prompt; regenerate shaft from existing opened bit. Faceted luminous small crystals embedded in gate rock, with one budgeted light. Existing gate hardness remains 24 and 30% minimum pickaxe strength. Live validation required.

@@ -26,6 +26,10 @@ local LOBBY=106517157314333
 local CHUNK=Scale.ChunkStuds
 local GENERATE_RADIUS,RETAIN_RADIUS,INITIAL_RADIUS=5,7,4
 Players.CharacterAutoLoads=false
+-- Rojo sets this in the place itself; apply it at runtime as well where supported.
+-- A default -500 plane otherwise destroys the entire character in the deep layer.
+pcall(function() workspace.FallenPartsDestroyHeight=Layers.VoidY end)
+assert(workspace.FallenPartsDestroyHeight<=Layers.VoidY,"Deep cave destruction plane must be below -800")
 workspace:SetAttribute("WorldReady",false)
 workspace:SetAttribute("GenerationStatus","Carregando dados...")
 workspace:SetAttribute("GenerationProgress",0)
@@ -175,6 +179,16 @@ local function layerGround(x,z,which)
  end
  return ground(x,z)
 end
+-- Use the generated voxel collision surface rather than a guessed height at deep landings.
+local function deepLanding(x,z)
+ local floor,h=Deep.height(x,z)
+ if h<16 then return nil end
+ local hit=workspace:Raycast(Vector3.new(x,floor+math.min(h*.5,20),z),Vector3.new(0,-(math.min(h*.5,20)+12),0),terrainParams)
+ if not hit or hit.Normal.Y<.45 or hit.Position.Y< -632 or hit.Position.Y> -450 then return nil end
+ local ceiling=workspace:Raycast(hit.Position+Vector3.new(0,.15,0),Vector3.new(0,9,0),terrainParams)
+ if ceiling then return nil end
+ return hit.Position.Y
+end
 local function prewarm(cx,cz,which,radius)
  for dz=-radius,radius do for dx=-radius,radius do
   local x,z=cx+dx,cz+dz
@@ -208,6 +222,17 @@ local function travel(player,cx,cz,below,source,deepGate)
   prewarm(math.floor(x/64),math.floor(z/64),nextLayer,3)
   if not player.Parent or character~=player.Character then return end
   local y=layerGround(x,z,nextLayer)
+  if nextLayer=="deep" then
+   y=deepLanding(x,z)
+   if not y then
+    local ox,oz=x,z
+    for _,offset in ipairs({{8,0},{-8,0},{0,8},{0,-8},{12,8},{-12,8}}) do
+     local nx,nz=ox+offset[1],oz+offset[2]; local candidate=deepLanding(nx,nz)
+     if candidate then x,z,y=nx,nz,candidate; break end
+    end
+   end
+   assert(y and y>Layers.VoidY+20,"No safe deep landing")
+  end
   local stand=Vector3.new(x,y+math.max(3,hum.HipHeight+root.Size.Y/2+.5),z)
   pcall(function() player:RequestStreamAroundAsync(stand,8) end)
   if not player.Parent or character~=player.Character then return end
@@ -290,7 +315,22 @@ local function loadPlayer(player)
   if not gen.valid(math.floor(position.X/64),math.floor(position.Z/64)) or h<12 then local x,y,z=gen.safeCenter(cx,cz); position=Vector3.new(x,y+3,z) end
  end
  prewarm(math.floor(position.X/64),math.floor(position.Z/64),which,1)
- local groundY=layerGround(position.X,position.Z,which); local buildY=Survival.prepareBuildings(position,which)
+ local groundY=layerGround(position.X,position.Z,which)
+ if which=="deep" then
+  local safe=deepLanding(position.X,position.Z)
+  if not safe then
+   local cx,cz=math.floor(position.X/64),math.floor(position.Z/64)
+   local x,y,z=Deep.safeCenter(cx,cz); prewarm(math.floor(x/64),math.floor(z/64),which,1)
+   position=Vector3.new(x,y+3,z); safe=deepLanding(x,z)
+  end
+  if not safe then
+   -- Recovery for old invalid saves: preserve inventory and return to safe normal cave.
+   which="cave"; local cx,cz=math.floor(position.X/64),math.floor(position.Z/64)
+   local x,y,z=Caves.safeCenter(cx,cz); prewarm(cx,cz,which,1); position=Vector3.new(x,y+3,z); safe=layerGround(x,z,which)
+  end
+  groundY=safe
+ end
+ local buildY=Survival.prepareBuildings(position,which)
  if buildY and buildY>groundY then groundY=buildY end
  local sea,depth; if which=="surface" then sea,depth=Water.sample(position) end
  local y=if sea and depth>=3 then math.max(sea-.5,position.Y-2) else groundY+1
@@ -464,9 +504,10 @@ local function start(player,record)
      local v=root.Position; local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
      local limit=Layout.OceanLimit*CHUNK
      local invalid=if Layers.underground(which) then not Layers.validY(which,v.Y) or not chunksFor(which).valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
-     if invalid then local at=respawns[p] or spawn.Position; p.Character:PivotTo(CFrame.new(at+Vector3.new(0,5,0))); cx,cz=math.floor(at.X/CHUNK),math.floor(at.Z/CHUNK)
+     if invalid then local at=respawns[p] or spawn.Position; p.Character:PivotTo(CFrame.new(at+Vector3.new(0,5,0))); root.AssemblyLinearVelocity=Vector3.zero; root.AssemblyAngularVelocity=Vector3.zero; cx,cz=math.floor(at.X/CHUNK),math.floor(at.Z/CHUNK)
      else
-      if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end end
+      if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end
+      elseif which=="cave" and os.clock()-(travelTimes[p] or -10)>=1.5 then local g,source=Deep.autoGate(v); if g then task.spawn(travel,p,g.cx,g.cz,false,source,g) end end
       capture(p)
      end
      updateVisibility(p,root.Position,which)

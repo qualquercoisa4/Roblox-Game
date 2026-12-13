@@ -1,4 +1,5 @@
-local L={}
+-- Keep the engine destruction plane well below every playable layer.
+local L={VoidY=-800}
 function L.fromY(y) return if y< -400 then "deep" elseif y< -184 then "cave" else "surface" end
 function L.underground(which) return which=="cave" or which=="deep" end
 function L.validY(which,y)

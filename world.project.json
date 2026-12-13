@@ -7,7 +7,8 @@
       "$properties": {
         "StreamingEnabled": true,
         "StreamingMinRadius": 256,
-        "StreamingTargetRadius": 448
+        "StreamingTargetRadius": 448,
+        "FallenPartsDestroyHeight": -800
       }
     },
     "ServerScriptService": {

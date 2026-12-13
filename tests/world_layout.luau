@@ -169,3 +169,5 @@ for _,seed in ipairs({12345,42,90210}) do
  end
 end
 print("Deep cave deterministic halls, veins, depth and tool strength passed")
+
+assert(Layers.VoidY<Deep.MinY-50, "Engine void must be below deep cave terrain")

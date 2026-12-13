@@ -4,7 +4,8 @@ local Collection=game:GetService("CollectionService")
 local M={}
 local terrain=workspace.Terrain
 local model,plan,folder,normal,travel,dirty,record
-local entries,liveGates,sites={}, {}, {}
+local entries,liveGates,sites,openedShafts={}, {}, {}, {}
+local terrainRay=RaycastParams.new(); terrainRay.FilterType=Enum.RaycastFilterType.Include; terrainRay.FilterDescendantsInstances={terrain}; terrainRay.IgnoreWater=true
 local MIN,MAX=D.MinY,D.MaxY
 local NY=(MAX-MIN)/4
 local function key(x,z) return x..":"..z end
@@ -64,30 +65,97 @@ local function gatePrompt(parent,g,deep)
  local p=Instance.new("ProximityPrompt"); p.ActionText=if deep then "Voltar às cavernas" else "Descer às cavernas profundas"; p.ObjectText="Passagem profunda"
  p.KeyboardKeyCode=Enum.KeyCode.F; p.GamepadKeyCode=Enum.KeyCode.ButtonX; p.MaxActivationDistance=10; p.RequiresLineOfSight=false; p.HoldDuration=.2; p.Enabled=deep or M.isOpen(g.cx,g.cz); p.Parent=a
  p.Triggered:Connect(function(who) if M.isOpen(g.cx,g.cz) then travel(who,g,deep,a.Position) end end)
- return p
+ return p,a
 end
-local function rim(parent,x,y,z)
+local function rim(parent,x,y,z,mask)
  local dark=Color3.fromRGB(31,43,57)
- local disk=part(parent,"DeepShaft",Vector3.new(.18,7,7),CFrame.new(x,y+.15,z)*CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(5,12,22),Enum.Material.SmoothPlastic,false); disk.Shape=Enum.PartType.Cylinder
+ if mask then local disk=part(parent,"DeepShaft",Vector3.new(.18,7,7),CFrame.new(x,y+.15,z)*CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(5,12,22),Enum.Material.SmoothPlastic,false); disk.Shape=Enum.PartType.Cylinder end
  for i=0,7 do local a=i*math.pi/4; part(parent,"StoneRim",Vector3.new(2.8,.65,1.5),CFrame.new(x+math.cos(a)*3.7,y+.35,z+math.sin(a)*3.7)*CFrame.Angles(0,-a,0),dark:Lerp(Color3.fromRGB(74,86,99),i%3*.12),Enum.Material.Slate,false,"WedgePart") end
+end
+-- Actual terrain opening, not a decal over the floor. Keep the excavation within
+-- the normal cave chunk and leave a solid floor well above its -320 boundary.
+local function openShaft(g,parent,prompt,anchor)
+ local k=key(g.cx,g.cz)
+ local old=openedShafts[k]
+ if old and old.anchor==anchor and anchor.Parent then return end
+ local gx,gz=g.x,g.z
+ local bottom=math.max(-308,math.floor((g.y-13)/4)*4)
+ local top=math.ceil((g.y+7)/4)*4
+ local minX,minZ=g.cx*64,g.cz*64
+ for x=math.floor((gx-8)/4)*4,math.floor((gx+8)/4)*4,4 do
+  for z=math.floor((gz-8)/4)*4,math.floor((gz+8)/4)*4,4 do
+   if x>=minX and x<minX+64 and z>=minZ and z<minZ+64 and (x+2-gx)^2+(z+2-gz)^2<=5.9^2 then
+    terrain:FillRegion(Region3.new(Vector3.new(x,bottom,z),Vector3.new(x+4,top,z+4)),4,Enum.Material.Air)
+   end
+  end
+ end
+ local m=Instance.new("Model"); m.Name="OpenDeepShaft"; m.Parent=parent
+ rim(m,gx,g.y,gz,false)
+ -- Visible rough dark walls, a recessed darkness mask, and a climbable ladder.
+ local height=g.y-bottom
+ local disk=part(m,"ShaftDepth",Vector3.new(.2,8.4,8.4),CFrame.new(gx,bottom+.4,gz)*CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(5,12,22),Enum.Material.SmoothPlastic,false); disk.Shape=Enum.PartType.Cylinder
+ -- A safety landing supports the player while the separate deep layer streams.
+ part(m,"ShaftLanding",Vector3.new(8.6,.6,8.6),CFrame.new(gx,bottom-.15,gz),Color3.fromRGB(22,30,44),Enum.Material.Slate,true)
+ for i=0,11 do
+  local a=i*math.pi/6; local pos=Vector3.new(gx+math.cos(a)*5.2,bottom+height*.5,gz+math.sin(a)*5.2)
+  part(m,"ShaftWall",Vector3.new(2.9,height,.65),CFrame.lookAt(pos,Vector3.new(gx,pos.Y,gz)),Color3.fromRGB(27+i%3*5,35+i%3*5,48+i%3*5),Enum.Material.Slate,false)
+ end
+ local ladder=Instance.new("TrussPart"); ladder.Name="DeepLadder"; ladder.Size=Vector3.new(2,math.max(8,height+2),2)
+ ladder.CFrame=CFrame.new(gx,bottom+(height+2)*.5,gz-3.5); ladder.Anchored=true; ladder.CanCollide=true; ladder.CanTouch=false; ladder.Material=Enum.Material.Wood; ladder.Color=Color3.fromRGB(108,78,51); ladder.Parent=m
+ anchor.Position=Vector3.new(gx,g.y-2,gz); prompt.MaxActivationDistance=13
+ openedShafts[k]={anchor=anchor,g=g,bottom=bottom}
+end
+function M.autoGate(at)
+ local k=key(math.floor(at.X/64),math.floor(at.Z/64)); local e=openedShafts[k]
+ if not e then return end
+ if not e.anchor:IsDescendantOf(workspace) then openedShafts[k]=nil; return end
+ local g=e.g
+ if at.Y<g.y-2.7 and at.Y>e.bottom-3 and (at.X-g.x)^2+(at.Z-g.z)^2<4.7^2 then return g,e.anchor.Position end
+end
+local function gateCrystals(m,cf)
+ -- Small angular embedded mineral shards, rather than smooth spheres.
+ local palette={Color3.fromRGB(81,191,255),Color3.fromRGB(139,102,255),Color3.fromRGB(63,232,206)}
+ local bright
+ for i=1,8 do
+  local a=i*math.pi*2/8; local h=.85+(i%3)*.32; local r=.38+(i%2)*.09
+  local c=palette[(i-1)%#palette+1]
+  local pose=cf*CFrame.new(math.cos(a)*2.25,if i%3==0 then 1.9 else 1.1,math.sin(a)*2.25)*CFrame.Angles(math.sin(a)*.42,a,math.cos(a)*.42)*CFrame.Angles(0,math.pi/4,0)
+  local body=part(m,"EmbeddedCrystal",Vector3.new(r*1.35,h,r*1.35),pose*CFrame.new(0,h*.2,0),c,Enum.Material.Neon,false)
+  if not bright then bright=body end
+  -- Four tapered faces, joined to the shard body.
+  for j=0,3 do
+   local yaw=j*math.pi/2
+   part(m,"CrystalPoint",Vector3.new(r*1.35,h*.38,r*.675),pose*CFrame.new(0,h*.89,0)*CFrame.Angles(0,yaw,0)*CFrame.new(0,0,-r*.3375),c:Lerp(Color3.new(1,1,1),j*.08),Enum.Material.Neon,false,"WedgePart")
+  end
+ end
+ if bright then
+  local light=Instance.new("PointLight"); light.Color=palette[1]; light.Brightness=.65; light.Range=15; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.65); Collection:AddTag(light,"WildsManagedLight"); light.Parent=bright
+ end
 end
 function M.decorateNormal(cx,cz,parent)
  local g=M.site(cx,cz); if not g then return end
  local k=key(cx,cz)
- rim(parent,g.x,g.y,g.z)
- local prompt=gatePrompt(parent,g,false)
- if M.isOpen(cx,cz) then return end
+ local floor,h=normal.height(g.x,g.z)
+ local hit=workspace:Raycast(Vector3.new(g.x,floor+math.min(h*.5,7),g.z),Vector3.new(0,-18,0),terrainRay)
+ g.y=if hit and hit.Normal.Y>.3 then hit.Position.Y else floor
+ local prompt,anchor=gatePrompt(parent,g,false)
+ if M.isOpen(cx,cz) then openShaft(g,parent,prompt,anchor); return end
  local m=Instance.new("Model"); m.Name="DeepGate_"..cx.."_"..cz
  local cf=CFrame.new(g.x,g.y+2,g.z)
- local core=part(m,"Core",Vector3.new(6.5,4,6.5),cf,Color3.fromRGB(77,86,97),Enum.Material.Slate,true)
- for i=0,5 do local a=i*math.pi/3; part(m,"RockFacet",Vector3.new(3.8,3.5,3.4),cf*CFrame.new(math.cos(a)*1.75,.1,math.sin(a)*1.75)*CFrame.Angles(.24,a,.35),Color3.fromRGB(91+i*4,102+i*3,119+i*3),Enum.Material.Slate,true,"WedgePart") end
+ local core=part(m,"Core",Vector3.new(6.5,4,6.5),cf,Color3.fromRGB(57,65,80),Enum.Material.Slate,true)
+ for i=0,5 do
+  local a=i*math.pi/3
+  part(m,"RockFacet",Vector3.new(3.8,3.5+(i%2)*.55,3.4),cf*CFrame.new(math.cos(a)*1.75,.1,math.sin(a)*1.75)*CFrame.Angles(.24,a,.35),Color3.fromRGB(72+i*4,83+i*3,100+i*3),Enum.Material.Slate,true,"WedgePart")
+ end
+ gateCrystals(m,cf)
  m.PrimaryPart=core; m:SetAttribute("OreKind","deep_gate"); m:SetAttribute("HitsRemaining",24); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m.Parent=parent
- liveGates[k]={model=m,prompt=prompt}
+ liveGates[k]={model=m,prompt=prompt,anchor=anchor,parent=parent,g=g}
 end
 function M.breakGate(m,power)
  local cx,cz=m:GetAttribute("CX"),m:GetAttribute("CZ"); local k=key(cx,cz)
  local e=liveGates[k]
  if not D.canBreak(power) or not e or e.model~=m or not m.Parent or M.isOpen(cx,cz) then return false end
+ openShaft(e.g,e.parent,e.prompt,e.anchor)
  plan.opened[k]=true; e.prompt.Enabled=true; liveGates[k]=nil; m:Destroy(); dirty(); return true
 end
 local colors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
@@ -135,7 +203,7 @@ function M.generate(cx,cz)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local g=M.site(cx,cz)
- if g then local y=M.height(g.dx,g.dz); rim(f,g.dx,y,g.dz); gatePrompt(f,g,true) end
+ if g then local y=M.height(g.dx,g.dz); rim(f,g.dx,y,g.dz,true); gatePrompt(f,g,true) end
  local rng=Random.new(bit32.band(bit32.bxor(record.seed,cx*73856093,cz*19349663,61871),0x7fffffff))
  local made=0
  for i=1,6 do

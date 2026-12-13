@@ -100,6 +100,10 @@ local function repairBackpack(c)
  if ok then bag=model else warn("Backpack visual:",model) end
 end
 local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
+local function clearStealth(c)
+ if not c then return end
+ c:SetAttribute("WildsStealth",false); AccessoryModels.clear(c)
+end
 local function armor()
  local c=player.Character; if not c then return end
  c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
@@ -107,6 +111,7 @@ local function armor()
  for _,key in ipairs({"accessory1","accessory2","accessory3"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
  c:SetAttribute("WildsTrailBoots",boots); c:SetAttribute("WildsExcavationGloves",gloves); c:SetAttribute("WildsOldCloak",cloak)
  AccessoryModels.apply(c,boots,gloves,cloak)
+ if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
  local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
  local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
@@ -528,8 +533,11 @@ local function tickHunger(p)
  local char=p.Character; local cfg=Items.Accessory
  local crouch=c.crouch==true and not swimming and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
  local sprinting=not crouch and c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
- local walking=moving and hum.FloorMaterial~=Enum.Material.Air and not swimming and not crouch and not p:GetAttribute("WildsFlying")
- if char:GetAttribute("WildsTrailBoots") and walking then c.trailTime=(c.trailTime or 0)+dt else c.trailTime=0 end
+ local walking=moving and not swimming and not crouch and not p:GetAttribute("WildsFlying")
+ if char:GetAttribute("WildsTrailBoots") and walking then
+  if hum.FloorMaterial~=Enum.Material.Air then c.trailTime=(c.trailTime or 0)+dt; c.lastGroundedTrail=now
+  elseif now-(c.lastGroundedTrail or -100)>.35 then c.trailTime=0 end
+ else c.trailTime=0; c.lastGroundedTrail=nil end
  if crouch and char:GetAttribute("WildsOldCloak") then c.cloakTime=(c.cloakTime or 0)+dt else c.cloakTime=0 end
  local boost=c.trailTime>=cfg.BootDelay; local stealth=c.cloakTime>=cfg.CloakDelay
  char:SetAttribute("WildsCrouching",crouch); char:SetAttribute("WildsStealth",stealth); char:SetAttribute("WildsBootBoost",boost)
@@ -648,8 +656,16 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   return
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
- if action=="sprint" then contexts[p].sprint=a==true; if a==true then contexts[p].crouch=false end; return end
- if action=="crouch" then contexts[p].crouch=a==true; if a==true then contexts[p].sprint=false end; return end
+ if action=="sprint" then
+  local c=contexts[p]; c.sprint=a==true
+  if a==true then c.crouch=false; c.cloakTime=0; if p.Character then p.Character:SetAttribute("WildsCrouching",false); clearStealth(p.Character) end end
+  return
+ end
+ if action=="crouch" then
+  local c=contexts[p]; c.crouch=a==true
+  if c.crouch then c.sprint=false else c.cloakTime=0; if p.Character then p.Character:SetAttribute("WildsCrouching",false); clearStealth(p.Character) end end
+  return
+ end
  if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-lastAction>.15 and p:GetAttribute("WildsGameMode")=="free" then lastAction=os.clock(); local n=Survival.give(p,a,Items.Definitions[a].max); if n>0 then message(Items.Definitions[a].name.." × "..n) else message("Inventário cheio.") end end; return end
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
@@ -850,6 +866,7 @@ function Survival.add(p,saved,savedHunger)
  local function attached(c) if selectPlayer(p) then attachCharacter(c); flush() end end
  p.CharacterAdded:Connect(function(c) task.defer(attached,c) end)
  p.CharacterAppearanceLoaded:Connect(function(c) task.defer(attached,c) end)
+ p.CharacterRemoving:Connect(function(c) AccessoryModels.effects(c,false,false) end)
  if p.Character then task.defer(attached,p.Character) end
  selectPlayer(p); send()
 end
@@ -887,7 +904,10 @@ function Survival.start()
      end
     else
      if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
-     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") then contexts[p].sprint=false; contexts[p].crouch=false end end
+     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") then
+      local c=contexts[p]; c.sprint=false; c.crouch=false; c.cloakTime=0; c.trailTime=0
+      if p.Character then p.Character:SetAttribute("WildsCrouching",false); p.Character:SetAttribute("WildsBootBoost",false); p.Character:SetAttribute("WildsStealth",false); AccessoryModels.effects(p.Character,false,false) end
+     end end
     end
    end
    flush()

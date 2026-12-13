@@ -74,6 +74,7 @@ Items.Definitions={
  torch={name="Tocha",kind="placeable",max=64,model="torch"},
 }
 Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
+function Items.cloakAlpha(original) return math.max(original,.7) end
 Items.Legacy={frost_charm="excavation_gloves"}
 function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
 local types={material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}

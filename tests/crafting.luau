@@ -226,3 +226,17 @@ assert(Items.resolve("frost_charm")=="excavation_gloves")
 assert(Items.Accessory.BootMultiplier==1.3 and Items.Accessory.Run==24)
 for i=1,100 do for _,slots in ipairs(RuinRules.loot(rr,3)) do for _,s in ipairs(slots) do if s then assert(s.id~="frost_charm" and s.id~="abissalite_lantern") end end end end
 print("Accessory loot and item information passed")
+
+-- Stealth alpha is derived from the original value and is idempotent even if applied repeatedly.
+for _,alpha in ipairs({0,.2,.7,.9,1}) do
+ local hidden=Items.cloakAlpha(alpha)
+ assert(hidden==math.max(alpha,.7))
+ for _=1,100 do hidden=Items.cloakAlpha(hidden) end
+ assert(hidden==math.max(alpha,.7))
+end
+local walking=Food.drain(60,true,false,false)
+local running=Food.drain(60,true,true,false)
+local oldRunning=.4*60*(1/72+1/145+1/34)
+assert(math.abs(walking-.4*60*(1/72+1/145))<.00001)
+assert(running/oldRunning>1.24 and running/oldRunning<1.25)
+print("Fixed cloak opacity and sprint hunger balance passed")

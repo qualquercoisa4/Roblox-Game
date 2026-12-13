@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.19
+# Blank Wilds 0.1.20
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -219,3 +219,6 @@ Free terminal `/locate ruins` reports nearest saved ruin coordinates, count and 
 
 ### 0.1.19 — Ice rendering, item inspection and accessories
 Opaque merged ice slabs retain solid full depth and slippery physics. Item hover/touch details; trail boots 30% after 2 seconds walking/running, excavation gloves 30% faster pickaxe/axe use, old cloak 70% transparency after 2 seconds crouching with detection radius 35% of normal, crouch 7.5, run 24. Fitted gear with particles. Legacy frost charm becomes gloves; lantern remains craftable but removed from new ruin loot. Runtime checks pending.
+
+### 0.1.20 — Accessory polish and crouch
+Cloak uses a strong per-character activation snapshot, applies fixed 70% transparency once, restores original transparency on stand/unequip/removal, and handles equipment changes. Crouch overrides R15 lower-body joints with bent knees, ankles, lowered pelvis and slow step cycle; R6 fallback due to missing knees. Distinct fitted boots and reinforced gloves share icon geometry; bright speed trails, more dust and brief ground-contact grace. Sprint hunger drain raised by about 24.4% at constant movement; walking unchanged. No change to the 30% boots speed bonus. In-game avatar and particle verification pending.

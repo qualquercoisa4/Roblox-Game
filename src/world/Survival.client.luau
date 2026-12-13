@@ -946,10 +946,21 @@ local function restore()
  table.clear(previous)
 end
 Run.PreAnimation:Connect(restore)
-local function jointAt(c,names)
+local function jointAt(c,names,childName)
  for _,name in ipairs(names) do
   local j=c:FindFirstChild(name,true)
   if j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) then return j end
+ end
+ -- Upgraded avatar joints may not use the classic Motor6D names. Match the
+ -- downstream limb as well, so knee bends are not silently omitted.
+ for _,j in ipairs(c:GetDescendants()) do
+  if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
+   if table.find(names,j.Name) then return j end
+   if childName then
+    local part=if j:IsA("Motor6D") then j.Part1 else j.Attachment1 and j.Attachment1.Parent
+    if part and part.Name==childName then return j end
+   end
+  end
  end
 end
 local jointCache={}
@@ -994,14 +1005,56 @@ local function biteCrumbs(c)
   game:GetService("Debris"):AddItem(crumb,.4)
  end
 end
-local function animateCharacter(c)
+-- A crouch is an authored lower-body pose, not an additive tilt on top of
+-- the standard walking animation. Work in each joint's attachment basis.
+local function jointBasis(j)
+ if j:IsA("Motor6D") then return j.C0 end
+ return if j.Attachment0 then j.Attachment0.CFrame else CFrame.identity
+end
+local function crouchPose(j,angle,drop,weight)
+ if not j or not j.Parent or weight<=0 then return end
+ local old=j.Transform
+ if previous[j]==nil then previous[j]=old end
+ local basis=jointBasis(j)
+ local target=CFrame.new(basis:VectorToObjectSpace(Vector3.new(0,-drop,0)))*CFrame.fromAxisAngle(basis:VectorToObjectSpace(Vector3.xAxis),math.rad(angle))
+ j.Transform=old:Lerp(target,weight)
+end
+local function animateCharacter(c,dt)
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
-  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist"}),lh=jointAt(c,{"LeftHip","Left Hip"}),rh=jointAt(c,{"RightHip","Right Hip"}),lk=jointAt(c,{"LeftKnee"}),rk=jointAt(c,{"RightKnee"}),root=jointAt(c,{"Root","RootJoint"})}; jointCache[c]=joints
+  joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"},"RightUpperArm"),elbow=jointAt(c,{"RightElbow"},"RightLowerArm"),waist=jointAt(c,{"Waist"},"UpperTorso"),
+   lh=jointAt(c,{"LeftHip","Left Hip"},"LeftUpperLeg"),rh=jointAt(c,{"RightHip","Right Hip"},"RightUpperLeg"),
+   lk=jointAt(c,{"LeftKnee"},"LeftLowerLeg"),rk=jointAt(c,{"RightKnee"},"RightLowerLeg"),
+   la=jointAt(c,{"LeftAnkle"},"LeftFoot"),ra=jointAt(c,{"RightAnkle"},"RightFoot"),
+   root=jointAt(c,{"Root","RootJoint"},"LowerTorso"),ls=jointAt(c,{"LeftShoulder","Left Shoulder"},"LeftUpperArm"),le=jointAt(c,{"LeftElbow"},"LeftLowerArm"),
+   crouch=0,phase=0}; jointCache[c]=joints
  end
- if c:GetAttribute("WildsCrouching") then
-  offset(joints.lh,-25,0,0); offset(joints.rh,-25,0,0); offset(joints.lk,40,0,0); offset(joints.rk,40,0,0); offset(joints.waist,16,0,0)
-  if joints.root then local j=joints.root; if previous[j]==nil then previous[j]=j.Transform end; j.Transform=CFrame.new(0,-.35,0)*j.Transform end
+ local wanted=if c:GetAttribute("WildsCrouching") then 1 else 0
+ joints.crouch+=(wanted-joints.crouch)*math.min(1,dt*14)
+ local weight=joints.crouch
+ if weight>.01 then
+  local hr=c:FindFirstChild("HumanoidRootPart")
+  local vel=hr and hr.AssemblyLinearVelocity or Vector3.zero
+  local speed=Vector3.new(vel.X,0,vel.Z).Magnitude
+  joints.phase+=dt*math.clamp(speed*1.25,0,9)
+  local swing=math.sin(joints.phase)*math.clamp(speed/5,0,1)*14
+  if joints.lk and joints.rk then
+   -- Thighs forward, knees flexed, shins back, soles horizontal. The pelvis
+   -- lowers by the shortening of the two leg segments, scaled for the avatar.
+   local upper=c:FindFirstChild("LeftUpperLeg"); local lower=c:FindFirstChild("LeftLowerLeg")
+   local len=(upper and upper.Size.Y or 1)+(lower and lower.Size.Y or 1)
+   local drop=len*(1-math.cos(math.rad(48)))
+   crouchPose(joints.root,0,drop,weight)
+   crouchPose(joints.lh,48+swing,0,weight); crouchPose(joints.rh,48-swing,0,weight)
+   crouchPose(joints.lk,-96,0,weight); crouchPose(joints.rk,-96,0,weight)
+   crouchPose(joints.la,48-swing,0,weight); crouchPose(joints.ra,48+swing,0,weight)
+   crouchPose(joints.waist,-12,0,weight)
+  else
+   -- R6 has no separate knee/ankle articulation; use its best available stance.
+   crouchPose(joints.root,-8,.23,weight); crouchPose(joints.lh,22+swing,0,weight); crouchPose(joints.rh,-16-swing,0,weight)
+  end
+  crouchPose(joints.arm,18-swing*.45,0,weight); crouchPose(joints.ls,18+swing*.45,0,weight)
+  crouchPose(joints.elbow,-32,0,weight); crouchPose(joints.le,-32,0,weight)
  end
  local eat=c:GetAttribute("WildsEatingAt")
  if type(eat)=="number" then
@@ -1041,11 +1094,11 @@ local function animateCharacter(c)
  else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
  offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z)
 end
-Run.PreSimulation:Connect(function()
+Run.PreSimulation:Connect(function(dt)
  local camera=workspace.CurrentCamera
  for _,p in ipairs(Players:GetPlayers()) do
   local ch=p.Character; local hr=ch and ch:FindFirstChild("HumanoidRootPart")
-  if ch and hr and (p==player or not camera or (hr.Position-camera.CFrame.Position).Magnitude<100) then animateCharacter(ch) end
+  if ch and hr and (p==player or not camera or (hr.Position-camera.CFrame.Position).Magnitude<100) then animateCharacter(ch,math.clamp(dt,0,.1)) end
  end
  for ch in pairs(jointCache) do if not ch.Parent then jointCache[ch]=nil end end
 end)

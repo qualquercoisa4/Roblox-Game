@@ -3,7 +3,7 @@ local F={Cook=5,Burn=8,Eat=1.65,MaxHunger=20}
 function F.eatTime(def) return def and def.eatTime or F.Eat end
 function F.normalize(value) return if type(value)=="number" and value==value then math.clamp(value,0,F.MaxHunger) else F.MaxHunger end
 function F.drain(dt,moving,sprinting,swimming)
- return .4*dt*(1/72+(if moving then 1/145 else 0)+(if sprinting then 1/34 else 0)+(if swimming then 1/28 else 0))
+ return .4*dt*(1/72+(if moving then 1/145 else 0)+(if sprinting then 1/24 else 0)+(if swimming then 1/28 else 0))
 end
 function F.attackFactor(h) return if h<=0 then .55 elseif h<5 then .65 else 1 end
 function F.moveFactor(h) return if h<=0 then .65 else 1 end

@@ -2,6 +2,7 @@ local Models={}
 local RS=game:GetService("ReplicatedStorage")
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
+local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
 function Models.asset(kind)
  local folder=RS:FindFirstChild("WildsAssetModels")
  return folder and folder:FindFirstChild(kind)
@@ -24,6 +25,7 @@ local function wedge(m,name,size,cf,color,mat)
  return p
 end
 function Models.make(kind,icon)
+ if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
  if kind=="iron_helmet" or kind=="iron_chestplate" or kind=="iron_leggings" then return ArmorModels.icon(kind) end
  local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")
  if upgraded and (upgraded=="sword" or upgraded=="axe" or upgraded=="pickaxe" or upgraded=="hammer") then
@@ -94,23 +96,6 @@ function Models.make(kind,icon)
   root.CFrame*=CFrame.Angles(0,math.pi/4,0)
   for j=0,3 do local a=math.pi/4+j*math.pi/2; wedge(m,"Facet",Vector3.new(.52,.36,.26),CFrame.new(0,.70,0)*CFrame.Angles(0,a,0)*CFrame.new(0,0,-.13),blue:Lerp(Color3.new(1,1,1),j*.09),Enum.Material.Neon) end
   local shard=p("SideCrystal",Vector3.new(.27,.66,.27),.36,-.13,0,Color3.fromRGB(137,118,255),Enum.Material.Neon); shard.CFrame*=CFrame.Angles(0,.4,-.35)
- elseif kind=="excavation_gloves" then
-  local blue=Color3.fromRGB(83,139,188); local navy=Color3.fromRGB(42,78,125)
-  root=p("Palm",Vector3.new(.62,.72,.34),-.42,0,0,blue,Enum.Material.Fabric)
-  for _,x in ipairs({-.42,.42}) do
-   if x>0 then p("Palm",Vector3.new(.62,.72,.34),x,0,0,blue,Enum.Material.Fabric) end
-   p("Cuff",Vector3.new(.66,.22,.39),x,-.38,0,navy,Enum.Material.Fabric)
-   for j=0,3 do p("Finger",Vector3.new(.135,.24,.32),x-.22+j*.145,.45,0,blue,Enum.Material.Fabric) end
-  end
- elseif kind=="trail_boots" then
-  local blue=Color3.fromRGB(54,112,184); local fur=Color3.fromRGB(202,224,235)
-  root=p("Boot",Vector3.new(.62,1.0,.67),-.38,.25,0,blue,Enum.Material.Fabric)
-  p("Boot",Vector3.new(.62,1.0,.67),.38,.25,0,blue,Enum.Material.Fabric)
-  for _,x in ipairs({-.38,.38}) do
-   p("Toe",Vector3.new(.64,.4,1.05),x,-.12,-.20,blue,Enum.Material.Fabric)
-   p("FurSole",Vector3.new(.69,.19,1.09),x,-.35,-.2,fur,Enum.Material.Fabric)
-   for j=0,4 do p("Tuft",Vector3.new(.16,.14,.19),x-.28+j*.14,-.40,-.68,fur,Enum.Material.Fabric,Enum.PartType.Ball) end
-  end
  elseif kind=="old_cloak" then
   local blue=Color3.fromRGB(30,53,94)
   root=p("Mantle",Vector3.new(1.6,2.45,.14),0,-.35,0,blue,Enum.Material.Fabric)

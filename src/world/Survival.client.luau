@@ -89,7 +89,7 @@ local title=label(bag,"Mochila",UDim2.fromOffset(0,158),UDim2.fromOffset(200,20)
 local count=label(bag,"0 / 9 espaços",UDim2.fromOffset(265,158),UDim2.fromOffset(176,20),12,C.muted); count.TextXAlignment=Enum.TextXAlignment.Right
 local close=button(bag,"×",UDim2.fromOffset(858,0),UDim2.fromOffset(42,34)); close.TextSize=22
 local bagRow=Instance.new("Frame"); bagRow.Size=UDim2.fromOffset(441,backpackRows*rowHeight); bagRow.Position=UDim2.fromOffset(0,180); bagRow.BackgroundTransparency=1; bagRow.Parent=bag
-local gearState={head=false,chest=false,legs=false}
+local gearState={head=false,chest=false,legs=false,accessory1=false,accessory2=false,accessory3=false}
 local gearCells={}
 local gear=Instance.new("Frame"); gear.Name="Equipment"; gear.Position=UDim2.fromOffset(465,83); gear.Size=UDim2.fromOffset(435,250); gear.BackgroundTransparency=1; gear.Parent=bag
 local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
@@ -97,14 +97,14 @@ for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","
  local col=if i<=3 then 0 else 1; local row=(i-1)%3
  local x=col*220; local y=31+row*64
  local caption=label(gear,name,UDim2.fromOffset(x,y),UDim2.fromOffset(146,50),14); caption.TextXAlignment=Enum.TextXAlignment.Left
- local cell=Instance.new(if i<=3 then "TextButton" else "Frame"); if i<=3 then cell.Text=""; cell.AutoButtonColor=false end; cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
+ local cell=Instance.new("TextButton"); cell.Text=""; cell.AutoButtonColor=false; cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
  local mark=label(cell,"—",UDim2.fromScale(0,0),UDim2.fromScale(1,1),15,C.muted); mark.TextTransparency=.4
- if i<=3 then
+ do
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-4); view.Position=UDim2.fromOffset(2,2); view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(207,211,205); view.LightColor=Color3.fromRGB(248,245,230); view.Parent=cell
-  gearCells[({"head","chest","legs"})[i]]={cell=cell,mark=mark,view=view}
+  gearCells[Items.GearSlots[i]]={cell=cell,mark=mark,view=view}
  end
 end
-local gearHint=label(gear,"Selecione ou arraste uma armadura para equipar.",UDim2.fromOffset(0,224),UDim2.fromOffset(430,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
+local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,224),UDim2.fromOffset(430,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
 local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
 local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
 local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34))
@@ -359,7 +359,7 @@ local function drawFurnace()
  local remaining=furnaceState.remaining
  progress.Size=UDim2.fromScale(if remaining>0 then math.clamp(1-remaining/6,0,1) else 0,1)
  burn.Size=UDim2.fromScale(math.clamp((remaining/6+furnaceState.energy)/2,0,1),1)
- furnaceStatus.Text=if remaining>0 then string.format("%s · %.1f s",if Furnace.input(furnaceState)=="wood" then "Carvão vegetal" else "Fundindo ferro",remaining) elseif furnaceState.output>=99 then "Saída cheia" elseif furnaceState.ore==0 then "Adicione madeira ou minério" else "Adicione combustível"
+ furnaceStatus.Text=if remaining>0 then string.format("%s · %.1f s",if Furnace.input(furnaceState)=="wood" then "Carvão vegetal" elseif Furnace.input(furnaceState)=="abissalite" then "Produzindo vidro" else "Fundindo ferro",remaining) elseif furnaceState.output>=99 then "Saída cheia" elseif furnaceState.ore==0 then "Adicione madeira, minério ou Abissalite" else "Adicione combustível"
 end
 local freePanel=Instance.new("Frame"); freePanel.Size=UDim2.fromOffset(435,contentHeight-20); freePanel.Position=UDim2.fromOffset(465,83); freePanel.BackgroundTransparency=1; freePanel.Visible=false; freePanel.Parent=bag
 label(freePanel,"CATÁLOGO LIVRE · Itens sem custo",UDim2.fromOffset(0,0),UDim2.fromOffset(435,25),16,C.gold)
@@ -475,7 +475,7 @@ for key,g in pairs(gearCells) do
   if not open or tab~="bag" or pending or os.clock()<suppressUntil then return end
   if source and slots[source] then
    local d=Items.Definitions[slots[source].id]
-   if d.slot~=key then showNotice("Equipamento incompatível."); return end
+   if not Items.canEquip(slots[source].id,key) then showNotice("Equipamento incompatível."); return end
    request("equipArmor",source,key); source=false; split=false; refresh()
   elseif gearState[key] then
    local free=false; for i=1,Items.Slots do if not slots[i] then free=true; break end end
@@ -596,7 +596,7 @@ UIS.InputEnded:Connect(function(input)
  if tab=="bag" and slots[p.index] then
   for key,g in pairs(gearCells) do local a,b=g.cell.AbsolutePosition,g.cell.AbsoluteSize
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then
-    if Items.Definitions[slots[p.index].id].slot==key then request("equipArmor",p.index,key); source=false; split=false; refresh() else showNotice("Equipamento incompatível.") end; return
+    if Items.canEquip(slots[p.index].id,key) then request("equipArmor",p.index,key); source=false; split=false; refresh() else showNotice("Equipamento incompatível.") end; return
    end
   end
  end
@@ -762,6 +762,10 @@ end)
 local function useWorld(screen)
  if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
+ if slots[selected] and slots[selected].id=="glass" then
+  if clicked then local m=BuildRules.owner(clicked.Instance); if m and m:GetAttribute("BuildKind")=="wood_window" then request("glaze",clicked.Position,m) else showNotice("Selecione uma parede com janela.") end end
+  return
+ end
  if clicked then
   local node=clicked.Instance
   while node and node~=workspace do

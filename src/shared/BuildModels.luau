@@ -12,7 +12,13 @@ B.sizes={
  wood_ramp=Vector3.new(3.2,2.8,3.2)*S,wood_stairs=Vector3.new(3.12,2.8,3.2)*S,
  wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
  wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
- campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+ campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,colored_torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+B.TorchColors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
+function B.isTorch(k) return k=="torch" or k=="colored_torch" end
+function B.colorTorch(m,index)
+ local flame=m:FindFirstChild("Flame"); local col=B.TorchColors[index] or B.TorchColors[1]
+ if flame then flame.Color=col; local light=flame:FindFirstChildWhichIsA("PointLight"); if light then light.Color=col end end
+end
 function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon)
@@ -99,10 +105,11 @@ function B.make(kind,icon)
    local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,161,71); light.Range=30; light.Brightness=1.15; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",1.15); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=ember
    local sparks=Instance.new("ParticleEmitter"); sparks.Texture="rbxasset://textures/particles/sparkles_main.dds"; sparks.Color=ColorSequence.new(Color3.fromRGB(255,204,100),Color3.fromRGB(255,95,25)); sparks.Rate=5; sparks.Lifetime=NumberRange.new(.5,1.25); sparks.Speed=NumberRange.new(2,5); sparks.SpreadAngle=Vector2.new(20,20); sparks.LightEmission=1; sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.14),NumberSequenceKeypoint.new(1,0)}); sparks.Parent=ember
   end
- elseif kind=="torch" then
+ elseif B.isTorch(kind) then
   box("Handle",0,.34,0,.10,.68,.10,dark)
   local flame=box("Flame",0,.83,0,.17,.22,.17,Color3.fromHex("#ffae42")); flame.Material=Enum.Material.Neon
   if not icon then local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,174,77); light.Range=22; light.Brightness=.85; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.85); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=flame end
+  if kind=="colored_torch" then B.colorTorch(m,1) end
  elseif B.isHammer(kind) then
   box("Handle",0,.22,0,.065,.70,.065,dark)
   local head=box("Head",0,.59,0,.38,.19,.19,if kind=="stone_hammer" then Color3.fromRGB(125,132,126) else wood)

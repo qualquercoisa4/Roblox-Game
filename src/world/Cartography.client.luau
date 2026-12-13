@@ -280,6 +280,11 @@ end)
 task.spawn(function() while not step do if ready() then event:FireServer("sync") end; task.wait(2) end end)
 local acc=0
 Run.RenderStepped:Connect(function(dt)
+ local exit=p:GetAttribute("WildsDeepExit")
+ if ownLayer()=="deep" and typeof(exit)=="Vector3" then
+  local at=ownPosition(); local distance=math.floor((Vector2.new(exit.X,exit.Z)-at).Magnitude/4+.5)
+  miniTitle.Text=string.format("↑ %s %d m",Language.text("Saída"),distance)
+ else miniTitle.Text=if UIS.TouchEnabled then "Mapa" else "Mapa [M]" end
  if not step or blocked() or (not full and not miniHost.Visible) then return end
  acc+=dt
  if acc<(if full then .075 else .12) then return end

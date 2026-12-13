@@ -217,7 +217,7 @@ function Models.attach(kind,limb,offset,name)
   if p:IsA("BasePart") then
    local weld=Instance.new("Weld"); weld.Part0=limb; weld.Part1=p
    weld.C0=limb.CFrame:ToObjectSpace(p.CFrame); weld.C1=CFrame.identity; weld.Parent=p
-   p.Anchored=false
+   p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
   end
  end
  m:SetAttribute("AttachedPart",limb.Name)

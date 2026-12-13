@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.12a
+# Blank Wilds 0.1.13
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -177,3 +177,6 @@ A third persistent layer, separate blue cavern lighting, up to 220-stud fog dist
 
 ### 0.1.12a — Deep shaft and death-loop fix
 Set Workspace.FallenPartsDestroyHeight to -800 in Rojo and guard at server startup; default -500 was above playable deep floor. Validate physical landing with terrain raycasts, recover invalid older deep saves without discarding inventory, reset velocity on out-of-bounds recovery. Opened gates carve actual normal-cave terrain within their chunk, with recessed shaft, landing and ladder. Enter by jumping down or using the existing prompt; regenerate shaft from existing opened bit. Faceted luminous small crystals embedded in gate rock, with one budgeted light. Existing gate hardness remains 24 and 30% minimum pickaxe strength. Live validation required.
+
+### 0.1.13 — Abissalite and return navigation
+Opened deep exits have a visible ladder, illuminated arch, sign and map marker; nearest exit indicated on minimap with distance (straight line). Crystal sites mine with 30% strength, 12 HP, drop 2–4 Abissalite, persist compact site bits in cavePlan.deep. Lantern at anvil: 4 Abissalite + 2 coal + 2 iron bars; wearable in any of three accessory slots, or held, one wearable model/light. Glass: 1 Abissalite per pane, 6 seconds in furnace, applies to an existing wood window, collidable and persisted, recovered on demolition. Colored torch: 1 torch + 1 Abissalite by hand, random saved color on placement and reroll prompt. Five progression achievements and Abissalite discovery icon. No save reset. Live testing pending.

@@ -73,7 +73,9 @@ end
 local function equipUnsafe()
  local c=player.Character
  local d=selected()
- local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.kind=="food" or d.kind=="seed") and d.model or nil
+ local worn=inventory.gear.accessory1=="abissalite_lantern" or inventory.gear.accessory2=="abissalite_lantern" or inventory.gear.accessory3=="abissalite_lantern"
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed") and d.model or nil
+ if worn and kind=="abissalite_lantern" then kind=nil end
  local hand=c and (c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
  if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
@@ -100,6 +102,11 @@ local function armor()
  local c=player.Character; if not c then return end
  c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
  local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
+ local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
+ local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
+ local old=c:FindFirstChild("WildsLantern")
+ if old and (not worn or not Models.healthy(old,torso,"abissalite_lantern")) then old:Destroy(); old=nil end
+ if worn and torso and not old then Models.attach("abissalite_lantern",torso,CFrame.new(torso.Size.X*.5+.42,-torso.Size.Y*.42,-torso.Size.Z*.35),"WildsLantern") end
 end
 local function attachCharacter(c)
  if player.Character~=c then return end
@@ -344,8 +351,9 @@ local function mine(m,def)
  local kind=m:GetAttribute("OreKind")
  local rule=Ore.Defs[kind]
  if not rule then return end
+ if kind=="abissalite" and (def.power or 0)<3 then message("Abissalite: necessita de uma picareta de força 30% ou superior."); return end
  if kind=="deep_gate" and (def.power or 0)<3 then message("Rocha resistente: necessita de uma picareta de força 30% ou superior."); return end
- if kind~="deep_gate" and (def.tier or 0)<rule.tier then message("Necessita de uma picareta de pedra ou superior."); return end
+ if kind~="deep_gate" and kind~="abissalite" and (def.tier or 0)<rule.tier then message("Necessita de uma picareta de pedra ou superior."); return end
  local id=m.Name
  local left=math.max(0,rule.hp-(damage[id] or 0)-(def.power or 1))
  if kind~="deep_gate" and left==0 and dropCount+2>MAX_DROPS then message("Recolha os recursos no chão."); return end
@@ -358,6 +366,11 @@ local function mine(m,def)
  end
  if kind=="deep_gate" then
   if Deep.breakGate(m,def.power) then damage[id]=nil; Achievements.record(player,"deep_break"); message("Passagem profunda liberada!"); onDirty() end
+  return
+ end
+ if kind=="abissalite" then
+  local at=Deep.mineCrystal(m,def.power)
+  if at then damage[id]=nil; addDrop(id.."_crystal","abissalite",Random.new():NextInteger(rule.min,rule.max),at,os.time()); Achievements.record(player,"abissalite_mine"); Achievements.record(player,"deep_crystal"); onDirty() end
   return
  end
  if not Minerals.mine(m) then return end
@@ -621,7 +634,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  elseif action=="equipArmor" or action=="unequipArmor" then
   if not usable() or c~=inventory.revision then send(ack); return end
   local changed=if action=="equipArmor" then Inv.equip(Items,inventory,a,b) else Inv.unequip(Items,inventory,a,b)
-  if changed then if action=="equipArmor" then Achievements.record(player,"armor_wear") end; onDirty(); armor(); equip() end; send(ack)
+  if changed then if action=="equipArmor" and (b=="head" or b=="chest" or b=="legs") then Achievements.record(player,"armor_wear") end; onDirty(); armor(); equip() end; send(ack)
  elseif action=="craft" then
   if not root() or c~=inventory.revision then send(ack); return end
   for _,recipe in ipairs(Recipes) do
@@ -630,7 +643,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if recipe.station=="anvil" and not Benches.near(root().Position,"anvil") then message("Aproxime-se de uma bigorna."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
-     local key=({bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
+     local key=({abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
       if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
@@ -682,6 +695,16 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    local pos=b.Position; b:Destroy(); addDrop(Http:GenerateGUID(false),"tree_seed",1,pos+Vector3.new(0,1,0),os.time()+1); onDirty(); message("Toco removido.")
   end
   send(ack)
+ elseif action=="glaze" then
+  if not usable() or c~=inventory.revision then send(ack); return end
+  local _,slot=selected()
+  if not slot or slot.id~="glass" then send(ack); return end
+  local ok,err=Buildings.glaze(a,b)
+  if ok then
+   if p:GetAttribute("WildsGameMode")~="free" then slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end end
+   inventory.revision+=1; Achievements.record(player,"glass_window"); onDirty(); equip()
+  end
+  message(err); send(ack)
  elseif action=="place" then
   if not root() or c~=inventory.revision then send(ack); return end
   local _,slot=selected()
@@ -698,7 +721,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if slot.id=="bench" then Achievements.record(player,"bench")
    elseif slot.id=="furnace" then Achievements.record(player,"furnace")
    elseif slot.id=="anvil" then Achievements.record(player,"anvil_place")
-   elseif slot.id=="torch" then Achievements.record(player,"torch")
+   elseif slot.id=="torch" or slot.id=="colored_torch" then Achievements.record(player,"torch")
    elseif slot.id=="campfire" then Achievements.record(player,"fire_place")
    elseif BuildModels.isPiece(slot.id) then
     if slot.id=="wood_foundation" then Achievements.record(player,"foundation") end
@@ -748,7 +771,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not state then message("Aproxime-se da fornalha."); send(ack); return end
   local outputKind=Furnace.output(state)
   local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
-  if n>0 then if b.role=="output" and b.deposit~=true then Achievements.record(player,if outputKind=="iron_bar" then "bars" else "charcoal",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
+  if n>0 then if b.role=="output" and b.deposit~=true then Achievements.record(player,if outputKind=="iron_bar" then "bars" elseif outputKind=="glass" then "glass_make" else "charcoal",n) end; onDirty(); equip() else message("Item incompatível ou sem espaço.") end
   send(ack)
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then

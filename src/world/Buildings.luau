@@ -44,6 +44,14 @@ local function door(m,e,animate)
  tween.Completed:Once(function() connection:Disconnect(); value:Destroy(); if doorTweens[m]==tween then doorTweens[m]=nil end end)
  tween:Play()
 end
+local function addGlass(m,e)
+ if m:FindFirstChild("WindowGlass") then return end
+ local pane=Instance.new("Part"); pane.Name="WindowGlass"; pane.Size=Vector3.new(6.04,5.08,.24)
+ pane.CFrame=CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(0,6.2,0)
+ pane.Color=Color3.fromRGB(173,225,237); pane.Material=Enum.Material.Glass; pane.Transparency=.48; pane.Reflectance=.04
+ pane.Anchored=true; pane.CanCollide=true; pane.CanTouch=false; pane.CanQuery=true; pane.CastShadow=false; pane.Parent=m
+ m:SetAttribute("Glazed",true)
+end
 local function spawn(id,e)
  if live[id] then return end
  local m=Shapes.make(e.kind); m.Name=id
@@ -59,6 +67,16 @@ local function spawn(id,e)
   if p:IsA("Seat") then p.CanTouch=true; p.Disabled=false end
  end end
  m.Parent=folder; live[id]=m
+ if e.kind=="wood_window" and e.glazed then addGlass(m,e) end
+ if e.kind=="colored_torch" then
+  e.torchColor=e.torchColor or 1; Shapes.colorTorch(m,e.torchColor)
+  local flame=m:FindFirstChild("Flame"); local last=0
+  if flame then prompt(flame,"Mudar cor","Tocha colorida",function()
+   if not near(e,18) or os.clock()-last<.5 then return end
+   last=os.clock(); e.torchColor=(e.torchColor-1+Random.new():NextInteger(1,#Shapes.TorchColors-1))%#Shapes.TorchColors+1
+   Shapes.colorTorch(m,e.torchColor); dirty()
+  end) end
+ end
  if e.kind=="wood_door" then
   door(m,e,false); local leaf=m:FindFirstChild("DoorLeaf"); local part=leaf and leaf:FindFirstChildWhichIsA("BasePart")
   if part then prompt(part,"Abrir / fechar","Porta",function()
@@ -146,6 +164,17 @@ function B.openChest(point)
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
  openChests[player]=id; notify(player,"chestOpen",id,e.slots); return true
 end
+function B.glaze(point,expected)
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
+ if m~=expected or not e or e.kind~="wood_window" or live[id]~=m or not near(e,22) then return false,"Selecione uma parede com janela." end
+ if e.glazed then return false,"Esta janela já possui vidro." end
+ -- The new collision pane cannot trap a player standing in the opening.
+ local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Include; local chars={}
+ for _,p in ipairs(game:GetService("Players"):GetPlayers()) do if p.Character then table.insert(chars,p.Character) end end
+ q.FilterDescendantsInstances=chars
+ if #chars>0 and #workspace:GetPartBoundsInBox(CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(0,6.2,0),Vector3.new(6.04,5.08,.6),q)>0 then return false,"A janela está ocupada." end
+ e.glazed=true; addGlass(m,e); dirty(); return true,"Vidro instalado."
+end
 function B.place(k,point,options)
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
  local hit=aim(point); if not hit then return false end
@@ -169,6 +198,7 @@ function B.place(k,point,options)
  local id=Http:GenerateGUID(false)
  local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
  if k=="chest" then e.slots=table.create(27,false) end
+ if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
  records[id]=e; indexAdd(id,e); count+=1; spawn(id,e)
  return true
 end
@@ -189,6 +219,7 @@ function B.demolish(point,canDrop,expected)
   if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall") then return nil end
  end
  local loot={{id=e.kind,n=1}}
+ if e.glazed then table.insert(loot,{id="glass",n=1}) end
  if e.slots then for _,s in ipairs(e.slots) do if s then table.insert(loot,{id=s.id,n=s.n}) end end end
  if not canDrop(#loot) then return nil end
  for childId,other in pairs(records) do if other.support==id then other.support=nil; if live[childId] then live[childId]:SetAttribute("BuildSupport",nil) end end end
@@ -230,7 +261,7 @@ end
 function B.lit(at)
  for id in pairs(nearbyIds(at,"surface",1)) do
   local e=records[id]
-  if (e.kind=="torch" or e.kind=="campfire") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 else 26) then return true end
+  if (Shapes.isTorch(e.kind) or e.kind=="campfire") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 else 26) then return true end
  end
  return false
 end

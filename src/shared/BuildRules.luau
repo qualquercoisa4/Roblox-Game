@@ -69,7 +69,7 @@ local function clear(character,p,k,a,support,inverted)
  local size=Shapes.sizes[k]
  for _,m in ipairs(nearby(p,38)) do
   if m~=support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) then return false end
-  if m==support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) and not (k=="wood_pillar" or k=="torch") then return false end
+  if m==support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) and not (k=="wood_pillar" or Shapes.isTorch(k)) then return false end
  end
  local query=OverlapParams.new(); query.FilterType=Enum.RaycastFilterType.Exclude
  local exclude={workspace.Terrain}; local folder=workspace:FindFirstChild("PlacedBuildings"); if folder then table.insert(exclude,folder) end
@@ -175,7 +175,7 @@ function R.candidate(character,k,hit,step,inverted,layer)
  else
   local dir=hr.Position-p; a=math.floor(math.atan2(dir.X,dir.Z)/(math.pi/2)+.5)*math.pi/2+turn
   if target and k=="chest" and tk=="chest" and n.Y>.85 then p=y(base(target),top(target)+.06); a=yaw(target)+turn
-  elseif target and (k=="wood_pillar" or k=="torch") and wall(tk) and math.abs(n.Y)<.15 then
+  elseif target and (k=="wood_pillar" or Shapes.isTorch(k)) and wall(tk) and math.abs(n.Y)<.15 then
    local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o)
    if math.abs(n:Dot(rot.LookVector))<.98 then return nil end
    local sx=Shapes.sizes[k].X/2
@@ -186,7 +186,7 @@ function R.candidate(character,k,hit,step,inverted,layer)
    local normal=rot:VectorToWorldSpace(V(0,0,if n:Dot(rot.LookVector)>0 then -1 else 1))
    p=o+rot:VectorToWorldSpace(V(x,height,0))+normal*(D/2+Shapes.sizes[k].Z/2+.06)
    a=math.atan2(normal.X,normal.Z); mount="wall"
-  elseif target and (floor(tk) or (tk=="wood_table" and k=="torch")) and n.Y>.9 then
+  elseif target and (floor(tk) or (tk=="wood_table" and Shapes.isTorch(k))) and n.Y>.9 then
    local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o); local h=half(k,a-yaw(target)); local size=Shapes.sizes[tk]
    if h.X>size.X/2 or h.Z>size.Z/2 then return nil end
    p=y(o+rot:VectorToWorldSpace(V(math.clamp(q.X,-size.X/2+h.X,size.X/2-h.X),0,math.clamp(q.Z,-size.Z/2+h.Z,size.Z/2-h.Z))),top(target)+.06)

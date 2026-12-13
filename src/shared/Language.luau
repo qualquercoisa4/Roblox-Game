@@ -4,6 +4,12 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Cerca de madeira"]={"Wood fence","Valla de madera"}, ["Portão de madeira"]={"Wood gate","Portón de madera"}, ["Portão"]={"Gate","Portón"},
+ ["Tear"]={"Loom","Telar"}, ["Tear posicionado."]={"Loom placed.","Telar colocado."}, ["Aproxime-se de um tear."]={"Move closer to a loom.","Acércate a un telar."},
+ ["Quadro de paisagem"]={"Landscape painting","Cuadro de paisaje"}, ["Quadro do pôr do sol"]={"Sunset painting","Cuadro del atardecer"},
+ ["Mostrar indisponíveis"]={"Show unavailable","Mostrar no disponibles"}, ["Ocultar indisponíveis"]={"Hide unavailable","Ocultar no disponibles"},
+ ["Nenhuma receita disponível. Aproxime-se de uma estação ou obtenha materiais."]={"No available recipes. Approach a station or gather materials.","No hay recetas disponibles. Acércate a una estación o reúne materiales."},
+ ["Materiais insuficientes ou inventário cheio."]={"Not enough materials or inventory full.","Materiales insuficientes o inventario lleno."},
  ["Carne de pinguim crua"]={"Raw penguin meat","Carne de pingüino cruda"}, ["Carne de pinguim cozida"]={"Cooked penguin meat","Carne de pingüino cocida"},
  ["Fruta vermelha"]={"Red berry","Fruta roja"}, ["Pequenos frutos"]={"Small fruits","Pequeños frutos"}, ["Bata em um arbusto frutífero e recolha as frutas vermelhas."]={"Hit a berry bush and pick up the red berries.","Golpea un arbusto y recoge las frutas rojas."}, ["Colete frutas vermelhas"]={"Collect red berries","Recoge frutas rojas"},
  ["Lanche da floresta"]={"Forest snack","Merienda del bosque"}, ["Coma uma fruta vermelha quando estiver com fome."]={"Eat a red berry when hungry.","Come una fruta roja cuando tengas hambre."}, ["Coma uma fruta"]={"Eat a berry","Come una fruta"},

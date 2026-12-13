@@ -107,6 +107,16 @@ function Inventory.recipeVisible(inv,recipe)
  for id in pairs(recipe.cost) do if Inventory.amount(inv,id)>0 then return true end end
  return false
 end
+function Inventory.canCraft(catalog,inv,recipe)
+ local draft=Inventory.new(catalog,inv)
+ return Inventory.craft(catalog,draft,recipe)==true
+end
+function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
+ local near=recipe.station=="hand" or stations[recipe.station]==true
+ if not near then return false,false end
+ local ok=Inventory.canCraft(catalog,inv,recipe)
+ return ok or showUnavailable==true,ok
+end
 function Inventory.craft(catalog,inv,recipe)
  for id,n in pairs(recipe.cost) do if Inventory.amount(inv,id)<n then return false,"Materiais insuficientes." end end
  local draft=Inventory.new(catalog,inv)

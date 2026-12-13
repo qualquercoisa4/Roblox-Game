@@ -2,6 +2,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Shapes=require(RS:WaitForChild("BuildModels"))
 local Water=require(RS:WaitForChild("WaterSurface"))
+local Fence=require(RS:WaitForChild("FenceRules"))
 local R={}
 local M,H,B,D,T=12.8,11.2,2.8,.72,.8
 local V=Vector3.new
@@ -69,7 +70,7 @@ local function clear(character,p,k,a,support,inverted)
  local size=Shapes.sizes[k]
  for _,m in ipairs(nearby(p,38)) do
   if m~=support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) then return false end
-  if m==support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) and not (k=="wood_pillar" or Shapes.isTorch(k)) then return false end
+  if m==support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) and not (k=="wood_pillar" or Shapes.isTorch(k) or Shapes.isPainting(k)) then return false end
  end
  local query=OverlapParams.new(); query.FilterType=Enum.RaycastFilterType.Exclude
  local exclude={workspace.Terrain}; local folder=workspace:FindFirstChild("PlacedBuildings"); if folder then table.insert(exclude,folder) end
@@ -116,7 +117,37 @@ function R.candidate(character,k,hit,step,inverted,layer)
   center=y(o,top(m)); a=yaw(m)+(if e%2==1 then math.pi/2 else 0)+turn
   p=center+rot:VectorToWorldSpace(dirs[e]*(M/2-D/2)); support=m
  end
- if k=="wood_foundation" then
+ if Shapes.isPainting(k) then
+  if not target or tk~="wood_wall" or math.abs(n.Y)>.15 then return nil end
+  local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o)
+  if math.abs(n:Dot(rot.LookVector))<.98 then return nil end
+  local size=Shapes.sizes[k]; local normal=rot:VectorToWorldSpace(V(0,0,if n:Dot(rot.LookVector)>0 then -1 else 1))
+  p=o+rot:VectorToWorldSpace(V(math.clamp(q.X,-M/2+size.X/2,M/2-size.X/2),math.clamp(q.Y-size.Y/2,.3,H-size.Y-.3),0))+normal*(D/2+size.Z/2+.06)
+  a=math.atan2(normal.X,normal.Z); mount="wall"
+ elseif Shapes.isFence(k) and target and Shapes.isFence(tk) then
+  local o=base(target); local d=V(p.X-o.X,0,p.Z-o.Z)
+  if d.Magnitude<.25 then d=V(hr.Position.X-o.X,0,hr.Position.Z-o.Z) end
+  if d.Magnitude<.01 then d=V(1,0,0) end
+  local source=o
+  if tk=="wood_gate" then
+   local u=basis(yaw(target)).RightVector
+   d=u*(if d:Dot(u)>=0 then 1 else -1); source=o+d*Fence.GateHalf
+  else
+   local heading=math.floor(math.atan2(d.Z,d.X)/(math.pi/12)+.5)*math.pi/12
+   d=V(math.cos(heading),0,math.sin(heading))
+  end
+  a=math.atan2(-d.Z,d.X)
+  p=source+d*(if k=="wood_gate" then Fence.GateHalf+1.1 else 4)
+  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={character,target}; ray.IgnoreWater=true
+  local ground=workspace:Raycast(p+V(0,2,0),V(0,-5,0),ray)
+  if not ground or ground.Normal.Y<.78 then return nil end
+  local groundModel=owner(ground.Instance)
+  if groundModel and not floor(kind(groundModel)) then return nil end
+  if ground.Instance~=workspace.Terrain and not groundModel then return nil end
+  p=y(p,ground.Position.Y+.06)
+  support=groundModel
+  if math.abs(p.Y-source.Y)>1.5 then return nil end
+ elseif k=="wood_foundation" then
   if target and floor(tk) then
    local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o); a=yaw(target)+turn
    if n.Y>.72 and math.max(math.abs(q.X),math.abs(q.Z))<M*.3 then p=y(o,top(target))

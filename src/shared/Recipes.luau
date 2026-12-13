@@ -31,4 +31,9 @@ return {
  {id="torch",output="torch",count=1,station="hand",cost={wood=1,coal=1}},
  {id="abissalite_lantern",output="abissalite_lantern",station="anvil",cost={abissalite=4,coal=2,iron_bar=2}},
  {id="colored_torch",output="colored_torch",station="hand",cost={torch=1,abissalite=1}},
+ {id="wood_fence",output="wood_fence",count=4,station="bench",cost={wood=4}},
+ {id="wood_gate",output="wood_gate",station="bench",cost={wood=5}},
+ {id="loom",output="loom",station="bench",cost={wood=12,fur=3}},
+ {id="painting_landscape",output="painting_landscape",station="loom",cost={wood=4,fur=2,leather=1}},
+ {id="painting_sunset",output="painting_sunset",station="loom",cost={wood=4,fur=2,leather=1}},
 }

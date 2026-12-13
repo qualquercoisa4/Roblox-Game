@@ -35,7 +35,7 @@ local function flames(m,e)
 end
 local function spawn(id,e)
  local kind=e.kind or "bench"
- local m=Models.make(kind); m.Name=(if kind=="furnace" then "Furnace_" elseif kind=="anvil" then "Anvil_" else "Bench_")..id; m:PivotTo(cf(e))
+ local m=Models.make(kind); m.Name=(if kind=="furnace" then "Furnace_" elseif kind=="anvil" then "Anvil_" elseif kind=="loom" then "Loom_" else "Bench_")..id; m:PivotTo(cf(e))
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=true; p.CanQuery=true; p.CastShadow=true end end
  m.Parent=folder; live[id]=m
  if kind=="furnace" then flames(m,e) end
@@ -71,7 +71,7 @@ function B.tickAll(contexts)
  return changed
 end
 function B.place(player,point,turn,kind,candidate)
- if kind~="bench" and kind~="furnace" and kind~="anvil" then return false,"Estação inválida." end
+ if kind~="bench" and kind~="furnace" and kind~="anvil" and kind~="loom" then return false,"Estação inválida." end
  local at=if candidate then CFrame.new(candidate.p)*CFrame.Angles(0,candidate.angle,0) else Placement.candidate(player.Character,point,turn)
  if not at then return false,"Local inadequado para a bancada." end
  local pos=at.Position
@@ -90,7 +90,7 @@ function B.place(player,point,turn,kind,candidate)
  records[id]={p={pos.X,pos.Y,pos.Z},angle=angle,kind=kind}
  if kind=="furnace" then records[id].state=F.new() end
  spawn(id,records[id])
- return true,if kind=="furnace" then "Fornalha posicionada." elseif kind=="anvil" then "Bigorna posicionada." else "Bancada posicionada."
+ return true,if kind=="furnace" then "Fornalha posicionada." elseif kind=="anvil" then "Bigorna posicionada." elseif kind=="loom" then "Tear posicionado." else "Bancada posicionada."
 end
 function B.demolitionTarget(player,point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") or typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end

@@ -283,7 +283,9 @@ local function request(action,a,b)
 end
 local craft=Instance.new("Frame")
 craft.Name="CraftRecipes"; craft.Size=UDim2.fromOffset(435,250); craft.Position=UDim2.fromOffset(465,83)
-craft.BackgroundTransparency=1; craft.Visible=false; craft.Parent=bag; craft:SetAttribute("Category","all")
+craft.BackgroundTransparency=1; craft.Visible=false; craft.Parent=bag; craft:SetAttribute("Category","all"); craft:SetAttribute("ShowUnavailable",false)
+local unavailable=button(craft,"Mostrar indisponíveis",UDim2.fromOffset(0,57),UDim2.new(1,-7,0,25)); unavailable.Name="Unavailable"; unavailable.TextSize=12
+unavailable.Activated:Connect(function() craft:SetAttribute("ShowUnavailable",not craft:GetAttribute("ShowUnavailable")); craft.RecipeList.CanvasPosition=Vector2.zero; refresh() end)
 do
  local filters=Instance.new("Frame"); filters.Name="Filters"; filters.Size=UDim2.new(1,0,0,54); filters.BackgroundTransparency=1; filters.Parent=craft
  local grid=Instance.new("UIGridLayout"); grid.CellSize=UDim2.new(.25,-4,0,24); grid.CellPadding=UDim2.fromOffset(4,4); grid.SortOrder=Enum.SortOrder.LayoutOrder; grid.Parent=filters
@@ -294,29 +296,30 @@ do
    craft:SetAttribute("Category",v[1]); craft.RecipeList.CanvasPosition=Vector2.zero; refresh()
   end)
  end
- local scroll=Instance.new("ScrollingFrame"); scroll.Name="RecipeList"; scroll.Position=UDim2.fromOffset(0,58); scroll.Size=UDim2.new(1,0,1,-78)
+ local scroll=Instance.new("ScrollingFrame"); scroll.Name="RecipeList"; scroll.Position=UDim2.fromOffset(0,86); scroll.Size=UDim2.new(1,0,1,-106)
  scroll.BackgroundTransparency=1; scroll.ScrollBarThickness=4; scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.CanvasSize=UDim2.new(); scroll.ScrollingDirection=Enum.ScrollingDirection.Y; scroll.Parent=craft
  local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.SortOrder=Enum.SortOrder.LayoutOrder; list.Parent=scroll
- local empty=label(scroll,"Nenhuma receita nesta categoria. Recolha ingredientes para descobrir receitas.",UDim2.new(),UDim2.new(1,-12,0,64),13,C.muted); empty.Name="Empty"; empty.LayoutOrder=100000; empty.Visible=false
+ local empty=label(scroll,"Nenhuma receita disponível. Aproxime-se de uma estação ou obtenha materiais.",UDim2.new(),UDim2.new(1,-12,0,64),13,C.muted); empty.Name="Empty"; empty.LayoutOrder=100000; empty.Visible=false
  local counter=label(craft,"",UDim2.new(0,0,1,-19),UDim2.new(1,-5,0,19),11,C.muted); counter.Name="RecipeCount"; counter.TextXAlignment=Enum.TextXAlignment.Left
  for index,recipe in ipairs(Recipes) do
   local row=Instance.new("Frame"); row.Name=recipe.id; row.LayoutOrder=index; row.Size=UDim2.new(1,-7,0,76); row.BackgroundColor3=C.slot; row.Visible=false; row.Parent=scroll; corner(row,5); stroke(row,C.edge)
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(56,56); view.Position=UDim2.fromOffset(3,10); view.BackgroundTransparency=1; view.Parent=row
   view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
   local name=label(row,Items.Definitions[recipe.output].name..(if (recipe.count or 1)>1 then " ×"..recipe.count else ""),UDim2.fromOffset(63,3),UDim2.new(1,-166,0,20),13); name.TextXAlignment=Enum.TextXAlignment.Left
-  local station=label(row,({hand="À mão",bench="Bancada",anvil="Bigorna"})[recipe.station] or recipe.station,UDim2.fromOffset(63,24),UDim2.new(1,-166,0,15),11,C.gold); station.TextXAlignment=Enum.TextXAlignment.Left
+  local station=label(row,({hand="À mão",bench="Bancada",anvil="Bigorna",loom="Tear"})[recipe.station] or recipe.station,UDim2.fromOffset(63,24),UDim2.new(1,-166,0,15),11,C.gold); station.TextXAlignment=Enum.TextXAlignment.Left
   local cost=label(row,"",UDim2.fromOffset(63,40),UDim2.new(1,-166,0,33),11); cost.TextXAlignment=Enum.TextXAlignment.Left
   local make=button(row,"Fabricar",UDim2.new(1,-99,0,16),UDim2.fromOffset(94,44)); make.TextSize=12; make.TextWrapped=true
   make.Activated:Connect(function()
    if not open or tab~="craft" or pending then return end
    local bagState={slots=slots}
-   if not Inv.recipeVisible(bagState,recipe) then return end
+   if not Inv.canCraft(Items,bagState,recipe) then showNotice("Materiais insuficientes ou inventário cheio."); return end
    if recipe.station=="bench" and player:GetAttribute("NearWorkbench")~=true then showNotice("Aproxime-se de uma bancada."); return end
    if recipe.station=="anvil" and player:GetAttribute("NearAnvil")~=true then showNotice("Aproxime-se de uma bigorna."); return end
+    if recipe.station=="loom" and player:GetAttribute("NearLoom")~=true then showNotice("Aproxime-se de um tear."); return end
    for id,n in pairs(recipe.cost) do if Inv.amount(bagState,id)<n then showNotice("Materiais insuficientes."); return end end
    request("craft",recipe.id,false)
   end)
-  recipeRows[recipe.id]={row=row,cost=cost,button=make,station=station,recipe=recipe,view=view,category=Items.recipeCategory(recipe.output)}
+  recipeRows[recipe.id]={row=row,cost=cost,button=make,station=station,recipe=recipe,view=view,category=Items.recipeCategory(recipe.output),index=index}
  end
 end
 local furnacePanel=Instance.new("Frame")
@@ -400,6 +403,7 @@ end)
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  local nearAnvil=player:GetAttribute("NearAnvil")==true
+ local stations={bench=near,anvil=nearAnvil,loom=player:GetAttribute("NearLoom")==true}
  if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
  furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
  local free=player:GetAttribute("WildsGameMode")=="free"; freeTab.Visible=free
@@ -424,9 +428,14 @@ refreshCraft=function()
   local category=craft:GetAttribute("Category") or "all"
   for _,b in ipairs(craft.Filters:GetChildren()) do if b:IsA("TextButton") then b.BackgroundColor3=if b:GetAttribute("Category")==category then chosen else C.slot end end
   local bagState={slots=slots}; local visible=0
+  local showUnavailable=craft:GetAttribute("ShowUnavailable")==true
+  unavailable.Text=if showUnavailable then "Ocultar indisponíveis" else "Mostrar indisponíveis"
+  unavailable.BackgroundColor3=if showUnavailable then chosen else C.slot
   for _,entry in pairs(recipeRows) do
    local recipe=entry.recipe
-   local show=Inv.recipeVisible(bagState,recipe) and (category=="all" or category==entry.category)
+   local show,craftable=Inv.recipeStatus(Items,bagState,recipe,stations,showUnavailable)
+   show=show and (category=="all" or category==entry.category)
+   entry.row.LayoutOrder=entry.index+(if craftable then 0 else 1000)
    entry.row.Visible=show
    if show then
     visible+=1
@@ -437,12 +446,12 @@ refreshCraft=function()
      table.insert(costs,Items.Definitions[id].name.." "..have.."/"..n)
     end
     table.sort(costs); entry.cost.Text=table.concat(costs,"  •  ")
-    local stationReady=recipe.station=="hand" or (recipe.station=="bench" and near) or (recipe.station=="anvil" and nearAnvil)
-    local ok=enough and stationReady
+    local stationReady=true
+    local ok=craftable
     entry.station.TextColor3=if stationReady then C.gold else Color3.fromRGB(232,160,139)
     entry.cost.TextColor3=if enough then C.muted else Color3.fromRGB(232,160,139)
     entry.button.BackgroundColor3=if ok then Color3.fromRGB(79,105,58) else C.base
-    entry.button.Text=if not stationReady then (if recipe.station=="anvil" then "Requer bigorna" else "Requer bancada") elseif enough then "Fabricar" else "Faltam itens"
+    entry.button.Text=if ok then "Fabricar" elseif enough then "Inventário cheio." else "Faltam itens"
    end
   end
   craft.RecipeList.Empty.Visible=visible==0
@@ -487,6 +496,7 @@ furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") e
 chestTab.Activated:Connect(function() if chestId then switchTab("chest"); remote:FireServer("chestRead",chestId) end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
 player:GetAttributeChangedSignal("NearAnvil"):Connect(refresh)
+player:GetAttributeChangedSignal("NearLoom"):Connect(refresh)
 for key,g in pairs(gearCells) do
  g.cell.Activated:Connect(function()
   if not open or tab~="bag" or pending or os.clock()<suppressUntil then return end

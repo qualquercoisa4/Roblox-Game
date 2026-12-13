@@ -1,5 +1,10 @@
 local Items={}
 Items.Definitions={
+ wood_fence={name="Cerca de madeira",kind="placeable",max=64,model="wood_fence"},
+ wood_gate={name="Portão de madeira",kind="placeable",max=32,model="wood_gate"},
+ loom={name="Tear",kind="placeable",max=1,model="loom"},
+ painting_landscape={name="Quadro de paisagem",kind="placeable",max=16,model="painting_landscape"},
+ painting_sunset={name="Quadro do pôr do sol",kind="placeable",max=16,model="painting_sunset"},
  penguin_raw={name="Carne de pinguim crua",kind="food",max=99,model="penguin_raw",cooksTo="penguin_cooked"},
  penguin_cooked={name="Carne de pinguim cozida",kind="food",max=99,model="penguin_cooked",hunger=7},
  red_berry={name="Fruta vermelha",kind="food",max=99,model="red_berry",hunger=2,eatTime=.85},

@@ -2,6 +2,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local Tween=game:GetService("TweenService")
 local Shapes=require(RS:WaitForChild("BuildModels"))
+local Fence=require(RS:WaitForChild("FenceRules"))
 local Rules=require(RS:WaitForChild("BuildRules"))
 local Items=require(RS:WaitForChild("Items"))
 local ChestRules=require(RS:WaitForChild("ChestRules"))
@@ -32,7 +33,7 @@ local function prompt(part,action,object,fn)
 end
 local function door(m,e,animate)
  local leaf=m:FindFirstChild("DoorLeaf"); if not leaf then return end
- local closed=CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(-.715*4,0,0)
+ local closed=CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(if e.kind=="wood_gate" then -.55*4 else -.715*4,0,0)
  local target=closed*CFrame.Angles(0,if e.open then math.pi/2 else 0,0)
  -- Smooth hinge rotation; no permanent frame update.
  local old=doorTweens[m]; if old then old:Cancel(); doorTweens[m]=nil end
@@ -52,6 +53,37 @@ local function addGlass(m,e)
  pane.Anchored=true; pane.CanCollide=true; pane.CanTouch=false; pane.CanQuery=true; pane.CastShadow=false; pane.Parent=m
  m:SetAttribute("Glazed",true)
 end
+-- Links are derived from saved post positions, never saved as duplicate constructions.
+local function fenceNeighbors(e)
+ local p=pos(e); local cx,cz=math.floor(p.X/64),math.floor(p.Z/64); local out={}
+ for dx=-1,1 do for dz=-1,1 do
+  for id in pairs(index[(cx+dx)..":"..(cz+dz)] or {}) do
+   local other=records[id]
+   if other and other~=e and other.layer==e.layer and Fence.is(other.kind) and (pos(other)-p).Magnitude<11 then out[id]=other end
+  end
+ end end
+ return out
+end
+local function ends(e) return Fence.ends(e.kind,e.p[1],e.p[2],e.p[3],e.angle) end
+local function rebuildFence(id,e)
+ local m=live[id]; if not m or not Fence.is(e.kind) then return end
+ local old=m:FindFirstChild("FenceLinks"); if old then old:Destroy() end
+ local links=Instance.new("Folder"); links.Name="FenceLinks"; links.Parent=m
+ for _,other in pairs(fenceNeighbors(e)) do
+  local a,b=Fence.best(ends(e),ends(other))
+  if a then
+   for _,height in ipairs({1.68,3.64}) do
+    local start=Vector3.new(a.x,a.y+height,a.z); local finish=Vector3.new((a.x+b.x)/2,(a.y+b.y)/2+height,(a.z+b.z)/2)
+    local length=(finish-start).Magnitude
+    local rail=Instance.new("Part"); rail.Name="FenceRail"; rail.Size=Vector3.new(.40,.48,length+.03); rail.CFrame=CFrame.lookAt((start+finish)/2,finish); rail.Color=Color3.fromRGB(158,113,65); rail.Material=Enum.Material.WoodPlanks; rail.Anchored=true; rail.CanCollide=true; rail.CanQuery=true; rail.CanTouch=false; rail.Parent=links
+   end
+  end
+ end
+end
+local function refreshFences(id,e)
+ rebuildFence(id,e)
+ for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end
+end
 local function spawn(id,e)
  if live[id] then return end
  local m=Shapes.make(e.kind); m.Name=id
@@ -67,6 +99,7 @@ local function spawn(id,e)
   if p:IsA("Seat") then p.CanTouch=true; p.Disabled=false end
  end end
  m.Parent=folder; live[id]=m
+ if Fence.is(e.kind) then rebuildFence(id,e) end
  if e.kind=="wood_window" and e.glazed then addGlass(m,e) end
  if e.kind=="colored_torch" then
   e.torchColor=e.torchColor or 1; Shapes.colorTorch(m,e.torchColor)
@@ -77,15 +110,15 @@ local function spawn(id,e)
    Shapes.colorTorch(m,e.torchColor); dirty()
   end) end
  end
- if e.kind=="wood_door" then
+ if e.kind=="wood_door" or e.kind=="wood_gate" then
   door(m,e,false); local leaf=m:FindFirstChild("DoorLeaf"); local part=leaf and leaf:FindFirstChildWhichIsA("BasePart")
-  if part then prompt(part,"Abrir / fechar","Porta",function()
+  if part then prompt(part,"Abrir / fechar",if e.kind=="wood_gate" then "Portão" else "Porta",function()
    if not near(e,24) then return end
    if e.open then
     local chars={}; for _,p in ipairs(game:GetService("Players"):GetPlayers()) do if p.Character then table.insert(chars,p.Character) end end
     if #chars>0 then
      local query=OverlapParams.new(); query.FilterType=Enum.RaycastFilterType.Include; query.FilterDescendantsInstances=chars
-     if #workspace:GetPartBoundsInBox(CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(0,4.44,0),Vector3.new(5.92,8.88,4.8),query)>0 then return end
+     if #workspace:GetPartBoundsInBox(CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)*CFrame.new(0,if e.kind=="wood_gate" then 2.5 else 4.44,0),if e.kind=="wood_gate" then Vector3.new(5.2,5,4.8) else Vector3.new(5.92,8.88,4.8),query)>0 then return end
     end
    end
    e.open=not e.open; door(m,e,true); dirty()
@@ -200,6 +233,7 @@ function B.place(k,point,options)
  if k=="chest" then e.slots=table.create(27,false) end
  if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
  records[id]=e; indexAdd(id,e); count+=1; spawn(id,e)
+ if Fence.is(e.kind) then refreshFences(id,e) end
  return true
 end
 function B.stationCandidate(k,point,options)
@@ -225,6 +259,7 @@ function B.demolish(point,canDrop,expected)
  for childId,other in pairs(records) do if other.support==id then other.support=nil; if live[childId] then live[childId]:SetAttribute("BuildSupport",nil) end end end
  for who,openedId in pairs(openChests) do if openedId==id then openChests[who]=nil; notify(who,"chestState",id,nil) end end
  indexRemove(id,e); records[id]=nil; count-=1; m:Destroy(); live[id]=nil
+ if Fence.is(e.kind) then for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end end
  return loot,pos(e)+Vector3.new(0,1.4,0)
 end
 local function chest(id)

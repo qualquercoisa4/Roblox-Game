@@ -142,7 +142,7 @@ local function spawnDrop(id,d)
  local kind=Items.Definitions[d.id].model
  local m=Models.make(kind); m.Name="Drop_"..id
  m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" or kind=="stone" or kind=="coal" or kind=="iron_ore" or kind=="bench" then 0 else math.pi/2))
- if kind=="bench" or kind=="furnace" then m:ScaleTo(.3) elseif BuildModels.isPiece(kind) then m:ScaleTo(.12) end
+ if kind=="bench" or kind=="furnace" or kind=="loom" then m:ScaleTo(.3) elseif BuildModels.isPiece(kind) then m:ScaleTo(.12) end
  m:SetAttribute("MotionKind","drop")
  m:SetAttribute("MotionBase",m:GetPivot())
  m:SetAttribute("MagnetUser",0)
@@ -512,14 +512,14 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
- if p:GetAttribute("WildsGameMode")=="free" then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth; hum.WalkSpeed=if c.sprint then 23 else 16; return end
+ if p:GetAttribute("WildsGameMode")=="free" then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth; hum.WalkSpeed=if c.sprint then 29 else 13; return end
  if c.hungerChar~=p.Character then c.hungerChar=p.Character; c.healDelay=now+8; c.lastHp=hum.Health; c.healTime=0; c.starveTime=0; c.lastState=nil end
  if hum.Health<(c.lastHp or hum.Health) then c.healDelay=now+8; c.healTime=0 end
  local sea,depth=Water.sample(hr.Position)
  local swimming=sea~=nil and depth>=3 and hr.Position.Y<=sea+2
  local velocity=hr.AssemblyLinearVelocity; local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1
  local sprinting=c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
- local speed=(if sprinting then 23 else 16)*Food.moveFactor(c.hunger)
+ local speed=(if sprinting then 29 else 13)*Food.moveFactor(c.hunger)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  local state=hum:GetState()
  local spent=Food.drain(dt,moving,sprinting and moving,swimming)
@@ -620,7 +620,7 @@ local function tickCook(p)
  end
 end
 local demolitionRequests={}
-local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true}
+local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -665,6 +665,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if recipe.id==a then
     if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
     if recipe.station=="anvil" and not Benches.near(root().Position,"anvil") then message("Aproxime-se de uma bigorna."); send(ack); return end
+     if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
      local key=({abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
@@ -736,7 +737,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local ok,err
   if BuildModels.isPiece(slot.id) then
    ok=Buildings.place(slot.id,a,b); err=if ok then "Construção posicionada." else "Encaixe inválido."
-  elseif slot.id=="bench" or slot.id=="furnace" or slot.id=="anvil" then
+  elseif slot.id=="bench" or slot.id=="furnace" or slot.id=="anvil" or slot.id=="loom" then
    if type(b)=="table" then local candidate=Buildings.stationCandidate(slot.id,a,b); if candidate then ok,err=Benches.place(player,a,0,slot.id,candidate) end
    else ok,err=Benches.place(player,a,b,slot.id) end
   end
@@ -861,6 +862,7 @@ function Survival.start()
       local id,state=Benches.nearest(root().Position)
       p:SetAttribute("NearWorkbench",Benches.near(root().Position))
       p:SetAttribute("NearAnvil",Benches.near(root().Position,"anvil"))
+       p:SetAttribute("NearLoom",Benches.near(root().Position,"loom"))
       local signature=state and table.concat({Furnace.input(state),state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
       if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end

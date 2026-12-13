@@ -1,11 +1,14 @@
 -- Wooden kit, dimensions and geometry from BPG7 0.9.9.34 stations.gd; 4 studs/metre.
 local B={}
+local Fence=require(game:GetService("ReplicatedStorage"):WaitForChild("FenceRules"))
 local S=4
 local wood=Color3.fromRGB(158,113,65)
 local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
 local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
+ wood_fence=Vector3.new(.2,1.25,.2)*S,wood_gate=Vector3.new(1.5,1.25,.22)*S,
+ loom=Vector3.new(1.45,1.45,.85)*S,painting_landscape=Vector3.new(1.5,1.02,.14)*S,painting_sunset=Vector3.new(1.5,1.02,.14)*S,
  wood_foundation=Vector3.new(3.2,.70,3.2)*S,wood_wall=Vector3.new(3.2,2.8,.18)*S,
  wood_door=Vector3.new(3.2,2.8,.18)*S,wood_window=Vector3.new(3.2,2.8,.18)*S,
  wood_triangle=Vector3.new(3.2,2.8,.18)*S,wood_roof=Vector3.new(3.2,.2,3.2)*S,
@@ -19,7 +22,9 @@ function B.colorTorch(m,index)
  local flame=m:FindFirstChild("Flame"); local col=B.TorchColors[index] or B.TorchColors[1]
  if flame then flame.Color=col; local light=flame:FindFirstChildWhichIsA("PointLight"); if light then light.Color=col end end
 end
-function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" end
+function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" and k~="loom" end
+function B.isFence(k) return Fence.is(k) end
+function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon)
  local m=Instance.new("Model"); m.Name=kind
@@ -72,6 +77,39 @@ function B.make(kind,icon)
   for i=0,11 do local top=2.8*(i+1)/12; box("Step",0,top/2,-1.6+3.2*(i+.5)/12,3.12,top,3.2/12,plank(i)) end
  elseif kind=="wood_triangle" then
   box("Triangle",0,1.4,0,.18,2.8,3.2,wood,0,"WedgePart",math.pi/2)
+ elseif kind=="wood_fence" then
+  box("Post",0,.625,0,.2,1.25,.2,dark)
+  box("Cap",0,1.21,0,.23,.08,.23,pale)
+  if icon then for _,y in ipairs({.42,.91}) do box("Rail",.48,y,0,.96,.12,.10,wood) end end
+ elseif kind=="wood_gate" then
+  for _,x in ipairs({-.65,.65}) do box("Post",x,.625,0,.20,1.25,.20,dark); box("Cap",x,1.21,0,.23,.08,.23,pale) end
+  local leaf=Instance.new("Model"); leaf.Name="DoorLeaf"
+  for _,y in ipairs({.42,.91}) do local p=box("GateRail",0,y,0,1.10,.12,.12,wood); p.Parent=leaf end
+  for _,x in ipairs({-.48,0,.48}) do local p=box("GateSlat",x,.67,0,.10,.82,.12,pale); p.Parent=leaf end
+  local root=leaf:FindFirstChildWhichIsA("BasePart"); leaf.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new(-.55*S,0,0)); leaf.Parent=m
+ elseif kind=="loom" then
+  for _,x in ipairs({-.61,.61}) do
+   box("Foot",x,.07,0,.23,.14,.85,dark); box("Upright",x,.73,-.20,.14,1.4,.14,wood)
+   box("Support",x,.53,.26,.14,1.06,.14,dark)
+  end
+  for _,y in ipairs({.22,1.37}) do box("Crossbeam",0,y,-.20,1.36,.13,.16,dark) end
+  box("WeavingBed",0,.87,.08,1.16,.12,.62,wood)
+  local fabric=box("WovenCloth",0,.91,.08,.88,.05,.55,Color3.fromRGB(199,180,143)); fabric.Material=Enum.Material.Fabric
+  for i=0,11 do local thread=box("Thread",-.49+i*.089,1.14,-.11,.014,.45,.015,Color3.fromRGB(222,207,177)); thread.Material=Enum.Material.Fabric; thread:SetAttribute("Decor",true) end
+  box("Shuttle",.16,.98,.10,.50,.05,.10,pale)
+ elseif B.isPainting(kind) then
+  box("Backing",0,.51,0,1.50,1.02,.14,dark)
+  for _,x in ipairs({-.70,.70}) do box("Frame",x,.51,.085,.10,1.02,.07,pale) end
+  for _,y in ipairs({.05,.97}) do box("Frame",0,y,.085,1.30,.10,.07,pale) end
+  local canvas=box("Canvas",0,.51,.083,1.30,.845,.035,if kind=="painting_sunset" then Color3.fromRGB(230,177,94) else Color3.fromRGB(138,187,195))
+  canvas.Material=Enum.Material.SmoothPlastic
+  canvas:SetAttribute("PaintingKind",kind)
+  if icon then
+   for i=0,5 do
+    local col=if kind=="painting_sunset" then Color3.fromRGB(63+i*10,54+i*6,30+i*4) else Color3.fromRGB(52+i*8,92+i*9,65+i*6)
+    box("IconLandscape",-.54+i*.215,.31+(i%3)*.045,.109,.22,.40+(i%3)*.09,.01,col).Material=Enum.Material.SmoothPlastic
+   end
+  else game:GetService("CollectionService"):AddTag(canvas,"WildsPaintingCanvas") end
  elseif kind=="wood_pillar" then
   box("Post",0,1.4,0,.48,2.8,.48,dark)
   for _,y in ipairs({.12,2.68}) do box("Capital",0,y,0,.64,.24,.64,pale) end

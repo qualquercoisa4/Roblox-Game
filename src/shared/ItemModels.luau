@@ -72,7 +72,7 @@ function Models.make(kind,icon)
   end
   m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
  end
- if BuildModels.isPiece(kind) or BuildModels.isHammer(kind) then return BuildModels.make(kind,icon) end
+ if BuildModels.isPiece(kind) or BuildModels.isHammer(kind) or kind=="loom" then return BuildModels.make(kind,icon) end
  -- Icons use a canonical, broad-sided silhouette so imported grip rotations do not affect legibility.
  local template=if icon and (kind=="sword" or kind=="axe" or kind=="pickaxe") then nil else Models.asset(kind)
  if template then return template:Clone() end

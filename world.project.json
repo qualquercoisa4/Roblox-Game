@@ -131,6 +131,9 @@
         },
         "DeepAudio": {
           "$path": "src/world/DeepAudio.client.luau"
+        },
+        "Paintings": {
+          "$path": "src/world/Paintings.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -251,6 +254,12 @@
       },
       "LayerRules": {
         "$path": "src/shared/LayerRules.luau"
+      },
+      "FenceRules": {
+        "$path": "src/shared/FenceRules.luau"
+      },
+      "PaintingArt": {
+        "$path": "src/shared/PaintingArt.luau"
       }
     }
   }

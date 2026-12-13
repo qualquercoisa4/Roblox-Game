@@ -1,6 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local Models=require(RS:WaitForChild("ItemModels"))
+local Shapes=require(RS:WaitForChild("BuildModels"))
 local Placement=require(RS:WaitForChild("Placement"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
@@ -36,7 +37,7 @@ end
 local function spawn(id,e)
  local kind=e.kind or "bench"
  local m=Models.make(kind); m.Name=(if kind=="furnace" then "Furnace_" elseif kind=="anvil" then "Anvil_" elseif kind=="loom" then "Loom_" else "Bench_")..id; m:PivotTo(cf(e))
- for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=true; p.CanQuery=true; p.CastShadow=true end end
+ for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=not p:GetAttribute("Decor"); p.CanQuery=not p:GetAttribute("Decor"); p.CastShadow=not p:GetAttribute("Decor") end end
  m.Parent=folder; live[id]=m
  if kind=="furnace" then flames(m,e) end
 end
@@ -80,7 +81,7 @@ function B.place(player,point,turn,kind,candidate)
   local gen=if player:GetAttribute("WildsLayer")=="deep" then Deep else Caves
   if not gen.has(cx,cz) then return false,"Chunk não carregado." end
   local f,h=gen.height(pos.X,pos.Z)
-  if h<14 or (not candidate and math.abs(pos.Y-f)>4) or pos.Y+4>f+h then return false,"Sem espaço na caverna." end
+  if h<14 or (not candidate and math.abs(pos.Y-f)>4) or pos.Y+Shapes.sizes[kind].Y>f+h then return false,"Sem espaço na caverna." end
  else
   if not Chunk.land(cx,cz) or not Chunk.has(cx,cz) then return false,"Escolha terra firme." end
  end

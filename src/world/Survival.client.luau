@@ -717,6 +717,10 @@ Run.RenderStepped:Connect(function()
    preview.Parent=workspace
   end
   preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
+  if BuildModels.isFence(kind) then
+   local signature=if c then tostring(c.p)..":"..tostring(c.angle) else ""
+   if preview:GetAttribute("FencePreview")~=signature then BuildRules.fencePreview(preview,c,kind); preview:SetAttribute("FencePreview",signature) end
+  end
   if kind=="wood_foundation" then
    local signature=if c then tostring(c.p)..":"..tostring(c.angle)..":"..tostring(c.support) else ""
    if c and not c.support then

@@ -3,6 +3,7 @@ local Http=game:GetService("HttpService")
 local Tween=game:GetService("TweenService")
 local Shapes=require(RS:WaitForChild("BuildModels"))
 local Fence=require(RS:WaitForChild("FenceRules"))
+local Painting=require(RS:WaitForChild("PaintingArt"))
 local Rules=require(RS:WaitForChild("BuildRules"))
 local Items=require(RS:WaitForChild("Items"))
 local ChestRules=require(RS:WaitForChild("ChestRules"))
@@ -12,6 +13,7 @@ local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layers=require(RS:WaitForChild("LayerRules"))
 local B={}
 local records,folder,player,allowed,dirty,notify
+local worldSeed,landscapePixels
 local live,index={},{}
 local doorTweens={}
 local openChests={}
@@ -98,6 +100,7 @@ local function spawn(id,e)
   p.CanCollide=not p:GetAttribute("Decor") and not p:IsA("Seat"); p.CanQuery=true; p.CastShadow=not p:GetAttribute("Invisible")
   if p:IsA("Seat") then p.CanTouch=true; p.Disabled=false end
  end end
+ if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
  if Fence.is(e.kind) then rebuildFence(id,e) end
  if e.kind=="wood_window" and e.glazed then addGlass(m,e) end
@@ -130,7 +133,8 @@ local function spawn(id,e)
  end
 end
 function B.init(record,p,canEdit,onDirty,send)
- records=record.buildings or {}; record.buildings=records; player=p; allowed=canEdit; dirty=onDirty; notify=send
+ records=record.buildings or {}; record.buildings=records; player=p; allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
+ for _,e in pairs(records) do if e.kind=="painting_landscape" and type(e.paintingPixels)=="string" and #e.paintingPixels==1040 then landscapePixels=e.paintingPixels; break end end
  folder=Instance.new("Folder"); folder.Name="PlacedBuildings"; folder.Parent=workspace
  for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); count+=1 end end
 end
@@ -231,6 +235,10 @@ function B.place(k,point,options)
  local id=Http:GenerateGUID(false)
  local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
  if k=="chest" then e.slots=table.create(27,false) end
+ if k=="painting_landscape" then
+  if not landscapePixels then local ok,pixels=pcall(Painting.capture,Chunk.paintSample,worldSeed); if ok then landscapePixels=pixels else warn("Landscape render:",pixels) end end
+  e.paintingPixels=landscapePixels
+ end
  if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
  records[id]=e; indexAdd(id,e); count+=1; spawn(id,e)
  if Fence.is(e.kind) then refreshFences(id,e) end

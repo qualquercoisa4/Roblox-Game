@@ -227,6 +227,20 @@ function R.candidate(character,k,hit,step,inverted,layer)
  if not p or not clear(character,p,k,a,support,inverted) then return nil end
  return {p=p,angle=a,center=center or p,support=support, mount=mount,inverted=k=="wood_triangle" and inverted==true,moduleAngle=if center and support then (support:GetAttribute("ModuleAngle") or yaw(support)) else a}
 end
+function R.fencePreview(m,c,k)
+ for _,p in ipairs(m:GetChildren()) do if p.Name=="FencePreviewRail" or (k=="wood_fence" and p.Name=="Rail") then p:Destroy() end end
+ if not c then return end
+ local a=Fence.ends(k,c.p.X,c.p.Y,c.p.Z,c.angle)
+ for _,other in ipairs(nearby(c.p,13)) do
+  if Fence.is(kind(other)) then
+   local q=base(other); local u,v=Fence.best(a,Fence.ends(kind(other),q.X,q.Y,q.Z,yaw(other)))
+   if u then for _,h in ipairs({1.68,3.64}) do
+    local p1,p2=V(u.x,u.y+h,u.z),V(v.x,v.y+h,v.z)
+    local rail=Instance.new("Part"); rail.Name="FencePreviewRail"; rail.Size=V(.40,.48,(p2-p1).Magnitude); rail.CFrame=CFrame.lookAt((p1+p2)/2,p2); rail.Anchored=true; rail.CanCollide=false; rail.CanQuery=false; rail.CanTouch=false; rail.Parent=m
+   end end
+  end
+ end
+end
 function R.frame(c) return CFrame.new(c.p)*basis(c.angle) end
 function R.extendFoundation(m,c,layer)
  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true

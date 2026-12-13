@@ -107,6 +107,17 @@ function Chunk.mapSample(x,z)
  end
  return biome,h,wet
 end
+-- Pure terrain sample for the small deterministic landscape painting. No chunk generation.
+function Chunk.paintSample(x,z)
+ local h=Chunk.height(x,z); local cx,cz=math.floor(x/64),math.floor(z/64)
+ local land=Chunk.land(cx,cz); local biome=if land then Chunk.biome(x,z) else "beach"
+ local wet=if natural then natural.wet(x,z,h) else nil
+ if not wet and not land and h<12 then wet=12 end
+ if not wet and land and (not natural or natural.protect(x,z)==0) then
+  local p=oldProfile(cx,cz); if p and p.mapWater and p.mapWater(x,z,h) then wet=34 end
+ end
+ return biome,wet or h,wet~=nil
+end
 function Chunk.has(cx,cz) return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
 local function profile(cx,cz)
  local old=oldProfile(cx,cz)

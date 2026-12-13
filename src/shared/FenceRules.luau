@@ -8,7 +8,7 @@ function F.ends(kind,x,y,z,angle)
 end
 function F.link(a,b)
  local dx,dz=b.x-a.x,b.z-a.z; local d=math.sqrt(dx*dx+dz*dz)
- if d<F.PostWidth-.05 or d>F.MaxSpan+F.PostWidth+1e-5 or math.abs(a.y-b.y)>1.5 then return nil end
+ if d<F.PostWidth-.05 or math.sqrt((d-F.PostWidth)^2+(a.y-b.y)^2)>F.MaxSpan+1e-5 or math.abs(a.y-b.y)>1.5 then return nil end
  if a.ux and (dx*a.ux+dz*a.uz)/d<.65 then return nil end
  if b.ux and (-dx*b.ux-dz*b.uz)/d<.65 then return nil end
  return d

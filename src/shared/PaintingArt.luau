@@ -60,8 +60,56 @@ do
  end
  for y=1,26 do local row={}; for x=1,40 do row[x]=string.format("%x",pixels[y][x]) end; landscape[y]=table.concat(row) end
 end
+-- Render a tiny perspective heightfield using the game's actual deterministic terrain.
+-- This is an artistic terrain render, not a live screenshot; foliage is stylized.
+function A.capture(sample,seed)
+ local pixels={}; for y=1,26 do pixels[y]={}; for x=1,40 do
+  pixels[y][x]=if y<=7 and ((x-9)^2/20+(y-4)^2/2<1 or (x-32)^2/28+(y-6)^2/2<1) then 2 elseif y<8 then 0 else 1
+ end end
+ local best,score
+ for _,origin in ipairs({{0,0},{128,0},{-128,0},{0,128},{0,-128},{192,192},{-192,-192}}) do
+  local b,h=sample(origin[1],origin[2])
+  if b~="forest" then continue end
+  for i=0,7 do
+   local a=i*math.pi/4; local dx,dz=math.cos(a),math.sin(a); local value=0; local last=h
+   for _,d in ipairs({40,80,120,200,320}) do
+    local biome,y,wet=sample(origin[1]+dx*d,origin[2]+dz*d)
+    value+=math.abs(y-last)*.45+(if wet then 18 elseif biome=="snow" then 5 else 0)
+    last=y
+   end
+   if not score or value>score then score=value; best={x=origin[1],z=origin[2],y=h+30,dx=dx,dz=dz} end
+  end
+ end
+ if not best then best={x=0,z=0,y=select(2,sample(0,0))+30,dx=1,dz=0} end
+ for x=1,40 do
+  local lateral=(x-20.5)/20*.80
+  for step=32,1,-1 do
+   local d=step*10
+   local wx=best.x+(best.dx-best.dz*lateral)*d
+   local wz=best.z+(best.dz+best.dx*lateral)*d
+   local biome,y,wet=sample(wx,wz)
+   local top=math.clamp(math.floor(12+(best.y-y)*34/d),1,27)
+   local shade=math.noise(wx*.04,wz*.04,(seed%997)*.01)
+   local col=if wet then (if biome=="snow" then 3 elseif shade>.15 then 13 else 12) elseif biome=="snow" then 2 elseif biome=="desert" or biome=="beach" then (if shade>.1 then 15 else 14) elseif d>230 then 5 elseif shade>.15 then 10 elseif shade<-.15 then 11 else 6
+   if top<=26 then
+    for yy=top,26 do pixels[yy][x]=col end
+    if not wet and biome=="forest" and d>35 and d<220 and math.noise(wx*.065,wz*.065,seed%91)>.29 then
+     local height=math.clamp(math.floor(12*34/d),1,8)
+     for yy=math.max(1,top-height),top-1 do pixels[yy][x]=if shade>.05 then 7 else 8 end
+    end
+   end
+  end
+ end
+ local rows={}
+ for y=1,26 do local row={}; for x=1,40 do row[x]=string.format("%x",pixels[y][x]) end; rows[y]=table.concat(row) end
+ return table.concat(rows)
+end
 function A.draw(canvas,kind)
  local rows,palette=if kind=="painting_sunset" then sunset else landscape,if kind=="painting_sunset" then sunsetPalette else landscapePalette
+ local custom=canvas:GetAttribute("PaintingPixels")
+ if kind=="painting_landscape" and type(custom)=="string" and #custom==1040 then
+  rows={}; for y=1,26 do rows[y]=custom:sub((y-1)*40+1,y*40) end
+ end
  local gui=Instance.new("SurfaceGui"); gui.Name="PixelPainting"; gui.Face=Enum.NormalId.Back; gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize; gui.CanvasSize=Vector2.new(400,260); gui.LightInfluence=.6; gui.AlwaysOnTop=false; gui.ZOffset=.01; gui.Parent=canvas
  for y,row in ipairs(rows) do
   local x=1

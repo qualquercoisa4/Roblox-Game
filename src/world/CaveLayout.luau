@@ -16,8 +16,8 @@ local function hash(seed,x,z)
  return (a*k+b*bit32.band(k,65535)*65536)%2147483648
 end
 Cave.hash=hash
-function Cave.new(seed,offset,bounds)
- return setmetatable({seed=seed,offset=offset,spacing=S,rootX=0,rootZ=0,bounds=bounds or {minX=-32,maxX=31,minZ=-32,maxZ=31},cache={},count=0},Cave)
+function Cave.new(seed,offset,bounds,organic)
+ return setmetatable({seed=seed,offset=offset,organic=organic==true,spacing=S,rootX=0,rootZ=0,bounds=bounds or {minX=-32,maxX=31,minZ=-32,maxZ=31},cache={},count=0},Cave)
 end
 function Cave:valid(x,z)
  local b=self.bounds
@@ -26,18 +26,34 @@ end
 function Cave:parent(x,z)
  local dx,dz=self.rootX-x,self.rootZ-z
  if dx==0 and dz==0 then return x,z end
+ if self.organic and dx~=0 and dz~=0 and hash(self.seed,x+1729,z-2891)%100<52 then return x+math.sign(dx),z+math.sign(dz) end
  if dx~=0 and (dz==0 or hash(self.seed,x+729,z-891)%2==0) then return x+math.sign(dx),z end
  return x,z+math.sign(dz)
 end
 function Cave:linked(x,z,u,v)
- if not self:valid(x,z) or not self:valid(u,v) or math.abs(x-u)+math.abs(z-v)~=1 then return false end
+ if not self:valid(x,z) or not self:valid(u,v) then return false end
+ local dx,dz=math.abs(x-u),math.abs(z-v)
+ if self.organic then if math.max(dx,dz)~=1 then return false end elseif dx+dz~=1 then return false end
  local a,b=self:parent(x,z)
  local c,d=self:parent(u,v)
  if (a==u and b==v) or (c==x and d==z) then return true end
+ if self.organic then
+  local salt=if dx==0 then 941 elseif dz==0 then 163 elseif (x-u)*(z-v)>0 then 2791 else 3697
+  return hash(self.seed,math.min(x,u)+salt,math.min(z,v)-733)%100<(if dx+dz==2 then 9 else 14)
+ end
  return hash(self.seed,math.min(x,u)+((x==u) and 941 or 163),math.min(z,v)-733)%100<34
 end
 function Cave:node(x,z)
  local h=hash(self.seed,x+419,z-251)
+ if self.organic then
+  local sx=self.seed%8191*.137; local sz=math.floor(self.seed/8191)%8191*.153
+  local regional=math.noise(x*.105+sx,z*.105+sz,12)
+  local roll=hash(self.seed,x+3127,z-5611)%100
+  local px=x*S+8+(h%1001/1000-.5)*7.2; local pz=z*S+8+(bit32.rshift(h,11)%1001/1000-.5)*7.2
+  local large=roll<17+regional*24; local giant=roll<5 and regional>-.18
+  local r=if giant then 15+h%7*.65 elseif large then 7.8+h%21*.25 else 3.25+h%12*.11
+  return {x=px,z=pz,r=r,stretch=.54+bit32.rshift(h,12)%68*.01,crown=if giant then 14+h%9*.65 elseif large then 8+h%15*.34 else 4.9+h%9*.14,angle=math.rad(h%360),large=large,giant=giant}
+ end
  local large=h%5<=1
  return {x=x*S+8+(h%7-3)*.32,z=z*S+8+(bit32.rshift(h,8)%7-3)*.32,
   r=if large then 6.1+h%17*.12 else 3.9+h%9*.10,
@@ -58,21 +74,22 @@ function Cave:neighborhood(cx,cz)
  local k=cx..":"..cz
  if self.cache[k] then return self.cache[k] end
  local nodes,links={},{}
- for z=cz-1,cz+1 do for x=cx-1,cx+1 do
+ local reach=if self.organic then 2 else 1
+ for z=cz-reach,cz+reach do for x=cx-reach,cx+reach do
   if self:valid(x,z) then
    local a=self:node(x,z)
    table.insert(nodes,a)
-   for axis=1,2 do
-    local u,v=x+(if axis==1 then 1 else 0),z+(if axis==2 then 1 else 0)
+   for axis=1,(if self.organic then 4 else 2) do
+    local u,v=x+(if axis==2 then 0 else 1),z+(if axis==1 then 0 elseif axis==4 then -1 else 1)
     if self:linked(x,z,u,v) then
      local b=self:node(u,v)
      local dx,dz=b.x-a.x,b.z-a.z
      local len=math.sqrt(dx*dx+dz*dz)
      local h=hash(self.seed,x+axis*771,z-axis*331)
-     local bend=(h%19-9)*.24
+     local bend=if self.organic then (h%101-50)*.105 else (h%19-9)*.24
      table.insert(links,{ax=a.x,az=a.z,bx=b.x,bz=b.z,
       mx=(a.x+b.x)*.5-dz/len*bend,mz=(a.z+b.z)*.5+dx/len*bend,
-      width=3.25+h%11*.065,height=4.5+bit32.rshift(h,8)%11*.10})
+      width=if self.organic then 3.1+h%29*.085 else 3.25+h%11*.065,height=if self.organic then 4.7+bit32.rshift(h,8)%23*.16 else 4.5+bit32.rshift(h,8)%11*.10})
     end
    end
   end
@@ -98,6 +115,7 @@ function Cave:sample(x,z)
  local h=0
  for _,n in ipairs(net.nodes) do
   local dx,dz=x-n.x,z-n.z
+  if self.organic and (math.abs(dx)>30 or math.abs(dz)>30) then continue end
   local cs,sn=math.cos(n.angle),math.sin(n.angle)
   local u,v=dx*cs-dz*sn,(dx*sn+dz*cs)/n.stretch
   local d=math.sqrt(u*u+v*v)
@@ -108,7 +126,13 @@ function Cave:sample(x,z)
   -- Regional variation: occasional vaulted halls and asymmetric side chambers.
   local hx,hz=math.floor(n.x/S),math.floor(n.z/S)
   local variant=hash(self.seed,hx+1831,hz-2903)%12
-  if variant<=2 then
+  if self.organic then
+   if n.large then
+    local side=if variant%2==0 then 1 else -1
+    local pocket=math.sqrt(((u-side*n.r*.48)*.85)^2+((v+n.r*.30)*1.17)^2)
+    h=math.max(h,(1-smooth(n.r*.35,n.r*.84,pocket+rough*.95))*n.crown*.87)
+   end
+  elseif variant<=2 then
    local radius=if variant==0 then 11.4 else 8.4
    local crown=if variant==0 then 13.6 else 9.1
    local hall=math.sqrt((u*.83)^2+(v*.88)^2)
@@ -120,6 +144,7 @@ function Cave:sample(x,z)
   end
  end
  for _,l in ipairs(net.links) do
+  if self.organic and (x<math.min(l.ax,l.mx,l.bx)-8 or x>math.max(l.ax,l.mx,l.bx)+8 or z<math.min(l.az,l.mz,l.bz)-8 or z>math.max(l.az,l.mz,l.bz)+8) then continue end
   local d=math.min(segment(x,z,l.ax,l.az,l.mx,l.mz),segment(x,z,l.mx,l.mz,l.bx,l.bz))
   -- Walkable core at least 5.6 m wide, independent of noise.
   local wall=(1-smooth(l.width*.86,l.width+1.2,d+rough*.35))*l.height

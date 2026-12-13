@@ -15,7 +15,7 @@ local function part(parent,name,size,cf,color,mat,collision,class)
  return p
 end
 function M.init(r,caves,fn,onDirty)
- record=r; normal=caves; travel=fn; dirty=onDirty; model=D.new(r.seed,r.layout.bounds)
+ record=r; normal=caves; travel=fn; dirty=onDirty; model=D.new(r.seed,r.layout.bounds,r.cavePlan.geometry==2)
  local changed=not r.cavePlan.deep
  r.cavePlan.deep=r.cavePlan.deep or {version=1,opened={},blocked={}}
  plan=r.cavePlan.deep; assert(plan.version==1,"Unsupported deep cave version")

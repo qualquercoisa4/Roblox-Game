@@ -14,11 +14,23 @@ local entries,gates={},{}
 local deepDecorator
 function Caves.setDeepDecorator(fn) deepDecorator=fn end
 local function key(x,z) return x..":"..z end
+local function safeUpgrade(record)
+ -- Do not move existing underground structures, exhausted deposits, saved players or open gates.
+ local function underground(p) return type(p)=="table" and type(p[2])=="number" and p[2]<-184 end
+ if underground(record.position) then return false end
+ for _,m in pairs(record.members or {}) do if underground(m.position) then return false end end
+ for _,group in ipairs({record.buildings or {},record.benches or {},record.drops or {}}) do for _,e in pairs(group) do if underground(e.p) then return false end end end
+ if next(record.minedOres or {}) then return false end
+ local deep=record.cavePlan and record.cavePlan.deep
+ if deep and (next(deep.opened or {}) or next(deep.mined or {}) or next(deep.blocked or {})) then return false end
+ return true
+end
 function Caves.plan(record)
  local previous=record.cavePlan
  if previous and previous.starter then
   local changed=previous.networkVersion~=2
   previous.networkVersion=2
+  if previous.geometry==nil then previous.geometry=if safeUpgrade(record) then 2 else 1; changed=true end
   return previous,changed
  end
  local b=record.layout.bounds
@@ -35,6 +47,7 @@ function Caves.plan(record)
  Bits.eachChunk(record.treeTiles,function(x,z) protect(x,z,3) end)
  local result=previous or {version=1,sites={}}
  result.networkVersion=2
+ result.geometry=result.geometry or (if safeUpgrade(record) then 2 else 1)
  if not previous then
  for cz=math.floor(b.minZ/6),math.floor(b.maxZ/6) do
   for cx=math.floor(b.minX/6),math.floor(b.maxX/6) do
@@ -57,7 +70,7 @@ function Caves.plan(record)
    occupied[key(math.floor(p[1]/64),math.floor(p[3]/64))]=true
   end
  end
- local generator=Math.new(record.seed,record.width/8,b)
+ local generator=Math.new(record.seed,record.width/8,b,result.geometry==2)
  local candidates={}
  for z=-4,3 do for x=-4,3 do
   local k=key(x,z)
@@ -95,7 +108,7 @@ function Caves.init(record,travel,ensure)
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  Minerals.init(record)
  assert(plan.version==1,"Unsupported cave layout version")
- model=Math.new(seed,record.width/8,layout.bounds)
+ model=Math.new(seed,record.width/8,layout.bounds,plan.geometry==2)
  if plan.starter then
   workspace:SetAttribute("StarterCaveX",plan.starter.x)
   workspace:SetAttribute("StarterCaveZ",plan.starter.z)

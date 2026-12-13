@@ -38,3 +38,31 @@ for _,seed in ipairs({1,12345,999999937}) do
  local _,outside=c:sample(80,80); assert(outside==0)
 end
 print("Cave network connectivity and sampled clearance passed")
+
+-- Organic branch must remain deterministic and walkable at real voxel sample centres.
+for _,seed in ipairs({1,12345,999999937}) do
+ local c=C.new(seed,512,bounds,true); local other=C.new(seed,512,bounds,true)
+ local seen={["0:0"]=true}; local todo={{0,0}}; local idx=1
+ while idx<=#todo do
+  local x,z=todo[idx][1],todo[idx][2]; idx+=1
+  local a=c:hub(x,z); local f,h=c:sample(a.x,a.z); local f2,h2=other:sample(a.x,a.z)
+  assert(f==f2 and h==h2 and h>=4.5)
+  for dx=-1,1 do for dz=-1,1 do
+   if c:linked(x,z,x+dx,z+dz) then
+    assert(c:linked(x+dx,z+dz,x,z))
+    local k=(x+dx)..":"..(z+dz); if not seen[k] then seen[k]=true; table.insert(todo,{x+dx,z+dz}) end
+   end
+  end end
+ end
+ assert(#todo==81)
+end
+local Deep=require("../src/shared/DeepLayout")
+local wide={minX=-32,maxX=31,minZ=-32,maxZ=31}
+for _,seed in ipairs({12345,42}) do
+ local d=Deep.new(seed,wide,true); local other=Deep.new(seed,wide,true)
+ local gate=d:gate(2,2); assert(gate and math.floor(gate.x/64)==2 and math.floor(gate.z/64)==2)
+ local f,h=d:sample(gate.x,gate.z); local f2,h2=other:sample(gate.x,gate.z)
+ assert(f==f2 and h==h2 and h>=70)
+ local n=d:node(1,1); local _,room=d:sample(n.x,n.z); assert(room>=24)
+end
+print("Organic cave graph connectivity and deterministic deep gates passed")

@@ -10,6 +10,7 @@ local cfg=Items.Bee
 local wild,summoned,poison,shots={},{},{},{}
 local folder,loot,feedback,canUse
 local rng=Random.new()
+local queries=setmetatable({}, {__mode="k"})
 local function unit(d) return if d.Magnitude>.001 then d.Unit else Vector3.zAxis end
 local function get(p)
  local c=p.Character; local hr=c and c:FindFirstChild("HumanoidRootPart"); local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -41,7 +42,7 @@ local function makeBee(at,large)
  m:SetAttribute("BeeScale",s); m:PivotTo(CFrame.new(at)); m.Parent=folder; return m
 end
 local function params(char)
- local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,char}; q.IgnoreWater=true; q.RespectCanCollide=true; return q
+ local q=queries[char]; if not q then q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,char}; q.IgnoreWater=true; q.RespectCanCollide=true; queries[char]=q end; return q
 end
 local function clear(a,b,q)
  local d=b-a; return d.Magnitude<.01 or workspace:Raycast(a,d,q)==nil

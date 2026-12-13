@@ -146,10 +146,14 @@ local function animateUnderground(e,rig,base,motion,dt,now,age)
  if rig.lights then for _,light in ipairs(rig.lights) do light.Brightness=(if motion=="crouch" then 3.6 else 2.1)+math.sin(now*4)*.45 end end
  rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)
  local scale=Vector3.new(1/math.sqrt(rig.squash),rig.squash,1/math.sqrt(rig.squash))
- for _,v in ipairs(rig.parts) do
-  v.p.Size=v.size*scale*(if v.p==rig.core then 1+math.sin(now*4)*.13 else 1)
-  v.p.CFrame=base*CFrame.new(v.pose.Position*scale)*v.pose.Rotation
+ if not rig.bulkParts then rig.bulkParts={}; rig.bulkFrames={}; for i,v in ipairs(rig.parts) do rig.bulkParts[i]=v.p end end
+ local pulse=1+math.sin(now*4)*.13
+ for i,v in ipairs(rig.parts) do
+  local size=v.size*scale*(if v.p==rig.core then pulse else 1)
+  if v.p.Size~=size then v.p.Size=size end
+  rig.bulkFrames[i]=base*CFrame.new(v.pose.Position*scale)*v.pose.Rotation
  end
+ workspace:BulkMoveTo(rig.bulkParts,rig.bulkFrames,Enum.BulkMoveMode.FireCFrameChanged)
 end
 -- Compact, articulated shapes rather than hundreds of individual triangle wedges.
 local function shape(g,name,at,size,color,kind,rx,ry,rz)

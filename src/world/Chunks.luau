@@ -170,7 +170,9 @@ local function profile(cx,cz)
      if hit and hit.Normal.Y>.72 then Catalog.cactus(parent,px,hit.Position.Y,pz,rng:NextNumber(.65,1.15),rng:NextNumber(0,math.pi*2)) end
     end
    end
-   Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) local d,w=natural.river(px,pz); return natural.protect(px,pz)>=.55 and natural.biome(px,pz)=="jungle" and d>=w+10 end)
+   if History.versionAt(layout,"surface",x,z)>=4 then
+    Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) if natural.protect(px,pz)<.55 or natural.biome(px,pz)~="jungle" then return false end; local d,w=natural.river(px,pz); return d>=w+10 end)
+   end
    waterStrips(parent,x,z,height)
   end
  }

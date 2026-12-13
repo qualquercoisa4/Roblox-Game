@@ -205,8 +205,9 @@ local function pickupTick()
   local target,dist=nil,12
   for p,c in pairs(active) do
    if c.layer==layer then
-    local distance=(origin-c.pos).Magnitude
-    if distance<=96 then visible=true end
+    local offset=origin-c.pos; local squared=offset:Dot(offset)
+    if squared<=96*96 then visible=true end
+    local distance=if squared<=12*12 then math.sqrt(squared) else math.huge
     if distance<=12 and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
    end
   end

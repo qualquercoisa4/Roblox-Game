@@ -127,7 +127,7 @@ function Items.info(id)
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if d.ranged then " + munição" else "")) end
  if d.slam then table.insert(lines,"Onda de choque: 12 de dano") end
  if d.magic then table.insert(lines,"Mana: 5 por disparo") end
- if d.summon then table.insert(lines,"Alvo marcado: +30% dano da invocação") end
+ if d.summon then table.insert(lines,"Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then

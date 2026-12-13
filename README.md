@@ -222,3 +222,6 @@ Opaque merged ice slabs retain solid full depth and slippery physics. Item hover
 
 ### 0.1.20 — Accessory polish and crouch
 Cloak uses a strong per-character activation snapshot, applies fixed 70% transparency once, restores original transparency on stand/unequip/removal, and handles equipment changes. Crouch overrides R15 lower-body joints with bent knees, ankles, lowered pelvis and slow step cycle; R6 fallback due to missing knees. Distinct fitted boots and reinforced gloves share icon geometry; bright speed trails, more dust and brief ground-contact grace. Sprint hunger drain raised by about 24.4% at constant movement; walking unchanged. No change to the 30% boots speed bonus. In-game avatar and particle verification pending.
+
+### 0.1.21 — Achievement organization
+18 new achievements for snow ruins, loot, skeletons, boars, accessories, stone building, fences, loom, paintings and planting. Reorganized coordinates by progression, retained IDs and earned ledger, preserved hidden prerequisites, server-only events. No achievements in free worlds.

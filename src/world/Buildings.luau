@@ -11,6 +11,7 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layers=require(RS:WaitForChild("LayerRules"))
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local B={}
 local records,folder,player,allowed,dirty,notify
 local worldSeed,landscapePixels
@@ -129,7 +130,7 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
+   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; if e.ruin then Achievements.record(player,"snow_ruin"); Achievements.record(player,"ruin_chest") end; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
   end)
  end
 end
@@ -216,7 +217,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- if openChests[player]~=id then openChests[player]=id; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
+ if openChests[player]~=id then openChests[player]=id; if e.ruin then Achievements.record(player,"snow_ruin"); Achievements.record(player,"ruin_chest") end; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
@@ -296,7 +297,11 @@ function B.chestState(id)
 end
 function B.transfer(id,bag,options)
  local e=chest(id)
- if not e or not ChestRules.transfer(Items,bag,e.slots,options) then return false end
+ if not e then return false end
+ local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
+ local accessory=e.ruin and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
+ if not ChestRules.transfer(Items,bag,e.slots,options) then return false end
+ if accessory then Achievements.record(player,"ruin_accessory") end
  for who,openedId in pairs(openChests) do if openedId==id and who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
  return true
 end

@@ -109,6 +109,7 @@ local function armor()
  c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
  local boots,gloves,cloak=false,false,false
  for _,key in ipairs({"accessory1","accessory2","accessory3"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
+ if boots or gloves or cloak or inventory.gear.accessory1 or inventory.gear.accessory2 or inventory.gear.accessory3 then Achievements.record(player,"accessory_wear") end
  c:SetAttribute("WildsTrailBoots",boots); c:SetAttribute("WildsExcavationGloves",gloves); c:SetAttribute("WildsOldCloak",cloak)
  AccessoryModels.apply(c,boots,gloves,cloak)
  if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
@@ -488,13 +489,14 @@ local function attack(target,aim)
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}); if before-share<=0 and (e.kind=="slime" or e.kind=="hare") then Achievements.record(attacker,e.kind) end end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}); if before-share<=0 and (e.kind=="slime" or e.kind=="hare" or e.kind=="skeleton" or e.kind=="frozen_skeleton" or e.kind=="boar") then Achievements.record(attacker,e.kind) end end end
     end
    end
    if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end
    return
   end
   if not tree or not tree.Parent then return end
+  if (isPick or isAxe) and c:GetAttribute("WildsExcavationGloves") then Achievements.record(attacker,"gloves_use") end
   if isPick then
    if findOre(now,tree)==tree then mine(tree,d) end
   else
@@ -542,6 +544,8 @@ local function tickHunger(p)
  local boost=c.trailTime>=cfg.BootDelay; local stealth=c.cloakTime>=cfg.CloakDelay
  char:SetAttribute("WildsCrouching",crouch); char:SetAttribute("WildsStealth",stealth); char:SetAttribute("WildsBootBoost",boost)
  AccessoryModels.effects(char,boost,stealth)
+ if boost then Achievements.record(p,"boots_run") end
+ if stealth then Achievements.record(p,"cloak_hide") end
  local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*(if boost then cfg.BootMultiplier else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
@@ -691,7 +695,10 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  elseif action=="equipArmor" or action=="unequipArmor" then
   if not usable() or c~=inventory.revision then send(ack); return end
   local changed=if action=="equipArmor" then Inv.equip(Items,inventory,a,b) else Inv.unequip(Items,inventory,a,b)
-  if changed then if action=="equipArmor" and (b=="head" or b=="chest" or b=="legs") then Achievements.record(player,"armor_wear") end; onDirty(); armor(); equip() end; send(ack)
+  if changed then
+   if action=="equipArmor" then if b=="head" or b=="chest" or b=="legs" then Achievements.record(player,"armor_wear") else Achievements.record(player,"accessory_wear") end end
+   onDirty(); armor(); equip()
+  end; send(ack)
  elseif action=="craft" then
   if not root() or c~=inventory.revision then send(ack); return end
   for _,recipe in ipairs(Recipes) do
@@ -701,11 +708,11 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
-     local key=({abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
+     local key=({loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
       if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
-      if recipe.output:sub(1,5)=="wood_" then Achievements.record(player,"pieces",recipe.count or 1) end
+      if Items.recipeCategory(recipe.output)=="construction" then Achievements.record(player,"pieces",recipe.count or 1); if recipe.output:sub(1,6)=="stone_" then Achievements.record(player,"stone_build",recipe.count or 1) end end
      end
      onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name)
     else message(err) end
@@ -735,7 +742,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local rng=Random.new()
   if Edits.plant(cx,cz,"Tree_P_"..Http:GenerateGUID(false),{pos.X,pos.Y-.1,pos.Z},entry.folder,rng:NextInteger(1,4),rng:NextNumber(0,2*math.pi)) then
    slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
-   inventory.revision+=1; onDirty(); equip(); message("Semente plantada.")
+   inventory.revision+=1; Achievements.record(player,"plant_tree"); onDirty(); equip(); message("Semente plantada.")
   else message("Limite de árvores plantadas atingido.") end
   send(ack)
  elseif action=="clearStump" then
@@ -779,11 +786,15 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    if slot.id=="bench" then Achievements.record(player,"bench")
    elseif slot.id=="furnace" then Achievements.record(player,"furnace")
    elseif slot.id=="anvil" then Achievements.record(player,"anvil_place")
+   elseif slot.id=="loom" then Achievements.record(player,"loom_place")
    elseif slot.id=="torch" or slot.id=="colored_torch" then Achievements.record(player,"torch")
    elseif slot.id=="campfire" then Achievements.record(player,"fire_place")
    elseif BuildModels.isPiece(slot.id) then
     if slot.id=="wood_foundation" then Achievements.record(player,"foundation") end
-    if slot.id:sub(1,5)=="wood_" then Achievements.record(player,"home"); Achievements.record(player,"architect") end
+    if Items.recipeCategory(slot.id)=="construction" then Achievements.record(player,"home"); Achievements.record(player,"architect") end
+    if slot.id:sub(1,6)=="stone_" then Achievements.record(player,"stone_place") end
+    if slot.id=="wood_fence" or slot.id=="wood_gate" then Achievements.record(player,"fence_place") end
+    if slot.id=="painting_landscape" or slot.id=="painting_sunset" then Achievements.record(player,"painting_place") end
     if slot.id=="chest" then Achievements.record(player,"chest") end
    end
    if p:GetAttribute("WildsGameMode")~="free" then slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end end

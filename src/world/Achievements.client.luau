@@ -153,7 +153,7 @@ local function drawDetail()
 end
 local function refresh()
  done=state and Rules.completed(state) or {}
- local count=0; for _ in pairs(done) do count+=1 end
+ local count=0; for _,n in ipairs(Rules.nodes) do if done[n.id] then count+=1 end end
  local revealed=0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then revealed+=1 end end
  total.Text=count.." / "..revealed
  if not Rules.byId[selected] or not Rules.revealed(Rules.byId[selected],done) then selected=(state and state.pinned) or "journey" end
@@ -203,7 +203,8 @@ local function setOpen(value)
  if value then
   selected=state.pinned or selected; build()
   local size=scroll.AbsoluteWindowSize
-  zoom=math.clamp(math.min((size.X-32)/(maxX*90+57),(size.Y-32)/(maxY*90+57)),.58,1)
+  local vx,vy=0,0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then vx=math.max(vx,n.x); vy=math.max(vy,n.y) end end
+  zoom=math.clamp(math.min((size.X-32)/(vx*90+57),(size.Y-32)/(vy*90+57)),.58,1)
   layout(); refresh()
   local n=Rules.byId[selected]
   if n then scroll.CanvasPosition=Vector2.new(math.max(0,16+n.x*90*zoom-scroll.AbsoluteWindowSize.X/2),math.max(0,16+n.y*90*zoom-scroll.AbsoluteWindowSize.Y/2)) end

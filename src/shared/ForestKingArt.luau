@@ -156,8 +156,8 @@ function Art.ancestralTree(at,height)
  angularLeaf(crown,V(-.55,39.5,.2),V(24,19,22),leafLight,.3)
  angularLeaf(crown,V(3.5,34.5,-5.5),V(19,12,17.5),leaf,.8)
  -- An exposed forest heart embedded in the bark, visible from the front.
- local heart=group(m,"ForestHeart",V(0,5.8,-4.55))
- local gem=part(heart,"GreenCore",V(2.25,3.15,1.65),CFrame.new(0,5.8,-4.55)*CFrame.Angles(0,math.pi/4,.16),C(64,255,112),Enum.Material.Neon,false)
+ local heart=group(m,"ForestHeart",V(0,5.8,-4.8))
+ local gem=part(heart,"GreenCore",V(2.25,3.15,1.65),CFrame.new(0,5.8,-4.8)*CFrame.Angles(0,math.pi/4,.16),C(64,255,112),Enum.Material.Neon,false)
  for _,s in ipairs({-1,1}) do
   part(heart,"BarkFrame",V(.65,3.75,.8),CFrame.new(s*1.24,5.8,-4.45)*CFrame.Angles(0,0,s*.21),darkWood,Enum.Material.Wood,false)
   local vein=part(heart,"GlowingVein",V(.20,2.6,.19),CFrame.new(s*.85,7.45,-4.7)*CFrame.Angles(0,0,-s*.43),C(110,255,147),Enum.Material.Neon,false)

@@ -117,7 +117,7 @@ local function hostile(e)
  return e.kind~="hare" and e.kind~="penguin"
 end
 local function valid(m,ownerLayer,origin,range)
- local e=Creatures.targets()[m]; return e and e.hp>0 and e.root.Parent and e.layer==ownerLayer and (e.root.Position-origin).Magnitude<=range and hostile(e) and e or nil
+ local e=Creatures.targets()[m]; return e and e.hp>0 and not e.invulnerable and e.root.Parent and e.layer==ownerLayer and (e.root.Position-origin).Magnitude<=range and hostile(e) and e or nil
 end
 function B.cast(p,target,aim)
  local c,hr=get(p); if not hr or not canUse(p) then return false end

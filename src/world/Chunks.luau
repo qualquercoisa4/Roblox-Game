@@ -245,7 +245,7 @@ function Chunk.generate(cx,cz)
       local p=obj:GetPivot().Position
       -- Only clear ordinary vegetation in the new ruin footprint, not entrances or resources.
       local name=string.lower(obj.Name)
-      if (if s.design==2 then (math.abs(p.X-s.x)<34 and math.abs(p.Z-s.z)<34) or (math.abs(p.X-s.x)<8 and p.Z>s.z+30 and p.Z<s.z+47) else math.abs(p.X-s.x)<19 and math.abs(p.Z-s.z)<25) and (name:find("tree") or name:find("pine") or name:find("grass") or name:find("bush") or name:find("fern")) then obj:Destroy() end
+      if not obj:GetAttribute("AncestralTree") and (if s.design==2 then (math.abs(p.X-s.x)<34 and math.abs(p.Z-s.z)<34) or (math.abs(p.X-s.x)<8 and p.Z>s.z+30 and p.Z<s.z+47) else math.abs(p.X-s.x)<19 and math.abs(p.Z-s.z)<25) and (name:find("tree") or name:find("pine") or name:find("grass") or name:find("bush") or name:find("fern")) then obj:Destroy() end
      end
     end end
    end end

@@ -158,6 +158,12 @@
         },
         "BeeArt": {
           "$path": "src/world/BeeArt.client.luau"
+        },
+        "ForestKingArtClient": {
+          "$path": "src/world/ForestKing.client.luau"
+        },
+        "SacredTreeArtClient": {
+          "$path": "src/world/SacredTree.client.luau"
         }
       },
       "StarterCharacterScripts": {

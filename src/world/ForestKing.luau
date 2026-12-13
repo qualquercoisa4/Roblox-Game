@@ -35,7 +35,7 @@ local function candidates(contexts)
  local list={}
  for p in pairs(contexts) do
   local c=p.Character; local hr=c and c:FindFirstChild("HumanoidRootPart"); local h=c and c:FindFirstChildOfClass("Humanoid")
-  if p.Parent and hr and h and h.Health>0 and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") and p:GetAttribute("WildsGameMode")~="free" and allowed(p) then table.insert(list,{p=p,c=c,root=hr,h=h}) end
+  if p.Parent and hr and h and h.Health>0 and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") and allowed(p) then table.insert(list,{p=p,c=c,root=hr,h=h}) end
  end
  return list
 end
@@ -117,7 +117,7 @@ function B.hit(model,amount,attacker)
  return true
 end
 local function hurt(v,kind,at,knock)
- if not v or v.h.Health<=0 or not allowed(v.p) then return false end
+ if not v or v.h.Health<=0 or not allowed(v.p) or v.p:GetAttribute("WildsGameMode")=="free" then return false end
  if os.clock()<(v.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.IgnoreWater=true
  local origin=at+V(0,2,0); local d=v.root.Position-origin
@@ -190,7 +190,7 @@ local function tickShots(dt,list)
   if seg.Magnitude>.01 and workspace:Raycast(before,seg,q) then dead=true end
   for _,v in ipairs(list) do
    local d=v.root.Position-before; local along=math.clamp(d:Dot(unit(seg)),0,seg.Magnitude)
-   if not s.hit[v.p] and (d-unit(seg)*along).Magnitude<(if s.kind=="spit" then 2.5 else 7.5) then
+   if not dead and not s.hit[v.p] and (d-unit(seg)*along).Magnitude<(if s.kind=="spit" then 2.5 else 7.5) then
     s.hit[v.p]=true; hurt(v,s.kind,before,if s.kind=="spit" then 8 else 32); if s.kind~="roll" then dead=true end
    end
   end
@@ -214,14 +214,17 @@ function B.tick(contexts,dt)
  local target,distance=nearest(e.pos,list,220)
  if id=="death" then if t>=Motion.ById.death.duration then discard() end; return end
  if not target then
-  if id~="emerge" then e.record.p=arr(e.pos); dirty(); discard() end
+  e.record.p=arr(e.pos); dirty(); discard()
   return
  end
  e.cooldown=math.max(0,e.cooldown-dt); e.grabCooldown=math.max(0,e.grabCooldown-dt)
  if id=="emerge" then
   if t>=2.1 and not e.record.crater then
-   e.record.crater=true; Progress.crater(e.id,vec(e.record.origin),Chunk.entries())
-   local g=ground(e.pos); if g then e.pos=g end; e.record.p=arr(e.pos); dirty()
+   e.record.crater=true; e.craterFrom=e.pos; Progress.crater(e.id,vec(e.record.origin),Chunk.entries())
+   e.craterGoal=ground(e.pos) or e.pos; dirty()
+  end
+  if e.craterFrom and e.craterGoal then
+   local u=math.clamp((t-2.1)/1.55,0,1); e.pos=e.craterFrom:Lerp(e.craterGoal,u*u*(3-2*u))
   end
   if t>=4.8 then e.record.emerged=true; dirty(); clip("idle") end
  elseif id=="idle" then
@@ -288,7 +291,7 @@ function B.tick(contexts,dt)
   end
   if t>=4.7 then clip("idle") end
  elseif id=="grab" then
-  if crossed(t,.22) and distance<14 and math.abs(target.root.Position.Y-e.pos.Y)<10 then e.grab=target end
+  if crossed(t,.22) and target.p:GetAttribute("WildsGameMode")~="free" and distance<14 and math.abs(target.root.Position.Y-e.pos.Y)<10 then e.grab=target end
   if e.grab and t<.85 then
    local v=e.grab; if v.h.Health>0 and allowed(v.p) then v.root.AssemblyLinearVelocity=V(0,0,0); v.root.CFrame=CFrame.new(e.pos+e.dir*10.6+V(0,1+12*math.clamp((t-.22)/.53,0,1),0)) end
   elseif e.grab and crossed(t,.85) then local v=e.grab; hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=e.dir*50+V(0,68,0) end; e.grab=nil end

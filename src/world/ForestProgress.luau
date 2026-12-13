@@ -82,7 +82,7 @@ function P.crater(id,at,entries)
  end
 end
 function P.victory(id,at,entry)
- if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=os.time()+3}; dirty() end
+ if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3}; dirty() end
  data.active=nil; dirty()
  -- The marker is created after the death pose; saved sites also restore on chunk load.
  task.delay(3,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)

@@ -15,12 +15,12 @@ local fly=button(gui,"Voar [V]",UDim2.fromOffset(76,32),UDim2.new(0,12,.55,0))
 local up=button(gui,"Subir",UDim2.fromOffset(53,42),UDim2.new(1,-65,1,-151))
 local down=button(gui,"Descer",UDim2.fromOffset(53,42),UDim2.new(1,-124,1,-151))
 local panel=Instance.new("Frame"); panel.Size=UDim2.new(1,-24,1,-24); panel.Position=UDim2.fromOffset(12,12); panel.BackgroundColor3=Color3.fromRGB(16,36,31); panel.BorderSizePixel=0; panel.Active=true; panel.Visible=false; panel.Parent=gui
-local title=button(panel,"TERMINAL · /ajuda",UDim2.new(1,-96,0,34),UDim2.fromOffset(5,5)); title.Active=false
+local title=button(panel,"TERMINAL · /help",UDim2.new(1,-96,0,34),UDim2.fromOffset(5,5)); title.Active=false
 local close=button(panel,"Fechar",UDim2.fromOffset(80,34),UDim2.new(1,-85,0,5))
-local entry=Instance.new("TextBox"); entry.Size=UDim2.new(1,-98,0,38); entry.Position=UDim2.fromOffset(5,44); entry.BackgroundColor3=Color3.fromRGB(31,53,45); entry.TextColor3=Color3.fromRGB(247,239,218); entry.TextSize=15; entry.TextXAlignment=Enum.TextXAlignment.Left; entry.Text=""; entry.PlaceholderText="/ajuda"; entry.ClearTextOnFocus=false; entry.Parent=panel
+local entry=Instance.new("TextBox"); entry.Size=UDim2.new(1,-98,0,38); entry.Position=UDim2.fromOffset(5,44); entry.BackgroundColor3=Color3.fromRGB(31,53,45); entry.TextColor3=Color3.fromRGB(247,239,218); entry.TextSize=15; entry.TextXAlignment=Enum.TextXAlignment.Left; entry.Text=""; entry.PlaceholderText="/help"; entry.ClearTextOnFocus=false; entry.Parent=panel
 local send=button(panel,"Executar",UDim2.fromOffset(84,38),UDim2.new(1,-89,0,44))
 local scroll=Instance.new("ScrollingFrame"); scroll.Size=UDim2.new(1,-10,1,-92); scroll.Position=UDim2.fromOffset(5,87); scroll.BackgroundTransparency=1; scroll.ScrollBarThickness=5; scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.CanvasSize=UDim2.new(); scroll.Parent=panel
-local out=Instance.new("TextLabel"); out.Size=UDim2.new(1,-12,0,0); out.AutomaticSize=Enum.AutomaticSize.Y; out.TextWrapped=true; out.TextXAlignment=Enum.TextXAlignment.Left; out.TextYAlignment=Enum.TextYAlignment.Top; out.TextColor3=Color3.fromRGB(225,232,213); out.Font=Enum.Font.Code; out.TextSize=14; out.BackgroundTransparency=1; out.Text="Digite /ajuda para consultar os comandos."; out.Parent=scroll
+local out=Instance.new("TextLabel"); out.Size=UDim2.new(1,-12,0,0); out.AutomaticSize=Enum.AutomaticSize.Y; out.TextWrapped=true; out.TextXAlignment=Enum.TextXAlignment.Left; out.TextYAlignment=Enum.TextYAlignment.Top; out.TextColor3=Color3.fromRGB(225,232,213); out.Font=Enum.Font.Code; out.TextSize=14; out.BackgroundTransparency=1; out.Text="Digite /help para consultar os comandos."; out.Parent=scroll
 local history={}; local cursor=1; local open=false
 local function ready() return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsTransition") end
 local function blocked() return not ready() or p:GetAttribute("WildsMenuOpen") or p:GetAttribute("WildsMapOpen") or p:GetAttribute("WildsInventoryOpen") or p:GetAttribute("WildsAchievementsOpen") end
@@ -50,7 +50,7 @@ UIS.InputBegan:Connect(function(input,processed)
   return
  end
  if processed or UIS:GetFocusedTextBox() or blocked() then return end
- if input.KeyCode==Enum.KeyCode.T then show(true) elseif input.KeyCode==Enum.KeyCode.V and workspace:GetAttribute("WildsGameMode")=="free" then event:FireServer("flight") end
+ if input.KeyCode==Enum.KeyCode.T then show(true) elseif input.KeyCode==Enum.KeyCode.V and p:GetAttribute("WildsGameMode")=="free" then event:FireServer("flight") end
 end)
 local upTouch,downTouch
 up.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.Touch then upTouch=i end end)
@@ -62,7 +62,7 @@ local acc=0
 Run.RenderStepped:Connect(function(dt)
  if open and blocked() then show(false) end
  local visible=not blocked() and not open
- local free=workspace:GetAttribute("WildsGameMode")=="free"; local flying=p:GetAttribute("WildsFlying")==true
+ local free=p:GetAttribute("WildsGameMode")=="free"; local flying=p:GetAttribute("WildsFlying")==true
  terminal.Visible=visible; fly.Visible=visible and free and UIS.TouchEnabled; fly.Text=Language.text(if flying then "Pousar" else "Voar")
  up.Visible=visible and flying and UIS.TouchEnabled; down.Visible=up.Visible
  acc+=dt; if acc<.1 or not flying then return end; acc=0

@@ -140,3 +140,14 @@ assert(Commands.coord("~10",100)==110 and Commands.coord("~",3)==3 and Commands.
 assert(not Commands.canModify(false,"free") and Commands.canModify(true,"free") and not Commands.canModify(true,"survival"))
 assert(Commands.item("14",{torch=true})=="torch")
 print("Free mode command and authorization rules passed")
+
+assert(Commands.mode("survival")=="survival" and Commands.mode("s")=="survival" and Commands.mode("1")=="survival")
+assert(Commands.mode("free")=="free" and Commands.mode("f")=="free" and Commands.mode("0")=="free")
+assert(Commands.mode("2")==nil)
+assert(Commands.parse("/dar wood")=="give" and Commands.parse("/modo me s")=="mode")
+local host={Name="Host"}; local guest={Name="Guest"}; local roster={host,guest}
+assert(Commands.targets("@gUeSt",host,roster)[1]==guest and #Commands.targets("all",host,roster)==2)
+assert(Commands.targets("me",host,roster)[1]==host and #Commands.targets("@Gu",host,roster)==0)
+assert(Commands.memberMode(false,"free","free")=="survival" and Commands.memberMode(true,"survival","free")=="survival")
+assert(Commands.canTarget(true,true,"survival",false) and not Commands.canTarget(true,false,"free",false) and Commands.canTarget(true,false,"free",true) and not Commands.canTarget(false,true,"free",true))
+print("Multiplayer modes, command aliases, exact targets and permissions passed")

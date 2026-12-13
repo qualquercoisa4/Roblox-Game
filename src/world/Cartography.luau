@@ -86,8 +86,8 @@ function Map.add(p,saved)
  else data.migrated=true end
  states[p]=s
 end
-function Map.reveal(p)
- local s=states[p]; if not s or workspace:GetAttribute("WildsGameMode")~="free" or s.revealing then return false end
+function Map.reveal(p,admin)
+ local s=states[p]; if not s or not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") or s.revealing then return false end
  s.revealing=true
  task.spawn(function()
   local step=s.data.step
@@ -97,7 +97,7 @@ function Map.reveal(p)
    local minZ=math.floor((bounds.minZ-pad)*64/step); local maxZ=math.ceil((bounds.maxZ+pad+1)*64/step)-1
    local count=0
    for z=minZ,maxZ do for x=minX,maxX do
-    if states[p]~=s or workspace:GetAttribute("WildsGameMode")~="free" then s.revealing=false; return end
+    if states[p]~=s or not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") then s.revealing=false; return end
     sample(s,which,x,z); count+=1
     if count%128==0 then task.wait() end
    end end

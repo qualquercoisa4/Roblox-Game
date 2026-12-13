@@ -9,7 +9,7 @@ function R.parse(raw)
  if type(raw)~="string" or #raw>180 then return nil,{} end
  local args={}; for word in raw:gmatch("%S+") do table.insert(args,word) end
  local cmd=R.plain(table.remove(args,1) or ""):gsub("^/","")
- local aliases={help="ajuda",clear="limpar",teleport="tp",gamemode="modo",fly="voar",items="itens",give="dar",time="hora",heal="curar",locate="localizar"}
+ local aliases={ajuda="help",limpar="clear",teleport="tp",gamemode="mode",modo="mode",voar="fly",itens="items",dar="give",hora="time",curar="heal",localizar="locate",inverter="invert",peca="piece",agua="water",position="pos",revelar="reveal"}
  return aliases[cmd] or cmd,args
 end
 function R.number(s)
@@ -26,6 +26,32 @@ end
 function R.item(token,defs)
  local id=R.Legacy[tonumber(token) or -1] or token
  return if defs[id] then id else nil
+end
+function R.mode(token)
+ local s=R.plain(token)
+ if s=="survival" or s=="s" or s=="1" or s=="sobrevivencia" then return "survival" end
+ if s=="free" or s=="f" or s=="creative" or s=="c" or s=="0" or s=="livre" or s=="criativo" then return "free" end
+end
+function R.isSelector(token)
+ return type(token)=="string" and (token:sub(1,1)=="@" or token:lower()=="me" or token:lower()=="all")
+end
+-- Exact Roblox usernames only; never guess by display name or prefix.
+function R.targets(token,issuer,players)
+ if type(token)~="string" then return {} end
+ local s=token:lower()
+ if s=="me" or s=="@me" then return {issuer} end
+ if s=="all" or s=="@all" then return table.clone(players) end
+ if s:sub(1,1)~="@" then return {} end
+ for _,p in ipairs(players) do if p.Name:lower()==s:sub(2) then return {p} end end
+ return {}
+end
+function R.memberMode(freeWorld,saved,default)
+ if not freeWorld then return "survival" end
+ if saved=="free" or saved=="survival" then return saved end
+ return if default=="survival" then "survival" else "free"
+end
+function R.canTarget(freeWorld,owner,mode,selfOnly)
+ return freeWorld==true and (owner==true or (mode=="free" and selfOnly==true))
 end
 function R.canModify(freeWorld,mode) return freeWorld==true and mode=="free" end
 return R

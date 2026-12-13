@@ -16,6 +16,7 @@ local Survival=require(script.Parent:WaitForChild("Survival"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Cartography=require(script.Parent:WaitForChild("Cartography"))
 local FreeMode=require(script.Parent:WaitForChild("FreeMode"))
+local CommandRules=require(RS:WaitForChild("CommandRules"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Directory=require(script.Parent:WaitForChild("WorldDirectory"))
 local LOBBY=106517157314333
@@ -101,7 +102,7 @@ local function save(release)
  for uid,h in pairs(Survival.hungerSnapshot()) do members[uid]=members[uid] or {}; members[uid].hunger=h end
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
  local own=members[tostring(ownerId)] or {}
-	for p in pairs(readyPlayers) do local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].flying=p:GetAttribute("WildsFlying")==true end
+	for p in pairs(readyPlayers) do local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].flying=p:GetAttribute("WildsFlying")==true; members[uid].gameMode=p:GetAttribute("WildsGameMode") end
  local snapshot={gameMode=workspace:GetAttribute("WildsGameMode"),edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
 	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
@@ -226,7 +227,7 @@ end
 local function commandTeleport(p,x,y,z,which,spawnCommand)
  if transitioning or closing or released or not readyPlayers[p] then return "Aguarde a passagem atual." end
  local cx,cz=math.floor(x/64),math.floor(z/64)
- if not (if which=="cave" then Caves.valid(cx,cz) else Chunk.land(cx,cz)) then return "Destino fora do continente." end
+ if not (if which=="cave" then Caves.valid(cx,cz) else Chunk.valid(cx,cz)) then return "Destino fora do continente." end
  local char=p.Character; local root=char and char:FindFirstChild("HumanoidRootPart"); local hum=char and char:FindFirstChildOfClass("Humanoid")
  if not root or not hum then return "Personagem indisponível." end
  transitioning=true
@@ -238,7 +239,7 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
   while not cover.covered and p.Parent and os.clock()-cover.start<8 do task.wait(.05) end
   assert(cover.covered and p.Parent and char==p.Character,"cover")
   prewarm(cx,cz,which,2)
-  local floor=layerGround(x,z,which); local standY=floor+math.max(3,hum.HipHeight+root.Size.Y/2+.5)
+  local floor=layerGround(x,z,which); local built=Survival.prepareBuildings(Vector3.new(x,floor,z),which); if built and built>floor then floor=built end; local standY=floor+math.max(3,hum.HipHeight+root.Size.Y/2+.5)
   if which=="cave" then local caveFloor,clearance=Caves.height(x,z); assert(clearance>8,"solid cave"); standY=math.clamp(y,standY,math.max(standY,caveFloor+clearance-3)) else
    if not spawnCommand then standY=math.clamp(y,standY,170) end
   end
@@ -255,7 +256,7 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
  end)
  if root.Parent then root.Anchored=false end
  passageReady[p]=nil; transitioning=false; if p.Parent then p:SetAttribute("WildsTransition",false) end
- return if ok then "Teleporte concluído." else "Destino indisponível ou obstruído."
+ return if ok then "Teleport complete." else "Destination unavailable or blocked."
 end
 local function updateVisibility(p,position,which)
  local valid=if which=="cave" then Caves.valid else Chunk.valid
@@ -286,6 +287,8 @@ local function loadPlayer(player)
  if not player.Parent then return end
  respawns[player]=Vector3.new(position.X,y,position.Z)
  player:SetAttribute("WildsLayer",which)
+ player:SetAttribute("WildsGameMode",CommandRules.memberMode(config.freeWorld==true,saved.gameMode,config.gameMode))
+ saved.gameMode=player:GetAttribute("WildsGameMode")
  readyPlayers[player]=true
  Survival.add(player,saved.inventory,saved.hunger)
  members[uid]=saved; saved.achievements=Achievements.add(player,saved.achievements)
@@ -308,7 +311,7 @@ local function loadPlayer(player)
   updateVisibility(player,root.Position,player:GetAttribute("WildsLayer") or "surface")
   root.Anchored=false; player:SetAttribute("WildsSpawnReady",true)
   local ff=character:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
-  if workspace:GetAttribute("WildsGameMode")=="free" then local shield=Instance.new("ForceField"); shield.Name="FreeProtection"; shield.Visible=false; shield.Parent=character; hum.Health=hum.MaxHealth end
+  if player:GetAttribute("WildsGameMode")=="free" then local shield=Instance.new("ForceField"); shield.Name="FreeProtection"; shield.Visible=false; shield.Parent=character; hum.Health=hum.MaxHealth end
   if saved.flying then FreeMode.restore(player,true); saved.flying=false end
   healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
@@ -354,7 +357,7 @@ local function start(player,record)
 	Chunk.init(record.seed,size,record.generator,record)
 	Caves.init(record,travel,Chunk.generate)
  Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)
- FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return if p:GetAttribute("WildsLayer")=="cave" then Caves.has(x,z) else Chunk.has(x,z) end})
+ FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,setMode=function(p,value) local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].gameMode=value; members[uid].flying=false end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return if p:GetAttribute("WildsLayer")=="cave" then Caves.has(x,z) else Chunk.has(x,z) end})
 	if upgradeCave then
 		-- Old cave geometry may have been isolated; relocate old subterranean drops to a safe junction.
 		for _,drop in pairs(record.drops or {}) do
@@ -543,7 +546,7 @@ Players.PlayerAdded:Connect(added)
 Players.PlayerRemoving:Connect(function(p)
  Cartography.remove(p)
 	if readyPlayers[p] then
-  capture(p); local uidFlight=tostring(p.UserId); members[uidFlight]=members[uidFlight] or {}; members[uidFlight].flying=p:GetAttribute("WildsFlying")==true; local hunger=Survival.hunger(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end; if hunger~=nil then members[uid].hunger=hunger end
+  capture(p); local uidFlight=tostring(p.UserId); members[uidFlight]=members[uidFlight] or {}; members[uidFlight].flying=p:GetAttribute("WildsFlying")==true; members[uidFlight].gameMode=p:GetAttribute("WildsGameMode"); local hunger=Survival.hunger(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end; if hunger~=nil then members[uid].hunger=hunger end
   if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=if positions[uid][2]< -184 then "cave" else "surface" end
   if healths[uid] then members[uid].health=healths[uid] end
  end

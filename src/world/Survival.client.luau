@@ -379,7 +379,7 @@ for _,id in ipairs(ids) do
  renderModel(view,id)
  local name=label(row,def.name.." · "..id,UDim2.fromOffset(45,0),UDim2.new(1,-143,1,0),13); name.TextXAlignment=Enum.TextXAlignment.Left
  local add=button(row,"Adicionar",UDim2.new(1,-94,0,4),UDim2.fromOffset(91,35))
- add.Activated:Connect(function() if open and tab=="free" and workspace:GetAttribute("WildsGameMode")=="free" then remote:FireServer("freeGive",id) end end)
+ add.Activated:Connect(function() if open and tab=="free" and player:GetAttribute("WildsGameMode")=="free" then remote:FireServer("freeGive",id) end end)
  rows[id]=row
 end
 end
@@ -395,7 +395,7 @@ refreshCraft=function()
  if tab=="bench" and not near then tab="hand" end
  if tab=="furnace" and not furnaceId then tab="bag"; furnaceSource=nil; source=false end
  benchTab.Visible=near; furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
- local free=workspace:GetAttribute("WildsGameMode")=="free"; freeTab.Visible=free
+ local free=player:GetAttribute("WildsGameMode")=="free"; freeTab.Visible=free
  if not free and tab=="free" then tab="bag" end
  local shown={bagTab,handTab}; if free then table.insert(shown,freeTab) end; if near then table.insert(shown,benchTab) end; if nearAnvil then table.insert(shown,anvilTab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
@@ -461,8 +461,8 @@ local function switchTab(t)
  tab=t; source=false; furnaceSource=nil; chestSource=nil; split=false; pointer=nil; refresh()
 end
 bagTab.Activated:Connect(function() switchTab("bag") end)
-freeTab.Activated:Connect(function() if workspace:GetAttribute("WildsGameMode")=="free" then switchTab("free") end end)
-workspace:GetAttributeChangedSignal("WildsGameMode"):Connect(refresh)
+freeTab.Activated:Connect(function() if player:GetAttribute("WildsGameMode")=="free" then switchTab("free") end end)
+player:GetAttributeChangedSignal("WildsGameMode"):Connect(refresh)
 handTab.Activated:Connect(function() switchTab("hand") end)
 benchTab.Activated:Connect(function() if player:GetAttribute("NearWorkbench") then switchTab("bench") end end)
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)

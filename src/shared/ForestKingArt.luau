@@ -81,15 +81,17 @@ function Art.forestKing(at,height)
  local face=group(body,"Face",V(0,8.65,-3.3))
  local mouth=woodLobe(face,"MouthRim",V(0,8.35,-3.23),V(6.4,2.7,1.55),darkWood,0)
  local recess=part(face,"MouthShadow",V(5.05,1.72,.32),CFrame.new(0,8.45,-4.04),C(31,25,19),Enum.Material.SmoothPlastic,false)
+ local jaw=group(face,"JawHinge",V(0,8.12,-3.12))
+ -- Upper teeth remain fixed; the lower row and chin rotate together at the hinge.
  for row=0,1 do
   for i=1,6 do
    local x=(i-3.5)*.81; local y=8.45+(row-.5)*.83
    local edge=math.abs(i-3.5)/2.5
-   local p=part(face,"Tooth",V(.72,.69-edge*.11,.47),CFrame.new(x,y,-4.28+edge*.12)*CFrame.Angles(0,edge*.07*math.sign(x),math.sign(x)*.055*edge),C(226,221,198),Enum.Material.SmoothPlastic,false)
+   local p=part(if row==0 then jaw else face,"Tooth",V(.72,.69-edge*.11,.47),CFrame.new(x,y,-4.28+edge*.12)*CFrame.Angles(0,edge*.07*math.sign(x),math.sign(x)*.055*edge),C(226,221,198),Enum.Material.SmoothPlastic,false)
   end
  end
  -- A low, strong jaw and two broken-bark ridges frame the mouth, not a cartoon face decal.
- woodLobe(face,"Jaw",V(0,6.93,-2.89),V(5.8,1.5,2.0),bark,0)
+ woodLobe(jaw,"Jaw",V(0,6.93,-2.89),V(5.8,1.5,2.0),bark,0)
  for _,s in ipairs({-1,1}) do
   woodLobe(face,"CheekBark",V(s*3.1,8.6,-2.74),V(1.55,3.1,1.55),bark,s*.2)
  end
@@ -108,6 +110,8 @@ function Art.forestKing(at,height)
   local arm=group(m,"Shoulder"..suffix,shoulder)
   loft(arm,{{shoulder,2.35,2.3},{V(s*6.8,10.8,.35),3.0,3.05},{V(s*9.55,9.1,.2),2.65,2.6},{elbow,2.05,2.02}},9,wood,Enum.Material.Wood,false)
   local fore=group(arm,"Elbow"..suffix,elbow)
+  -- Overlapping faceted elbow joint covers the rotating loft's seam.
+  woodLobe(fore,"ElbowJoint",elbow,V(4.15,4.05,4.15),bark,0)
   loft(fore,{{elbow,2.08,2.05},{V(s*10.1,4.45,-.95),2.24,2.3},{V(s*8.65,3.05,-2.05),2.2,2.32},{wrist,2.02,2.05}},9,bark,Enum.Material.Wood,false)
   local hand=group(fore,"Wrist"..suffix,wrist)
   woodLobe(hand,"ClenchedPalm",V(s*5.9,2.8,-3.78),V(4.9,5.8,4.4),wood,s*.16)

@@ -290,6 +290,9 @@
       },
       "ForestKingArt": {
         "$path": "src/shared/ForestKingArt.luau"
+      },
+      "ForestKingMotion": {
+        "$path": "src/shared/ForestKingMotion.luau"
       }
     }
   }

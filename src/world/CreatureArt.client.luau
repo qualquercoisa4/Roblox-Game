@@ -101,6 +101,38 @@ local function makeSlime(model,variant,high)
  local triangles=G.ellipsoid(model,cf(0,.39,0),v(.94,.80,.94),color,if high then 10 else 6,if high then 5 else 3,0)
  return {triangles=triangles,squash=1,cf=nil}
 end
+local function makeUndergroundSlime(model,kind,ore)
+ local abyss=kind=="abyss_slime"; local rig={parts={},squash=1}
+ local function piece(name,size,pose,color,material,shape,alpha)
+  local p=part(model,name); p.Size=size; p.CFrame=pose; p.Color=color; p.Material=material; p.Shape=shape or Enum.PartType.Block; p.Transparency=alpha or 0
+  table.insert(rig.parts,{p=p,pose=pose,size=size}); return p
+ end
+ if abyss then
+  piece("StoneBody",Vector3.new(7.5,5.8,7.5),CFrame.new(0,2.9,0),Color3.fromRGB(45,58,71),Enum.Material.Slate,Enum.PartType.Ball)
+  for j=1,9 do local a=j*math.pi*2/9; local r=2.5+math.sin(j*2)*.4
+   piece("RockPlate",Vector3.new(1.7,1.9,1.45),CFrame.new(math.cos(a)*r,1.5+math.sin(j)*.35,math.sin(a)*r)*CFrame.Angles(.2,a,.28),Color3.fromRGB(70+j*2,78+j,91+j),Enum.Material.Slate)
+   piece("Crystal",Vector3.new(.62,1.8+math.sin(j)*.6,.62),CFrame.new(math.cos(a)*r*.82,4.4+math.sin(j)*.45,math.sin(a)*r*.82)*CFrame.Angles(math.sin(a)*.45,a,math.cos(a)*.45),Color3.fromRGB(67,203,255),Enum.Material.Neon)
+  end
+  rig.core=piece("PressureCore",Vector3.new(1.18,1.18,1.18),CFrame.new(0,2.85,-3.36),Color3.fromRGB(102,224,255),Enum.Material.Neon,Enum.PartType.Ball)
+  for i=-1,1 do piece("CoreFrame",Vector3.new(.36,.85,.38),CFrame.new(i*.64,3.1,-3.52)*CFrame.Angles(0,0,i*.5),Color3.fromRGB(59,78,94),Enum.Material.Slate) end
+ else
+  if ore then
+   local color=if ore=="coal" then Color3.fromRGB(35,34,35) elseif ore=="iron_ore" then Color3.fromRGB(173,113,82) else Color3.fromRGB(171,181,181)
+   piece("ContainedOre",Vector3.new(.58,.54,.55),CFrame.new(0,.72,0)*CFrame.Angles(.4,.5,.3),color,Enum.Material.Slate)
+  end
+  piece("CaveGel",Vector3.new(1.9,1.65,1.9),CFrame.new(0,.825,0),Color3.fromRGB(92,119,183),Enum.Material.SmoothPlastic,Enum.PartType.Ball,if ore then .43 else .10)
+ end
+ return rig
+end
+local function animateUnderground(e,rig,base,motion,dt,now,age)
+ local wanted=if age<.17 then .77 elseif motion=="jump" then 1.15 elseif motion=="crouch" then .72 else 1
+ rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)
+ local scale=Vector3.new(1/math.sqrt(rig.squash),rig.squash,1/math.sqrt(rig.squash))
+ for _,v in ipairs(rig.parts) do
+  v.p.Size=v.size*scale*(if v.p==rig.core then 1+math.sin(now*4)*.13 else 1)
+  v.p.CFrame=base*CFrame.new(v.pose.Position*scale)*v.pose.Rotation
+ end
+end
 -- Compact, articulated shapes rather than hundreds of individual triangle wedges.
 local function shape(g,name,at,size,color,kind,rx,ry,rz)
  local p=Instance.new("Part"); p.Name=name; p.Size=v(size[1],size[2],size[3]); p.Shape=kind or Enum.PartType.Ball
@@ -301,10 +333,10 @@ local function build(state,high)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"
  state.art=m
  state.detail=high
- state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
+ state.rig=if state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
- local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
+ local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 elseif state.kind=="abyss_slime" then 4.3 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
  local bg=Instance.new("Frame"); bg.Size=UDim2.fromScale(1,.42); bg.BackgroundColor3=Color3.fromRGB(39,29,25); bg.BorderSizePixel=0; bg.Parent=bar
  local fill=Instance.new("Frame"); fill.BackgroundColor3=Color3.fromRGB(184,70,55); fill.BorderSizePixel=0; fill.Size=UDim2.fromScale(1,1); fill.Parent=bg
  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,.58); label.Position=UDim2.fromScale(0,.42); label.BackgroundTransparency=1; label.TextColor3=Color3.fromRGB(250,240,220); label.TextStrokeTransparency=.3; label.Font=Enum.Font.GothamBold; label.TextSize=10; label.Parent=bar
@@ -314,7 +346,7 @@ local function add(m)
  if not m:IsA("Model") or states[m] then return end
  local root=m:FindFirstChild("CreatureRoot")
  local kind=m:GetAttribute("CreatureKind")
- if root and (kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
+ if root and (kind=="cave_slime" or kind=="abyss_slime" or kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
 end
 for _,m in ipairs(folder:GetChildren()) do add(m) end
 folder.ChildAdded:Connect(function(m) task.defer(add,m) end)
@@ -357,7 +389,8 @@ Run.RenderStepped:Connect(function(dt)
   e.bar.Enabled=type(hp)=="number" and type(max)=="number" and hp<max and hp>0 and age<6
   if e.bar.Enabled then e.fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); e.label.Text=string.format("%g / %g",math.floor(hp*10+.5)/10,max) end
   local rig=e.rig
-  if e.kind=="slime" then
+  if e.kind=="cave_slime" or e.kind=="abyss_slime" then animateUnderground(e,rig,base,motion,dt,now,age)
+  elseif e.kind=="slime" then
    local wanted=if age>=0 and age<.16 then .72 elseif motion=="crouch" then .76 elseif motion=="jump" then 1.13 elseif motion=="hurt" then .90 else 1
    rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)
    local scale=Vector3.new(1/math.sqrt(rig.squash),rig.squash,1/math.sqrt(rig.squash))

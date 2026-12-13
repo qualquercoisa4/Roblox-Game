@@ -252,3 +252,12 @@ assert(Ach.add(progress,"accessory_wear",1) and Ach.add(progress,"boots_run",1))
 assert(Ach.completed(progress).boots_run and Ach.revealed(Ach.byId.cloak_hide,Ach.completed(progress)))
 assert(Ach.completed(Ach.new(progress)).ruin_accessory)
 print("New hidden ruin and accessory achievement paths passed")
+
+assert(Items.bowDamage("wood_bow","arrow_stone")==4 and Items.bowDamage("wood_bow","arrow_iron")==7 and Items.bowDamage("wood_bow","arrow_tusk")==10)
+assert(Items.bowDamage("wood_bow","wood")==nil)
+local ammoBag=Inv.new(Items,nil); Inv.add(Items,ammoBag,"arrow_stone",16); assert(Inv.consume(ammoBag,"arrow_stone",1) and Inv.amount(ammoBag,"arrow_stone")==15); assert(not Inv.consume(ammoBag,"arrow_stone",16))
+local arrowRecipes={}; for _,r in ipairs(Recipes) do arrowRecipes[r.id]=r end
+assert(arrowRecipes.arrow_stone.count==16 and arrowRecipes.arrow_iron.count==16 and arrowRecipes.arrow_tusk.count==8)
+assert(arrowRecipes.wood_bow.cost.wood and arrowRecipes.wood_bow.cost.fur)
+local bprog=Ach.new({version=5,earned={journey=true,bench=true}}); assert(Ach.add(bprog,"bow_craft",1)); assert(Ach.add(bprog,"bow_shot",1)); assert(Ach.add(bprog,"bow_hit",1)); assert(Ach.completed(bprog).bow_hit)
+print("Bow damage, ammo consumption, recipes and achievements passed")

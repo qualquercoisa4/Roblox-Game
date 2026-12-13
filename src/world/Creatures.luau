@@ -5,6 +5,9 @@ local Ruins=require(script.Parent:WaitForChild("SnowRuins"))
 local RuinRules=require(RS:WaitForChild("RuinRules"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local Lighting=game:GetService("Lighting")
+local Caves=require(script.Parent:WaitForChild("Caves"))
+local Deep=require(script.Parent:WaitForChild("DeepCaves"))
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local M={}
 local rng=Random.new()
 local live,timers={},{}
@@ -16,6 +19,15 @@ local function rotated(v,a) return CFrame.Angles(0,a,0):VectorToWorldSpace(v) en
 local surfaceRay=RaycastParams.new(); surfaceRay.FilterType=Enum.RaycastFilterType.Include; surfaceRay.FilterDescendantsInstances={workspace.Terrain}; surfaceRay.IgnoreWater=true
 local function surface(at,strict,kind)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
+ if kind=="cave_slime" or kind=="abyss_slime" then
+  local layer=if kind=="cave_slime" then Caves else Deep
+  if not layer.has(x,z) then return nil end
+  local y,h=layer.height(at.X,at.Z); local need=if kind=="abyss_slime" then 12 else 5
+  if h<need then return nil end
+  local hit=workspace:Raycast(Vector3.new(at.X,y+math.min(5,h*.45),at.Z),Vector3.new(0,-12,0),surfaceRay)
+  if not hit or hit.Normal.Y<(if strict then .7 else .48) then return nil end
+  return hit.Position
+ end
  if not Chunk.has(x,z) then return nil end
  local biome=Chunk.land(x,z) and Chunk.biome(at.X,at.Z) or "beach"
  if kind=="penguin" or kind=="frozen_skeleton" then if biome~="snow" then return nil end elseif kind=="boar" then if biome~="desert" then return nil end elseif kind=="skeleton" then if not Chunk.land(x,z) then return nil end elseif biome=="desert" or biome=="snow" then return nil end
@@ -34,15 +46,19 @@ local function sight(from,to,exclude,target)
 end
 -- Anchored, server-authoritative collider; rendering never relies on sleeping rigid bodies.
 local function spawn(kind,at)
- local slime=kind=="slime"; local skeletal=kind=="skeleton" or kind=="frozen_skeleton"
- local m=Instance.new("Model"); m.Name=if slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
- local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
+ local cave=kind=="cave_slime"; local abyss=kind=="abyss_slime"; local slime=kind=="slime"; local skeletal=kind=="skeleton" or kind=="frozen_skeleton"
+ local m=Instance.new("Model"); m.Name=if cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
+ local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(8,6.2,8) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
- local hp=if slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
+ local hp=if cave then 8 elseif abyss then 95 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
+ local layer=if cave then "cave" elseif abyss then "deep" else "surface"
+ m:SetAttribute("CreatureLayer",layer)
+ local ore=if cave and rng:NextNumber()<.4 then ({"stone","coal","iron_ore"})[rng:NextInteger(1,3)] else nil
+ if ore then m:SetAttribute("ContainedOre",ore) end
  m:SetAttribute("FurVariant",rng:NextNumber()); m:SetAttribute("Motion","idle"); m.Parent=folder
- live[m]={kind=kind,root=root,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,grounded=true,hit=false,alert=0,flee=0,goal=at,dir=Vector3.new(0,0,-1),investigate=nil,recoil=0,velocity=Vector3.zero,feet=at,blocked=0}
+ live[m]={kind=kind,layer=layer,ore=ore,root=root,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,grounded=true,hit=false,alert=0,flee=0,goal=at,dir=Vector3.new(0,0,-1),investigate=nil,recoil=0,velocity=Vector3.zero,feet=at,blocked=0}
  if kind=="frozen_skeleton" then local e=live[m]; e.state="emerge"; e.timer=1.15; root.CanQuery=false; m:SetAttribute("Motion","emerge"); m:SetAttribute("EmergeAt",workspace:GetServerTimeNow()) end
  return live[m]
 end
@@ -93,13 +109,16 @@ function M.hit(m,amount,origin,attacker)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
  e.flee=5; e.alert=5; e.lastSeen=origin; e.timer=0;
  if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state="windup"; e.timer=.75; e.flee=0 end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
- e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true
+ if e.kind=="abyss_slime" then e.recoil=0 else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
  m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
   local at=e.root.Position
-  if e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
-  elseif e.kind=="boar" then loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
+  if attacker then Achievements.record(attacker,e.kind) end
+  if e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
+  elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<.18 then loot("pressure_core",1,at-Vector3.new(1,0,0)) end
+  elseif e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
+  elseif e.kind=="boar" then loot("boar_tusk",rng:NextInteger(1,2),at+Vector3.new(.4,0,0)); loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
   elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then loot("bone",rng:NextInteger(1,3),at)
   elseif e.kind=="penguin" then loot("penguin_raw",1,at); loot("leather",1,at)
   else loot("hare_raw",1,at); if rng:NextNumber()<.65 then loot("leather",1,at) end; if rng:NextNumber()<.8 then loot("fur",rng:NextInteger(1,2),at) end end
@@ -108,9 +127,9 @@ function M.hit(m,amount,origin,attacker)
  return true
 end
 local function detection(victim) return if victim.char:GetAttribute("WildsStealth") then .35 else 1 end
-local function nearest(at,players)
+local function nearest(at,players,layer)
  local best,dist=nil,math.huge
- for _,p in ipairs(players) do local d=(p.root.Position-at).Magnitude; if d<dist then best,dist=p,d end end
+ for _,p in ipairs(players) do if not layer or p.layer==layer then local d=(p.root.Position-at).Magnitude; if d<dist then best,dist=p,d end end end
  return best,dist
 end
 local function candidate(p,players,kind)
@@ -245,23 +264,34 @@ local function snowball(e,victim)
  local gravity=Vector3.new(0,-28,0)
  local v=(target-start-gravity*(duration^2*.5))/duration
  local p=Instance.new("Part"); p.Name="Snowball"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.85; p.Color=Color3.fromRGB(220,242,255); p.Material=Enum.Material.Snow; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Position=start; p.Parent=folder
- table.insert(shots,{p=p,v=v,life=2.2})
+ table.insert(shots,{p=p,v=v,life=2.2,gravity=28,damage=8,layer="surface",radius=.4})
+end
+local function crystalBurst(e)
+ for i=1,5 do
+  if #shots>=65 then break end
+  local a=(i-1)*math.pi*2/5+rng:NextNumber(-.35,.35)
+  local dir=Vector3.new(math.cos(a),0,math.sin(a))
+  local p=Instance.new("Part"); p.Name="AbissalShard"; p.Size=Vector3.new(.33,1.05,.33); p.Color=Color3.fromRGB(87,217,255); p.Material=Enum.Material.Neon
+  p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+  p.CFrame=CFrame.new(e.root.Position+Vector3.new(0,e.root.Size.Y*.48,0)+dir*.9); p.Parent=folder
+  table.insert(shots,{p=p,v=dir*rng:NextNumber(10,20)+Vector3.new(0,rng:NextNumber(22,34),0),life=2.8,gravity=42,damage=10,layer="deep",radius=.22})
+ end
 end
 local function updateShots(dt,players,now)
  for i=#shots,1,-1 do
   local s=shots[i]; s.life-=dt
-  local delta=s.v*dt+Vector3.new(0,-14*dt*dt,0)
+  local delta=s.v*dt+Vector3.new(0,-s.gravity*.5*dt*dt,0)
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder}; q.IgnoreWater=true
-  local hit=workspace:Spherecast(s.p.Position,.4,delta,q)
+  local hit=workspace:Spherecast(s.p.Position,s.radius,delta,q)
   if hit then
    for _,victim in ipairs(players) do
-    if hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
+    if victim.layer==s.layer and hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
      victim.p:SetAttribute("WildsMobHitUntil",now+.85)
-     victim.hum:TakeDamage(8*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); break
+     victim.hum:TakeDamage(s.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); break
     end
    end
   end
-  if hit or s.life<=0 then s.p:Destroy(); table.remove(shots,i) else s.p.Position+=delta; s.v+=Vector3.new(0,-28*dt,0) end
+  if hit or s.life<=0 then s.p:Destroy(); table.remove(shots,i) else s.p.Position+=delta; s.v+=Vector3.new(0,-s.gravity*dt,0); if s.layer=="deep" and s.v.Magnitude>.1 then s.p.CFrame=CFrame.lookAt(s.p.Position,s.p.Position+s.v)*CFrame.Angles(math.pi/2,0,0) end end
  end
 end
 local function frozen(e,m,victim,players,dt,now)
@@ -329,22 +359,58 @@ local function penguin(e,m,victim,players,dt)
  move(e,dt,velocity+Vector3.new(0,e.velocity.Y,0),players)
  return if moving and e.state=="slide" and ice then "slide" elseif moving then (if e.state=="flee" then "flee" else "walk") else "idle"
 end
+local function undergroundGroup(p,players,kind,limit)
+ if limit<=0 then return 0 end
+ local large=kind=="abyss_slime"
+ local radius=if large then 4 else 1
+ local function candidateAt(at)
+  local g=surface(at,true,kind); if not g then return nil end
+  if math.abs(g.Y-p.root.Position.Y)>17 then return nil end
+  if Buildings.lit(g) then return nil end
+  for _,other in ipairs(players) do if other.layer==p.layer and (other.root.Position-g).Magnitude<22 then return nil end end
+  for _,e in pairs(live) do if e.layer==p.layer and (e.feet-g).Magnitude<(if large then 13 else 3.5) then return nil end end
+  if large then for _,d in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do local side=surface(g+d*4,true,kind); if not side or math.abs(side.Y-g.Y)>2 then return nil end end end
+  local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder}; q.RespectCanCollide=true
+  local height=if large then 6.2 else 1.65
+  for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(g+Vector3.new(0,height*.5+.35,0)),Vector3.new(radius*2,height,radius*2),q)) do if part.CanCollide then return nil end end
+  return g
+ end
+ for attempt=1,22 do
+  local dir=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))
+  local g=candidateAt(p.root.Position+dir*rng:NextNumber(30,68))
+  if g then
+   if sight(p.root.Position,g+Vector3.new(0,2,0),{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-p.root.Position)))>.35 then continue end
+   spawn(kind,g); local made=1
+   if not large then
+    local wanted=math.min(limit,rng:NextInteger(3,5))
+    for j=1,18 do
+     if made>=wanted then break end
+     local d=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(4,11)
+     local at=candidateAt(g+d)
+     if at then spawn(kind,at); made+=1 end
+    end
+   end
+   return made
+  end
+ end
+ return 0
+end
 function M.tick(contexts)
  local now=os.clock(); local dt=math.clamp(now-last,0,.12); last=now
- local players={}
+ local players,allPlayers={},{}
  for p in pairs(contexts) do
   local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local root=c and c:FindFirstChild("HumanoidRootPart")
-  if p.Parent and root and h and h.Health>0 and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") then table.insert(players,{p=p,char=c,root=root,hum=h}) end
+  if p.Parent and root and h and h.Health>0 and not p:GetAttribute("WildsTransition") then local layer=p:GetAttribute("WildsLayer") or "surface"; local info={p=p,char=c,root=root,hum=h,layer=layer}; table.insert(allPlayers,info); if layer=="surface" then table.insert(players,info) end end
  end
- updateShots(dt,players,now)
- local ns,nh,nb,nk,np,nf=0,0,0,0,0,0
+ updateShots(dt,allPlayers,now)
+ local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
-  local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,players); local slime=e.kind=="slime"
+  local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=surface(pos,false,e.kind)
-  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or pos.Y< -12 or not g then remove(m); continue end
-  if slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
+  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
+  if cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
   local delta=victim.root.Position-pos
   local motion="idle"; local desired=e.velocity
@@ -355,28 +421,29 @@ function M.tick(contexts)
   elseif slime then
    if distance<68*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
    if distance>96 then e.alert=0 end
-   if e.grounded and e.air then e.air=false; e.timer=rng:NextNumber(.35,1) end
+   if e.grounded and e.air then e.air=false; e.timer=if abyss then rng:NextNumber(2.2,3.5) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
    if e.grounded and e.timer<=0 and e.recoil<=0 then
-    local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),rng:NextNumber(8.4,16)
+    local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(4,6) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
      dir=unit(planar(e.lastSeen-pos)); if rng:NextNumber()<.1 then dir=-dir end
      dir=rotated(dir,rng:NextNumber(-.45,.45))
     elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=rotated(unit(planar(e.investigate-pos)),rng:NextNumber(-.30,.30)); speed*=.9
     else speed*=.55 end
     if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
-    if not surface(pos+dir*8) then speed=0 end
-    e.dir=dir; desired=dir*speed+Vector3.new(0,rng:NextNumber(18.4,33.6),0)
+    if not surface(pos+dir*(if abyss then 4 else 5),false,e.kind) then speed=0 end
+    e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then rng:NextNumber(22,26) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
+    if abyss then crystalBurst(e) end
     e.air=true; e.hit=false; e.grounded=false; e.timer=1
    elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
    motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif e.timer<.20 then "crouch" else "idle"
-   move(e,dt,desired,players)
+   move(e,dt,desired,allPlayers)
    if e.air and not e.hit and e.recoil<=0 then
-    for _,p in ipairs(players) do
+    for _,p in ipairs(allPlayers) do
      local near=p.root.Position-e.root.Position
-     if p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<3.5 and math.abs(near.Y)<4.5 and sight(e.root.Position,p.root.Position,{m},p.char) then
+     if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 6 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage(4*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 22 elseif cave then 2 else 4)*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
      end
     end
    end
@@ -438,6 +505,22 @@ function M.tick(contexts)
    t.hare=if night then rng:NextNumber(15,23) else rng:NextNumber(3.5,6)
    local count=0; for _,e in pairs(live) do if e.kind=="hare" and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end
    if nh<(if night then 8 else 20) and count<(if night then 3 else 8) and candidate(p,players,"hare") then nh+=1 end
+  end
+ end
+ for _,p in ipairs(allPlayers) do
+  if p.layer=="surface" then continue end
+  local t=timers[p.p] or {slime=28,hare=5,boar=5,skeleton=12}; timers[p.p]=t
+  t.underground=(t.underground or 4)-dt
+  if t.underground<=0 then
+   local large=p.layer=="deep"; local kind=if large then "abyss_slime" else "cave_slime"
+   local count=0; for _,e in pairs(live) do if e.kind==kind and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<110 then count+=1 end end
+   if large then
+    t.underground=rng:NextNumber(32,48)
+    if na<4 and count<1 then local n=undergroundGroup(p,allPlayers,kind,1); na+=n; if n==0 then t.underground=8 end end
+   else
+    t.underground=rng:NextNumber(14,23)
+    if nc<24 and count<8 then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,8-count)); nc+=n; if n==0 then t.underground=5 end end
+   end
   end
  end
  -- Ruin defenders are independent of the day/night timer and normal light suppression.

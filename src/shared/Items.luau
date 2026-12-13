@@ -1,5 +1,12 @@
 local Items={}
 Items.Definitions={
+ wood_bow={name="Arco de madeira",kind="weapon",max=1,model="wood_bow",damage=1,ranged=true,description="Dispara flechas após puxar a corda. O dano do arco é somado ao da munição."},
+ arrow_stone={name="Flecha de pedra",kind="ammo",max=99,model="arrow_stone",damage=3,description="Munição comum para arcos."},
+ arrow_iron={name="Flecha de ferro",kind="ammo",max=99,model="arrow_iron",damage=6,description="Flecha com ponta de ferro."},
+ arrow_tusk={name="Flecha de presa",kind="ammo",max=99,model="arrow_tusk",damage=9,description="Flecha com ponta afiada de presa de javali."},
+ boar_tusk={name="Presa de javali",kind="material",max=99,model="boar_tusk",description="Presa resistente, usada para fabricar flechas."},
+ abyss_gel={name="Gel abissal denso",kind="material",max=99,model="abyss_gel",description="Gel mineral denso extraído dos Slimes Abissais. Material para equipamentos futuros."},
+ pressure_core={name="Núcleo de pressão",kind="material",max=99,model="pressure_core",description="Núcleo raro e pulsante de um Slime Abissal. Material para equipamentos futuros."},
  stone_foundation={name="Fundação de pedra",kind="placeable",max=64,model="stone_foundation"},
  stone_wall={name="Parede de pedra",kind="placeable",max=64,model="stone_wall"},
  stone_roof={name="Teto de pedra",kind="placeable",max=64,model="stone_roof"},
@@ -77,7 +84,10 @@ Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMu
 function Items.cloakAlpha(original) return math.max(original,.7) end
 Items.Legacy={frost_charm="excavation_gloves"}
 function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
-local types={material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
+Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk"}
+Items.Bow={Draw=.72,Cooldown=1.05,Speed=100,Gravity=34,Life=3.2}
+function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
+local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
  wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
  stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha.",charcoal="Combustível produzido a partir de madeira.",
@@ -93,7 +103,7 @@ local descriptions={
 function Items.info(id)
  local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
  local lines={types[d.kind] or d.kind}
- if d.kind=="weapon" then table.insert(lines,"Dano: "..tostring(d.damage or 5)) end
+ if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if d.ranged then " + munição" else "")) end
  if d.kind=="tool" then
   if d.tier then table.insert(lines,"Força de picareta: "..tostring((d.power or 1)*10).."%")
   elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")
@@ -122,7 +132,7 @@ function Items.recipeCategory(id)
  local d=Items.Definitions[id]
  if not d then return "utility" end
  if d.kind=="tool" then return "tools" end
- if d.kind=="weapon" then return "weapons" end
+ if d.kind=="weapon" or d.kind=="ammo" then return "weapons" end
  if d.kind=="armor" then return "armor" end
  if d.kind=="accessory" then return "accessories" end
  if d.kind=="placeable" and (id:sub(1,5)=="wood_" or id:sub(1,6)=="stone_") and id~="wood_table" and id~="wood_chair" then return "construction" end

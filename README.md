@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.20
+# Blank Wilds 0.1.22
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -225,3 +225,13 @@ Cloak uses a strong per-character activation snapshot, applies fixed 70% transpa
 
 ### 0.1.21 — Achievement organization
 18 new achievements for snow ruins, loot, skeletons, boars, accessories, stone building, fences, loom, paintings and planting. Reorganized coordinates by progression, retained IDs and earned ledger, preserved hidden prerequisites, server-only events. No achievements in free worlds.
+
+### 0.1.22 — Underground combat and ranged weapons
+Small cave slime groups, mineral-bearing slimes, rare large abyssal slimes with ballistic crystal volleys, abyssal gel and pressure core. Wooden bow, stone/iron/tusk arrows (4/7/10 combined damage), server-authoritative ammunition and projectiles, draw/release pose and 10 hidden achievements. Jungle next, not in this patch. Runtime cave spawning, poses and balance need playtests.
+
+## Roadmap (planned, not implemented)
+- Prioritize main survival game: underground enemies and alternative weapons; jungle biome with dense tall trees, monkeys and jungle temples (design pending); desert temple, Forest King, magic, new minerals/equipment, second boss, agriculture and animal domestication.
+- Metaprogression later: **Gemas** account-wide, first completion of each achievement per difficulty; no repeated awards for farming worlds. Record global achievement claims transactionally and maintain a persistent account collection. No power/stat advantage; cosmetics require the original item.
+- Themed cosmetic boxes: Gelada (ice building set, snowy skins), Solar (solar chest, desert skins), later Abissal and Ancestral. Disclosed rarity odds, duplicate copies tradeable, direct acquisition route, rare/exclusive cosmetics. Gemas earned through play, no paid random boxes planned.
+- Persistent public SMP-style worlds, separate inventories from private worlds, PvE/PvP options, ownership/protection, groups, scalable player caps after load tests. Repeatable Gemas through public events, daily/weekly challenges and eligible PvP with anti-farming. Renewable currency addresses finite achievement rewards.
+- Account-bound cosmetic inventory and equipped appearances, skins for gear/construction/animals, secure server-authoritative trades with unique copy IDs, double confirmation, durable transaction/anti-duplication logs. No implementation of economy or public servers yet.

@@ -77,11 +77,11 @@ local function equipUnsafe()
  local worn=inventory.gear.accessory1=="abissalite_lantern" or inventory.gear.accessory2=="abissalite_lantern" or inventory.gear.accessory3=="abissalite_lantern"
  local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed") and d.model or nil
  if worn and kind=="abissalite_lantern" then kind=nil end
- local hand=c and (c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
+ local hand=c and (if kind=="wood_bow" then c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm") else c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
  if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
  if not kind or not hand then return end
- equipped=Models.attach(kind,hand,CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld")
+ equipped=Models.attach(kind,hand,if kind=="wood_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld")
  equipped:SetAttribute("Kind",kind); rig=c
 end
 local function equip()
@@ -228,7 +228,7 @@ local function pickupTick()
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
-       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
+       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect",pressure_core="pressure_core",boar_tusk="tusk_collect"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
       end
       magnets[id]=nil
       if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
@@ -403,9 +403,52 @@ local function mine(m,def)
  if kind~="stone" then addDrop(id.."_stone","stone",1,p+Vector3.new(.5,0,0),os.time()) end
  damage[id]=nil; m:Destroy(); onDirty()
 end
-local function attack(target,aim)
+local arrows={}
+local function tickArrows(dt)
+ for i=#arrows,1,-1 do
+  local a=arrows[i]; a.life-=dt
+  local delta=a.v*dt+Vector3.new(0,-Items.Bow.Gravity*.5*dt*dt,0)
+  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={a.char,a.model}; q.IgnoreWater=true
+  local hit=workspace:Spherecast(a.pos,.14,delta,q)
+  if hit then
+   local node=hit.Instance; local mob,other
+   while node and node~=workspace do if node:IsA("Model") then if Creatures.targets()[node] then mob=node; break end; other=game:GetService("Players"):GetPlayerFromCharacter(node); if other then break end end; node=node.Parent end
+   if a.p.Parent then
+    if mob then local e=Creatures.targets()[mob]; if e and e.layer==a.layer and e.hp>0 then local before=e.hp; if Creatures.hit(mob,a.damage,a.origin,a.p) then Achievements.record(a.p,"bow_hit"); remote:FireAllClients("combatHits",{{at=hit.Position,amount=math.min(before,a.damage),dead=before<=a.damage,kind=e.kind}},a.p.UserId) end end
+    elseif other and other~=a.p and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==a.layer and not other:GetAttribute("WildsTransition") then
+     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; hum:TakeDamage(a.damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8))); if hum.Health<before then Achievements.record(a.p,"bow_hit"); remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
+    end
+   end
+  end
+  if hit or a.life<=0 then a.model:Destroy(); table.remove(arrows,i) else a.pos+=delta; a.v+=Vector3.new(0,-Items.Bow.Gravity*dt,0); if a.v.Magnitude>.01 then a.model:PivotTo(CFrame.lookAt(a.pos,a.pos+a.v)) end end
+ end
+end
+local function fireBow(target,aim,preferred)
+ local p=player; local c=p.Character; local hr=root(); local def,slot=selected(); if not hr or not c or not def or not def.ranged or #arrows>=100 then return end
+ local cfg=Items.Bow; local factor=Food.attackFactor(contexts[p].hunger)
+ if os.clock()-lastAttack<cfg.Cooldown/factor then return end
+ local ammo=if type(preferred)=="string" and Items.bowDamage(slot.id,preferred) and Inv.amount(inventory,preferred)>0 then preferred else nil
+ if not ammo then for _,id in ipairs(Items.Arrows) do if Inv.amount(inventory,id)>0 then ammo=id; break end end end
+ if not ammo then message("Sem flechas."); return end
+ if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
+ local dir=aim.Unit; local layer=p:GetAttribute("WildsLayer") or "surface"; local bow=slot.id; local delayTime=cfg.Draw/factor
+ lastAttack=os.clock(); c:SetAttribute("WildsBowAmmo",ammo); c:SetAttribute("WildsBowDuration",delayTime); c:SetAttribute("WildsBowAim",dir); c:SetAttribute("WildsBowAt",workspace:GetServerTimeNow())
+ task.delay(delayTime,function()
+  if not selectPlayer(p) or not usable() or p.Character~=c or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
+  local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows>=100 or not Inv.consume(inventory,ammo,1) then return end
+  local start=now.Position+Vector3.new(0,1.1,0)
+  local part=typeof(target)=="Instance" and target:IsA("Model") and (target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart"))
+  local shoot=dir
+  if part and part:IsA("BasePart") and part:IsDescendantOf(workspace) then local d=part.Position-start; if d.Magnitude>1 and d.Magnitude<=170 and d.Unit:Dot(dir)>.88 then shoot=d.Unit end end
+  local model=Models.make(ammo); model.Name="FlyingArrow"; model:PivotTo(CFrame.lookAt(start,start+shoot)); model.Parent=workspace
+  table.insert(arrows,{p=p,char=c,layer=layer,model=model,origin=start,pos=start,v=shoot*cfg.Speed,life=cfg.Life,damage=Items.bowDamage(bow,ammo)})
+  Achievements.record(p,"bow_shot"); onDirty(); send(); flush()
+ end)
+end
+local function attack(target,aim,ammo)
  local def,slot=selected()
  if not def or not slot then return end
+ if def.ranged then fireBow(target,aim,ammo); return end
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
@@ -436,7 +479,7 @@ local function attack(target,aim)
  if isSword then
   local mob=Creatures.targets()[target]
   local other=target and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target)
-  local validTarget=mob and layer=="surface" or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
+  local validTarget=mob and mob.layer==layer or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
   local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
   if validTarget and part then
    local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z)
@@ -469,8 +512,8 @@ local function attack(target,aim)
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
-   if layer=="surface" then
-    for model,e in pairs(Creatures.targets()) do if e.hp>0 and canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
+   if layer then
+    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and canHit(model,e.root.Position) then table.insert(targets,{model=model}) end end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
     for other in pairs(contexts) do
@@ -489,7 +532,7 @@ local function attack(target,aim)
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}); if before-share<=0 and (e.kind=="slime" or e.kind=="hare" or e.kind=="skeleton" or e.kind=="frozen_skeleton" or e.kind=="boar") then Achievements.record(attacker,e.kind) end end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}) end end
     end
    end
    if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end
@@ -674,7 +717,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
- if action=="attack" then stopCook(p); if eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b); return end
+ if action=="attack" then stopCook(p); if eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b,c); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
@@ -708,7 +751,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
-     local key=({loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
+     local key=({wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
       if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
@@ -894,7 +937,7 @@ end
 function Survival.start()
  started=true
  local accumulated=0
- Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then accumulated=0; Creatures.tick(contexts) end end)
+ Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); tickArrows(math.min(elapsed,.12)) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18

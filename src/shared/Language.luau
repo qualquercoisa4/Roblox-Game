@@ -4,6 +4,8 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Arco de madeira"]={"Wooden bow","Arco de madera"}, ["Flecha de pedra"]={"Stone arrow","Flecha de piedra"}, ["Flecha de ferro"]={"Iron arrow","Flecha de hierro"}, ["Flecha de presa"]={"Tusk arrow","Flecha de colmillo"},
+ ["Presa de javali"]={"Boar tusk","Colmillo de jabalí"}, ["Gel abissal denso"]={"Dense abyssal gel","Gel abisal denso"}, ["Núcleo de pressão"]={"Pressure core","Núcleo de presión"}, ["Munição"]={"Ammo","Munición"}, ["Sem flechas."]={"No arrows.","Sin flechas."}, ["Sem flechas"]={"No arrows","Sin flechas"},
  ["Luvas de escavação"]={"Excavation gloves","Guantes de excavación"}, ["Manto velho"]={"Old cloak","Manto viejo"}, ["Agachar"]={"Crouch","Agacharse"},
  ["Material"]={"Material","Material"}, ["Arma"]={"Weapon","Arma"}, ["Ferramenta"]={"Tool","Herramienta"}, ["Alimento"]={"Food","Alimento"}, ["Armadura"]={"Armor","Armadura"}, ["Acessório"]={"Accessory","Accesorio"}, ["Semente"]={"Seed","Semilla"}, ["Construção / objeto"]={"Building / object","Construcción / objeto"},
  ["Aumentam em 30% a velocidade de uso de ferramentas."]={"30% faster tool use.","Aumentan un 30% la velocidad de uso de herramientas."},

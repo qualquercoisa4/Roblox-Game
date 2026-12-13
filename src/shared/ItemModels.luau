@@ -88,7 +88,43 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="red_berry" then
+ if kind=="wood_bow" then
+  local tan=Color3.fromRGB(174,126,76)
+  root=p("BowGrip",Vector3.new(.22,.60,.24),0,0,0,dark,Enum.Material.Fabric)
+  local function segment(a,b,n)
+   local d=b-a; return part(m,n,Vector3.new(.19,d.Magnitude+.045,.19),CFrame.lookAt((a+b)*.5,b)*CFrame.Angles(math.pi/2,0,0),tan,Enum.Material.Wood)
+  end
+  local ends={}
+  for _,side in ipairs({-1,1}) do
+   local pts={Vector3.new(0,side*.26,0),Vector3.new(0,side*.82,-.21),Vector3.new(0,side*1.33,-.13),Vector3.new(0,side*1.68,.27)}
+   for i=1,#pts-1 do segment(pts[i],pts[i+1],"BowLimb") end
+   local a=Instance.new("Attachment"); a.Name=if side==1 then "StringTop" else "StringBottom"; a.Position=pts[#pts]; a.Parent=root; table.insert(ends,a)
+   p("ReinforcedTip",Vector3.new(.24,.21,.24),0,side*1.65,.25,dark,Enum.Material.Fabric)
+  end
+  local draw=Instance.new("Attachment"); draw.Name="DrawPoint"; draw.Position=Vector3.new(0,0,.27); draw.Parent=root
+  if icon then
+   p("String",Vector3.new(.035,3.30,.035),0,0,.27,Color3.fromRGB(220,217,188),Enum.Material.Fabric)
+  else
+   for _,a in ipairs(ends) do local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=draw; beam.Width0=.035; beam.Width1=.035; beam.FaceCamera=true; beam.Color=ColorSequence.new(Color3.fromRGB(234,227,197)); beam.Parent=root end
+   local shaft=p("NockedShaft",Vector3.new(.065,.065,2.25),0,0,-.78,tan,Enum.Material.Wood); shaft.Transparency=1
+   local tip=p("NockedTip",Vector3.new(.17,.17,.28),0,0,-1.97,Color3.fromRGB(170,174,167),Enum.Material.Slate); tip.Transparency=1
+   local fletch=p("NockedFeather",Vector3.new(.20,.19,.30),0,0,.18,Color3.fromRGB(225,223,206),Enum.Material.Fabric); fletch.Transparency=1
+  end
+ elseif kind=="arrow_stone" or kind=="arrow_iron" or kind=="arrow_tusk" then
+  local tipColor=if kind=="arrow_iron" then Color3.fromRGB(175,191,198) elseif kind=="arrow_tusk" then Color3.fromRGB(226,211,168) else Color3.fromRGB(135,144,138)
+  root=p("Shaft",Vector3.new(.075,.075,2.2),0,0,0,Color3.fromRGB(164,112,61),Enum.Material.Wood)
+  local tip=wedge(m,"Arrowhead",Vector3.new(.22,.34,.18),CFrame.new(0,0,-1.23)*CFrame.Angles(-math.pi/2,0,0),tipColor,if kind=="arrow_iron" then Enum.Material.Metal else Enum.Material.Slate)
+  for _,side in ipairs({-1,1}) do p("Feather",Vector3.new(.20,.045,.45),side*.10,0,.77,Color3.fromRGB(223,219,200),Enum.Material.Fabric) end
+ elseif kind=="boar_tusk" then
+  root=p("TuskBase",Vector3.new(.32,.34,.44),0,0,0,Color3.fromRGB(214,201,167),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  for j=1,3 do local t=p("Curve",Vector3.new(.32-j*.052,.34-j*.055,.40-j*.05),j*.15,j*j*.045,0,Color3.fromRGB(232,219,179),Enum.Material.SmoothPlastic,Enum.PartType.Ball); t.CFrame*=CFrame.Angles(0,0,j*.27) end
+ elseif kind=="abyss_gel" then
+  root=p("DenseGel",Vector3.new(.9,.72,.86),0,0,0,Color3.fromRGB(36,67,90),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  for j=1,4 do local a=j*math.pi/2; p("CrystalGrain",Vector3.new(.13,.26,.13),math.cos(a)*.37,.15,math.sin(a)*.37,Color3.fromRGB(66,211,255),Enum.Material.Neon) end
+ elseif kind=="pressure_core" then
+  root=p("Core",Vector3.new(.58,.72,.58),0,0,0,Color3.fromRGB(64,215,255),Enum.Material.Neon,Enum.PartType.Ball)
+  for j=1,4 do local a=j*math.pi/2; local shell=p("RockShell",Vector3.new(.24,.75,.32),math.cos(a)*.39,0,math.sin(a)*.39,Color3.fromRGB(44,58,76),Enum.Material.Slate); shell.CFrame*=CFrame.Angles(0,-a,0) end
+ elseif kind=="red_berry" then
   root=p("Meat",Vector3.new(.48,.50,.45),0,0,0,Color3.fromRGB(207,37,49),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
   p("Stem",Vector3.new(.07,.18,.07),0,.28,0,Color3.fromRGB(78,103,46),Enum.Material.Wood)
  elseif kind=="abissalite" then

@@ -104,6 +104,11 @@ function Inventory.amount(inv,id)
  for _,s in ipairs(inv.slots) do if s and s.id==id then n+=s.n end end
  return n
 end
+function Inventory.consume(inv,id,n)
+ if type(n)~="number" or n<=0 or n%1~=0 or Inventory.amount(inv,id)<n then return false end
+ for i,s in ipairs(inv.slots) do if s and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
+ inv.revision+=1; return true
+end
 function Inventory.recipeVisible(inv,recipe)
  for id in pairs(recipe.cost) do if Inventory.amount(inv,id)>0 then return true end end
  return false

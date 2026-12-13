@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=4
+A.version=5
 A.nodes={
  {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -78,6 +78,16 @@ A.nodes={
  {id="painting_place",name="Arte no lar",description="Pendure um quadro em uma parede.",goal="Posicione um quadro",target=1,icon="painting_sunset",parents={"painting"},x=8,y=0},
  {id="plant_tree",name="Um novo começo",description="Plante uma semente de árvore no solo.",goal="Plante uma árvore",target=1,icon="tree_seed",parents={"tree"},x=3,y=2},
  {id="boar",name="Presas na areia",description="Derrote um javali.",goal="Derrote um javali",target=1,icon="boar_raw",parents={"desert_visit"},x=4,y=10},
+ {id="cave_slime",name="Pequenos, mas muitos",description="Derrote slimes nas cavernas.",goal="Derrote slimes da caverna",target=5,icon="slime_gel",parents={"cave"},x=6,y=8},
+ {id="abyss_slime",name="Pressão das profundezas",description="Derrote um Slime Abissal.",goal="Derrote um Slime Abissal",target=1,icon="abyss_gel",parents={"deep_enter"},x=15,y=7},
+ {id="pressure_core",name="Coração sob pressão",description="Obtenha um Núcleo de pressão.",goal="Colete um Núcleo de pressão",target=1,icon="pressure_core",parents={"abyss_slime"},x=16,y=7},
+ {id="bow_craft",name="À distância",description="Fabrique um arco de madeira.",goal="Fabrique um arco",target=1,icon="wood_bow",parents={"bench"},x=5,y=7},
+ {id="arrow_craft",name="Munição artesanal",description="Fabrique flechas de pedra.",goal="Fabrique flechas de pedra",target=16,icon="arrow_stone",parents={"rock"},x=7,y=8},
+ {id="bow_shot",name="Corda esticada",description="Dispare uma flecha com o arco.",goal="Dispare uma flecha",target=1,icon="wood_bow",parents={"bow_craft"},x=6,y=7},
+ {id="bow_hit",name="Na mosca",description="Acerte um inimigo com uma flecha.",goal="Acerte um inimigo com o arco",target=1,icon="arrow_stone",parents={"bow_shot"},x=8,y=8},
+ {id="iron_arrows",name="Ponta de ferro",description="Fabrique flechas de ferro na bigorna.",goal="Fabrique flechas de ferro",target=16,icon="arrow_iron",parents={"anvil_place"},x=12,y=7},
+ {id="tusk_collect",name="Presa conquistada",description="Recolha uma presa de javali.",goal="Colete uma presa de javali",target=1,icon="boar_tusk",parents={"boar"},x=5,y=11},
+ {id="tusk_arrows",name="Pontas selvagens",description="Fabrique flechas de presa.",goal="Fabrique flechas de presa",target=8,icon="arrow_tusk",parents={"tusk_collect"},x=6,y=11},
 }
 local v2={
  {id="journey",target=1,parents={}},

@@ -1,6 +1,7 @@
 -- Server-owned bees; one shared simulation, no per-bee scripts or physics bodies.
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
+local Combat=require(RS:WaitForChild("CombatRules"))
 local Items=require(RS:WaitForChild("Items"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
@@ -8,6 +9,7 @@ local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local B={}
 local cfg=Items.Bee
 local wild,summoned,poison,shots={},{},{},{}
+local activeHives={}
 local folder,loot,feedback,canUse
 local rng=Random.new()
 local queries=setmetatable({}, {__mode="k"})
@@ -22,24 +24,19 @@ local function part(m,n,size,cf,col,mat,shape,alpha)
  p.Transparency=alpha or 0; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=m; return p
 end
 local function makeBee(at,large)
- local m=Instance.new("Model"); m.Name=if large then "SummonedBee" else "WildBee"
- local s=if large then 1.6 else .58
- local gold=Color3.fromRGB(245,183,44); local black=Color3.fromRGB(63,43,27)
- local core=part(m,"BeeBody",Vector3.new(1.25,1.05,1.65)*s,CFrame.identity,gold,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
- m.PrimaryPart=core
- part(m,"Head",Vector3.new(.88,.80,.77)*s,CFrame.new(0,.06*s,-.77*s),gold,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
- for _,z in ipairs({-.22,.34}) do part(m,"Stripe",Vector3.new(1.27,1.06,.24)*s,CFrame.new(0,0,z*s),black,Enum.Material.SmoothPlastic,Enum.PartType.Ball) end
- for _,side in ipairs({-1,1}) do
-  part(m,"Eye",Vector3.new(.24,.32,.20)*s,CFrame.new(side*.35*s,.12*s,-1.02*s),black,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
-  part(m,"Wing"..side,Vector3.new(1.3,.085,.84)*s,CFrame.new(side*.75*s,.42*s,.05*s),Color3.fromRGB(221,241,250),Enum.Material.Glass,Enum.PartType.Ball,.32)
-  part(m,"Antenna",Vector3.new(.07,.37,.07)*s,CFrame.new(side*.20*s,.53*s,-.84*s)*CFrame.Angles(0,0,-side*.38),black,Enum.Material.SmoothPlastic)
- end
- part(m,"Stinger",Vector3.new(.22,.22,.48)*s,CFrame.new(0,0,.96*s),black,Enum.Material.SmoothPlastic)
- if large then
-  local a=Instance.new("Attachment"); a.Parent=core
-  local particles=Instance.new("ParticleEmitter"); particles.Rate=6; particles.Lifetime=NumberRange.new(.3,.6); particles.Speed=NumberRange.new(.5,1.5); particles.Color=ColorSequence.new(gold); particles.LightEmission=.7; particles.Size=NumberSequence.new(.14,0); particles.Transparency=NumberSequence.new(.1,1); particles.Parent=a
- end
- m:SetAttribute("BeeScale",s); m:PivotTo(CFrame.new(at)); m.Parent=folder; return m
+ local m=Instance.new("Model"); m.Name="SummonedBee"
+ local core=part(m,"BeeBody",Vector3.new(2,1.7,2.6),CFrame.identity,Color3.fromRGB(205,149,43),Enum.Material.SmoothPlastic,nil,1)
+ m.PrimaryPart=core; m:SetAttribute("BeeScale",1.6); m:PivotTo(CFrame.new(at)); m.Parent=folder; return m
+end
+local function emitter(root)
+ local p=Instance.new("ParticleEmitter"); p.Name="Swarm"; p.Texture="rbxasset://textures/particles/sparkles_main.dds"
+ p.Color=ColorSequence.new(Color3.fromRGB(9,9,8),Color3.fromRGB(40,34,27)); p.LightInfluence=0; p.LightEmission=0
+ p.Rate=95; p.Lifetime=NumberRange.new(.16,.28); p.Speed=NumberRange.new(3,8); p.SpreadAngle=Vector2.new(180,180); p.Size=NumberSequence.new(.29); p.Transparency=NumberSequence.new(.05); p.Parent=root; return p
+end
+local function makeSwarm(at)
+ local m=Instance.new("Model"); m.Name="WildSwarm"; m:SetAttribute("BeeSwarm",true)
+ local root=part(m,"SwarmRoot",Vector3.new(2.5,2.5,2.5),CFrame.new(at),Color3.new(0,0,0),Enum.Material.SmoothPlastic,nil,1)
+ m.PrimaryPart=root; emitter(root); m.Parent=folder; return m
 end
 local function params(char)
  local q=queries[char]; if not q then q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,char}; q.IgnoreWater=true; q.RespectCanCollide=true; queries[char]=q end; return q
@@ -70,15 +67,40 @@ function B.init(drop,hitFeedback,allowed)
  loot=drop; feedback=hitFeedback; canUse=allowed
  folder=Instance.new("Folder"); folder.Name="WildsBees"; folder.Parent=workspace
 end
-function B.swarm(p,at)
- local c,hr=get(p); if not hr then return end
+function B.swarm(p,at,key,onResolved)
+ local c,hr=get(p); if not hr or (key and activeHives[key]) then return false end
  local count=if Difficulty.get(workspace:GetAttribute("WildsDifficulty")).rank>=3 then 6 else 5
- local q=params(c)
- for i=1,count do
-  local a=i*math.pi*2/count; local pos=at+Vector3.new(math.cos(a)*.75, .4+i*.12,math.sin(a)*.75)
-  if not clear(at,pos,q) then pos=at end
-  local m=makeBee(pos,false); table.insert(wild,{model=m,pos=pos,p=p,char=c,age=0,phase=a})
+ local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved}
+ if key then activeHives[key]=e end
+ table.insert(wild,e); return true
+end
+local function forget(e)
+ if e.key and activeHives[e.key]==e then activeHives[e.key]=nil end
+end
+local function finishSwarm(e,q)
+ forget(e); if e.onResolved then e.onResolved() end
+ local m=e.model; local root=m.PrimaryPart
+ if root then
+  local old=root:FindFirstChild("Swarm"); if old then old.Enabled=false end
+  local fall=emitter(root); fall.Enabled=false; fall.Rate=0; fall.Lifetime=NumberRange.new(.65,1.15); fall.Speed=NumberRange.new(1,4); fall.Acceleration=Vector3.new(0,-30,0); fall:Emit(e.count*5)
  end
+ loot("bee_stinger",e.count,groundDrop(e.pos,q))
+ task.delay(1.3,function() if m.Parent then m:Destroy() end end)
+end
+function B.strike(p,origin,forward,reach,vertical)
+ if layer(p)~="surface" then return false end
+ local c,hr=get(p); if not hr then return false end
+ local q=params(c); local flatForward=Vector3.new(forward.X,0,forward.Z)
+ if flatForward.Magnitude>.01 then flatForward=flatForward.Unit else flatForward=hr.CFrame.LookVector end
+ local hit=false
+ for i=#wild,1,-1 do
+  local e=wild[i]; local d=e.pos-origin; local flat=Vector3.new(d.X,0,d.Z)
+  local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
+  if Combat.contains(flat.Magnitude,d.Y,dot,reach,vertical) and clear(origin,e.pos,q) then
+   table.remove(wild,i); finishSwarm(e,q); hit=true
+  end
+ end
+ return hit
 end
 local function unmark(e)
  if e.beam then e.beam:Destroy(); e.beam=nil end
@@ -151,17 +173,20 @@ function B.tick(dt,contexts)
  for i=#wild,1,-1 do
   local e=wild[i]; e.age+=dt
   local c,hr,h=get(e.p)
-  if not hr or c~=e.char or layer(e.p)~="surface" or e.age>25 then e.model:Destroy(); table.remove(wild,i); continue end
+  if not hr or c~=e.char or layer(e.p)~="surface" or (not e.stungAt and e.age>25) then forget(e); e.model:Destroy(); table.remove(wild,i); continue end
   local q=params(c)
-  local goal=hr.Position+Vector3.new(math.cos(e.phase+e.age*5)*.55,.4+math.sin(e.phase+e.age*5)*.45,math.sin(e.phase+e.age*5)*.55)
-  fly(e,goal,24,dt,q)
-  if (e.pos-hr.Position).Magnitude<2.1 and clear(e.pos,hr.Position,q) then
+  if e.stungAt then
+   if now>=e.stungAt+1 then table.remove(wild,i); finishSwarm(e,q) end
+   continue
+  end
+  fly(e,hr.Position+Vector3.new(0,.5,0),32,dt,q)
+  if (e.pos-hr.Position).Magnitude<2.5 and clear(e.pos,hr.Position,q) then
+   e.stungAt=now
    if e.p:GetAttribute("WildsGameMode")~="free" then
     local defense=math.clamp(c:GetAttribute("WildsDefense") or 0,0,.8); h:TakeDamage(cfg.WildSting*(1-defense))
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end
     state.untilAt=now+cfg.PoisonTime; c:SetAttribute("WildsPoisonUntil",workspace:GetServerTimeNow()+cfg.PoisonTime)
    end
-   loot("bee_stinger",1,groundDrop(e.pos,q)); e.model:Destroy(); table.remove(wild,i)
   end
  end
  for p,state in pairs(poison) do
@@ -222,6 +247,6 @@ function B.tick(dt,contexts)
 end
 function B.remove(p)
  dismiss(p); poison[p]=nil
- for i=#wild,1,-1 do if wild[i].p==p then wild[i].model:Destroy(); table.remove(wild,i) end end
+ for i=#wild,1,-1 do if wild[i].p==p then forget(wild[i]); wild[i].model:Destroy(); table.remove(wild,i) end end
 end
 return B

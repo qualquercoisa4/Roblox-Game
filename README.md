@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.24
+# Blank Wilds 0.1.28
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -254,3 +254,6 @@ Anatomical joint-space poses with eased windup, strike and recovery; dagger hand
 
 ### 0.1.27 — Jungle and summoner
 Surface revision 4 adds jungle climate without altering terrain heights/rivers or previously protected regions. Tall iron-axe-only jungle trees, vines, persistent hives, wild bees with nonstacking venom, one summoned bee per scroll wielder, target marking, charge and stinger attacks. No monkeys. Forest King next. Weapon balance revisited (daggers 8 damage), provisional values. Performance refactors retain existing simulation rates, render distances and quality; no measured benchmark yet.
+
+### 0.1.28 — Rainforest art and defensive swarms
+Jungle visual rebuild at the same revision-4 sites: double-height trees, thicker trunks, buttress roots, overlapping faceted forest-style crowns, long hanging vines, dense noncolliding ferns and shrubs, elevated hives. Original site RNG, tree/hive IDs, terrain, climate, tree health and yields retained. Existing recorded construction chunks and neighbors keep original collision footprint and omit new ground foliage. First axe contact alerts one dark particle swarm, including an insufficient axe; one in-range melee swing defeats it, or it stings once and falls one second later. Grouped stinger drop, honey when hive breaks, completed swarm marker in existing resource ledger; abandoned swarms can retry while hive remains. Summoned bee uses distance-bounded client-side faceted geometry with hinged wings; targeting, charge and projectile rules unchanged. Runtime visuals, collision, migration and FPS pending live test.

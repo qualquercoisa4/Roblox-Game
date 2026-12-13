@@ -6,6 +6,7 @@ local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Coast=require(script.Parent:WaitForChild("Coast"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local Jungle=require(script.Parent:WaitForChild("Jungle"))
+local jungleProtected={}
 local RS=game:GetService("ReplicatedStorage")
 local Natural=require(RS:WaitForChild("NaturalWorld"))
 local Water=require(RS:WaitForChild("WaterSurface"))
@@ -74,6 +75,15 @@ function Chunk.init(seed,size,version,record)
  assert(not active,"Generator already selected")
  active=require(script.Parent:WaitForChild(modules[version]))
  layout=record.layout
+ for _,group in ipairs({record.buildings or {},record.benches or {}}) do
+  for _,v in pairs(group) do
+   local p=v.p
+   if type(p)=="table" and type(p[1])=="number" and type(p[2])=="number" and type(p[3])=="number" and p[2]>-184 then
+    local x,z=math.floor(p[1]/64),math.floor(p[3]/64)
+    for dx=-1,1 do for dz=-1,1 do jungleProtected[(x+dx)..":"..(z+dz)]=true end end
+   end
+  end
+ end
  for _,patch in ipairs(layout.patches) do
   local def=Catalog.find(patch.id,patch.revision); assert(def and def.profile,"Missing saved biome profile")
   local raw=def.profile(record,patch)
@@ -171,7 +181,7 @@ local function profile(cx,cz)
     end
    end
    if History.versionAt(layout,"surface",x,z)>=4 then
-    Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) if natural.protect(px,pz)<.55 or natural.biome(px,pz)~="jungle" then return false end; local d,w=natural.river(px,pz); return d>=w+10 end)
+    Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) if natural.protect(px,pz)<.55 or natural.biome(px,pz)~="jungle" then return false end; local d,w=natural.river(px,pz); return d>=w+10 end,function(px,pz) return jungleProtected[math.floor(px/64)..":"..math.floor(pz/64)]==true end)
    end
    waterStrips(parent,x,z,height)
   end

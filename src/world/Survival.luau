@@ -311,12 +311,22 @@ local function findTree(hr,target)
  if hit and not hit.Instance:IsDescendantOf(best) then return end
  return best,bestEntry
 end
+local function alertHive(hive,entry,attacker)
+ if not hive or not hive.Parent or not hive.PrimaryPart then return end
+ local key="HiveSpent_"..hive.Name
+ if Edits.resourceRemoved(entry.x,entry.z,key) then return end
+ local cx,cz=entry.x,entry.z
+ Bees.swarm(attacker,hive.PrimaryPart.Position,key,function()
+  if Edits.removeResource(cx,cz,key) then onDirty() end
+ end)
+end
 local function breakHive(hive,entry,attacker)
  if not hive or not hive.Parent or not hive.PrimaryPart or dropCount+1>MAX_DROPS then return false end
  if not Edits.removeResource(entry.x,entry.z,hive.Name) then return false end
  local at=hive.PrimaryPart.Position
+ alertHive(hive,entry,attacker)
  hive:Destroy(); addDrop(Http:GenerateGUID(false),"honey",Random.new():NextInteger(3,5),Vector3.new(at.X,ground(at.X,at.Z)+.7,at.Z),os.time())
- Achievements.record(attacker,"hive_break"); Bees.swarm(attacker,at); onDirty(); return true
+ Achievements.record(attacker,"hive_break"); onDirty(); return true
 end
 local function impact(tree,entry,hr)
  if not tree.Parent or tree:GetAttribute("Falling") then return end
@@ -325,6 +335,7 @@ local function impact(tree,entry,hr)
  if stage and stage<20 then message("A árvore ainda está crescendo."); return end
  local def=selected()
  local jungle=tree:GetAttribute("JungleTree")==true; local hp=tree:GetAttribute("TreeHealth") or 10
+ if jungle then alertHive(entry.folder:FindFirstChild("Hive_"..id),entry,player) end
  if jungle and (not def or def.model~="iron_axe") then message("Árvore da Selva: exige machado de ferro."); return end
  local n=(damage[id] or 0)+(def and def.power or 1)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,hp-n))
@@ -658,7 +669,8 @@ local function attack(target,aim,ammo)
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; q.IgnoreWater=true
   local hit=workspace:Raycast(hr.Position,at-hr.Position,q); if hit and not hit.Instance:IsDescendantOf(target) then return end
   lastAttack=os.clock(); local c=player.Character; c:SetAttribute("WildsSwingKind","tool"); c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
-  local hp=math.max(0,(target:GetAttribute("HitsRemaining") or 6)-(def.power or 2)); target:SetAttribute("HitsRemaining",hp); remote:FireClient(player,"hit",target,hp)
+  alertHive(target,e,player)
+   local hp=math.max(0,(target:GetAttribute("HitsRemaining") or 6)-(def.power or 2)); target:SetAttribute("HitsRemaining",hp); remote:FireClient(player,"hit",target,hp)
   if hp<=0 then if not breakHive(target,e,player) then target:SetAttribute("HitsRemaining",1) end end; return
  end
  if not isPick and not isAxe and not isSword and not (bush and def.kind=="tool") then return end
@@ -702,6 +714,8 @@ local function attack(target,aim,ammo)
   local d,current=selected()
   if not current or current.id~=item then return end
   local now=root()
+  if not now then return end
+  Bees.strike(attacker,now.Position,if isSword then swingDir else now.CFrame.LookVector,if isSword then d.reach else 9,if isSword then d.vertical else 8)
   if isSword then
    local targets={}
    local origin=now.Position

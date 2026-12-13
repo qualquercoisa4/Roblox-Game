@@ -80,6 +80,9 @@ function Edits.fell(cx,cz,id,pos)
  b.trees[id]={pos=pos}
  return true
 end
+function Edits.resourceRemoved(cx,cz,id)
+ local b=bucket(cx,cz); return b and b.resources and b.resources[id]==true
+end
 function Edits.removeResource(cx,cz,id)
  local k=cx..":"..cz; local b=data[k]
  if not b then b={trees={},parts={}}; data[k]=b end
@@ -111,6 +114,7 @@ function Edits.apply(cx,cz,folder)
 	if not b then return end
 	for id,v in pairs(b.trees or {}) do
   local tree=folder:FindFirstChild(id); if tree then tree:Destroy() end
+  if id:sub(1,7)=="Tree_J_" then local hive=folder:FindFirstChild("Hive_"..id); if hive then hive:Destroy() end end
   local idx=Bits.index(id,cx,cz)
   if type(v)=="table" and v.pos and not v.stumpCleared and not (idx and Bits.has(cleared,cx,cz,idx)) then Edits.stump(folder,id,v.pos) end
  end

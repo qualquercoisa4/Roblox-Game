@@ -202,7 +202,8 @@ local function boar(e,m,victim,players,dt,now)
 end
 local function skeleton(e,m,victim,players,dt,now)
  local pos=e.root.Position; local delta=planar(victim.root.Position-pos); local dist=delta.Magnitude
- local visible=victim.p:GetAttribute("WildsGameMode")~="free" and math.abs(victim.root.Position.Y-pos.Y)<16 and dist<76 and sight(pos,victim.root.Position,{m},victim.char)
+ -- Free mode protects health, not skeleton detection: allow the same chase and swing animations for testing.
+ local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<76 and sight(pos,victim.root.Position,{folder},victim.char)
  local motion="idle"; local speed=0; local dir=e.dir
  if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
  if e.state=="swing" then

@@ -162,3 +162,6 @@ Boar drops its own raw meat (cooks at campfire, restores 8 hunger) and existing 
 
 ### 0.1.11b — Official skeleton mesh correction
 The old 53604463 import copied a legacy R6 shell without the skeletal mesh transformation. Apply the six original Roblox SkullSword (105351572) mesh/texture pairs directly, removing the default face and plain black body. Client preloads and checks the eight unique content IDs before using the official mesh set; procedural skeletal fallback remains if unavailable. Flight button aligned next to Sprint instead of overlapping it. No gameplay or save changes. Live visual/asset validation remains necessary.
+
+### 0.1.11c — Skeleton sword and targeting
+Reverse sword pitch from +90 to -90 degrees so the blade points forward. Skeleton perception and chase/attack animation now include Free players; actual damage still explicitly excludes Free players on the server. Ignore other creature hitboxes in skeleton sight rays, preserving terrain/building occlusion. No other mobs, spawn rates, modes or saves changed. To test real damage in a Free-origin world, owner can use /time night and /mode me survival; return using /mode me free.

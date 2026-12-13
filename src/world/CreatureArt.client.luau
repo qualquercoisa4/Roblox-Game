@@ -167,7 +167,8 @@ local function makeSkeleton(model)
    shape(g,"End",{0,-length+.055,-.035},{.17,.12,.23},bone)
   end
  end
- local sword=group(model,"Sword",cf(0,if template then -.55 else -.66,0,90))
+ -- Blade local +Y must point toward character forward (-Z), not behind (+Z).
+ local sword=group(model,"Sword",cf(0,if template then -.55 else -.66,0,-90))
  shape(sword,"Grip",{0,.06,0},{.09,.23,.09},Color3.fromHex("#57402b"),Enum.PartType.Block)
  shape(sword,"Guard",{0,.20,0},{.29,.07,.10},Color3.fromHex("#b59762"),Enum.PartType.Block)
  shape(sword,"Blade",{0,.59,0},{.14,.73,.055},Color3.fromHex("#9fa9a6"),Enum.PartType.Block)

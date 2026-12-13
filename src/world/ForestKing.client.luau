@@ -14,7 +14,7 @@ local function show(m,visible) local parent=if visible then effects else nil; if
 local function smooth(a,b,t) local q=math.clamp((t-a)/(b-a),0,1); return q*q*(3-2*q) end
 local function parse(model)
  local id,stamp=(model:GetAttribute("KingClip") or "idle:0"):match("^([%a_]+):([%d%.]+)$")
- return if Motion.ById[id] then id else "idle",tonumber(stamp) or 0
+ return if id and Motion.ById[id] then id else "idle",tonumber(stamp) or 0
 end
 local function create(model,root)
  local scale=model:GetAttribute("KingScale") or (30.25/19.25)
@@ -123,11 +123,11 @@ local function piece(parent,name,size,cf,col,mat,shape)
  local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=col; p.Material=mat or Enum.Material.Wood
  p.Shape=shape or Enum.PartType.Block; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=parent; return p
 end
-local function model(name)
+local function propModel(name)
  local m=Instance.new("Model"); m.Name=name
  local root=piece(m,"Pivot",V(.1,.1,.1),CFrame.identity,wood); root.Transparency=1; m.PrimaryPart=root; m.Parent=effects; return m
 end
-local tree=model("PreviewTree")
+local tree=propModel("PreviewTree")
 piece(tree,"Trunk",V(12,1.65,1.65),CFrame.new(0,3.2,0)*CFrame.Angles(0,0,math.pi/2),wood,Enum.Material.Wood,Enum.PartType.Cylinder)
 for i=0,2 do
  local pos=V((i-1)*2.5,8.8+i*.7,0)

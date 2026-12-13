@@ -77,7 +77,7 @@ function P.decorate(cx,cz,entry)
  for id,rec in pairs(data.sacred) do
   local at=vector(rec.p)
   if math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
-   local m=Instance.new("Model"); m.Name="SacredTree_"..id; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born)
+   local m=Instance.new("Model"); m.Name="SacredTree_"..id; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born)
    local root=part(m,"SacredRoot",V(4.8,16,4.8),CFrame.new(at+V(0,8,0)),Color3.fromRGB(192,161,108),Enum.Material.Wood)
    root.Transparency=1; root.CanCollide=true; root.CanQuery=true; root.PivotOffset=CFrame.new(0,-8,0); m.PrimaryPart=root; m.Parent=folder
    game:GetService("CollectionService"):AddTag(m,"WildsSacredTree")

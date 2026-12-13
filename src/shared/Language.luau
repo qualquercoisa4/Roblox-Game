@@ -4,6 +4,11 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Dificuldade"]={"Difficulty","Dificultad"}, ["Explorador"]={"Explorer","Explorador"}, ["Sobrevivente"]={"Survivor","Superviviente"}, ["Implacável"]={"Relentless","Implacable"}, ["Cataclismo"]={"Cataclysm","Cataclismo"},
+ ["Explore, construa e descubra. O mundo não precisa ser seu inimigo."]={"Explore, build and discover. The world need not be your enemy.","Explora, construye y descubre. El mundo no tiene que ser tu enemigo."},
+ ["Prepare-se, enfrente perigos e conquiste seu lugar na natureza."]={"Prepare, face danger and claim your place in the wild.","Prepárate, afronta peligros y conquista tu lugar en la naturaleza."},
+ ["Inimigos aprendem novos ataques. Cada vitória precisa ser conquistada."]={"Enemies learn new attacks. Every victory must be earned.","Los enemigos aprenden nuevos ataques. Cada victoria se gana."},
+ ["A natureza não perdoa. Domine cada combate ou sucumba."]={"Nature shows no mercy. Master every fight or fall.","La naturaleza no perdona. Domina cada combate o sucumbe."},
  ["Flecha de Abissalita"]={"Abissalite arrow","Flecha de Abisalita"}, ["Marreta de Abissalita"]={"Abissalite maul","Maza de Abisalita"}, ["Preparação rápida"]={"Fast draw","Preparación rápida"}, ["Onda de choque: 12 de dano"]={"Shockwave: 12 damage","Onda de choque: 12 de daño"},
  ["Arco de madeira"]={"Wooden bow","Arco de madera"}, ["Flecha de pedra"]={"Stone arrow","Flecha de piedra"}, ["Flecha de ferro"]={"Iron arrow","Flecha de hierro"}, ["Flecha de presa"]={"Tusk arrow","Flecha de colmillo"},
  ["Presa de javali"]={"Boar tusk","Colmillo de jabalí"}, ["Gel abissal denso"]={"Dense abyssal gel","Gel abisal denso"}, ["Núcleo de pressão"]={"Pressure core","Núcleo de presión"}, ["Munição"]={"Ammo","Munición"}, ["Sem flechas."]={"No arrows.","Sin flechas."}, ["Sem flechas"]={"No arrows","Sin flechas"},

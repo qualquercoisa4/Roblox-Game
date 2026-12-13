@@ -269,3 +269,13 @@ local crystalRecipes={}; for _,r in ipairs(Recipes) do crystalRecipes[r.id]=r en
 assert(crystalRecipes.arrow_abissalite.count==12 and crystalRecipes.arrow_abissalite.cost.stone==1 and crystalRecipes.arrow_abissalite.cost.abissalite==1)
 assert(crystalRecipes.abissalite_maul.cost.pressure_core==1)
 print("Abissalite ammunition and maul damage verified")
+
+local Difficulty=require("../src/shared/DifficultyRules")
+assert(Difficulty.normalize(nil)=="survivor" and Difficulty.normalize("invalid")=="survivor")
+for i,id in ipairs(Difficulty.Order) do assert(Difficulty.get(id).rank==i) end
+assert(Difficulty.get("explorer").crystalWaves==0 and Difficulty.get("survivor").crystalWaves==1 and Difficulty.get("relentless").crystalWaves==2 and Difficulty.get("cataclysm").crystalWaves==2)
+local solo=Difficulty.bossSnapshot("survivor",1000,20,1); local party=Difficulty.bossSnapshot("survivor",1000,20,5)
+assert(solo.maxHealth==1000 and party.maxHealth==4000 and party.damage==20 and party.players==5)
+assert(Difficulty.starvation("explorer",5,50)==0 and Difficulty.starvation("cataclysm",2,50)==2)
+assert(Difficulty.lootCount("cataclysm",3,.1)==5 and Difficulty.lootCount("cataclysm",3,.9)==4)
+print("World difficulty, loot and fixed boss snapshot passed")

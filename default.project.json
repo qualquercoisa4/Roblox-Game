@@ -17,6 +17,9 @@
       },
       "FreePass": {
         "$path": "src/shared/FreePass.luau"
+      },
+      "DifficultyRules": {
+        "$path": "src/shared/DifficultyRules.luau"
       }
     },
     "ServerScriptService": {

@@ -77,6 +77,8 @@ function Store.configure(owner,id,settings,keep)
   accepted=false; local w=doc.worlds[id]
   if not w or w.owner~=owner or (w.lease and w.lease.expires>os.time()) then return nil end
   local nextSettings=Directory.settings(settings)
+  -- Difficulty is immutable for the life of the world (future account rewards).
+  nextSettings.difficulty=Directory.settings(w.settings).difficulty
   if keep then for _,uid in ipairs(Directory.settings(w.settings).invites) do if #nextSettings.invites<20 and not table.find(nextSettings.invites,uid) then table.insert(nextSettings.invites,uid) end end end
   w.settings=nextSettings; accepted=true; return doc
  end)

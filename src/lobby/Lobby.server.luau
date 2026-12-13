@@ -318,7 +318,7 @@ local function prepare(player,entry,id,name,owner,session)
 end
 local function parse(raw)
  if type(raw)~="table" then return Directory.settings(nil) end
- local s=Directory.settings({mode=raw.mode,access=raw.access})
+ local s=Directory.settings({mode=raw.mode,access=raw.access,difficulty=raw.difficulty})
  if type(raw.names)=="string" and #raw.names<=500 then
   for name in raw.names:gmatch("[^,%s]+") do
    if #s.invites>=20 then break end

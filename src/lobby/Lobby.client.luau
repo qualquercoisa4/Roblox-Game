@@ -6,6 +6,8 @@ player.CameraMinZoomDistance=0.5
 player.CameraMaxZoomDistance=22
 local event=RS:WaitForChild("LobbyEvent")
 local Scale=require(RS:WaitForChild("WorldScale"))
+local Difficulty=require(RS:WaitForChild("DifficultyRules"))
+local difficulty=Difficulty.Default
 local Pass=require(RS:WaitForChild("FreePass"))
 local Market=game:GetService("MarketplaceService")
 local gameMode="survival"
@@ -108,6 +110,43 @@ local function openSettings(w)
  editing=w and w.id or nil; mode=w and w.settings.mode or "N/"; access=w and w.settings.access or "Invited"; names.Text=""; keep=true
  form.Visible=false; saved.Visible=false; refreshButton.Visible=false; other.Visible=false; settings.Visible=true; title.Text="Multiplayer"; sync()
 end
+local difficultyForm=Instance.new("Frame"); difficultyForm.Size=form.Size; difficultyForm.Position=form.Position; difficultyForm.BackgroundTransparency=1; difficultyForm.Visible=false; difficultyForm.Parent=panel
+local descriptions=text(difficultyForm,"",UDim2.fromScale(1,.23),UDim2.fromScale(0,.54),14,false)
+local dButtons={}
+local function glyph(parent,kind,color)
+ local area=Instance.new("Frame"); area.BackgroundTransparency=1; area.Size=UDim2.fromOffset(27,27); area.Position=UDim2.new(0,7,.5,-13); area.Parent=parent
+ local function shape(x,y,w,h,angle,r)
+  local p=Instance.new("Frame"); p.BorderSizePixel=0; p.BackgroundColor3=color; p.Size=UDim2.fromOffset(w,h); p.Position=UDim2.fromOffset(x,y); p.Rotation=angle or 0; p.Parent=area
+  if r then round(p,r) end
+  return p
+ end
+ if kind=="leaf" then shape(6,4,15,18,36,9); shape(12,10,2,17,42,1)
+ elseif kind=="shield" then shape(4,3,19,18,0,5); shape(9,14,10,10,45,2)
+ elseif kind=="swords" then shape(12,0,4,24,42,1); shape(12,0,4,24,-42,1); shape(4,15,12,3,42,1); shape(12,15,12,3,-42,1)
+ else
+  shape(4,2,19,18,0,8); shape(8,14,11,10,0,2)
+  for _,x in ipairs({8,16}) do local eye=shape(x,9,4,5,0,2); eye.BackgroundColor3=Color3.fromRGB(39,33,39) end
+  local nose=shape(12,15,3,4,0,1); nose.BackgroundColor3=Color3.fromRGB(39,33,39)
+ end
+end
+local function difficultyUI()
+ local cfg=Difficulty.get(difficulty); local c=Color3.fromRGB(table.unpack(cfg.rgb))
+ descriptions.Text=cfg.description; descriptions.TextColor3=c
+ for id,b in pairs(dButtons) do local d=Difficulty.get(id); local col=Color3.fromRGB(table.unpack(d.rgb)); b.BackgroundColor3=if id==difficulty then col:Lerp(Color3.fromRGB(25,29,32),.55) else Color3.fromRGB(45,43,39); b.Selection.Color=col; b.Selection.Thickness=if id==difficulty then 2.5 else 1; b.Selection.Transparency=if id==difficulty then 0 else .5 end
+end
+for i,id in ipairs(Difficulty.Order) do
+ local cfg=Difficulty.get(id); local color=Color3.fromRGB(table.unpack(cfg.rgb)); local x=(i-1)%2; local y=math.floor((i-1)/2)
+ local b=text(difficultyForm,"",UDim2.fromScale(.485,.245),UDim2.fromScale(x*.515,y*.265),13,true)
+ local caption=text(b,cfg.name,UDim2.new(1,-40,1,0),UDim2.fromOffset(35,0),13,false); caption.TextColor3=color
+ glyph(b,cfg.icon,color)
+ local stroke=Instance.new("UIStroke"); stroke.Name="Selection"; stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; stroke.Color=color; stroke.Parent=b
+ dButtons[id]=b; b.Activated:Connect(function() difficulty=id; difficultyUI() end)
+end
+local backDifficulty=text(difficultyForm,"VOLTAR",UDim2.fromScale(.32,.18),UDim2.fromScale(0,.82),13,true)
+local nextDifficulty=text(difficultyForm,"CONTINUAR",UDim2.fromScale(.65,.18),UDim2.fromScale(.35,.82),14,true)
+backDifficulty.Activated:Connect(function() difficultyForm.Visible=false; form.Visible=true; title.Text="Criar mundo" end)
+nextDifficulty.Activated:Connect(function() if not busy then difficultyForm.Visible=false; openSettings(nil) end end)
+difficultyUI()
 local function requestList()
 	status.Text="Carregando..."; event:FireServer(if current=="join" then "discover" else "list")
 end
@@ -121,6 +160,8 @@ local function renderWorlds(worlds,err)
 		local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=Color3.fromRGB(43,57,46); row.Parent=saved; round(row,7)
 		local joining=current=="join"
   local detail=if joining then w.mode.." · "..w.count.."/5" else (labels[w.size] or w.size).." · "..(w.settings and w.settings.mode or "N/")..(if w.freeWorld then " · Livre" else "")
+  local d=Difficulty.get(if joining then w.difficulty else w.settings and w.settings.difficulty)
+  detail=detail.." · "..Language.text(d.name)
   local button=text(row,w.name.."\n"..detail,UDim2.new(if joining then 1 else .52,0,1,0),UDim2.fromScale(0,0),14,true)
 		button.Activated:Connect(function() if not busy then busy=true; status.Text="Abrindo mundo..."; if joining then event:FireServer("join",w.id,w.owner) else event:FireServer("load",w.id) end; task.delay(65,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end) end end)
 		if joining then continue end
@@ -136,11 +177,11 @@ local function renderWorlds(worlds,err)
 	end
 end
 close.Activated:Connect(function() if not busy then panel.Visible=false end end)
-launch.Activated:Connect(function() if not busy then openSettings(nil) end end)
+launch.Activated:Connect(function() if not busy then form.Visible=false; difficultyForm.Visible=true; title.Text="Dificuldade"; difficultyUI() end end)
 confirm.Activated:Connect(function()
  if busy then return end
  busy=true; status.Text="Preparando..."
- local opts={mode=mode,access=access,names=names.Text,keep=keep,gameMode=gameMode}
+ local opts={mode=mode,access=access,names=names.Text,keep=keep,gameMode=gameMode,difficulty=difficulty}
  if editing then event:FireServer("configure",editing,opts) else event:FireServer("launch",name.Text,selected,opts) end
 	task.delay(50,function() if busy then busy=false; status.Text="Tente novamente."; if loading then loading:Destroy(); loading=nil end end end)
 end)
@@ -156,11 +197,11 @@ end
 local function openPanel(value)
  if busy then return end
  panel.Visible=true; status.Text=""; current=value
- settings.Visible=false; form.Visible=value=="create"; other.Visible=false
+ settings.Visible=false; difficultyForm.Visible=false; form.Visible=value=="create"; other.Visible=false
  saved.Visible=value~="create"; refreshButton.Visible=value~="create"
  status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
  status.TextSize=if value=="saved" then 11 else 13
- if value=="create" then title.Text="Criar mundo"; gameMode="survival"; modeUI(); task.spawn(refreshPass)
+ if value=="create" then title.Text="Criar mundo"; gameMode="survival"; difficulty=Difficulty.Default; difficultyUI(); modeUI(); task.spawn(refreshPass)
  elseif value=="saved" then title.Text="Meus mundos"; requestList()
  else title.Text="Entrar em mundo"; requestList() end
 end

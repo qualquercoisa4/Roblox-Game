@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.23
+# Blank Wilds 0.1.24
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -238,3 +238,6 @@ Small cave slime groups, mineral-bearing slimes, rare large abyssal slimes with 
 
 ### 0.1.23 — Abyssal elite and crystal weapons
 Abyssal slime 12×8.6×12 studs, 140 HP, stronger jump, 26 contact damage, nine varied ballistic shards directed at the predicted player position, 12 damage per shard, cyan/pink emissive armor and core. Abissalite arrow (1 stone + 1 abissalite -> 12, 8 ammo damage + bow, fast draw .36 s, 170 studs/s). Abissalite maul (8 abissalite, 1 pressure core, 6 iron bars at anvil): 24 center damage, 12 shockwave damage, 20-stud radius, 2.25 s cooldown, articulated windup and slam. Four new achievements; no generation changes. Runtime visuals, attack pose and combat difficulty need playtest.
+
+### 0.1.24 — World difficulty and boss scaling foundation
+Four permanent world difficulties: explorer, survivor, relentless, cataclysm. Legacy worlds default to survivor. Server validates and persists difficulty in settings; configuring multiplayer cannot change it. BossScaling.capture/apply uses server player count once at summons, +75% solo health per additional player, no headcount damage scaling. No summoned boss exists yet. Exclusive rewards/accessories deliberately pending design approval; normal material loot and core chance increase on higher difficulties. Future Gemas claims must use immutable world difficulty. Runtime UI and combat require playtests.

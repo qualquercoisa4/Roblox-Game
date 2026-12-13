@@ -92,6 +92,9 @@
       },
       "SnowRuins": {
         "$path": "src/world/SnowRuins.luau"
+      },
+      "BossScaling": {
+        "$path": "src/world/BossScaling.luau"
       }
     },
     "StarterPlayer": {
@@ -272,6 +275,9 @@
       },
       "AccessoryModels": {
         "$path": "src/shared/AccessoryModels.luau"
+      },
+      "DifficultyRules": {
+        "$path": "src/shared/DifficultyRules.luau"
       }
     }
   }

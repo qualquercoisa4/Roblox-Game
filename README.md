@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.10d
+# Blank Wilds 0.1.11
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -153,3 +153,6 @@ Per-member persistent active mode. Free-world guests inherit the world's existin
 
 ### 0.1.10d — Complimentary Free mode entitlement
 Server-only grant for the creator-authorized exact Roblox username carlaolegalzao, resolved via Players:GetUserIdFromNameAsync and pinned atomically to its numeric UserId in a separate entitlement DataStore. Lobby checks server-side access for both purchases and grants; no client-side privilege assertion. No actual Roblox pass transfer, no price change, no survival save changes. Production user resolution and entitlement need live verification.
+
+### 0.1.11 — Forest skeletons, desert boars and berry bushes
+Boars use a lightweight local articulated model adapted from BPG7 boar.gd and neutral behavior (cactus sniffing, digging, lying/rising, escape, charge windup/recovery, fear of armor/low HP). Skeletons spawn at night in forest, sword telegraph and melee with wall checks. Official Roblox Skeleton 53604463 loaded once through InsertService, sanitized six R6 limb visuals; built-in skeletal fallback if asset unavailable. New monsters use existing loot IDs provisionally; berry bushes decorative, separate deterministic RNG, no old tree ID changes. Construction streaming avoids repeated spatial scans when player chunk signatures unchanged, caches distance sorting; redundant optional save fields omitted without schema change. No existing construction cap, map or progression reset. Visual fidelity and mobile performance need live tests.

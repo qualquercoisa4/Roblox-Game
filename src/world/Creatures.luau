@@ -236,7 +236,7 @@ function M.tick(contexts)
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,players); local slime=e.kind=="slime"
   local g=surface(pos,false,e.kind)
-  if not victim or distance>(if slime then 176 else 152) or pos.Y< -12 or not g then remove(m); continue end
+  if not victim or distance>(if slime or e.kind=="skeleton" then 176 else 152) or pos.Y< -12 or not g then remove(m); continue end
   if slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 else nh+=1 end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
   local delta=victim.root.Position-pos

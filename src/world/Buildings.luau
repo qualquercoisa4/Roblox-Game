@@ -99,21 +99,22 @@ function B.prepare(position,layer)
  if hit and hit.Normal.Y>.55 then return hit.Position.Y end
 end
 function B.tickAll(contexts)
- local sig={}; local all={}; local roots={}
+ local sig={}; local roots={}; local active={}
  for p in pairs(contexts) do
   local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
   if hr then
    local layer=p:GetAttribute("WildsLayer") or "surface"; table.insert(sig,tostring(p.UserId)..":"..cell(hr.Position)..":"..layer); table.insert(roots,hr.Position)
-   for id in pairs(nearbyIds(hr.Position,layer,3)) do all[id]=true end
+   table.insert(active,{position=hr.Position,layer=layer})
   end
  end
  table.sort(sig); local signature=table.concat(sig,"|")
  if signature~=lastSignature then
-  lastSignature=signature; wanted=all; queue={}
+  local all={}; for _,p in ipairs(active) do for id in pairs(nearbyIds(p.position,p.layer,3)) do all[id]=true end end
+  lastSignature=signature; wanted=all; queue={}; local distances={}
   for id,m in pairs(live) do if not wanted[id] then m:Destroy(); live[id]=nil end end
   for id in pairs(wanted) do if not live[id] then table.insert(queue,id) end end
-  local function distance(id) local d=math.huge; for _,p in ipairs(roots) do d=math.min(d,(pos(records[id])-p).Magnitude) end; return d end
-  table.sort(queue,function(a,b) return distance(a)>distance(b) end)
+  for _,id in ipairs(queue) do local d=math.huge; local at=pos(records[id]); for _,p in ipairs(roots) do d=math.min(d,(at-p).Magnitude) end; distances[id]=d end
+  table.sort(queue,function(a,b) return distances[a]>distances[b] end)
  end
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
 end

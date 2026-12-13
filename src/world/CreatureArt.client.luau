@@ -64,6 +64,138 @@ local function makeSlime(model,variant,high)
  local triangles=G.ellipsoid(model,cf(0,.39,0),v(.94,.80,.94),color,if high then 10 else 6,if high then 5 else 3,0)
  return {triangles=triangles,squash=1,cf=nil}
 end
+-- Compact, articulated shapes rather than hundreds of individual triangle wedges.
+local function shape(g,name,at,size,color,kind,rx,ry,rz)
+ local p=Instance.new("Part"); p.Name=name; p.Size=v(size[1],size[2],size[3]); p.Shape=kind or Enum.PartType.Ball
+ local pose=cf(at[1],at[2],at[3],rx,ry,rz); p.CFrame=g.root.CFrame*pose
+ p.Color=color; p.Material=Enum.Material.SmoothPlastic; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Massless=true; p.Anchored=false; p.Parent=g.root
+ local weld=Instance.new("Weld"); weld.Part0=g.root; weld.Part1=p; weld.C0=pose; weld.Parent=p
+ return p
+end
+local function makeBoar(model,variant,high)
+ local fur=Color3.fromHex("#956747"):Lerp(Color3.fromHex("#b18a62"),variant)
+ local mane=fur:Lerp(Color3.fromHex("#342a24"),.55); local nose=Color3.fromHex("#b68d76"); local ivory=Color3.fromHex("#f3e6c6")
+ local body=group(model,"Body")
+ shape(body,"Back",{0,.62,.11},{.78,.80,1.19},fur)
+ shape(body,"Shoulders",{0,.67,-.30},{.74,.85,.70},fur:Lerp(mane,.16))
+ shape(body,"Belly",{0,.49,.16},{.59,.37,.88},fur:Lerp(ivory,.18))
+ for i=0,4 do shape(body,"Bristles",{0,1.01-.035*i,-.28+i*.16},{.16,.20-.018*i,.24},mane,Enum.PartType.Block,-18) end
+ local head=group(model,"Head",cf(0,.69,-.46))
+ shape(head,"Skull",{0,-.045,-.13},{.58,.52,.66},fur,nil,-13)
+ shape(head,"Muzzle",{0,-.14,-.44},{.34,.25,.37},nose,nil,-8)
+ shape(head,"Nose",{0,-.13,-.59},{.34,.22,.09},nose:Lerp(mane,.3))
+ local legs,ears={},{}
+ for _,side in ipairs({-1,1}) do
+  shape(head,"Nostril",{side*.087,-.12,-.638},{.052,.052,.024},mane)
+  shape(head,"Eye",{side*.246,.042,-.20},{.086,.09,.08},Color3.fromHex("#211e19"))
+  if high then shape(head,"EyeGlint",{side*.269,.067,-.22},{.026,.026,.026},ivory) end
+  local ear=group(model,"Ear",cf(side*.19,.23,.025,-17,0,-side*22))
+  shape(ear,"Ear",{0,0,0},{.15,.28,.15},fur:Lerp(mane,.28))
+  shape(ear,"InnerEar",{0,.012,-.062},{.09,.17,.035},nose)
+  table.insert(ears,ear)
+  shape(head,"Tusk",{side*.18,-.225,-.35},{.10,.14,.24},ivory,nil,32,side*-12,side*12)
+  shape(head,"TuskTip",{side*.20,-.15,-.43},{.085,.19,.09},ivory,nil,-16,0,side*-14)
+  for _,z in ipairs({-.34,.43}) do
+   local leg=group(model,"Leg",cf(side*.245,.46,z))
+   shape(leg,"Upper",{0,-.12,0},{.20,.35,.23},fur:Lerp(mane,.12))
+   shape(leg,"Lower",{0,-.32,-.02},{.13,.24,.14},mane)
+   shape(leg,"Hoof",{0,-.42,-.055},{.17,.12,.21},Color3.fromHex("#48372e"),Enum.PartType.Block)
+   table.insert(legs,leg)
+  end
+ end
+ local tail=group(model,"Tail",cf(0,.73,.67))
+ shape(tail,"Tail",{0,.1,.11},{.09,.27,.10},fur,nil,45)
+ shape(tail,"TailTip",{0,.18,.22},{.12,.13,.13},mane)
+ local dust={}
+ for i=1,5 do local p=part(model,"Dust"); p.Size=v(.085,.085,.085); p.Color=Color3.fromHex("#d7b17a"); p.Shape=Enum.PartType.Ball; table.insert(dust,p) end
+ return {body=body,head=head,legs=legs,ears=ears,tail=tail,dust=dust,rest=0,nose=0,swings={0,0,0,0}}
+end
+local function makeSkeleton(model)
+ local bone=Color3.fromHex("#dcd3bd"); local dark=Color3.fromHex("#807765")
+ local folder=RS:FindFirstChild("WildsAssetModels")
+ local template=folder and folder:FindFirstChild("skeleton")
+ local groups={}
+ local function limb(name,offset,center,scale)
+  local g=group(model,name,offset); groups[name]=g
+  local source=template and template:FindFirstChild(name)
+  if source then
+   local p=source:Clone(); p.Size*=scale; p.CFrame=g.root.CFrame*center; p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=g.root
+   for _,mesh in ipairs(p:GetChildren()) do if mesh:IsA("SpecialMesh") then mesh.Scale*=scale; mesh.Offset*=scale end end
+   local w=Instance.new("Weld"); w.Part0=g.root; w.Part1=p; w.C0=center; w.Parent=p
+  end
+  return g
+ end
+ local scale=.92
+ local torso=limb("Torso",cf(0,.91,0),CFrame.new(0,.80,0),scale)
+ local head=limb("Head",cf(0,1.38,0),CFrame.new(0,.42,0),scale)
+ local ra=limb("Right Arm",cf(.31,1.32,0),CFrame.new(0,-.9,0),scale)
+ local la=limb("Left Arm",cf(-.31,1.32,0),CFrame.new(0,-.9,0),scale)
+ local rl=limb("Right Leg",cf(.15,.85,0),CFrame.new(0,-1.65,0),scale)
+ local ll=limb("Left Leg",cf(-.15,.85,0),CFrame.new(0,-1.65,0),scale)
+ if not template then
+  shape(torso,"Spine",{0,.13,0},{.13,.60,.15},bone,Enum.PartType.Block)
+  for i=1,4 do shape(torso,"Rib",{0,.05+i*.09,-.015},{.46-i*.025,.07,.28},bone,Enum.PartType.Block) end
+  shape(torso,"Pelvis",{0,-.07,0},{.40,.18,.24},bone)
+  shape(head,"Skull",{0,.10,0},{.42,.39,.36},bone)
+  shape(head,"Jaw",{0,-.065,-.04},{.30,.12,.28},bone,Enum.PartType.Block)
+  for _,side in ipairs({-1,1}) do shape(head,"EyeSocket",{side*.10,.13,-.167},{.12,.10,.045},dark) end
+  for _,g in ipairs({ra,la,rl,ll}) do
+   local length=if g==ra or g==la then .63 else .80
+   shape(g,"Bone",{0,-length*.46,0},{.115,length,.115},bone)
+   shape(g,"Joint",{0,-length*.5,0},{.16,.16,.16},bone)
+   shape(g,"End",{0,-length+.055,-.035},{.17,.12,.23},bone)
+  end
+ end
+ local sword=group(model,"Sword",cf(0,-.66,0,90))
+ shape(sword,"Grip",{0,.06,0},{.09,.23,.09},Color3.fromHex("#57402b"),Enum.PartType.Block)
+ shape(sword,"Guard",{0,.20,0},{.29,.07,.10},Color3.fromHex("#b59762"),Enum.PartType.Block)
+ shape(sword,"Blade",{0,.59,0},{.14,.73,.055},Color3.fromHex("#9fa9a6"),Enum.PartType.Block)
+ shape(sword,"Tip",{0,.97,0},{.10,.14,.05},Color3.fromHex("#c7ceca"),Enum.PartType.Block,0,0,45)
+ return {torso=torso,head=head,ra=ra,la=la,rl=rl,ll=ll,sword=sword,official=template~=nil}
+end
+local function animateBoar(e,rig,base,motion,dt)
+ local moving=motion=="walk" or motion=="charge" or motion=="flee"
+ local running=motion=="charge" or motion=="flee"
+ local digging=motion=="dig" or motion=="windup"
+ e.phase+=dt*(if running then 18 elseif moving then 9 else 4)
+ local ph=e.phase; local k=math.min(1,dt*10)
+ rig.rest+=( (if motion=="lie" then 1 else 0)-rig.rest)*math.min(1,dt*3)
+ local bob=if moving then math.abs(math.sin(ph))*(if running then .34 else .14) else math.sin(ph*.5)*.035
+ local nose=if digging then -.65+math.sin(ph*1.5)*.15 elseif motion=="sniff" then -.24+math.sin(ph*2)*.08 elseif motion=="lie" then .12 elseif moving then math.sin(ph)*.07 else 0
+ rig.nose+=(nose-rig.nose)*k
+ local death=if motion=="death" then math.min(1,(e.death or 0)+dt*3) else 0; e.death=death
+ local cf0=base*CFrame.new(0,-1.24*rig.rest+bob-death*.6,0)*CFrame.Angles(if running then .10 else 0,0,.12*rig.rest+death*1.45)
+ rig.body.root.CFrame=cf0
+ local h=cf0*rig.head.offset*CFrame.Angles(rig.nose,if motion=="sniff" then math.sin(ph*.8)*.12 else 0,0)
+ rig.head.root.CFrame=h
+ for i,leg in ipairs(rig.legs) do
+  local swing=if moving then math.sin(ph+(if i==2 or i==3 then math.pi else 0))*(if running then .75 else .4) else 0
+  if digging and i==1 then swing=math.sin(ph*2.3)*.75 end
+  rig.swings[i]+=(swing+rig.rest*(if i%2==1 then 1.15 else -1.15)-rig.swings[i])*k
+  leg.root.CFrame=cf0*leg.offset*CFrame.Angles(rig.swings[i],0,0)
+ end
+ for i,ear in ipairs(rig.ears) do ear.root.CFrame=h*ear.offset*CFrame.Angles(math.sin(ph*.7+i)*.09+(if running then .24 else 0),0,0) end
+ rig.tail.root.CFrame=cf0*rig.tail.offset*CFrame.Angles(0,math.sin(ph)*(if moving then .4 else .15),0)
+ for i,p in ipairs(rig.dust) do
+  local active=digging or motion=="charge"; p.Transparency=if active then .22 else 1
+  if active then local t=(ph*.45+i/5)%1; p.CFrame=base*cf(math.sin(i*2.4)*t*.45,.04+math.sin(t*math.pi)*.24,if digging then -.85+t*.75 else .65+t*.7) end
+ end
+end
+local function animateSkeleton(e,r,base,motion,dt,now)
+ local walking=motion=="walk"; e.phase+=dt*(if walking then 8.8 else 2.2)
+ local phase=e.phase; local swing=if walking then math.sin(phase)*.58 else 0
+ local t=if motion=="swing" then math.clamp((now-(e.model:GetAttribute("AttackAt") or now))/.78,0,1) else 0
+ local strike=if motion=="swing" then (if t<.52 then -1.7*math.sin(t/.52*math.pi*.5) else -1.7+3.0*math.sin((t-.52)/.48*math.pi*.5)) else -.32
+ local death=if motion=="death" then math.min(1,(e.death or 0)+dt*3) else 0; e.death=death
+ local cf0=base*CFrame.new(0,if walking then math.abs(math.sin(phase))*.12-death*2 else -death*2,0)*CFrame.Angles(.10+death*1.35,0,math.sin(phase)*.025)
+ r.torso.root.CFrame=cf0*r.torso.offset*CFrame.Angles(0,if motion=="swing" then math.sin(t*math.pi)*.35 else 0,0)
+ r.head.root.CFrame=cf0*r.head.offset*CFrame.Angles(-.10,math.sin(phase*.3)*.09,0)
+ r.ra.root.CFrame=cf0*r.ra.offset*CFrame.Angles(strike+(if walking then swing*.35 else 0),0,.13)
+ r.la.root.CFrame=cf0*r.la.offset*CFrame.Angles(-.45-swing*.6,0,-.18)
+ r.rl.root.CFrame=cf0*r.rl.offset*CFrame.Angles(-swing,0,0)
+ r.ll.root.CFrame=cf0*r.ll.offset*CFrame.Angles(swing,0,0)
+ r.sword.root.CFrame=r.ra.root.CFrame*r.sword.offset
+end
 local function destroy(state)
  if state.art then state.art:Destroy(); state.art=nil end
  if state.bar then state.bar:Destroy(); state.bar=nil end
@@ -73,10 +205,10 @@ local function build(state,high)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"
  state.art=m
  state.detail=high
- state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) else makeHare(m,state.variant,high)
+ state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" then makeSkeleton(m) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
- local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
+ local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" then 4.3 elseif state.kind=="boar" then 3.2 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
  local bg=Instance.new("Frame"); bg.Size=UDim2.fromScale(1,.42); bg.BackgroundColor3=Color3.fromRGB(39,29,25); bg.BorderSizePixel=0; bg.Parent=bar
  local fill=Instance.new("Frame"); fill.BackgroundColor3=Color3.fromRGB(184,70,55); fill.BorderSizePixel=0; fill.Size=UDim2.fromScale(1,1); fill.Parent=bg
  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,.58); label.Position=UDim2.fromScale(0,.42); label.BackgroundTransparency=1; label.TextColor3=Color3.fromRGB(250,240,220); label.TextStrokeTransparency=.3; label.Font=Enum.Font.GothamBold; label.TextSize=10; label.Parent=bar
@@ -86,7 +218,7 @@ local function add(m)
  if not m:IsA("Model") or states[m] then return end
  local root=m:FindFirstChild("CreatureRoot")
  local kind=m:GetAttribute("CreatureKind")
- if root and (kind=="slime" or kind=="hare") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
+ if root and (kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
 end
 for _,m in ipairs(folder:GetChildren()) do add(m) end
 folder.ChildAdded:Connect(function(m) task.defer(add,m) end)
@@ -107,8 +239,9 @@ Run.RenderStepped:Connect(function(dt)
   local made=0
   for i,r in ipairs(ranked) do
    local high=i<=4 and r.d<55
+   local official=RS:FindFirstChild("WildsAssetModels"); local upgrade=r.e.kind=="skeleton" and r.e.rig and not r.e.rig.official and official and official:FindFirstChild("skeleton")
    if r.d>145 then if r.e.art then destroy(r.e) end
-   elseif made<2 and (not r.e.art or (r.e.detail~=high and (r.d<45 or r.d>65 or i>6))) then build(r.e,high); made+=1 end
+   elseif made<2 and (not r.e.art or upgrade or (r.e.detail~=high and (r.d<45 or r.d>65 or i>6))) then build(r.e,high); made+=1 end
   end
  end
  for m,e in pairs(states) do
@@ -146,6 +279,8 @@ Run.RenderStepped:Connect(function(dt)
     for i,pose in ipairs(rig.poses) do rig.frames[i]=base*pose end
     workspace:BulkMoveTo(rig.parts,rig.frames,Enum.BulkMoveMode.FireCFrameChanged); rig.lastBase=base
    end
+  elseif e.kind=="boar" then animateBoar(e,rig,base,motion,dt)
+  elseif e.kind=="skeleton" then animateSkeleton(e,rig,base,motion,dt,now)
   else
    local moving=motion=="walk" or motion=="flee"
    if moving then e.phase+=dt*(if motion=="flee" then 12.5 else 8) end

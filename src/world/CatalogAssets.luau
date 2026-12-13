@@ -57,7 +57,23 @@ local function load(kind,id)
  if not ok or not result then warn("Catalog asset unavailable:",kind,id,result); folder:SetAttribute(kind,"fallback")
  else folder:SetAttribute(kind,"official") end
 end
+-- Official Roblox Skeleton (53604463). Copy only known limb geometry, never executable content.
+local function loadSkeleton()
+ local ok,loaded=pcall(function() return Insert:LoadAsset(53604463) end)
+ if not ok or not loaded then folder:SetAttribute("skeleton","fallback"); return end
+ local template=Instance.new("Model"); template.Name="skeleton"
+ local names={"Head","Torso","Left Arm","Right Arm","Left Leg","Right Leg"}
+ for _,name in ipairs(names) do
+  local source=loaded:FindFirstChild(name,true)
+  if not source or not source:IsA("BasePart") then template:Destroy(); loaded:Destroy(); folder:SetAttribute("skeleton","fallback"); return end
+  local visual=safeVisual(source)
+  if not visual then template:Destroy(); loaded:Destroy(); folder:SetAttribute("skeleton","fallback"); return end
+  visual.Name=name; visual.CFrame=CFrame.identity; visual.PivotOffset=CFrame.identity; visual.Parent=template
+ end
+ loaded:Destroy(); template.Parent=folder; folder:SetAttribute("skeleton","official")
+end
 function Assets.start()
  for kind,id in pairs(catalog) do task.spawn(load,kind,id) end
+ task.spawn(loadSkeleton)
 end
 return Assets

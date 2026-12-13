@@ -138,7 +138,16 @@ function Store.save(owner,id,token,snapshot,release)
    w.minedOres=nextOres
   end
 		if snapshot.benches then w.benches=snapshot.benches end
-		if snapshot.buildings then w.buildings=snapshot.buildings end
+		if snapshot.buildings then
+   -- Compact only fields that older and current readers already default.
+   for _,e in pairs(snapshot.buildings) do
+    if e.inverted==false then e.inverted=nil end
+    if e.open==false then e.open=nil end
+    if e.moduleAngle==e.angle then e.moduleAngle=nil end
+    if type(e.center)=="table" and type(e.p)=="table" and e.center[1]==e.p[1] and e.center[2]==e.p[2] and e.center[3]==e.p[3] then e.center=nil end
+   end
+   w.buildings=snapshot.buildings
+  end
   if snapshot.members then
    -- Member records may be absent in an older/in-flight snapshot. Never erase another player's data.
    local previous=w.members or {}; local incoming=snapshot.members

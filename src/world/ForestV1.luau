@@ -181,5 +181,24 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree)
 			piece(parent,"Stone",Vector3.new(s,s*.60,s*.81),CFrame.new(x,y-.06,z)*CFrame.Angles(.08,rng:NextNumber(0,6.28),.18),Color3.fromRGB(108,111,98),Enum.Material.Rock,Enum.PartType.CornerWedge,false,false):SetAttribute("StoneSite",i-1)
 		end
 	end
+ -- Independent RNG preserves original tree and stone placements.
+ local bushRng=Random.new((hash+19374411)%2147483647)
+ for i=1,2 do
+  local x,z=x0+bushRng:NextNumber(7,57),z0+bushRng:NextNumber(7,57)
+  if x*x+z*z>30*30 and bushRng:NextNumber()<.57 and slopeAt(x,z,height)<.55 and (not allowTree or allowTree(x,z)) then
+   local y=ground(x,z); local scale=bushRng:NextNumber(.7,1.12)
+   local m=Instance.new("Model"); m.Name="BerryBush"
+   local col={Color3.fromRGB(62,112,52),Color3.fromRGB(82,132,57),Color3.fromRGB(49,91,43)}
+   for n=1,4 do
+    local angle=n*math.pi*.5+bushRng:NextNumber(-.4,.4); local at=Vector3.new(x+math.cos(angle)*.65*scale,y+.68*scale,z+math.sin(angle)*.65*scale)
+    piece(m,"BerryLeaves",Vector3.new(1.85,1.5,1.7)*scale,CFrame.new(at)*CFrame.Angles(0,angle,0),col[n%3+1],Enum.Material.LeafyGrass,Enum.PartType.Ball,false,false)
+   end
+   for n=1,6 do
+    local angle=n*math.pi/3+bushRng:NextNumber(-.25,.25); local at=Vector3.new(x+math.cos(angle)*1.32*scale,y+bushRng:NextNumber(.85,1.38)*scale,z+math.sin(angle)*1.32*scale)
+    piece(m,"RedBerry",Vector3.new(.26,.29,.26)*scale,CFrame.new(at),Color3.fromRGB(187+n*5,34,39),Enum.Material.SmoothPlastic,Enum.PartType.Ball,false,false)
+   end
+   m.Parent=parent
+  end
+ end
 end
 return Forest

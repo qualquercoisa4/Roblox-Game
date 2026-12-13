@@ -433,7 +433,7 @@ local function attack(target,aim)
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}); if before-share<=0 then Achievements.record(attacker,e.kind=="slime" and "slime" or "hare") end end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}); if before-share<=0 and (e.kind=="slime" or e.kind=="hare") then Achievements.record(attacker,e.kind) end end end
     end
    end
    if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end

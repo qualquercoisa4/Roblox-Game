@@ -133,3 +133,8 @@ assert(Items.Definitions.hare_cooked.hunger==6 and Food.Eat==1.65)
 local retained=Ach.new({version=3,earned={eat=true,home=true,retired=true},progress={eat=1}})
 assert(retained.earned.eat and retained.earned.home and retained.earned.retired and not retained.earned.hunger_meal)
 print("Hunger and additive achievement ledger passed")
+
+local newRecipes={}; for _,r in ipairs(Recipes) do newRecipes[r.id]=r end
+local ab=Inv.new(Items,nil); Inv.add(Items,ab,"abissalite",5); Inv.add(Items,ab,"coal",2); Inv.add(Items,ab,"iron_bar",2); Inv.add(Items,ab,"torch",1)
+assert(Inv.craft(Items,ab,newRecipes.abissalite_lantern) and Inv.amount(ab,"abissalite_lantern")==1)
+assert(Inv.craft(Items,ab,newRecipes.colored_torch) and Inv.amount(ab,"colored_torch")==1)

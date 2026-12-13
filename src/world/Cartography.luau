@@ -72,6 +72,7 @@ function Map.add(p,saved)
   data={version=1,step=Rules.step(math.max((bounds.maxX-bounds.minX+1)*64,(bounds.maxZ-bounds.minZ+1)*64)),surface={},cave={},deep={},gates={surface={},cave={},deep={}}}
  end
  data.deep=data.deep or {}; data.gates=data.gates or {surface={},cave={}}; data.gates.deep=data.gates.deep or {}
+ for id in pairs(data.gates.deep) do local x,z=id:match("^deep:(-?%d+):(-?%d+)$"); if not x or not Deep.isOpen(tonumber(x),tonumber(z)) then data.gates.deep[id]=nil end end
  saved.cartography=data
  local s={data=data,dirty={surface={},cave={},deep={}},gateDirty=true,lastRequest=-10}
  if not data.migrated and p.UserId==owner then

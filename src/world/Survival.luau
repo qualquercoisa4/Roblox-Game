@@ -325,25 +325,34 @@ local function impact(tree,entry,hr)
  task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
 end
 local function findOre(hr,target)
- local p=hr.Position; local best,score
+ local p=hr.Position; local best,score,bestAim
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
  local entries=if player:GetAttribute("WildsLayer")=="deep" then Deep.entries() elseif player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
   local e=entries[x..":"..z]
   if e then for _,m in ipairs(e.folder:GetChildren()) do
    if m:IsA("Model") and Ore.Defs[m:GetAttribute("OreKind") or ""] and m.PrimaryPart then
-    local delta=m.PrimaryPart.Position-p
+    local aim=m.PrimaryPart.Position
+    if m:GetAttribute("OreKind")=="abissalite" then
+     local bestDist=(aim-p).Magnitude
+     for _,part in ipairs(m:GetChildren()) do if part:IsA("BasePart") then
+      local q=part.CFrame:PointToObjectSpace(p); local half=part.Size*.5
+      local at=part.CFrame:PointToWorldSpace(Vector3.new(math.clamp(q.X,-half.X,half.X),math.clamp(q.Y,-half.Y,half.Y),math.clamp(q.Z,-half.Z,half.Z)))
+      local dist=(at-p).Magnitude; if dist<bestDist then aim=at; bestDist=dist end
+     end end
+    end
+    local delta=aim-p
     local d=delta.Magnitude
     if d<=10 and (m==target or (d>.01 and hr.CFrame.LookVector:Dot(delta.Unit)>-.15)) then
      local v=d-(if m==target then 20 else 0)
-     if not score or v<score then best,score=m,v end
+     if not score or v<score then best,score,bestAim=m,v,aim end
     end
    end
   end end
  end end
  if not best then return end
  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=true
- local hit=workspace:Raycast(p,best.PrimaryPart.Position-p,ray)
+ local hit=workspace:Raycast(p,bestAim-p,ray)
  if hit and not hit.Instance:IsDescendantOf(best) then return nil end
  return best
 end

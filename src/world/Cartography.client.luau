@@ -284,7 +284,7 @@ Run.RenderStepped:Connect(function(dt)
  if ownLayer()=="deep" and typeof(exit)=="Vector3" then
   local at=ownPosition(); local distance=math.floor((Vector2.new(exit.X,exit.Z)-at).Magnitude/4+.5)
   miniTitle.Text=string.format("↑ %s %d m",Language.text("Saída"),distance)
- else miniTitle.Text=if UIS.TouchEnabled then "Mapa" else "Mapa [M]" end
+ else miniTitle.Text=Language.text(if UIS.TouchEnabled then "Mapa" else "Mapa [M]") end
  if not step or blocked() or (not full and not miniHost.Visible) then return end
  acc+=dt
  if acc<(if full then .075 else .12) then return end

@@ -80,6 +80,7 @@ function M.sample(id,t)
  t=math.min(t,clip.duration)
  if id=="emerge" then
   if t<3.65 then
+   p.independentArms=true
    p.body=vec(0,-17*(1-smooth(2.1,3.65,t)),0)
    p.arm[1]=vec(0,-18*(1-smooth(.15,1.45,t)),0)
    p.arm[2]=vec(0,-18*(1-smooth(1.0,2.3,t)),0)
@@ -143,6 +144,7 @@ function M.sample(id,t)
    p.pitch=.08*reach*(1-raise); p.prop=if t>=.22 then "dummy" else "none"; p.propT=raise
   else roar(p,t-.85,false); p.prop="dummyFlight"; p.propT=t-.85 end
  elseif id=="death" then
+  p.independentArms=true
   local fall=smooth(.1,1.3,t); local sink=smooth(1,2.1,t)
   p.arm[1]=vec(-10.5*fall,-1.3*fall,0); p.arm[2]=vec(10.5*fall,-1.3*fall,0)
   p.armRoll[1]=-.7*fall; p.armRoll[2]=.7*fall

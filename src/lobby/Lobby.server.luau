@@ -173,7 +173,8 @@ do
  local treeAt=Vector3.new(-36,0,31)
  local kingAt=Vector3.new(36,.28,31)
  local tree=Art.ancestralTree(CFrame.new(treeAt)); tree.Parent=display
- local king=Art.forestKing(CFrame.lookAt(kingAt,Vector3.new(0,kingAt.Y,34))); king.Parent=display
+ local king=Art.forestKing(CFrame.lookAt(kingAt,Vector3.new(0,kingAt.Y,34)))
+ king.ModelStreamingMode=Enum.ModelStreamingMode.Persistent; king.Parent=display
  -- Clickable world-space animation panel. Server validates proximity, clip and rate.
  local Motion=require(RS:WaitForChild("ForestKingMotion"))
  local previewEvent=Instance.new("RemoteEvent"); previewEvent.Name="ForestKingPreview"; previewEvent.Parent=RS

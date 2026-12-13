@@ -8,6 +8,7 @@ for _,c in ipairs(M.Clips) do
  end
 end
 local a=M.sample("emerge",.9); assert(a.arm[1].Y>a.arm[2].Y and a.body.Y<0)
+local lifted=M.sample("emerge",1.8); assert(lifted.independentArms and math.abs(lifted.arm[1].Y)<.001 and lifted.body.Y< -10)
 assert(M.sample("roar",.55).jaw<-.5)
 assert(M.sample("slam",.9).root.Y>12)
 assert(M.sample("pursuit",.64).root.Y>30)

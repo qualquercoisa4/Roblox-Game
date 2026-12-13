@@ -67,7 +67,7 @@ local function transform(p)
  local joints={root*body,root*body*about(jawPivot,CFrame.Angles(p.jaw,0,0))}
  local wrists={}
  for i,arm in ipairs(arms) do
-  local separate=p.arm[i].Magnitude>.0001 or math.abs(p.armRoll[i])>.0001
+  local separate=p.independentArms or p.arm[i].Magnitude>.0001 or math.abs(p.armRoll[i])>.0001
   if separate then
    local free=CFrame.new(p.arm[i])*about(arm.a,CFrame.Angles(0,0,p.armRoll[i]))
    joints[arm.id]=root*free; joints[arm.id+1]=root*free; joints[arm.id+2]=root*free
@@ -161,6 +161,7 @@ for i,clip in ipairs(Motion.Clips) do
  b.Activated:Connect(function() remote:FireServer(clip.id) end)
 end
 local last=0
+local previousActive
 local function props(p,t,wrists,body)
  local mode=p.prop
  local treeMode=mode=="planted" or mode=="held" or mode=="rolling" or mode=="airborne" or mode=="swallow"
@@ -209,8 +210,11 @@ Run.RenderStepped:Connect(function()
  local playing=clipId~="idle" and elapsed<clip.duration
  local deathHold=clipId=="death" and elapsed<clip.duration+1.25
  local active=if playing or deathHold then clipId else "idle"
- status.Text=if active=="idle" then "Selecione uma animação" else clip.label
- for id,b in pairs(buttons) do b.BackgroundColor3=if id==active then Color3.fromRGB(103,129,67) else Color3.fromRGB(56,78,60) end
+ if active~=previousActive then
+  previousActive=active
+  status.Text=if active=="idle" then "Selecione uma animação" else clip.label
+  for id,b in pairs(buttons) do b.BackgroundColor3=if id==active then Color3.fromRGB(103,129,67) else Color3.fromRGB(56,78,60) end
+ end
  local distance=(cam.CFrame.Position-base.Position).Magnitude
  if distance>150 then if not finish then clearEffects(); finish=true end; return end
  if now-last<(if active=="idle" or distance>85 then 1/18 else 1/30) then return end

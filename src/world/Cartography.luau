@@ -136,6 +136,13 @@ function Map.tick()
   local c=p.Character; local root=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid")
   if p.Parent and ready(p) and root and hum and hum.Health>0 and not p:GetAttribute("WildsTransition") then
    local at=root.Position; local which=layer(p)
+   if which=="deep" then
+    local g=Deep.nearestExit(at)
+    local target=g and Vector3.new(g.dx,0,g.dz) or nil
+    if p:GetAttribute("WildsDeepExit")~=target then p:SetAttribute("WildsDeepExit",target) end
+    -- Always retain the nearest known open exit even outside discovery radius.
+    if g then local k="deep:"..g.cx..":"..g.cz; if not s.data.gates.deep[k] then s.data.gates.deep[k]={g.dx,g.dz}; s.gateDirty=true end end
+   elseif p:GetAttribute("WildsDeepExit") then p:SetAttribute("WildsDeepExit",nil) end
    if inside(at.X,at.Z,which) then
     discover(s,which,at.X,at.Z)
     local cx,cz=math.floor(at.X/64),math.floor(at.Z/64)
@@ -144,7 +151,7 @@ function Map.tick()
      if g and which~="deep" then gateAt(s,which,g,gx..":"..gz) end
      if which~="surface" then
       local d=Deep.site(gx,gz)
-      if d then
+      if d and (which~="deep" or Deep.isOpen(gx,gz)) then
        local x,z=if which=="deep" then d.dx else d.x,if which=="deep" then d.dz else d.z
        local k="deep:"..gx..":"..gz
        if Rules.get(s.data[which],math.floor(x/s.data.step),math.floor(z/s.data.step))~=Rules.Unknown and not s.data.gates[which][k] then s.data.gates[which][k]={x,z}; s.gateDirty=true end

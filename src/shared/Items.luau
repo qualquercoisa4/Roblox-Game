@@ -1,5 +1,9 @@
 local Items={}
 Items.Definitions={
+ abissalite={name="Abissalite",kind="material",max=99,model="abissalite"},
+ abissalite_lantern={name="Lanterna de Abissalite",kind="accessory",max=1,model="abissalite_lantern"},
+ glass={name="Vidro",kind="material",max=99,model="glass"},
+ colored_torch={name="Tocha colorida",kind="placeable",max=64,model="colored_torch"},
  tree_seed={name="Semente de árvore",kind="seed",max=99,model="tree_seed"},
  anvil={name="Bigorna",kind="placeable",max=1,model="anvil"},
  iron_pickaxe={name="Picareta de ferro",kind="tool",max=1,model="iron_pickaxe",tier=3,power=3},
@@ -48,6 +52,11 @@ Items.Definitions={
  chest={name="Baú",kind="placeable",max=64,model="chest"},
  torch={name="Tocha",kind="placeable",max=64,model="torch"},
 }
+Items.GearSlots={"head","chest","legs","accessory1","accessory2","accessory3"}
+function Items.canEquip(id,key)
+ local d=Items.Definitions[id]; if not d then return false end
+ return (d.kind=="armor" and d.slot==key) or (d.kind=="accessory" and (key=="accessory1" or key=="accessory2" or key=="accessory3"))
+end
 Items.Slots=18
 function Items.validIndex(i) return type(i)=="number" and i%1==0 and i>=1 and i<=Items.Slots end
 return Items

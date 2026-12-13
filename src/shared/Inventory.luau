@@ -1,7 +1,7 @@
 local Inventory={}
 -- Pure operations; caller supplies item catalog. False represents an empty slot, including on disk.
 function Inventory.new(catalog,saved)
- local inv={slots=table.create(catalog.Slots,false),selected=1,revision=0,gear={head=false,chest=false,legs=false}}
+ local inv={slots=table.create(catalog.Slots,false),selected=1,revision=0,gear={head=false,chest=false,legs=false,accessory1=false,accessory2=false,accessory3=false}}
  if saved==nil then
   for i,id in ipairs({"starter_sword","starter_axe","starter_pickaxe"}) do inv.slots[i]={id=id,n=1} end
  else
@@ -14,9 +14,9 @@ function Inventory.new(catalog,saved)
     inv.slots[i]={id=s.id,n=s.n}
    end
   end
-  if type(saved.gear)=="table" then for _,key in ipairs({"head","chest","legs"}) do
+  if type(saved.gear)=="table" then for _,key in ipairs(catalog.GearSlots) do
    local id=saved.gear[key]; local d=type(id)=="string" and catalog.Definitions[id]
-   if d and d.kind=="armor" and d.slot==key then inv.gear[key]=id end
+   if d and catalog.canEquip(id,key) then inv.gear[key]=id end
   end end
   if catalog.validIndex(saved.selected) and saved.selected<=9 then inv.selected=saved.selected end
  end
@@ -63,7 +63,7 @@ end
 function Inventory.equip(catalog,inv,index,key)
  if not catalog.validIndex(index) then return false end
  local s=inv.slots[index]; local d=s and catalog.Definitions[s.id]
- if not d or d.kind~="armor" or d.slot~=key or s.n~=1 then return false end
+ if not d or not catalog.canEquip(s.id,key) or s.n~=1 then return false end
  local old=inv.gear[key]; inv.gear[key]=s.id
  inv.slots[index]=if old then {id=old,n=1} else false
  inv.revision+=1; return true

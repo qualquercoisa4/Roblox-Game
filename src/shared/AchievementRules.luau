@@ -50,7 +50,12 @@ A.nodes={
  {id="river_swim",name="Contra a correnteza",description="Entre nas águas de um rio no interior do mundo.",goal="Nade em um rio",target=1,icon="coal",parents={"journey"},x=4,y=6},
  {id="deep_break",name="Além da rocha",description="Quebre uma rocha resistente com uma picareta de força 30% ou superior.",goal="Libere uma passagem profunda",target=1,icon="iron_pickaxe",parents={"iron_pick"},x=13,y=5},
  {id="deep_enter",name="Ao coração do mundo",description="Desça por uma passagem aberta para explorar as Cavernas Profundas.",goal="Entre nas Cavernas Profundas",target=1,icon="iron_pickaxe",parents={"deep_break"},x=14,y=5},
- {id="deep_crystal",name="Luz nas profundezas",description="Aproxime-se de uma formação de cristais luminosos nas Cavernas Profundas.",goal="Descubra uma formação de cristais",target=1,icon="torch",parents={"deep_enter"},x=15,y=5},
+ {id="deep_crystal",name="Luz nas profundezas",description="Aproxime-se de uma formação de cristais luminosos nas Cavernas Profundas.",goal="Descubra uma formação de cristais",target=1,icon="abissalite",parents={"deep_enter"},x=15,y=5},
+ {id="abissalite_mine",name="Tesouro abissal",description="Minere uma formação de Abissalite com uma picareta de ferro ou superior.",goal="Minere Abissalite",target=1,icon="abissalite",parents={"deep_enter"},x=16,y=5},
+ {id="abissalite_lantern",name="Luz que acompanha",description="Fabrique uma Lanterna de Abissalite na bigorna.",goal="Fabrique uma Lanterna de Abissalite",target=1,icon="abissalite_lantern",parents={"abissalite_mine"},x=17,y=5},
+ {id="glass_make",name="Transparência",description="Processe Abissalite na fornalha e retire o vidro.",goal="Produza vidro",target=1,icon="glass",parents={"abissalite_mine"},x=17,y=4},
+ {id="glass_window",name="Janela protegida",description="Aplique vidro a uma parede com janela.",goal="Instale vidro em uma janela",target=1,icon="glass",parents={"glass_make"},x=18,y=4},
+ {id="color_torch",name="Luz de muitas cores",description="Combine uma tocha com Abissalite.",goal="Fabrique uma tocha colorida",target=1,icon="colored_torch",parents={"abissalite_mine"},x=17,y=6},
 }
 local v2={
  {id="journey",target=1,parents={}},
@@ -122,7 +127,7 @@ function A.unlocked(n,done)
  for _,id in ipairs(n.parents) do if not done[id] then return false end end
  return true
 end
-local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars","anvil_craft","anvil_place","iron_pick","deep_break","deep_enter","deep_crystal"}
+local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars","anvil_craft","anvil_place","iron_pick","deep_break","deep_enter","deep_crystal","abissalite_mine","abissalite_lantern"}
 function A.next(state,previous)
  local done=A.completed(state)
  local function available(id) local n=A.byId[id]; return n and not done[id] and A.unlocked(n,done) end

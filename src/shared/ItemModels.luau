@@ -86,7 +86,23 @@ function Models.make(kind,icon)
  local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
  local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
  local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
- if kind=="tree_seed" then
+ if kind=="abissalite" then
+  local blue=Color3.fromRGB(76,198,255); root=p("Crystal",Vector3.new(.52,1.05,.52),0,0,0,blue,Enum.Material.Neon)
+  root.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  for j=0,3 do local a=math.pi/4+j*math.pi/2; wedge(m,"Facet",Vector3.new(.52,.36,.26),CFrame.new(0,.70,0)*CFrame.Angles(0,a,0)*CFrame.new(0,0,-.13),blue:Lerp(Color3.new(1,1,1),j*.09),Enum.Material.Neon) end
+  local shard=p("SideCrystal",Vector3.new(.27,.66,.27),.36,-.13,0,Color3.fromRGB(137,118,255),Enum.Material.Neon); shard.CFrame*=CFrame.Angles(0,.4,-.35)
+ elseif kind=="glass" then
+  root=p("Pane",Vector3.new(.95,.95,.09),0,0,0,Color3.fromRGB(170,224,238),Enum.Material.Glass); root.Transparency=.32
+  for _,x in ipairs({-.44,.44}) do p("Edge",Vector3.new(.045,.95,.11),x,0,0,Color3.fromRGB(125,198,222),Enum.Material.Glass) end
+ elseif kind=="abissalite_lantern" then
+  local metal=Color3.fromRGB(100,111,123); local blue=Color3.fromRGB(89,212,255)
+  root=p("Base",Vector3.new(.84,.16,.75),0,-.45,0,metal,Enum.Material.Metal)
+  local gem=p("Core",Vector3.new(.42,.72,.42),0,0,0,blue,Enum.Material.Neon); gem.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  p("Cap",Vector3.new(.84,.15,.75),0,.45,0,metal,Enum.Material.Metal)
+  for _,x in ipairs({-.34,.34}) do for _,z in ipairs({-.3,.3}) do p("Frame",Vector3.new(.09,.84,.09),x,0,z,metal,Enum.Material.Metal) end end
+  p("Loop",Vector3.new(.34,.11,.14),0,.62,0,metal,Enum.Material.Metal)
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Brightness=1.8; light.Range=45; light.Shadows=false; light.Parent=gem end
+ elseif kind=="tree_seed" then
   root=p("Seed",Vector3.new(.52,.38,.77),0,0,0,Color3.fromRGB(124,83,46),Enum.Material.Wood,Enum.PartType.Ball)
   p("Leaf",Vector3.new(.37,.095,.49),.14,.24,-.13,Color3.fromRGB(110,151,64),Enum.Material.SmoothPlastic)
   p("Stem",Vector3.new(.085,.25,.085),0,.19,0,Color3.fromRGB(83,119,50),Enum.Material.Wood)

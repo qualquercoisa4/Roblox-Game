@@ -23,8 +23,8 @@ function F.advance(s,dt)
  end
  return changed
 end
-function F.input(s) return if s.recipe_input=="wood" then "wood" else "iron_ore" end
-function F.output(s) return if F.input(s)=="wood" then "charcoal" else "iron_bar" end
+function F.input(s) return if s.recipe_input=="wood" then "wood" elseif s.recipe_input=="abissalite" then "abissalite" else "iron_ore" end
+function F.output(s) return if F.input(s)=="wood" then "charcoal" elseif F.input(s)=="abissalite" then "glass" else "iron_bar" end
 function F.item(s,role)
  if role=="ore" then return F.input(s),s.ore end
  if role=="output" then return F.output(s),s.output end
@@ -38,7 +38,7 @@ function F.transfer(items,inv,s,role,index,deposit,half,add)
   if not items.validIndex(index) then return 0 end
   local slot=inv.slots[index]; if not slot then return 0 end
   local key
-  if role=="ore" and (slot.id=="iron_ore" or slot.id=="wood") then
+  if role=="ore" and (slot.id=="iron_ore" or slot.id=="wood" or slot.id=="abissalite") then
    if (s.ore>0 or s.output>0 or s.remaining>0) and F.input(s)~=slot.id then return 0 end
    key="ore"
   elseif role=="fuel" and F.Fuel[slot.id] then
@@ -47,7 +47,7 @@ function F.transfer(items,inv,s,role,index,deposit,half,add)
   else return 0 end
   local n=math.min(if half then math.max(1,math.floor(slot.n/2)) else slot.n,99-s[key])
   if n<=0 then return 0 end
-  if key=="ore" then s.recipe_input=if slot.id=="wood" then "wood" else nil end
+  if key=="ore" then s.recipe_input=if slot.id=="iron_ore" then nil else slot.id end
   s[key]+=n; slot.n-=n; if slot.n==0 then inv.slots[index]=false end
   inv.revision+=1; return n
  else

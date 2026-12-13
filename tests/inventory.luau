@@ -16,3 +16,8 @@ assert(Inv.take(Items,b,11).id=="starter_axe" and not b.slots[11])
 for i=1,18 do b.slots[i]={id="wood",n=99} end
 assert(Inv.add(Items,b,"wood",2)==0)
 print("Inventory tests passed")
+
+local gear=Inv.new(Items,nil); assert(Inv.add(Items,gear,"abissalite_lantern",1)==1)
+assert(not Inv.equip(Items,gear,4,"head"))
+assert(Inv.equip(Items,gear,4,"accessory2")); assert(Inv.new(Items,gear).gear.accessory2=="abissalite_lantern")
+assert(Inv.unequip(Items,gear,"accessory2",4) and gear.slots[4].id=="abissalite_lantern")

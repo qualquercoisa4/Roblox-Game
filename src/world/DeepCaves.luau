@@ -19,7 +19,7 @@ function M.init(r,caves,fn,onDirty)
  local changed=not r.cavePlan.deep
  r.cavePlan.deep=r.cavePlan.deep or {version=1,opened={},blocked={}}
  plan=r.cavePlan.deep; assert(plan.version==1,"Unsupported deep cave version")
- plan.opened=plan.opened or {}; plan.blocked=plan.blocked or {}
+ plan.opened=plan.opened or {}; plan.blocked=plan.blocked or {}; plan.mined=plan.mined or {}
  -- Existing player buildings/benches are never overwritten by a newly introduced gate.
  if changed then
   for _,group in ipairs({r.buildings or {},r.benches or {}}) do
@@ -63,7 +63,7 @@ local function gatePrompt(parent,g,deep)
  local y=if deep then M.height(x,z) else g.y
  local a=part(parent,"DeepPassage",Vector3.new(.3,.3,.3),CFrame.new(x,y+3,z),Color3.new(),Enum.Material.SmoothPlastic,false); a.Transparency=1
  local p=Instance.new("ProximityPrompt"); p.ActionText=if deep then "Voltar às cavernas" else "Descer às cavernas profundas"; p.ObjectText="Passagem profunda"
- p.KeyboardKeyCode=Enum.KeyCode.F; p.GamepadKeyCode=Enum.KeyCode.ButtonX; p.MaxActivationDistance=10; p.RequiresLineOfSight=false; p.HoldDuration=.2; p.Enabled=deep or M.isOpen(g.cx,g.cz); p.Parent=a
+ p.KeyboardKeyCode=Enum.KeyCode.F; p.GamepadKeyCode=Enum.KeyCode.ButtonX; p.MaxActivationDistance=10; p.RequiresLineOfSight=false; p.HoldDuration=.2; p.Enabled=M.isOpen(g.cx,g.cz); p.Parent=a
  p.Triggered:Connect(function(who) if M.isOpen(g.cx,g.cz) then travel(who,g,deep,a.Position) end end)
  return p,a
 end
@@ -151,16 +151,49 @@ function M.decorateNormal(cx,cz,parent)
  m.PrimaryPart=core; m:SetAttribute("OreKind","deep_gate"); m:SetAttribute("HitsRemaining",24); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m.Parent=parent
  liveGates[k]={model=m,prompt=prompt,anchor=anchor,parent=parent,g=g}
 end
+local decorateExit
 function M.breakGate(m,power)
  local cx,cz=m:GetAttribute("CX"),m:GetAttribute("CZ"); local k=key(cx,cz)
  local e=liveGates[k]
  if not D.canBreak(power) or not e or e.model~=m or not m.Parent or M.isOpen(cx,cz) then return false end
  openShaft(e.g,e.parent,e.prompt,e.anchor)
- plan.opened[k]=true; e.prompt.Enabled=true; liveGates[k]=nil; m:Destroy(); dirty(); return true
+ plan.opened[k]=true; e.prompt.Enabled=true; liveGates[k]=nil; m:Destroy()
+ if entries[k] and decorateExit then decorateExit(entries[k].folder,e.g) end
+ dirty(); return true
+end
+-- Exit landmarks are physical, illuminated and explicitly labelled.
+decorateExit=function(parent,g)
+ if parent:FindFirstChild("DeepExit") then return end
+ local x,z=g.dx,g.dz; local floor,h=M.height(x,z)
+ local hit=workspace:Raycast(Vector3.new(x,floor+math.min(h*.5,15),z),Vector3.new(0,-30,0),terrainRay)
+ local y=if hit then hit.Position.Y else floor
+ local m=Instance.new("Model"); m.Name="DeepExit"; m.Parent=parent
+ local anchor=part(m,"ExitMarker",Vector3.new(2,.4,2),CFrame.new(x,y+.25,z),Color3.fromRGB(95,204,247),Enum.Material.Neon,false)
+ -- Offset ladder from landing; keep the centre free for spawning.
+ local ladder=Instance.new("TrussPart"); ladder.Name="ReturnLadder"; ladder.Size=Vector3.new(2,14,2); ladder.CFrame=CFrame.new(x,y+7,z-4); ladder.Anchored=true; ladder.Material=Enum.Material.Wood; ladder.Color=Color3.fromRGB(149,111,69); ladder.CanTouch=false; ladder.Parent=m
+ for _,side in ipairs({-1,1}) do
+  part(m,"ExitPost",Vector3.new(.65,9,.65),CFrame.new(x+side*2.8,y+4.5,z-4),Color3.fromRGB(87,69,49),Enum.Material.Wood,true)
+  part(m,"ExitBeacon",Vector3.new(.7,1.5,.7),CFrame.new(x+side*2.8,y+9,z-4),Color3.fromRGB(92,224,255),Enum.Material.Neon,false)
+ end
+ part(m,"ExitHeader",Vector3.new(6,.7,.8),CFrame.new(x,y+9,z-4),Color3.fromRGB(101,78,53),Enum.Material.Wood,false)
+ local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(106,212,255); light.Range=32; light.Brightness=1.2; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",1.2); Collection:AddTag(light,"WildsManagedLight"); light.Parent=anchor
+ local sign=Instance.new("BillboardGui"); sign.Name="ExitSign"; sign.Size=UDim2.fromOffset(170,44); sign.StudsOffsetWorldSpace=Vector3.new(0,10,0); sign.MaxDistance=125; sign.AlwaysOnTop=false; sign.Parent=anchor
+ local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,1); label.BackgroundColor3=Color3.fromRGB(20,39,53); label.BackgroundTransparency=.15; label.Text="↑  Voltar às cavernas"; label.TextColor3=Color3.fromRGB(163,232,255); label.TextScaled=true; label.Font=Enum.Font.GothamBold; label.Parent=sign
+ local prompt,pa=gatePrompt(m,g,true); pa.Position=Vector3.new(x,y+3,z); prompt.Enabled=true
+end
+function M.nearestExit(at)
+ local best,dist=nil,math.huge
+ for k,opened in pairs(plan.opened) do
+  if opened then
+   local cx,cz=k:match("^(-?%d+):(-?%d+)$")
+   if cx then local g=M.site(tonumber(cx),tonumber(cz)); if g then local d=(at.X-g.dx)^2+(at.Z-g.dz)^2; if d<dist then best,dist=g,d end end end
+  end
+ end
+ return best
 end
 local colors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
-local function crystal(parent,at,up,rng)
- local m=Instance.new("Model"); m.Name="DeepCrystal"; m.Parent=parent
+local function crystal(parent,at,up,rng,cx,cz,site)
+ local m=Instance.new("Model"); m.Name="Abissalite_"..cx.."_"..cz.."_"..site
  local color=colors[rng:NextInteger(1,#colors)]
  local main
  for i=1,rng:NextInteger(3,5) do
@@ -179,6 +212,12 @@ local function crystal(parent,at,up,rng)
  end
  if main then
   m.PrimaryPart=main
+  -- Stable site bits, independent of unload/reload and multiplayer.
+  if bit32.band(plan.mined[key(cx,cz)] or 0,bit32.lshift(1,site-1))~=0 then m:Destroy(); return end
+  m:SetAttribute("OreKind","abissalite"); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Site",site); m:SetAttribute("HitsRemaining",12)
+  m:SetAttribute("CrystalFormation",true)
+  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanQuery=true end end
+  m.Parent=parent
   local light=Instance.new("PointLight"); light.Color=color; light.Brightness=.85; light.Range=30; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.85); Collection:AddTag(light,"WildsManagedLight"); light.Parent=main
   Collection:AddTag(main,"WildsDeepCrystal")
  end
@@ -203,7 +242,7 @@ function M.generate(cx,cz)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local g=M.site(cx,cz)
- if g then local y=M.height(g.dx,g.dz); rim(f,g.dx,y,g.dz,true); gatePrompt(f,g,true) end
+ if g and M.isOpen(cx,cz) then decorateExit(f,g) end
  local rng=Random.new(bit32.band(bit32.bxor(record.seed,cx*73856093,cz*19349663,61871),0x7fffffff))
  local made=0
  for i=1,6 do
@@ -211,12 +250,25 @@ function M.generate(cx,cz)
   if h<12 or (g and (x-g.dx)^2+(z-g.dz)^2<12^2) then continue end
   if made>=2 then break end
   local ceiling=rng:NextNumber()<.30
-  crystal(f,Vector3.new(x,if ceiling then y+h-.5 else y+.2,z),if ceiling then -Vector3.yAxis else Vector3.yAxis,rng); made+=1
+  crystal(f,Vector3.new(x,if ceiling then y+h-.5 else y+.2,z),if ceiling then -Vector3.yAxis else Vector3.yAxis,rng,cx,cz,i); made+=1
  end
+end
+function M.mineCrystal(m,power)
+ if not D.canBreak(power) or m:GetAttribute("OreKind")~="abissalite" then return nil end
+ local cx,cz,site=m:GetAttribute("CX"),m:GetAttribute("CZ"),m:GetAttribute("Site")
+ if type(cx)~="number" or type(cz)~="number" or type(site)~="number" or site<1 or site>6 then return nil end
+ local k=key(cx,cz); local e=entries[k]
+ if not e or m.Parent~=e.folder or not m.PrimaryPart then return nil end
+ local bit=bit32.lshift(1,site-1); local old=plan.mined[k] or 0
+ if bit32.band(old,bit)~=0 then return nil end
+ local at=m.PrimaryPart.Position; local floor=M.height(at.X,at.Z)
+ local hit=workspace:Raycast(Vector3.new(at.X,floor+5,at.Z),Vector3.new(0,-12,0),terrainRay)
+ local drop=Vector3.new(at.X,(if hit then hit.Position.Y else floor)+1,at.Z)
+ plan.mined[k]=bit32.bor(old,bit); m:Destroy(); dirty(); return drop
 end
 function M.nearCrystal(at)
  local cx,cz=math.floor(at.X/64),math.floor(at.Z/64)
- for dx=-1,1 do for dz=-1,1 do local e=entries[key(cx+dx,cz+dz)]; if e then for _,m in ipairs(e.folder:GetChildren()) do if m:IsA("Model") and m.Name=="DeepCrystal" and m.PrimaryPart and (m.PrimaryPart.Position-at).Magnitude<16 then return true end end end end end
+ for dx=-1,1 do for dz=-1,1 do local e=entries[key(cx+dx,cz+dz)]; if e then for _,m in ipairs(e.folder:GetChildren()) do if m:IsA("Model") and m:GetAttribute("CrystalFormation") and m.PrimaryPart and (m.PrimaryPart.Position-at).Magnitude<16 then return true end end end end end
  return false
 end
 function M.remove(cx,cz)

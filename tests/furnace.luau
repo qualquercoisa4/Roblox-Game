@@ -18,3 +18,10 @@ assert(I.amount(inv,"iron_bar")==3 and s.output==0)
 s.ore=3; s.output=99; s.wood=2
 assert(not F.advance(s,10) and s.ore==3 and s.wood==2)
 print("Furnace rules passed")
+
+local glass=F.new(); local bag=I.new(Items,nil)
+I.add(Items,bag,"abissalite",2); I.add(Items,bag,"coal",1)
+assert(F.transfer(Items,bag,glass,"ore",4,true,false,I.add)==2)
+assert(F.transfer(Items,bag,glass,"fuel",5,true,false,I.add)==1)
+assert(F.advance(glass,12) and F.output(glass)=="glass" and glass.output==2)
+assert(F.transfer(Items,bag,glass,"output",false,false,false,I.add)==2 and I.amount(bag,"glass")==2)

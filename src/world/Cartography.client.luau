@@ -237,12 +237,12 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  end
  o.Position=UDim2.fromScale(u,v); o.Visible=true
  local glyph=o.Glyph; local title=o.Title
- glyph.Text=if kind=="gate" then "◆" else "▲"
+ glyph.Text=if kind=="exit" then "↑" elseif kind=="gate" then "◆" else "▲"
  glyph.TextSize=if kind=="own" then 21 elseif kind=="gate" then (if full then 15 else 11) else 16
  glyph.ZIndex=if kind=="own" then 19 elseif kind=="other" then 18 else 16
- glyph.Rotation=if kind=="gate" then 0 else math.deg(math.atan2(dx,-dz))
- glyph.TextColor3=if kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
- title.Text=name; title.Visible=full and kind=="other" and name~="" and zoom>=2
+ glyph.Rotation=if kind=="gate" or kind=="exit" then 0 else math.deg(math.atan2(dx,-dz))
+ glyph.TextColor3=if kind=="exit" then Color3.fromRGB(105,231,255) elseif kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
+ title.Text=name; title.Visible=full and (kind=="exit" or (kind=="other" and name~="" and zoom>=2))
 end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
@@ -251,13 +251,21 @@ local function renderMarkers(origin,span)
   local u,v=(at[1]-origin.X)/span.X,(at[2]-origin.Y)/span.Y
   if u>=0 and u<=1 and v>=0 and v<=1 then
    local key=math.floor(u*size.X/17)..":"..math.floor(v*size.Y/17)
-   if not occupied[key] then occupied[key]=true; marker("gate:"..id,"",at[1],at[2],0,-1,"gate",origin,span) end
+   if not occupied[key] then occupied[key]=true; marker("gate:"..id,if selected=="deep" then "Saída" else "",at[1],at[2],0,-1,if selected=="deep" then "exit" else "gate",origin,span) end
   end
  end
  for _,entry in ipairs(players) do
   if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
  end
  if ownLayer()==selected then
+  if selected=="deep" then
+   local exit=p:GetAttribute("WildsDeepExit")
+   if typeof(exit)=="Vector3" then
+    -- Clamp to the map edge if the exit is outside the current view.
+    local x=math.clamp(exit.X,origin.X+span.X*.06,origin.X+span.X*.94); local z=math.clamp(exit.Z,origin.Y+span.Y*.06,origin.Y+span.Y*.94)
+    if x~=exit.X or z~=exit.Z then marker("nearestExit","Saída",x,z,0,-1,"exit",origin,span) end
+   end
+  end
   local at=ownPosition(); local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
   local dir=root and root.CFrame.LookVector or Vector3.new(0,0,-1)
   marker("own","",at.X,at.Y,dir.X,dir.Z,"own",origin,span)

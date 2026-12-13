@@ -1,4 +1,6 @@
 return {
+ {id="abissalite_lantern",output="abissalite_lantern",station="anvil",cost={abissalite=4,coal=2,iron_bar=2}},
+ {id="colored_torch",output="colored_torch",station="hand",cost={torch=1,abissalite=1}},
  {id="bench",output="bench",station="hand",cost={wood=10}},
  {id="stone_pickaxe",output="stone_pickaxe",station="bench",cost={wood=3,stone=6}},
  {id="stone_axe",output="stone_axe",station="bench",cost={wood=3,stone=6}},

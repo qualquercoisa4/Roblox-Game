@@ -1,0 +1,162 @@
+-- Reusable Forest King and Ancestral Tree art. No combat, scripts, physics or external assets.
+-- Wood and LeafyGrass match the live ForestV1 palette; actual planar facets, not Ball parts.
+local G=require(script.Parent:WaitForChild("FacetedGeometry"))
+local Art={}
+local V=Vector3.new
+local C=Color3.fromRGB
+local wood=C(101,75,49)
+local bark=C(91,68,45)
+local lightWood=C(132,114,83)
+local darkWood=C(65,47,34)
+local leaf=C(54,94,49)
+local leafLight=C(76,119,62)
+local leafDark=C(39,72,42)
+local function part(parent,name,size,cf,color,material,solid)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=material
+ p.Anchored=true; p.CanCollide=solid==true; p.CanQuery=solid==true; p.CanTouch=false; p.CastShadow=solid==true
+ p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth; p.Parent=parent; return p
+end
+local function group(parent,name,pivot)
+ local m=Instance.new("Model"); m.Name=name
+ local p=part(m,"Pivot",V(.1,.1,.1),CFrame.new(pivot),wood,Enum.Material.SmoothPlastic,false)
+ p.Transparency=1; m.PrimaryPart=p
+ if parent then m.Parent=parent end
+ return m
+end
+local function triangle(parent,a,b,c,color,material,shadow)
+ local t=G.triangle(parent,a,b,c,color)
+ if t then for i=4,5 do t[i].Material=material; t[i].CastShadow=shadow==true end end
+end
+-- Cross-section loft: continuous tapered polygonal volumes, with controllable bend and girth.
+-- All cross sections lie normal to the local curved centerline.
+local function loft(parent,sections,sides,col,mat,shadow,reference)
+ local vertices={}
+ for i,s in ipairs(sections) do
+  local a=sections[math.max(1,i-1)][1]; local b=sections[math.min(#sections,i+1)][1]
+  local axis=(b-a).Unit
+  local ref=reference or Vector3.zAxis
+  if math.abs(axis:Dot(ref))>.94 then ref=Vector3.xAxis end
+  local u=(ref-axis*ref:Dot(axis)).Unit
+  local v=axis:Cross(u).Unit
+  vertices[i]={}
+  for j=0,sides-1 do
+   local angle=(j+.5)*math.pi*2/sides
+   vertices[i][j+1]=s[1]+u*(math.cos(angle)*s[2])+v*(math.sin(angle)*s[3])
+  end
+ end
+ for i=1,#sections-1 do
+  for j=1,sides do
+   local k=j%sides+1
+   local a,b,c,d=vertices[i][j],vertices[i][k],vertices[i+1][j],vertices[i+1][k]
+   local tint=col:Lerp(lightWood,if mat==Enum.Material.Wood then .045*((j+i)%3) else 0)
+   triangle(parent,a,b,c,tint,mat,shadow); triangle(parent,b,d,c,tint,mat,shadow)
+  end
+ end
+ for j=1,sides do
+  local k=j%sides+1
+  triangle(parent,sections[1][1],vertices[1][k],vertices[1][j],col,mat,shadow)
+  triangle(parent,sections[#sections][1],vertices[#sections][j],vertices[#sections][k],col,mat,shadow)
+ end
+end
+local function lobe(parent,name,pos,size,col,sides,rings,yaw,mat,shadow)
+ local m=group(parent,name,pos)
+ local triangles=G.ellipsoid(m,CFrame.new(pos)*CFrame.Angles(0,yaw or 0,0),size,col,sides,rings,.055)
+ for _,t in ipairs(triangles) do for i=4,5 do t[i].Material=mat; t[i].CastShadow=shadow==true end end
+ return m
+end
+local function angularLeaf(parent,pos,size,col,yaw)
+ return lobe(parent,"LeafMass",pos,size,col,7,3,yaw,Enum.Material.LeafyGrass,true)
+end
+local function woodLobe(parent,name,pos,size,col,yaw)
+ return lobe(parent,name,pos,size,col,8,3,yaw,Enum.Material.Wood,false)
+end
+-- Nominal standing R15 height 5.5 studs; crown top ~19.25 studs (3.5x).
+Art.KingHeight=19.25
+function Art.forestKing(at,height)
+ local m=group(nil,"ForestKing",Vector3.zero)
+ m:SetAttribute("ArtOnly",true); m:SetAttribute("NominalHeight",height or Art.KingHeight)
+ local body=group(m,"Torso",V(0,8.1,0))
+ loft(body,{{V(0,4.7,0),2.15,2.45},{V(0,6.1,.1),3.35,3.65},{V(0,9.6,.15),3.6,4.3},{V(0,12.5,.2),3.1,3.65},{V(0,13.5,.2),2.5,3}},10,wood,Enum.Material.Wood,false)
+ -- Sculpted brow of bark and an inset dark grimace, with individually separated teeth.
+ local face=group(body,"Face",V(0,8.65,-3.3))
+ local mouth=woodLobe(face,"MouthRim",V(0,8.35,-3.23),V(6.4,2.7,1.55),darkWood,0)
+ local recess=part(face,"MouthShadow",V(5.05,1.72,.32),CFrame.new(0,8.45,-4.04),C(31,25,19),Enum.Material.SmoothPlastic,false)
+ for row=0,1 do
+  for i=1,6 do
+   local x=(i-3.5)*.81; local y=8.45+(row-.5)*.83
+   local edge=math.abs(i-3.5)/2.5
+   local p=part(face,"Tooth",V(.72,.69-edge*.11,.47),CFrame.new(x,y,-4.28+edge*.12)*CFrame.Angles(0,edge*.07*math.sign(x),math.sign(x)*.055*edge),C(226,221,198),Enum.Material.SmoothPlastic,false)
+  end
+ end
+ -- A low, strong jaw and two broken-bark ridges frame the mouth, not a cartoon face decal.
+ woodLobe(face,"Jaw",V(0,6.93,-2.89),V(5.8,1.5,2.0),bark,0)
+ for _,s in ipairs({-1,1}) do
+  woodLobe(face,"CheekBark",V(s*3.1,8.6,-2.74),V(1.55,3.1,1.55),bark,s*.2)
+ end
+ local crown=group(body,"Crown",V(0,13.1,0))
+ -- Reference has a compact central crown and lower lobes concealing the eyes.
+ angularLeaf(crown,V(0,15.3,.25),V(8.9,8.0,7.4),leafLight,.22)
+ angularLeaf(crown,V(-4.0,13.9,.65),V(5.7,6.4,6.5),leaf,-.35)
+ angularLeaf(crown,V(4.0,14.5,.45),V(5.5,5.9,6.1),leaf,.48)
+ angularLeaf(crown,V(-2.6,12.85,-3.05),V(5.6,5.1,5.7),leafDark,.2)
+ angularLeaf(crown,V(2.6,12.7,-3.15),V(5.3,4.8,5.3),leaf,.65)
+ angularLeaf(crown,V(.35,13.3,3.45),V(6.0,5.3,4.8),leafDark,.1)
+ -- Independent shoulder, elbow and wrist pivots; closed volumes meet at the bend.
+ for _,s in ipairs({-1,1}) do
+  local suffix=if s<0 then "Left" else "Right"
+  local shoulder=V(s*3.9,10.2,.25); local elbow=V(s*10.9,6.25,-.05); local wrist=V(s*7.0,2.8,-3.0)
+  local arm=group(m,"Shoulder"..suffix,shoulder)
+  loft(arm,{{shoulder,2.35,2.3},{V(s*6.8,10.8,.35),3.0,3.05},{V(s*9.55,9.1,.2),2.65,2.6},{elbow,2.05,2.02}},9,wood,Enum.Material.Wood,false)
+  local fore=group(arm,"Elbow"..suffix,elbow)
+  loft(fore,{{elbow,2.08,2.05},{V(s*10.1,4.45,-.95),2.24,2.3},{V(s*8.65,3.05,-2.05),2.2,2.32},{wrist,2.02,2.05}},9,bark,Enum.Material.Wood,false)
+  local hand=group(fore,"Wrist"..suffix,wrist)
+  woodLobe(hand,"ClenchedPalm",V(s*5.9,2.8,-3.78),V(4.9,5.8,4.4),wood,s*.16)
+  -- Distinct bent knuckles on the front face of each fist.
+  for j=0,3 do
+   local y=1.0+j*1.11
+   woodLobe(hand,"Knuckle"..j,V(s*(5.64-.12*j),y,-5.34),V(3.55,1.38,1.55),wood,s*.09)
+  end
+  woodLobe(hand,"Thumb",V(s*4.35,4.25,-3.87),V(2.2,2.8,2.65),lightWood,s*.33)
+ end
+ local size=(height or Art.KingHeight)/Art.KingHeight
+ if size~=1 then m:ScaleTo(size) end
+ m:PivotTo(at or CFrame.identity)
+ return m
+end
+-- An ancient wide-crowned tree with a twisted trunk and branching roots, not a jungle rescale.
+-- Root pivot at ground level; crown and branches can be reused for felling effects.
+Art.TreeHeight=49
+function Art.ancestralTree(at,height)
+ local m=group(nil,"AncestralTree",Vector3.zero)
+ m:SetAttribute("ArtOnly",true)
+ local trunk=group(m,"Trunk",Vector3.zero)
+ loft(trunk,{{V(0,-.5,0),5.6,5.8},{V(.2,4,.1),4.8,4.9},{V(-.5,11,.3),3.9,4.0},{V(1.25,19,-.1),3.05,3.4},{V(.4,29,.5),2.65,2.8},{V(-.55,36,.3),1.75,1.8}},10,bark,Enum.Material.Wood,true)
+ local roots=group(m,"Roots",Vector3.zero)
+ for i=0,5 do
+  local angle=i*math.pi/3+.18; local d=V(math.cos(angle),0,math.sin(angle))
+  local r=group(roots,"Root"..i,d*2)
+  loft(r,{{d*2+V(0,5.8,0),2.15,2.6},{d*5.8+V(0,2.5,0),1.65,1.65},{d*9.2+V(0,.65,0),1.0,.95},{d*12.4+V(0,.13,0),.20,.27}},6,wood,Enum.Material.Wood,false,Vector3.yAxis)
+ end
+ local crown=group(m,"Crown",V(0,29,0))
+ for i=0,4 do
+  local angle=i*math.pi*2/5+.32; local d=V(math.cos(angle),0,math.sin(angle)); local sideways=V(-d.Z,0,d.X)
+  local start=V(.55,18+((i%3)*2),0)
+  local fork=d*8+V(0,29+i%2*2,0)
+  local endAt=d*(15+i%2*2)+V(0,35+i%3*1.5,0)
+  local b=group(trunk,"Bough"..i,start)
+  loft(b,{{start,2.7,2.8},{fork,1.8,2.05},{endAt,1.0,1.2}},7,wood,Enum.Material.Wood,false)
+  loft(b,{{fork,1.35,1.5},{fork+sideways*5+V(0,4,0),.95,1.05},{fork+sideways*9+V(0,7,0),.38,.5}},6,bark,Enum.Material.Wood,false)
+  angularLeaf(crown,endAt+V(0,2.1,0),V(20,11.5,18),if i%2==0 then leaf else leafLight,angle)
+  angularLeaf(crown,fork+sideways*7+V(0,7.5,0),V(15.5,10.0,14.5),leafDark,angle+.5)
+ end
+ angularLeaf(crown,V(-.55,39.5,.2),V(24,19,22),leafLight,.3)
+ angularLeaf(crown,V(3.5,34.5,-5.5),V(19,12,17.5),leaf,.8)
+ -- Only one simple trunk collider; no per-facet physics and no foliage collision.
+ local collider=part(m,"TrunkCollider",V(8,18,8),CFrame.new(0,9,0),bark,Enum.Material.Wood,true)
+ collider.Transparency=1; collider.CastShadow=false
+ local size=(height or Art.TreeHeight)/Art.TreeHeight
+ if size~=1 then m:ScaleTo(size) end
+ m:PivotTo(at or CFrame.identity)
+ return m
+end
+return Art

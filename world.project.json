@@ -287,6 +287,9 @@
       },
       "DifficultyRules": {
         "$path": "src/shared/DifficultyRules.luau"
+      },
+      "ForestKingArt": {
+        "$path": "src/shared/ForestKingArt.luau"
       }
     }
   }

@@ -20,6 +20,12 @@
       },
       "DifficultyRules": {
         "$path": "src/shared/DifficultyRules.luau"
+      },
+      "FacetedGeometry": {
+        "$path": "src/shared/FacetedGeometry.luau"
+      },
+      "ForestKingArt": {
+        "$path": "src/shared/ForestKingArt.luau"
       }
     },
     "ServerScriptService": {

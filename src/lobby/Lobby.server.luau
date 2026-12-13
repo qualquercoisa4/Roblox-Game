@@ -165,6 +165,28 @@ for i=1,32 do
  else x=rng:NextNumber(-82,82); z=(if i%2==0 then 1 else -1)*rng:NextNumber(57,69) end
  tree(x,z)
 end
+-- Art review only: place the two reusable models off the walking paths.
+-- Keep the camp, portals, world creation and gameplay untouched.
+do
+ local Art=require(RS:WaitForChild("ForestKingArt"))
+ local display=Instance.new("Folder"); display.Name="ForestKingExhibit"; display.Parent=map
+ local treeAt=Vector3.new(-36,0,31)
+ local kingAt=Vector3.new(36,.28,31)
+ local tree=Art.ancestralTree(CFrame.new(treeAt)); tree.Parent=display
+ local king=Art.forestKing(CFrame.lookAt(kingAt,Vector3.new(0,kingAt.Y,34))); king.Parent=display
+ local base=part("KingDisplayGround",Vector3.new(.28,33,29),Vector3.new(36,.14,31),Color3.fromRGB(77,83,65),Enum.Material.Slate,display)
+ base.Shape=Enum.PartType.Cylinder; base.CFrame=CFrame.new(base.Position)*CFrame.Angles(0,0,math.pi/2)
+ -- Warm, low-impact fill so bark and sculpted shape can be judged in the night lobby.
+ for _,spec in ipairs({{Vector3.new(26,4,41),20,2.2},{Vector3.new(35,8,18),24,1.8},{Vector3.new(-27,5,42),28,2.1},{Vector3.new(-36,24,30),30,1.4}}) do
+  local p=part("ExhibitFill",Vector3.one,spec[1],wood,Enum.Material.SmoothPlastic,display)
+  p.Transparency=1; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
+  local fill=Instance.new("PointLight"); fill.Color=Color3.fromRGB(255,216,157); fill.Range=spec[2]; fill.Brightness=spec[3]; fill.Shadows=false; fill.Parent=p
+ end
+ for _,spec in ipairs({{Vector3.new(-18,1.8,38),"ÁRVORE ANCESTRAL"},{Vector3.new(18,1.8,38),"FOREST KING"}}) do
+  local board=part("ExhibitSign",Vector3.new(12,2.1,.45),spec[1],wood,Enum.Material.WoodPlanks,display)
+  sign(board,spec[2])
+ end
+end
 -- Layered natural ridge behind the camp and invisible perimeter collision.
 for i=0,13 do
  local x=-94+i*14.5

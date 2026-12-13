@@ -1236,9 +1236,10 @@ local function animateCharacter(c,dt)
   elseif kind=="sword" then return end
  end
  if not start then return end
- local held=c:FindFirstChild("WildsHeld"); local weapon=held and Items.Definitions[held:GetAttribute("Kind") or ""]
+ local held=c:FindFirstChild("WildsHeld")
  local item=if predicted then c:GetAttribute("LocalSwordItem") else c:GetAttribute("WildsSwingItem")
- if kind=="sword" and (not weapon or weapon.ranged or weapon.magic or weapon.slam or (item and weapon.model~=held:GetAttribute("Kind")) or (item and Items.Definitions[item]~=weapon)) then return end
+ local weapon=item and Items.Definitions[item]
+ if kind=="sword" and (not held or not weapon or weapon.kind~="weapon" or weapon.ranged or weapon.magic or weapon.slam or weapon.model~=held:GetAttribute("Kind")) then return end
  local elapsed=workspace:GetServerTimeNow()-start
  if elapsed<0 then return end
  if kind=="sword" then

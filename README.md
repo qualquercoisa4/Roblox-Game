@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.11b
+# Blank Wilds 0.1.11d
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -165,3 +165,6 @@ The old 53604463 import copied a legacy R6 shell without the skeletal mesh trans
 
 ### 0.1.11c — Skeleton sword and targeting
 Reverse sword pitch from +90 to -90 degrees so the blade points forward. Skeleton perception and chase/attack animation now include Free players; actual damage still explicitly excludes Free players on the server. Ignore other creature hitboxes in skeleton sight rays, preserving terrain/building occlusion. No other mobs, spawn rates, modes or saves changed. To test real damage in a Free-origin world, owner can use /time night and /mode me survival; return using /mode me free.
+
+### 0.1.11d — Original-style boar remodel
+Port the original BPG7 boar.gd proportions and palette through the same FacetedGeometry/attach pipeline already used for the hare. Replace all smooth body spheres with flat-shaded geometry; preserve body, head, ears, four legs and tail pivots, existing animations, AI, hitbox, loot and saves. Near/far detail remains bounded by the existing client LOD system. See AGENTS.md for the mandatory art direction for subsequent models. Live visual and mobile performance validation still required.

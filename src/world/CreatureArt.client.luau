@@ -72,42 +72,56 @@ local function shape(g,name,at,size,color,kind,rx,ry,rz)
  local weld=Instance.new("Weld"); weld.Part0=g.root; weld.Part1=p; weld.C0=pose; weld.Parent=p
  return p
 end
+-- BPG7 boar.gd / NatureArt.part: same original flat-shaded ellipsoid construction
+-- as makeHare. Keep the original silhouette, colors, joints and local dimensions.
+-- Small features and distant models use fewer facets to bound mobile cost.
 local function makeBoar(model,variant,high)
  local fur=Color3.fromHex("#956747"):Lerp(Color3.fromHex("#b18a62"),variant)
- local mane=fur:Lerp(Color3.fromHex("#342a24"),.55); local nose=Color3.fromHex("#b68d76"); local ivory=Color3.fromHex("#f3e6c6")
+ local black=Color3.new(0,0,0)
+ local mane=fur:Lerp(black,.35); local nose=Color3.fromHex("#b68d76")
+ local ivory=Color3.fromHex("#f3e6c6")
+ local detail=if high then {8,4} else {6,3}
+ local small=if high then {6,3} else {5,3}
+ local tiny={4,2}
  local body=group(model,"Body")
- shape(body,"Back",{0,.62,.11},{.78,.80,1.19},fur)
- shape(body,"Shoulders",{0,.67,-.30},{.74,.85,.70},fur:Lerp(mane,.16))
- shape(body,"Belly",{0,.49,.16},{.59,.37,.88},fur:Lerp(ivory,.18))
- for i=0,4 do shape(body,"Bristles",{0,1.01-.035*i,-.28+i*.16},{.16,.20-.018*i,.24},mane,Enum.PartType.Block,-18) end
+ attach(body,v(0,.62,.11),v(.78,.80,1.19),fur,detail)
+ attach(body,v(0,.67,-.30),v(.74,.85,.62),fur:Lerp(black,.08),detail)
+ attach(body,v(0,.49,.16),v(.59,.37,.88),fur:Lerp(Color3.new(1,1,1),.16),small)
+ for i=0,4 do
+  attach(body,v(0,1.01-.035*i,-.28+i*.16),v(.18,.19-.017*i,.23),mane,small,-18)
+ end
  local head=group(model,"Head",cf(0,.69,-.46))
- shape(head,"Skull",{0,-.045,-.13},{.58,.52,.66},fur,nil,-13)
- shape(head,"Muzzle",{0,-.14,-.44},{.34,.25,.37},nose,nil,-8)
- shape(head,"Nose",{0,-.13,-.59},{.34,.22,.09},nose:Lerp(mane,.3))
+ attach(head,v(0,-.045,-.13),v(.58,.52,.66),fur,detail,-13)
+ attach(head,v(0,-.14,-.44),v(.34,.25,.37),nose,small,-8)
+ attach(head,v(0,-.13,-.59),v(.34,.22,.09),nose:Lerp(black,.16),small)
  local legs,ears={},{}
  for _,side in ipairs({-1,1}) do
-  shape(head,"Nostril",{side*.087,-.12,-.638},{.052,.052,.024},mane)
-  shape(head,"Eye",{side*.246,.042,-.20},{.086,.09,.08},Color3.fromHex("#211e19"))
-  if high then shape(head,"EyeGlint",{side*.269,.067,-.22},{.026,.026,.026},ivory) end
+  attach(head,v(side*.087,-.12,-.637),v(.052,.052,.023),Color3.fromHex("#493327"),tiny)
+  attach(head,v(side*.236,.042,-.20),v(.086,.09,.08),Color3.fromHex("#211e19"),small)
+  if high then attach(head,v(side*.263,.067,-.22),v(.025,.025,.025),Color3.fromHex("#fff4dc"),tiny) end
   local ear=group(model,"Ear",cf(side*.19,.23,.025,-17,0,-side*22))
-  shape(ear,"Ear",{0,0,0},{.15,.28,.15},fur:Lerp(mane,.28))
-  shape(ear,"InnerEar",{0,.012,-.062},{.09,.17,.035},nose)
+  attach(ear,Vector3.zero,v(.15,.28,.15),fur:Lerp(black,.15),small)
+  attach(ear,v(0,.012,-.062),v(.09,.17,.035),nose,tiny)
   table.insert(ears,ear)
-  shape(head,"Tusk",{side*.18,-.225,-.35},{.10,.14,.24},ivory,nil,32,side*-12,side*12)
-  shape(head,"TuskTip",{side*.20,-.15,-.43},{.085,.19,.09},ivory,nil,-16,0,side*-14)
+  attach(head,v(side*.18,-.225,-.35),v(.10,.14,.24),Color3.fromHex("#eee0ba"),small,32,side*-12,side*12)
+  attach(head,v(side*.20,-.15,-.43),v(.085,.19,.09),ivory,small,-16,0,side*-14)
   for _,z in ipairs({-.34,.43}) do
    local leg=group(model,"Leg",cf(side*.245,.46,z))
-   shape(leg,"Upper",{0,-.12,0},{.20,.35,.23},fur:Lerp(mane,.12))
-   shape(leg,"Lower",{0,-.32,-.02},{.13,.24,.14},mane)
-   shape(leg,"Hoof",{0,-.42,-.055},{.17,.12,.21},Color3.fromHex("#48372e"),Enum.PartType.Block)
+   attach(leg,v(0,-.12,0),v(.20,.35,.23),fur:Lerp(black,.07),small)
+   attach(leg,v(0,-.32,-.02),v(.13,.24,.14),mane,small)
+   attach(leg,v(0,-.42,-.055),v(.17,.12,.21),Color3.fromHex("#48372e"),small)
    table.insert(legs,leg)
   end
  end
  local tail=group(model,"Tail",cf(0,.73,.67))
- shape(tail,"Tail",{0,.1,.11},{.09,.27,.10},fur,nil,45)
- shape(tail,"TailTip",{0,.18,.22},{.12,.13,.13},mane)
+ attach(tail,v(0,.10,.11),v(.09,.27,.10),fur,small,45)
+ attach(tail,v(0,.18,.22),v(.12,.13,.13),mane,tiny)
  local dust={}
- for i=1,5 do local p=part(model,"Dust"); p.Size=v(.085,.085,.085); p.Color=Color3.fromHex("#d7b17a"); p.Shape=Enum.PartType.Ball; table.insert(dust,p) end
+ for i=1,5 do
+  local p=part(model,"Dust"); p.Size=v(.085,.085,.085); p.Color=Color3.fromHex("#d7b17a")
+  -- Dust is a transient small particle, not a body volume.
+  table.insert(dust,p)
+ end
  return {body=body,head=head,legs=legs,ears=ears,tail=tail,dust=dust,rest=0,nose=0,swings={0,0,0,0}}
 end
 -- Do not show plain R6 blocks while skeletal meshes are downloading or inaccessible.

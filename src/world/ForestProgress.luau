@@ -14,6 +14,15 @@ function P.init(record,onDirty)
  return d
 end
 function P.data() return data end
+function P.depthAt(x,z)
+ if not data then return 0 end
+ local depth=0
+ for _,rec in pairs(data.craters) do
+  local d=(x-rec.p[1])^2+(z-rec.p[3])^2
+  if d<24^2 then depth=math.max(depth,9.6*(1-d/(24^2))) end
+ end
+ return depth
+end
 local function part(parent,name,size,cf,col,mat)
  local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=col; p.Material=mat; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=parent; return p
 end
@@ -38,7 +47,9 @@ function P.decorate(cx,cz,entry)
      if Edits.fell(cx,cz,obj.Name,{q.X,q.Y,q.Z}) then Edits.clearStump(cx,cz,obj.Name) end
      local hive=folder:FindFirstChild("Hive_"..obj.Name); if hive then Edits.removeResource(cx,cz,hive.Name); hive:Destroy() end
      obj:Destroy()
-    elseif obj:IsA("BasePart") and obj.Name:sub(1,6)=="Stump_" and flatDistance(center,obj.Position)<24 then obj:Destroy() end
+    elseif obj:IsA("BasePart") and obj.Name:sub(1,6)=="Stump_" and flatDistance(center,obj.Position)<24 then
+     local id=obj:GetAttribute("WildsStumpId"); if type(id)=="string" then Edits.clearStump(cx,cz,id) end; obj:Destroy()
+    end
    end
    for ix=0,15 do for iz=0,15 do
     local x,z=x0+ix*4+2,z0+iz*4+2
@@ -82,9 +93,9 @@ function P.crater(id,at,entries)
  end
 end
 function P.victory(id,at,entry)
- if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3}; dirty() end
+ if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65}; dirty() end
  data.active=nil; dirty()
  -- The marker is created after the death pose; saved sites also restore on chunk load.
- task.delay(3,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)
+ task.delay(3.65,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)
 end
 return P

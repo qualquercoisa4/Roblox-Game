@@ -291,3 +291,16 @@ assert(Items.Definitions.iron_daggers.damage==8)
 assert(Items.Bee.MarkMultiplier==1.3 and Items.Definitions.bee_scroll.summon)
 local beeRecipe; for _,r in ipairs(Recipes) do if r.id=="bee_scroll" then beeRecipe=r end end
 assert(beeRecipe and beeRecipe.cost.vine and beeRecipe.cost.tree_seed and beeRecipe.cost.bee_stinger and beeRecipe.cost.honey)
+
+-- Forest King progression: exact workbench recipe, no extra input loss on failure.
+local miniRecipe
+for _,r in ipairs(Recipes) do if r.id=="strange_miniature" then miniRecipe=r end end
+assert(miniRecipe and miniRecipe.station=="bench" and miniRecipe.cost.wood==20 and miniRecipe.cost.forest_core==1 and miniRecipe.cost.pressure_core==1)
+local kingBag=Inv.new(Items,nil)
+local existingWood=Inv.amount(kingBag,"wood")
+Inv.add(Items,kingBag,"wood",20); Inv.add(Items,kingBag,"forest_core",1)
+assert(not Inv.craft(Items,kingBag,miniRecipe) and Inv.amount(kingBag,"wood")==existingWood+20 and Inv.amount(kingBag,"forest_core")==1)
+Inv.add(Items,kingBag,"pressure_core",1)
+assert(Inv.craft(Items,kingBag,miniRecipe) and Inv.amount(kingBag,"strange_miniature")==1)
+assert(Inv.amount(kingBag,"forest_core")==0 and Inv.amount(kingBag,"pressure_core")==0 and Inv.amount(kingBag,"wood")==existingWood)
+print("Forest King progression recipe passed")

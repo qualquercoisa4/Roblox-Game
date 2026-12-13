@@ -119,7 +119,7 @@ function Chunk.biome(x,z)
 end
 function Chunk.height(x,z)
  if not Chunk.land(math.floor(x/64),math.floor(z/64)) then return Coast.height(x,z) end
- return landHeight(x,z,active.height)
+ return landHeight(x,z,active.height)-Progress.depthAt(x,z)
 end
 function Chunk.mapSample(x,z)
  local cx,cz=math.floor(x/64),math.floor(z/64)
@@ -208,7 +208,7 @@ local function ancestralSite(cx,cz)
  end end
  while #candidates>0 do
   local c=table.remove(candidates,rng:NextInteger(1,#candidates))
-  local x,z=c[1]*64+32,c[2]*64+32
+  local x,z=c[1]*64+21,c[2]*64+21
   local biome,y,wet=Chunk.paintSample(x,z)
   if biome=="forest" and not wet and math.abs(Chunk.height(x+8,z)-y)<4 and math.abs(Chunk.height(x,z+8)-y)<4 then
    local site={cx=c[1],cz=c[2],x=x,z=z}; ancestralSites[key]=site; return site

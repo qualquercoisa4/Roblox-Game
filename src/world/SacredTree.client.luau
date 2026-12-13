@@ -9,7 +9,13 @@ local folder=Instance.new("Folder"); folder.Name="LocalSacredTrees"; folder.Pare
 local function smooth(a,b,t) local q=math.clamp((t-a)/(b-a),0,1); return q*q*(3-2*q) end
 local function lerp(a,b,t) return a+(b-a)*t end
 local function add(marker)
- if visuals[marker] or not marker:IsA("Model") or not marker.PrimaryPart then return end
+ if visuals[marker] or not marker:IsA("Model") then return end
+ if not marker.PrimaryPart then
+  local root=marker:WaitForChild("SacredRoot",5)
+  if not root or not marker.Parent or not Tags:HasTag(marker,"WildsSacredTree") then return end
+  if not marker.PrimaryPart then marker.PrimaryPart=root end
+ end
+ if visuals[marker] then return end
  visuals[marker]={marker=marker,at=marker:GetPivot(),born=marker:GetAttribute("Born") or os.time()}
 end
 local function remove(marker)

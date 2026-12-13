@@ -744,6 +744,7 @@ local function attack(target,aim,ammo)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
     local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
     if not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical) then return false end
+    if delta.Magnitude<.01 then return true end
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end

@@ -10,7 +10,7 @@ local player=Players.LocalPlayer
 local V=Vector3.new
 local folder=workspace:WaitForChild("WildsCreatures")
 local effects=Instance.new("Folder"); effects.Name="LocalForestKing"; effects.Parent=workspace
-local function show(m,visible) m.Parent=if visible then effects else nil end
+local function show(m,visible) local parent=if visible then effects else nil; if m.Parent~=parent then m.Parent=parent end end
 local function smooth(a,b,t) local q=math.clamp((t-a)/(b-a),0,1); return q*q*(3-2*q) end
 local function parse(model)
  local id,stamp=(model:GetAttribute("KingClip") or "idle:0"):match("^([%a_]+):([%d%.]+)$")
@@ -156,8 +156,8 @@ end
   if now-last<(if distance>105 then 1/18 else 1/30) then return end
   last=now
   if token~=start then token=start; lastDust=0 end
-  local wrists,body=transform(pose)
   if not king.Parent then king.Parent=effects end
+  local wrists,body=transform(pose)
   local origin=model:GetAttribute("TreeOrigin")
   local mode=pose.prop
   local visible=mode=="held" or mode=="feed" or mode=="chew"
@@ -223,8 +223,9 @@ Run.RenderStepped:Connect(function(dt)
   if not state then state=create(tracked,root) end
   state.update(dt,workspace:GetServerTimeNow(),distance)
  end
- local visible=same and root~=nil and distance<220
- gui.Enabled=visible
+ local visible=same and root~=nil and distance<220 and workspace:GetAttribute("WorldReady")==true
+ if player:GetAttribute("WildsKingHUD")~=visible then player:SetAttribute("WildsKingHUD",visible) end
+ gui.Enabled=visible and not player:GetAttribute("WildsInventoryOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTerminalOpen")
  if visible then
   local hp=tracked:GetAttribute("Health") or 0; local max=math.max(1,tracked:GetAttribute("MaxHealth") or 1)
   fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); health.Text=string.format("%d / %d",math.ceil(hp),max)

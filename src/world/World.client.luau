@@ -173,7 +173,7 @@ local function refresh()
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
 	overlay.Visible=false
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen")
- header.Visible=showTitle and not overlay.Visible and not blocked and not menuOpen
+ header.Visible=showTitle and not player:GetAttribute("WildsKingHUD") and not overlay.Visible and not blocked and not menuOpen
  healthBox.Visible=not overlay.Visible and not menuOpen and not blocked and workspace:GetAttribute("WorldReady")==true
  hungerBox.Visible=healthBox.Visible; drawMana(); poisonText.Visible=healthBox.Visible and player.Character~=nil and (player.Character:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow()
  pause.Visible=not overlay.Visible and not blocked
@@ -182,6 +182,7 @@ local function refresh()
 end
 for _,a in ipairs({"WorldName","WorldSize","WorldReady","GenerationStatus","GenerationError","GenerationProgress","SaveStatus"}) do workspace:GetAttributeChangedSignal(a):Connect(refresh) end
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(refresh)
+player:GetAttributeChangedSignal("WildsKingHUD"):Connect(refresh)
 player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(function()
  if controls then if menuOpen or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen") or player:GetAttribute("WildsAchievementsOpen") then controls:Disable() else controls:Enable() end end
  refresh()

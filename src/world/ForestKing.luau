@@ -53,6 +53,7 @@ local function setRoot()
  local jump=pose.root.Y*SCALE
  local cf=CFrame.lookAt(e.pos+offset+V(0,jump,0),e.pos+offset+V(0,jump,0)+e.dir)
  e.root.CFrame=cf
+ e.feet=e.pos
  e.model:SetAttribute("GroundY",e.pos.Y)
 end
 local function clip(id)
@@ -63,7 +64,7 @@ local function clip(id)
 end
 local function spawn(rec,at)
  local m=Instance.new("Model"); m.Name="ForestKing"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
- local root=part(m,"CreatureRoot",V(28,14,15),CFrame.new(at+V(0,7,0)),Color3.fromRGB(91,68,45),Enum.Material.Wood)
+ local root=part(m,"CreatureRoot",V(39,16,18),CFrame.new(at+V(0,7,0)),Color3.fromRGB(91,68,45),Enum.Material.Wood)
  root.Transparency=1; m.PrimaryPart=root
  m:SetAttribute("CreatureKind","forest_king"); m:SetAttribute("CreatureLayer","surface"); m:SetAttribute("Health",rec.hp); m:SetAttribute("MaxHealth",rec.max); m:SetAttribute("KingScale",SCALE); m:SetAttribute("GroundY",at.Y)
  m.Parent=folder
@@ -71,8 +72,16 @@ local function spawn(rec,at)
  live[m]=e
  clip(if rec.emerged then "idle" else "emerge"); setRoot()
 end
+local function releaseGrab()
+ if e and e.grab then
+  local root=e.grab.root
+  if root and root.Parent and not root.Anchored then pcall(function() root:SetNetworkOwnershipAuto() end) end
+  e.grab=nil
+ end
+end
 local function discard()
  if not e then return end
+ releaseGrab()
  live[e.model]=nil; e.model:Destroy(); e=nil
  for _,s in ipairs(shots) do s.model:Destroy() end; table.clear(shots)
 end
@@ -109,6 +118,7 @@ function B.hit(model,amount,attacker)
  if not e or e.model~=model or e.invulnerable or e.hp<=0 or not attacker or not allowed(attacker) then return false end
  e.hp=math.max(0,e.hp-amount); e.record.hp=e.hp; e.model:SetAttribute("Health",e.hp); e.model:SetAttribute("HitAt",workspace:GetServerTimeNow()); dirty()
  if e.hp<=0 then
+  releaseGrab()
   clip("death")
   local at=ground(e.pos) or e.pos; e.pos=at
   Progress.victory(e.id,at,Chunk.entry(math.floor(at.X/64),math.floor(at.Z/64)))
@@ -117,11 +127,11 @@ function B.hit(model,amount,attacker)
  return true
 end
 local function hurt(v,kind,at,knock)
- if not v or v.h.Health<=0 or not allowed(v.p) or v.p:GetAttribute("WildsGameMode")=="free" then return false end
+ if not v or not v.root.Parent or v.p.Character~=v.c or v.h.Health<=0 or not allowed(v.p) or v.p:GetAttribute("WildsGameMode")=="free" then return false end
  if os.clock()<(v.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.IgnoreWater=true
  local origin=at+V(0,2,0); local d=v.root.Position-origin
- if d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
+ if kind~="grab" and d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65)
  local damage=math.floor(DM[kind]*DM_SCALE[e.rank]+.5)
  v.h:TakeDamage(damage*(1-math.clamp(v.c:GetAttribute("WildsDefense") or 0,0,.8)))
@@ -204,6 +214,7 @@ local function tickShots(dt,list)
 end
 local function crossed(t,at) return e.prev<at and t>=at end
 function B.tick(contexts,dt)
+ if not e and (not data or not data.active) then return end
  local list=candidates(contexts)
  if not e then
   if data and data.active then local at=vec(data.active.p); local target=nearest(at,list,160); local g=target and ground(at); if g then spawn(data.active,g) end end
@@ -265,7 +276,8 @@ function B.tick(contexts,dt)
   if not tree or not tree.model.Parent then e.cooldown=3; clip("idle")
   else
    local at=tree.model:GetPivot().Position
-   local toward=unit(flat(at-e.pos)); local goal=safeGoal(at-toward*16)
+   local heading=unit(flat(target.root.Position-e.pos)); local right=V(-heading.Z,0,heading.X)
+   local goal=safeGoal(at-right*16-heading*7.5)
    face(target.root.Position,dt)
    local step=flat(goal-e.pos); local g=ground(e.pos+unit(step)*math.min(step.Magnitude,14*dt)); if g then e.pos=g end
    if step.Magnitude<3 or t>=3.6 then
@@ -274,7 +286,10 @@ function B.tick(contexts,dt)
    end
   end
  elseif id=="roll" or id=="direct" or id=="spit" then
-  if crossed(t,.62) then cut(e.tree) end
+  if crossed(t,.62) then
+   if not e.tree or not e.tree.model.Parent then e.cooldown=3; e.model:SetAttribute("TreeOrigin",nil); clip("idle"); setRoot(); return end
+   cut(e.tree)
+  end
   if id~="spit" and crossed(t,1.77) then
    local at=e.pos+e.dir*11+V(0,14,0)
    projectile(id,at,unit(flat(target.root.Position-at)),target.root.Position)
@@ -287,15 +302,31 @@ function B.tick(contexts,dt)
   elseif t<3.55 then
    local at=ground(e.pos+e.dir*34*dt)
    if at then e.pos=at end
+   if (e.clearAt or 0)<now then
+    e.clearAt=now+.12
+    local count=0
+    for x=math.floor(e.pos.X/64)-1,math.floor(e.pos.X/64)+1 do for z=math.floor(e.pos.Z/64)-1,math.floor(e.pos.Z/64)+1 do
+     local entry=Chunk.entry(x,z)
+     if entry and count<4 then
+      for _,m in ipairs(entry.folder:GetChildren()) do
+       if count<4 and m:IsA("Model") and m.Name:sub(1,5)=="Tree_" and not m:GetAttribute("AncestralTree") and not m:GetAttribute("JungleTree") and not m:GetAttribute("PlantedStage") and not m:GetAttribute("Falling") and flat(m:GetPivot().Position-e.pos).Magnitude<15.6 then
+        cut({model=m,entry=entry}); count+=1
+       end
+      end
+     end
+    end end
+   end
    for _,v in ipairs(list) do if not e.hitPlayers[v.p] and flat(v.root.Position-e.pos).Magnitude<16 and math.abs(v.root.Position.Y-e.pos.Y)<10 then e.hitPlayers[v.p]=hurt(v,"charge",e.pos,36) end end
   end
   if t>=4.7 then clip("idle") end
  elseif id=="grab" then
-  if crossed(t,.22) and target.p:GetAttribute("WildsGameMode")~="free" and distance<14 and math.abs(target.root.Position.Y-e.pos.Y)<10 then e.grab=target end
+  if crossed(t,.22) and target.p:GetAttribute("WildsGameMode")~="free" and distance<14 and math.abs(target.root.Position.Y-e.pos.Y)<10 then
+   e.grab=target; pcall(function() target.root:SetNetworkOwner(nil) end)
+  end
   if e.grab and t<.85 then
-   local v=e.grab; if v.h.Health>0 and allowed(v.p) then v.root.AssemblyLinearVelocity=V(0,0,0); v.root.CFrame=CFrame.new(e.pos+e.dir*10.6+V(0,1+12*math.clamp((t-.22)/.53,0,1),0)) end
-  elseif e.grab and crossed(t,.85) then local v=e.grab; hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=e.dir*50+V(0,68,0) end; e.grab=nil end
-  if t>=2 then e.grab=nil; clip("idle") end
+   local v=e.grab; if v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) then v.root.AssemblyLinearVelocity=V(0,0,0); v.root.CFrame=CFrame.new(e.pos+e.dir*10.6+V(0,1+12*math.clamp((t-.22)/.53,0,1),0)) end
+  elseif e.grab and crossed(t,.85) then local v=e.grab; if v.root.Parent and v.p.Character==v.c then hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=e.dir*50+V(0,68,0) end end; releaseGrab() end
+  if t>=2 then releaseGrab(); clip("idle") end
  end
  if e.clip==id then e.prev=t end
  e.record.p=arr(e.pos); setRoot()

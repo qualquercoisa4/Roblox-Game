@@ -1,6 +1,6 @@
 -- Forest King choreography adapted from BPG7 0.9.9.35 systems/combat/forest_king.gd.
 -- Pure deterministic pose sampling: no damage, world state, timers or Instance creation.
--- Original attack phase timing retained; preview displacement/jump heights limited to the lobby.
+-- Original choreography retained, with longer visual anticipation, chewing and collapse for preview.
 local M={}
 local V=if script then Vector3 else require("@lune/roblox").Vector3
 local vec=V.new
@@ -12,16 +12,18 @@ M.Clips={
  {id="roar",label="Rugir",duration=1.15},
  {id="walk",label="Caminhar",duration=3.6},
  {id="slam",label="3 saltos",duration=6.58},
- {id="pursuit",label="Salto alto",duration=2.43},
- {id="pull",label="Arrancar árvore",duration=1.55},
+ {id="pursuit",label="Salto alto",duration=3.23},
+ {id="pull",label="Arrancar árvore",duration=2.25},
  {id="roll",label="Árvore rolante",duration=4.77},
  {id="direct",label="Arremesso aéreo",duration=3.67},
- {id="spit",label="Engolir e cuspir",duration=5.55},
+ {id="spit",label="Mastigar e cuspir",duration=7.75},
  {id="charge",label="Investida",duration=4.7},
  {id="grab",label="Agarrar e lançar",duration=2.0},
  {id="phase",label="Rugido fase 2",duration=1.15},
- {id="death",label="Morte",duration=2.4},
+ {id="death",label="Morte",duration=3.65},
 }
+M.SpitFirst=4.0
+M.SpitInterval=.52
 M.ById={}
 for _,clip in ipairs(M.Clips) do M.ById[clip.id]=clip end
 local function smooth(a,b,t)
@@ -48,29 +50,37 @@ local function gait(p,t,speed,charge)
   p.hand[i]=vec(0,if planted then 0 else math.sin(q*pi)*(if charge then 3.25 else 2.0),if planted then mix(-1.9,5.4,q) else mix(5.4,-1.9,smooth(0,1,q)))
  end
 end
-local function jump(p,t,duration,height)
- local q=math.clamp(t/duration,0,1); local a=math.sin(q*pi)
- p.root=vec(0,height*a,0); p.body=vec(0,.63*a,0); p.stretch=a
- p.pitch=-.08*a
- for i=1,2 do p.hand[i]=vec(0,a*5.5,-a*1.5-smooth(.58,1,q)*2.0); p.wrist[i]=-.15*a end
- p.marker=true
-end
 local function compress(p,q)
- p.body=vec(0,-1.47*q,0); p.pitch=.095*q; p.compression=q
- p.hand[1]=vec(-.85*q,0,0); p.hand[2]=vec(.85*q,0,0)
+ p.body=vec(0,-2.0*q,0); p.pitch=-.13*q; p.compression=q
+ p.hand[1]=vec(-.85*q,0,-.55*q); p.hand[2]=vec(.85*q,0,-.55*q)
+end
+local function jump(p,t,duration,height)
+ local q=math.clamp(t/duration,0,1); local a=4*q*(1-q)
+ -- Launch starts in the exact windup pose and ends in the exact landing pose.
+ local squash=1-smooth(0,.22,q)+smooth(.80,1,q)
+ local tuck=math.sin(q*pi)*smooth(0,.24,q)*(1-smooth(.70,1,q))
+ compress(p,squash)
+ p.root=vec(0,height*a,0)
+ p.body+=vec(0,1.05*tuck,0); p.pitch+=.11*tuck; p.stretch=tuck
+ for i=1,2 do
+  p.hand[i]+=vec(0,6.8*tuck,-2.2*tuck)
+  p.wrist[i]=-.34*tuck
+ end
+ p.marker=true
 end
 local function pull(p,t)
  local reach=smooth(0,.55,t); local lift=smooth(.62,1.05,t)
  p.body=vec(0,-.7*reach*(1-lift),0); p.roll=-.095*reach*(1-lift)
- p.hand[2]=vec(4.8*reach-2.6*lift,5.9*lift,-1.0*reach-1.1*lift)
+ p.hand[2]=vec(4.3*reach-2.1*lift,5.9*lift,-1.0*reach-1.1*lift)
  p.wrist[2]=.25*lift
  p.prop=if t<.62 then "planted" else "held"; p.propT=lift
+ p.treeTilt=lift
 end
 local function aim(p,t)
  local wind=smooth(0,.4,t); local release=smooth(.4,.68,t)
  p.hand[2]=vec(mix(mix(2.2,4.2,wind),-1.3,release),mix(mix(5.9,9.0,wind),5.2,release),mix(mix(-2.1,4.0,wind),-5.2,release))
  p.body=vec(0,.5*wind,0); p.roll=-.11*wind*(1-release); p.pitch=-.12*wind+.22*release
- p.wrist[2]=mix(.25,-.6,release); p.prop="held"; p.propT=1
+ p.wrist[2]=mix(.25,-.6,release); p.prop="held"; p.propT=1; p.treeTilt=1
 end
 function M.sample(id,t)
  t=math.max(0,t or 0)
@@ -80,11 +90,11 @@ function M.sample(id,t)
  t=math.min(t,clip.duration)
  if id=="emerge" then
   if t<3.65 then
-   p.independentArms=true
-   p.body=vec(0,-17*(1-smooth(2.1,3.65,t)),0)
-   p.arm[1]=vec(0,-18*(1-smooth(.15,1.45,t)),0)
-   p.arm[2]=vec(0,-18*(1-smooth(1.0,2.3,t)),0)
-   p.dust=if t>=2.1 then 1 else 0
+   p.emerge=true; p.body=vec(0,-20*(1-smooth(2.1,3.65,t)),0)
+   p.emergeHand={smooth(.15,.92,t),smooth(1.0,1.77,t)}
+   p.emergeFore={smooth(.48,1.66,t),smooth(1.33,2.51,t)}
+   p.emergeUpper=smooth(2.1,3.65,t)
+   p.dust=if t>=2.1 then 3 elseif t>=1.0 then 2 elseif t>=.15 then 1 else 0
   else roar(p,t-3.65,false) end
  elseif id=="roar" or id=="phase" then roar(p,t,id=="phase")
  elseif id=="walk" then
@@ -102,12 +112,15 @@ function M.sample(id,t)
    else compress(p,1-smooth(0,.32,q-1.33)); p.dust=n+1 end
   end
  elseif id=="pursuit" then
-  if t<1.28 then jump(p,t,1.28,35) else roar(p,t-1.28,false); p.dust=1 end
+  if t<.4 then compress(p,smooth(0,.4,t)); p.marker=true
+  elseif t<1.68 then jump(p,t-.4,1.28,35)
+  elseif t<2.08 then compress(p,1-smooth(1.68,2.08,t)); p.dust=1
+  else roar(p,t-2.08,false) end
  elseif id=="pull" then
   pull(p,math.min(t,1.05))
   if t>1.05 then
-   local q=smooth(1.05,1.55,t); p.hand[2]*=1-q; p.wrist[2]*=1-q
-   p.prop=if q<.95 then "held" else "none"
+   local q=smooth(1.65,2.25,t); p.hand[2]*=1-q; p.wrist[2]*=1-q
+   p.prop="held"; p.treeTilt=1; p.propFade=q
   end
  elseif id=="roll" or id=="direct" then
   if t<1.05 then pull(p,t)
@@ -115,23 +128,32 @@ function M.sample(id,t)
   else
    local q=t-1.77
    roar(p,math.min(q,1.15),false)
+   local recover=1-smooth(0,.48,q)
+   p.hand[2]+=vec(-1.3,5.2,-5.2)*recover; p.wrist[2]=-.6*recover
    p.prop=if id=="roll" then "rolling" else "airborne"; p.propT=q
    if id=="direct" and q>1.35 then p.prop="none"; p.dust=1 end
   end
  elseif id=="spit" then
   if t<1.05 then pull(p,t)
-  elseif t<2.0 then
-   local q=t-1.05; local reach=smooth(0,.65,q)
-   p.hand[2]=vec(mix(2.2,-3.7,reach),mix(5.9,5.1,reach),mix(-2.1,-1.0,reach))
-   p.jaw=-.72*math.sin(q/.95*pi); p.prop="swallow"; p.propT=1-smooth(0,.95,q)
-  elseif t<4.4 then
-   local q=t-2
-   p.shots=math.clamp(math.floor((q-.25)/.43)+1,0,5)
-   local nextAt=.25+.43*math.clamp(math.floor((q-.25)/.43+.5),0,4)
-   p.jaw=-.62*(1-smooth(.03,.18,math.abs(q-nextAt)))
-   p.pitch=.10*(1-smooth(.03,.18,math.abs(q-nextAt)))
-   p.hand[2]=vec(-2.0,3.0,-.4)
-  else roar(p,t-4.4,false); p.shots=5 end
+  elseif t<1.95 then
+   local q=t-1.05; local r=smooth(0,.90,q)
+   p.hand[2]=vec(mix(2.2,-5.3,r),mix(5.9,5.4,r),mix(-2.1,-3.2,r))
+   p.wrist[2]=mix(.25,0,r); p.jaw=-.8*r; p.prop="feed"; p.propT=r; p.treeTilt=1
+  elseif t<3.35 then
+   local q=t-1.95
+   local bite=.5+.5*math.cos(q*2*pi/.35)
+   p.hand[2]=vec(-5.3,5.4,-3.2); p.jaw=-.12-.68*bite
+   p.pitch=-.05*bite; p.prop="chew"; p.propT=1-smooth(0,1.4,q); p.treeTilt=1
+   p.bites=math.min(4,math.floor(q/.35)+1)
+  elseif t<6.60 then
+   local r=smooth(3.35,3.85,t)
+   p.hand[2]=vec(-5.3,5.4,-3.2)*(1-r)
+   local shot=math.clamp(math.floor((t-M.SpitFirst)/M.SpitInterval+.5),0,4)
+   local nextAt=M.SpitFirst+shot*M.SpitInterval
+   local pulse=1-smooth(.015,.23,math.abs(t-nextAt))
+   p.jaw=-.80*pulse; p.pitch=.15*pulse; p.body=vec(0,.36*pulse,0)
+   p.shots=math.clamp(math.floor((t-M.SpitFirst)/M.SpitInterval)+1,0,5)
+  else roar(p,t-6.60,false); p.shots=5 end
  elseif id=="charge" then
   if t<.9 then compress(p,.8*math.sin(t/.9*pi))
   elseif t<3.55 then gait(p,t-.9,8.5,true)
@@ -144,12 +166,15 @@ function M.sample(id,t)
    p.pitch=.08*reach*(1-raise); p.prop=if t>=.22 then "dummy" else "none"; p.propT=raise
   else roar(p,t-.85,false); p.prop="dummyFlight"; p.propT=t-.85 end
  elseif id=="death" then
-  p.independentArms=true
-  local fall=smooth(.1,1.3,t); local sink=smooth(1,2.1,t)
-  p.arm[1]=vec(-10.5*fall,-1.3*fall,0); p.arm[2]=vec(10.5*fall,-1.3*fall,0)
-  p.armRoll[1]=-.7*fall; p.armRoll[2]=.7*fall
-  p.body=vec(0,-4.4*sink,0); p.roll=.26*sink
-  p.dust=if t>=2.35 then 1 else 0
+  -- Buckle on both fists, stagger, then collapse forward as one weighty connected body.
+  local weaken=smooth(0,.65,t); local fall=smooth(.65,2.1,t)
+  local settle=smooth(2.1,2.55,t); local shake=math.sin(t*19)*.13*weaken*(1-fall)
+  p.body=vec(0,-1.05*weaken-3.65*fall+.18*math.sin(settle*pi),-1.3*fall)
+  p.pitch=-.12*weaken-.75*fall+.045*math.sin(settle*pi); p.roll=.09*weaken+.16*fall+shake
+  p.hand[1]=vec(-3.0*fall,0,-2.4*fall); p.hand[2]=vec(3.4*fall,0,-3.0*fall)
+  p.jaw=-.22*weaken*(1-fall)
+  p.dust=if t>=2.1 then 2 elseif t>=.65 then 1 else 0
+  p.fade=smooth(2.75,3.60,t)
  end
  return p
 end

@@ -278,6 +278,43 @@ local function crystal(parent,at,up,rng,cx,cz,site)
   Collection:AddTag(main,"WildsDeepCrystal")
  end
 end
+-- Separate deterministic sites (bits 7-10), never change existing Abissalite sites or geometry.
+local function rubyDeposits(f,cx,cz,g)
+ local rng=Random.new(bit32.band(bit32.bxor(record.seed,cx*73856093,cz*19349663,938217),0x7fffffff))
+ local x0,z0=cx*64,cz*64
+ if rng:NextNumber()>.48 then return end
+ local made=0
+ for attempt=1,40 do
+  local x,z=x0+rng:NextNumber(8,56),z0+rng:NextNumber(8,56)
+  local floor,h=M.height(x,z)
+  if h<18 or (g and (x-g.dx)^2+(z-g.dz)^2<16^2) then continue end
+  local y=floor+math.min(h-4,rng:NextNumber(5,math.max(6,h-5)))
+  local dir=({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis})[rng:NextInteger(1,4)]
+  local length=math.min(14,if dir.X>0 then x0+62-x elseif dir.X<0 then x-x0-2 elseif dir.Z>0 then z0+62-z else z-z0-2)
+  local start=Vector3.new(x,y,z); local hit=workspace:Raycast(start,dir*length,terrainRay)
+  if not hit or math.abs(hit.Normal.Y)>.67 or hit.Distance<2 then continue end
+  local at=hit.Position+hit.Normal*.65
+  local clear=true
+  for _,other in ipairs(f:GetChildren()) do if other:IsA("Model") and other.PrimaryPart and (other.PrimaryPart.Position-at).Magnitude<7 then clear=false; break end end
+  if not clear then continue end
+  made+=1; local site=6+made
+  -- Site numbering is stable even when the deposit was mined.
+  if bit32.band(plan.mined[key(cx,cz)] or 0,bit32.lshift(1,site-1))==0 then
+   local m=Instance.new("Model"); m.Name="Ruby_"..cx.."_"..cz.."_"..site
+   local cf=CFrame.lookAt(at,at+hit.Normal)
+   local core=part(m,"RubyCore",Vector3.new(2.1,2.7,1.3),cf*CFrame.Angles(0,0,.30),Color3.fromRGB(186,20,54),Enum.Material.Glass,false)
+   for j=1,5 do local a=j*math.pi*2/5; local size=rng:NextNumber(.65,1.15); local red=if j%2==0 then Color3.fromRGB(255,91,125) else Color3.fromRGB(219,35,68)
+    part(m,"RubyFacet",Vector3.new(size,size*1.65,size*.72),cf*CFrame.new(math.cos(a)*1.3,math.sin(a)*1.25,-.4)*CFrame.Angles(.25,0,a),red,Enum.Material.Neon,false,"WedgePart")
+   end
+   m.PrimaryPart=core; m:SetAttribute("OreKind","ruby"); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Site",site); m:SetAttribute("HitsRemaining",15)
+   for _,p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.CanQuery=true end end
+   local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,54,93); light.Range=15; light.Brightness=.65; light.Shadows=false; light.Parent=core
+   m.Parent=f
+  end
+  -- One independently seeded deposit per successful chunk keeps mining bits stable.
+  break
+ end
+end
 function M.generate(cx,cz)
  if not M.valid(cx,cz) or M.has(cx,cz) then return end
  local x0,z0=cx*64,cz*64; local mats,occ={},{}
@@ -308,11 +345,12 @@ function M.generate(cx,cz)
   local ceiling=rng:NextNumber()<.30
   crystal(f,Vector3.new(x,if ceiling then y+h-.5 else y+.2,z),if ceiling then -Vector3.yAxis else Vector3.yAxis,rng,cx,cz,i); made+=1
  end
+ rubyDeposits(f,cx,cz,g)
 end
 function M.mineCrystal(m,power)
- if not D.canBreak(power) or m:GetAttribute("OreKind")~="abissalite" then return nil end
+ local kind=m:GetAttribute("OreKind"); if not D.canBreak(power) or (kind~="abissalite" and kind~="ruby") then return nil end
  local cx,cz,site=m:GetAttribute("CX"),m:GetAttribute("CZ"),m:GetAttribute("Site")
- if type(cx)~="number" or type(cz)~="number" or type(site)~="number" or site<1 or site>6 then return nil end
+ if type(cx)~="number" or type(cz)~="number" or type(site)~="number" or site<1 or site>7 or (kind=="ruby" and site~=7) or (kind=="abissalite" and site>6) then return nil end
  local k=key(cx,cz); local e=entries[k]
  if not e or m.Parent~=e.folder or not m.PrimaryPart then return nil end
  local bit=bit32.lshift(1,site-1); local old=plan.mined[k] or 0

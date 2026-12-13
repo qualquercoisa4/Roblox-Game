@@ -245,3 +245,6 @@ Four permanent world difficulties: explorer, survivor, relentless, cataclysm. Le
 Difficulty mechanics: Explorer fewer hostile spawns, non-aggressive forest/cave slimes until provoked, fleeing boars, no abyssal projectiles, gentler hunger. Relentless predictive slimes, cave pack alerts, chained boar charges and skeleton combos, triple snowballs, two abyssal crystal waves. Cataclysm adds stronger prediction/flanking, steering boar charges, triple skeleton combos with lunges, temporary frost slowing, abyssal landing shockwaves dodgeable by jumping or distance. Passive fauna stays passive, alerting nearby animals on harder modes. Normal enemy behavior remains the baseline. Higher loot quantities and pressure core odds; exclusive items reserved for later approval.
 
 Cataclysm forest slimes additionally chain two consecutive jumps with a short warning, then pause. Explorer avoids directed initial slime investigations. No accessories or exclusive drops added without approval.
+
+### 0.1.25 — Alternative weapons before the first boss
+Abissalite sword, iron daggers, ruby wall deposits in deep caves (separate mined site bit, existing terrain unchanged), ruby staff and mana, two-step wooden crossbow. Summoner weapons intentionally deferred. Forest King remains the first major milestone. Provisional damage/recipes and runtime animation balance require testing.

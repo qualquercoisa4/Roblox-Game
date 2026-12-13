@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=6
+A.version=7
 A.nodes={
  {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -92,6 +92,14 @@ A.nodes={
  {id="abissalite_arrow_hit",name="Disparo cristalino",description="Acerte um inimigo com uma flecha de Abissalita.",goal="Acerte com flecha de Abissalita",target=1,icon="arrow_abissalite",parents={"abissalite_arrows","bow_shot"},x=18,y=8},
  {id="maul_craft",name="Peso das profundezas",description="Fabrique a Marreta de Abissalita na bigorna.",goal="Fabrique a Marreta de Abissalita",target=1,icon="abissalite_maul",parents={"pressure_core","anvil_place"},x=17,y=7},
  {id="maul_wave",name="Impacto sísmico",description="Acerte inimigos com a onda de choque da marreta.",goal="Acerte com a onda de choque",target=1,icon="abissalite_maul",parents={"maul_craft"},x=18,y=7},
+ {id="ruby_mine",name="Vermelho nas profundezas",description="Minere Rubi nas paredes das cavernas profundas.",goal="Minere Rubi",target=1,icon="ruby",parents={"deep_enter"},x=19,y=5},
+ {id="abissalite_blade",name="Lâmina abissal",description="Fabrique a Espada de Abissalite.",goal="Fabrique a Espada de Abissalite",target=1,icon="abissalite_sword",parents={"pressure_core","iron_blade"},x=19,y=7},
+ {id="daggers_craft",name="Duas lâminas",description="Fabrique Adagas de Ferro.",goal="Fabrique Adagas de Ferro",target=1,icon="iron_daggers",parents={"anvil_place"},x=19,y=4},
+ {id="ruby_staff_craft",name="O despertar da magia",description="Fabrique um Cajado de Rubi.",goal="Fabrique o Cajado de Rubi",target=1,icon="ruby_staff",parents={"ruby_mine","pressure_core"},x=20,y=6},
+ {id="magic_hit",name="Energia viva",description="Acerte um inimigo com magia.",goal="Acerte com um orbe",target=1,icon="ruby_staff",parents={"ruby_staff_craft"},x=21,y=6},
+ {id="magic_pierce",name="Dois de uma vez",description="Acerte dois inimigos com um único orbe.",goal="Acerte dois inimigos com um orbe",target=1,icon="ruby_staff",parents={"magic_hit"},x=22,y=6},
+ {id="crossbow_craft",name="Engenharia de combate",description="Fabrique uma besta de madeira.",goal="Fabrique uma besta",target=1,icon="wood_crossbow",parents={"bow_craft","bars"},x=19,y=8},
+ {id="crossbow_shot",name="Carregar e disparar",description="Dispare uma flecha com a besta.",goal="Dispare a besta",target=1,icon="wood_crossbow",parents={"crossbow_craft"},x=20,y=8},
 }
 local v2={
  {id="journey",target=1,parents={}},

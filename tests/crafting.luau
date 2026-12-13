@@ -279,3 +279,10 @@ assert(solo.maxHealth==1000 and party.maxHealth==4000 and party.damage==20 and p
 assert(Difficulty.starvation("explorer",5,50)==0 and Difficulty.starvation("cataclysm",2,50)==2)
 assert(Difficulty.lootCount("cataclysm",3,.1)==5 and Difficulty.lootCount("cataclysm",3,.9)==4)
 print("World difficulty, loot and fixed boss snapshot passed")
+
+assert(Items.bowDamage("wood_crossbow","arrow_stone")==8)
+assert(Items.bowConfig("arrow_abissalite","wood_crossbow").Draw<Items.Crossbow.Draw)
+assert(Items.meleeInterval(Items.Definitions.iron_daggers)<Items.meleeInterval(Items.Definitions.abissalite_sword))
+assert(Items.meleeReach(Items.Definitions.iron_daggers)<Items.meleeReach(Items.Definitions.iron_sword))
+assert(Ore.Defs.ruby.tier==3 and Items.Magic.Cost==5 and Items.Magic.Pierce==2)
+print("Alternative weapons rules passed")

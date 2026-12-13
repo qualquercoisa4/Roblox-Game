@@ -1,5 +1,5 @@
 local Ore={}
-Ore.Defs={abissalite={hp=12,tier=3,min=2,max=4},deep_gate={hp=24,tier=3,min=0,max=0},stone={hp=5,tier=1,min=1,max=3},coal={hp=7,tier=1,min=3,max=6},iron_ore={hp=10,tier=2,min=3,max=6}}
+Ore.Defs={ruby={hp=15,tier=3,min=2,max=4},abissalite={hp=12,tier=3,min=2,max=4},deep_gate={hp=24,tier=3,min=0,max=0},stone={hp=5,tier=1,min=1,max=3},coal={hp=7,tier=1,min=3,max=6},iron_ore={hp=10,tier=2,min=3,max=6}}
 function Ore.kind(roll) return if roll<15 then "iron_ore" elseif roll<40 then "coal" else "stone" end
 function Ore.has(state,cx,cz,i)
  local t=state[cx..":"..cz]

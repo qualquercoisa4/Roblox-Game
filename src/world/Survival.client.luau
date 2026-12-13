@@ -709,7 +709,7 @@ local function attack(target,screen)
   if hr and part then local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z); if flat.Magnitude>.05 and Combat.inReach(flat.Magnitude,delta.Y,d.reach,d.vertical) then dir=flat.Unit end end
  end
  if d.kind=="weapon" then
-  local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir); ch:SetAttribute("LocalSwordSide",if ch:GetAttribute("LocalSwordSide")==1 then -1 else 1) end
+  local ch=player.Character; if ch then ch:SetAttribute("LocalSwordItem",slots[selected].id); ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir); ch:SetAttribute("LocalSwordSide",if ch:GetAttribute("LocalSwordSide")==1 then -1 else 1) end
  else
   local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",nil) end
  end
@@ -1059,6 +1059,35 @@ local function crouchPose(j,angle,drop,weight)
  local target=CFrame.new(basis:VectorToObjectSpace(Vector3.new(0,-drop,0)))*CFrame.fromAxisAngle(basis:VectorToObjectSpace(Vector3.xAxis),math.rad(angle))
  j.Transform=old:Lerp(target,weight)
 end
+-- Combat rotations are defined in the parent body's anatomical axes rather
+-- than the avatar-specific attachment axes. Blend toward a pose instead of
+-- multiplying large angles on top of walking arm swings.
+local function poseJoint(j,pitch,yaw,roll,weight)
+ if not j or not j.Parent or weight<=0 then return end
+ local old=j.Transform
+ if previous[j]==nil then previous[j]=old end
+ local b=jointBasis(j).Rotation
+ local target=b:Inverse()*CFrame.Angles(math.rad(pitch),math.rad(yaw),math.rad(roll))*b
+ j.Transform=old:Lerp(target,math.clamp(weight,0,1))
+end
+local function ease(x) x=math.clamp(x,0,1); return x*x*(3-2*x) end
+local function aimPitch(aim)
+ return if typeof(aim)=="Vector3" then math.clamp(math.deg(math.asin(math.clamp(aim.Y,-1,1))),-32,32) else 0
+end
+local function supportIK(c,joints,key,side,target,weight)
+ local ik=joints[key]
+ if ik and (not ik.Parent or ik.Target~=target or not target or not target.Parent) then ik:Destroy(); joints[key]=nil; ik=nil end
+ if not target or weight<=.01 then if ik then ik.Enabled=false end; return false end
+ if not ik then
+  local hum=c:FindFirstChildOfClass("Humanoid"); local upper=c:FindFirstChild(side.."UpperArm"); local hand=c:FindFirstChild(side.."Hand")
+  if not hum or not upper or not hand then return false end
+  ik=Instance.new("IKControl"); ik.Name="LocalCombat"..key; ik.Type=Enum.IKControlType.Position; ik.ChainRoot=upper; ik.EndEffector=hand; ik.Target=target; ik.SmoothTime=.035; ik.Weight=0; ik.Parent=hum; joints[key]=ik
+ end
+ ik.Enabled=true; ik.Weight=math.clamp(weight,0,1); return true
+end
+local function clearSupport(joints,key)
+ local ik=joints[key]; if ik then ik:Destroy(); joints[key]=nil end
+end
 local function animateCharacter(c,dt)
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
@@ -1097,30 +1126,30 @@ local function animateCharacter(c,dt)
   crouchPose(joints.elbow,-32,0,weight); crouchPose(joints.le,-32,0,weight)
  end
  local maul=c:FindFirstChild("WildsHeld")
+ local heldKind=maul and maul:GetAttribute("Kind")
+ if heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
+ if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
  if maul and maul:GetAttribute("Kind")=="abissalite_maul" then
   local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
   local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
-  local phase=t/duration
-  local hum=c:FindFirstChildOfClass("Humanoid"); local upper=c:FindFirstChild("LeftUpperArm"); local hand=c:FindFirstChild("LeftHand"); local target=maul:FindFirstChild("MaulSupportGrip",true)
-  local ik=joints.maulIK
-  if ik and (not ik.Parent or ik.Target~=target) then ik:Destroy(); joints.maulIK=nil; ik=nil end
-  if not ik and hum and upper and hand and target then
-   ik=Instance.new("IKControl"); ik.Name="LocalMaulSupport"; ik.Type=Enum.IKControlType.Position; ik.ChainRoot=upper; ik.EndEffector=hand; ik.Target=target; ik.SmoothTime=.05; ik.Weight=0; ik.Parent=hum; joints.maulIK=ik
-  end
-  if ik then ik.Enabled=t>=0 and t<duration+.48; ik.Weight=if ik.Enabled then 1-math.clamp((t-duration)/.48,0,1) else 0 end
-  if t>=0 and t<duration+.48 then
-   local lift=math.clamp(phase/.76,0,1); lift=lift*lift*(3-2*lift)
-   local swing=math.clamp((phase-.76)/.24,0,1); swing=swing*swing*(3-2*swing)
-   local recovery=math.clamp((t-duration)/.48,0,1)
-   local pitch=(20+lift*134-swing*187)*(1-recovery)
-   local bend=(lift*19-swing*46)*(1-recovery)
-   crouchPose(joints.arm,pitch,0,1-recovery); offset(joints.arm,0,0,-18*(1-recovery))
-   crouchPose(joints.elbow,-(24+lift*45-swing*42),0,1-recovery)
-   if not ik then crouchPose(joints.ls,pitch+8,0,1-recovery); offset(joints.ls,0,0,25*(1-recovery)); crouchPose(joints.le,-(35+lift*38-swing*35),0,1-recovery) end
-   crouchPose(joints.waist,bend,0,1-recovery)
-   crouchPose(joints.lh,12+swing*22,0,1-recovery); crouchPose(joints.rh,12+swing*22,0,1-recovery)
-   crouchPose(joints.lk,-22-swing*25,0,1-recovery); crouchPose(joints.rk,-22-swing*25,0,1-recovery)
-   crouchPose(joints.root,0,.2+swing*.3,1-recovery)
+  local phase=t/math.max(.1,duration)
+  local active=t>=0 and t<duration+.48
+  local recover=if active then ease((t-duration)/.48) else 1
+  local blend=if active then (1-recover)*ease(t/.11) else 0
+  local lift=ease(phase/.76); local strike=ease((phase-.76)/.24)
+  local pitch=24+lift*125-strike*116
+  local target=maul:FindFirstChild("MaulSupportGrip",true)
+  local ik=supportIK(c,joints,"maulIK","Left",target,.82*blend)
+  if blend>.001 then
+   poseJoint(joints.arm,pitch,8,-14,blend)
+   poseJoint(joints.elbow,-(22+lift*38-strike*40),0,0,blend)
+   if not ik then poseJoint(joints.ls,pitch+5,-9,21,blend); poseJoint(joints.le,-(36+lift*25-strike*28),0,0,blend) end
+   poseJoint(joints.waist,-12*lift+35*strike,0,0,blend*.88)
+   local knee=12+strike*30
+   crouchPose(joints.lh,knee*.5,0,blend*.75); crouchPose(joints.rh,knee*.5,0,blend*.75)
+   crouchPose(joints.lk,-knee,0,blend*.75); crouchPose(joints.rk,-knee,0,blend*.75)
+   crouchPose(joints.la,knee*.5,0,blend*.75); crouchPose(joints.ra,knee*.5,0,blend*.75)
+   crouchPose(joints.root,0,.10+strike*.26,blend)
   end
   return
  end
@@ -1128,8 +1157,13 @@ local function animateCharacter(c,dt)
  local bow=c:FindFirstChild("WildsHeld")
  if bow and bow:GetAttribute("Kind")=="ruby_staff" then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
-  local blend=if t>=0 and t<.48 then math.sin(math.pi*math.clamp(t/.48,0,1)) else 0
-  offset(joints.arm,76+blend*42,0,-12); offset(joints.elbow,30+blend*24,0,0); offset(joints.waist,0,blend*12,0)
+  local pulse=if t>=0 and t<.42 then math.sin(math.pi*math.clamp(t/.42,0,1)) else 0
+  local pitch=aimPitch(c:GetAttribute("WildsMagicAim"))
+  poseJoint(joints.arm,18+50*pulse+pitch*pulse,8,-12,.48+.48*pulse)
+  poseJoint(joints.elbow,-22-12*pulse,0,0,.6+.35*pulse)
+  poseJoint(joints.ls,12+19*pulse,-8,15,.35+.35*pulse)
+  poseJoint(joints.le,-30,0,0,.4)
+  poseJoint(joints.waist,3*pulse,11*pulse,0,.55*pulse)
   return
  end
  if bow and bow:GetAttribute("Kind")=="wood_crossbow" then
@@ -1141,8 +1175,14 @@ local function animateCharacter(c,dt)
    if a:IsA("Attachment") and a.Name=="CrossbowStringPoint" then a.Position=Vector3.new(0,.52,-1.39+load*1.32)
    elseif a:IsA("BasePart") and (a.Name=="LoadedBolt" or a.Name=="LoadedTip") then a.Transparency=if loaded then (if c:GetAttribute("WildsStealth") then .7 else 0) else 1 end
   end
-  offset(joints.arm,79+kick*16,-4,-9); offset(joints.elbow,16+kick*18,0,0)
-  offset(joints.ls,75+math.sin(load*math.pi)*34,8,24); offset(joints.le,30+math.sin(load*math.pi)*55,0,0)
+  local lift=if type(readyAt)=="number" then .75 else .48; lift=math.max(lift,kick)
+  poseJoint(joints.arm,55+22*load+kick*9+aimPitch(c:GetAttribute("WildsCrossbowAim"))*.35,0,-8,lift)
+  poseJoint(joints.elbow,-25-kick*15,0,0,lift)
+  local support=bow:FindFirstChild("CrossbowSupport",true)
+  local stringPoint=bow:FindFirstChild("CrossbowStringPoint",true)
+  local target=if type(readyAt)=="number" and not loaded then stringPoint else support
+  if not supportIK(c,joints,"crossIK","Left",target,lift) then poseJoint(joints.ls,58+math.sin(load*math.pi)*10,8,22,lift); poseJoint(joints.le,-44,0,0,lift) end
+  poseJoint(joints.waist,0,-7,0,lift*.6)
   return
  end
  if bow and bow:GetAttribute("Kind")=="wood_bow" then
@@ -1160,9 +1200,13 @@ local function animateCharacter(c,dt)
    end
   end
   -- Left arm presents the bow, right hand pulls the string toward the cheek; release follows through.
-  local pose=if drawing then 1 elseif release then math.max(0,1-(t-duration)/.22) else .22
-  crouchPose(joints.ls,82,0,pose); crouchPose(joints.le,-8,0,pose)
-  offset(joints.arm,(70+pull*26)*pose,(-18-pull*27)*pose,(24+pull*38)*pose); offset(joints.elbow,(45+pull*63)*pose,0,0); offset(joints.waist,-3*pose,if drawing then -18*pull else 0,0)
+  local pose=if drawing then .35+.65*ease(t/.10) elseif release then .35+.65*(1-ease((t-duration)/.22)) else .35
+  local aim=aimPitch(c:GetAttribute("WildsBowAim"))
+  poseJoint(joints.ls,76+aim*.65,0,12,pose); poseJoint(joints.le,-12,0,0,pose)
+  poseJoint(joints.waist,0,-13*pull,0,pose)
+  if not supportIK(c,joints,"bowIK","Right",draw,if drawing then pose else 0) then
+   poseJoint(joints.arm,if release then 78 else 22,if release then -25 else 0,-12,pose); poseJoint(joints.elbow,if release then -60 else -28,0,0,pose)
+  end
   return
  end
  local eat=c:GetAttribute("WildsEatingAt")
@@ -1192,21 +1236,42 @@ local function animateCharacter(c,dt)
   elseif kind=="sword" then return end
  end
  if not start then return end
- local held=c:FindFirstChild("WildsHeld"); local weapon=held and Items.Definitions[held:GetAttribute("Kind") or ""]; local swingRate=if kind=="sword" and weapon and weapon.interval then .58/weapon.interval else 1
- local t=(workspace:GetServerTimeNow()-start)*(if kind=="tool" then c:GetAttribute("WildsToolFactor") or 1 else swingRate)
- if t<0 or t>(if kind=="sword" then .51 else .65) then return end
- local a,b,d
+ local held=c:FindFirstChild("WildsHeld"); local weapon=held and Items.Definitions[held:GetAttribute("Kind") or ""]
+ local item=if predicted then c:GetAttribute("LocalSwordItem") else c:GetAttribute("WildsSwingItem")
+ if kind=="sword" and (not weapon or weapon.ranged or weapon.magic or weapon.slam or (item and weapon.model~=held:GetAttribute("Kind")) or (item and Items.Definitions[item]~=weapon)) then return end
+ local elapsed=workspace:GetServerTimeNow()-start
+ if elapsed<0 then return end
  if kind=="sword" then
   local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
-  a=sample(t,swordArm); b=sample(t,swordElbow); d=sample(t,swordWaist)
-  a=Vector3.new(a.X,a.Y*side,a.Z*side); d=Vector3.new(d.X,d.Y*side,d.Z)
-
- else a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist) end
- if kind=="sword" and weapon and weapon.dual then
-  local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
-  if side==1 then offset(joints.arm,a.X*.73,a.Y*.72,a.Z*.72); offset(joints.elbow,b.X*.75,b.Y,b.Z) else offset(joints.ls,a.X*.73,a.Y*.72,a.Z*.72); offset(joints.le,b.X*.75,b.Y,b.Z) end
-  offset(joints.waist,d.X,d.Y*.60,d.Z*.6)
- else offset(joints.arm,a.X,a.Y,a.Z); offset(joints.elbow,b.X,b.Y,b.Z); offset(joints.waist,d.X,d.Y,d.Z) end
+  local impact=weapon.impact or .12; local duration=(weapon.interval or .58)*.89
+  if elapsed>duration then return end
+  local prep=ease(elapsed/(impact*.56))
+  local sweep=ease((elapsed-impact*.56)/(impact*.78))
+  local recover=ease((elapsed-impact*1.34)/math.max(.025,duration-impact*1.34))
+  local w=(1-recover)*ease(elapsed/.027)
+  local aim=aimPitch(if predicted then c:GetAttribute("LocalSwordAim") else c:GetAttribute("WildsSwingAim"))
+  if weapon.dual then
+   local shoulder=if side==1 then joints.arm else joints.ls
+   local elbowJoint=if side==1 then joints.elbow else joints.le
+   local other=if side==1 then joints.ls else joints.arm
+   local otherElbow=if side==1 then joints.le else joints.elbow
+   poseJoint(shoulder,38+30*prep+15*sweep+aim*.4,side*(-24*prep+45*sweep),side*(-20+18*sweep),w)
+   poseJoint(elbowJoint,-(30+27*prep-34*sweep),0,0,w)
+   poseJoint(other,23,0,side*14,w*.65); poseJoint(otherElbow,-38,0,0,w*.65)
+   poseJoint(joints.waist,3*sweep,side*(-10*prep+20*sweep),0,w*.8)
+  else
+   poseJoint(joints.arm,28+42*prep+16*sweep+aim*.45,side*(-38*prep+81*sweep),-12-12*prep+20*sweep,w)
+   poseJoint(joints.elbow,-(18+35*prep-42*sweep),0,0,w)
+   poseJoint(joints.ls,19+9*prep,0,16,w*.55); poseJoint(joints.le,-30,0,0,w*.55)
+   poseJoint(joints.waist,5*sweep,side*(-15*prep+34*sweep),0,w*.86)
+  end
+ else
+  local t=elapsed*(c:GetAttribute("WildsToolFactor") or 1)
+  if t>.65 then return end
+  local w=ease(t/.07)*(1-ease((t-.40)/.25))
+  local a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist)
+  poseJoint(joints.arm,a.X,a.Y,-a.Z*.45,w); poseJoint(joints.elbow,-b.X,0,0,w); poseJoint(joints.waist,d.X,d.Y*.65,d.Z*.4,w)
+ end
 end
 Run.PreSimulation:Connect(function(dt)
  local camera=workspace.CurrentCamera

@@ -248,3 +248,6 @@ Cataclysm forest slimes additionally chain two consecutive jumps with a short wa
 
 ### 0.1.25 — Alternative weapons before the first boss
 Abissalite sword, iron daggers, ruby wall deposits in deep caves (separate mined site bit, existing terrain unchanged), ruby staff and mana, two-step wooden crossbow. Summoner weapons intentionally deferred. Forest King remains the first major milestone. Provisional damage/recipes and runtime animation balance require testing.
+
+### 0.1.26 — Combat animation polish
+Anatomical joint-space poses with eased windup, strike and recovery; dagger hand alternation; bow draw and crossbow support IK on R15 with R6 fallback; smoother maul and staff poses, slash timing aligned with hit windows. No weapon damage, recipes or attack intervals changed. Live avatar/animation rendering requires playtest.

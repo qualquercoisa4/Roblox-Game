@@ -449,7 +449,7 @@ local function fireBow(target,aim,preferred)
   end
   if workspace:GetServerTimeNow()<loaded.ready then return end
   ammo=loaded.ammo; cfg=Items.bowConfig(ammo,bow); delayTime=0; ctx.crossbow=nil
-  c:SetAttribute("WildsCrossbowReadyAt",nil); c:SetAttribute("WildsCrossbowLoadAt",nil); c:SetAttribute("WildsCrossbowFireAt",workspace:GetServerTimeNow())
+  c:SetAttribute("WildsCrossbowReadyAt",nil); c:SetAttribute("WildsCrossbowLoadAt",nil); c:SetAttribute("WildsCrossbowAim",dir); c:SetAttribute("WildsCrossbowFireAt",workspace:GetServerTimeNow())
  else
   c:SetAttribute("WildsBowAmmo",ammo); c:SetAttribute("WildsBowDuration",delayTime); c:SetAttribute("WildsBowAim",dir); c:SetAttribute("WildsBowAt",workspace:GetServerTimeNow())
  end
@@ -529,7 +529,7 @@ local function castMagic(aim)
  local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b; trail.Color=ColorSequence.new(Color3.fromRGB(255,175,216),Color3.fromRGB(222,40,108)); trail.Lifetime=.32; trail.FaceCamera=true; trail.LightEmission=1; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.1,1); trail.Parent=core
  local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,74,134); light.Range=12; light.Brightness=1.5; light.Parent=core
  m:PivotTo(CFrame.new(pos)); m.Parent=workspace
- c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
+ c:SetAttribute("WildsMagicAim",dir); c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
  table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=m,origin=pos,pos=pos,dir=dir,remaining=Items.Magic.Range,hits=0,damage=def.damage,exclude={c,m}})
 end
 local waves={}
@@ -658,7 +658,7 @@ local function attack(target,aim,ammo)
   c:SetAttribute("WildsSwingAim",swingDir)
   c:SetAttribute("WildsSwingSide",if c:GetAttribute("WildsSwingSide")==1 then -1 else 1)
  end
- c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool"); c:SetAttribute("WildsToolFactor",toolFactor)
+ c:SetAttribute("WildsSwingItem",item); c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool"); c:SetAttribute("WildsToolFactor",toolFactor)
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  task.delay(if isSword then (def.impact or .12) else .30/toolFactor,function()
   if not selectPlayer(attacker) then return end

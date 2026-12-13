@@ -3,6 +3,7 @@ local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Content=game:GetService("ContentProvider")
 local G=require(RS:WaitForChild("FacetedGeometry"))
+local Items=require(RS:WaitForChild("Items"))
 local event=RS:WaitForChild("SurvivalEvent")
 local player=Players.LocalPlayer
 local folder=Instance.new("Folder"); folder.Name="LocalCombatFX"; folder.Parent=workspace
@@ -69,7 +70,8 @@ local function slash(c,start,aim,side)
  if flat.Magnitude<.01 then flat=hr.CFrame.LookVector end
  e.root=hr; e.start=start+.075; e.dir=flat.Unit; e.side=side or 1; e.localSwing=c==player.Character; e.active=true
  e.first=e.localSwing and (camera.CFrame.Position-hr.Position).Magnitude<5.5
- local held=c:FindFirstChild("WildsHeld"); local kind=held and held:GetAttribute("Kind"); e.duration=if kind=="iron_daggers" then .105 elseif kind=="abissalite_sword" then .15 else .21
+ local held=c:FindFirstChild("WildsHeld"); local kind=held and held:GetAttribute("Kind"); local def=Items.Definitions[kind or ""]; local impact=def and def.impact or .12
+ e.start=start+impact*.56; e.duration=if kind=="iron_daggers" then .10 elseif kind=="abissalite_sword" then .14 else .21
  e.scale=(if e.first then .35 else 1)*(if kind=="iron_daggers" then .55 else 1)
  for i,p in ipairs(e.parts) do p.Color=if kind=="abissalite_sword" then (if e.inner[i] then Color3.fromRGB(239,102,220) else Color3.fromRGB(103,222,255)) else (if e.inner[i] then Color3.fromRGB(191,214,164) else Color3.fromRGB(255,246,218)) end
  for i,p in ipairs(e.parts) do local size=e.sizes[i]*e.scale; p.Size=Vector3.new(math.max(.012,size.X),math.max(.001,size.Y),math.max(.001,size.Z)); p.Transparency=1 end
@@ -108,7 +110,9 @@ Run.RenderStepped:Connect(function()
    local at=if own then c:GetAttribute("LocalSwordStart") else c:GetAttribute("WildsSwingAt")
    if type(at)=="number" and (own or c:GetAttribute("WildsSwingKind")=="sword") and now-at>=0 and now-at<.30 and seen[c]~=at then
     seen[c]=at
-    slash(c,at,if own then c:GetAttribute("LocalSwordAim") else c:GetAttribute("WildsSwingAim"),if own then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide"))
+    local item=if own then c:GetAttribute("LocalSwordItem") else c:GetAttribute("WildsSwingItem")
+    local held=c:FindFirstChild("WildsHeld"); local def=item and Items.Definitions[item]
+    if not def or (held and held:GetAttribute("Kind")==def.model) then slash(c,at,if own then c:GetAttribute("LocalSwordAim") else c:GetAttribute("WildsSwingAim"),if own then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) end
    end
   end
  end

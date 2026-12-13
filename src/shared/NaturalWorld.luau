@@ -8,7 +8,7 @@ local function rng(seed)
  return function(a,b) n=n*48271%2147483647; return mix(a,b,n/2147483647) end
 end
 local function key(x,z) return x..":"..z end
-function M.new(seed,bounds,frozen)
+function M.new(seed,bounds,frozen,snowAllowed)
  local r=rng(seed+2847021)
  local minX,maxX=bounds.minX*64,(bounds.maxX+1)*64
  local minZ,maxZ=bounds.minZ*64,(bounds.maxZ+1)*64
@@ -152,7 +152,17 @@ function M.new(seed,bounds,frozen)
   local d,w,level=river(x,z)
   if d<w+5 and height<level-.15 then return math.floor(level*4+.5)/4 end
  end
- function model.biome(x,z) return if climate(x,z)*protect(x,z)>.57 then "desert" else "forest" end
+ function model.snow(x,z)
+  if not snowAllowed or not snowAllowed(math.floor(x/64),math.floor(z/64)) or protect(x,z)<.55 then return false end
+  local dx,dz=x/span,z/span
+  local bearing=angle+math.pi*.57
+  local cold=dx*math.cos(bearing)+dz*math.sin(bearing)+math.noise(dx*5+shift,dz*5,32)*.085
+  return cold>.145 and climate(x,z)*protect(x,z)<.47
+ end
+ function model.biome(x,z)
+  if climate(x,z)*protect(x,z)>.57 then return "desert" end
+  return if model.snow(x,z) then "snow" else "forest"
+ end
  return model
 end
 return M

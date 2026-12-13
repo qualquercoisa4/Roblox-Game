@@ -15,8 +15,8 @@ local surfaceRay=RaycastParams.new(); surfaceRay.FilterType=Enum.RaycastFilterTy
 local function surface(at,strict,kind)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
  if not Chunk.has(x,z) then return nil end
- local desert=Chunk.land(x,z) and Chunk.biome(at.X,at.Z)=="desert"
- if kind=="boar" then if not desert then return nil end elseif desert or (kind=="skeleton" and not Chunk.land(x,z)) then return nil end
+ local biome=Chunk.land(x,z) and Chunk.biome(at.X,at.Z) or "beach"
+ if kind=="boar" then if biome~="desert" then return nil end elseif biome=="desert" or biome=="snow" or (kind=="skeleton" and not Chunk.land(x,z)) then return nil end
  local y=Chunk.height(at.X,at.Z)
  local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),surfaceRay)
  if not hit or (strict and hit.Normal.Y<.76) then return nil end

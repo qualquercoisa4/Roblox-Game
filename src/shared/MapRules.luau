@@ -5,7 +5,7 @@ M.Palette={
  a={105,153,87},b={92,136,77},c={79,120,71},d={66,103,62},
  e={201,164,96},f={186,152,89},g={168,138,81},h={151,123,72},
  i={48,139,181},j={48,43,54},k={102,92,80},l={135,119,98},m={168,146,115},n={198,174,135},
- o={194,177,132},p={164,151,116},q={25,34,57},r={62,89,128},s={80,120,170},t={103,155,198}
+ o={194,177,132},p={164,151,116},q={25,34,57},r={62,89,128},s={80,120,170},t={103,155,198},u={211,227,235},v={189,208,223},w={170,192,210},x={150,175,194},y={132,197,222}
 }
 function M.step(width) return math.max(16,math.ceil(width/512/4)*4) end
 function M.address(x,z)
@@ -28,10 +28,10 @@ function M.color(biome,height,water,clearance)
   if clearance<=6 then return "j" end
   return ({"k","l","m","n"})[math.clamp(math.floor(clearance/8)+1,1,4)]
  end
- if water then return "i" end
+ if water then return if biome=="snow" then "y" else "i" end
  if biome=="beach" then return if height>28 then "p" else "o" end
  local n=math.clamp(math.floor(math.max(0,height-48)/30)+1,1,4)
- return (if biome=="desert" then {"e","f","g","h"} else {"a","b","c","d"})[n]
+ return (if biome=="desert" then {"e","f","g","h"} elseif biome=="snow" then {"u","v","w","x"} else {"a","b","c","d"})[n]
 end
 function M.deepColor(h)
  if h<8 then return "q" elseif h<25 then return "r" elseif h<60 then return "s" else return "t" end

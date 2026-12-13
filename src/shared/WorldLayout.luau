@@ -182,4 +182,13 @@ function Layout.enableNatural(record)
  l.natural={version=1,protected=frozen.explored}
  return l,true
 end
+-- Add a climate overlay without changing already explored or edited land.
+function Layout.enableSnow(record)
+ local l=record.layout
+ if l.snow then return false end
+ local frozen={explored={}}; local blocked=blockedMap(record,l,true)
+ for x=l.bounds.minX,l.bounds.maxX do for z=l.bounds.minZ,l.bounds.maxZ do if blocked(x,z) then Layout.mark(frozen,x,z) end end end
+ l.snow={version=1,protected=frozen.explored}
+ return true
+end
 return Layout

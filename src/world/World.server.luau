@@ -79,7 +79,8 @@ local function capture(player)
 		local sea,depth
 		if which=="surface" then
    local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
-   if Chunk.biome(p.X,p.Z)=="desert" then Achievements.record(player,"desert_visit") end
+   local biome=Chunk.biome(p.X,p.Z)
+   if biome=="desert" then Achievements.record(player,"desert_visit") elseif biome=="snow" then Achievements.record(player,"snow_visit"); local ice=Water.iceAt(p); if ice and math.abs(p.Y-ice)<6 then Achievements.record(player,"ice_walk") end end
    sea,depth=Water.sample(p)
    if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,if Chunk.land(cx,cz) then "river_swim" else "ocean") end
   end
@@ -150,7 +151,8 @@ terrainParams.FilterType=Enum.RaycastFilterType.Include
 terrainParams.FilterDescendantsInstances={workspace.Terrain}
 local function ground(x,z)
 	local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-150,0),terrainParams)
-	return if hit then hit.Position.Y else Chunk.height(x,z)
+	local floor=if hit then hit.Position.Y else Chunk.height(x,z)
+ return math.max(floor,Water.iceAt(Vector3.new(x,floor,z)) or floor)
 end
 local passageReady={}
 event.OnServerEvent:Connect(function(player,action,nonce)
@@ -391,6 +393,7 @@ local function start(player,record)
 	workspace:SetAttribute("WorldId",worldId)
 	local layout,changed=Layout.enableNatural(record)
 	record.layout=layout
+ changed=Layout.enableSnow(record) or changed
 	local upgradeCave=not record.cavePlan or record.cavePlan.networkVersion~=2
 	local cavePlan,caveChanged=Caves.plan(record)
 	record.cavePlan=cavePlan

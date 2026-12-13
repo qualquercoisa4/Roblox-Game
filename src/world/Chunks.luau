@@ -41,12 +41,14 @@ local function waterStrips(parent,cx,cz,height)
   for ix=0,16 do
    local x=cx*64+ix*4+2
    local level=if ix<16 then natural.wet(x,z,height(x,z)) else nil
-   if level~=last then
+   local ice=level~=nil and Chunk.land(cx,cz) and natural.biome(x,z)=="snow"
+   local code=if level then (if ice then -level else level) else nil
+   if code~=last then
     if start~=nil then
      local length=(ix-start)*4
-     Water.create(parent,cx*64+start*4+length*.5,z,last,4,{width=length,length=4,depth=24,color=Color3.fromRGB(58,139,150),transparency=.23})
+     if last<0 then Water.createIce(parent,cx*64+start*4+length*.5,z,-last,length,4) else Water.create(parent,cx*64+start*4+length*.5,z,last,4,{width=length,length=4,depth=24,color=Color3.fromRGB(58,139,150),transparency=.23}) end
     end
-    start=if level then ix else nil; last=level
+    start=if level then ix else nil; last=code
    end
   end
  end
@@ -71,7 +73,8 @@ function Chunk.init(seed,size,version,record)
  end
  if layout.natural then
   local frozen={explored=layout.natural.protected}
-  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end)
+  local snowFrozen={explored=layout.snow and layout.snow.protected or {}}
+  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end,function(x,z) return Layout.inside(layout.bounds,x,z) and not Layout.seen(snowFrozen,x,z) end)
  end
  active.init(seed,size,layout.bounds)
  Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)
@@ -113,19 +116,21 @@ local function profile(cx,cz)
   surface=function(x,z,base)
    if natural.protect(x,z)<.55 then return if old and old.surface then old.surface(x,z,base) else base end
    local d,w=natural.river(x,z)
-   return if d<w+6 or natural.biome(x,z)=="desert" then Enum.Material.Sand else base
+   local biome=natural.biome(x,z)
+   if biome=="snow" then return Enum.Material.Snow end
+   return if d<w+6 or biome=="desert" then Enum.Material.Sand else base
   end,
   populate=function(parent,x,z,sx,sz,height)
    Forest.populate(parent,x,z,sx,sz,height,function(px,pz)
     if natural.protect(px,pz)<=.55 then return true end
     local d,w=natural.river(px,pz)
     return natural.biome(px,pz)~="desert" and d>=w+9
-   end)
+   end,function(px,pz) return natural.biome(px,pz) end)
    for _,obj in ipairs(parent:GetChildren()) do
     if obj:IsA("Model") or obj:IsA("BasePart") then
      local at=obj:GetPivot().Position
      local d,w=natural.river(at.X,at.Z)
-     if natural.protect(at.X,at.Z)>.55 and (natural.biome(at.X,at.Z)=="desert" or d<w+(if obj:IsA("Model") then 9 else 3)) then obj:Destroy() end
+     if natural.protect(at.X,at.Z)>.55 and (natural.biome(at.X,at.Z)=="desert" or (natural.biome(at.X,at.Z)=="snow" and (obj.Name=="GrassBlade" or obj:GetAttribute("BerryBush"))) or d<w+(if obj:IsA("Model") then 9 else 3)) then obj:Destroy() end
     end
    end
    local rng=Random.new((x*73856093+z*19349663+math.floor(sx*100000)+math.floor(sz*10000)+7643)%2147483647)

@@ -43,7 +43,7 @@ local function foliage(parent,center,sx,sy,sz,yaw,p,shade)
 	wedge(Vector3.new(sz*.94,h,sx*.50),Vector3.new(sx*.25,sy*.07,0),-math.pi/2,p.leaf:Lerp(p.light,.30))
 	return core
 end
-local function treeTemplate(variant)
+local function treeTemplate(variant,snow)
 	local m=Instance.new("Model"); m.Name="Tree"
 	local p=palettes[variant]
 	local pine=variant==4
@@ -58,6 +58,12 @@ local function treeTemplate(variant)
 		foliage(m,Vector3.new(0,16,0),20,13,19,.22,p,.18)
 		foliage(m,Vector3.new(-.4,23,0),15,12,14,.62,p,.05)
 		foliage(m,Vector3.new(-1,30,1),9,12,9,.1,p,0)
+  if snow then
+   local white={leaf=Color3.fromRGB(231,242,247),dark=Color3.fromRGB(177,203,217),light=Color3.fromRGB(250,252,255)}
+   foliage(m,Vector3.new(0,20,0),17,8,16,.22,white,.06)
+   foliage(m,Vector3.new(-.4,27,0),13,7,12,.62,white,.05)
+   foliage(m,Vector3.new(-1,33.7,1),7.5,8,7.5,.1,white,0)
+  end
 	else
 		local broad=if variant==3 then 1.18 elseif variant==2 then .86 else 1
 		local a=Vector3.new(-5,21,2)
@@ -72,7 +78,21 @@ local function treeTemplate(variant)
 	return m
 end
 local templates={}
+local snowyPine
+local berryCooldown={}
+local BERRY_SECONDS=90
+local function fruitVisible(m,visible)
+ for _,p in ipairs(m:GetChildren()) do if p.Name=="RedBerry" and p:IsA("BasePart") then p.Transparency=if visible then 0 else 1 end end
+ m:SetAttribute("BerryReady",visible)
+end
+function Forest.harvestBerry(m)
+ local id=m:GetAttribute("BerryId"); if type(id)~="string" or (berryCooldown[id] or 0)>os.clock() then return false end
+ local untilAt=os.clock()+BERRY_SECONDS; berryCooldown[id]=untilAt; fruitVisible(m,false)
+ task.delay(BERRY_SECONDS,function() if berryCooldown[id]==untilAt then berryCooldown[id]=nil; if m.Parent then fruitVisible(m,true) end end end)
+ return true
+end
 function Forest.init()
+ snowyPine=treeTemplate(4,true)
 	for i=1,#palettes do
 		local model=treeTemplate(i)
 		-- Fuse each reusable canopy once; do not run CSG per tree/chunk.
@@ -127,7 +147,7 @@ local function tuft(parent,x,y,z,rng)
 		blade.Parent=parent
 	end
 end
-function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree)
+function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree,biomeAt)
 	local x0,z0=cx*SIZE,cz*SIZE
 	local hash=math.floor((cx*73856093+cz*19349663+seedX*100000+seedZ*10000)%2147483647)
 	local rng=Random.new(hash)
@@ -153,7 +173,7 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree)
 			-- Consume identical random draws even when the climate rejects this tree.
 			local scale=rng:NextNumber(.73,1.12); local yaw=rng:NextNumber(0,math.pi*2)
 			if not allowTree or allowTree(x,z) then
-				local m=templates[variant]:Clone()
+				local m=(if biomeAt and biomeAt(x,z)=="snow" then snowyPine else templates[variant]):Clone()
 				m.Name=string.format("Tree_%d_%d_%d_%d",cx,cz,ix,iz)
 				m:ScaleTo(scale)
 				m:PivotTo(CFrame.new(x,ground(x,z)-.65,z)*CFrame.Angles(0,yaw,0))
@@ -187,17 +207,23 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree)
   local x,z=x0+bushRng:NextNumber(7,57),z0+bushRng:NextNumber(7,57)
   if x*x+z*z>30*30 and bushRng:NextNumber()<.57 and slopeAt(x,z,height)<.55 and (not allowTree or allowTree(x,z)) then
    local y=ground(x,z); local scale=bushRng:NextNumber(.7,1.12)
-   local m=Instance.new("Model"); m.Name="BerryBush"
+   local m=Instance.new("Model"); m.Name="BerryBush"; local id=cx..":"..cz..":"..i
+   m:SetAttribute("BerryBush",true); m:SetAttribute("BerryId",id)
+   scale*=2.35
    local col={Color3.fromRGB(62,112,52),Color3.fromRGB(82,132,57),Color3.fromRGB(49,91,43)}
    for n=1,4 do
     local angle=n*math.pi*.5+bushRng:NextNumber(-.4,.4); local at=Vector3.new(x+math.cos(angle)*.65*scale,y+.68*scale,z+math.sin(angle)*.65*scale)
-    piece(m,"BerryLeaves",Vector3.new(1.85,1.5,1.7)*scale,CFrame.new(at)*CFrame.Angles(0,angle,0),col[n%3+1],Enum.Material.LeafyGrass,Enum.PartType.Ball,false,false)
+    local palette={leaf=col[n%3+1],dark=col[3],light=col[2]}
+    local crown=foliage(m,at,2.15*scale,1.8*scale,2.05*scale,angle,palette,.12); crown.CanQuery=true
    end
    for n=1,6 do
     local angle=n*math.pi/3+bushRng:NextNumber(-.25,.25); local at=Vector3.new(x+math.cos(angle)*1.32*scale,y+bushRng:NextNumber(.85,1.38)*scale,z+math.sin(angle)*1.32*scale)
-    piece(m,"RedBerry",Vector3.new(.26,.29,.26)*scale,CFrame.new(at),Color3.fromRGB(187+n*5,34,39),Enum.Material.SmoothPlastic,Enum.PartType.Ball,false,false)
+    piece(m,"RedBerry",Vector3.new(.36,.40,.36)*scale,CFrame.new(at),Color3.fromRGB(187+n*5,34,39),Enum.Material.SmoothPlastic,Enum.PartType.Ball,false,false)
    end
+   local hitbox=piece(m,"BushHitbox",Vector3.new(3.4,2.5,3.4)*scale,CFrame.new(x,y+1.0*scale,z),Color3.new(),Enum.Material.SmoothPlastic,Enum.PartType.Block,false,false); hitbox.Transparency=1; hitbox.CanQuery=true; m.PrimaryPart=hitbox; hitbox.PivotOffset=hitbox.CFrame:ToObjectSpace(CFrame.new(x,y,z))
    m.Parent=parent
+   local remaining=(berryCooldown[id] or 0)-os.clock(); fruitVisible(m,remaining<=0)
+   if remaining>0 then task.delay(remaining+.05,function() if m.Parent and (berryCooldown[id] or 0)<=os.clock() then fruitVisible(m,true) end end) end
   end
  end
 end

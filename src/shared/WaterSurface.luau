@@ -55,12 +55,18 @@ local ray=RaycastParams.new()
 ray.FilterType=Enum.RaycastFilterType.Include
 ray.FilterDescendantsInstances={workspace.Terrain}
 ray.IgnoreWater=true
-function Water.surfaceAt(pos)
+function Water.createIce(parent,x,z,y,width,length)
+ -- Solid to below the bed; liquid and ice strips share the same surface and cell edges.
+ local p=Instance.new("Part"); p.Name="FrozenRiver"; p.Size=Vector3.new(width,24,length); p.CFrame=CFrame.new(x,y-12,z)
+ p.Anchored=true; p.CanCollide=true; p.CanQuery=true; p.CanTouch=false; p.CastShadow=false; p.Material=Enum.Material.Ice; p.Color=Color3.fromRGB(155,207,229); p.Transparency=.08
+ p.CustomPhysicalProperties=PhysicalProperties.new(.92,.015,0,100,1); p:SetAttribute("WildsIce",true); p:SetAttribute("SurfaceY",y); p:SetAttribute("MaxDepth",24); p.Parent=parent; Collection:AddTag(p,Water.Tag); register(p); return p
+end
+local function surfaceAt(pos,ice)
  local bucket=cells[key(math.floor(pos.X/CELL),math.floor(pos.Z/CELL))]
  if not bucket then return nil end
  local best
  for p in pairs(bucket) do
-  if p:IsDescendantOf(workspace) then
+  if p:IsDescendantOf(workspace) and (p:GetAttribute("WildsIce")==true)==ice then
    local localPos=p.CFrame:PointToObjectSpace(pos)
    if math.abs(localPos.X)<=p.Size.X*.5+.01 and math.abs(localPos.Z)<=p.Size.Z*.5+.01 then
     local y=p:GetAttribute("SurfaceY") or p.Position.Y+p.Size.Y*.5
@@ -71,6 +77,8 @@ function Water.surfaceAt(pos)
  end
  return best
 end
+function Water.surfaceAt(pos) return surfaceAt(pos,false) end
+function Water.iceAt(pos) return surfaceAt(pos,true) end
 function Water.sample(pos)
  local y=Water.surfaceAt(pos)
  if not y then return nil end

@@ -173,3 +173,15 @@ print("Deep cave deterministic halls, veins, depth and tool strength passed")
 assert(Layers.VoidY<Deep.MinY-50, "Engine void must be below deep cave terrain")
 
 assert(Commands.canRestoreFree(true,true,"survival") and not Commands.canRestoreFree(false,true,"survival") and not Commands.canRestoreFree(true,false,"survival") and not Commands.canRestoreFree(true,true,"free"))
+
+local snowBounds={minX=-32,maxX=31,minZ=-32,maxZ=31}
+local SnowNatural=require("../src/shared/NaturalWorld")
+local snowModel=SnowNatural.new(12345,snowBounds,function() return false end,function(x,z) return x~=0 end)
+local oldSnowModel=SnowNatural.new(12345,snowBounds,function() return false end)
+local snowy=0; local frozenWater=0
+for x=-1900,1900,48 do for z=-1900,1900,48 do
+ local h=snowModel.height(x,z,65,false); assert(h==oldSnowModel.height(x,z,65,false))
+ if snowModel.biome(x,z)=="snow" then snowy+=1; assert(math.floor(x/64)~=0); if snowModel.wet(x,z,h) then frozenWater+=1 end end
+end end
+assert(snowy>0 and frozenWater>0 and snowModel.biome(0,0)=="forest")
+print("Snow overlay and continuous river geometry passed")

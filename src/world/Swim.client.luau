@@ -11,6 +11,8 @@ local swimming=false
 local nextSample=0
 local surface,depth
 local suppressUntil=0
+local sliding
+local iceRay=RaycastParams.new(); iceRay.FilterType=Enum.RaycastFilterType.Exclude; iceRay.RespectCanCollide=true
 local function stop()
  if velocity then velocity:Destroy(); velocity=nil end
  if orientation then orientation:Destroy(); orientation=nil end
@@ -62,14 +64,14 @@ UIS.JumpRequest:Connect(function()
  stop(); suppressUntil=os.clock()+.55
  root.AssemblyLinearVelocity=Vector3.new(v.X,24,v.Z)
 end)
-Run.PreSimulation:Connect(function()
+Run.PreSimulation:Connect(function(dt)
  if char~=player.Character then bind(player.Character) end
  if not char then return end
  hum=hum or char:FindFirstChildOfClass("Humanoid")
  root=root or char:FindFirstChild("HumanoidRootPart")
  if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsFlying") or player:GetAttribute("WildsLayer")~="surface" then
   if swimming then stop() end
-  return
+  sliding=nil; return
  end
  if os.clock()>=nextSample then
   nextSample=os.clock()+.08
@@ -86,7 +88,19 @@ Run.PreSimulation:Connect(function()
   if wet and not swimming then start()
   elseif not wet and swimming then stop() end
  end
- if not swimming or not surface or not velocity or not orientation then return end
+ if not swimming then
+  iceRay.FilterDescendantsInstances={char}; local hit=workspace:Raycast(root.Position,Vector3.new(0,-(hum.HipHeight+root.Size.Y*.5+1.1),0),iceRay)
+  if hit and hit.Instance:GetAttribute("WildsIce")==true and not root.Anchored and hum:GetState()~=Enum.HumanoidStateType.Jumping and hum:GetState()~=Enum.HumanoidStateType.Freefall then
+   local v=root.AssemblyLinearVelocity; local actual=Vector3.new(v.X,0,v.Z); local desired=hum.MoveDirection*hum.WalkSpeed
+   sliding=sliding or actual; local delta=desired-sliding; local rate=if desired.Magnitude>.05 then 17 else 5
+   if delta.Magnitude>0 then sliding+=delta.Unit*math.min(delta.Magnitude,rate*math.min(dt,.1)) end
+   if sliding.Magnitude>hum.WalkSpeed+3 then sliding=sliding.Unit*(hum.WalkSpeed+3) end
+   root.AssemblyLinearVelocity=Vector3.new(sliding.X,v.Y,sliding.Z)
+  else sliding=nil end
+  return
+ end
+ sliding=nil
+ if not surface or not velocity or not orientation then return end
  -- No Terrain swimming state is required; the standard movement controls still provide MoveDirection.
  if hum:GetState()~=Enum.HumanoidStateType.Physics then hum:ChangeState(Enum.HumanoidStateType.Physics) end
  local dir=Vector3.new(hum.MoveDirection.X,0,hum.MoveDirection.Z)

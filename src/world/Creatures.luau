@@ -252,7 +252,7 @@ local function skeleton(e,m,victim,players,dt,now)
   motion="swing"
   if not e.hit and e.timer<=.35 then e.hit=true; attack(e,m,victim,9,now,if rank==4 then 7 else 5.8) end
   if rank==4 and not e.hit and e.timer<.55 then dir=unit(delta); speed=16 end
-  if e.timer<=0 then e.state="recover"; e.timer=if rank>=3 and (e.combo or 0)<(if rank==4 then 2 else 1) then .25 else .55 end end
+  if e.timer<=0 then e.state="recover"; e.timer=if rank>=3 and (e.combo or 0)<(if rank==4 then 2 else 1) then .25 else .55 end
  elseif e.state=="recover" and e.timer>0 then motion="recover"
  elseif visible then
   local repeatSwing=rank>=3 and e.state=="recover" and (e.combo or 0)<(if rank==4 then 2 else 1)

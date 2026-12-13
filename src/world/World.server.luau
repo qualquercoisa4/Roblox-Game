@@ -100,7 +100,7 @@ local function save(release)
 	local revision=survivalRevision
 	local inventories,drops=Survival.snapshot()
  for uid,inv in pairs(inventories) do members[uid]=members[uid] or {}; members[uid].inventory=inv end
- for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=Layers.fromY(p[2])
+ for uid,p in pairs(positions) do members[uid]=members[uid] or {}; members[uid].position=p; members[uid].layer=Layers.fromY(p[2]) end
  for uid,h in pairs(healths) do members[uid]=members[uid] or {}; members[uid].health=h end
  for uid,h in pairs(Survival.hungerSnapshot()) do members[uid]=members[uid] or {}; members[uid].hunger=h end
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end

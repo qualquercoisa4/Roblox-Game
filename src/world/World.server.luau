@@ -379,6 +379,7 @@ local function start(player,record)
 	Edits.init(record.edits,Store.MaxEdits,record.treeTiles,record.clearedStumps,record.plantedTrees)
 	members=record.members or {}; record.members=members
  workspace:SetAttribute("WorldMode",Directory.settings(record.settings).mode)
+ workspace:SetAttribute("WildsWorldOwner",ownerId)
  workspace:SetAttribute("WildsFreeWorld",record.freeWorld==true)
  workspace:SetAttribute("WildsGameMode",if record.freeWorld and record.gameMode=="free" then "free" else "survival")
  Survival.init(record,player,function(who)

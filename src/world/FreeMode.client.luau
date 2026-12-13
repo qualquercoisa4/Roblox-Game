@@ -26,7 +26,8 @@ local scroll=Instance.new("ScrollingFrame"); scroll.Size=UDim2.new(1,-10,1,-92);
 local out=Instance.new("TextLabel"); out.Size=UDim2.new(1,-12,0,0); out.AutomaticSize=Enum.AutomaticSize.Y; out.TextWrapped=true; out.TextXAlignment=Enum.TextXAlignment.Left; out.TextYAlignment=Enum.TextYAlignment.Top; out.TextColor3=Color3.fromRGB(225,232,213); out.Font=Enum.Font.Code; out.TextSize=14; out.BackgroundTransparency=1; out.Text="Digite /help para consultar os comandos."; out.Parent=scroll
 local history={}; local cursor=1; local open=false
 local function ready() return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsTransition") end
-local function blocked() return not ready() or p:GetAttribute("WildsMenuOpen") or p:GetAttribute("WildsMapOpen") or p:GetAttribute("WildsInventoryOpen") or p:GetAttribute("WildsAchievementsOpen") end
+local function free() return workspace:GetAttribute("WildsFreeWorld")==true and p:GetAttribute("WildsGameMode")=="free" end
+local function blocked() return not free() or not ready() or p:GetAttribute("WildsMenuOpen") or p:GetAttribute("WildsMapOpen") or p:GetAttribute("WildsInventoryOpen") or p:GetAttribute("WildsAchievementsOpen") end
 local function show(value)
  if value and blocked() then return end
  open=value; panel.Visible=value; gui.DisplayOrder=if value then 60 else 28; p:SetAttribute("WildsTerminalOpen",value)
@@ -37,6 +38,7 @@ local function write(s)
  task.defer(function() scroll.CanvasPosition=Vector2.new(0,math.max(0,out.AbsoluteSize.Y-scroll.AbsoluteWindowSize.Y)) end)
 end
 local function submit()
+ if not open or blocked() then return end
  local value=entry.Text:match("^%s*(.-)%s*$"); if value=="" then return end
  if #value>180 then write("Comando muito longo."); return end
  table.insert(history,value); if #history>80 then table.remove(history,1) end; cursor=#history+1; entry.Text=""
@@ -65,10 +67,10 @@ local acc=0
 Run.RenderStepped:Connect(function(dt)
  if open and blocked() then show(false) end
  local visible=not blocked() and not open
- local free=p:GetAttribute("WildsGameMode")=="free"; local flying=p:GetAttribute("WildsFlying")==true
- terminal.Visible=visible; fly.Visible=visible and free and UIS.TouchEnabled; fly.Text=Language.text(if flying then "Pousar" else "Voar")
- up.Visible=visible and flying and UIS.TouchEnabled; down.Visible=up.Visible
- acc+=dt; if acc<.1 or not flying then return end; acc=0
+ local free=free(); local flying=p:GetAttribute("WildsFlying")==true
+ terminal.Visible=visible and free; fly.Visible=visible and free and UIS.TouchEnabled; fly.Text=Language.text(if flying then "Pousar" else "Voar")
+ up.Visible=visible and free and flying and UIS.TouchEnabled; down.Visible=up.Visible
+ acc+=dt; if acc<.1 or not flying or not free then return end; acc=0
  local dir=Vector3.zero; local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if visible and h then
   local move=h.MoveDirection
@@ -78,5 +80,11 @@ Run.RenderStepped:Connect(function(dt)
  end
  event:FireServer("flightInput",dir,UIS:IsKeyDown(Enum.KeyCode.LeftShift))
 end)
+local function modeChanged()
+ if not free() then show(false); terminal.Visible=false; fly.Visible=false; up.Visible=false; down.Visible=false; upTouch=nil; downTouch=nil end
+end
+p:GetAttributeChangedSignal("WildsGameMode"):Connect(modeChanged)
+workspace:GetAttributeChangedSignal("WildsFreeWorld"):Connect(modeChanged)
+modeChanged()
 p.CharacterRemoving:Connect(function() show(false); upTouch=nil; downTouch=nil end)
 Language.bind(gui)

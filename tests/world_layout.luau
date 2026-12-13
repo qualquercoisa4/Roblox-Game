@@ -149,7 +149,7 @@ local host={Name="Host"}; local guest={Name="Guest"}; local roster={host,guest}
 assert(Commands.targets("@gUeSt",host,roster)[1]==guest and #Commands.targets("all",host,roster)==2)
 assert(Commands.targets("me",host,roster)[1]==host and #Commands.targets("@Gu",host,roster)==0)
 assert(Commands.memberMode(false,"free","free")=="survival" and Commands.memberMode(true,"survival","free")=="survival")
-assert(Commands.canTarget(true,true,"survival",false) and not Commands.canTarget(true,false,"free",false) and Commands.canTarget(true,false,"free",true) and not Commands.canTarget(false,true,"free",true))
+assert(not Commands.canTarget(true,true,"survival",false) and not Commands.canTarget(true,false,"free",false) and Commands.canTarget(true,false,"free",true) and not Commands.canTarget(false,true,"free",true))
 print("Multiplayer modes, command aliases, exact targets and permissions passed")
 
 local Deep=require("../src/shared/DeepLayout")
@@ -171,3 +171,5 @@ end
 print("Deep cave deterministic halls, veins, depth and tool strength passed")
 
 assert(Layers.VoidY<Deep.MinY-50, "Engine void must be below deep cave terrain")
+
+assert(Commands.canRestoreFree(true,true,"survival") and not Commands.canRestoreFree(false,true,"survival") and not Commands.canRestoreFree(true,false,"survival") and not Commands.canRestoreFree(true,true,"free"))

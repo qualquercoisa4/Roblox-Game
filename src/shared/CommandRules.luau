@@ -51,7 +51,8 @@ function R.memberMode(freeWorld,saved,default)
  return if default=="survival" then "survival" else "free"
 end
 function R.canTarget(freeWorld,owner,mode,selfOnly)
- return freeWorld==true and (owner==true or (mode=="free" and selfOnly==true))
+ return R.canModify(freeWorld,mode) and (owner==true or selfOnly==true)
 end
 function R.canModify(freeWorld,mode) return freeWorld==true and mode=="free" end
+function R.canRestoreFree(freeWorld,owner,mode) return freeWorld==true and owner==true and mode=="survival" end
 return R

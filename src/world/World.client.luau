@@ -74,6 +74,7 @@ local languageLabel=label(settings,"Idioma",UDim2.new(.34,0,.25,0),UDim2.fromSca
 local languageButton=button(settings,"",UDim2.new(.66,0,.25,0),UDim2.fromScale(.34,0)); languageButton.ZIndex=23
 local titleLabel=label(settings,"Mostrar nome do mundo",UDim2.new(.64,0,.25,0),UDim2.fromScale(0,.34),13); titleLabel.ZIndex=23
 local titleButton=button(settings,"Sim",UDim2.new(.34,0,.25,0),UDim2.fromScale(.66,.34)); titleButton.ZIndex=23
+local restoreFree=button(settings,"Retornar ao Modo Livre",UDim2.new(1,0,.20,0),UDim2.fromScale(0,.50)); restoreFree.ZIndex=23; restoreFree.Visible=false
 local backSettings=button(settings,"Voltar",UDim2.new(1,0,.24,0),UDim2.fromScale(0,.72)); backSettings.ZIndex=23
 local menuStatus=label(panel,"",UDim2.new(1,-24,.1,0),UDim2.new(0,12,.90,0),11); menuStatus.ZIndex=22
 local controls
@@ -82,6 +83,11 @@ task.spawn(function()
  if ok then controls=result; if menuOpen or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen") then controls:Disable() end end
 end)
 local function updateSettings()
+ local restore=workspace:GetAttribute("WildsFreeWorld")==true and workspace:GetAttribute("WildsWorldOwner")==player.UserId and player:GetAttribute("WildsGameMode")=="survival"
+ restoreFree.Visible=restore
+ for _,v in ipairs({languageLabel,languageButton,titleLabel,titleButton}) do v.Size=UDim2.new(v.Size.X.Scale,v.Size.X.Offset,if restore then .20 else .25,0) end
+ titleLabel.Position=UDim2.fromScale(0,if restore then .25 else .34); titleButton.Position=UDim2.fromScale(.66,if restore then .25 else .34)
+ backSettings.Size=UDim2.new(1,0,if restore then .20 else .24,0); backSettings.Position=UDim2.fromScale(0,if restore then .75 else .72)
  local labels={auto="Automático",pt="Português",en="English",es="Español"}
  languageButton.Text=labels[Language.choice()] or "Automático"
  titleButton.Text=if showTitle then "Sim" else "Não"
@@ -103,6 +109,12 @@ settingsButton.Activated:Connect(function()
  if waiting then return end
  settingsOpen=true; heading.Text="Configurações"; actions.Visible=false; settings.Visible=true; updateSettings()
 end)
+restoreFree.Activated:Connect(function()
+ if restoreFree.Visible and not waiting then RS:WaitForChild("FreeModeEvent"):FireServer("restoreFree") end
+end)
+player:GetAttributeChangedSignal("WildsGameMode"):Connect(updateSettings)
+workspace:GetAttributeChangedSignal("WildsFreeWorld"):Connect(updateSettings)
+workspace:GetAttributeChangedSignal("WildsWorldOwner"):Connect(updateSettings)
 backSettings.Activated:Connect(function() settingsOpen=false; heading.Text="Pausa"; actions.Visible=true; settings.Visible=false end)
 languageButton.Activated:Connect(function()
  local order={"auto","pt","en","es"}; local i=table.find(order,Language.choice()) or 1

@@ -173,6 +173,11 @@ event.OnServerEvent:Connect(function(p,action,a,b)
   f.dir=a; f.fast=b==true; f.last=now; return
  end
  if now-(rate[p] or -10)<.25 then return end; rate[p]=now
+ if action=="restoreFree" then
+  if not running and Rules.canRestoreFree(workspace:GetAttribute("WildsFreeWorld"),ctx.owner(p),p:GetAttribute("WildsGameMode")) then applyMode(p,"free") end
+  return
+ end
+ if not free(p) then return end
  if action=="flight" then event:FireClient(p,"result",toggle(p))
  elseif action=="command" then
   if running then event:FireClient(p,"result","Another command is running."); return end

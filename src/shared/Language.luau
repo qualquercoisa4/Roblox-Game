@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Retornar ao Modo Livre"]={"Return to Free mode","Volver al modo libre"},
  ["Abissalite"]={"Abyssalite","Abisalita"}, ["Lanterna de Abissalite"]={"Abyssalite Lantern","Linterna de abisalita"}, ["Vidro"]={"Glass","Vidrio"}, ["Tocha colorida"]={"Colored torch","Antorcha de color"}, ["Mudar cor"]={"Change color","Cambiar color"}, ["Saída"]={"Exit","Salida"},
  ["Abissalite: necessita de uma picareta de força 30% ou superior."]={"Abyssalite: requires a pickaxe of at least 30% strength.","Abisalita: requiere un pico de fuerza 30% o superior."},
  ["Selecione uma parede com janela."]={"Select a wall with a window.","Selecciona una pared con ventana."}, ["Esta janela já possui vidro."]={"This window already has glass.","Esta ventana ya tiene vidrio."}, ["A janela está ocupada."]={"The window is occupied.","La ventana está ocupada."}, ["Vidro instalado."]={"Glass installed.","Vidrio instalado."},

@@ -28,6 +28,7 @@ local function drawMana()
  manaBox.Visible=healthBox.Visible and player:GetAttribute("WildsManaUnlocked")==true
 end
 player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
+local poisonText=label(gui,"Envenenado",UDim2.fromOffset(146,18),UDim2.fromOffset(12,136),12); poisonText.TextColor3=Color3.fromRGB(155,232,96); poisonText.Visible=false
 local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
  hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
@@ -174,7 +175,7 @@ local function refresh()
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen")
  header.Visible=showTitle and not overlay.Visible and not blocked and not menuOpen
  healthBox.Visible=not overlay.Visible and not menuOpen and not blocked and workspace:GetAttribute("WorldReady")==true
- hungerBox.Visible=healthBox.Visible; drawMana()
+ hungerBox.Visible=healthBox.Visible; drawMana(); poisonText.Visible=healthBox.Visible and player.Character~=nil and (player.Character:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow()
  pause.Visible=not overlay.Visible and not blocked
  notice.Visible=not blocked and not menuOpen
  saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and saveStatus.Text~="Salvo"
@@ -330,3 +331,6 @@ caveLight(); lighting()
 task.spawn(function() while gui.Parent do lighting(); task.wait(.15) end end)
 Language.bind(gui)
 -- The main world name is preserved; only its second-line label is localized.
+
+-- Status uses a single lightweight timer, not a new per-effect loop.
+task.spawn(function() while gui.Parent do local c=player.Character; poisonText.Visible=healthBox.Visible and c~=nil and (c:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow(); task.wait(.15) end end)

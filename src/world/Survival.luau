@@ -26,6 +26,7 @@ local Food=require(RS:WaitForChild("FoodRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
+local Bees=require(script.Parent:WaitForChild("Bees"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
 CatalogAssets.start()
 local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Parent=RS
@@ -177,6 +178,13 @@ end
 -- The server never moves the replicated model every tick; only target changes replicate.
 local function pickupTick()
  flush()
+ -- Cache capacity only for this tick and inventory revision; pickup invalidates it immediately.
+ local memo={}
+ local function cachedCapacity(id,inv)
+  local entry=memo[inv]; if not entry or entry.revision~=inv.revision then entry={revision=inv.revision,values={}}; memo[inv]=entry end
+  if entry.values[id]==nil then entry.values[id]=capacity(id,inv) end
+  return entry.values[id]
+ end
  local now=workspace:GetServerTimeNow()
  local unix=os.time()
  local active={}
@@ -199,13 +207,13 @@ local function pickupTick()
    if c.layer==layer then
     local distance=(origin-c.pos).Magnitude
     if distance<=96 then visible=true end
-    if distance<=12 and capacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
+    if distance<=12 and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
    end
   end
   local current=magnets[id]
   if current then
    local c=active[current.player]
-   if c and c.layer==layer and (origin-c.pos).Magnitude<=12 and capacity(d.id,c.inv)>0 then
+   if c and c.layer==layer and (origin-c.pos).Magnitude<=12 and cachedCapacity(d.id,c.inv)>0 then
     target=current.player; dist=(origin-c.pos).Magnitude
    else
     magnets[id]=nil; current=nil
@@ -235,7 +243,7 @@ local function pickupTick()
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
-       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect",pressure_core="pressure_core",boar_tusk="tusk_collect"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
+       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect",pressure_core="pressure_core",boar_tusk="tusk_collect",bee_stinger="stinger_collect"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
       end
       magnets[id]=nil
       if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
@@ -275,9 +283,9 @@ local function findTree(hr,target)
  local forward=Vector3.new(hr.CFrame.LookVector.X,0,hr.CFrame.LookVector.Z)
  local best,bestScore,bestEntry
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
- local entries=if player:GetAttribute("WildsLayer")=="deep" then Deep.entries() elseif player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
+ local layer=player:GetAttribute("WildsLayer"); local entries=if layer=="deep" then Deep.entries() elseif layer=="cave" then Caves.entries() else nil
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
-  local entry=entries[x..":"..z]
+  local entry=if entries then entries[x..":"..z] else Chunk.entry(x,z)
   if entry then
    for _,m in ipairs(entry.folder:GetChildren()) do
     if m:IsA("Model") and m.Name:sub(1,5)=="Tree_" and not m:GetAttribute("Falling") then
@@ -297,10 +305,17 @@ local function findTree(hr,target)
  local trunk=best:FindFirstChild("Trunk") or best.PrimaryPart
  if not trunk then return end
  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=true
- local aim=trunk.Position
+ local aim=if best:GetAttribute("JungleTree") then best:GetPivot().Position+Vector3.new(0,3,0) else trunk.Position
  local hit=workspace:Raycast(p,aim-p,ray)
  if hit and not hit.Instance:IsDescendantOf(best) then return end
  return best,bestEntry
+end
+local function breakHive(hive,entry,attacker)
+ if not hive or not hive.Parent or not hive.PrimaryPart or dropCount+1>MAX_DROPS then return false end
+ if not Edits.removeResource(entry.x,entry.z,hive.Name) then return false end
+ local at=hive.PrimaryPart.Position
+ hive:Destroy(); addDrop(Http:GenerateGUID(false),"honey",Random.new():NextInteger(3,5),Vector3.new(at.X,ground(at.X,at.Z)+.7,at.Z),os.time())
+ Achievements.record(attacker,"hive_break"); Bees.swarm(attacker,at); onDirty(); return true
 end
 local function impact(tree,entry,hr)
  if not tree.Parent or tree:GetAttribute("Falling") then return end
@@ -308,10 +323,12 @@ local function impact(tree,entry,hr)
  local stage=tree:GetAttribute("PlantedStage")
  if stage and stage<20 then message("A árvore ainda está crescendo."); return end
  local def=selected()
+ local jungle=tree:GetAttribute("JungleTree")==true; local hp=tree:GetAttribute("TreeHealth") or 10
+ if jungle and (not def or def.model~="iron_axe") then message("Árvore da Selva: exige machado de ferro."); return end
  local n=(damage[id] or 0)+(def and def.power or 1)
- damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,10-n))
- remote:FireClient(player,"hit",tree,math.max(0,10-n))
- if n<10 then
+ damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,hp-n))
+ remote:FireClient(player,"hit",tree,math.max(0,hp-n))
+ if n<hp then
   local original=tree:GetPivot()
   local p=original.Position
   local d=Vector3.new(p.X-hr.Position.X,0,p.Z-hr.Position.Z)
@@ -319,18 +336,22 @@ local function impact(tree,entry,hr)
   motion(tree,"shake",original,Vector3.yAxis:Cross(dir),.32)
   return
  end
- if dropCount+3>MAX_DROPS then
-  damage[id]=9; tree:SetAttribute("HitsRemaining",1)
+ if dropCount+(if jungle then 5 else 3)>MAX_DROPS then
+  damage[id]=hp-1; tree:SetAttribute("HitsRemaining",1)
   message("Há muitos itens no chão. Recolha os recursos antes de continuar."); return
  end
  local base=tree:GetPivot()
  local q=base.Position
  local delta=Vector3.new(q.X-hr.Position.X,0,q.Z-hr.Position.Z)
  local dir=if delta.Magnitude>.1 then delta.Unit else Vector3.new(1,0,0)
- local dropsTotal=Random.new():NextInteger(5,10)
+ local dropsTotal=if jungle then Random.new():NextInteger(18,28) else Random.new():NextInteger(5,10)
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
  Achievements.record(player,"tree")
+ if jungle then
+  Achievements.record(player,"jungle_tree"); addDrop(id.."_vine","vine",Random.new():NextInteger(4,8),Vector3.new(q.X,ground(q.X,q.Z)+.7,q.Z),os.time()+4)
+  local hive=entry.folder:FindFirstChild("Hive_"..id); if hive then breakHive(hive,entry,player) end
+ end
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
   local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
@@ -347,9 +368,9 @@ end
 local function findOre(hr,target)
  local p=hr.Position; local best,score,bestAim
  local cx,cz=math.floor(p.X/64),math.floor(p.Z/64)
- local entries=if player:GetAttribute("WildsLayer")=="deep" then Deep.entries() elseif player:GetAttribute("WildsLayer")=="cave" then Caves.entries() else Chunk.entries()
+ local layer=player:GetAttribute("WildsLayer"); local entries=if layer=="deep" then Deep.entries() elseif layer=="cave" then Caves.entries() else nil
  for x=cx-1,cx+1 do for z=cz-1,cz+1 do
-  local e=entries[x..":"..z]
+  local e=if entries then entries[x..":"..z] else Chunk.entry(x,z)
   if e then for _,m in ipairs(e.folder:GetChildren()) do
    if m:IsA("Model") and Ore.Defs[m:GetAttribute("OreKind") or ""] and m.PrimaryPart then
     local aim=m.PrimaryPart.Position
@@ -618,6 +639,10 @@ local function attack(target,aim,ammo)
  if not def or not slot or os.clock()<(contexts[player].heavyUntil or 0) then return end
  if def.ranged then fireBow(target,aim,ammo); return end
  if def.magic then castMagic(aim); return end
+ if def.summon then
+  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 or os.clock()-lastAttack<Items.Bee.Interval then return end
+  if Bees.cast(player,target,aim.Unit) then lastAttack=os.clock() end; return
+ end
  if def.slam then slam(aim); return end
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
@@ -625,11 +650,21 @@ local function attack(target,aim,ammo)
  local toolFactor=if not isSword and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
  if os.clock()-lastAttack<(if isSword then Items.meleeInterval(def) else .75)/Food.attackFactor(contexts[player].hunger)/toolFactor then return end
  local bush=target and target:IsA("Model") and target:GetAttribute("BerryBush")==true
+ local hive=target and target:IsA("Model") and target:GetAttribute("BeeHive")==true
+ if hive then
+  local hr=root(); if not hr or player:GetAttribute("WildsLayer")~="surface" or not target.PrimaryPart or (def.kind~="weapon" and def.kind~="tool") then return end
+  local at=target.PrimaryPart.Position; local e=Chunk.entry(math.floor(at.X/64),math.floor(at.Z/64)); if not e or target.Parent~=e.folder or (at-hr.Position).Magnitude>11 then return end
+  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; q.IgnoreWater=true
+  local hit=workspace:Raycast(hr.Position,at-hr.Position,q); if hit and not hit.Instance:IsDescendantOf(target) then return end
+  lastAttack=os.clock(); local c=player.Character; c:SetAttribute("WildsSwingKind","tool"); c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
+  local hp=math.max(0,(target:GetAttribute("HitsRemaining") or 6)-(def.power or 2)); target:SetAttribute("HitsRemaining",hp); remote:FireClient(player,"hit",target,hp)
+  if hp<=0 then if not breakHive(target,e,player) then target:SetAttribute("HitsRemaining",1) end end; return
+ end
  if not isPick and not isAxe and not isSword and not (bush and def.kind=="tool") then return end
  local hr=root(); if not hr then return end
  if bush then
   if player:GetAttribute("WildsLayer")~="surface" or not target.PrimaryPart or not target:IsDescendantOf(workspace) then return end
-  local at=target:GetPivot().Position; local cx,cz=math.floor(at.X/64),math.floor(at.Z/64); local e=Chunk.entries()[cx..":"..cz]
+  local at=target:GetPivot().Position; local cx,cz=math.floor(at.X/64),math.floor(at.Z/64); local e=Chunk.entry(cx,cz)
   if not e or target.Parent~=e.folder or (target.PrimaryPart.Position-hr.Position).Magnitude>11 then return end
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; q.IgnoreWater=true
   local hit=workspace:Raycast(hr.Position,target.PrimaryPart.Position-hr.Position,q)
@@ -674,11 +709,11 @@ local function attack(target,aim,ammo)
    if flatForward.Magnitude>.01 then flatForward=flatForward.Unit else flatForward=now.CFrame.LookVector end
    local excluded={c}; for model in pairs(Creatures.targets()) do table.insert(excluded,model) end
    for other in pairs(contexts) do if other.Character and other~=player then table.insert(excluded,other.Character) end end
+   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=excluded; q.IgnoreWater=true
    local function canHit(model,at)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
     local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
     if not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical) then return false end
-    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=excluded; q.IgnoreWater=true
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
@@ -927,7 +962,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
-     local key=({abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
+     local key=({bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
       if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
@@ -949,7 +984,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local hit=workspace:Raycast(head.Position,d.Unit*(d.Magnitude+.75),ray)
   if not hit or hit.Instance~=workspace.Terrain or (hit.Position-a).Magnitude>2 or hit.Normal.Y<.72 or (hit.Material~=Enum.Material.Grass and hit.Material~=Enum.Material.LeafyGrass and hit.Material~=Enum.Material.Ground) then message("Plante em terra firme."); send(ack); return end
   local pos=hit.Position; local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
-  local entry=Chunk.entries()[cx..":"..cz]
+  local entry=Chunk.entry(cx,cz)
   local sea=Water.surfaceAt(pos)
   if not entry or not Chunk.land(cx,cz) or (sea and sea>pos.Y) or math.abs(pos.Y-Chunk.height(pos.X,pos.Z))>5 then message("Plante em terra firme."); send(ack); return end
   local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character,workspace.Terrain,dropFolder,fallFolder}
@@ -971,7 +1006,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if type(id)~="string" or d.Magnitude<.05 or not b.Parent then send(ack); return end
   local k=b.Parent.Name; local x,z=k:match("^(-?%d+):(-?%d+)$"); local cx,cz=tonumber(x),tonumber(z)
   if not cx or not cz then send(ack); return end
-  local entry=Chunk.entries()[cx..":"..cz]
+  local entry=Chunk.entry(cx,cz)
   if not entry or entry.folder~=b.Parent then send(ack); return end
   local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}
   local hit=workspace:Raycast(head.Position,d.Unit*(d.Magnitude+.65),ray)
@@ -1087,7 +1122,9 @@ function Survival.init(record,p,canEdit,dirty)
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
- Creatures.init(function(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end)
+ local function creatureDrop(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end
+ Creatures.init(creatureDrop)
+ Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)
 end
 function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end
@@ -1103,7 +1140,7 @@ end
 function Survival.remove(p)
  flush()
  local c=contexts[p]; if not c then return nil end
- stopCook(p); stopEat(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
+ stopCook(p); stopEat(p); Bees.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
  return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,manaUnlocked=c.manaUnlocked==true}
 end
@@ -1113,7 +1150,7 @@ end
 function Survival.start()
  started=true
  local accumulated=0
- Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)) end end)
+ Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18

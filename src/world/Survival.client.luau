@@ -649,14 +649,18 @@ local function targetAt(screen)
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
  local node=hit and hit.Instance
  while node and node~=workspace do
-  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("BerryBush") or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
+  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("BerryBush") or node:GetAttribute("BeeHive") or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
   node=node.Parent
  end
 end
 local Combat=require(RS:WaitForChild("CombatRules"))
 local lastSwing=-10
 local ammoPreference=nil
-local function ammoCount(id) local n=0; for _,s in ipairs(slots) do if s and s.id==id then n+=s.n end end; return n end
+local ammoRevision=-math.huge; local ammoTotals={}
+local function ammoCount(id)
+ if ammoRevision~=revision then ammoRevision=revision; table.clear(ammoTotals); for _,s in ipairs(slots) do if s then ammoTotals[s.id]=(ammoTotals[s.id] or 0)+s.n end end end
+ return ammoTotals[id] or 0
+end
 local function chosenAmmo()
  if ammoPreference and ammoCount(ammoPreference)>0 then return ammoPreference end
  for _,id in ipairs(Items.Arrows) do if ammoCount(id)>0 then return id end end
@@ -674,10 +678,10 @@ local function attack(target,screen)
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
- if d.ranged or d.magic then
+ if d.ranged or d.magic or d.summon then
   local factor=player:GetAttribute("WildsAttackFactor") or 1
   local ammo=if d.ranged then chosenAmmo() else nil; if d.ranged and not ammo then showNotice("Sem flechas."); return end
-  local cooldown=if d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown
+  local cooldown=if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown
   if os.clock()-lastSwing<cooldown/factor then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
@@ -700,7 +704,7 @@ local function attack(target,screen)
  end
  local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
  if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end
- if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" and not (target and target:GetAttribute("BerryBush") and d.kind=="tool") then return end
+ if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" and not (target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and d.kind=="tool") then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
  local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
@@ -844,8 +848,8 @@ local function useWorld(screen)
  if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
- if def and (def.ranged or def.slam or def.magic) then attack(target,screen); return end
- if target and target:GetAttribute("BerryBush") and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
+ if def and (def.ranged or def.slam or def.magic or def.summon) then attack(target,screen); return end
+ if target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
  if slots[selected] and slots[selected].id=="glass" then
   if clicked then local m=BuildRules.owner(clicked.Instance); if m and m:GetAttribute("BuildKind")=="wood_window" then request("glaze",clicked.Position,m) else showNotice("Selecione uma parede com janela.") end end
   return
@@ -944,7 +948,7 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
   local old=trunk:FindFirstChild("HitFeedback"); if old then old:Destroy() end
   local billboard=Instance.new("BillboardGui"); billboard.Name="HitFeedback"; billboard.Adornee=trunk
   billboard.Size=UDim2.fromOffset(110,26); billboard.StudsOffset=Vector3.new(0,1,0); billboard.AlwaysOnTop=true; billboard.Parent=trunk
-  local l=label(billboard,if b>0 then tostring(b).."/"..tostring((Ore.Defs[a:GetAttribute("OreKind") or ""] or {hp=10}).hp) else "QUEBRADO",UDim2.fromScale(0,0),UDim2.fromScale(1,1),16,C.gold)
+  local l=label(billboard,if b>0 then tostring(b).."/"..tostring((Ore.Defs[a:GetAttribute("OreKind") or ""] or {hp=a:GetAttribute("TreeHealth") or (if a:GetAttribute("BeeHive") then 6 else 10)}).hp) else "QUEBRADO",UDim2.fromScale(0,0),UDim2.fromScale(1,1),16,C.gold)
   l.TextStrokeTransparency=.12
   local particles=Instance.new("ParticleEmitter")
   particles.Rate=0; particles.Lifetime=NumberRange.new(.2,.45); particles.Speed=NumberRange.new(4,9)
@@ -1155,6 +1159,11 @@ local function animateCharacter(c,dt)
  end
  if joints.maulIK then joints.maulIK:Destroy(); joints.maulIK=nil end
  local bow=c:FindFirstChild("WildsHeld")
+ if bow and bow:GetAttribute("Kind")=="bee_scroll" then
+  local at=c:GetAttribute("WildsBeeCastAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
+  local pulse=if t>=0 and t<.4 then math.sin(math.pi*t/.4) else 0
+  poseJoint(joints.arm,38+pulse*30,5,-13,.82); poseJoint(joints.elbow,-55+pulse*18,0,0,.9); poseJoint(joints.ls,24+pulse*15,0,15,.5); poseJoint(joints.le,-42,0,0,.6); return
+ end
  if bow and bow:GetAttribute("Kind")=="ruby_staff" then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local pulse=if t>=0 and t<.42 then math.sin(math.pi*math.clamp(t/.42,0,1)) else 0
@@ -1239,7 +1248,7 @@ local function animateCharacter(c,dt)
  local held=c:FindFirstChild("WildsHeld")
  local item=if predicted then c:GetAttribute("LocalSwordItem") else c:GetAttribute("WildsSwingItem")
  local weapon=item and Items.Definitions[item]
- if kind=="sword" and (not held or not weapon or weapon.kind~="weapon" or weapon.ranged or weapon.magic or weapon.slam or weapon.model~=held:GetAttribute("Kind")) then return end
+ if kind=="sword" and (not held or not weapon or weapon.kind~="weapon" or weapon.ranged or weapon.magic or weapon.summon or weapon.slam or weapon.model~=held:GetAttribute("Kind")) then return end
  local elapsed=workspace:GetServerTimeNow()-start
  if elapsed<0 then return end
  if kind=="sword" then

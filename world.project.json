@@ -149,6 +149,9 @@
         },
         "RuinLight": {
           "$path": "src/world/RuinLight.client.luau"
+        },
+        "BeeArt": {
+          "$path": "src/world/BeeArt.client.luau"
         }
       },
       "StarterCharacterScripts": {

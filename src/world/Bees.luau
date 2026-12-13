@@ -133,10 +133,10 @@ end
 local function damageMob(p,e,m,base,at)
  local v=Creatures.targets()[m]; if not v or v.hp<=0 or v.layer~=e.layer then return end
  local damage=base*(if e.mark==m then cfg.MarkMultiplier else 1)
- local before=v.hp
+ local before=v.hp; local hitAt=v.root.Position
  if Creatures.hit(m,damage,at,p) then
   Achievements.record(p,"bee_hit")
-  feedback(p,{{at=v.root.Position,amount=math.min(before,damage),dead=before<=damage,kind=v.kind}})
+  feedback(p,{{at=hitAt,amount=math.min(before,damage),dead=before<=damage,kind=v.kind}})
  end
 end
 local function shot(e,p,target)

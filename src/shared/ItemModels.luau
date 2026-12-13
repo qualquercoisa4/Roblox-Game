@@ -223,6 +223,17 @@ function Models.make(kind,icon)
  elseif kind=="abyss_gel" then
   root=p("DenseGel",Vector3.new(.9,.72,.86),0,0,0,Color3.fromRGB(36,67,90),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
   for j=1,4 do local a=j*math.pi/2; p("CrystalGrain",Vector3.new(.13,.26,.13),math.cos(a)*.37,.15,math.sin(a)*.37,Color3.fromRGB(66,211,255),Enum.Material.Neon) end
+ elseif kind=="strange_miniature" then
+  root=p("MiniatureTrunk",Vector3.new(.78,1.0,.68),0,0,0,Color3.fromRGB(101,75,49),Enum.Material.Wood)
+  for _,s in ipairs({-1,1}) do
+   p("MiniatureArm",Vector3.new(.42,.75,.50),s*.62,-.02,0,Color3.fromRGB(91,68,45),Enum.Material.Wood)
+   p("MiniatureFist",Vector3.new(.49,.42,.64),s*.47,-.36,-.24,wood,Enum.Material.Wood)
+  end
+  p("Core",Vector3.new(.29,.34,.22),0,.04,-.41,Color3.fromRGB(61,255,115),Enum.Material.Neon)
+  for i=0,2 do local w=Vector3.new(.8,.48,.73); p("Crown",w,(i-1)*.36,.66+i%2*.19,0,Color3.fromRGB(54,94,49),Enum.Material.LeafyGrass) end
+ elseif kind=="forest_core" then
+  root=p("ForestCore",Vector3.new(.64,.88,.64),0,0,0,Color3.fromRGB(61,255,115),Enum.Material.Neon); root.CFrame*=CFrame.Angles(0,math.pi/4,.2)
+  for j=1,4 do local a=j*math.pi/2; local shell=p("WoodShell",Vector3.new(.20,.76,.25),math.cos(a)*.39,0,math.sin(a)*.39,wood,Enum.Material.Wood); shell.CFrame*=CFrame.Angles(0,-a,0) end
  elseif kind=="pressure_core" then
   root=p("Core",Vector3.new(.58,.72,.58),0,0,0,Color3.fromRGB(64,215,255),Enum.Material.Neon,Enum.PartType.Ball)
   for j=1,4 do local a=j*math.pi/2; local shell=p("RockShell",Vector3.new(.24,.75,.32),math.cos(a)*.39,0,math.sin(a)*.39,Color3.fromRGB(44,58,76),Enum.Material.Slate); shell.CFrame*=CFrame.Angles(0,-a,0) end
@@ -309,8 +320,9 @@ function Models.make(kind,icon)
   local col=if kind=="stone" then Color3.fromRGB(123,128,119) elseif kind=="coal" then Color3.fromRGB(35,37,38) else Color3.fromRGB(148,85,52)
   root=p("Rock",Vector3.new(1.2,.9,1.1),0,0,0,col,Enum.Material.Slate)
   wedge(m,"Facet",Vector3.new(1,.5,1.1),CFrame.new(.05,.65,0)*CFrame.Angles(0,.8,0),col,Enum.Material.Slate)
- elseif kind=="wood" then
-  root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,wood,Enum.Material.Wood,Enum.PartType.Cylinder)
+ elseif kind=="wood" or kind=="ancestral_wood" then
+  root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,if kind=="ancestral_wood" then Color3.fromRGB(72,62,35) else wood,Enum.Material.Wood,Enum.PartType.Cylinder)
+  if kind=="ancestral_wood" then p("GreenVein",Vector3.new(1.7,.09,.12),0,.31,0,Color3.fromRGB(82,225,111),Enum.Material.Neon) end
   for _,x in ipairs({-1.06,1.06}) do p("End",Vector3.new(.04,.55,.55),x,0,0,Color3.fromRGB(192,155,99),Enum.Material.Wood,Enum.PartType.Cylinder) end
  elseif kind=="backpack" then
   root=p("Bag",Vector3.new(1.75,2.15,.82),0,0,0,Color3.fromRGB(92,106,72),Enum.Material.Fabric)

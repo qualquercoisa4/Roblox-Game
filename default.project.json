@@ -58,9 +58,6 @@
       "StarterPlayerScripts": {
         "LobbyUI": {
           "$path": "src/lobby/Lobby.client.luau"
-        },
-        "ForestKingPreview": {
-          "$path": "src/lobby/ForestKingPreview.client.luau"
         }
       }
     },

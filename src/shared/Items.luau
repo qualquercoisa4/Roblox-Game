@@ -1,5 +1,8 @@
 local Items={}
 Items.Definitions={
+ ancestral_wood={name="Madeira ancestral",kind="material",max=99,model="ancestral_wood",description="Madeira rara da Árvore Ancestral."},
+ forest_core={name="Núcleo florestal",kind="material",max=99,model="forest_core",description="Coração luminoso da Árvore Ancestral."},
+ strange_miniature={name="Miniatura estranha",kind="seed",max=10,model="strange_miniature",description="Plante em terra firme na floresta para invocar o Forest King."},
  vine={name="Vinha",kind="material",max=99,model="vine",description="Fibra resistente das árvores da Selva."},
  bee_stinger={name="Ferrão",kind="material",max=99,model="bee_stinger",description="Ferrão de uma abelha selvagem."},
  honey={name="Mel",kind="food",max=99,model="honey",hunger=3,eatTime=.8,description="Mel doce das colmeias da Selva."},

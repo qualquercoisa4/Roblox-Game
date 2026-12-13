@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.31
+# Blank Wilds 0.1.32
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -266,3 +266,6 @@ Read the supplied BlankPixelGame7-0.9.9.35 source (systems/combat/forest_king.gd
 
 ### 0.1.31 — Forest King animation polish
 User visual feedback and actual BPG7 0.9.9.35 forest_king.gd reference: staged reverse-FK emergence (fist then forearm, then upper arm/trunk); continuous crouch, parabolic flight, tucked hands, landing compression; supported stagger and connected forward collapse with dust and fade; tree anchored at actual contact, lifted around its grip and released from sampled wrist pose; visible feeding, four chewing cycles and five distinct larger wood projectiles from the animated mouth, with trails and stage counter. Original Godot swallow is .95 seconds; extended for readability per user request. Motion and continuity tests added. All changes remain preview-only; no combat or save changes. Live art verification pending.
+
+### 0.1.32 — Forest King progression
+Archived approved lobby animation preview in source; removed its display and controls from active lobby. Ancestral tree now has embedded luminous heart; additive deterministic forest sites with saved locations, iron axe only, 16–24 ancestral wood plus one forest core, no stump or seed. Strange miniature recipe uses 1 forest core, 1 pressure core and 20 ordinary wood at workbench. Region sites target at least one per 5x6 forest chunks where dry, safe land exists; protected construction regions are excluded. Existing terrain and tree IDs unchanged.

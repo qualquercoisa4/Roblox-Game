@@ -13,6 +13,10 @@ local Water=require(RS:WaitForChild("WaterSurface"))
 local Chunk={Size=64,Resolution=4}
 local modules={[1]="GeneratorV1"}
 local active,layout,natural
+local Art=require(RS:WaitForChild("ForestKingArt"))
+local Edits=require(script.Parent:WaitForChild("Edits"))
+local ancestralSites,ancestralSeed
+local ancestralRay=RaycastParams.new(); ancestralRay.FilterType=Enum.RaycastFilterType.Include; ancestralRay.FilterDescendantsInstances={workspace.Terrain}; ancestralRay.IgnoreWater=true
 local profiles={}
 local function oldProfile(cx,cz)
  local p=Layout.patchAt(layout,cx,cz)
@@ -75,6 +79,8 @@ function Chunk.init(seed,size,version,record)
  assert(not active,"Generator already selected")
  active=require(script.Parent:WaitForChild(modules[version]))
  layout=record.layout
+ layout.ancestralSites=layout.ancestralSites or {}
+ ancestralSites=layout.ancestralSites; ancestralSeed=seed
  for _,group in ipairs({record.buildings or {},record.benches or {}}) do
   for _,v in pairs(group) do
    local p=v.p
@@ -187,6 +193,40 @@ local function profile(cx,cz)
   end
  }
 end
+-- One deterministic site per 5x6 region with eligible forest. Choose only dry,
+-- reasonably level, unbuilt forest; preserve the selected site in the existing layout.
+local function ancestralSite(cx,cz)
+ local tx,tz=math.floor(cx/5),math.floor(cz/6); local key=tx..":"..tz
+ local saved=ancestralSites[key]
+ if saved~=nil then return if type(saved)=="table" then saved else nil end
+ local rng=Random.new(math.floor((ancestralSeed+tx*73856093+tz*19349663)%2147483647))
+ local candidates={}
+ for dx=0,4 do for dz=0,5 do
+  local x,z=tx*5+dx,tz*6+dz
+  if Chunk.land(x,z) and not jungleProtected[x..":"..z] and Chunk.biome(x*64+32,z*64+32)=="forest" then table.insert(candidates,{x,z}) end
+ end end
+ while #candidates>0 do
+  local c=table.remove(candidates,rng:NextInteger(1,#candidates))
+  local x,z=c[1]*64+32,c[2]*64+32
+  local biome,y,wet=Chunk.paintSample(x,z)
+  if biome=="forest" and not wet and math.abs(Chunk.height(x+8,z)-y)<4 and math.abs(Chunk.height(x,z+8)-y)<4 then
+   local site={cx=c[1],cz=c[2],x=x,z=z}; ancestralSites[key]=site; return site
+  end
+ end
+ ancestralSites[key]=false; return nil
+end
+local function decorateAncestral(cx,cz,entry)
+ local site=ancestralSite(cx,cz)
+ if not site or site.cx~=cx or site.cz~=cz or not entry then return end
+ local id="Tree_A_"..cx.."_"..cz
+ if Edits.resourceRemoved(cx,cz,id) then return end
+ local hit=workspace:Raycast(Vector3.new(site.x,Chunk.height(site.x,site.z)+20,site.z),Vector3.new(0,-40,0),ancestralRay)
+ if not hit or hit.Normal.Y<.62 then return end
+ local tree=Art.ancestralTree(CFrame.new(hit.Position-Vector3.new(0,.1,0)))
+ tree.Name=id; tree:SetAttribute("ArtOnly",nil); tree:SetAttribute("AncestralTree",true); tree:SetAttribute("TreeHealth",60)
+ -- No ordinary vegetation removal: old tree IDs and saved constructions stay intact.
+ tree.Parent=entry.folder
+end
 local ruinSites={}
 function Chunk.setRuins(sites) ruinSites=sites or {} end
 function Chunk.generate(cx,cz)
@@ -195,6 +235,7 @@ function Chunk.generate(cx,cz)
   local already=active.has(cx,cz)
   active.generate(cx,cz,profile(cx,cz))
   if not already then
+   decorateAncestral(cx,cz,active.entries()[cx..":"..cz])
    for _,s in ipairs(ruinSites) do if s.cx==cx and (s.cz==cz or (s.design==2 and s.cz+1==cz)) then
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do

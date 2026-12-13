@@ -293,7 +293,7 @@ local function findTree(hr,target)
      local q=m:GetPivot().Position
      local delta=Vector3.new(q.X-p.X,0,q.Z-p.Z)
      local facing=if delta.Magnitude>.01 then forward:Dot(delta.Unit) else 1
-     if delta.Magnitude<=9 and math.abs(q.Y-p.Y)<=9 and facing>-.15 then
+     if delta.Magnitude<=(if m:GetAttribute("AncestralTree") then 13 else 9) and math.abs(q.Y-p.Y)<=9 and facing>-.15 then
       local score=delta.Magnitude+(1-facing)*3
       if m==target then score-=30 end
       if not bestScore or score<bestScore then best,bestScore,bestEntry=m,score,entry end
@@ -303,10 +303,10 @@ local function findTree(hr,target)
   end
  end end
  if not best then return end
- local trunk=best:FindFirstChild("Trunk") or best.PrimaryPart
+ local trunk=best:FindFirstChild("TrunkCollider") or best:FindFirstChild("Trunk") or best.PrimaryPart
  if not trunk then return end
  local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; ray.IgnoreWater=true
- local aim=if best:GetAttribute("JungleTree") then best:GetPivot().Position+Vector3.new(0,3,0) else trunk.Position
+ local aim=if best:GetAttribute("JungleTree") or best:GetAttribute("AncestralTree") then best:GetPivot().Position+Vector3.new(0,3,0) else trunk.Position
  local hit=workspace:Raycast(p,aim-p,ray)
  if hit and not hit.Instance:IsDescendantOf(best) then return end
  return best,bestEntry
@@ -334,8 +334,10 @@ local function impact(tree,entry,hr)
  local stage=tree:GetAttribute("PlantedStage")
  if stage and stage<20 then message("A árvore ainda está crescendo."); return end
  local def=selected()
+ local ancestral=tree:GetAttribute("AncestralTree")==true
  local jungle=tree:GetAttribute("JungleTree")==true; local hp=tree:GetAttribute("TreeHealth") or 10
  if jungle then alertHive(entry.folder:FindFirstChild("Hive_"..id),entry,player) end
+ if ancestral and (not def or def.model~="iron_axe") then message("Árvore Ancestral: exige machado de ferro."); return end
  if jungle and (not def or def.model~="iron_axe") then message("Árvore da Selva: exige machado de ferro."); return end
  local n=(damage[id] or 0)+(def and def.power or 1)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,hp-n))
@@ -357,6 +359,18 @@ local function impact(tree,entry,hr)
  local delta=Vector3.new(q.X-hr.Position.X,0,q.Z-hr.Position.Z)
  local dir=if delta.Magnitude>.1 then delta.Unit else Vector3.new(1,0,0)
  local dropsTotal=if jungle then Random.new():NextInteger(18,28) else Random.new():NextInteger(5,10)
+ if ancestral then
+  if not Edits.removeResource(entry.x,entry.z,id) then return end
+  local at=q+dir*6
+  local floor=Vector3.new(at.X,ground(at.X,at.Z)+.7,at.Z)
+  addDrop(id.."_ancestral","ancestral_wood",Random.new():NextInteger(16,24),floor,os.time()+3)
+  addDrop(id.."_core","forest_core",1,floor+Vector3.new(1.4,0,0),os.time()+3)
+  damage[id]=nil; tree:SetAttribute("Falling",true); tree.Parent=fallFolder
+  for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
+  onDirty(); motion(tree,"fall",base,Vector3.yAxis:Cross(dir),2.5)
+  task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
+  return -- no stump or seed, even after reloading
+ end
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
  Achievements.record(player,"tree")

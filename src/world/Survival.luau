@@ -647,6 +647,7 @@ local function hungerChanged(p,c)
  local move=Food.moveFactor(c.hunger)
  if p:GetAttribute("WildsMoveFactor")~=move then p:SetAttribute("WildsMoveFactor",move) end
 end
+local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
@@ -672,17 +673,19 @@ local function tickHunger(p)
  AccessoryModels.effects(char,boost,stealth)
  if boost then Achievements.record(p,"boots_run") end
  if stealth then Achievements.record(p,"cloak_hide") end
- local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*(if boost then cfg.BootMultiplier else 1)
+ local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()
+ local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*(if boost then cfg.BootMultiplier else 1)*(if frost and not free then .65 else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
  local state=hum:GetState()
  local spent=Food.drain(dt,moving,sprinting and moving,swimming)
  if state==Enum.HumanoidStateType.Jumping and c.lastState~=state and not swimming then spent+=.16*.4 end
  c.lastState=state
- c.hunger=math.max(0,c.hunger-spent)
+ local difficulty=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty"))
+ c.hunger=math.max(0,c.hunger-spent*Difficulty.get(difficulty).hunger)
  if c.hunger<=0 then
   c.starveTime=(c.starveTime or 0)+dt; c.healTime=0
-  if c.starveTime>=6 then c.starveTime=0; local amount=Food.starvationDamage(hum.Health,hum.MaxHealth); if amount>0 then hum:TakeDamage(amount) end end
+  if c.starveTime>=6 then c.starveTime=0; local amount=Difficulty.starvation(difficulty,hum.Health,hum.MaxHealth); if amount>0 then hum:TakeDamage(amount) end end
  else
   c.starveTime=0
   if now>=(c.healDelay or now) and hum.Health<hum.MaxHealth and hum.Health>0 then

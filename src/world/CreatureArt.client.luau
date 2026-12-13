@@ -317,7 +317,7 @@ end
 local function animateSkeleton(e,r,base,motion,dt,now)
  local walking=motion=="walk" or motion=="gather" or motion=="throw"; e.phase+=dt*(if walking then 8.8 else 2.2)
  local phase=e.phase; local swing=if walking then math.sin(phase)*.58 else 0
- local t=if motion=="swing" then math.clamp((now-(e.model:GetAttribute("AttackAt") or now))/.78,0,1) else 0
+ local t=if motion=="swing" then math.clamp((now-(e.model:GetAttribute("AttackAt") or now))/(e.model:GetAttribute("AttackDuration") or .78),0,1) else 0
  local strike=if motion=="swing" then (if t<.52 then -1.7*math.sin(t/.52*math.pi*.5) else -1.7+3.0*math.sin((t-.52)/.48*math.pi*.5)) else -.32
  local death=if motion=="death" then math.min(1,(e.death or 0)+dt*3) else 0; e.death=death
  local cf0=base*CFrame.new(0,if walking then math.abs(math.sin(phase))*.12-death*2 else -death*2,0)*CFrame.Angles(.10+death*1.35,0,math.sin(phase)*.025)

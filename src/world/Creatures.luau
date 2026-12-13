@@ -8,7 +8,11 @@ local Lighting=game:GetService("Lighting")
 local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
+local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local M={}
+local mode=Difficulty.Default
+local rules=Difficulty.get(mode)
+local rank=rules.rank
 local rng=Random.new()
 local live,timers={},{}
 local folder,loot
@@ -52,6 +56,7 @@ local function spawn(kind,at)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
  local hp=if cave then 8 elseif abyss then 140 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
+ if kind~="hare" and kind~="penguin" then hp=Difficulty.enemyHealth(mode,hp) end
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
  local layer=if cave then "cave" elseif abyss then "deep" else "surface"
  m:SetAttribute("CreatureLayer",layer)
@@ -100,23 +105,30 @@ local function move(e,dt,desired,players)
  e.root.CFrame=CFrame.lookAt(center,center+e.dir)
 end
 function M.init(fn)
- loot=fn; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
+ mode=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty")); rules=Difficulty.get(mode); rank=rules.rank
+ loot=function(id,n,at) fn(id,if id=="pressure_core" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
 end
 function M.targets() return live end
 local function remove(m) live[m]=nil; if m.Parent then m:Destroy() end end
 function M.hit(m,amount,origin,attacker)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
- e.flee=5; e.alert=5; e.lastSeen=origin; if e.kind~="abyss_slime" then e.timer=0 end
- if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state="windup"; e.timer=.75; e.flee=0 end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
+ e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; if e.kind~="abyss_slime" then e.timer=0 end
+ if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
  if e.kind=="abyss_slime" then e.recoil=0 else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
+ if rank>=3 and (e.kind=="hare" or e.kind=="penguin" or e.kind=="cave_slime") then
+  for _,ally in pairs(live) do if ally~=e and ally.kind==e.kind and ally.hp>0 and (ally.root.Position-e.root.Position).Magnitude<24 then
+   if e.kind=="cave_slime" then ally.alert=5; ally.lastSeen=origin; ally.provoked=true; ally.timer=math.min(ally.timer,.25)
+   else ally.flee=4; ally.timer=0 end
+  end end
+ end
  m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
   local at=e.root.Position
   if attacker then Achievements.record(attacker,e.kind) end
   if e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
-  elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<.18 then loot("pressure_core",1,at-Vector3.new(1,0,0)) end
+  elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<rules.coreChance then loot("pressure_core",1,at-Vector3.new(1,0,0)) end
   elseif e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
   elseif e.kind=="boar" then loot("boar_tusk",rng:NextInteger(1,2),at+Vector3.new(.4,0,0)); loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
   elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then loot("bone",rng:NextInteger(1,3),at)
@@ -166,7 +178,7 @@ local function attack(e,m,victim,damage,now,reach)
  if planar(delta).Magnitude>reach or math.abs(delta.Y)>5 or not sight(e.root.Position,victim.root.Position,{m},victim.char) then return false end
  if now<(victim.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  victim.p:SetAttribute("WildsMobHitUntil",now+.85)
- victim.hum:TakeDamage(damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)))
+ victim.hum:TakeDamage(damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)))
  return true
 end
 local function boar(e,m,victim,players,dt,now)
@@ -175,18 +187,20 @@ local function boar(e,m,victim,players,dt,now)
  for _,p in ipairs(players) do if p.p==e.attacker then target=p; break end end
  local delta=planar(target.root.Position-pos); local dist=delta.Magnitude
  e.anger=math.max(0,(e.anger or 0)-dt)
- local afraid=(e.hp<=6 or ((target.char:GetAttribute("WildsDefense") or 0)>0 and dist<24)) and dist<32
+ local afraid=(rank==1 or (e.hp<=6 and rank<4) or (rank<=2 and (target.char:GetAttribute("WildsDefense") or 0)>0 and dist<24)) and dist<32
+ if rank>=3 and dist<(if rank==4 then 28 else 17) and sight(pos,target.root.Position,{m},target.char) then e.anger=math.max(e.anger,5) end
  if afraid then
   e.anger=0
   if e.state~="flee" or e.timer<=0 then e.state="flee"; e.timer=.65; e.goal=pos+rotated(unit(-delta),rng:NextNumber(-.6,.6))*28 end
  elseif e.recoil<=0 then
   if e.state=="windup" then
    e.dir=unit(e.dir:Lerp(unit(delta),math.min(1,dt*12)))
-   if e.timer<=0 then e.state="charge"; e.timer=.95; e.chargeDir=unit(delta) end
+   if e.timer<=0 then e.state="charge"; e.timer=.95; local lead=if rank>=3 then planar(target.root.AssemblyLinearVelocity)*.36 else Vector3.zero; e.chargeDir=unit(delta+lead) end
   elseif e.state=="charge" and e.timer<=0 then e.state="recover"; e.timer=1.45
+  elseif e.state=="recover" and e.timer<=0 and rank>=3 and (e.charges or 0)<(if rank==4 then 2 else 1) and dist<36 and e.anger>0 then e.charges=(e.charges or 0)+1; e.state="windup"; e.timer=.58
   elseif e.state=="lie" and e.timer<=0 then e.state="rise"; e.timer=.65
   elseif e.timer<=0 or not e.state then
-   if e.anger>0 and dist<36 and target.p:GetAttribute("WildsGameMode")~="free" then e.state="windup"; e.timer=.75
+   if e.anger>0 and dist<36 and target.p:GetAttribute("WildsGameMode")~="free" then e.state="windup"; e.timer=.75; e.charges=0
    else
     local roll=rng:NextNumber()
     if roll<.32 then
@@ -211,6 +225,7 @@ local function boar(e,m,victim,players,dt,now)
   elseif off.Magnitude<1.8 then e.timer=0
   else dir=unit(off); speed=if state=="flee" then 21.6 else 6.8 end
  elseif state=="charge" then dir=e.chargeDir or e.dir; speed=28.8
+  if rank==4 then dir=unit(dir:Lerp(unit(delta),math.min(.18,dt*2.2))); e.chargeDir=dir end
  elseif state=="sniff" then dir=unit(planar(e.goal-pos)) end
  if speed>0 and not surface(pos+dir*math.max(.9,speed*dt),false,"boar") then speed=0; e.timer=0 end
  e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*12)))
@@ -229,19 +244,21 @@ end
 local function skeleton(e,m,victim,players,dt,now)
  local pos=e.root.Position; local delta=planar(victim.root.Position-pos); local dist=delta.Magnitude
  -- Free mode protects health, not skeleton detection: allow the same chase and swing animations for testing.
- local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<76*detection(victim) and sight(pos,victim.root.Position,{folder},victim.char)
+ local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<(if rank==1 then 42 elseif rank>=3 then 88 else 76)*detection(victim) and sight(pos,victim.root.Position,{folder},victim.char)
  local motion="idle"; local speed=0; local dir=e.dir
  e.investigateTime=math.max(0,(e.investigateTime or 0)-dt)
  if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
  if e.state=="swing" then
   motion="swing"
-  if not e.hit and e.timer<=.35 then e.hit=true; attack(e,m,victim,9,now,5.8) end
-  if e.timer<=0 then e.state="recover"; e.timer=.55 end
+  if not e.hit and e.timer<=.35 then e.hit=true; attack(e,m,victim,9,now,if rank==4 then 7 else 5.8) end
+  if rank==4 and not e.hit and e.timer<.55 then dir=unit(delta); speed=16 end
+  if e.timer<=0 then e.state="recover"; e.timer=if rank>=3 and (e.combo or 0)<(if rank==4 then 2 else 1) then .25 else .55 end end
  elseif e.state=="recover" and e.timer>0 then motion="recover"
  elseif visible then
+  local repeatSwing=rank>=3 and e.state=="recover" and (e.combo or 0)<(if rank==4 then 2 else 1)
   e.investigate=victim.root.Position; e.investigateTime=18
   dir=unit(delta)
-  if dist<5.5 then e.state="swing"; e.timer=.78; e.hit=false; motion="swing"; m:SetAttribute("AttackAt",workspace:GetServerTimeNow())
+  if dist<(if rank==4 then 8 else 5.5) then e.combo=if repeatSwing then (e.combo or 0)+1 else 0; e.state="swing"; e.timer=if rank==1 then 1.2 else .78; e.hit=false; motion="swing"; m:SetAttribute("AttackDuration",e.timer); m:SetAttribute("AttackAt",workspace:GetServerTimeNow())
   else e.state="chase"; speed=9.2; motion="walk" end
  elseif e.investigate and (e.investigateTime or 0)>0 and planar(e.investigate-pos).Magnitude>5 then
   dir=unit(planar(e.investigate-pos)); speed=9.2; motion="walk"
@@ -256,34 +273,37 @@ local function skeleton(e,m,victim,players,dt,now)
 end
 -- Snowballs travel on the server, sweep against walls and players, never through solid cover.
 local shots={}
-local function snowball(e,victim)
- if #shots>=30 then return end
+local function snowball(e,victim,offset)
+ if #shots>=60 then return end
  local start=e.root.Position+Vector3.new(0,1.2,0)+e.dir*1.7
  local target=victim.root.Position+Vector3.new(0,.5,0)
+ if rank>=3 then target+=planar(victim.root.AssemblyLinearVelocity)*.35+rotated(e.dir,math.pi/2)*(offset or 0) end
  local duration=math.clamp((target-start).Magnitude/45,.25,1.5)
  local gravity=Vector3.new(0,-28,0)
  local v=(target-start-gravity*(duration^2*.5))/duration
  local p=Instance.new("Part"); p.Name="Snowball"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.85; p.Color=Color3.fromRGB(220,242,255); p.Material=Enum.Material.Snow; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Position=start; p.Parent=folder
- table.insert(shots,{p=p,v=v,life=2.2,gravity=28,damage=8,layer="surface",radius=.4})
+ table.insert(shots,{p=p,v=v,life=2.2,gravity=28,damage=8,layer="surface",radius=.4,slow=rank==4})
 end
 local function crystalBurst(e,victim)
+ if rules.crystalWaves==0 then return end
  local origin=e.root.Position; local target=victim.root.Position
  local velocity=planar(victim.root.AssemblyLinearVelocity)
  if velocity.Magnitude>25 then velocity=velocity.Unit*25 end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,victim.char}; q.IgnoreWater=true
  local ceiling=workspace:Raycast(origin,Vector3.new(0,18,0),q)
  local clearance=if ceiling then ceiling.Distance else 18
- for i=1,9 do
-  if #shots>=72 then break end
+ for i=1,9*rules.crystalWaves do
+  if #shots>=144 then break end
+  local wave=math.floor((i-1)/9); local index=(i-1)%9+1
   local angle=rng:NextNumber(0,math.pi*2)
-  local scatter=Vector3.new(math.cos(angle),0,math.sin(angle))*(if i<=3 then rng:NextNumber(0,.9) else rng:NextNumber(2,6))
+  local scatter=Vector3.new(math.cos(angle),0,math.sin(angle))*(if index<=3 then rng:NextNumber(0,.9) else rng:NextNumber(2,if wave==1 then 9 else 6))
   local from=origin+Vector3.new(0,math.min(2.5,math.max(.1,clearance-1.5)),0)+Vector3.new(math.cos(angle),0,math.sin(angle))*rng:NextNumber(.2,1.8)
-  local duration=rng:NextNumber(.68,1.18)
-  local aim=target+velocity*duration*.50+scatter
+  local duration=rng:NextNumber(.68,1.18)+(if wave==1 then .40 else 0)
+  local aim=target+velocity*duration*(if rank>=3 then .85 else .50)+scatter+(if wave==1 then unit(planar(target-origin))*6 else Vector3.zero)
   local gravity=38
   local v=(aim-from+Vector3.new(0,.5*gravity*duration^2,0))/duration
   if math.max(0,v.Y)^2/(2*gravity)>math.max(1,clearance-3.5) then
-   duration=math.max(.38,duration*.62); aim=target+velocity*duration*.50+scatter
+   duration=math.max(.38,duration*.62); aim=target+velocity*duration*(if rank>=3 then .85 else .50)+scatter+(if wave==1 then unit(planar(target-origin))*6 else Vector3.zero)
    v=(aim-from+Vector3.new(0,.5*gravity*duration^2,0))/duration
   end
   local color=if i%2==0 then Color3.fromRGB(249,92,224) else Color3.fromRGB(83,219,255)
@@ -305,7 +325,7 @@ local function updateShots(dt,players,now)
    for _,victim in ipairs(players) do
     if victim.layer==s.layer and hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
      victim.p:SetAttribute("WildsMobHitUntil",now+.85)
-     victim.hum:TakeDamage(s.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); break
+     victim.hum:TakeDamage(s.damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
     end
    end
   end
@@ -327,6 +347,7 @@ local function frozen(e,m,victim,players,dt,now)
  local dir=unit(delta); e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*10)))
  local visible=dist<66*detection(victim) and math.abs(victim.root.Position.Y-e.root.Position.Y)<16 and sight(e.root.Position,victim.root.Position,{folder},victim.char)
  local retreat=dist<18 and -dir*8.8 or (dist>32 and dir*8 or Vector3.zero)
+ if rank>=3 and dist>=18 and dist<=40 then retreat=rotated(dir,math.pi/2)*6*(if math.floor(now/3)%2==0 then 1 else -1) end
  if e.blocked>0 then retreat=rotated(retreat,1.25) end
  if victim.char:GetAttribute("WildsStealth") and not visible then
   e.state="seek"; e.timer=0; move(e,dt,Vector3.new(0,e.velocity.Y,0),players); return "idle"
@@ -334,10 +355,10 @@ local function frozen(e,m,victim,players,dt,now)
  if e.state=="gather" then
   if e.timer<=0 then e.state="throw"; e.timer=.7; e.hit=false; m:SetAttribute("AttackAt",workspace:GetServerTimeNow()) end
  elseif e.state=="throw" then
-  if e.timer<=.38 and not e.hit then e.hit=true; if visible then snowball(e,victim) end end
-  if e.timer<=0 then e.state="recover"; e.timer=1.05 end
+  if e.timer<=.38 and not e.hit then e.hit=true; if visible then snowball(e,victim,0); if rank>=3 then snowball(e,victim,-3); snowball(e,victim,3) end end end
+  if e.timer<=0 then e.state="recover"; e.timer=if rank==1 then 2.3 else 1.05 end
  elseif e.state=="recover" and e.timer>0 then
- elseif visible and dist<=45 then e.state="gather"; e.timer=.95
+ elseif visible and dist<=(if rank>=3 then 58 elseif rank==1 then 30 else 45) then e.state="gather"; e.timer=if rank==1 then 1.5 else .95
  else e.state="seek"; retreat=if victim.char:GetAttribute("WildsStealth") and not visible then Vector3.zero else dir*8 end
  if not visible and e.state=="seek" and e.blocked>0 and not victim.char:GetAttribute("WildsStealth") then retreat=rotated(dir,1.5)*7 end
  move(e,dt,retreat+Vector3.new(0,e.velocity.Y,0),players)
@@ -349,7 +370,7 @@ local function penguin(e,m,victim,players,dt)
  local pos=e.feet
  local ice=Water.iceAt(pos)~=nil
  local delta=planar(victim.root.Position-pos)
- if delta.Magnitude<12 then e.flee=math.max(e.flee,2.2) end
+ if delta.Magnitude<(if rank>=3 then 18 elseif rank==1 then 7 else 12) then e.flee=math.max(e.flee,2.2) end
  if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
  if e.timer<=0 or (e.flee>0 and e.state~="flee") then
   if e.flee>0 then
@@ -371,7 +392,7 @@ local function penguin(e,m,victim,players,dt)
  if e.state=="ice_approach" and ice then e.state="slide"; e.timer=1.8 end
  if e.state=="slide" and not ice then e.state="wander"; e.timer=.7 end
  local off=planar(e.goal-pos); local moving=e.state~="idle" and off.Magnitude>2.2
- local dir=unit(off); local speed=if e.state=="slide" then e.slideSpeed or 21 elseif e.state=="flee" then 14.4 else 6.2
+ local dir=unit(off); local speed=if e.state=="slide" then e.slideSpeed or 21 elseif e.state=="flee" then (if rank>=3 and ice then 25 else 14.4) else 6.2
  local nextAt=pos+dir*math.max(.6,speed*dt)
  local ground=if moving then surface(nextAt,false,"penguin") else nil
  if moving and (not ground or math.abs(ground.Y-pos.Y)>(if e.state=="slide" then 1.44 else 2.32) or e.blocked>1) then moving=false; e.timer=0 end
@@ -404,17 +425,62 @@ local function undergroundGroup(p,players,kind,limit)
   if g then
    if sight(p.root.Position,g+Vector3.new(0,2,0),{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-p.root.Position)))>.35 then continue end
    if large then spawn(kind,g); return 1 end
-   local spots={g}; local wanted=math.min(limit,rng:NextInteger(3,5))
+   local spots={g}; local wanted=math.min(limit,if rank==1 then rng:NextInteger(2,3) elseif rank>=3 then rng:NextInteger(4,6) else rng:NextInteger(3,5))
    for j=1,22 do
     if #spots>=wanted then break end
     local d=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(4,11)
     local at=candidateAt(g+d)
     if at then local clear=true; for _,other in ipairs(spots) do if (at-other).Magnitude<3.5 then clear=false; break end end; if clear then table.insert(spots,at) end end
    end
-   if #spots>=math.min(3,limit) then for _,at in ipairs(spots) do spawn(kind,at) end; return #spots end
+   if #spots>=math.min(if rank==1 then 2 else 3,limit) then for _,at in ipairs(spots) do spawn(kind,at) end; return #spots end
   end
  end
  return 0
+end
+-- A floor-bound ring sweeps outward; cover and jumping above it avoid damage.
+local landingWaves={}
+local function landingWave(e,m)
+ if #landingWaves>=8 then return end
+ local center=e.feet+Vector3.new(0,.18,0); local radius=36; local life=.95
+ local effect=Instance.new("Folder"); effect.Name="AbyssLandingWave"; effect.Parent=folder
+ local tween=game:GetService("TweenService")
+ for i=1,32 do
+  local a=i*math.pi*2/32; local dir=Vector3.new(math.cos(a),0,math.sin(a))
+  local p=Instance.new("Part"); p.Name="GroundRing"; p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
+  p.Material=Enum.Material.Neon; p.Color=if i%3==0 then Color3.fromRGB(247,83,212) else Color3.fromRGB(77,213,255)
+  p.Size=Vector3.new(.8,.7,1.1); p.CFrame=CFrame.new(center+dir*2)*CFrame.Angles(0,-a,0); p.Parent=effect
+  tween:Create(p,TweenInfo.new(life,Enum.EasingStyle.Linear),{CFrame=CFrame.new(center+dir*radius)*CFrame.Angles(0,-a,0),Size=Vector3.new(1.1,.65,7),Transparency=.30}):Play()
+ end
+ game:GetService("Debris"):AddItem(effect,life+.15)
+ table.insert(landingWaves,{center=center,radius=radius,life=life,age=0,hit={},source=m})
+end
+local function tickLandingWaves(dt,players,now)
+ for i=#landingWaves,1,-1 do
+  local w=landingWaves[i]; local previous=2+(w.radius-2)*math.clamp(w.age/w.life,0,1); w.age+=dt
+  local radius=2+(w.radius-2)*math.clamp(w.age/w.life,0,1)
+  for _,v in ipairs(players) do
+   if v.layer~="deep" or w.hit[v.p] or v.p:GetAttribute("WildsGameMode")=="free" then continue end
+   local pos=v.root.Position; local off=planar(pos-w.center); local dist=off.Magnitude
+   if dist<=radius+1.4 and dist>=previous-2.5 and math.abs(pos.Y-w.center.Y)<13 then
+    w.hit[v.p]=true
+    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,v.char}; q.RespectCanCollide=true; q.IgnoreWater=true
+    local floor=workspace:Raycast(pos,Vector3.new(0,-14,0),q)
+    local footY=pos.Y-v.root.Size.Y*.5-v.hum.HipHeight
+    if v.hum.RigType==Enum.HumanoidRigType.R6 then local leg=v.char:FindFirstChild("Left Leg"); if leg then footY-=leg.Size.Y end end
+    local raised=not floor or footY-floor.Position.Y>1.25
+    local sameFloor=floor and math.abs(floor.Position.Y-w.center.Y)<3.5
+    local from=w.center+Vector3.new(0,.7,0)
+    local to=Vector3.new(pos.X,if floor then floor.Position.Y+.7 else pos.Y,pos.Z)
+    local wall=workspace:Raycast(from,to-from,q)
+    if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
+     v.p:SetAttribute("WildsMobHitUntil",now+.85)
+     v.hum:TakeDamage(14*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
+     v.root:ApplyImpulse((unit(off)*32+Vector3.new(0,13,0))*v.root.AssemblyMass)
+    end
+   elseif dist<previous-2.5 then w.hit[v.p]=true end
+  end
+  if w.age>=w.life then table.remove(landingWaves,i) end
+ end
 end
 function M.tick(contexts)
  local now=os.clock(); local dt=math.clamp(now-last,0,.12); last=now
@@ -424,6 +490,7 @@ function M.tick(contexts)
   if p.Parent and root and h and h.Health>0 and not p:GetAttribute("WildsTransition") then local layer=p:GetAttribute("WildsLayer") or "surface"; local info={p=p,char=c,root=root,hum=h,layer=layer}; table.insert(allPlayers,info); if layer=="surface" then table.insert(players,info) end end
  end
  updateShots(dt,allPlayers,now)
+ tickLandingWaves(dt,allPlayers,now)
  local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
@@ -440,38 +507,39 @@ function M.tick(contexts)
   elseif e.kind=="frozen_skeleton" then motion=frozen(e,m,victim,players,dt,now)
   elseif e.kind=="penguin" then motion=penguin(e,m,victim,players,dt)
   elseif slime then
-   if distance<(if abyss then 85 else 68)*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
-   if distance>96 then e.alert=0 end
-   if e.grounded and e.air then e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
+   if (rank~=1 or e.provoked or abyss) and distance<(if abyss then (if rank>=3 then 110 else 85) else 68)*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
+   if distance>(if abyss and rank>=3 then 125 else 96) then e.alert=0 end
+   if e.grounded and e.air then if abyss and rank==4 then landingWave(e,m) end; e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
    if e.grounded and e.timer<=0 and e.recoil<=0 then
     local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(7,10) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
-     dir=unit(planar(e.lastSeen-pos)); if not abyss and rng:NextNumber()<.1 then dir=-dir end
+     local lead=if rank>=3 and not abyss then planar(victim.root.AssemblyLinearVelocity)*(if rank==4 then .75 else .42) else Vector3.zero
+     dir=unit(planar(e.lastSeen-pos)+lead); if rank==4 and cave then dir=rotated(dir,if math.floor(e.root.Position.X)%2==0 then .35 else -.35) end; if not abyss and rng:NextNumber()<.1 then dir=-dir end
      dir=rotated(dir,rng:NextNumber(if abyss then -.14 else -.45,if abyss then .14 else .45))
     elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=rotated(unit(planar(e.investigate-pos)),rng:NextNumber(-.30,.30)); speed*=.9
     else speed*=.55 end
     if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
     if not surface(pos+dir*(if abyss then 4 else 5),false,e.kind) then speed=0 end
     e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then rng:NextNumber(38,44) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
-    if abyss and distance<85 and e.alert>0 then crystalBurst(e,victim) end
+    if abyss and distance<(if rank>=3 then 110 else 85) and e.alert>0 then crystalBurst(e,victim) end
     e.air=true; e.hit=false; e.grounded=false; e.timer=1
    elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
    motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"
    move(e,dt,desired,allPlayers)
-   if e.air and not e.hit and e.recoil<=0 then
+   if e.air and not e.hit and e.recoil<=0 and (rank~=1 or e.provoked or abyss) then
     for _,p in ipairs(allPlayers) do
      local near=p.root.Position-e.root.Position
      if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 8 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 26 elseif cave then 2 else 4)*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
      end
     end
    end
   else
-   if distance<10.4 then e.flee=math.max(e.flee,1.5) end
+   if distance<(if rank>=3 then 17 elseif rank==1 then 6 else 10.4) then e.flee=math.max(e.flee,1.5) end
    if e.timer<=0 or (e.flee>0 and e.state~="flee") then
-    if e.flee>0 then e.state="flee"; e.goal=pos+rotated(unit(-planar(delta)),rng:NextNumber(-.6,.6))*24; e.timer=.65
+    if e.flee>0 then e.state="flee"; e.goal=pos+rotated(unit(-planar(delta)),rng:NextNumber(if rank>=3 then -1.05 else -.6,if rank>=3 then 1.05 else .6))*24; e.timer=.65
     elseif rng:NextNumber()<.25 then e.state="idle"; e.timer=rng:NextNumber(.7,2)
     else e.state="wander"; e.goal=pos+rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(8,22); e.timer=rng:NextNumber(1.4,3) end
    end
@@ -507,18 +575,18 @@ function M.tick(contexts)
    if biome=="desert" and nb<10 then local count=0; for _,e in pairs(live) do if e.kind=="boar" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<3 and candidate(p,players,"boar") then nb+=1 end end
   end
   if t.skeleton<=0 then
-   t.skeleton=rng:NextNumber(9,16)
+   t.skeleton=rng:NextNumber(9,16)/rules.spawn
    if night and biome~="snow" and nk<10 and not Buildings.lit(p.root.Position) then local count=0; for _,e in pairs(live) do if e.kind=="skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end; if count<2 and candidate(p,players,"skeleton") then nk+=1 end end
   end
   if t.slime<=0 then
-   t.slime=(if night then 12 else 28)*rng:NextNumber(.85,1.15)
+   t.slime=(if night then 12 else 28)*rng:NextNumber(.85,1.15)/rules.spawn
    local count=0; for _,e in pairs(live) do if e.kind=="slime" and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end
    local chance=(if night then .95 else .82)*(if Buildings.lit(p.root.Position) then .5 else 1)
    if not night and ns<12 and count<(if night then 6 else 4) and rng:NextNumber()<chance then if candidate(p,players,"slime") then ns+=1 else t.slime=math.min(t.slime,8) end end
   end
   t.frozen=(t.frozen or 3)-dt
   if night and biome=="snow" and t.frozen<=0 then
-   t.frozen=rng:NextNumber(10,18)
+   t.frozen=rng:NextNumber(10,18)/rules.spawn
    local count=0; for _,e in pairs(live) do if e.kind=="frozen_skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<100 then count+=1 end end
    if nf<12 and count<3 and not Buildings.lit(p.root.Position) and candidate(p,players,"frozen_skeleton") then nf+=1 end
   end
@@ -536,10 +604,10 @@ function M.tick(contexts)
    local large=p.layer=="deep"; local kind=if large then "abyss_slime" else "cave_slime"
    local count=0; for _,e in pairs(live) do if e.kind==kind and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<110 then count+=1 end end
    if large then
-    t.underground=rng:NextNumber(32,48)
+    t.underground=rng:NextNumber(32,48)/rules.spawn
     if na<4 and count<1 then local n=undergroundGroup(p,allPlayers,kind,1); na+=n; if n==0 then t.underground=8 end end
    else
-    t.underground=rng:NextNumber(14,23)
+    t.underground=rng:NextNumber(14,23)/rules.spawn
     if nc<24 and count<8 then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,8-count)); nc+=n; if n==0 then t.underground=5 end end
    end
   end
@@ -550,7 +618,7 @@ function M.tick(contexts)
   local victim,d=nearest(center,players)
   if victim and d<(if site.design==2 then 65 else 45) and Chunk.has(site.cx,site.cz) then
    local count=0; for _,e in pairs(live) do if e.ruin==site.id and not e.deadAt then count+=1 end end
-   if count<3 and nf<15 and now>=(ruinTimers[site.id] or 0) then
+   if count<(if rank==1 then 1 elseif rank>=3 then 4 else 3) and nf<15 and now>=(ruinTimers[site.id] or 0) then
     for _,offset in ipairs(if site.design==2 then RuinRules.SpawnSpots else {{-5,5},{5,-6},{0,-12},{0,12}}) do
      local at=center+Vector3.new(offset[1],.1,offset[2])
      if (victim.root.Position-at).Magnitude<9 then continue end
@@ -560,7 +628,7 @@ function M.tick(contexts)
      local clear=model and model:GetAttribute("BuildKind")=="stone_foundation" and model:GetAttribute("WildsRuin")==site.id
      if clear then for _,e in pairs(live) do if not e.deadAt and (e.feet-ground.Position).Magnitude<6 then clear=false; break end end end
      if clear and ground.Normal.Y>.8 then
-      local e=spawn("frozen_skeleton",ground.Position); e.ruin=site.id; nf+=1; ruinTimers[site.id]=now+22; break
+      local e=spawn("frozen_skeleton",ground.Position); e.ruin=site.id; nf+=1; ruinTimers[site.id]=now+22/rules.spawn; break
      end
     end
    end

@@ -5,7 +5,7 @@ M.Palette={
  a={105,153,87},b={92,136,77},c={79,120,71},d={66,103,62},
  e={201,164,96},f={186,152,89},g={168,138,81},h={151,123,72},
  i={48,139,181},j={48,43,54},k={102,92,80},l={135,119,98},m={168,146,115},n={198,174,135},
- o={194,177,132},p={164,151,116}
+ o={194,177,132},p={164,151,116},q={25,34,57},r={62,89,128},s={80,120,170},t={103,155,198}
 }
 function M.step(width) return math.max(16,math.ceil(width/512/4)*4) end
 function M.address(x,z)
@@ -32,6 +32,9 @@ function M.color(biome,height,water,clearance)
  if biome=="beach" then return if height>28 then "p" else "o" end
  local n=math.clamp(math.floor(math.max(0,height-48)/30)+1,1,4)
  return (if biome=="desert" then {"e","f","g","h"} else {"a","b","c","d"})[n]
+end
+function M.deepColor(h)
+ if h<8 then return "q" elseif h<25 then return "r" elseif h<60 then return "s" else return "t" end
 end
 function M.origin(center,span,min,max)
  if max-min<=span then return (min+max-span)/2 end

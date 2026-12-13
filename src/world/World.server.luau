@@ -66,7 +66,7 @@ local function capture(player)
 	if root and hum and hum.Health>0 and safePosition(root.Position) then
 		local p=root.Position
 		local which=player:GetAttribute("WildsLayer") or "surface"
-  if which=="deep" then Achievements.record(player,"deep_enter") elseif which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
+  if which=="deep" then Achievements.record(player,"deep_enter"); if Deep.nearCrystal(p) then Achievements.record(player,"deep_crystal") end elseif which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
   healths[tostring(player.UserId)]=hum.Health
   if config.layout and which=="surface" then
 			local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)

@@ -4,6 +4,12 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Cavernas Profundas"]={"Deep Caves","Cuevas Profundas"}, ["Profundas"]={"Deep","Profundas"},
+ ["Voltar às cavernas"]={"Return to caves","Volver a las cuevas"}, ["Descer às cavernas profundas"]={"Descend into deep caves","Bajar a las cuevas profundas"}, ["Passagem profunda"]={"Deep passage","Pasaje profundo"}, ["Rocha resistente"]={"Resistant rock","Roca resistente"},
+ ["Rocha resistente: necessita de uma picareta de força 30% ou superior."]={"Resistant rock: requires a pickaxe with 30% strength or higher.","Roca resistente: requiere un pico de fuerza 30% o superior."}, ["Passagem profunda liberada!"]={"Deep passage opened!","¡Pasaje profundo abierto!"},
+ ["Além da rocha"]={"Beyond the rock","Más allá de la roca"}, ["Quebre uma rocha resistente com uma picareta de força 30% ou superior."]={"Break a resistant rock with a pickaxe of at least 30% strength.","Rompe una roca resistente con un pico de fuerza 30% o superior."}, ["Libere uma passagem profunda"]={"Open a deep passage","Abre un pasaje profundo"},
+ ["Ao coração do mundo"]={"To the heart of the world","Al corazón del mundo"}, ["Desça por uma passagem aberta para explorar as Cavernas Profundas."]={"Descend through an open passage to explore the Deep Caves.","Desciende por un pasaje abierto para explorar las Cuevas Profundas."}, ["Entre nas Cavernas Profundas"]={"Enter the Deep Caves","Entra en las Cuevas Profundas"},
+ ["Luz nas profundezas"]={"Light in the depths","Luz en las profundidades"}, ["Aproxime-se de uma formação de cristais luminosos nas Cavernas Profundas."]={"Approach a glowing crystal formation in the Deep Caves.","Acércate a una formación de cristales luminosos en las Cuevas Profundas."}, ["Descubra uma formação de cristais"]={"Discover a crystal formation","Descubre una formación de cristales"},
  ["Terminal [T]"]={"Terminal [T]","Terminal [T]"},
  ["Voar"]={"Fly","Volar"}, ["Pousar"]={"Land","Aterrizar"}, ["Subir"]={"Ascend","Subir"}, ["Descer"]={"Descend","Bajar"}, ["Adicionar"]={"Add","Añadir"}, ["Pesquisar nome ou ID"]={"Search name or ID","Buscar nombre o ID"}, ["CATÁLOGO LIVRE · Itens sem custo"]={"FREE CATALOG · Free items","CATÁLOGO LIBRE · Artículos gratis"}, ["Executar"]={"Run","Ejecutar"},
  ["Sobrevivência"]={"Survival","Supervivencia"},

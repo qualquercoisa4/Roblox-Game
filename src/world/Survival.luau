@@ -755,7 +755,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not root() or c~=inventory.revision or dropCount>=MAX_DROPS then send(ack); return end
   local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
   if Layers.underground(player:GetAttribute("WildsLayer")) then
-   local _,clearance=Caves.height(p.X,p.Z)
+   local _,clearance=(if player:GetAttribute("WildsLayer")=="deep" then Deep.height else Caves.height)(p.X,p.Z)
    if clearance<9 then p=hr.Position end
   end
   local s=Inv.take(Items,inventory,a)

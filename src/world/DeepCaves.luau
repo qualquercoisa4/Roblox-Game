@@ -146,6 +146,11 @@ function M.generate(cx,cz)
   crystal(f,Vector3.new(x,if ceiling then y+h-.5 else y+.2,z),if ceiling then -Vector3.yAxis else Vector3.yAxis,rng); made+=1
  end
 end
+function M.nearCrystal(at)
+ local cx,cz=math.floor(at.X/64),math.floor(at.Z/64)
+ for dx=-1,1 do for dz=-1,1 do local e=entries[key(cx+dx,cz+dz)]; if e then for _,m in ipairs(e.folder:GetChildren()) do if m:IsA("Model") and m.Name=="DeepCrystal" and m.PrimaryPart and (m.PrimaryPart.Position-at).Magnitude<16 then return true end end end end end
+ return false
+end
 function M.remove(cx,cz)
  local k=key(cx,cz); local e=entries[k]; if not e then return end
  terrain:FillBlock(CFrame.new(cx*64+32,(MIN+MAX)/2,cz*64+32),Vector3.new(64,MAX-MIN,64),Enum.Material.Air)

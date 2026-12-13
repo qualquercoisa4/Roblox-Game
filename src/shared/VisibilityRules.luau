@@ -28,4 +28,9 @@ function V.cave(clearance,offset)
  local finish=math.clamp(available,76,V.CaveEnd)
  return math.min(V.CaveStart,finish*.66),finish
 end
+function V.deep(clearance,offset)
+ local available=math.max(0,clearance-math.max(0,offset)-V.Margin)
+ local finish=math.clamp(available,85,220)
+ return math.min(110,finish*.65),finish
+end
 return V

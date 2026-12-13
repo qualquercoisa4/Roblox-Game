@@ -229,7 +229,7 @@ function M.tick(contexts)
  local players={}
  for p in pairs(contexts) do
   local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local root=c and c:FindFirstChild("HumanoidRootPart")
-  if p.Parent and root and h and h.Health>0 and p:GetAttribute("WildsLayer")~="cave" and not p:GetAttribute("WildsTransition") then table.insert(players,{p=p,char=c,root=root,hum=h}) end
+  if p.Parent and root and h and h.Health>0 and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") then table.insert(players,{p=p,char=c,root=root,hum=h}) end
  end
  local ns,nh,nb,nk=0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true

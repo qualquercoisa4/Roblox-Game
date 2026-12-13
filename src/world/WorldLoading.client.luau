@@ -52,7 +52,7 @@ local function update()
   map.Visible=true; percent.Visible=true
   local progress=math.clamp(workspace:GetAttribute("GenerationProgress") or 0,0,1)
   if workspace:GetAttribute("WorldReady") then progress=1 end
-  paint(progress,p:GetAttribute("WildsLayer")=="cave")
+  paint(progress,p:GetAttribute("WildsLayer")~="surface")
   percent.Text=math.floor(progress*100).."%"
   status.Text=workspace:GetAttribute("GenerationError") or workspace:GetAttribute("GenerationStatus") or "Gerando terreno..."
  elseif mode=="travel" then

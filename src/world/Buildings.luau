@@ -7,6 +7,8 @@ local Items=require(RS:WaitForChild("Items"))
 local ChestRules=require(RS:WaitForChild("ChestRules"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
+local Deep=require(script.Parent:WaitForChild("DeepCaves"))
+local Layers=require(RS:WaitForChild("LayerRules"))
 local B={}
 local records,folder,player,allowed,dirty,notify
 local live,index={},{}
@@ -151,9 +153,10 @@ function B.place(k,point,options)
  local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer)
  if not c then return false end
  local x,z=math.floor(c.p.X/64),math.floor(c.p.Z/64)
- if layer=="cave" then
-  if not Caves.has(x,z) then return false end
-  local f,h=Caves.height(c.p.X,c.p.Z)
+ if Layers.underground(layer) then
+  local gen=if layer=="deep" then Deep else Caves
+  if not gen.has(x,z) then return false end
+  local f,h=gen.height(c.p.X,c.p.Z)
   if c.p.Y+Shapes.sizes[k].Y>f+h-.25 then return false end
  elseif not Chunk.has(x,z) or not Chunk.land(x,z) then return false end
  local half=Shapes.sizes[k]*.5
@@ -161,7 +164,7 @@ function B.place(k,point,options)
  for _,dx in ipairs({-1,1}) do for _,dz in ipairs({-1,1}) do
   local q=c.p+rot:VectorToWorldSpace(Vector3.new(half.X*dx,0,half.Z*dz)); local cx,cz=math.floor(q.X/64),math.floor(q.Z/64)
   if layer=="surface" and (not Chunk.land(cx,cz) or not Chunk.has(cx,cz)) then return false end
-  if layer=="cave" and not Caves.has(cx,cz) then return false end
+  if Layers.underground(layer) and not (if layer=="deep" then Deep else Caves).has(cx,cz) then return false end
  end end
  local id=Http:GenerateGUID(false)
  local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}

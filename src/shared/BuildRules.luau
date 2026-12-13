@@ -86,10 +86,10 @@ local function terrain(character,p,k,a,layer,snapped)
  local steps=if isFoundation then {-1,0,1} else {-1,1}
  for _,x in ipairs(steps) do for _,z in ipairs(steps) do
   local q=p+basis(a):VectorToWorldSpace(V(x*math.max(.12,size.X/2-.24),0,z*math.max(.12,size.Z/2-.24)))
-  local up=if layer=="cave" then 4.4 else 16
+  local up=if layer~="surface" then 4.4 else 16
   if not isFoundation then up=2.6 end
-  if isFoundation and snapped then up=if layer=="cave" then B+.3 else math.max(16,120-q.Y) end
-  local down=if isFoundation then (if snapped then (if layer=="cave" then math.max(0,q.Y+320) else math.max(0,q.Y+25)) else 20) else 2.6
+  if isFoundation and snapped then up=if layer~="surface" then B+.3 else math.max(16,120-q.Y) end
+  local down=if isFoundation then (if snapped then (if layer=="deep" then math.max(0,q.Y+640) elseif layer=="cave" then math.max(0,q.Y+320) else math.max(0,q.Y+25)) else 20) else 2.6
   local hit=workspace:Raycast(q+V(0,up,0),V(0,-(up+down),0),ray)
   if not hit or (not isFoundation and hit.Normal.Y<.78) then return nil end
   local sea=if layer=="surface" then Water.surfaceAt(q) else nil
@@ -203,7 +203,7 @@ function R.extendFoundation(m,c,layer)
  for _,p in ipairs(m:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end
  for _,x in ipairs({-5.36,5.36}) do for _,z in ipairs({-5.36,5.36}) do
   local q=cf:PointToWorldSpace(Vector3.new(x,0,z))
-  local bottom=if layer=="cave" then -320 else -24
+  local bottom=if layer=="deep" then -640 elseif layer=="cave" then -320 else -24
   local depth=math.max(.2,q.Y-bottom)
   local hit=workspace:Raycast(q+Vector3.new(0,.15,0),Vector3.new(0,-depth-.15,0),ray)
   if hit and q.Y-hit.Position.Y>.16 then

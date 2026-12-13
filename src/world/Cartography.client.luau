@@ -35,6 +35,7 @@ local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(1
 local close=button(shade,"‹",UDim2.fromOffset(42,32),UDim2.fromOffset(8,5),14); close.TextSize=24
 local surface=button(shade,"Superfície",UDim2.fromOffset(100,32),UDim2.new(.5,-103,0,8),14)
 local cave=button(shade,"Cavernas",UDim2.fromOffset(100,32),UDim2.new(.5,3,0,8),14)
+local deep=button(shade,"Profundas",UDim2.fromOffset(100,32),UDim2.new(.5,104,0,8),14)
 local minus=button(shade,"−",UDim2.fromOffset(34,34),UDim2.new(1,-86,.5,-40),14); minus.TextSize=22
 local plus=button(shade,"+",UDim2.fromOffset(34,34),UDim2.new(1,-44,.5,-40),14); plus.TextSize=22
 local recenter=button(shade,"◎",UDim2.fromOffset(76,32),UDim2.new(1,-86,.5,2),14); recenter.TextSize=22
@@ -44,7 +45,7 @@ local north=label(shade,"N ↑",UDim2.fromOffset(36,23),UDim2.fromOffset(13,46),
 local canvas=frame(miniHost,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); canvas.ClipsDescendants=true; canvas.Active=true; border(canvas)
 local tileLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); tileLayer.ClipsDescendants=true
 local markerLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,13); markerLayer.BackgroundTransparency=1; markerLayer.ClipsDescendants=true
-local tiles={surface={},cave={}}; local gates={surface={},cave={}}
+local tiles={surface={},cave={},deep={}}; local gates={surface={},cave={},deep={}}
 local players={}
 local bounds,step
 local expanded=true; local full=false; local selected="surface"; local follow=true
@@ -56,7 +57,7 @@ local function ownPosition()
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  return if root then Vector2.new(root.Position.X,root.Position.Z) else Vector2.zero
 end
-local function ownLayer() return if p:GetAttribute("WildsLayer")=="cave" then "cave" else "surface" end
+local function ownLayer() return p:GetAttribute("WildsLayer") or "surface" end
 local function area()
  if not bounds then return -2048,2048,-2048,2048 end
  local pad=if selected=="surface" then 6 else 0
@@ -80,9 +81,10 @@ local function relayout()
  miniHost.Position=UDim2.fromOffset((h.width-h.side)/2,29); miniHost.Size=UDim2.fromOffset(h.side,h.side)
  miniLayer.Position=UDim2.fromOffset((h.width-h.side)/2+3,h.side+3)
  miniHost.Visible=h.show; miniLayer.Visible=h.show; fold.Text=if h.show then "−" else "+"
- local tabW=if size.X<420 then 82 else 110
- surface.Size=UDim2.fromOffset(tabW,32); surface.Position=UDim2.new(.5,-tabW-2,0,5)
- cave.Size=UDim2.fromOffset(tabW,32); cave.Position=UDim2.new(.5,2,0,5)
+ local tabW=math.clamp(math.floor((size.X-105)/3),55,110)
+ surface.Size=UDim2.fromOffset(tabW,32); surface.Position=UDim2.new(.5,-tabW*1.5-4,0,5)
+ cave.Size=UDim2.fromOffset(tabW,32); cave.Position=UDim2.new(.5,-tabW*.5,0,5)
+ deep.Size=UDim2.fromOffset(tabW,32); deep.Position=UDim2.new(.5,tabW*.5+4,0,5)
  fullHost.Size=UDim2.new(1,-16,1,-66)
  plus.Position=UDim2.new(1,-45,.5,-57); minus.Position=UDim2.new(1,-45,.5,-19); recenter.Position=UDim2.new(1,-45,.5,19); recenter.Size=UDim2.fromOffset(34,34)
  for _,b in ipairs({plus,minus,recenter}) do b.BackgroundTransparency=.12 end
@@ -95,9 +97,10 @@ local function relayout()
  dirty=true
 end
 local function layerText()
- miniLayer.Text=if selected=="cave" then "C" else "S"
+ miniLayer.Text=if selected=="deep" then "P" elseif selected=="cave" then "C" else "S"
  surface.BackgroundColor3=if selected=="surface" then Color3.fromRGB(73,101,75) else C.panel
  cave.BackgroundColor3=if selected=="cave" then Color3.fromRGB(73,101,75) else C.panel
+ deep.BackgroundColor3=if selected=="deep" then Color3.fromRGB(70,100,147) else C.panel
 end
 local function setLayer(which,automatic)
  selected=which; follow=automatic
@@ -121,9 +124,10 @@ local function setOpen(value)
 end
 miniTitle.Activated:Connect(function() setOpen(true) end)
 fold.Activated:Connect(function() expanded=not expanded; relayout() end)
-miniLayer.Activated:Connect(function() setLayer(if selected=="surface" then "cave" else "surface",false) end)
+miniLayer.Activated:Connect(function() setLayer(if selected=="surface" then "cave" elseif selected=="cave" then "deep" else "surface",false) end)
 surface.Activated:Connect(function() setLayer("surface",false) end)
 cave.Activated:Connect(function() setLayer("cave",false) end)
+deep.Activated:Connect(function() setLayer("deep",false) end)
 close.Activated:Connect(function() setOpen(false) end)
 local function changeZoom(mult)
  zoom=math.clamp(zoom*mult,1,Rules.MaxZoom); dirty=true
@@ -260,7 +264,7 @@ local function renderMarkers(origin,span)
  end
 end
 event.OnClientEvent:Connect(function(action,a,b)
- if action=="init" then step=a; bounds=b; tiles={surface={},cave={}}; dirty=true
+ if action=="init" then step=a; bounds=b; tiles={surface={},cave={},deep={}}; dirty=true
  elseif action=="tiles" and tiles[a] then for k,v in pairs(b) do tiles[a][k]=v end; if a==selected then dirty=true end
  elseif action=="gates" then gates=a
  elseif action=="players" then players=a end

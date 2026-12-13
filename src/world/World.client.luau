@@ -145,7 +145,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=n.."\n"..(if player:GetAttribute("WildsLayer")=="cave" then "Cavernas" else s)
+	header.Text=n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then "Cavernas" else s)
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
@@ -180,11 +180,12 @@ player.CameraMinZoomDistance=Visibility.CameraMin
 player.CameraMaxZoomDistance=Visibility.CameraMax
 local lamp
 local function caveLight()
- local below=player:GetAttribute("WildsLayer")=="cave"
+ local which=player:GetAttribute("WildsLayer") or "surface"
+ local deep=which=="deep"; local below=which~="surface"
  if lamp then lamp:Destroy(); lamp=nil end
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  if below and root then
-  lamp=Instance.new("PointLight"); lamp.Name="CaveVision"; lamp.Color=Color3.fromRGB(187,199,205); lamp.Brightness=1.25; lamp.Range=40; lamp.Shadows=false; lamp.Parent=root
+  lamp=Instance.new("PointLight"); lamp.Name="CaveVision"; lamp.Color=if deep then Color3.fromRGB(152,197,255) else Color3.fromRGB(187,199,205); lamp.Brightness=if deep then 1.8 else 1.25; lamp.Range=if deep then 60 else 40; lamp.Shadows=false; lamp.Parent=root
  end
  refresh()
 end
@@ -210,7 +211,8 @@ local fogStart,fogEnd=Visibility.SurfaceStart,Visibility.CaveEnd
 local density=if supportsStart then .58 else .26
 local lastLayer
 local function visibility(dt)
- local below=player:GetAttribute("WildsLayer")=="cave"
+ local which=player:GetAttribute("WildsLayer") or "surface"
+ local deep=which=="deep"; local below=which~="surface"
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  local camera=workspace.CurrentCamera
  local sample=player:GetAttribute("WildsFogSample")
@@ -222,21 +224,21 @@ local function visibility(dt)
    clearance=math.max(0,sample.Y-Vector2.new(root.Position.X-sample.X,root.Position.Z-sample.Z).Magnitude)
   end
  end
- if lastLayer~=below then
+ if lastLayer~=which then
   atmosphere.Parent=if below then nil else Lighting
   if below then
-   Lighting.FogColor=Color3.new(0,0,0)
-   fogStart,fogEnd=Visibility.cave(clearance,offset)
+   Lighting.FogColor=if deep then Color3.fromRGB(19,31,51) else Color3.new(0,0,0)
+   fogStart,fogEnd=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
    Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
   else
    -- In case of an engine/client with a delayed atmosphere update.
    Lighting.FogEnd=100000; Lighting.FogStart=99999
   end
-  lastLayer=below
+  lastLayer=which
  end
  local alpha=1-math.exp(-dt*1.8)
  if below then
-  local a,b=Visibility.cave(clearance,offset)
+  local a,b=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
   fogStart+=(a-fogStart)*alpha; fogEnd+=(b-fogEnd)*alpha
   Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
  else
@@ -271,15 +273,16 @@ local function lighting()
  local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
  local hour=Cycle.hour(seconds)
  Lighting.ClockTime=hour
- local below=player:GetAttribute("WildsLayer")=="cave"
+ local which=player:GetAttribute("WildsLayer") or "surface"
+ local deep=which=="deep"; local below=which~="surface"
  -- Suppress the default moon disk at night (and all celestial bodies underground).
  -- Preserve the visible sun during the day; sky stars and the lighting cycle are independent.
  local showSun=not below and hour>=5.5 and hour<=18.5
  if sky.CelestialBodiesShown~=showSun then sky.CelestialBodiesShown=showSun end
  if below then
-  Lighting.Ambient=C(28,30,34); Lighting.OutdoorAmbient=C(19,23,27); Lighting.Brightness=.75; Lighting.ExposureCompensation=-.35
+  Lighting.Ambient=if deep then C(71,91,129) else C(28,30,34); Lighting.OutdoorAmbient=if deep then C(40,58,89) else C(19,23,27); Lighting.Brightness=if deep then 1.25 else .75; Lighting.ExposureCompensation=if deep then -.08 else -.35
   Lighting.ColorShift_Top=C(0,0,0); rays.Enabled=false
-  Lighting.FogColor=C(0,0,0)
+  Lighting.FogColor=if deep then C(19,31,51) else C(0,0,0)
   return
  end
  local a,b=frames[1],frames[#frames]

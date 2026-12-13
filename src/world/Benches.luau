@@ -4,6 +4,8 @@ local Models=require(RS:WaitForChild("ItemModels"))
 local Placement=require(RS:WaitForChild("Placement"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
+local Deep=require(script.Parent:WaitForChild("DeepCaves"))
+local Layers=require(RS:WaitForChild("LayerRules"))
 local B={}
 local F=require(RS:WaitForChild("FurnaceRules"))
 local lastTick
@@ -74,9 +76,10 @@ function B.place(player,point,turn,kind,candidate)
  if not at then return false,"Local inadequado para a bancada." end
  local pos=at.Position
  local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
- if player:GetAttribute("WildsLayer")=="cave" then
-  if not Caves.has(cx,cz) then return false,"Chunk não carregado." end
-  local f,h=Caves.height(pos.X,pos.Z)
+ if Layers.underground(player:GetAttribute("WildsLayer")) then
+  local gen=if player:GetAttribute("WildsLayer")=="deep" then Deep else Caves
+  if not gen.has(cx,cz) then return false,"Chunk não carregado." end
+  local f,h=gen.height(pos.X,pos.Z)
   if h<14 or (not candidate and math.abs(pos.Y-f)>4) or pos.Y+4>f+h then return false,"Sem espaço na caverna." end
  else
   if not Chunk.land(cx,cz) or not Chunk.has(cx,cz) then return false,"Escolha terra firme." end
@@ -100,7 +103,7 @@ function B.demolitionTarget(player,point,expected)
  if not hit.Instance:IsDescendantOf(expected) then return nil end
  for id,m in pairs(live) do if expected==m then
   local e=records[id]; if not e then return nil end
-  local cave=cf(e).Position.Y< -184; if cave~=(player:GetAttribute("WildsLayer")=="cave") then return nil end
+  if Layers.fromY(cf(e).Position.Y)~=(player:GetAttribute("WildsLayer") or "surface") then return nil end
   return e.kind or "bench",id
  end end
 end

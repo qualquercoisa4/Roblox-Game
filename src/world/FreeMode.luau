@@ -34,7 +34,7 @@ local function toggle(p)
  p:SetAttribute("WildsFlying",true)
  return "Flight enabled: Space up, Ctrl down, Shift faster."
 end
-local help="/help · /pos · /seed · /players · /items [name/ID] · /clear\n/mode <me|@username|all> <free|f|0|creative|c|survival|s|1>\n/give [me|@username|all] ITEM [amount]\n/tp <me|@username|all> <me|@username>\n/tp [me|@username|all] X Y Z [surface|cave]\n/spawn [me|@username|all] · /fly · /heal [me|@username|all]\n/reveal [me|@username|all] · /time day|night|0..23.99\n/invert · /locate · /piece · /water\nOwner: administrative commands in Free worlds. Guests: personal commands only while in Free mode. Use exact Roblox usernames with @."
+local help="/help · /pos · /seed · /players · /items [name/ID] · /clear\n/mode <me|@username|all> <free|f|0|creative|c|survival|s|1>\n/give [me|@username|all] ITEM [amount]\n/tp <me|@username|all> <me|@username>\n/tp [me|@username|all] X Y Z [surface|cave|deep]\n/spawn [me|@username|all] · /fly · /heal [me|@username|all]\n/reveal [me|@username|all] · /time day|night|0..23.99\n/invert · /locate · /piece · /water\nOwner: administrative commands in Free worlds. Guests: personal commands only while in Free mode. Use exact Roblox usernames with @."
 local function active()
  local result={}
  for _,who in ipairs(Players:GetPlayers()) do if ctx.ready(who) then table.insert(result,who) end end
@@ -137,7 +137,7 @@ local function execute(p,raw)
    coordinates={dr.Position.X,dr.Position.Y,dr.Position.Z,destination:GetAttribute("WildsLayer") or "surface"}
   elseif #args==3 or #args==4 then
    -- Relative coordinates are relative to each teleported player.
-  else return "Usage: /tp [me|@username|all] <@username|me> or X Y Z [surface|cave]" end
+  else return "Usage: /tp [me|@username|all] <@username|me> or X Y Z [surface|cave|deep]" end
   local rows={}; local moved=0
   for _,who in ipairs(list) do
    if who==destination then continue end
@@ -152,7 +152,7 @@ local function execute(p,raw)
    else
     x,y,z=Rules.coord(args[1],wr.Position.X),Rules.coord(args[2],wr.Position.Y),Rules.coord(args[3],wr.Position.Z)
     local requested=Rules.plain(args[4] or who:GetAttribute("WildsLayer") or "surface")
-    which=if requested=="surface" or requested=="superficie" then "surface" elseif requested=="cave" or requested=="caverna" then "cave" else nil
+    which=if requested=="surface" or requested=="superficie" then "surface" elseif requested=="cave" or requested=="caverna" then "cave" elseif requested=="deep" or requested=="profundas" then "deep" else nil
    end
    if not x or not y or not z or not which then return "Invalid coordinates or layer." end
    stop(who)
@@ -189,8 +189,8 @@ Run.Heartbeat:Connect(function()
    local nextPos=f.root.Position+dir*speed*.45
    if not ctx.loaded(p,nextPos) then dir=Vector3.zero end
    local y=f.root.Position.Y
-   local cave=p:GetAttribute("WildsLayer")=="cave"
-   local top,bottom=if cave then -190 else 172,if cave then -305 else -16
+   local which=p:GetAttribute("WildsLayer")
+   local top,bottom=if which=="deep" then -440 elseif which=="cave" then -190 else 172,if which=="deep" then -632 elseif which=="cave" then -305 else -16
    if (y>=top and dir.Y>0) or (y<=bottom and dir.Y<0) then dir=Vector3.new(dir.X,0,dir.Z) end
    local horizontal=Vector3.new(dir.X,0,dir.Z)
    if horizontal.Magnitude>.1 then f.orientation.CFrame=CFrame.lookAt(Vector3.zero,horizontal.Unit) end

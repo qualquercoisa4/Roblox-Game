@@ -121,6 +121,9 @@
         },
         "FreeModeUI": {
           "$path": "src/world/FreeMode.client.luau"
+        },
+        "DeepAudio": {
+          "$path": "src/world/DeepAudio.client.luau"
         }
       },
       "StarterCharacterScripts": {

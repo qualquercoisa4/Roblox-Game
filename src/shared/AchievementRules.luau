@@ -48,6 +48,9 @@ A.nodes={
  {id="hunger_meal",name="Estômago cheio",description="Coma uma refeição para recuperar pontos de fome.",goal="Recupere fome com alimento",target=1,icon="hare_cooked",parents={"cook"},x=11,y=5},
  {id="desert_visit",name="Mar de areia",description="Encontre e explore o deserto de dunas.",goal="Visite o deserto",target=1,icon="wood_hammer",parents={"journey"},x=3,y=6},
  {id="river_swim",name="Contra a correnteza",description="Entre nas águas de um rio no interior do mundo.",goal="Nade em um rio",target=1,icon="coal",parents={"journey"},x=4,y=6},
+ {id="deep_break",name="Além da rocha",description="Quebre uma rocha resistente com uma picareta de força 30% ou superior.",goal="Libere uma passagem profunda",target=1,icon="iron_pickaxe",parents={"iron_pick"},x=13,y=5},
+ {id="deep_enter",name="Ao coração do mundo",description="Desça por uma passagem aberta para explorar as Cavernas Profundas.",goal="Entre nas Cavernas Profundas",target=1,icon="iron_pickaxe",parents={"deep_break"},x=14,y=5},
+ {id="deep_crystal",name="Luz nas profundezas",description="Aproxime-se de uma formação de cristais luminosos nas Cavernas Profundas.",goal="Descubra uma formação de cristais",target=1,icon="torch",parents={"deep_enter"},x=15,y=5},
 }
 local v2={
  {id="journey",target=1,parents={}},
@@ -119,7 +122,7 @@ function A.unlocked(n,done)
  for _,id in ipairs(n.parents) do if not done[id] then return false end end
  return true
 end
-local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars","anvil_craft","anvil_place","iron_pick"}
+local main={"journey","tree","wood","bench_craft","bench","cave","rock","stone","iron","furnace_craft","furnace","bars","anvil_craft","anvil_place","iron_pick","deep_break","deep_enter","deep_crystal"}
 function A.next(state,previous)
  local done=A.completed(state)
  local function available(id) local n=A.byId[id]; return n and not done[id] and A.unlocked(n,done) end

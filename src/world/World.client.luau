@@ -19,6 +19,15 @@ local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(
 local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
 local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(210,146,52); hungerFill.Parent=hungerBox
 local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2
+local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
+local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(65,143,235); manaFill.Parent=manaBox
+local manaText=label(manaBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); manaText.ZIndex=2
+local function drawMana()
+ local n=player:GetAttribute("WildsMana") or 50
+ manaFill.Size=UDim2.fromScale(math.clamp(n/50,0,1),1); manaText.Text=string.format("%.0f / 50",n)
+ manaBox.Visible=healthBox.Visible and player:GetAttribute("WildsManaUnlocked")==true
+end
+player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
 local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
  hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
@@ -165,7 +174,7 @@ local function refresh()
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen")
  header.Visible=showTitle and not overlay.Visible and not blocked and not menuOpen
  healthBox.Visible=not overlay.Visible and not menuOpen and not blocked and workspace:GetAttribute("WorldReady")==true
- hungerBox.Visible=healthBox.Visible
+ hungerBox.Visible=healthBox.Visible; drawMana()
  pause.Visible=not overlay.Visible and not blocked
  notice.Visible=not blocked and not menuOpen
  saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and saveStatus.Text~="Salvo"

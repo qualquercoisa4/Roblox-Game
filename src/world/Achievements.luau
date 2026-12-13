@@ -20,6 +20,7 @@ function A.snapshot()
  local out={}; for p,state in pairs(states) do out[tostring(p.UserId)]=state end; return out
 end
 function A.remove(p) local state=states[p]; states[p]=nil; lastRequest[p]=nil; return state end
+function A.hasProgress(p,id) local state=states[p]; return state~=nil and ((state.progress[id] or 0)>0 or state.earned[id]==true) end
 function A.record(p,id,amount)
  if workspace:GetAttribute("WildsFreeWorld") then return end
  local state=states[p]; if not state then return end

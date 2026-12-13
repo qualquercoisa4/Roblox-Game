@@ -69,7 +69,9 @@ local function slash(c,start,aim,side)
  if flat.Magnitude<.01 then flat=hr.CFrame.LookVector end
  e.root=hr; e.start=start+.075; e.dir=flat.Unit; e.side=side or 1; e.localSwing=c==player.Character; e.active=true
  e.first=e.localSwing and (camera.CFrame.Position-hr.Position).Magnitude<5.5
- e.scale=if e.first then .35 else 1
+ local held=c:FindFirstChild("WildsHeld"); local kind=held and held:GetAttribute("Kind"); e.duration=if kind=="iron_daggers" then .105 elseif kind=="abissalite_sword" then .15 else .21
+ e.scale=(if e.first then .35 else 1)*(if kind=="iron_daggers" then .55 else 1)
+ for i,p in ipairs(e.parts) do p.Color=if kind=="abissalite_sword" then (if e.inner[i] then Color3.fromRGB(239,102,220) else Color3.fromRGB(103,222,255)) else (if e.inner[i] then Color3.fromRGB(191,214,164) else Color3.fromRGB(255,246,218)) end
  for i,p in ipairs(e.parts) do local size=e.sizes[i]*e.scale; p.Size=Vector3.new(math.max(.012,size.X),math.max(.001,size.Y),math.max(.001,size.Z)); p.Transparency=1 end
  if e.localSwing then play(swish) end
 end
@@ -112,7 +114,7 @@ Run.RenderStepped:Connect(function()
  end
  for _,e in ipairs(arcs) do
   if not e.active then continue end
-  local t=(now-e.start)/.21
+  local t=(now-e.start)/(e.duration or .21)
   if t>=1 or not e.root.Parent or not camera then e.active=false; for _,p in ipairs(e.parts) do p.Transparency=1 end; continue end
   local q=math.clamp(t,0,1)
   local basis

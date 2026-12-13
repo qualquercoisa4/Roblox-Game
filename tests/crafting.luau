@@ -198,3 +198,13 @@ for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","trian
  assert(Items.recipeCategory("stone_"..k)=="construction")
 end
 print("Snow ruin loot guarantees and stone catalogue passed")
+
+-- Locate and teleport use actual saved sites and safe exterior arrival.
+local sites={{x=100,y=42,z=20},{x=-100,y=35,z=50}}
+local site,dist=RuinRules.nearest(sites,90,20)
+assert(site==sites[1] and dist==10)
+assert(RuinRules.nearest(sites,-90,50)==sites[2])
+assert(RuinRules.nearest({},0,0)==nil)
+local x,y,z=RuinRules.arrival(sites[1]); assert(x==93.6 and y==0 and z==43)
+assert(RuinRules.isTarget("ruins") and RuinRules.isTarget("ruinas") and not RuinRules.isTarget("forest"))
+print("Ruin locate and exterior teleport target passed")

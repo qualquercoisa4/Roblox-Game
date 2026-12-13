@@ -4,6 +4,8 @@ local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
 local Rules=require(RS:WaitForChild("CommandRules"))
 local Items=require(RS:WaitForChild("Items"))
+local RuinRules=require(RS:WaitForChild("RuinRules"))
+local Ruins=require(script.Parent:WaitForChild("SnowRuins"))
 local event=Instance.new("RemoteEvent"); event.Name="FreeModeEvent"; event.Parent=RS
 local M={}
 local ctx,flights,rate=nil,{},{}
@@ -34,7 +36,7 @@ local function toggle(p)
  p:SetAttribute("WildsFlying",true)
  return "Flight enabled: Space up, Ctrl down, Shift faster."
 end
-local help="/help · /pos · /seed · /players · /items [name/ID] · /clear\n/mode <me|@username|all> <free|f|0|creative|c|survival|s|1>\n/give [me|@username|all] ITEM [amount]\n/tp <me|@username|all> <me|@username>\n/tp [me|@username|all] X Y Z [surface|cave|deep]\n/spawn [me|@username|all] · /fly · /heal [me|@username|all]\n/reveal [me|@username|all] · /time day|night|0..23.99\n/invert · /locate · /piece · /water\nOwner: administrative commands in Free worlds. Guests: personal commands only while in Free mode. Use exact Roblox usernames with @."
+local help="/help · /pos · /seed · /players · /items [name/ID] · /clear\n/mode <me|@username|all> <free|f|0|creative|c|survival|s|1>\n/give [me|@username|all] ITEM [amount]\n/tp <me|@username|all> <me|@username>\n/tp [me|@username|all] X Y Z [surface|cave|deep]\n/spawn [me|@username|all] · /fly · /heal [me|@username|all]\n/reveal [me|@username|all] · /time day|night|0..23.99\n/locate ruins · /tp [me|@username|all] ruins\n/invert · /piece · /water\nOwner: administrative commands in Free worlds. Guests: personal commands only while in Free mode. Use exact Roblox usernames with @."
 local function active()
  local result={}
  for _,who in ipairs(Players:GetPlayers()) do if ctx.ready(who) then table.insert(result,who) end end
@@ -85,7 +87,12 @@ local function execute(p,raw)
   end
   return string.format("Mode set to %s for %d player(s). Achievements remain disabled.",value,#list)
  end
- if cmd=="locate" then return "This structure or biome is not implemented yet." end
+ if cmd=="locate" then
+  if #args~=1 or not RuinRules.isTarget(Rules.plain(args[1])) then return "Usage: /locate ruins" end
+  local site,distance=Ruins.nearest(at.X,at.Z)
+  if not site then return "Nenhuma Ruína Nevada foi gerada neste mundo. Não há local registrado." end
+  return string.format("Ruínas Nevadas (%d no mundo) · X %.1f · Y %.1f · Z %.1f · superfície · distância horizontal %.0f m",#Ruins.sites(),site.x,site.y,site.z,distance/4)
+ end
  if cmd=="piece" or cmd=="water" then return "Construction World command: not implemented yet." end
  if cmd=="time" then
   if not workspace:GetAttribute("WildsFreeWorld") or not ctx.owner(p) then return "Only the Free world owner can change time." end
@@ -125,9 +132,12 @@ local function execute(p,raw)
    end
    return string.format("%s: %d/%d player(s).",cmd,count,#list)
   end
-  local destination,coordinates
+  local destination,coordinates,ruinTarget
   if cmd=="spawn" then
    if #args~=0 then return "Usage: /spawn [me|@username|all]" end
+  elseif #args==1 and RuinRules.isTarget(Rules.plain(args[1])) then
+   ruinTarget=true
+   if #Ruins.sites()==0 then return "Nenhuma Ruína Nevada foi gerada neste mundo. Não há destino registrado." end
   elseif #args==1 and Rules.isSelector(args[1]) then
    local dest=targets(p,args[1])
    if #dest~=1 then return "Select exactly one destination player." end
@@ -137,7 +147,7 @@ local function execute(p,raw)
    coordinates={dr.Position.X,dr.Position.Y,dr.Position.Z,destination:GetAttribute("WildsLayer") or "surface"}
   elseif #args==3 or #args==4 then
    -- Relative coordinates are relative to each teleported player.
-  else return "Usage: /tp [me|@username|all] <@username|me> or X Y Z [surface|cave|deep]" end
+  else return "Usage: /tp [me|@username|all] <@username|me> or X Y Z [surface|cave|deep] or ruins" end
   local rows={}; local moved=0
   for _,who in ipairs(list) do
    if who==destination then continue end
@@ -145,6 +155,9 @@ local function execute(p,raw)
    if not wr or not ctx.ready(who) then table.insert(rows,"@"..who.Name..": unavailable"); continue end
    local x,y,z,which
    if cmd=="spawn" then x,y,z,which=0,0,0,"surface"
+   elseif ruinTarget then
+    local site=Ruins.nearest(wr.Position.X,wr.Position.Z)
+    x,y,z=RuinRules.arrival(site); which="surface"
    elseif coordinates then
     x,y,z,which=table.unpack(coordinates)
     -- Separate arrivals around the destination to avoid collision.

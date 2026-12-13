@@ -77,6 +77,7 @@ function M.init(record)
  return true
 end
 function M.sites() return sites end
+function M.nearest(x,z) return Rules.nearest(sites,x,z) end
 function M.contains(x,z)
  for _,s in ipairs(sites) do if math.abs(x-s.x)<17 and math.abs(z-s.z)<23 then return true end end
  return false

@@ -15,4 +15,20 @@ function R.loot(rng,count)
  end
  return out
 end
+-- Horizontal nearest site works even from a different world layer.
+function R.nearest(sites,x,z)
+ local best,dist=nil,math.huge
+ for _,site in ipairs(sites) do
+  local d=(site.x-x)^2+(site.z-z)^2
+  if d<dist then best,dist=site,d end
+ end
+ return best,if best then math.sqrt(dist) else nil
+end
+function R.isTarget(token)
+ return token=="ruins" or token=="ruin" or token=="ruinas" or token=="ruina" or token=="snow_ruins"
+end
+-- The entrance is on the positive-Z side of the ruin, clear of its roof.
+function R.arrival(site)
+ return site.x-6.4,0,site.z+23
+end
 return R

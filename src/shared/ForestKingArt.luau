@@ -171,6 +171,23 @@ function Art.ancestralTree(at,height)
  m:PivotTo(at or CFrame.identity)
  return m
 end
+-- Sacred canopy: solid low-poly volumes, rather than two WedgeParts for every triangle.
+-- Each cluster uses 9 parts irrespective of triangle count. Crown positions/sizes stay unchanged.
+local function sacredLeaf(parent,pos,size,col,yaw)
+ local cf=CFrame.new(pos)*CFrame.Angles(0,yaw,0)
+ local x,y,z=size.X,size.Y,size.Z
+ part(parent,"LeafCore",V(x*.68,y*.56,z*.68),cf,col,Enum.Material.LeafyGrass,false)
+ for i=0,3 do
+  local a=i*math.pi/2
+  local w,d=if i%2==0 then x else z,if i%2==0 then z else x
+  for _,side in ipairs({-1,1}) do
+   local p=Instance.new("WedgePart"); p.Name="LeafFacet"; p.Size=V(w*.77,y*.44,d*.49)
+   p.CFrame=cf*CFrame.Angles(0,a,0)*CFrame.new(0,side*y*.20,-d*.19)*CFrame.Angles(0,0,if side<0 then math.pi else 0)
+   p.Color=col:Lerp(if side>0 then C(255,255,255) else C(0,0,0),.045*(i+1))
+   p.Material=Enum.Material.LeafyGrass; p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false; p.Parent=parent
+  end
+ end
+end
 -- Sacred Tree matches BPG7's pale gold wood, mint crowns, twin halo and motes.
 Art.SacredHeight=28
 function Art.sacredTree(at)
@@ -188,8 +205,8 @@ function Art.sacredTree(at)
   local b=group(m,"SacredBranch"..i,base)
   loft(b,{{base,1.35,1.3},{base+d*2.4+V(0,2.5,0),.95,.9},{tip-d*1.5-V(0,1.3,0),.52,.55},{tip,.08,.09}},6,branchGold,Enum.Material.Wood,false)
   local crown=group(m,"SacredCrown"..i,tip)
-  for j=0,5 do local q=j*math.pi/3; lobe(crown,"Leaf",tip+V(math.cos(q)*2.25,.6+(j%3)*.6,math.sin(q)*2.25),V(5.8,5.0,5.8),if j%2==0 then C(146,213,160) else C(220,240,163),6,3,q,Enum.Material.LeafyGrass,false) end
-  lobe(crown,"CrownTop",tip+V(0,2.6,0),V(7.4,6.1,7),C(241,239,186),7,3,.2,Enum.Material.LeafyGrass,false)
+  for j=0,5 do local q=j*math.pi/3; sacredLeaf(crown,tip+V(math.cos(q)*2.25,.6+(j%3)*.6,math.sin(q)*2.25),V(5.8,5.0,5.8),if j%2==0 then C(146,213,160) else C(220,240,163),q) end
+  sacredLeaf(crown,tip+V(0,2.6,0),V(7.4,6.1,7),C(241,239,186),.2)
  end
  local halo=group(m,"SacredHalo",V(.4,21,0))
  for i=0,1 do
@@ -202,7 +219,7 @@ function Art.sacredTree(at)
  end
  local lightRoot=part(m,"Aura",V(.1,.1,.1),CFrame.new(0,13,0),C(230,255,196),Enum.Material.Neon,false); lightRoot.Transparency=1
  local light=Instance.new("PointLight"); light.Color=C(230,255,196); light.Range=34; light.Brightness=2; light.Shadows=false; light.Parent=lightRoot
- local motes=Instance.new("ParticleEmitter"); motes.Texture="rbxasset://textures/particles/sparkles_main.dds"; motes.Color=ColorSequence.new(C(255,240,177)); motes.LightEmission=.75; motes.Rate=10; motes.Lifetime=NumberRange.new(1.4,2.8); motes.Speed=NumberRange.new(1,4); motes.SpreadAngle=Vector2.new(180,180); motes.Acceleration=V(0,1.5,0); motes.Size=NumberSequence.new(.24); motes.Parent=lightRoot
+ local motes=Instance.new("ParticleEmitter"); motes.Texture="rbxasset://textures/particles/sparkles_main.dds"; motes.Color=ColorSequence.new(C(255,240,177)); motes.LightEmission=.75; motes.Rate=8; motes.Lifetime=NumberRange.new(1.4,2.8); motes.Speed=NumberRange.new(1,4); motes.SpreadAngle=Vector2.new(180,180); motes.Acceleration=V(0,1.5,0); motes.Size=NumberSequence.new(.24); motes.Parent=lightRoot
  m:PivotTo(at or CFrame.identity)
  return m
 end

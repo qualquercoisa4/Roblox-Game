@@ -25,12 +25,23 @@ local function build(e)
  local m=Art.sacredTree(CFrame.identity)
  local groups={}
  for _,g in ipairs(m:GetChildren()) do
-  if g:IsA("Model") then table.insert(groups,{model=g,name=g.Name,at=g:GetPivot(),scale=1}) end
+  if g:IsA("Model") then
+   local at=g:GetPivot(); local parts={}
+   for _,p in ipairs(g:GetDescendants()) do
+    if p:IsA("BasePart") then table.insert(parts,{part=p,cf=at:ToObjectSpace(p.CFrame),size=p.Size}) end
+   end
+   table.insert(groups,{model=g,name=g.Name,at=at,scale=-1,parts=parts})
+  end
  end
  e.art=m; e.groups=groups; e.aura=m:FindFirstChild("Aura")
- m.Parent=folder; e.last=-1; e.grown=false
+ e.parts={}; e.frames={}; e.last=-1; e.grown=false; e.halo=nil
+ for _,g in ipairs(groups) do if g.name=="SacredHalo" then e.halo=g end end
+ -- Never insert a full-size tree and then shrink it in the following frame.
+ m:PivotTo(e.at); m.Parent=folder
 end
 local function animate(e,t,age)
+ local parts,frames=e.parts,e.frames
+ table.clear(parts); table.clear(frames)
  local rise=smooth(.02,.76,t); local unfold=smooth(.23,.95,t); local rootGrow=smooth(0,.4,t)
  for _,g in ipairs(e.groups) do
   local at=g.at; local name=g.name; local pos=at.Position; local scale=1; local turn=CFrame.identity
@@ -47,13 +58,21 @@ local function animate(e,t,age)
   elseif name=="SacredHalo" then
    scale=math.max(.012,smooth(.55,1,t)); pos=V(pos.X,pos.Y*rise,pos.Z); turn=CFrame.Angles(0,age*.13,0)
   end
-  if math.abs(g.scale-scale)>.004 or (t>=1 and g.scale~=1) then g.model:ScaleTo(scale); g.scale=scale end
-  g.model:PivotTo(e.at*CFrame.new(pos)*at.Rotation*turn)
+  local changed=math.abs(g.scale-scale)>.012 or (t>=1 and g.scale~=1)
+  if changed then g.scale=scale else scale=g.scale end
+  local cf=e.at*CFrame.new(pos)*at.Rotation*turn
+  for _,info in ipairs(g.parts) do
+   if changed then
+    local s=info.size*scale; info.part.Size=V(math.max(.001,s.X),math.max(.001,s.Y),math.max(.001,s.Z))
+   end
+   table.insert(parts,info.part); table.insert(frames,cf*CFrame.new(info.cf.Position*scale)*info.cf.Rotation)
+  end
  end
+ if #parts>0 then workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged) end
  if e.aura then
   e.aura.CFrame=e.at*CFrame.new(0,13*rise,0)
   local light=e.aura:FindFirstChildOfClass("PointLight"); if light then light.Brightness=2*smooth(.10,.92,t) end
-  local motes=e.aura:FindFirstChildOfClass("ParticleEmitter"); if motes then motes.Rate=12*smooth(0,1,t) end
+  local motes=e.aura:FindFirstChildOfClass("ParticleEmitter"); if motes then motes.Rate=8*smooth(0,1,t) end
  end
  e.grown=t>=1
 end
@@ -62,17 +81,29 @@ Tags:GetInstanceAddedSignal("WildsSacredTree"):Connect(function(m) task.defer(ad
 Tags:GetInstanceRemovedSignal("WildsSacredTree"):Connect(remove)
 local last=0
 Run.Heartbeat:Connect(function()
- local now=workspace:GetServerTimeNow(); if now-last<.05 then return end; last=now
+ local now=workspace:GetServerTimeNow(); if now-last<1/12 then return end; last=now
  local camera=workspace.CurrentCamera; if not camera then return end
+ local built=false
  for m,e in pairs(visuals) do
   if not m.Parent then remove(m); continue end
   local distance=(camera.CFrame.Position-e.at.Position).Magnitude
-  if distance>210 then if e.art then e.art:Destroy(); e.art=nil end; continue end
-  if not e.art then build(e) end
+  if distance>250 then
+   if e.art then e.art:Destroy(); e.art=nil; e.groups=nil; e.halo=nil; e.parts=nil; e.frames=nil; e.aura=nil end
+   continue
+  end
+  if not e.art then
+   if distance>195 or built then continue end
+   build(e); built=true
+  end
   local age=math.max(0,now-e.born); local t=math.clamp(age/7,0,1)
   if not e.grown then animate(e,t,age)
-  else
-   for _,g in ipairs(e.groups) do if g.name=="SacredHalo" then g.model:PivotTo(e.at*g.at*CFrame.Angles(0,age*.13,0)); break end end
+  elseif e.halo and distance<135 and now-(e.lastHalo or 0)>.20 then
+   e.lastHalo=now
+   -- No updates to the mature tree geometry. Only the small halo rotates nearby.
+   local g=e.halo; local cf=e.at*g.at*CFrame.Angles(0,age*.13,0)
+   local parts,frames=e.parts,e.frames; table.clear(parts); table.clear(frames)
+   for _,info in ipairs(g.parts) do table.insert(parts,info.part); table.insert(frames,cf*info.cf) end
+   workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
   end
  end
 end)

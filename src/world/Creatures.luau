@@ -35,11 +35,11 @@ local function surface(at,strict,kind)
  end
  if not Chunk.has(x,z) then return nil end
  local biome=Chunk.land(x,z) and Chunk.biome(at.X,at.Z) or "beach"
- if kind=="penguin" or kind=="frozen_skeleton" then if biome~="snow" then return nil end elseif kind=="boar" then if biome~="desert" then return nil end elseif kind=="skeleton" then if not Chunk.land(x,z) then return nil end elseif biome=="desert" or biome=="snow" then return nil end
+ if kind=="penguin" or kind=="frozen_skeleton" then if biome~="snow" then return nil end elseif kind=="boar" then if biome~="desert" then return nil end elseif kind=="skeleton" then if not Chunk.land(x,z) then return nil end elseif kind~="slime" and (biome=="desert" or biome=="snow") then return nil end
  local y=Chunk.height(at.X,at.Z)
  local hit=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-26,0),surfaceRay)
  if not hit or (strict and hit.Normal.Y<.76) then return nil end
- if kind=="penguin" then local ice=Water.iceAt(hit.Position); if ice then return Vector3.new(at.X,ice,at.Z) end end
+ if kind=="penguin" or kind=="slime" then local ice=Water.iceAt(hit.Position); if ice then return Vector3.new(at.X,ice,at.Z) end end
  local sea=Water.surfaceAt(hit.Position)
  if sea and sea-hit.Position.Y>.4 then return nil end
  return hit.Position
@@ -505,6 +505,9 @@ function M.tick(contexts)
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=surface(pos,false,e.kind)
+  -- A hopping surface slime can briefly be above a river/biome seam. Keep it
+  -- while airborne over an already loaded chunk so the next landing can resolve.
+  if not g and e.kind=="slime" and not e.grounded and Chunk.has(math.floor(pos.X/64),math.floor(pos.Z/64)) then g=e.feet end
   if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
   if cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)

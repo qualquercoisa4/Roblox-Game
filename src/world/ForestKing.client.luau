@@ -16,11 +16,19 @@ local function parse(model)
  local id,stamp=(model:GetAttribute("KingClip") or "idle:0"):match("^([%a_]+):([%d%.]+)$")
  return if id and Motion.ById[id] then id else "idle",tonumber(stamp) or 0
 end
+local function worldBase(model,root)
+ local at=V(root.Position.X,model:GetAttribute("GroundY") or (root.Position.Y-7),root.Position.Z)
+ local heading=model:GetAttribute("KingHeading")
+ if typeof(heading)~="Vector3" or heading.Magnitude<.01 then heading=root.CFrame.LookVector end
+ heading=V(heading.X,0,heading.Z)
+ if heading.Magnitude<.01 then heading=V(0,0,-1) end
+ return CFrame.lookAt(at,at+heading)
+end
 local function create(model,root)
  local scale=model:GetAttribute("KingScale") or (30.25/19.25)
  local king=Art.forestKing(CFrame.identity)
  local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=king:WaitForChild("Torso")
- local base=CFrame.new(root.Position.X,model:GetAttribute("GroundY") or (root.Position.Y-7),root.Position.Z)*root.CFrame.Rotation
+ local base=worldBase(model,root)
  local torso=king:WaitForChild("Torso")
 local jaw=torso:WaitForChild("Face"):WaitForChild("JawHinge")
 local function localPosition(m) return m:GetPivot().Position end
@@ -151,7 +159,7 @@ end
  local function update(dt,now,distance)
   local id,start=parse(model); local t=math.max(0,now-start)
   local pose=Motion.sample(id,if id=="idle" then now%120 else t)
-  local targetBase=CFrame.new(root.Position.X,model:GetAttribute("GroundY") or (root.Position.Y-7),root.Position.Z)*root.CFrame.Rotation
+  local targetBase=worldBase(model,root)
   base=base:Lerp(targetBase,math.clamp(dt*20,0,1))
   if now-last<(if distance>105 then 1/18 else 1/30) then return end
   last=now
@@ -192,6 +200,7 @@ end
  end
  local function dispose()
   king:Destroy(); tree:Destroy(); groundMini:Destroy(); marker:Destroy(); dustRoot:Destroy()
+  table.clear(parts); table.clear(original); table.clear(region); table.clear(frames); table.clear(arms)
  end
  return {update=update,dispose=dispose,model=model,root=root}
 end

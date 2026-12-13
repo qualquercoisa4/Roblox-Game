@@ -55,6 +55,7 @@ local function setRoot()
  e.root.CFrame=cf
  e.feet=e.pos
  e.model:SetAttribute("GroundY",e.pos.Y)
+ e.model:SetAttribute("KingHeading",e.dir)
 end
 local function clip(id)
  e.clip=id; e.started=workspace:GetServerTimeNow(); e.prev=-.001; e.hitPlayers={}; e.jumpIndex=-1; e.from=nil; e.goal=nil; e.treeCut=false
@@ -147,8 +148,14 @@ local function safeGoal(at)
  return e.pos
 end
 local function face(at,dt)
- local d=unit(flat(at-e.pos))
- e.dir=unit(e.dir:Lerp(d,math.clamp(dt*10,0,1)))
+ local delta=flat(at-e.pos)
+ if delta.Magnitude<.05 then return end
+ local d=delta.Unit
+ -- Signed yaw avoids the zero-vector singularity of lerping opposite headings.
+ local a=math.atan2(e.dir.X,-e.dir.Z); local b=math.atan2(d.X,-d.Z)
+ local turn=(b-a+math.pi)%(2*math.pi)-math.pi
+ local yaw=a+math.clamp(turn,-dt*10,dt*10)
+ e.dir=V(math.sin(yaw),0,-math.cos(yaw))
 end
 local function treeNear()
  local best,dist=nil,60
@@ -249,6 +256,8 @@ function B.tick(contexts,dt)
    elseif e.cooldown<=0 then
     local tree=treeNear()
     if tree then e.tree=tree; local r=rng:NextNumber(); e.treeAttack=if e.rank==4 and r<.34 then "spit" elseif e.rank>=3 and r<.70 then "direct" else "roll"; clip("walk")
+     local heading=unit(flat(target.root.Position-e.pos)); local right=V(-heading.Z,0,heading.X)
+     e.walkHeading=heading; e.walkGoal=safeGoal(tree.model:GetPivot().Position-right*16-heading*7.5)
     else clip("slam") end
    else clip("slam") end
   end
@@ -261,10 +270,13 @@ function B.tick(contexts,dt)
    if e.jumpIndex~=index then
     e.jumpIndex=index; e.from=e.pos
     local aim=target.root.Position; if high then aim-=unit(flat(aim-e.pos))*12 end
-    e.goal=safeGoal(aim); face(e.goal,1); e.model:SetAttribute("LandingGoal",e.goal)
+    e.goal=safeGoal(aim); face(e.goal,dt); e.model:SetAttribute("LandingGoal",e.goal)
    end
    local start,finish=if high then .4 else .48,if high then 1.68 else 1.33
-   if phase>=start and phase<=finish then
+   if phase<start then face(e.goal,dt)
+   elseif phase<=finish then
+    local delta=flat(e.goal-e.from)
+    if delta.Magnitude>.05 then e.dir=delta.Unit end
     e.pos=e.from:Lerp(e.goal,math.clamp((phase-start)/(finish-start),0,1))
    end
    local hitTime=(if high then 0 else index*1.81)+finish
@@ -276,13 +288,22 @@ function B.tick(contexts,dt)
   if not tree or not tree.model.Parent then e.cooldown=3; clip("idle")
   else
    local at=tree.model:GetPivot().Position
-   local heading=unit(flat(target.root.Position-e.pos)); local right=V(-heading.Z,0,heading.X)
-   local goal=safeGoal(at-right*16-heading*7.5)
-   face(target.root.Position,dt)
-   local step=flat(goal-e.pos); local g=ground(e.pos+unit(step)*math.min(step.Magnitude,14*dt)); if g then e.pos=g end
-   if step.Magnitude<3 or t>=3.6 then
-    if flat(at-e.pos).Magnitude<30 then clip(e.treeAttack); e.model:SetAttribute("TreeOrigin",at)
-    else e.cooldown=3; clip("idle") end
+   local goal=e.walkGoal or safeGoal(at)
+   local step=flat(goal-e.pos)
+   if step.Magnitude>1.2 and t<3.6 then
+    face(goal,dt)
+    -- Do not slide sideways while turning; advance only as the facing aligns.
+    if e.dir:Dot(step.Unit)>.86 then
+     local g=ground(e.pos+step.Unit*math.min(step.Magnitude,14*dt))
+     if g then e.pos=g end
+    end
+   else
+    if flat(at-e.pos).Magnitude>30 then e.cooldown=3; clip("idle")
+    else
+     local direction=e.walkHeading or unit(flat(target.root.Position-e.pos))
+     face(e.pos+direction*20,dt)
+     if e.dir:Dot(direction)>.995 then clip(e.treeAttack); e.model:SetAttribute("TreeOrigin",at) end
+    end
    end
   end
  elseif id=="roll" or id=="direct" or id=="spit" then

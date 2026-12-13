@@ -27,6 +27,7 @@ local function shell(parent,limb,size,style)
    p("Rivet",side*.62,.22,-.26,.06,.09,.09,bright)
   end
  elseif style=="chest" then
+  p("ChestLining",0,0,0,1.065,1.045,1.075,shadow)
   p("Breastplate",0,.12,-.55,.91,.72,.14,steel,-5)
   p("Backplate",0,.10,.55,.94,.72,.14,shadow,5)
   p("CentralRidge",0,.10,-.635,.095,.65,.07,bright,-5)
@@ -37,18 +38,38 @@ local function shell(parent,limb,size,style)
   end
   p("LowerBand",0,-.33,-.53,.96,.18,.16,shadow)
  elseif style=="shoulder" then
+  p("UpperArmLining",0,-.01,0,1.08,1.085,1.09,shadow)
   p("Pauldron",0,.34,0,1.23,.33,1.21,steel)
   p("ShoulderBand",0,.12,-.56,1.05,.22,.15,bright)
+  p("UpperArmPlate",0,-.21,-.56,1.04,.54,.14,steel)
+  p("RearArmPlate",0,-.20,.56,1.04,.56,.14,steel)
+ elseif style=="forearm" then
+  p("BracerLining",0,0,0,1.09,1.10,1.10,shadow)
+  p("BracerFront",0,0,-.57,1.05,.85,.16,steel)
+  p("BracerBack",0,0,.57,1.05,.85,.16,steel)
+  p("BracerRidge",0,0,-.66,.17,.70,.06,bright)
+  p("Cuff",0,-.42,0,1.17,.19,1.16,steel)
+ elseif style=="glove" then
+  p("GauntletLining",0,0,0,1.10,1.10,1.10,shadow)
+  p("KnucklePlate",0,-.09,-.55,1.10,.66,.17,steel)
  elseif style=="waist" then
+  p("HipLining",0,0,0,1.08,1.14,1.10,shadow)
+  p("HipFront",0,-.15,-.57,1.02,.62,.15,steel)
+  p("HipBack",0,-.15,.57,1.02,.62,.15,steel)
   p("Belt",0,.12,-.54,1.04,.23,.15,leather)
   p("Buckle",0,.12,-.65,.23,.19,.09,bright)
  elseif style=="leg" then
+  p("LegLining",0,0,0,1.10,1.09,1.10,shadow)
+  p("RearPlate",0,0,.57,.97,.90,.16,steel)
   p("Greave",0,.03,-.54,.91,.88,.15,steel)
   p("Ridge",0,.03,-.635,.13,.78,.05,bright)
   for _,side in ipairs({-1,1}) do p("SidePlate",side*.52,.03,0,.14,.85,.85,shadow) end
   p("UpperBand",0,.39,-.55,.98,.13,.17,bright)
  elseif style=="boot" then
-  p("Toe",0,.03,-.15,1.04,.62,1.12,steel)
+  p("BootLining",0,0,0,1.10,1.08,1.10,shadow)
+  p("Toe",0,.03,-.15,1.15,.82,1.12,steel)
+  p("Heel",0,.0,.42,1.12,.87,.35,steel)
+  p("Sole",0,-.48,0,1.17,.14,1.20,shadow)
  end
 end
 function A.icon(kind)
@@ -63,7 +84,7 @@ function A.icon(kind)
  end
  m.PrimaryPart=m:FindFirstChildWhichIsA("BasePart",true); m.PrimaryPart.PivotOffset=m.PrimaryPart.CFrame:ToObjectSpace(CFrame.identity); return m
 end
-local groups={head={{"Head","head"}},chest={{"UpperTorso","chest"},{"LeftUpperArm","shoulder"},{"RightUpperArm","shoulder"},{"Torso","chest"},{"Left Arm","shoulder"},{"Right Arm","shoulder"}},legs={{"LowerTorso","waist"},{"LeftUpperLeg","leg"},{"RightUpperLeg","leg"},{"LeftLowerLeg","leg"},{"RightLowerLeg","leg"},{"LeftFoot","boot"},{"RightFoot","boot"},{"Left Leg","leg"},{"Right Leg","leg"}}}
+local groups={head={{"Head","head"}},chest={{"UpperTorso","chest"},{"LeftUpperArm","shoulder"},{"RightUpperArm","shoulder"},{"LeftLowerArm","forearm"},{"RightLowerArm","forearm"},{"LeftHand","glove"},{"RightHand","glove"},{"Torso","chest"},{"Left Arm","shoulder"},{"Right Arm","shoulder"}},legs={{"LowerTorso","waist"},{"LeftUpperLeg","leg"},{"RightUpperLeg","leg"},{"LeftLowerLeg","leg"},{"RightLowerLeg","leg"},{"LeftFoot","boot"},{"RightFoot","boot"},{"Left Leg","leg"},{"Right Leg","leg"}}}
 local cosmetics=setmetatable({},{__mode="k"})
 -- Classify cosmetics by body region, not by whether ANY armor is equipped.
 local accessorySlots={
@@ -156,7 +177,7 @@ function A.apply(character,gear)
  -- Run even on cached armor fits: avatar appearance can finish loading after equipment.
  syncCosmetics(character,gear)
  local old=character:FindFirstChild("WildsArmor")
- local signature={}
+ local signature={"wrap-v2"}
  for _,key in ipairs({"head","chest","legs"}) do
   table.insert(signature,tostring(gear[key]))
   if gear[key] then for _,entry in ipairs(groups[key]) do local limb=character:FindFirstChild(entry[1]); if limb and limb:IsA("BasePart") then table.insert(signature,limb.Name..tostring(limb.Size)) end end end
@@ -172,6 +193,10 @@ function A.apply(character,gear)
     if limb and limb:IsA("BasePart") then shell(m,limb,limb.Size,entry[2]) end
    end
   end
+ end
+ if gear.chest and not gear.legs then
+  local lower=character:FindFirstChild("LowerTorso")
+  if lower and lower:IsA("BasePart") then shell(m,lower,lower.Size,"waist") end
  end
  m.Parent=character
 end

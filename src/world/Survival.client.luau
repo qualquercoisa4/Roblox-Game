@@ -667,7 +667,7 @@ local function cycleAmmo()
  for n=1,#Items.Arrows do local id=Items.Arrows[(i+n-1)%#Items.Arrows+1]; if ammoCount(id)>0 then ammoPreference=id; break end end
 end
 ammoButton.Activated:Connect(cycleAmmo)
-Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and s.id=="wood_bow" or false; if ammoButton.Visible then local id=chosenAmmo(); ammoButton.Text=if id then Items.Definitions[id].name.." ×"..ammoCount(id).." [Q]" else "Sem flechas" end end)
+Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and s.id=="wood_bow" or false; if ammoButton.Visible then local id=chosenAmmo(); ammoButton.Text=if id then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled then "" else " [Q]") else "Sem flechas" end end)
 local function attack(target,screen)
  if not ready() or open then return end
  if not slots[selected] then return end
@@ -679,6 +679,12 @@ local function attack(target,screen)
   local cam=workspace.CurrentCamera; if not cam then return end
   local ray=if screen then cam:ViewportPointToRay(screen.X,screen.Y) else nil
   local dir=if ray then ray.Direction else cam.CFrame.LookVector
+  local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if ray and hr then
+   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
+   local hit=workspace:Raycast(ray.Origin,ray.Direction*180,q); local at=if hit then hit.Position else ray.Origin+ray.Direction*180
+   local delta=at-(hr.Position+Vector3.new(0,1.1,0)); if delta.Magnitude>.1 then dir=delta.Unit end
+  end
   lastSwing=os.clock(); local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",nil) end
   remote:FireServer("attack",target,dir,ammo); return
  end
@@ -1091,14 +1097,14 @@ local function animateCharacter(c,dt)
   if draw then draw.Position=Vector3.new(0,0,.27+pull*.85) end
   local ammo=c:GetAttribute("WildsBowAmmo"); local tipColor=if ammo=="arrow_iron" then Color3.fromRGB(180,195,200) elseif ammo=="arrow_tusk" then Color3.fromRGB(226,211,168) else Color3.fromRGB(154,160,151)
   for _,name in ipairs({"NockedShaft","NockedTip","NockedFeather"}) do
-   local part=bow:FindFirstChild(name); if part then part.Transparency=if drawing then 0 else 1; if name=="NockedTip" then part.Color=tipColor end
+   local part=bow:FindFirstChild(name); if part then part.Transparency=if drawing then (if c:GetAttribute("WildsStealth") then .7 else 0) else 1; if name=="NockedTip" then part.Color=tipColor end
     local w=part:FindFirstChildWhichIsA("Weld"); if w then local original=w:GetAttribute("BowRest"); if not original then original=w.C0; w:SetAttribute("BowRest",original) end; w.C0=original*CFrame.new(0,0,pull*.85) end
    end
   end
   -- Left arm presents the bow, right hand pulls the string toward the cheek; release follows through.
   local pose=if drawing then 1 elseif release then math.max(0,1-(t-duration)/.22) else .22
   crouchPose(joints.ls,82,0,pose); crouchPose(joints.le,-8,0,pose)
-  offset(joints.arm,70+pull*26,-18-pull*27,24+pull*38); offset(joints.elbow,45+pull*63,0,0); offset(joints.waist,-3,if drawing then -18*pull else 0,0)
+  offset(joints.arm,(70+pull*26)*pose,(-18-pull*27)*pose,(24+pull*38)*pose); offset(joints.elbow,(45+pull*63)*pose,0,0); offset(joints.waist,-3*pose,if drawing then -18*pull else 0,0)
   return
  end
  local eat=c:GetAttribute("WildsEatingAt")

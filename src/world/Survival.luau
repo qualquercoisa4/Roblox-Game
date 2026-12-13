@@ -434,7 +434,7 @@ local function fireBow(target,aim,preferred)
  local dir=aim.Unit; local layer=p:GetAttribute("WildsLayer") or "surface"; local bow=slot.id; local delayTime=cfg.Draw/factor
  lastAttack=os.clock(); c:SetAttribute("WildsBowAmmo",ammo); c:SetAttribute("WildsBowDuration",delayTime); c:SetAttribute("WildsBowAim",dir); c:SetAttribute("WildsBowAt",workspace:GetServerTimeNow())
  task.delay(delayTime,function()
-  if not selectPlayer(p) or not usable() or p.Character~=c or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
+  if not selectPlayer(p) or not usable() or p.Character~=c or p:GetAttribute("WildsTransition") or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
   local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows>=100 or not Inv.consume(inventory,ammo,1) then return end
   local start=now.Position+Vector3.new(0,1.1,0)
   local part=typeof(target)=="Instance" and target:IsA("Model") and (target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart"))

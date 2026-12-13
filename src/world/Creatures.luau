@@ -380,17 +380,15 @@ local function undergroundGroup(p,players,kind,limit)
   local g=candidateAt(p.root.Position+dir*rng:NextNumber(30,68))
   if g then
    if sight(p.root.Position,g+Vector3.new(0,2,0),{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-p.root.Position)))>.35 then continue end
-   spawn(kind,g); local made=1
-   if not large then
-    local wanted=math.min(limit,rng:NextInteger(3,5))
-    for j=1,18 do
-     if made>=wanted then break end
-     local d=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(4,11)
-     local at=candidateAt(g+d)
-     if at then spawn(kind,at); made+=1 end
-    end
+   if large then spawn(kind,g); return 1 end
+   local spots={g}; local wanted=math.min(limit,rng:NextInteger(3,5))
+   for j=1,22 do
+    if #spots>=wanted then break end
+    local d=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(4,11)
+    local at=candidateAt(g+d)
+    if at then local clear=true; for _,other in ipairs(spots) do if (at-other).Magnitude<3.5 then clear=false; break end end; if clear then table.insert(spots,at) end end
    end
-   return made
+   if #spots>=math.min(3,limit) then for _,at in ipairs(spots) do spawn(kind,at) end; return #spots end
   end
  end
  return 0

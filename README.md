@@ -195,3 +195,5 @@ Port BPG7 penguin.gd faceted proportions and articulated animation; snow-only ne
 
 ### 0.1.14a — Penguin fauna and organic cave networks
 Ported original BPG7 penguin geometry, neutral AI, seeking ice and sliding. Organic cave geometry v2 uses irregularly placed junctions, diagonal connections, sparser loops, variable tunnel widths, larger asymmetric vaults and small pockets. Deep halls vary substantially in scale and position; gate nodes stay in their original designated chunks. Existing worlds with underground structures, drops, mined deposits, saved underground players or opened/blocked gates retain legacy geometry. Unmodified worlds can migrate, with underground cartography reset to avoid stale colors. Surface saves retained. No live Studio validation yet.
+
+Organic normal cave vault ceilings are capped below the upper terrain boundary; added sampled tunnel clearance and ceiling tests.

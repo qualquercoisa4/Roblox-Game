@@ -155,6 +155,8 @@ function Cave:sample(x,z)
  local b=self.bounds
  local edge=math.min(x-b.minX*S,(b.maxX+1)*S-x,z-b.minZ*S,(b.maxZ+1)*S-z)
  h*=smooth(.5,3,edge)
+ -- Organic vaults must keep an intact ceiling below the upper terrain band (-184 studs).
+ if self.organic then h=math.min(h,math.max(0,27-floor)) end
  return floor,h
 end
 return Cave

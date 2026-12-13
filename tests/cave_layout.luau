@@ -66,3 +66,23 @@ for _,seed in ipairs({12345,42}) do
  local n=d:node(1,1); local _,room=d:sample(n.x,n.z); assert(room>=24)
 end
 print("Organic cave graph connectivity and deterministic deep gates passed")
+
+-- The new cave geometry stays inside its terrain band and maintains clear tunnel cores.
+for _,seed in ipairs({1,12345,999999937}) do
+ local c=C.new(seed,512,bounds,true)
+ for x=-4,4 do for z=-4,4 do
+  local net=c:neighborhood(x,z)
+  for _,l in ipairs(net.links) do
+   for _,leg in ipairs({{l.ax,l.az,l.mx,l.mz},{l.mx,l.mz,l.bx,l.bz}}) do
+    local dx,dz=leg[3]-leg[1],leg[4]-leg[2]; local steps=math.ceil(math.sqrt(dx*dx+dz*dz))
+    for j=0,steps do
+     local px,pz=leg[1]+dx*j/steps,leg[2]+dz*j/steps
+     local f,h=c:sample(math.floor(px)+.5,math.floor(pz)+.5)
+     if px>-60 and px<76 and pz>-60 and pz<76 then assert(h>=4.4,"Organic cave blocked centerline") end
+     assert(f+h<=27.001,"Organic vault breaches terrain ceiling")
+    end
+   end
+  end
+ end end
+end
+print("Organic cave ceiling and walkable centerlines passed")

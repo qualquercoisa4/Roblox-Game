@@ -1,5 +1,7 @@
 local Items={}
 Items.Definitions={
+ arrow_abissalite={name="Flecha de Abissalita",kind="ammo",max=99,model="arrow_abissalite",damage=8,description="Flecha cristalina leve, com preparação rápida, alta velocidade e trajetória mais reta."},
+ abissalite_maul={name="Marreta de Abissalita",kind="weapon",max=1,model="abissalite_maul",damage=24,slam=true,description="Golpe pesado no chão. Causa 24 de dano no impacto e 12 na onda de choque."},
  wood_bow={name="Arco de madeira",kind="weapon",max=1,model="wood_bow",damage=1,ranged=true,description="Dispara flechas após puxar a corda. O dano do arco é somado ao da munição."},
  arrow_stone={name="Flecha de pedra",kind="ammo",max=99,model="arrow_stone",damage=3,description="Munição comum para arcos."},
  arrow_iron={name="Flecha de ferro",kind="ammo",max=99,model="arrow_iron",damage=6,description="Flecha com ponta de ferro."},
@@ -84,8 +86,12 @@ Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMu
 function Items.cloakAlpha(original) return math.max(original,.7) end
 Items.Legacy={frost_charm="excavation_gloves"}
 function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
-Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk"}
+Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk","arrow_abissalite"}
 Items.Bow={Draw=.72,Cooldown=1.05,Speed=100,Gravity=34,Life=3.2}
+Items.FastArrow={Draw=.36,Cooldown=.63,Speed=170,Gravity=19,Life=2.6}
+function Items.bowConfig(ammo) return if ammo=="arrow_abissalite" then Items.FastArrow else Items.Bow end
+Items.Maul={Windup=1.05,Cooldown=2.25,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
+function Items.maulDamage(distance) return if distance<=Items.Maul.DirectRadius then Items.Maul.DirectDamage elseif distance<=Items.Maul.Radius then Items.Maul.WaveDamage else 0 end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
 local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
@@ -104,6 +110,8 @@ function Items.info(id)
  local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
  local lines={types[d.kind] or d.kind}
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if d.ranged then " + munição" else "")) end
+ if d.slam then table.insert(lines,"Onda de choque: 12 de dano") end
+ if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then
   if d.tier then table.insert(lines,"Força de picareta: "..tostring((d.power or 1)*10).."%")
   elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")

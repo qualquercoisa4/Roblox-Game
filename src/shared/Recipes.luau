@@ -7,6 +7,8 @@ return {
  {id="arrow_stone",output="arrow_stone",count=16,station="hand",cost={wood=2,stone=2}},
  {id="arrow_iron",output="arrow_iron",count=16,station="anvil",cost={wood=2,iron_bar=1}},
  {id="arrow_tusk",output="arrow_tusk",count=8,station="hand",cost={wood=1,boar_tusk=1}},
+ {id="arrow_abissalite",output="arrow_abissalite",count=12,station="hand",cost={stone=1,abissalite=1}},
+ {id="abissalite_maul",output="abissalite_maul",station="anvil",cost={abissalite=8,pressure_core=1,iron_bar=6}},
  {id="furnace",output="furnace",station="bench",cost={stone=10}},
  {id="wood_hammer",output="wood_hammer",count=1,station="hand",cost={wood=6}},
  {id="stone_hammer",output="stone_hammer",count=1,station="bench",cost={wood=3,stone=6}},

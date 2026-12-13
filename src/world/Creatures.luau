@@ -22,7 +22,7 @@ local function surface(at,strict,kind)
  if kind=="cave_slime" or kind=="abyss_slime" then
   local layer=if kind=="cave_slime" then Caves else Deep
   if not layer.has(x,z) then return nil end
-  local y,h=layer.height(at.X,at.Z); local need=if kind=="abyss_slime" then 12 else 5
+  local y,h=layer.height(at.X,at.Z); local need=if kind=="abyss_slime" then 13 else 5
   if h<need then return nil end
   local hit=workspace:Raycast(Vector3.new(at.X,y+math.min(5,h*.45),at.Z),Vector3.new(0,-12,0),surfaceRay)
   if not hit or hit.Normal.Y<(if strict then .7 else .48) then return nil end
@@ -48,10 +48,10 @@ end
 local function spawn(kind,at)
  local cave=kind=="cave_slime"; local abyss=kind=="abyss_slime"; local slime=kind=="slime"; local skeletal=kind=="skeleton" or kind=="frozen_skeleton"
  local m=Instance.new("Model"); m.Name=if cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
- local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(8,6.2,8) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
+ local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(12,8.6,12) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
- local hp=if cave then 8 elseif abyss then 95 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
+ local hp=if cave then 8 elseif abyss then 140 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
  local layer=if cave then "cave" elseif abyss then "deep" else "surface"
  m:SetAttribute("CreatureLayer",layer)
@@ -109,7 +109,7 @@ function M.hit(m,amount,origin,attacker)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
  e.flee=5; e.alert=5; e.lastSeen=origin; e.timer=0;
  if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state="windup"; e.timer=.75; e.flee=0 end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
- if e.kind=="abyss_slime" then e.recoil=0 else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
+ if e.kind=="abyss_slime" then e.recoil=0; e.timer=math.max(e.timer,.35) else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
  m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
@@ -266,15 +266,33 @@ local function snowball(e,victim)
  local p=Instance.new("Part"); p.Name="Snowball"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.85; p.Color=Color3.fromRGB(220,242,255); p.Material=Enum.Material.Snow; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Position=start; p.Parent=folder
  table.insert(shots,{p=p,v=v,life=2.2,gravity=28,damage=8,layer="surface",radius=.4})
 end
-local function crystalBurst(e)
- for i=1,5 do
-  if #shots>=65 then break end
-  local a=(i-1)*math.pi*2/5+rng:NextNumber(-.35,.35)
-  local dir=Vector3.new(math.cos(a),0,math.sin(a))
-  local p=Instance.new("Part"); p.Name="AbissalShard"; p.Size=Vector3.new(.33,1.05,.33); p.Color=Color3.fromRGB(87,217,255); p.Material=Enum.Material.Neon
-  p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
-  p.CFrame=CFrame.new(e.root.Position+Vector3.new(0,e.root.Size.Y*.48,0)+dir*.9); p.Parent=folder
-  table.insert(shots,{p=p,v=dir*rng:NextNumber(10,20)+Vector3.new(0,rng:NextNumber(22,34),0),life=2.8,gravity=42,damage=10,layer="deep",radius=.22})
+local function crystalBurst(e,victim)
+ local origin=e.root.Position; local target=victim.root.Position
+ local velocity=planar(victim.root.AssemblyLinearVelocity)
+ if velocity.Magnitude>25 then velocity=velocity.Unit*25 end
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,victim.char}; q.IgnoreWater=true
+ local ceiling=workspace:Raycast(origin,Vector3.new(0,18,0),q)
+ local clearance=if ceiling then ceiling.Distance else 18
+ for i=1,9 do
+  if #shots>=72 then break end
+  local angle=rng:NextNumber(0,math.pi*2)
+  local scatter=Vector3.new(math.cos(angle),0,math.sin(angle))*(if i<=3 then rng:NextNumber(0,.9) else rng:NextNumber(2,6))
+  local from=origin+Vector3.new(0,math.min(2.5,math.max(.1,clearance-1.5)),0)+Vector3.new(math.cos(angle),0,math.sin(angle))*rng:NextNumber(.2,1.8)
+  local duration=rng:NextNumber(.68,1.18)
+  local aim=target+velocity*duration*.50+scatter
+  local gravity=38
+  local v=(aim-from+Vector3.new(0,.5*gravity*duration^2,0))/duration
+  if math.max(0,v.Y)^2/(2*gravity)>math.max(1,clearance-3.5) then
+   duration=math.max(.38,duration*.62); aim=target+velocity*duration*.50+scatter
+   v=(aim-from+Vector3.new(0,.5*gravity*duration^2,0))/duration
+  end
+  local color=if i%2==0 then Color3.fromRGB(249,92,224) else Color3.fromRGB(83,219,255)
+  local p=Instance.new("Part"); p.Name="AbissalShard"; p.Size=Vector3.new(.52,1.45,.52); p.Color=color; p.Material=Enum.Material.Neon
+  p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Position=from; p.Parent=folder
+  local aa=Instance.new("Attachment"); aa.Position=Vector3.new(0,.52,0); aa.Parent=p
+  local bb=Instance.new("Attachment"); bb.Position=Vector3.new(0,-.52,0); bb.Parent=p
+  local trail=Instance.new("Trail"); trail.Attachment0=aa; trail.Attachment1=bb; trail.Color=ColorSequence.new(color,Color3.fromRGB(240,225,255)); trail.Lifetime=.28; trail.LightEmission=1; trail.FaceCamera=true; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.05,1); trail.Parent=p
+  table.insert(shots,{p=p,v=v,life=2.5,gravity=gravity,damage=12,layer="deep",radius=.48})
  end
 end
 local function updateShots(dt,players,now)
@@ -291,7 +309,12 @@ local function updateShots(dt,players,now)
     end
    end
   end
-  if hit or s.life<=0 then s.p:Destroy(); table.remove(shots,i) else s.p.Position+=delta; s.v+=Vector3.new(0,-s.gravity*dt,0); if s.layer=="deep" and s.v.Magnitude>.1 then s.p.CFrame=CFrame.lookAt(s.p.Position,s.p.Position+s.v)*CFrame.Angles(math.pi/2,0,0) end end
+  if hit or s.life<=0 then
+   if hit and s.layer=="deep" then
+    local spark=Instance.new("Part"); spark.Name="CrystalImpact"; spark.Shape=Enum.PartType.Ball; spark.Material=Enum.Material.Neon; spark.Color=s.p.Color; spark.Size=Vector3.one*.4; spark.Position=hit.Position; spark.Anchored=true; spark.CanCollide=false; spark.CanTouch=false; spark.CanQuery=false; spark.Parent=folder
+    game:GetService("TweenService"):Create(spark,TweenInfo.new(.23),{Size=Vector3.one*2.5,Transparency=1}):Play(); game:GetService("Debris"):AddItem(spark,.25)
+   end
+   s.p:Destroy(); table.remove(shots,i) else s.p.Position+=delta; s.v+=Vector3.new(0,-s.gravity*dt,0); if s.layer=="deep" and s.v.Magnitude>.1 then s.p.CFrame=CFrame.lookAt(s.p.Position,s.p.Position+s.v)*CFrame.Angles(math.pi/2,0,0) end end
  end
 end
 local function frozen(e,m,victim,players,dt,now)
@@ -362,16 +385,16 @@ end
 local function undergroundGroup(p,players,kind,limit)
  if limit<=0 then return 0 end
  local large=kind=="abyss_slime"
- local radius=if large then 4 else 1
+ local radius=if large then 6 else 1
  local function candidateAt(at)
   local g=surface(at,true,kind); if not g then return nil end
   if math.abs(g.Y-p.root.Position.Y)>17 then return nil end
   if Buildings.lit(g) then return nil end
   for _,other in ipairs(players) do if other.layer==p.layer and (other.root.Position-g).Magnitude<22 then return nil end end
   for _,e in pairs(live) do if e.layer==p.layer and (e.feet-g).Magnitude<(if large then 13 else 3.5) then return nil end end
-  if large then for _,d in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do local side=surface(g+d*4,true,kind); if not side or math.abs(side.Y-g.Y)>2 then return nil end end end
+  if large then for _,d in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do local side=surface(g+d*5.5,true,kind); if not side or math.abs(side.Y-g.Y)>2 then return nil end end end
   local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder}; q.RespectCanCollide=true
-  local height=if large then 6.2 else 1.65
+  local height=if large then 8.6 else 1.65
   for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(g+Vector3.new(0,height*.5+.35,0)),Vector3.new(radius*2,height,radius*2),q)) do if part.CanCollide then return nil end end
   return g
  end
@@ -419,9 +442,9 @@ function M.tick(contexts)
   elseif slime then
    if distance<68*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
    if distance>96 then e.alert=0 end
-   if e.grounded and e.air then e.air=false; e.timer=if abyss then rng:NextNumber(2.2,3.5) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
+   if e.grounded and e.air then e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
    if e.grounded and e.timer<=0 and e.recoil<=0 then
-    local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(4,6) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
+    local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(7,10) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
      dir=unit(planar(e.lastSeen-pos)); if rng:NextNumber()<.1 then dir=-dir end
      dir=rotated(dir,rng:NextNumber(-.45,.45))
@@ -429,19 +452,19 @@ function M.tick(contexts)
     else speed*=.55 end
     if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
     if not surface(pos+dir*(if abyss then 4 else 5),false,e.kind) then speed=0 end
-    e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then rng:NextNumber(22,26) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
-    if abyss then crystalBurst(e) end
+    e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then rng:NextNumber(38,44) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
+    if abyss and distance<85 and e.alert>0 then crystalBurst(e,victim) end
     e.air=true; e.hit=false; e.grounded=false; e.timer=1
    elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
-   motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif e.timer<.20 then "crouch" else "idle"
+   motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"
    move(e,dt,desired,allPlayers)
    if e.air and not e.hit and e.recoil<=0 then
     for _,p in ipairs(allPlayers) do
      local near=p.root.Position-e.root.Position
-     if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 6 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
+     if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 8 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 22 elseif cave then 2 else 4)*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 26 elseif cave then 2 else 4)*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
      end
     end
    end

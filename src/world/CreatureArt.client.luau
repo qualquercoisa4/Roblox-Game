@@ -108,13 +108,30 @@ local function makeUndergroundSlime(model,kind,ore)
   table.insert(rig.parts,{p=p,pose=pose,size=size}); return p
  end
  if abyss then
-  piece("StoneBody",Vector3.new(7.5,5.8,7.5),CFrame.new(0,2.9,0),Color3.fromRGB(45,58,71),Enum.Material.Slate,Enum.PartType.Ball)
-  for j=1,9 do local a=j*math.pi*2/9; local r=2.5+math.sin(j*2)*.4
-   piece("RockPlate",Vector3.new(1.7,1.9,1.45),CFrame.new(math.cos(a)*r,1.5+math.sin(j)*.35,math.sin(a)*r)*CFrame.Angles(.2,a,.28),Color3.fromRGB(70+j*2,78+j,91+j),Enum.Material.Slate)
-   piece("Crystal",Vector3.new(.62,1.8+math.sin(j)*.6,.62),CFrame.new(math.cos(a)*r*.82,4.4+math.sin(j)*.45,math.sin(a)*r*.82)*CFrame.Angles(math.sin(a)*.45,a,math.cos(a)*.45),Color3.fromRGB(67,203,255),Enum.Material.Neon)
+  local blue=Color3.fromRGB(76,207,255); local pink=Color3.fromRGB(246,92,218); local rock=Color3.fromRGB(37,43,61)
+  piece("StoneBody",Vector3.new(11.2,8.0,11.2),CFrame.new(0,4,0),rock,Enum.Material.Slate,Enum.PartType.Ball)
+  for j=1,12 do
+   local a=j*math.pi*2/12; local r=4.1+math.sin(j*2)*.5; local col=if j%3==0 then pink else blue
+   piece("BasaltArmor",Vector3.new(2.8,2.5,2.2),CFrame.new(math.cos(a)*r,2.4+math.sin(j)*.7,math.sin(a)*r)*CFrame.Angles(.25,a,.38),rock:Lerp(Color3.fromRGB(101,112,139),.22+j*.023),Enum.Material.Slate)
+   piece("GlowingFissure",Vector3.new(.14,2.5,.16),CFrame.new(math.cos(a)*r*1.14,2.8,math.sin(a)*r*1.14)*CFrame.Angles(.38,a,.45),col,Enum.Material.Neon)
+   local h=2.3+math.abs(math.sin(j*2.2))*2.0
+   local pose=CFrame.new(math.cos(a)*r*.79,6.1+h*.25,math.sin(a)*r*.79)*CFrame.Angles(math.sin(a)*.48,a,math.cos(a)*.48)
+   piece("CrystalBase",Vector3.new(1.0,h,1.0),pose,col,Enum.Material.Neon)
+   piece("CrystalFacet",Vector3.new(.52,h*.82,.52),pose*CFrame.new(.28,0,.24)*CFrame.Angles(0,math.pi/4,0),col:Lerp(Color3.new(1,1,1),.35),Enum.Material.Glass,nil,.18)
+   piece("CrystalTip",Vector3.new(.64,.68,.64),pose*CFrame.new(0,h*.5,0)*CFrame.Angles(0,0,math.pi/4),col,Enum.Material.Neon)
   end
-  rig.core=piece("PressureCore",Vector3.new(1.18,1.18,1.18),CFrame.new(0,2.85,-3.36),Color3.fromRGB(102,224,255),Enum.Material.Neon,Enum.PartType.Ball)
-  for i=-1,1 do piece("CoreFrame",Vector3.new(.36,.85,.38),CFrame.new(i*.64,3.1,-3.52)*CFrame.Angles(0,0,i*.5),Color3.fromRGB(59,78,94),Enum.Material.Slate) end
+  rig.core=piece("PressureCore",Vector3.new(2.2,2.2,2.2),CFrame.new(0,4.15,-5.0),pink,Enum.Material.Neon,Enum.PartType.Ball)
+  piece("CoreInner",Vector3.new(1.25,1.25,.6),CFrame.new(0,4.15,-6.02),blue,Enum.Material.Neon,Enum.PartType.Ball)
+  for j=1,8 do local a=j*math.pi/4
+   piece("CoreCage",Vector3.new(.45,1.1,.62),CFrame.new(math.cos(a)*1.45,4.15+math.sin(a)*1.45,-5.25)*CFrame.Angles(0,0,a+math.pi/2),rock,Enum.Material.Slate)
+   piece("CoreVein",Vector3.new(.10,.7,.13),CFrame.new(math.cos(a)*1.65,4.15+math.sin(a)*1.65,-5.65)*CFrame.Angles(0,0,a+math.pi/2),blue,Enum.Material.Neon)
+  end
+  for _,side in ipairs({-1,1}) do
+   local p=piece("CrystalBeacon",Vector3.new(.35,.35,.35),CFrame.new(side*2.2,6.4,-2.8),if side==1 then blue else pink,Enum.Material.Neon,Enum.PartType.Ball,1)
+   local light=Instance.new("PointLight"); light.Color=p.Color; light.Range=27; light.Brightness=2.0; light.Shadows=false; light.Parent=p
+   local particles=Instance.new("ParticleEmitter"); particles.Color=ColorSequence.new(p.Color,Color3.fromRGB(235,224,255)); particles.LightEmission=1; particles.Rate=16; particles.Lifetime=NumberRange.new(.5,1.0); particles.Speed=NumberRange.new(2,4); particles.SpreadAngle=Vector2.new(50,50); particles.Size=NumberSequence.new(.22,0); particles.Transparency=NumberSequence.new(.1,1); particles.Parent=p
+   rig.lights=rig.lights or {}; table.insert(rig.lights,light)
+  end
  else
   if ore then
    local color=if ore=="coal" then Color3.fromRGB(35,34,35) elseif ore=="iron_ore" then Color3.fromRGB(173,113,82) else Color3.fromRGB(171,181,181)
@@ -125,7 +142,8 @@ local function makeUndergroundSlime(model,kind,ore)
  return rig
 end
 local function animateUnderground(e,rig,base,motion,dt,now,age)
- local wanted=if age<.17 then .77 elseif motion=="jump" then 1.15 elseif motion=="crouch" then .72 else 1
+ local wanted=if age<.17 then .77 elseif motion=="jump" then 1.19 elseif motion=="crouch" then .68 else 1
+ if rig.lights then for _,light in ipairs(rig.lights) do light.Brightness=(if motion=="crouch" then 3.6 else 2.1)+math.sin(now*4)*.45 end end
  rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)
  local scale=Vector3.new(1/math.sqrt(rig.squash),rig.squash,1/math.sqrt(rig.squash))
  for _,v in ipairs(rig.parts) do
@@ -336,7 +354,7 @@ local function build(state,high)
  state.rig=if state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
- local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 elseif state.kind=="abyss_slime" then 4.3 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
+ local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 elseif state.kind=="abyss_slime" then 7.8 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
  local bg=Instance.new("Frame"); bg.Size=UDim2.fromScale(1,.42); bg.BackgroundColor3=Color3.fromRGB(39,29,25); bg.BorderSizePixel=0; bg.Parent=bar
  local fill=Instance.new("Frame"); fill.BackgroundColor3=Color3.fromRGB(184,70,55); fill.BorderSizePixel=0; fill.Size=UDim2.fromScale(1,1); fill.Parent=bg
  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,.58); label.Position=UDim2.fromScale(0,.42); label.BackgroundTransparency=1; label.TextColor3=Color3.fromRGB(250,240,220); label.TextStrokeTransparency=.3; label.Font=Enum.Font.GothamBold; label.TextSize=10; label.Parent=bar

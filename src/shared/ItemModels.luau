@@ -110,6 +110,34 @@ function Models.make(kind,icon)
    local tip=p("NockedTip",Vector3.new(.17,.17,.28),0,0,-1.97,Color3.fromRGB(170,174,167),Enum.Material.Slate); tip.Transparency=1
    local fletch=p("NockedFeather",Vector3.new(.20,.19,.30),0,0,.18,Color3.fromRGB(225,223,206),Enum.Material.Fabric); fletch.Transparency=1
   end
+ elseif kind=="abissalite_maul" then
+  local blue=Color3.fromRGB(66,204,255); local pink=Color3.fromRGB(242,91,220); local rock=Color3.fromRGB(38,45,65)
+  root=p("Grip",Vector3.new(.31,.82,.31),0,0,0,Color3.fromRGB(39,54,76),Enum.Material.Fabric)
+  local shaft=p("CrystalShaft",Vector3.new(.34,3.0,.34),0,1.30,0,blue,Enum.Material.Neon); shaft.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  for j=0,4 do local b=p("CrystalSpine",Vector3.new(.10,.48,.10),0,.25+j*.52,-.20,if j%2==0 then pink else blue,Enum.Material.Neon); b.CFrame*=CFrame.Angles(0,.7,.12) end
+  for _,y in ipairs({-.43,.46,2.62}) do p("GripCollar",Vector3.new(.47,.16,.47),0,y,0,rock,Enum.Material.Metal) end
+  p("Pommel",Vector3.new(.40,.30,.40),0,-.58,0,pink,Enum.Material.Neon)
+  p("PressureCore",Vector3.new(1.12,1.26,1.12),0,3.12,0,pink,Enum.Material.Neon,Enum.PartType.Ball)
+  for _,side in ipairs({-1,1}) do
+   p("HeadShoulder",Vector3.new(.62,1.48,1.34),side*.82,3.12,0,rock,Enum.Material.Slate)
+   p("StrikeFace",Vector3.new(.28,1.65,1.54),side*1.24,3.12,0,Color3.fromRGB(81,105,135),Enum.Material.Metal)
+   p("PressureLine",Vector3.new(.10,1.20,1.16),side*1.40,3.12,0,blue,Enum.Material.Neon)
+   for _,z in ipairs({-.54,.54}) do
+    local claw=p("CoreClaw",Vector3.new(.56,.33,.36),side*.47,3.63,z,rock,Enum.Material.Slate); claw.CFrame*=CFrame.Angles(0,0,-side*.55)
+    local shard=p("HeadCrystal",Vector3.new(.26,.85,.26),side*.66,3.72,z,if z<0 then blue else pink,Enum.Material.Neon); shard.CFrame*=CFrame.Angles(.24,0,-side*.4)
+   end
+  end
+  for _,z in ipairs({-.70,.70}) do
+   p("CoreRim",Vector3.new(.48,.10,.12),0,2.52,z,blue,Enum.Material.Neon)
+   p("CoreRim",Vector3.new(.48,.10,.12),0,3.73,z,pink,Enum.Material.Neon)
+  end
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Brightness=1.2; light.Range=12; light.Parent=shaft end
+ elseif kind=="arrow_abissalite" then
+  local blue=Color3.fromRGB(96,224,255); local pink=Color3.fromRGB(248,122,235)
+  root=p("Shaft",Vector3.new(.085,.085,2.2),0,0,0,blue,Enum.Material.Neon)
+  local tip=p("CrystalTip",Vector3.new(.20,.20,.48),0,0,-1.24,blue,Enum.Material.Neon); tip.CFrame*=CFrame.Angles(0,0,math.pi/4)
+  wedge(m,"TipFacet",Vector3.new(.18,.35,.18),CFrame.new(0,0,-1.48)*CFrame.Angles(-math.pi/2,0,0),pink,Enum.Material.Neon)
+  for _,side in ipairs({-1,1}) do p("CrystalFin",Vector3.new(.19,.045,.43),side*.10,0,.76,pink,Enum.Material.Neon) end
  elseif kind=="arrow_stone" or kind=="arrow_iron" or kind=="arrow_tusk" then
   local tipColor=if kind=="arrow_iron" then Color3.fromRGB(175,191,198) elseif kind=="arrow_tusk" then Color3.fromRGB(226,211,168) else Color3.fromRGB(135,144,138)
   root=p("Shaft",Vector3.new(.075,.075,2.2),0,0,0,Color3.fromRGB(164,112,61),Enum.Material.Wood)

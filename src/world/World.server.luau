@@ -79,7 +79,7 @@ local function capture(player)
 		if which=="surface" then
    local cx,cz=math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)
    local biome=Chunk.biome(p.X,p.Z)
-   if biome=="desert" then Achievements.record(player,"desert_visit") elseif biome=="snow" then Achievements.record(player,"snow_visit"); local ice=Water.iceAt(p); if ice and math.abs(p.Y-ice)<6 then Achievements.record(player,"ice_walk") end end
+   if biome=="jungle" then Achievements.record(player,"jungle_visit") elseif biome=="desert" then Achievements.record(player,"desert_visit") elseif biome=="snow" then Achievements.record(player,"snow_visit"); local ice=Water.iceAt(p); if ice and math.abs(p.Y-ice)<6 then Achievements.record(player,"ice_walk") end end
    if SnowRuins.contains(p.X,p.Z) then
     local site=SnowRuins.nearest(p.X,p.Z); if site and p.Y>=site.y-.5 and p.Y<=site.y+12 then Achievements.record(player,"snow_ruin") end
    end

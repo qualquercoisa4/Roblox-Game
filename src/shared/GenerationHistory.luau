@@ -1,7 +1,7 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=3,cave=2,deep=2}}
+local H={Current={surface=4,cave=2,deep=2}}
 local names={"surface","cave","deep"}
 local function layer(y) return if y < -400 then "deep" elseif y < -184 then "cave" else "surface" end
 local function markSet(set,x,z,r)
@@ -96,6 +96,7 @@ function H.surface(layout)
   {version=2,protected=table.clone(layout.snow.protected)}
  }
  state.current=3
+ H.upgrade(layout,"surface",3,H.Current.surface)
  return true
 end
 function H.upgrade(layout,which,previous,current)

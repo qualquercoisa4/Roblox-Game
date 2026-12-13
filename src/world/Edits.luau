@@ -80,6 +80,11 @@ function Edits.fell(cx,cz,id,pos)
  b.trees[id]={pos=pos}
  return true
 end
+function Edits.removeResource(cx,cz,id)
+ local k=cx..":"..cz; local b=data[k]
+ if not b then b={trees={},parts={}}; data[k]=b end
+ b.resources=b.resources or {}; if b.resources[id] then return false end; b.resources[id]=true; return true
+end
 function Edits.stump(folder,id,pos)
  if not folder or not folder.Parent or folder:FindFirstChild("Stump_"..id) then return end
  local p=Instance.new("Part"); p.Name="Stump_"..id
@@ -109,6 +114,7 @@ function Edits.apply(cx,cz,folder)
   local idx=Bits.index(id,cx,cz)
   if type(v)=="table" and v.pos and not v.stumpCleared and not (idx and Bits.has(cleared,cx,cz,idx)) then Edits.stump(folder,id,v.pos) end
  end
-	for id,p in pairs(b.parts or {}) do block(folder,id,p) end
+	for id in pairs(b.resources or {}) do local obj=folder:FindFirstChild(id); if obj then obj:Destroy() end end
+ for id,p in pairs(b.parts or {}) do block(folder,id,p) end
 end
 return Edits

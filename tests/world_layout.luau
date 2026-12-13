@@ -185,3 +185,13 @@ for x=-1900,1900,48 do for z=-1900,1900,48 do
 end end
 assert(snowy>0 and frozenWater>0 and snowModel.biome(0,0)=="forest")
 print("Snow overlay and continuous river geometry passed")
+
+local jungle=Natural.new(12345,snowBounds,function() return false end,function() return true end,function(x,z) return x~=0 end)
+local noJungle=Natural.new(12345,snowBounds,function() return false end,function() return true end)
+local jungleCount=0
+for x=-1900,1900,64 do for z=-1900,1900,64 do
+ assert(jungle.height(x,z,65,false)==noJungle.height(x,z,65,false))
+ if jungle.biome(x,z)=="jungle" then jungleCount+=1; assert(noJungle.biome(x,z)=="forest" and math.floor(x/64)~=0) end
+end end
+assert(jungleCount>0)
+print("Jungle overlay preserves terrain and protected chunks")

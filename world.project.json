@@ -95,6 +95,12 @@
       },
       "BossScaling": {
         "$path": "src/world/BossScaling.luau"
+      },
+      "Jungle": {
+        "$path": "src/world/Jungle.luau"
+      },
+      "Bees": {
+        "$path": "src/world/Bees.luau"
       }
     },
     "StarterPlayer": {

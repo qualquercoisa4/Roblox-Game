@@ -8,7 +8,7 @@ local function rng(seed)
  return function(a,b) n=n*48271%2147483647; return mix(a,b,n/2147483647) end
 end
 local function key(x,z) return x..":"..z end
-function M.new(seed,bounds,frozen,snowAllowed)
+function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed)
  local r=rng(seed+2847021)
  local minX,maxX=bounds.minX*64,(bounds.maxX+1)*64
  local minZ,maxZ=bounds.minZ*64,(bounds.maxZ+1)*64
@@ -161,7 +161,16 @@ function M.new(seed,bounds,frozen,snowAllowed)
  end
  function model.biome(x,z)
   if climate(x,z)*protect(x,z)>.57 then return "desert" end
-  return if model.snow(x,z) then "snow" else "forest"
+  if model.snow(x,z) then return "snow" end
+  -- No change to previous climate, elevation or river RNG.
+  if jungleAllowed and jungleAllowed(math.floor(x/64),math.floor(z/64)) and protect(x,z)>=.55 then
+   local bearing=angle+math.pi*1.55
+   local dx,dz=x/span,z/span
+   local warmth=dx*math.cos(bearing)+dz*math.sin(bearing)
+   local moisture=math.noise(dx*4+shift,dz*4,57)*.105+math.noise(x/170+shift,z/170,79)*.025
+   if warmth+moisture>.105 and x*x+z*z>260^2 then return "jungle" end
+  end
+  return "forest"
  end
  return model
 end

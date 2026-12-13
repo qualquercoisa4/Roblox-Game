@@ -5,6 +5,7 @@ local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local Catalog=require(script.Parent:WaitForChild("BiomeCatalog"))
 local Coast=require(script.Parent:WaitForChild("Coast"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
+local Jungle=require(script.Parent:WaitForChild("Jungle"))
 local RS=game:GetService("ReplicatedStorage")
 local Natural=require(RS:WaitForChild("NaturalWorld"))
 local Water=require(RS:WaitForChild("WaterSurface"))
@@ -88,7 +89,7 @@ function Chunk.init(seed,size,version,record)
  end
  if layout.natural then
   local frozen={explored=layout.natural.protected}
-  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end)
+  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=4 end)
  end
  active.init(seed,size,layout.bounds)
  Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)
@@ -143,13 +144,14 @@ local function profile(cx,cz)
    local d,w=natural.river(x,z)
    local biome=natural.biome(x,z)
    if biome=="snow" then return Enum.Material.Snow end
+   if biome=="jungle" and d>=w+6 then return Enum.Material.LeafyGrass end
    return if d<w+6 or biome=="desert" then Enum.Material.Sand else base
   end,
   populate=function(parent,x,z,sx,sz,height)
    Forest.populate(parent,x,z,sx,sz,height,function(px,pz)
     if natural.protect(px,pz)<=.55 then return true end
     local d,w=natural.river(px,pz)
-    return natural.biome(px,pz)~="desert" and d>=w+9
+    local b=natural.biome(px,pz); return b~="desert" and b~="jungle" and d>=w+9
    end,function(px,pz) return natural.biome(px,pz) end)
    for _,obj in ipairs(parent:GetChildren()) do
     if obj:IsA("Model") or obj:IsA("BasePart") then
@@ -168,6 +170,7 @@ local function profile(cx,cz)
      if hit and hit.Normal.Y>.72 then Catalog.cactus(parent,px,hit.Position.Y,pz,rng:NextNumber(.65,1.15),rng:NextNumber(0,math.pi*2)) end
     end
    end
+   Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) local d,w=natural.river(px,pz); return natural.protect(px,pz)>=.55 and natural.biome(px,pz)=="jungle" and d>=w+10 end)
    waterStrips(parent,x,z,height)
   end
  }
@@ -193,6 +196,10 @@ function Chunk.generate(cx,cz)
    end end
   end
  else Coast.generate(cx,cz) end
+end
+function Chunk.entry(cx,cz)
+ local k=cx..":"..cz
+ return if Chunk.land(cx,cz) then active.entries()[k] else Coast.entries()[k]
 end
 function Chunk.entries()
  local all={}

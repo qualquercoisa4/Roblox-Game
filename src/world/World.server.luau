@@ -560,7 +560,7 @@ Players.PlayerRemoving:Connect(function(p)
  Cartography.remove(p)
 	if readyPlayers[p] then
   capture(p); local uidFlight=tostring(p.UserId); members[uidFlight]=members[uidFlight] or {}; members[uidFlight].flying=p:GetAttribute("WildsFlying")==true; members[uidFlight].gameMode=p:GetAttribute("WildsGameMode"); local hunger=Survival.hunger(p); local inv=Survival.remove(p); local uid=tostring(p.UserId); members[uid]=members[uid] or {}; if inv then members[uid].inventory=inv end; if hunger~=nil then members[uid].hunger=hunger end
-  if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=Layers.fromY(positions[uid][2])
+  if positions[uid] then members[uid].position=positions[uid]; members[uid].layer=Layers.fromY(positions[uid][2]) end
   if healths[uid] then members[uid].health=healths[uid] end
  end
  FreeMode.remove(p)

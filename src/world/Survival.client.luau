@@ -1098,15 +1098,22 @@ local function animateCharacter(c,dt)
   local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
   local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
   local phase=t/duration
+  local hum=c:FindFirstChildOfClass("Humanoid"); local upper=c:FindFirstChild("LeftUpperArm"); local hand=c:FindFirstChild("LeftHand"); local target=maul:FindFirstChild("MaulSupportGrip",true)
+  local ik=joints.maulIK
+  if ik and (not ik.Parent or ik.Target~=target) then ik:Destroy(); joints.maulIK=nil; ik=nil end
+  if not ik and hum and upper and hand and target then
+   ik=Instance.new("IKControl"); ik.Name="LocalMaulSupport"; ik.Type=Enum.IKControlType.Position; ik.ChainRoot=upper; ik.EndEffector=hand; ik.Target=target; ik.SmoothTime=.05; ik.Weight=0; ik.Parent=hum; joints.maulIK=ik
+  end
+  if ik then ik.Enabled=t>=0 and t<duration+.48; ik.Weight=if ik.Enabled then 1-math.clamp((t-duration)/.48,0,1) else 0 end
   if t>=0 and t<duration+.48 then
    local lift=math.clamp(phase/.76,0,1); lift=lift*lift*(3-2*lift)
    local swing=math.clamp((phase-.76)/.24,0,1); swing=swing*swing*(3-2*swing)
    local recovery=math.clamp((t-duration)/.48,0,1)
    local pitch=(20+lift*134-swing*187)*(1-recovery)
    local bend=(lift*19-swing*46)*(1-recovery)
-   crouchPose(joints.arm,pitch,0,1-recovery); crouchPose(joints.ls,pitch+8,0,1-recovery)
-   offset(joints.arm,0,0,-18*(1-recovery)); offset(joints.ls,0,0,25*(1-recovery))
-   crouchPose(joints.elbow,-(24+lift*45-swing*42),0,1-recovery); crouchPose(joints.le,-(35+lift*38-swing*35),0,1-recovery)
+   crouchPose(joints.arm,pitch,0,1-recovery); offset(joints.arm,0,0,-18*(1-recovery))
+   crouchPose(joints.elbow,-(24+lift*45-swing*42),0,1-recovery)
+   if not ik then crouchPose(joints.ls,pitch+8,0,1-recovery); offset(joints.ls,0,0,25*(1-recovery)); crouchPose(joints.le,-(35+lift*38-swing*35),0,1-recovery) end
    crouchPose(joints.waist,bend,0,1-recovery)
    crouchPose(joints.lh,12+swing*22,0,1-recovery); crouchPose(joints.rh,12+swing*22,0,1-recovery)
    crouchPose(joints.lk,-22-swing*25,0,1-recovery); crouchPose(joints.rk,-22-swing*25,0,1-recovery)
@@ -1114,6 +1121,7 @@ local function animateCharacter(c,dt)
   end
   return
  end
+ if joints.maulIK then joints.maulIK:Destroy(); joints.maulIK=nil end
  local bow=c:FindFirstChild("WildsHeld")
  if bow and bow:GetAttribute("Kind")=="wood_bow" then
   local stamp=c:GetAttribute("WildsBowAt"); local duration=c:GetAttribute("WildsBowDuration") or .72

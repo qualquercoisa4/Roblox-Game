@@ -114,6 +114,7 @@ function Models.make(kind,icon)
   local blue=Color3.fromRGB(66,204,255); local pink=Color3.fromRGB(242,91,220); local rock=Color3.fromRGB(38,45,65)
   root=p("Grip",Vector3.new(.31,.82,.31),0,0,0,Color3.fromRGB(39,54,76),Enum.Material.Fabric)
   local shaft=p("CrystalShaft",Vector3.new(.34,3.0,.34),0,1.30,0,blue,Enum.Material.Neon); shaft.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  local gripTarget=Instance.new("Attachment"); gripTarget.Name="MaulSupportGrip"; gripTarget.Position=Vector3.new(0,.62,0); gripTarget.Parent=root
   for j=0,4 do local b=p("CrystalSpine",Vector3.new(.10,.48,.10),0,.25+j*.52,-.20,if j%2==0 then pink else blue,Enum.Material.Neon); b.CFrame*=CFrame.Angles(0,.7,.12) end
   for _,y in ipairs({-.43,.46,2.62}) do p("GripCollar",Vector3.new(.47,.16,.47),0,y,0,rock,Enum.Material.Metal) end
   p("Pommel",Vector3.new(.40,.30,.40),0,-.58,0,pink,Enum.Material.Neon)

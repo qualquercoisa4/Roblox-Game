@@ -107,9 +107,9 @@ local function remove(m) live[m]=nil; if m.Parent then m:Destroy() end end
 function M.hit(m,amount,origin,attacker)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
- e.flee=5; e.alert=5; e.lastSeen=origin; e.timer=0;
+ e.flee=5; e.alert=5; e.lastSeen=origin; if e.kind~="abyss_slime" then e.timer=0 end
  if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state="windup"; e.timer=.75; e.flee=0 end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
- if e.kind=="abyss_slime" then e.recoil=0; e.timer=math.max(e.timer,.35) else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
+ if e.kind=="abyss_slime" then e.recoil=0 else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
  m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
@@ -440,14 +440,14 @@ function M.tick(contexts)
   elseif e.kind=="frozen_skeleton" then motion=frozen(e,m,victim,players,dt,now)
   elseif e.kind=="penguin" then motion=penguin(e,m,victim,players,dt)
   elseif slime then
-   if distance<68*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
+   if distance<(if abyss then 85 else 68)*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
    if distance>96 then e.alert=0 end
    if e.grounded and e.air then e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1) end
    if e.grounded and e.timer<=0 and e.recoil<=0 then
     local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(7,10) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
-     dir=unit(planar(e.lastSeen-pos)); if rng:NextNumber()<.1 then dir=-dir end
-     dir=rotated(dir,rng:NextNumber(-.45,.45))
+     dir=unit(planar(e.lastSeen-pos)); if not abyss and rng:NextNumber()<.1 then dir=-dir end
+     dir=rotated(dir,rng:NextNumber(if abyss then -.14 else -.45,if abyss then .14 else .45))
     elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=rotated(unit(planar(e.investigate-pos)),rng:NextNumber(-.30,.30)); speed*=.9
     else speed*=.55 end
     if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end

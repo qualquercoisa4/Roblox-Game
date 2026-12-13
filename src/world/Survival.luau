@@ -458,7 +458,7 @@ local function groundEffect(center)
  tween:Create(disk,TweenInfo.new(.28),{Size=Vector3.new(.12,11,11),Transparency=1}):Play()
  for i=1,24 do
   local a=i*math.pi*2/24; local dir=Vector3.new(math.cos(a),0,math.sin(a)); local rot=CFrame.Angles(0,-a,0)
-  local shard=fx("WaveArc",Vector3.new(.45,.25,1.5),CFrame.new(center+dir*2+Vector3.new(0,.18,0))*rot,if i%3==0 then pink else color)
+  local shard=fx("WaveArc",Vector3.new(.45,.25,1.5),CFrame.new(center+dir*4+Vector3.new(0,.18,0))*rot,if i%3==0 then pink else color)
   tween:Create(shard,TweenInfo.new(Items.Maul.WaveTime,Enum.EasingStyle.Linear),{CFrame=CFrame.new(center+dir*Items.Maul.Radius+Vector3.new(0,.18,0))*rot,Size=Vector3.new(.65,.13,5.4),Transparency=.86}):Play()
   if i%2==0 then
    local p=fx("PressureFragment",Vector3.new(.25,.85,.25),CFrame.new(center+dir*1.8)*CFrame.Angles(a,.4,.7),if i%4==0 then pink else color)
@@ -513,7 +513,7 @@ local function slam(aim)
  if typeof(aim)=="Vector3" and aim.X==aim.X and aim.Y==aim.Y and aim.Z==aim.Z and aim.Magnitude>.1 and aim.Magnitude<2 then local flat=Vector3.new(aim.X,0,aim.Z); if flat.Magnitude>.15 then dir=flat.Unit end end
  dir=Vector3.new(dir.X,0,dir.Z); if dir.Magnitude<.1 then return end; dir=dir.Unit
  local layer=p:GetAttribute("WildsLayer") or "surface"; local delayTime=cfg.Windup/factor
- lastAttack=os.clock(); c:SetAttribute("WildsMaulAt",workspace:GetServerTimeNow()); c:SetAttribute("WildsMaulDuration",delayTime); c:SetAttribute("WildsMaulAim",dir)
+ lastAttack=os.clock(); contexts[p].heavyUntil=lastAttack+cfg.Cooldown/factor; c:SetAttribute("WildsMaulAt",workspace:GetServerTimeNow()); c:SetAttribute("WildsMaulDuration",delayTime); c:SetAttribute("WildsMaulAim",dir)
  task.delay(delayTime,function()
   if not selectPlayer(p) or not usable() or p.Character~=c or p:GetAttribute("WildsTransition") or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
   local _,slot=selected(); local now=root(); if not now or not slot or slot.id~="abissalite_maul" then return end
@@ -529,7 +529,7 @@ local function slam(aim)
 end
 local function attack(target,aim,ammo)
  local def,slot=selected()
- if not def or not slot then return end
+ if not def or not slot or os.clock()<(contexts[player].heavyUntil or 0) then return end
  if def.ranged then fireBow(target,aim,ammo); return end
  if def.slam then slam(aim); return end
  local isPick=def.tier~=nil

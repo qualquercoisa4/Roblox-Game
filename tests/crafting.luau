@@ -181,3 +181,20 @@ assert(Inv.craft(Items,newBag,recs.painting_sunset))
 assert(not Inv.recipeStatus(Items,newBag,recs.painting_landscape,{loom=true},false))
 assert(Inv.recipeStatus(Items,newBag,recs.painting_landscape,{loom=true},true))
 print("Fence span, gate endpoints, loom recipes and station-only recipe visibility passed")
+
+local RuinRules=require("../src/shared/RuinRules")
+assert(RuinRules.quota("Small")==1 and RuinRules.quota("Medium")==2 and RuinRules.quota("Large")==4 and RuinRules.quota("Colossal")==6)
+local seed=49
+local rr={}
+function rr:NextInteger(a,b) seed=(seed*48271)%2147483647; return a+seed%(b-a+1) end
+function rr:NextNumber() return self:NextInteger(0,999)/1000 end
+for i=1,100 do
+ local n=rr:NextInteger(1,3); local loot=RuinRules.loot(rr,n); local has=false
+ assert(#loot==n)
+ for _,slots in ipairs(loot) do for _,s in ipairs(slots) do if s then assert(Items.Definitions[s.id]); if Items.Definitions[s.id].kind=="accessory" then has=true end end end end
+ assert(has)
+end
+for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","triangle","pillar","stairs","ramp"}) do
+ assert(Items.recipeCategory("stone_"..k)=="construction")
+end
+print("Snow ruin loot guarantees and stone catalogue passed")

@@ -14,7 +14,7 @@ local function ramp(k) return k=="wood_ramp" or k=="wood_stairs" end
 local function edge(v) if math.abs(v.X)>=math.abs(v.Z) then return if v.X>=0 then 1 else 3 end; return if v.Z>=0 then 2 else 4 end
 local function base(m) return m:GetAttribute("BuildOrigin") end
 local function yaw(m) return m:GetAttribute("BuildAngle") or 0 end
-local function kind(m) return m:GetAttribute("BuildKind") end
+local function kind(m) return Shapes.canonical(m:GetAttribute("BuildKind")) end
 local function basis(a) return CFrame.Angles(0,a,0) end
 local function top(m) return base(m).Y+Shapes.sizes[kind(m)].Y end
 local function y(p,h) return V(p.X,h,p.Z) end
@@ -107,6 +107,7 @@ local function terrain(character,p,k,a,layer,snapped)
  return p
 end
 function R.candidate(character,k,hit,step,inverted,layer)
+ k=Shapes.canonical(k)
  if not Shapes.sizes[k] or not hit or type(step)~="number" or step%1~=0 or step<0 or step>23 then return nil end
  local hr=character and character:FindFirstChild("HumanoidRootPart")
  if not hr or (hr.Position-hit.Position).Magnitude>26 then return nil end
@@ -253,7 +254,7 @@ function R.extendFoundation(m,c,layer)
   local hit=workspace:Raycast(q+Vector3.new(0,.15,0),Vector3.new(0,-depth-.15,0),ray)
   if hit and q.Y-hit.Position.Y>.16 then
    local extension=q.Y-hit.Position.Y+.1
-   local foot=Instance.new("Part"); foot.Name="FoundationExtension"; foot.Anchored=true; foot.Size=Vector3.new(1.12,extension,1.12); foot.CFrame=cf*CFrame.new(x,-extension/2,z); foot.Color=Color3.fromHex("#65452e"); foot.Material=Enum.Material.Wood; foot.CanCollide=false; foot.CanQuery=false; foot.CanTouch=false; foot.Parent=m
+   local foot=Instance.new("Part"); foot.Name="FoundationExtension"; foot.Anchored=true; foot.Size=Vector3.new(1.12,extension,1.12); foot.CFrame=cf*CFrame.new(x,-extension/2,z); foot.Color=if m.Name=="stone_foundation" or m:GetAttribute("BuildKind")=="stone_foundation" then Color3.fromRGB(111,119,125) else Color3.fromHex("#65452e"); foot.Material=if m.Name=="stone_foundation" or m:GetAttribute("BuildKind")=="stone_foundation" then Enum.Material.Slate else Enum.Material.Wood; foot.CanCollide=false; foot.CanQuery=false; foot.CanTouch=false; foot.Parent=m
   end
  end end
 end

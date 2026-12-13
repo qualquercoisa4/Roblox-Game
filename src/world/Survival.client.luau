@@ -697,7 +697,7 @@ Run.RenderStepped:Connect(function()
  if os.clock()-lastPreview<.08 then return end
  lastPreview=os.clock()
  local kind=slots[selected].id
- invertButton.Visible=kind=="wood_triangle"
+ invertButton.Visible=BuildModels.canonical(kind)=="wood_triangle"
  if preview and preview:GetAttribute("PreviewKind")~=kind then preview:Destroy(); preview=nil end
  if not preview then
   preview=Models.make(kind,true); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind)
@@ -711,9 +711,9 @@ Run.RenderStepped:Connect(function()
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 end end
  else
   -- Recreate only if inversion changes: avoid repeatedly rolling the same model.
-  if preview:GetAttribute("InvertedPreview")~=(inverted and kind=="wood_triangle") then
-   preview:Destroy(); preview=Models.make(kind,true); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind); preview:SetAttribute("InvertedPreview",inverted and kind=="wood_triangle")
-   if inverted and kind=="wood_triangle" then BuildRules.apply(preview,{p=Vector3.zero,angle=0,inverted=true}) end
+  if preview:GetAttribute("InvertedPreview")~=(inverted and BuildModels.canonical(kind)=="wood_triangle") then
+   preview:Destroy(); preview=Models.make(kind,true); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind); preview:SetAttribute("InvertedPreview",inverted and BuildModels.canonical(kind)=="wood_triangle")
+   if inverted and BuildModels.canonical(kind)=="wood_triangle" then BuildRules.apply(preview,{p=Vector3.zero,angle=0,inverted=true}) end
    preview.Parent=workspace
   end
   preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
@@ -721,7 +721,7 @@ Run.RenderStepped:Connect(function()
    local signature=if c then tostring(c.p)..":"..tostring(c.angle) else ""
    if preview:GetAttribute("FencePreview")~=signature then BuildRules.fencePreview(preview,c,kind); preview:SetAttribute("FencePreview",signature) end
   end
-  if kind=="wood_foundation" then
+  if BuildModels.canonical(kind)=="wood_foundation" then
    local signature=if c then tostring(c.p)..":"..tostring(c.angle)..":"..tostring(c.support) else ""
    if c and not c.support then
     if preview:GetAttribute("SupportPreview")~=signature then BuildRules.extendFoundation(preview,c,player:GetAttribute("WildsLayer") or "surface"); preview:SetAttribute("SupportPreview",signature) end

@@ -102,6 +102,9 @@ end
 local function armor()
  local c=player.Character; if not c then return end
  c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
+ local frost,boots=false,false
+ for _,key in ipairs({"accessory1","accessory2","accessory3"}) do frost=frost or inventory.gear[key]=="frost_charm"; boots=boots or inventory.gear[key]=="trail_boots" end
+ c:SetAttribute("WildsFrostCharm",frost); c:SetAttribute("WildsTrailBoots",boots)
  local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
  local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
@@ -520,6 +523,7 @@ local function tickHunger(p)
  local velocity=hr.AssemblyLinearVelocity; local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1
  local sprinting=c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
  local speed=(if sprinting then 29 else 13)*Food.moveFactor(c.hunger)
+  if sprinting and moving and p.Character:GetAttribute("WildsTrailBoots") then c.trailTime=(c.trailTime or 0)+dt; if c.trailTime>=2 then speed*=1.25 end else c.trailTime=0 end
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  local state=hum:GetState()
  local spent=Food.drain(dt,moving,sprinting and moving,swimming)

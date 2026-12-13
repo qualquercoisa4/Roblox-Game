@@ -16,6 +16,12 @@ B.sizes={
  wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
  wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
  campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,colored_torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+B.stone={}
+for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","triangle","pillar","stairs","ramp"}) do
+ local canonical=if k=="doorframe" then "wood_door" else "wood_"..k
+ B.stone["stone_"..k]=canonical; B.sizes["stone_"..k]=B.sizes[canonical]
+end
+function B.canonical(k) return B.stone[k] or k end
 B.TorchColors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
 function B.isTorch(k) return k=="torch" or k=="colored_torch" end
 function B.colorTorch(m,index)
@@ -27,11 +33,16 @@ function B.isFence(k) return Fence.is(k) end
 function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon)
- local m=Instance.new("Model"); m.Name=kind
+ local actual=kind; local stone=B.stone[kind]~=nil; kind=B.canonical(kind)
+ local m=Instance.new("Model"); m.Name=actual
  local function box(name,x,y,z,w,h,d,col,angle,class,roll)
   local p=Instance.new(class or "Part"); p.Name=name; p.Size=Vector3.new(w,h,d)*S
   p.CFrame=CFrame.new(Vector3.new(x,y,z)*S)*CFrame.Angles(0,roll or 0,0)*CFrame.Angles(angle or 0,0,0)
-  p.Color=col or wood; p.Material=Enum.Material.WoodPlanks; p.Anchored=true; p.CanTouch=false
+  p.Color=col or wood; p.Material=Enum.Material.WoodPlanks;
+  if stone and name~="DoorBoard" and name~="Brace" and name~="Handle" then
+   local shade=math.floor((math.abs(x*37+y*67+z*17)*11)%27)
+   p.Color=Color3.fromRGB(101+shade,109+shade,115+shade); p.Material=Enum.Material.Slate
+  end p.Anchored=true; p.CanTouch=false
   p.CanCollide=false; p.CanQuery=false; p.CastShadow=false; p.Parent=m
   return p
  end
@@ -47,8 +58,13 @@ function B.make(kind,icon)
   for _,z in ipairs({-1.4,1.4}) do box("Beam",0,.05,z,3.16,.1,.18,dark) end
  elseif kind=="wood_wall" or kind=="wood_door" or kind=="wood_window" then
   local function section(x,y,w,h)
-   local n=math.ceil(h/.28)
-   for i=0,n-1 do box("Board",x,y-h/2+(i+.5)*h/n,0,w,h/n,.18,plank(i)) end
+   local n=math.ceil(h/(if stone then .46 else .28))
+   for i=0,n-1 do
+    if stone then
+     local count=math.max(1,math.ceil(w/.72)); local step=w/count
+     for j=0,count-1 do box("Masonry",x-w/2+(j+.5)*step,y-h/2+(i+.5)*h/n,0,step-.012,h/n-.012,.18,wood) end
+    else box("Board",x,y-h/2+(i+.5)*h/n,0,w,h/n,.18,plank(i)) end
+   end
   end
   if kind=="wood_wall" then section(0,1.4,3.2,2.8) else
    local opening=if kind=="wood_door" then 1.48 else 1.5
@@ -61,7 +77,7 @@ function B.make(kind,icon)
   for _,x in ipairs({-1.51,1.51}) do box("Frame",x,1.4,0,.14,2.8,.20,dark) end
   box("Lintel",0,2.71,0,3.2,.15,.21,dark)
   if kind=="wood_wall" then box("Base trim",0,.09,0,3.2,.15,.21,dark) end
-  if kind=="wood_door" then
+  if kind=="wood_door" and actual~="stone_doorframe" then
    local leaf=Instance.new("Model"); leaf.Name="DoorLeaf"
    for i=0,5 do local p=box("DoorBoard",-.715+(i+.5)*1.43/6,1.09,0,1.43/6,2.14,.1,plank(i)); p.Parent=leaf end
    for _,y in ipairs({.24,1.90}) do local p=box("Brace",0,y,0,1.43,.14,.14,dark); p.Parent=leaf end

@@ -158,9 +158,27 @@ local function profile(cx,cz)
   end
  }
 end
+local ruinSites={}
+function Chunk.setRuins(sites) ruinSites=sites or {} end
 function Chunk.generate(cx,cz)
  if not Chunk.valid(cx,cz) then return end
- if Chunk.land(cx,cz) then active.generate(cx,cz,profile(cx,cz)) else Coast.generate(cx,cz) end
+ if Chunk.land(cx,cz) then
+  local already=active.has(cx,cz)
+  active.generate(cx,cz,profile(cx,cz))
+  if not already then
+   for _,s in ipairs(ruinSites) do if s.cx==cx and s.cz==cz then
+    local entry=active.entries()[cx..":"..cz]
+    if entry then for _,obj in ipairs(entry.folder:GetChildren()) do
+     if obj:IsA("Model") or obj:IsA("BasePart") then
+      local p=obj:GetPivot().Position
+      -- Only clear ordinary vegetation in the new ruin footprint, not entrances or resources.
+      local name=string.lower(obj.Name)
+      if math.abs(p.X-s.x)<19 and math.abs(p.Z-s.z)<25 and (name:find("tree") or name:find("pine") or name:find("grass") or name:find("bush") or name:find("fern")) then obj:Destroy() end
+     end
+    end end
+   end end
+  end
+ else Coast.generate(cx,cz) end
 end
 function Chunk.entries()
  local all={}

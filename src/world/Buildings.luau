@@ -92,7 +92,7 @@ local function spawn(id,e)
  local center=e.center and Vector3.new(table.unpack(e.center)) or pos(e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}
  Rules.apply(m,c)
- if e.kind=="wood_foundation" and not e.support then Rules.extendFoundation(m,c,e.layer) end
+ if Shapes.canonical(e.kind)=="wood_foundation" and not e.support then m:SetAttribute("BuildKind",e.kind); Rules.extendFoundation(m,c,e.layer) end
  m:SetAttribute("BuildKind",e.kind); m:SetAttribute("BuildOrigin",pos(e)); m:SetAttribute("BuildAngle",e.angle)
  m:SetAttribute("BuildInverted",e.inverted==true); m:SetAttribute("ModuleCenter",center); m:SetAttribute("ModuleAngle",e.moduleAngle or e.angle)
  if e.support and records[e.support] then m:SetAttribute("BuildSupport",e.support) end
@@ -113,7 +113,7 @@ local function spawn(id,e)
    Shapes.colorTorch(m,e.torchColor); dirty()
   end) end
  end
- if e.kind=="wood_door" or e.kind=="wood_gate" then
+ if e.kind=="wood_door" or e.kind=="stone_door" or e.kind=="wood_gate" then
   door(m,e,false); local leaf=m:FindFirstChild("DoorLeaf"); local part=leaf and leaf:FindFirstChildWhichIsA("BasePart")
   if part then prompt(part,"Abrir / fechar",if e.kind=="wood_gate" then "Portão" else "Porta",function()
    if not near(e,24) then return end
@@ -146,6 +146,10 @@ local function nearbyIds(position,layer,radius)
   local e=records[id]; if e and e.layer==layer then out[id]=true end
  end end end
  return out
+end
+function B.addGenerated(id,e)
+ if records[id] then return false end
+ records[id]=e; indexAdd(id,e); count+=1; return true
 end
 function B.prepare(position,layer)
  -- Materialize immediate floors before choosing a restored spawn height.

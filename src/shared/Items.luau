@@ -1,5 +1,17 @@
 local Items={}
 Items.Definitions={
+ stone_foundation={name="Fundação de pedra",kind="placeable",max=64,model="stone_foundation"},
+ stone_wall={name="Parede de pedra",kind="placeable",max=64,model="stone_wall"},
+ stone_roof={name="Teto de pedra",kind="placeable",max=64,model="stone_roof"},
+ stone_door={name="Parede de pedra com porta",kind="placeable",max=64,model="stone_door"},
+ stone_doorframe={name="Moldura de porta de pedra",kind="placeable",max=64,model="stone_doorframe"},
+ stone_window={name="Parede de pedra com janela",kind="placeable",max=64,model="stone_window"},
+ stone_triangle={name="Parede triangular de pedra",kind="placeable",max=64,model="stone_triangle"},
+ stone_pillar={name="Pilar de pedra",kind="placeable",max=64,model="stone_pillar"},
+ stone_stairs={name="Escada de pedra",kind="placeable",max=64,model="stone_stairs"},
+ stone_ramp={name="Rampa de pedra",kind="placeable",max=64,model="stone_ramp"},
+ frost_charm={name="Cristal do gelo",kind="accessory",max=1,model="frost_charm"},
+ trail_boots={name="Botas de trilha",kind="accessory",max=1,model="trail_boots"},
  wood_fence={name="Cerca de madeira",kind="placeable",max=64,model="wood_fence"},
  wood_gate={name="Portão de madeira",kind="placeable",max=32,model="wood_gate"},
  loom={name="Tear",kind="placeable",max=1,model="loom"},
@@ -72,7 +84,7 @@ function Items.recipeCategory(id)
  if d.kind=="weapon" then return "weapons" end
  if d.kind=="armor" then return "armor" end
  if d.kind=="accessory" then return "accessories" end
- if d.kind=="placeable" and id:sub(1,5)=="wood_" and id~="wood_table" and id~="wood_chair" then return "construction" end
+ if d.kind=="placeable" and (id:sub(1,5)=="wood_" or id:sub(1,6)=="stone_") and id~="wood_table" and id~="wood_chair" then return "construction" end
  if d.kind=="material" then return "materials" end
  if d.kind=="food" then return "food" end
  return "utility"

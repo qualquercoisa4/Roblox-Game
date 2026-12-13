@@ -89,6 +89,9 @@
       },
       "MixedCaveLayout": {
         "$path": "src/world/MixedCaveLayout.luau"
+      },
+      "SnowRuins": {
+        "$path": "src/world/SnowRuins.luau"
       }
     },
     "StarterPlayer": {
@@ -260,6 +263,9 @@
       },
       "PaintingArt": {
         "$path": "src/shared/PaintingArt.luau"
+      },
+      "RuinRules": {
+        "$path": "src/shared/RuinRules.luau"
       }
     }
   }

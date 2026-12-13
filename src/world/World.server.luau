@@ -16,6 +16,7 @@ local Survival=require(script.Parent:WaitForChild("Survival"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Cartography=require(script.Parent:WaitForChild("Cartography"))
 local History=require(script.Parent:WaitForChild("GenerationHistory"))
+local SnowRuins=require(script.Parent:WaitForChild("SnowRuins"))
 local FreeMode=require(script.Parent:WaitForChild("FreeMode"))
 local CommandRules=require(RS:WaitForChild("CommandRules"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
@@ -415,6 +416,7 @@ local function start(player,record)
 	workspace:SetAttribute("WorldDepthChunks",bounds.maxZ-bounds.minZ+1)
 	workspace:SetAttribute("ChunkSizeStuds",CHUNK)
 	Chunk.init(record.seed,size,record.generator,record)
+ local ruinsChanged=SnowRuins.init(record); Chunk.setRuins(SnowRuins.sites())
 	Caves.init(record,travel,Chunk.generate)
  local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
  Caves.setDeepDecorator(Deep.decorateNormal)
@@ -450,7 +452,7 @@ local function start(player,record)
 			lastPos={pos.X,pos.Y,pos.Z}
 		end
 	end
-	if (changed or caveChanged or deepChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
+	if (changed or caveChanged or deepChanged or ruinsChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local sx,sz=math.floor(pos.X/CHUNK),math.floor(pos.Z/CHUNK)
 	local jobs={}
 	local included={}

@@ -183,15 +183,15 @@ task.spawn(function()
  end)
  if ok and not failed and count>=#content then skeletonTemplate=template else warn("Skeleton meshes unavailable; using skeletal fallback") end
 end)
-local function makeSkeleton(model)
- local bone=Color3.fromHex("#dcd3bd"); local dark=Color3.fromHex("#807765")
+local function makeSkeleton(model,frozen)
+ local bone=if frozen then Color3.fromHex("#f1f7f9") else Color3.fromHex("#dcd3bd"); local dark=Color3.fromHex("#807765")
  local template=skeletonTemplate
  local groups={}
  local function limb(name,offset,center,scale)
   local g=group(model,name,offset); groups[name]=g
   local source=template and template:FindFirstChild(name)
   if source then
-   local p=source:Clone(); p.Size*=scale; p.CFrame=g.root.CFrame*center; p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=g.root
+   local p=source:Clone(); if frozen then p.Color=bone; if p:IsA("MeshPart") then p.TextureID="" end; for _,child in ipairs(p:GetChildren()) do if child:IsA("SurfaceAppearance") or child:IsA("Decal") or child:IsA("Texture") then child:Destroy() elseif child:IsA("SpecialMesh") then child.TextureId=""; child.VertexColor=Vector3.one end end end; p.Size*=scale; p.CFrame=g.root.CFrame*center; p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Parent=g.root
    for _,mesh in ipairs(p:GetChildren()) do if mesh:IsA("SpecialMesh") then mesh.Scale*=scale; mesh.Offset*=scale end end
    local w=Instance.new("Weld"); w.Part0=g.root; w.Part1=p; w.C0=center; w.Parent=p
   end
@@ -224,7 +224,17 @@ local function makeSkeleton(model)
  shape(sword,"Guard",{0,.20,0},{.29,.07,.10},Color3.fromHex("#b59762"),Enum.PartType.Block)
  shape(sword,"Blade",{0,.59,0},{.14,.73,.055},Color3.fromHex("#9fa9a6"),Enum.PartType.Block)
  shape(sword,"Tip",{0,.97,0},{.10,.14,.05},Color3.fromHex("#c7ceca"),Enum.PartType.Block,0,0,45)
- return {torso=torso,head=head,ra=ra,la=la,rl=rl,ll=ll,sword=sword,official=template~=nil}
+ if frozen then
+  sword.root:Destroy(); sword=nil
+  for _,side in ipairs({-1,1}) do
+   local eye=shape(head,"GlowingPupil",{side*.10,if template then .19 else .13,if template then -.23 else -.195},{.07,.07,.045},Color3.fromRGB(49,193,255),Enum.PartType.Block)
+   eye.Material=Enum.Material.Neon
+  end
+  for i=-1,1 do local ice=shape(head,"IceCrown",{i*.14,.36+math.abs(i)*.02,.015},{.14,.28+(.09*(1-math.abs(i))),.15},Color3.fromRGB(150,218,244),Enum.PartType.Block,0,i*22,i*18); ice.Material=Enum.Material.Ice end
+ end
+ local snow
+ if frozen then snow=shape(ra,"HeldSnowball",{0,-.71,-.04},{.23,.23,.23},Color3.fromRGB(222,242,255)); snow.Transparency=1 end
+ return {torso=torso,head=head,ra=ra,la=la,rl=rl,ll=ll,sword=sword,snow=snow,official=template~=nil}
 end
 local function animateBoar(e,rig,base,motion,dt)
  local moving=motion=="walk" or motion=="charge" or motion=="flee"
@@ -255,7 +265,7 @@ local function animateBoar(e,rig,base,motion,dt)
  end
 end
 local function animateSkeleton(e,r,base,motion,dt,now)
- local walking=motion=="walk"; e.phase+=dt*(if walking then 8.8 else 2.2)
+ local walking=motion=="walk" or motion=="gather" or motion=="throw"; e.phase+=dt*(if walking then 8.8 else 2.2)
  local phase=e.phase; local swing=if walking then math.sin(phase)*.58 else 0
  local t=if motion=="swing" then math.clamp((now-(e.model:GetAttribute("AttackAt") or now))/.78,0,1) else 0
  local strike=if motion=="swing" then (if t<.52 then -1.7*math.sin(t/.52*math.pi*.5) else -1.7+3.0*math.sin((t-.52)/.48*math.pi*.5)) else -.32
@@ -267,7 +277,20 @@ local function animateSkeleton(e,r,base,motion,dt,now)
  r.la.root.CFrame=cf0*r.la.offset*CFrame.Angles(-.45-swing*.6,0,-.18)
  r.rl.root.CFrame=cf0*r.rl.offset*CFrame.Angles(-swing,0,0)
  r.ll.root.CFrame=cf0*r.ll.offset*CFrame.Angles(swing,0,0)
- r.sword.root.CFrame=r.ra.root.CFrame*r.sword.offset
+ if r.sword then r.sword.root.CFrame=r.ra.root.CFrame*r.sword.offset end
+ if r.snow then
+  local age=now-(e.model:GetAttribute("AttackAt") or now)
+  local gather=motion=="gather"; local throwing=motion=="throw"
+  r.snow.Transparency=if gather or (throwing and age<.32) then 0 else 1
+  if gather then
+   r.torso.root.CFrame=cf0*r.torso.offset*CFrame.Angles(.65,0,0)
+   r.ra.root.CFrame=cf0*r.ra.offset*CFrame.Angles(.7+math.sin(phase)*.25,0,.18)
+   r.la.root.CFrame=cf0*r.la.offset*CFrame.Angles(.45,0,-.18)
+  elseif throwing then
+   local a=math.clamp(age/.7,0,1)
+   r.ra.root.CFrame=cf0*r.ra.offset*CFrame.Angles(if a<.45 then -2.6*a/.45 else -2.6+3.0*(a-.45)/.55,0,.18)
+  end
+ end
 end
 local function destroy(state)
  if state.art then state.art:Destroy(); state.art=nil end
@@ -278,10 +301,10 @@ local function build(state,high)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"
  state.art=m
  state.detail=high
- state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" then makeSkeleton(m) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
+ state.rig=if state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
- local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" then 4.3 elseif state.kind=="boar" then 3.2 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
+ local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
  local bg=Instance.new("Frame"); bg.Size=UDim2.fromScale(1,.42); bg.BackgroundColor3=Color3.fromRGB(39,29,25); bg.BorderSizePixel=0; bg.Parent=bar
  local fill=Instance.new("Frame"); fill.BackgroundColor3=Color3.fromRGB(184,70,55); fill.BorderSizePixel=0; fill.Size=UDim2.fromScale(1,1); fill.Parent=bg
  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,.58); label.Position=UDim2.fromScale(0,.42); label.BackgroundTransparency=1; label.TextColor3=Color3.fromRGB(250,240,220); label.TextStrokeTransparency=.3; label.Font=Enum.Font.GothamBold; label.TextSize=10; label.Parent=bar
@@ -291,7 +314,7 @@ local function add(m)
  if not m:IsA("Model") or states[m] then return end
  local root=m:FindFirstChild("CreatureRoot")
  local kind=m:GetAttribute("CreatureKind")
- if root and (kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
+ if root and (kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
 end
 for _,m in ipairs(folder:GetChildren()) do add(m) end
 folder.ChildAdded:Connect(function(m) task.defer(add,m) end)
@@ -312,7 +335,7 @@ Run.RenderStepped:Connect(function(dt)
   local made=0
   for i,r in ipairs(ranked) do
    local high=i<=4 and r.d<55
-   local upgrade=r.e.kind=="skeleton" and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
+   local upgrade=(r.e.kind=="skeleton" or r.e.kind=="frozen_skeleton") and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
    if r.d>145 then if r.e.art then destroy(r.e) end
    elseif made<2 and (not r.e.art or upgrade or (r.e.detail~=high and (r.d<45 or r.d>65 or i>6))) then build(r.e,high); made+=1 end
   end
@@ -327,6 +350,7 @@ Run.RenderStepped:Connect(function(dt)
   if (target.Position-e.pose.Position).Magnitude>20 then e.pose=target else e.pose=e.pose:Lerp(target,1-math.exp(-dt*18)) end
   local base=e.pose*CFrame.new(0,-e.root.Size.Y*.5,0)
   local motion=m:GetAttribute("Motion") or "idle"
+  if motion=="emerge" then local t=math.clamp((now-(m:GetAttribute("EmergeAt") or now))/1.15,0,1); base*=CFrame.new(0,-6*(1-t)^2,0) end
   local hit=m:GetAttribute("HitAt"); local age=if type(hit)=="number" then now-hit else 100
   e.flash.Enabled=age>=0 and age<.19
   local hp,max=m:GetAttribute("Health"),m:GetAttribute("MaxHealth")
@@ -353,7 +377,7 @@ Run.RenderStepped:Connect(function(dt)
     workspace:BulkMoveTo(rig.parts,rig.frames,Enum.BulkMoveMode.FireCFrameChanged); rig.lastBase=base
    end
   elseif e.kind=="boar" then animateBoar(e,rig,base,motion,dt)
-  elseif e.kind=="skeleton" then animateSkeleton(e,rig,base,motion,dt,now)
+  elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then animateSkeleton(e,rig,base,motion,dt,now)
   elseif e.kind=="penguin" then animatePenguin(e,rig,base,motion,dt,now)
   else
    local moving=motion=="walk" or motion=="flee"

@@ -94,6 +94,14 @@ function Models.make(kind,icon)
   root.CFrame*=CFrame.Angles(0,math.pi/4,0)
   for j=0,3 do local a=math.pi/4+j*math.pi/2; wedge(m,"Facet",Vector3.new(.52,.36,.26),CFrame.new(0,.70,0)*CFrame.Angles(0,a,0)*CFrame.new(0,0,-.13),blue:Lerp(Color3.new(1,1,1),j*.09),Enum.Material.Neon) end
   local shard=p("SideCrystal",Vector3.new(.27,.66,.27),.36,-.13,0,Color3.fromRGB(137,118,255),Enum.Material.Neon); shard.CFrame*=CFrame.Angles(0,.4,-.35)
+ elseif kind=="frost_charm" then
+  root=p("Crystal",Vector3.new(.56,1.1,.56),0,0,0,Color3.fromRGB(125,220,250),Enum.Material.Glass)
+  root.CFrame*=CFrame.Angles(0,math.pi/4,.25)
+  p("Band",Vector3.new(.64,.19,.64),0,-.24,0,Color3.fromRGB(155,174,184),Enum.Material.Metal)
+ elseif kind=="trail_boots" then
+  root=p("Boot",Vector3.new(.62,1.0,.67),-.38,.25,0,Color3.fromRGB(112,79,48),Enum.Material.Leather)
+  p("Boot",Vector3.new(.62,1.0,.67),.38,.25,0,Color3.fromRGB(112,79,48),Enum.Material.Leather)
+  for _,x in ipairs({-.38,.38}) do p("Toe",Vector3.new(.64,.40,1.05),x,-.12,-.20,Color3.fromRGB(91,64,43),Enum.Material.Leather); p("Cuff",Vector3.new(.68,.18,.70),x,.72,0,Color3.fromRGB(196,180,149),Enum.Material.Fabric) end
  elseif kind=="glass" then
   root=p("Pane",Vector3.new(.95,.95,.09),0,0,0,Color3.fromRGB(170,224,238),Enum.Material.Glass); root.Transparency=.32
   for _,x in ipairs({-.44,.44}) do p("Edge",Vector3.new(.045,.95,.11),x,0,0,Color3.fromRGB(125,198,222),Enum.Material.Glass) end

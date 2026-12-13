@@ -4,6 +4,17 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Fundação de pedra"]={"Stone foundation","Cimiento de piedra"},
+ ["Parede de pedra"]={"Stone wall","Pared de piedra"},
+ ["Teto de pedra"]={"Stone roof","Techo de piedra"},
+ ["Parede de pedra com porta"]={"Stone door","Puerta de piedra"},
+ ["Moldura de porta de pedra"]={"Stone doorframe","Marco de puerta de piedra"},
+ ["Parede de pedra com janela"]={"Stone window","Ventana de piedra"},
+ ["Parede triangular de pedra"]={"Stone triangle","Pared triangular de piedra"},
+ ["Pilar de pedra"]={"Stone pillar","Pilar de piedra"},
+ ["Escada de pedra"]={"Stone stairs","Escalera de piedra"},
+ ["Rampa de pedra"]={"Stone ramp","Rampa de piedra"},
+ ["Cristal do gelo"]={"Ice crystal","Cristal de hielo"}, ["Botas de trilha"]={"Trail boots","Botas de senderismo"},
  ["Cerca de madeira"]={"Wood fence","Valla de madera"}, ["Portão de madeira"]={"Wood gate","Portón de madera"}, ["Portão"]={"Gate","Portón"},
  ["Tear"]={"Loom","Telar"}, ["Tear posicionado."]={"Loom placed.","Telar colocado."}, ["Aproxime-se de um tear."]={"Move closer to a loom.","Acércate a un telar."},
  ["Quadro de paisagem"]={"Landscape painting","Cuadro de paisaje"}, ["Quadro do pôr do sol"]={"Sunset painting","Cuadro del atardecer"},

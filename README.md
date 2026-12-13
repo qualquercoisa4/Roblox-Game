@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.11
+# Blank Wilds 0.1.11b
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -159,3 +159,6 @@ Boars use a lightweight local articulated model adapted from BPG7 boar.gd and ne
 
 ### 0.1.11a — Fauna integration
 Boar drops its own raw meat (cooks at campfire, restores 8 hunger) and existing leather/fur. Skeleton drops bones. Generalize raw-food cooking through cooksTo while retaining hare behavior. Nearby caps of three boars and two skeletons per player region; dead creatures cannot divide melee damage. Adjust R6 visual limb placement. Still requires live asset/animation validation. Save compaction is structural, not a new compression codec; Roblox performs storage compression.
+
+### 0.1.11b — Official skeleton mesh correction
+The old 53604463 import copied a legacy R6 shell without the skeletal mesh transformation. Apply the six original Roblox SkullSword (105351572) mesh/texture pairs directly, removing the default face and plain black body. Client preloads and checks the eight unique content IDs before using the official mesh set; procedural skeletal fallback remains if unavailable. Flight button aligned next to Sprint instead of overlapping it. No gameplay or save changes. Live visual/asset validation remains necessary.

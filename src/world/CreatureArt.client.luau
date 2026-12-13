@@ -110,10 +110,31 @@ local function makeBoar(model,variant,high)
  for i=1,5 do local p=part(model,"Dust"); p.Size=v(.085,.085,.085); p.Color=Color3.fromHex("#d7b17a"); p.Shape=Enum.PartType.Ball; table.insert(dust,p) end
  return {body=body,head=head,legs=legs,ears=ears,tail=tail,dust=dust,rest=0,nose=0,swings={0,0,0,0}}
 end
+-- Do not show plain R6 blocks while skeletal meshes are downloading or inaccessible.
+local skeletonTemplate
+task.spawn(function()
+ local assets=RS:WaitForChild("WildsAssetModels",20)
+ local template=assets and assets:WaitForChild("skeleton",20)
+ if not template or not template:GetAttribute("OfficialMeshes") then return end
+ local content,seen={},{}
+ for _,part in ipairs(template:GetChildren()) do
+  local mesh=part:FindFirstChildWhichIsA("SpecialMesh")
+  if not mesh or mesh.MeshId=="" or mesh.TextureId=="" then return end
+  for _,id in ipairs({mesh.MeshId,mesh.TextureId}) do if not seen[id] then seen[id]=true; table.insert(content,id) end end
+ end
+ if #template:GetChildren()~=6 or #content~=8 then return end
+ local failed=false; local count=0
+ local ok=pcall(function()
+  game:GetService("ContentProvider"):PreloadAsync(content,function(_,status)
+   count+=1
+   if status~=Enum.AssetFetchStatus.Success then failed=true end
+  end)
+ end)
+ if ok and not failed and count>=#content then skeletonTemplate=template else warn("Skeleton meshes unavailable; using skeletal fallback") end
+end)
 local function makeSkeleton(model)
  local bone=Color3.fromHex("#dcd3bd"); local dark=Color3.fromHex("#807765")
- local folder=RS:FindFirstChild("WildsAssetModels")
- local template=folder and folder:FindFirstChild("skeleton")
+ local template=skeletonTemplate
  local groups={}
  local function limb(name,offset,center,scale)
   local g=group(model,name,offset); groups[name]=g
@@ -239,7 +260,7 @@ Run.RenderStepped:Connect(function(dt)
   local made=0
   for i,r in ipairs(ranked) do
    local high=i<=4 and r.d<55
-   local official=RS:FindFirstChild("WildsAssetModels"); local upgrade=r.e.kind=="skeleton" and r.e.rig and not r.e.rig.official and official and official:FindFirstChild("skeleton")
+   local upgrade=r.e.kind=="skeleton" and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
    if r.d>145 then if r.e.art then destroy(r.e) end
    elseif made<2 and (not r.e.art or upgrade or (r.e.detail~=high and (r.d<45 or r.d>65 or i>6))) then build(r.e,high); made+=1 end
   end

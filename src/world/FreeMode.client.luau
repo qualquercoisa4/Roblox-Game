@@ -5,13 +5,16 @@ local Run=game:GetService("RunService")
 local p=Players.LocalPlayer
 local event=RS:WaitForChild("FreeModeEvent")
 local Language=require(RS:WaitForChild("Language"))
+local HUD=require(RS:WaitForChild("HUDLayout"))
 local gui=Instance.new("ScreenGui"); gui.Name="FreeModeHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=28; gui.Parent=p:WaitForChild("PlayerGui")
 local function button(parent,txt,size,pos)
  local b=Instance.new("TextButton"); b.Text=txt; b.Size=size; b.Position=pos; b.TextColor3=Color3.fromRGB(246,236,213); b.BackgroundColor3=Color3.fromRGB(35,65,56); b.Font=Enum.Font.GothamBold; b.TextSize=12; b.BorderSizePixel=0; b.Parent=parent
  local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,6); c.Parent=b; return b
 end
 local terminal=button(gui,"Terminal [T]",UDim2.fromOffset(104,28),UDim2.new(.5,-52,0,64))
-local fly=button(gui,"Voar [V]",UDim2.fromOffset(76,32),UDim2.new(0,12,.55,0))
+local fly=button(gui,"Voar [V]",UDim2.fromOffset(64,42),UDim2.new(0,66,1,-116)); fly.AnchorPoint=Vector2.new(0,1)
+local function layoutFlightButton() fly.Position=UDim2.new(0,66,1,-math.max(116,HUD.controlBottom(gui.AbsoluteSize.Y))) end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFlightButton); layoutFlightButton()
 local up=button(gui,"Subir",UDim2.fromOffset(53,42),UDim2.new(1,-65,1,-151))
 local down=button(gui,"Descer",UDim2.fromOffset(53,42),UDim2.new(1,-124,1,-151))
 local panel=Instance.new("Frame"); panel.Size=UDim2.new(1,-24,1,-24); panel.Position=UDim2.fromOffset(12,12); panel.BackgroundColor3=Color3.fromRGB(16,36,31); panel.BorderSizePixel=0; panel.Active=true; panel.Visible=false; panel.Parent=gui

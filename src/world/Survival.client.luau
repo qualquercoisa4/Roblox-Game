@@ -663,11 +663,12 @@ local function chosenAmmo()
 end
 local ammoButton=button(gui,"",UDim2.new(.5,-100,1,-108),UDim2.fromOffset(200,30)); ammoButton.Visible=false
 local function cycleAmmo()
+ if player.Character and player.Character:GetAttribute("WildsCrossbowReadyAt") and slots[selected] and slots[selected].id=="wood_crossbow" then return end
  local current=chosenAmmo(); local i=table.find(Items.Arrows,current) or 0
  for n=1,#Items.Arrows do local id=Items.Arrows[(i+n-1)%#Items.Arrows+1]; if ammoCount(id)>0 then ammoPreference=id; break end end
 end
 ammoButton.Activated:Connect(cycleAmmo)
-Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then local id=chosenAmmo(); ammoButton.Text=if id then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled then "" else " [Q]") else "Sem flechas" end end)
+Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
 local function attack(target,screen)
  if not ready() or open then return end
  if not slots[selected] then return end
@@ -678,6 +679,7 @@ local function attack(target,screen)
   local ammo=if d.ranged then chosenAmmo() else nil; if d.ranged and not ammo then showNotice("Sem flechas."); return end
   local cooldown=if d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown
   if os.clock()-lastSwing<cooldown/factor then return end
+  if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
   local ray=if screen then cam:ViewportPointToRay(screen.X,screen.Y) else nil
   local dir=if ray then ray.Direction else cam.CFrame.LookVector

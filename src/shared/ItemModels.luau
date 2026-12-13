@@ -141,8 +141,8 @@ function Models.make(kind,icon)
    local point=Instance.new("Attachment"); point.Name="CrossbowStringPoint"; point.Position=Vector3.new(0,.52,-1.39); point.Parent=root
    if not icon then local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=point; beam.Width0=.045; beam.Width1=.045; beam.FaceCamera=true; beam.Color=ColorSequence.new(Color3.fromRGB(230,220,192)); beam.Parent=root end
   end
-  local bolt=p("LoadedBolt",Vector3.new(.075,.075,1.85),0,.81,-.65,wood,Enum.Material.Wood); bolt.Transparency=1
-  local tip=p("LoadedTip",Vector3.new(.18,.18,.28),0,.81,-1.69,metal,Enum.Material.Metal); tip.Transparency=1
+  local bolt=p("LoadedBolt",Vector3.new(.075,.075,1.85),0,.81,-.65,wood,Enum.Material.Wood); bolt.Transparency=if icon then 0 else 1
+  local tip=p("LoadedTip",Vector3.new(.18,.18,.28),0,.81,-1.69,metal,Enum.Material.Metal); tip.Transparency=if icon then 0 else 1
  elseif kind=="wood_bow" then
   local tan=Color3.fromRGB(174,126,76)
   root=p("BowGrip",Vector3.new(.22,.60,.24),0,0,0,dark,Enum.Material.Fabric)

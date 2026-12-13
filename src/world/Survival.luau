@@ -78,6 +78,7 @@ local function equipUnsafe()
  local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed") and d.model or nil
  if worn and kind=="abissalite_lantern" then kind=nil end
  local ctx=contexts[player]
+ if not ctx then return end
  if ctx.crossbow and (kind~="wood_crossbow" or ctx.crossbow.char~=c or ctx.crossbow.layer~=(player:GetAttribute("WildsLayer") or "surface")) then ctx.crossbow=nil; if c then c:SetAttribute("WildsCrossbowReadyAt",nil); c:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local left=c and (c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm"))
  local secondary=c and c:FindFirstChild("WildsHeldLeft")
@@ -738,7 +739,7 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
- if not c.manaUnlocked and (Inv.amount(inventory,"ruby_staff")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true end
+ if not c.manaUnlocked and (Inv.amount(inventory,"ruby_staff")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
  if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
@@ -1090,7 +1091,7 @@ function Survival.init(record,p,canEdit,dirty)
 end
 function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end
- contexts[p]={inventory=Inv.new(Items,saved),hunger=Food.normalize(savedHunger),mana=Items.Magic.Max}
+ contexts[p]={inventory=Inv.new(Items,saved),hunger=Food.normalize(savedHunger),mana=Items.Magic.Max,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
  hungerChanged(p,contexts[p])
  local function attached(c) if selectPlayer(p) then attachCharacter(c); flush() end end
  p.CharacterAdded:Connect(function(c) task.defer(attached,c) end)
@@ -1104,7 +1105,7 @@ function Survival.remove(p)
  local c=contexts[p]; if not c then return nil end
  stopCook(p); stopEat(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
- return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear}
+ return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,manaUnlocked=c.manaUnlocked==true}
 end
 function Survival.prepareBuildings(position,layer)
  return Buildings.prepare(position,layer)
@@ -1159,7 +1160,7 @@ end
 function Survival.snapshot()
  flush()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,manaUnlocked=c.manaUnlocked==true} end
  return out,drops
 end
 return Survival

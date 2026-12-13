@@ -293,7 +293,7 @@ local function rubyDeposits(f,cx,cz,g)
   local length=math.min(14,if dir.X>0 then x0+62-x elseif dir.X<0 then x-x0-2 elseif dir.Z>0 then z0+62-z else z-z0-2)
   local start=Vector3.new(x,y,z); local hit=workspace:Raycast(start,dir*length,terrainRay)
   if not hit or math.abs(hit.Normal.Y)>.67 or hit.Distance<2 then continue end
-  local at=hit.Position+hit.Normal*.65
+  local at=hit.Position+hit.Normal*1.1
   made+=1; local site=6+made
   -- Site numbering is stable even when the deposit was mined.
   if bit32.band(plan.mined[key(cx,cz)] or 0,bit32.lshift(1,site-1))==0 then

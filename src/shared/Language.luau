@@ -4,6 +4,11 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Luvas de escavação"]={"Excavation gloves","Guantes de excavación"}, ["Manto velho"]={"Old cloak","Manto viejo"}, ["Agachar"]={"Crouch","Agacharse"},
+ ["Material"]={"Material","Material"}, ["Arma"]={"Weapon","Arma"}, ["Ferramenta"]={"Tool","Herramienta"}, ["Alimento"]={"Food","Alimento"}, ["Armadura"]={"Armor","Armadura"}, ["Acessório"]={"Accessory","Accesorio"}, ["Semente"]={"Seed","Semilla"}, ["Construção / objeto"]={"Building / object","Construcción / objeto"},
+ ["Aumentam em 30% a velocidade de uso de ferramentas."]={"30% faster tool use.","Aumentan un 30% la velocidad de uso de herramientas."},
+ ["Após 2 segundos em movimento, aumenta a velocidade em 30%. Deixa um rastro de partículas."]={"After 2 seconds moving, +30% speed and a particle trail.","Tras 2 segundos en movimiento, +30% de velocidad y un rastro de partículas."},
+ ["Após 2 segundos agachado, fica 70% transparente e reduz a distância de detecção dos inimigos."]={"After 2 seconds crouching, become 70% transparent and reduce enemy detection range.","Tras 2 segundos agachado, 70% de transparencia y menor distancia de detección."},
  ["Fundação de pedra"]={"Stone foundation","Cimiento de piedra"},
  ["Parede de pedra"]={"Stone wall","Pared de piedra"},
  ["Teto de pedra"]={"Stone roof","Techo de piedra"},

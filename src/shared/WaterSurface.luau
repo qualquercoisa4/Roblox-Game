@@ -58,7 +58,7 @@ ray.IgnoreWater=true
 function Water.createIce(parent,x,z,y,width,length)
  -- Solid to below the bed; liquid and ice strips share the same surface and cell edges.
  local p=Instance.new("Part"); p.Name="FrozenRiver"; p.Size=Vector3.new(width,24,length); p.CFrame=CFrame.new(x,y-12,z)
- p.Anchored=true; p.CanCollide=true; p.CanQuery=true; p.CanTouch=false; p.CastShadow=false; p.Material=Enum.Material.Ice; p.Color=Color3.fromRGB(155,207,229); p.Transparency=.08
+ p.Anchored=true; p.CanCollide=true; p.CanQuery=true; p.CanTouch=false; p.CastShadow=false; p.Material=Enum.Material.SmoothPlastic; p.Color=Color3.fromRGB(149,193,215); p.Transparency=0; p.Reflectance=0; p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth
  p.CustomPhysicalProperties=PhysicalProperties.new(.92,.015,0,100,1); p:SetAttribute("WildsIce",true); p:SetAttribute("SurfaceY",y); p:SetAttribute("MaxDepth",24); p.Parent=parent; Collection:AddTag(p,Water.Tag); register(p); return p
 end
 local function surfaceAt(pos,ice)

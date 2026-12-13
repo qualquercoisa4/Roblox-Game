@@ -660,7 +660,8 @@ local function attack(target,screen)
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
- if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75)/(player:GetAttribute("WildsAttackFactor") or 1) then return end
+ local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
+ if os.clock()-lastSwing<(if d.kind=="weapon" then .58 else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end
  if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" and not (target and target:GetAttribute("BerryBush") and d.kind=="tool") then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
@@ -994,6 +995,11 @@ local function biteCrumbs(c)
  end
 end
 local function animateCharacter(c)
+ local crouching=c:GetAttribute("WildsCrouching")==true
+ if crouching then
+  for _,side in ipairs({"Left","Right"}) do offset(jointAt(c,{side.."Hip",side.." Hip"}),-20,0,0); offset(jointAt(c,{side.."Knee"}),35,0,0) end
+  offset(jointAt(c,{"Waist"}),16,0,0)
+ end
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
   joints={arm=jointAt(c,{"RightShoulder","Right Shoulder"}),elbow=jointAt(c,{"RightElbow"}),waist=jointAt(c,{"Waist"})}; jointCache[c]=joints
@@ -1025,7 +1031,7 @@ local function animateCharacter(c)
   elseif kind=="sword" then return end
  end
  if not start then return end
- local t=workspace:GetServerTimeNow()-start
+ local t=(workspace:GetServerTimeNow()-start)*(if kind=="tool" then c:GetAttribute("WildsToolFactor") or 1 else 1)
  if t<0 or t>(if kind=="sword" then .51 else .65) then return end
  local a,b,d
  if kind=="sword" then
@@ -1062,6 +1068,45 @@ task.spawn(function()
 end)
 
 local Language=require(RS:WaitForChild("Language"))
+-- Item information on mouse hover and stationary touch. Independent of drag and transfer UI.
+local tooltip=Instance.new("Frame"); tooltip.Name="ItemTooltip"; tooltip.BackgroundColor3=C.base; tooltip.BackgroundTransparency=.03; tooltip.Size=UDim2.fromOffset(260,120); tooltip.Visible=false; tooltip.ZIndex=70; tooltip.Parent=gui; corner(tooltip,7); stroke(tooltip,C.edge,1)
+local tipText=label(tooltip,"",UDim2.fromOffset(9,6),UDim2.new(1,-18,1,-12),13,C.text); tipText.TextXAlignment=Enum.TextXAlignment.Left; tipText.TextYAlignment=Enum.TextYAlignment.Top; tipText.ZIndex=71; tipText.RichText=true; tipText.AutoLocalize=false; tipText:SetAttribute("WildsNoTranslate",true)
+local tipOwner,tipTouch,tipStart
+local function hideTip() tooltip.Visible=false; tipOwner=nil; tipTouch=nil end
+local function showTip(owner,id,pos)
+ local info=Items.info(id)
+ if not info then hideTip(); return end
+ local lines={}; for _,v in ipairs(info.lines) do table.insert(lines,Language.text(v)) end
+ tipText.Text='<font color="#e5c271"><b>'..Language.text(info.name)..'</b></font>\n'..table.concat(lines,"\n").."\n"..Language.text(info.description)
+ local h=math.clamp(45+#lines*17+math.ceil(#info.description/32)*16,100,220)
+ local width=math.min(270,gui.AbsoluteSize.X-12)
+ tooltip.Size=UDim2.fromOffset(width,h)
+ tooltip.Position=UDim2.fromOffset(math.clamp(pos.X+12,6,math.max(6,gui.AbsoluteSize.X-width-6)),math.clamp(pos.Y-h-10,6,math.max(6,gui.AbsoluteSize.Y-h-6)))
+ tipOwner=owner; tooltip.Visible=true
+end
+local function bindTip(btn,get)
+ btn.MouseEnter:Connect(function() if not UIS.TouchEnabled or UIS.MouseEnabled then showTip(btn,get(),UIS:GetMouseLocation()) end end)
+ btn.MouseLeave:Connect(function() if tipOwner==btn and not tipTouch then hideTip() end end)
+ btn.InputBegan:Connect(function(input)
+  if input.UserInputType~=Enum.UserInputType.Touch then return end
+  local pos=Vector2.new(input.Position.X,input.Position.Y)
+  tipTouch=input; tipStart=pos; showTip(btn,get(),pos); if tooltip.Visible then tipTouch=input end
+ end)
+end
+for i,v in ipairs(cells) do bindTip(v.cell,function() return slots[i] and slots[i].id end) end
+for key,v in pairs(gearCells) do bindTip(v.cell,function() return gearState[key] end) end
+for i,v in ipairs(chestCells) do bindTip(v.button,function() return chestSlots and chestSlots[i] and chestSlots[i].id end) end
+for role,v in pairs(furnaceCells) do bindTip(v.button,function() return furnaceState and Furnace.item(furnaceState,role) end) end
+for _,v in pairs(recipeRows) do bindTip(v.row,function() return v.recipe.output end) end
+UIS.InputChanged:Connect(function(input)
+ if tipTouch and input==tipTouch and (Vector2.new(input.Position.X,input.Position.Y)-tipStart).Magnitude>9 then hideTip()
+ elseif tooltip.Visible and not tipTouch and input.UserInputType==Enum.UserInputType.MouseMovement and tipOwner then
+  local pos=UIS:GetMouseLocation(); local s=tooltip.AbsoluteSize; tooltip.Position=UDim2.fromOffset(math.clamp(pos.X+12,6,math.max(6,gui.AbsoluteSize.X-s.X-6)),math.clamp(pos.Y-s.Y-10,6,math.max(6,gui.AbsoluteSize.Y-s.Y-6)))
+ end
+end)
+UIS.InputEnded:Connect(function(input) if input==tipTouch then hideTip() end end)
+player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(hideTip)
+gui:GetPropertyChangedSignal("Enabled"):Connect(hideTip)
 Language.bind(gui)
 Language.bind(confirmationGui)
 -- Localize streamed cave prompts too; no translation of player-created names.

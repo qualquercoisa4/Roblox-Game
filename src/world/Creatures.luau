@@ -107,6 +107,7 @@ function M.hit(m,amount,origin,attacker)
  end
  return true
 end
+local function detection(victim) return if victim.char:GetAttribute("WildsStealth") then .35 else 1 end
 local function nearest(at,players)
  local best,dist=nil,math.huge
  for _,p in ipairs(players) do local d=(p.root.Position-at).Magnitude; if d<dist then best,dist=p,d end end
@@ -134,7 +135,7 @@ local function candidate(p,players,kind)
    local roof=RaycastParams.new(); roof.FilterType=Enum.RaycastFilterType.Exclude; roof.FilterDescendantsInstances={folder}
    local cover=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,22,0),roof)
    if hostile and cover and cover.Instance:IsDescendantOf(workspace:FindFirstChild("PlacedBuildings") or folder) then continue end
-   local e=spawn(kind,at); if (slime or kind=="skeleton") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
+   local e=spawn(kind,at); if (slime or kind=="skeleton") and not p.char:GetAttribute("WildsStealth") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
    return true
   end
  end
@@ -209,7 +210,7 @@ end
 local function skeleton(e,m,victim,players,dt,now)
  local pos=e.root.Position; local delta=planar(victim.root.Position-pos); local dist=delta.Magnitude
  -- Free mode protects health, not skeleton detection: allow the same chase and swing animations for testing.
- local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<76 and sight(pos,victim.root.Position,{folder},victim.char)
+ local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<76*detection(victim) and sight(pos,victim.root.Position,{folder},victim.char)
  local motion="idle"; local speed=0; local dir=e.dir
  e.investigateTime=math.max(0,(e.investigateTime or 0)-dt)
  if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
@@ -256,8 +257,7 @@ local function updateShots(dt,players,now)
    for _,victim in ipairs(players) do
     if hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
      victim.p:SetAttribute("WildsMobHitUntil",now+.85)
-     local frost=if victim.char:GetAttribute("WildsFrostCharm") then .65 else 1
-     victim.hum:TakeDamage(8*frost*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); break
+     victim.hum:TakeDamage(8*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); break
     end
    end
   end
@@ -272,7 +272,7 @@ local function frozen(e,m,victim,players,dt,now)
  if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
  local delta=planar(victim.root.Position-e.root.Position); local dist=delta.Magnitude
  local dir=unit(delta); e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*10)))
- local visible=dist<66 and math.abs(victim.root.Position.Y-e.root.Position.Y)<16 and sight(e.root.Position,victim.root.Position,{folder},victim.char)
+ local visible=dist<66*detection(victim) and math.abs(victim.root.Position.Y-e.root.Position.Y)<16 and sight(e.root.Position,victim.root.Position,{folder},victim.char)
  local retreat=dist<18 and -dir*8.8 or (dist>32 and dir*8 or Vector3.zero)
  if e.blocked>0 then retreat=rotated(retreat,1.25) end
  if e.state=="gather" then
@@ -282,8 +282,8 @@ local function frozen(e,m,victim,players,dt,now)
   if e.timer<=0 then e.state="recover"; e.timer=1.05 end
  elseif e.state=="recover" and e.timer>0 then
  elseif visible and dist<=45 then e.state="gather"; e.timer=.95
- else e.state="seek"; retreat=dir*8 end
- if not visible and e.state=="seek" and e.blocked>0 then retreat=rotated(dir,1.5)*7 end
+ else e.state="seek"; retreat=if victim.char:GetAttribute("WildsStealth") and not visible then Vector3.zero else dir*8 end
+ if not visible and e.state=="seek" and e.blocked>0 and not victim.char:GetAttribute("WildsStealth") then retreat=rotated(dir,1.5)*7 end
  move(e,dt,retreat+Vector3.new(0,e.velocity.Y,0),players)
  return if e.state=="gather" then "gather" elseif e.state=="throw" then "throw" elseif retreat.Magnitude>0 then "walk" else "idle"
 end
@@ -350,7 +350,7 @@ function M.tick(contexts)
   elseif e.kind=="frozen_skeleton" then motion=frozen(e,m,victim,players,dt,now)
   elseif e.kind=="penguin" then motion=penguin(e,m,victim,players,dt)
   elseif slime then
-   if distance<68 and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
+   if distance<68*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
    if distance>96 then e.alert=0 end
    if e.grounded and e.air then e.air=false; e.timer=rng:NextNumber(.35,1) end
    if e.grounded and e.timer<=0 and e.recoil<=0 then

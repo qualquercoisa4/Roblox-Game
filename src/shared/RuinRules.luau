@@ -1,6 +1,6 @@
 local R={Version=2,Half=32}
 function R.quota(size) return ({Small=1,Medium=2,Large=4,Colossal=6})[size] or 1 end
-local accessories={"frost_charm","trail_boots","abissalite_lantern"}
+local accessories={"trail_boots","excavation_gloves","old_cloak"}
 function R.loot(rng,count)
  local out={}; local guaranteed=rng:NextInteger(1,count)
  for i=1,count do

@@ -220,3 +220,9 @@ end
 assert(floors==25 and roofs==25 and outer==20 and doors>=3)
 local a,b,c=RuinRules.arrival({x=0,z=0,design=2}); assert(a==0 and b==0 and c==51)
 print("Full roof, exterior walls, doors, and new ruin teleport verified")
+
+for id,d in pairs(Items.Definitions) do local info=Items.info(id); assert(info and #info.lines>0 and #info.description>0) end
+assert(Items.resolve("frost_charm")=="excavation_gloves")
+assert(Items.Accessory.BootMultiplier==1.3 and Items.Accessory.Run==24)
+for i=1,100 do for _,slots in ipairs(RuinRules.loot(rr,3)) do for _,s in ipairs(slots) do if s then assert(s.id~="frost_charm" and s.id~="abissalite_lantern") end end end end
+print("Accessory loot and item information passed")

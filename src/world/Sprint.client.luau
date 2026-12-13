@@ -5,21 +5,29 @@ local RS=game:GetService("ReplicatedStorage")
 local remote=RS:WaitForChild("SurvivalEvent")
 local Language=require(RS:WaitForChild("Language"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
-local held=false
+local held,crouch=false,false
 local gui=Instance.new("ScreenGui"); gui.Name="SprintHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=13; gui.Parent=p:WaitForChild("PlayerGui")
 local b=Instance.new("TextButton"); b.Name="SprintButton"; b.Size=UDim2.fromOffset(46,42); b.AnchorPoint=Vector2.new(0,1); b.Font=Enum.Font.GothamBold; b.TextSize=11; b.TextColor3=Color3.fromRGB(246,236,213); b.BackgroundColor3=Color3.fromRGB(35,65,56); b.BackgroundTransparency=.12; b.TextWrapped=false; b.BorderSizePixel=0; b.Parent=gui
 local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,9); corner.Parent=b
 local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(89,120,105); stroke.Parent=b
+local duck=b:Clone(); duck.Name="CrouchButton"; duck.Size=UDim2.fromOffset(66,42); duck.Parent=gui
 local function ready()
  return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsInventoryOpen") and not p:GetAttribute("WildsAchievementsOpen") and not p:GetAttribute("WildsMenuOpen") and not p:GetAttribute("WildsMapOpen") and not p:GetAttribute("WildsTerminalOpen") and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
 end
+local function setCrouch(value)
+ if value~=crouch then crouch=value; remote:FireServer("crouch",value) end
+ if value and held then held=false; remote:FireServer("sprint",false); b.BackgroundColor3=Color3.fromRGB(35,65,56) end
+ duck.BackgroundColor3=if crouch then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
+end
 local function change(value)
+ if value and crouch then setCrouch(false) end
  if value~=held then held=value; remote:FireServer("sprint",value) end
  b.BackgroundColor3=if held then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
 end
 local function update()
- b.Position=UDim2.new(0,12,1,-math.max(116,HUD.controlBottom(gui.AbsoluteSize.Y))); b.Visible=UIS.TouchEnabled and ready(); b.Text=Language.text("Correr")
- if not ready() then change(false) end
+ local bottom=math.max(160,HUD.controlBottom(gui.AbsoluteSize.Y)+44)
+ b.Position=UDim2.new(0,12,1,-bottom); duck.Position=UDim2.new(0,66,1,-bottom); b.Visible=UIS.TouchEnabled and ready(); duck.Visible=b.Visible; b.Text=Language.text("Correr"); duck.Text=Language.text("Agachar")
+ if not ready() then change(false); setCrouch(false) end
 end
 CAS:BindAction("WildsSprint",function(_,state)
  if state==Enum.UserInputState.Begin then if ready() then change(true) end
@@ -27,8 +35,10 @@ CAS:BindAction("WildsSprint",function(_,state)
  return Enum.ContextActionResult.Pass
 end,false,Enum.KeyCode.LeftShift,Enum.KeyCode.ButtonL3)
 b.Activated:Connect(function() if ready() then change(not held) end end)
+duck.Activated:Connect(function() if ready() then setCrouch(not crouch) end end)
+CAS:BindAction("WildsCrouch",function(_,state) if state==Enum.UserInputState.Begin and ready() then setCrouch(not crouch) end; return Enum.ContextActionResult.Pass end,false,Enum.KeyCode.C,Enum.KeyCode.ButtonB)
 for _,a in ipairs({"WildsSpawnReady","WildsInventoryOpen","WildsAchievementsOpen","WildsMenuOpen","WildsTransition","WildsMapOpen","WildsTerminalOpen","WildsFlying","WildsLanguageRevision"}) do p:GetAttributeChangedSignal(a):Connect(update) end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-p.CharacterRemoving:Connect(function() change(false) end)
+p.CharacterRemoving:Connect(function() change(false); setCrouch(false) end)
 update()

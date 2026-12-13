@@ -37,22 +37,36 @@ local function landHeight(x,z,base)
  return natural.height(x,z,h,false)
 end
 local function waterStrips(parent,cx,cz,height)
+ -- Merge equal-height ice cells in both dimensions. Opaque slabs prevent visible internal
+ -- faces and retain the exact liquid water elevation and full-depth solid collision.
+ local grid={}
  for iz=0,15 do
-  local z=cz*64+iz*4+2; local start=nil; local last=nil
-  for ix=0,16 do
-   local x=cx*64+ix*4+2
-   local level=if ix<16 then natural.wet(x,z,height(x,z)) else nil
-   local ice=level~=nil and Chunk.land(cx,cz) and natural.biome(x,z)=="snow"
-   local code=if level then (if ice then -level else level) else nil
-   if code~=last then
-    if start~=nil then
-     local length=(ix-start)*4
-     if last<0 then Water.createIce(parent,cx*64+start*4+length*.5,z,-last,length,4) else Water.create(parent,cx*64+start*4+length*.5,z,last,4,{width=length,length=4,depth=24,color=Color3.fromRGB(58,139,150),transparency=.23}) end
-    end
-    start=if level then ix else nil; last=code
-   end
+  grid[iz]={}
+  for ix=0,15 do
+   local x,z=cx*64+ix*4+2,cz*64+iz*4+2
+   local level=natural.wet(x,z,height(x,z))
+   grid[iz][ix]=if level and Chunk.land(cx,cz) and natural.biome(x,z)=="snow" then -level else level
   end
  end
+ for iz=0,15 do for ix=0,15 do
+  local code=grid[iz][ix]
+  if code then
+   local w,h=1,1
+   while ix+w<16 and grid[iz][ix+w]==code do w+=1 end
+   if code<0 then
+    while iz+h<16 do
+     local same=true
+     for j=ix,ix+w-1 do if grid[iz+h][j]~=code then same=false; break end end
+     if not same then break end
+     h+=1
+    end
+   end
+   for z=iz,iz+h-1 do for x=ix,ix+w-1 do grid[z][x]=nil end end
+   local x,z=cx*64+ix*4+w*2,cz*64+iz*4+h*2
+   if code<0 then Water.createIce(parent,x,z,-code,w*4,h*4)
+   else Water.create(parent,x,z,code,4,{width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150),transparency=.23}) end
+  end
+ end end
 end
 function Chunk.init(seed,size,version,record)
  assert(Versions.supports(version) and modules[version],"Unsupported generator version")

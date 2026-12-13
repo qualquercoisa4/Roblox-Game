@@ -94,14 +94,31 @@ function Models.make(kind,icon)
   root.CFrame*=CFrame.Angles(0,math.pi/4,0)
   for j=0,3 do local a=math.pi/4+j*math.pi/2; wedge(m,"Facet",Vector3.new(.52,.36,.26),CFrame.new(0,.70,0)*CFrame.Angles(0,a,0)*CFrame.new(0,0,-.13),blue:Lerp(Color3.new(1,1,1),j*.09),Enum.Material.Neon) end
   local shard=p("SideCrystal",Vector3.new(.27,.66,.27),.36,-.13,0,Color3.fromRGB(137,118,255),Enum.Material.Neon); shard.CFrame*=CFrame.Angles(0,.4,-.35)
- elseif kind=="frost_charm" then
-  root=p("Crystal",Vector3.new(.56,1.1,.56),0,0,0,Color3.fromRGB(125,220,250),Enum.Material.Glass)
-  root.CFrame*=CFrame.Angles(0,math.pi/4,.25)
-  p("Band",Vector3.new(.64,.19,.64),0,-.24,0,Color3.fromRGB(155,174,184),Enum.Material.Metal)
+ elseif kind=="excavation_gloves" then
+  local blue=Color3.fromRGB(83,139,188); local navy=Color3.fromRGB(42,78,125)
+  root=p("Palm",Vector3.new(.62,.72,.34),-.42,0,0,blue,Enum.Material.Fabric)
+  for _,x in ipairs({-.42,.42}) do
+   if x>0 then p("Palm",Vector3.new(.62,.72,.34),x,0,0,blue,Enum.Material.Fabric) end
+   p("Cuff",Vector3.new(.66,.22,.39),x,-.38,0,navy,Enum.Material.Fabric)
+   for j=0,3 do p("Finger",Vector3.new(.135,.24,.32),x-.22+j*.145,.45,0,blue,Enum.Material.Fabric) end
+  end
  elseif kind=="trail_boots" then
-  root=p("Boot",Vector3.new(.62,1.0,.67),-.38,.25,0,Color3.fromRGB(112,79,48),Enum.Material.Fabric)
-  p("Boot",Vector3.new(.62,1.0,.67),.38,.25,0,Color3.fromRGB(112,79,48),Enum.Material.Fabric)
-  for _,x in ipairs({-.38,.38}) do p("Toe",Vector3.new(.64,.40,1.05),x,-.12,-.20,Color3.fromRGB(91,64,43),Enum.Material.Fabric); p("Cuff",Vector3.new(.68,.18,.70),x,.72,0,Color3.fromRGB(196,180,149),Enum.Material.Fabric) end
+  local blue=Color3.fromRGB(54,112,184); local fur=Color3.fromRGB(202,224,235)
+  root=p("Boot",Vector3.new(.62,1.0,.67),-.38,.25,0,blue,Enum.Material.Fabric)
+  p("Boot",Vector3.new(.62,1.0,.67),.38,.25,0,blue,Enum.Material.Fabric)
+  for _,x in ipairs({-.38,.38}) do
+   p("Toe",Vector3.new(.64,.4,1.05),x,-.12,-.20,blue,Enum.Material.Fabric)
+   p("FurSole",Vector3.new(.69,.19,1.09),x,-.35,-.2,fur,Enum.Material.Fabric)
+   for j=0,4 do p("Tuft",Vector3.new(.16,.14,.19),x-.28+j*.14,-.40,-.68,fur,Enum.Material.Fabric,Enum.PartType.Ball) end
+  end
+ elseif kind=="old_cloak" then
+  local blue=Color3.fromRGB(30,53,94)
+  root=p("Mantle",Vector3.new(1.6,2.45,.14),0,-.35,0,blue,Enum.Material.Fabric)
+  for i=-2,2 do
+   local fold=p("Fold",Vector3.new(.36,2.25-math.abs(i)*.12,.13),i*.35,-.4,.055*math.abs(i),blue:Lerp(Color3.fromRGB(59,83,125),math.abs(i)*.12),Enum.Material.Fabric)
+   fold.CFrame*=CFrame.Angles(0,i*.10,i*.04)
+  end
+  p("Collar",Vector3.new(1.75,.26,.36),0,.94,-.03,Color3.fromRGB(43,67,110),Enum.Material.Fabric)
  elseif kind=="glass" then
   root=p("Pane",Vector3.new(.95,.95,.09),0,0,0,Color3.fromRGB(170,224,238),Enum.Material.Glass); root.Transparency=.32
   for _,x in ipairs({-.44,.44}) do p("Edge",Vector3.new(.045,.95,.11),x,0,0,Color3.fromRGB(125,198,222),Enum.Material.Glass) end

@@ -99,12 +99,14 @@ local function repairBackpack(c)
  local ok,model=pcall(Models.attach,"backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
  if ok then bag=model else warn("Backpack visual:",model) end
 end
+local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
 local function armor()
  local c=player.Character; if not c then return end
  c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
- local frost,boots=false,false
- for _,key in ipairs({"accessory1","accessory2","accessory3"}) do frost=frost or inventory.gear[key]=="frost_charm"; boots=boots or inventory.gear[key]=="trail_boots" end
- c:SetAttribute("WildsFrostCharm",frost); c:SetAttribute("WildsTrailBoots",boots)
+ local boots,gloves,cloak=false,false,false
+ for _,key in ipairs({"accessory1","accessory2","accessory3"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
+ c:SetAttribute("WildsTrailBoots",boots); c:SetAttribute("WildsExcavationGloves",gloves); c:SetAttribute("WildsOldCloak",cloak)
+ AccessoryModels.apply(c,boots,gloves,cloak)
  local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
  local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
@@ -401,7 +403,8 @@ local function attack(target,aim)
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
- if os.clock()-lastAttack<(if isSword then .58 else .75)/Food.attackFactor(contexts[player].hunger) then return end
+ local toolFactor=if not isSword and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
+ if os.clock()-lastAttack<(if isSword then .58 else .75)/Food.attackFactor(contexts[player].hunger)/toolFactor then return end
  local bush=target and target:IsA("Model") and target:GetAttribute("BerryBush")==true
  if not isPick and not isAxe and not isSword and not (bush and def.kind=="tool") then return end
  local hr=root(); if not hr then return end
@@ -436,9 +439,9 @@ local function attack(target,aim)
   c:SetAttribute("WildsSwingAim",swingDir)
   c:SetAttribute("WildsSwingSide",if c:GetAttribute("WildsSwingSide")==1 then -1 else 1)
  end
- c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool")
+ c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool"); c:SetAttribute("WildsToolFactor",toolFactor)
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
- task.delay(if isSword then .12 else .30,function()
+ task.delay(if isSword then .12 else .30/toolFactor,function()
   if not selectPlayer(attacker) then return end
   if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer then return end
   local d,current=selected()
@@ -515,16 +518,25 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
- if p:GetAttribute("WildsGameMode")=="free" then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth; hum.WalkSpeed=if c.sprint then 29 else 13; return end
+ local free=p:GetAttribute("WildsGameMode")=="free"
+ if free then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth end
  if c.hungerChar~=p.Character then c.hungerChar=p.Character; c.healDelay=now+8; c.lastHp=hum.Health; c.healTime=0; c.starveTime=0; c.lastState=nil end
  if hum.Health<(c.lastHp or hum.Health) then c.healDelay=now+8; c.healTime=0 end
  local sea,depth=Water.sample(hr.Position)
  local swimming=sea~=nil and depth>=3 and hr.Position.Y<=sea+2
  local velocity=hr.AssemblyLinearVelocity; local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1
- local sprinting=c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
- local speed=(if sprinting then 29 else 13)*Food.moveFactor(c.hunger)
-  if sprinting and moving and p.Character:GetAttribute("WildsTrailBoots") then c.trailTime=(c.trailTime or 0)+dt; if c.trailTime>=2 then speed*=1.25 end else c.trailTime=0 end
+ local char=p.Character; local cfg=Items.Accessory
+ local crouch=c.crouch==true and not swimming and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
+ local sprinting=not crouch and c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
+ local walking=moving and hum.MoveDirection.Magnitude>.1 and not swimming and not crouch and not p:GetAttribute("WildsFlying")
+ if char:GetAttribute("WildsTrailBoots") and walking then c.trailTime=(c.trailTime or 0)+dt else c.trailTime=0 end
+ if crouch and char:GetAttribute("WildsOldCloak") then c.cloakTime=(c.cloakTime or 0)+dt else c.cloakTime=0 end
+ local boost=c.trailTime>=cfg.BootDelay; local stealth=c.cloakTime>=cfg.CloakDelay
+ char:SetAttribute("WildsCrouching",crouch); char:SetAttribute("WildsStealth",stealth); char:SetAttribute("WildsBootBoost",boost)
+ AccessoryModels.effects(char,boost,stealth)
+ local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*(if boost then cfg.BootMultiplier else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
+ if free then return end
  local state=hum:GetState()
  local spent=Food.drain(dt,moving,sprinting and moving,swimming)
  if state==Enum.HumanoidStateType.Jumping and c.lastState~=state and not swimming then spent+=.16*.4 end
@@ -636,7 +648,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   return
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
- if action=="sprint" then contexts[p].sprint=a==true; return end
+ if action=="sprint" then contexts[p].sprint=a==true; if a==true then contexts[p].crouch=false end; return end
+ if action=="crouch" then contexts[p].crouch=a==true; if a==true then contexts[p].sprint=false end; return end
  if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-lastAction>.15 and p:GetAttribute("WildsGameMode")=="free" then lastAction=os.clock(); local n=Survival.give(p,a,Items.Definitions[a].max); if n>0 then message(Items.Definitions[a].name.." × "..n) else message("Inventário cheio.") end end; return end
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
@@ -823,6 +836,8 @@ function Survival.init(record,p,canEdit,dirty)
  Benches.init(record)
  Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end)
  drops=record.drops or {}
+ for _,e in pairs(drops) do if type(e.id)=="string" then e.id=Items.resolve(e.id) end end
+ for _,e in pairs(record.buildings or {}) do if type(e.slots)=="table" then for _,slot in pairs(e.slots) do if type(slot)=="table" then slot.id=Items.resolve(slot.id) end end end end
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
@@ -872,7 +887,7 @@ function Survival.start()
      end
     else
      if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
-     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") then contexts[p].sprint=false end end
+     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") then contexts[p].sprint=false; contexts[p].crouch=false end end
     end
    end
    flush()
@@ -887,7 +902,7 @@ end
 function Survival.hunger(p) local c=contexts[p]; return c and c.hunger end
 function Survival.resetHunger(p)
  local c=contexts[p]; if not c then return end
- stopEat(p); stopCook(p); c.hunger=Food.MaxHunger; c.sprint=false; hungerChanged(p,c)
+ stopEat(p); stopCook(p); c.hunger=Food.MaxHunger; c.sprint=false; c.crouch=false; c.trailTime=0; c.cloakTime=0; hungerChanged(p,c)
 end
 function Survival.hungerSnapshot()
  local out={}; for p,c in pairs(contexts) do out[tostring(p.UserId)]=c.hunger end; return out

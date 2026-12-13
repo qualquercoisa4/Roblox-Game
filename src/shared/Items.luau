@@ -10,8 +10,9 @@ Items.Definitions={
  stone_pillar={name="Pilar de pedra",kind="placeable",max=64,model="stone_pillar"},
  stone_stairs={name="Escada de pedra",kind="placeable",max=64,model="stone_stairs"},
  stone_ramp={name="Rampa de pedra",kind="placeable",max=64,model="stone_ramp"},
- frost_charm={name="Cristal do gelo",kind="accessory",max=1,model="frost_charm"},
- trail_boots={name="Botas de trilha",kind="accessory",max=1,model="trail_boots"},
+ excavation_gloves={name="Luvas de escavação",kind="accessory",max=1,model="excavation_gloves",description="Aumentam em 30% a velocidade de uso de ferramentas."},
+ old_cloak={name="Manto velho",kind="accessory",max=1,model="old_cloak",description="Após 2 segundos agachado, fica 70% transparente e reduz a distância de detecção dos inimigos."},
+ trail_boots={name="Botas de trilha",kind="accessory",max=1,model="trail_boots",description="Após 2 segundos em movimento, aumenta a velocidade em 30%. Deixa um rastro de partículas."},
  wood_fence={name="Cerca de madeira",kind="placeable",max=64,model="wood_fence"},
  wood_gate={name="Portão de madeira",kind="placeable",max=32,model="wood_gate"},
  loom={name="Tear",kind="placeable",max=1,model="loom"},
@@ -72,6 +73,45 @@ Items.Definitions={
  chest={name="Baú",kind="placeable",max=64,model="chest"},
  torch={name="Tocha",kind="placeable",max=64,model="torch"},
 }
+Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
+Items.Legacy={frost_charm="excavation_gloves"}
+function Items.resolve(id) return Items.Legacy[id] or id end
+local types={material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
+local descriptions={
+ wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
+ stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha.",charcoal="Combustível produzido a partir de madeira.",
+ iron_ore="Minério que pode ser fundido na fornalha.",iron_bar="Ferro refinado para equipamentos e fabricação.",
+ abissalite="Cristal luminoso encontrado nas cavernas profundas.",abissalite_lantern="Ilumina o caminho enquanto equipada.",
+ leather="Couro animal utilizado na fabricação.",fur="Pelos de animais utilizados em tecidos.",bone="Osso obtido de esqueletos.",slime_gel="Material viscoso obtido de slimes.",
+ glass="Usado para envidraçar janelas.",tree_seed="Plante para cultivar uma nova árvore.",
+ bench="Permite fabricar ferramentas e construções.",furnace="Funde minérios e processa materiais.",anvil="Permite fabricar equipamentos de ferro.",
+ loom="Permite fabricar itens de tecido e decoração.",chest="Armazena até 27 pilhas de itens.",campfire="Permite cozinhar alimentos.",
+ torch="Ilumina e reduz o surgimento de inimigos próximos.",colored_torch="Tocha com cor ajustável.",
+ painting_landscape="Quadro com uma paisagem do seu mundo.",painting_sunset="Quadro decorativo de um pôr do sol."
+}
+function Items.info(id)
+ local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
+ local lines={types[d.kind] or d.kind}
+ if d.kind=="weapon" then table.insert(lines,"Dano: "..tostring(d.damage or 5)) end
+ if d.kind=="tool" then
+  if d.tier then table.insert(lines,"Força de picareta: "..tostring((d.power or 1)*10).."%")
+  elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")
+  elseif d.model:find("hammer",1,true) then table.insert(lines,"Desmontagem de construções e tocos (1 ação)") end
+ end
+ if d.defense then table.insert(lines,"Defesa: "..math.floor(d.defense*100+.5).."%") end
+ if d.hunger then table.insert(lines,"Fome restaurada: "..d.hunger) end
+ if d.max>1 then table.insert(lines,"Pilha máxima: "..d.max) end
+ local description=d.description or descriptions[id]
+ if not description then
+  if d.kind=="food" then description=if d.cooksTo then "Pode ser cozido na fogueira antes de comer." else "Alimento consumível para restaurar a fome."
+  elseif d.kind=="tool" then description=if d.tier then "Extrai minérios e pedras." elseif d.model:find("hammer",1,true) then "Desmonta peças de construção e remove tocos." else "Derruba árvores e coleta madeira."
+  elseif d.kind=="weapon" then description="Arma de combate corpo a corpo."
+  elseif d.kind=="armor" then description="Reduz o dano recebido enquanto equipado."
+  elseif d.kind=="placeable" then description="Peça de construção que pode ser posicionada no mundo."
+  else description="Item utilizado na sobrevivência e fabricação." end
+ end
+ return {name=d.name,lines=lines,description=description}
+end
 Items.GearSlots={"head","chest","legs","accessory1","accessory2","accessory3"}
 function Items.canEquip(id,key)
  local d=Items.Definitions[id]; if not d then return false end

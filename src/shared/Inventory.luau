@@ -9,13 +9,14 @@ function Inventory.new(catalog,saved)
   for i=1,catalog.Slots do
    local s=saved.slots[i]
    if s and type(s)=="table" then
-    local d=catalog.Definitions[s.id]
+    local id=if catalog.resolve then catalog.resolve(s.id) else s.id
+    local d=catalog.Definitions[id]
     assert(d and type(s.n)=="number" and s.n%1==0 and s.n>=1 and s.n<=d.max,"Invalid saved item")
-    inv.slots[i]={id=s.id,n=s.n}
+    inv.slots[i]={id=id,n=s.n}
    end
   end
   if type(saved.gear)=="table" then for _,key in ipairs(catalog.GearSlots) do
-   local id=saved.gear[key]; local d=type(id)=="string" and catalog.Definitions[id]
+   local id=saved.gear[key]; if type(id)=="string" and catalog.resolve then id=catalog.resolve(id) end; local d=type(id)=="string" and catalog.Definitions[id]
    if d and catalog.canEquip(id,key) then inv.gear[key]=id end
   end end
   if catalog.validIndex(saved.selected) and saved.selected<=9 then inv.selected=saved.selected end

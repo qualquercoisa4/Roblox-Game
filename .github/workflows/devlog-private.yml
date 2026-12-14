@@ -1,9 +1,9 @@
-name: Criar Blank Wilds Devlog privado
+name: Publicar Blank Wilds Devlog privado
 # Retry after owner updated authorization; previous creation returned 403 before assigning IDs.
 on:
   push:
     branches: [devlog-private]
-    paths: ['.github/workflows/devlog-private.yml']
+    paths: ['devlog/**']
 permissions:
   contents: read
 concurrency:
@@ -54,7 +54,7 @@ jobs:
           python3 - <<'PY'
           import os,json,urllib.request,urllib.error,pathlib
           if os.environ.get("GITHUB_RUN_ATTEMPT")!="1":
-              raise SystemExit("No automatic re-creation on retries: inspect first attempt IDs.")
+              raise SystemExit("No automatic retry: inspect previous attempt.")
           key=os.environ.get("ROBLOX_API_KEY","").strip()
           if not key: raise SystemExit("Missing ROBLOX_API_KEY")
           def call(path,method="GET",data=None,ctype="application/json",auth=True):
@@ -71,12 +71,11 @@ jobs:
                   detail=e.read(4096).decode("utf-8","replace").replace(key,"[REDACTED]")
                   raise SystemExit(f"Roblox HTTP {e.code}: {method} {path}; detail={detail}") from None
           official=call("/universes/v1/places/106517157314333/universe",auth=False)["universeId"]
-          created=call("/universes/v1/universes/create","POST",{"templatePlaceId":95206881})
-          uid=int(created["universeId"])
-          pid=int(created["rootPlaceId"])
+          uid=10787517308
+          pid=132722897772613
           if uid==int(official) or pid in (106517157314333,130653778869946) or min(uid,pid)<1:
               raise SystemExit("Refusing production or invalid target")
-          print(f"NEW Devlog universe {uid}; root place {pid}",flush=True)
+          print(f"Existing Devlog universe {uid}; root place {pid}",flush=True)
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
               f.write(f"New experience: {uid}; root place: {pid}\\nhttps://www.roblox.com/games/{pid}\\n")
           mapped=call(f"/universes/v1/places/{pid}/universe",auth=False)

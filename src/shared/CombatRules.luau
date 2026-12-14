@@ -6,11 +6,18 @@ end
 function C.inReach(horizontal,vertical,reach,height)
  return horizontal<=(reach or C.Reach) and math.abs(vertical)<=(height or C.Vertical)
 end
--- Range-sensitive selection with no fixed sequence.
-function C.abyssAttack(canSpit,distance,last,streak,roll)
- if not canSpit then return "jump" end
- if streak>=2 then return if last=="spit" then "jump" else "spit" end
- local chance=if distance<18 then .27 elseif distance<42 then .49 else .68
- return if roll<chance then "spit" else "jump"
+-- Two committed landings, alternating only after a completed combat hop.
+function C.abyssNext(last)
+ return if last=="spikes" then "heavy" else "spikes"
+end
+local slam={
+ [1]={directions=0,perDirection=0,radius=0,damage=0,push=0,lift=0,life=.95},
+ [2]={directions=2,perDirection=3,radius=22,damage=7,push=15,lift=6,life=.90},
+ [3]={directions=12,perDirection=1,radius=34,damage=11,push=28,lift=11,life=.95},
+ [4]={directions=16,perDirection=1,radius=40,damage=14,push=36,lift=14,life=1.0},
+}
+function C.abyssSlam(rank) return slam[rank] or slam[2] end
+function C.abyssJump(heavy,roll)
+ return if heavy then 58+6*math.clamp(roll,0,1) else 38+6*math.clamp(roll,0,1)
 end
 return C

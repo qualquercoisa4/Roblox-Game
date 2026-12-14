@@ -93,7 +93,8 @@ local function move(e,dt,desired,players)
  if e.grounded and desired.Y<=0 and floorY and math.abs(floorY-feet.Y)<=2.3 then
   nextFeet=Vector3.new(nextFeet.X,floorY,nextFeet.Z); e.velocity=Vector3.new(desired.X,0,desired.Z)
  else
-  local vy=desired.Y-72*dt; local dy=(desired.Y+vy)*.5*dt
+  local gravity=if e.kind=="abyss_slime" and e.abyssAirAttack=="heavy" and desired.Y<=0 then 112 else 72
+  local vy=desired.Y-gravity*dt; local dy=(desired.Y+vy)*.5*dt
   if dy>0 then
    local roof=workspace:Blockcast(CFrame.new(nextFeet+Vector3.new(0,half,0)),e.root.Size*.72,Vector3.new(0,dy,0),moveQuery)
    if roof then dy=math.max(0,roof.Distance-.06); vy=0 end
@@ -305,10 +306,6 @@ local function snowball(e,victim,offset)
  local p=Instance.new("Part"); p.Name="Snowball"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.85; p.Color=Color3.fromRGB(220,242,255); p.Material=Enum.Material.Snow; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Position=start; p.Parent=folder
  table.insert(shots,{p=p,v=v,life=2.2,gravity=28,damage=8,layer="surface",radius=.4,slow=rank==4})
 end
-local function rememberAttack(e,which)
- e.abyssStreak=if e.abyssLast==which then (e.abyssStreak or 0)+1 else 1
- e.abyssLast=which
-end
 local function crystalBurst(e,victim)
  if rules.crystalWaves==0 then return end
  local origin=e.root.Position; local target=victim.root.Position
@@ -338,6 +335,28 @@ local function crystalBurst(e,victim)
   local bb=Instance.new("Attachment"); bb.Position=Vector3.new(0,-.52,0); bb.Parent=p
   local trail=Instance.new("Trail"); trail.Attachment0=aa; trail.Attachment1=bb; trail.Color=ColorSequence.new(color,Color3.fromRGB(240,225,255)); trail.Lifetime=.28; trail.LightEmission=1; trail.FaceCamera=true; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.05,1); trail.Parent=p
   table.insert(shots,{p=p,v=v,life=2.5,gravity=gravity,damage=12,layer="deep",radius=.48})
+ end
+end
+-- Heavy landing spits gel sideways, distinct from the targeted crystal volley.
+local function abyssSpit(e,cfg)
+ if cfg.directions==0 then return end
+ local origin=e.feet+Vector3.new(0,3.2,0)
+ local phase=math.atan2(e.dir.Z,e.dir.X)+rng:NextNumber(-.25,.25)
+ for i=0,cfg.directions-1 do
+  for j=1,cfg.perDirection do
+   if #shots>=144 then return end
+   local a=phase+i*math.pi*2/cfg.directions+(j-(cfg.perDirection+1)*.5)*.13
+   local dir=Vector3.new(math.cos(a),0,math.sin(a))
+   local p=Instance.new("Part"); p.Name="AbyssSpit"; p.Shape=Enum.PartType.Ball
+   p.Size=Vector3.new(1.05,1.05,1.05); p.Color=Color3.fromRGB(105,145,244); p.Material=Enum.Material.Neon
+   p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+   p.Position=origin+dir*1.2; p.Parent=folder
+   local aa=Instance.new("Attachment"); aa.Position=Vector3.new(0,.35,0); aa.Parent=p
+   local bb=Instance.new("Attachment"); bb.Position=Vector3.new(0,-.35,0); bb.Parent=p
+   local trail=Instance.new("Trail"); trail.Attachment0=aa; trail.Attachment1=bb; trail.Color=ColorSequence.new(Color3.fromRGB(101,187,255),Color3.fromRGB(232,96,214)); trail.Lifetime=.22; trail.LightEmission=.65; trail.FaceCamera=true; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.12,1); trail.Parent=p
+   local speed=if rank==4 then 52 elseif rank==3 then 47 else 42
+   table.insert(shots,{p=p,v=dir*speed+Vector3.new(0,8,0),life=1.55,gravity=14,damage=12,layer="deep",radius=.53})
+  end
  end
 end
 local function updateShots(dt,players,now)
@@ -464,20 +483,21 @@ local function undergroundGroup(p,players,kind,limit)
 end
 -- A floor-bound ring sweeps outward; cover and jumping above it avoid damage.
 local landingWaves={}
-local function landingWave(e,m)
- if #landingWaves>=8 then return end
- local center=e.feet+Vector3.new(0,.18,0); local radius=36; local life=.95
+local function landingWave(e,m,cfg)
+ if cfg.radius<=0 or #landingWaves>=8 then return end
+ local center=e.feet+Vector3.new(0,.18,0); local radius=cfg.radius; local life=cfg.life
  local effect=Instance.new("Folder"); effect.Name="AbyssLandingWave"; effect.Parent=folder
  local tween=game:GetService("TweenService")
- for i=1,32 do
-  local a=i*math.pi*2/32; local dir=Vector3.new(math.cos(a),0,math.sin(a))
+ local count=if rank==2 then 20 else 32
+ for i=1,count do
+  local a=i*math.pi*2/count; local dir=Vector3.new(math.cos(a),0,math.sin(a))
   local p=Instance.new("Part"); p.Name="GroundRing"; p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
   p.Material=Enum.Material.Neon; p.Color=if i%3==0 then Color3.fromRGB(247,83,212) else Color3.fromRGB(77,213,255)
   p.Size=Vector3.new(.8,.7,1.1); p.CFrame=CFrame.new(center+dir*2)*CFrame.Angles(0,-a,0); p.Parent=effect
-  tween:Create(p,TweenInfo.new(life,Enum.EasingStyle.Linear),{CFrame=CFrame.new(center+dir*radius)*CFrame.Angles(0,-a,0),Size=Vector3.new(1.1,.65,7),Transparency=.30}):Play()
+  tween:Create(p,TweenInfo.new(life,Enum.EasingStyle.Linear),{CFrame=CFrame.new(center+dir*radius)*CFrame.Angles(0,-a,0),Size=Vector3.new(1.1,if rank==2 then .32 else .65,radius*math.pi*2/count*.98),Transparency=if rank==2 then .48 else .22}):Play()
  end
  game:GetService("Debris"):AddItem(effect,life+.15)
- table.insert(landingWaves,{center=center,radius=radius,life=life,age=0,hit={},source=m})
+ table.insert(landingWaves,{center=center,radius=radius,life=life,age=0,hit={},source=m,damage=cfg.damage,push=cfg.push,lift=cfg.lift})
 end
 local function tickLandingWaves(dt,players,now)
  for i=#landingWaves,1,-1 do
@@ -499,8 +519,8 @@ local function tickLandingWaves(dt,players,now)
     local wall=if (to-from).Magnitude>.01 then workspace:Raycast(from,to-from,q) else nil
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
-     v.hum:TakeDamage(14*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
-     v.root:ApplyImpulse((unit(off)*32+Vector3.new(0,13,0))*v.root.AssemblyMass)
+     v.hum:TakeDamage(w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
+     v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass)
     end
    elseif dist<previous-2.5 then w.hit[v.p]=true end
   end
@@ -549,28 +569,25 @@ function M.tick(contexts)
    if (rank~=1 or e.provoked or abyss) and distance<(if abyss then (if rank>=3 then 110 else 85) else 68)*detection(victim) and math.abs(delta.Y)<18 and sight(pos,victim.root.Position,{m},victim.char) then e.alert=5; e.lastSeen=victim.root.Position; e.investigateTime=0 end
    if distance>(if abyss and rank>=3 then 125 else 96) then e.alert=0; e.chainBounce=false end
    if e.grounded and e.air then
-    if abyss and rank==4 then landingWave(e,m) end
+    if abyss and e.abyssAirAttack then
+     local attack=e.abyssAirAttack
+     e.abyssAirAttack=nil; e.abyssLast=attack
+     if attack=="heavy" then
+      local cfg=Combat.abyssSlam(rank)
+      abyssSpit(e,cfg); landingWave(e,m,cfg)
+      e.abyssImpactUntil=now+.35
+     else
+      crystalBurst(e,victim)
+      e.abyssImpactUntil=now+.23
+     end
+    end
     e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1)
     if rank==4 and e.kind=="slime" and e.alert>0 then
      if e.chainBounce then e.chainBounce=false; e.timer=1.25 else e.chainBounce=true; e.timer=.25 end
     end
    end
 
-   local spitAllowed=abyss and rules.crystalWaves>0 and #shots<144 and e.alert>0 and distance<(if rank>=3 then 110 else 85)
-   if spitAllowed and (e.spitWindup or (e.grounded and e.timer<=0)) then
-    spitAllowed=sight(pos,victim.root.Position,{m},victim.char)
-   end
-   if abyss and e.spitWindup then
-    desired=Vector3.zero
-    if not spitAllowed then e.spitWindup=nil; e.timer=.25
-    elseif e.timer<=0 then
-     e.spitWindup=nil; e.dir=unit(planar(delta))
-     crystalBurst(e,victim); rememberAttack(e,"spit")
-     e.timer=rng:NextNumber(1.6,2.4)
-    else e.dir=unit(planar(delta)) end
-   elseif e.grounded and e.timer<=0 and e.recoil<=0 and abyss and Combat.abyssAttack(spitAllowed,distance,e.abyssLast,e.abyssStreak or 0,rng:NextNumber())=="spit" then
-    e.spitWindup=true; e.timer=.7; e.dir=unit(planar(delta)); desired=Vector3.zero
-   elseif e.grounded and e.timer<=0 and e.recoil<=0 then
+   if e.grounded and e.timer<=0 and e.recoil<=0 then
     local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(7,10) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
      local lead=if rank>=3 and not abyss then planar(victim.root.AssemblyLinearVelocity)*(if rank==4 then .75 else .42) else Vector3.zero
@@ -580,12 +597,18 @@ function M.tick(contexts)
     else speed*=.55 end
     if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
     if not surface(pos+dir*(if abyss then 4 else 5),false,e.kind) then speed=0 end
-    e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then rng:NextNumber(38,44) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
-    if abyss and e.alert>0 then rememberAttack(e,"jump") end
+    local heavy=false
+    if abyss then
+     -- Ambient hops never advance the combat pattern or spawn attacks.
+     e.abyssAirAttack=if e.alert>0 then Combat.abyssNext(e.abyssLast) else nil
+     heavy=e.abyssAirAttack=="heavy"
+     if heavy then speed*=.82 end
+    end
+    e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then Combat.abyssJump(heavy,rng:NextNumber()) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
     e.air=true; e.hit=false; e.grounded=false; e.timer=1
    elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
-   motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif abyss and e.spitWindup then "spit" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"
+   motion=if e.recoil>0 then "hurt" elseif not e.grounded then (if e.abyssAirAttack=="heavy" then "heavy_jump" else "jump") elseif abyss and (e.abyssImpactUntil or 0)>now then "slam" elseif abyss and e.alert>0 and Combat.abyssNext(e.abyssLast)=="heavy" and e.timer<.85 then "heavy_crouch" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"
    move(e,dt,desired,allPlayers)
    if e.air and not e.hit and e.recoil<=0 and (rank~=1 or e.provoked or abyss) then
     for _,p in ipairs(allPlayers) do

@@ -1,0 +1,93 @@
+name: Criar Blank Wilds Devlog privado
+on:
+  push:
+    branches: [devlog-private]
+    paths: ['.github/workflows/devlog-private.yml']
+permissions:
+  contents: read
+concurrency:
+  group: blank-wilds-devlog-create
+  cancel-in-progress: false
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5d4b420eb00913e7f10326e7d40aa225edb5c51
+          persist-credentials: false
+      - name: Build standalone historical Day 1
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
+          unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
+          chmod +x /tmp/rojo-bin/rojo
+          python3 - <<'PY'
+          import pathlib,json
+          p=pathlib.Path("src/world/World.server.luau")
+          s=p.read_text()
+          a=s.index("local function returnLobby(player)")
+          b=s.index("local function loadPlayer(player)",a)
+          s=s[:a]+'''local function returnLobby(player)
+              player:Kick("Devlog session unavailable")
+          end
+          local function readConfig(player)
+              return {name="Devlog Day 1",size="Small",seed=12345,worldId="devlog",owner=player.UserId}
+          end
+          '''+s[b:]
+          s=s.replace('workspace.Terrain.Decoration=true','').replace('player:LoadCharacter()','player:LoadCharacterAsync()')
+          s=s.replace('local LOBBY=106517157314333','')
+          p.write_text(s)
+          p=pathlib.Path("world.project.json")
+          d=json.loads(p.read_text())
+          d["name"]="BlankWildsDevlog"
+          d["tree"].pop("StarterPlayer",None)
+          p.write_text(json.dumps(d))
+          PY
+          /tmp/rojo-bin/rojo build world.project.json -o Devlog.rbxl
+      - name: Create private experience and publish only its new root
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,pathlib
+          if os.environ.get("GITHUB_RUN_ATTEMPT")!="1":
+              raise SystemExit("No automatic re-creation on retries: inspect first attempt IDs.")
+          key=os.environ.get("ROBLOX_API_KEY","").strip()
+          if not key: raise SystemExit("Missing ROBLOX_API_KEY")
+          def call(path,method="GET",data=None,ctype="application/json",auth=True):
+              h={"Accept":"application/json"}
+              if auth: h["x-api-key"]=key
+              if data is not None: h["Content-Type"]=ctype
+              if isinstance(data,dict): data=json.dumps(data).encode()
+              req=urllib.request.Request("https://apis.roblox.com"+path,headers=h,data=data,method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=45) as r:
+                      raw=r.read()
+                      return json.loads(raw) if raw else {}
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f"Roblox HTTP {e.code}: {method} {path}") from None
+          official=call("/universes/v1/places/106517157314333/universe",auth=False)["universeId"]
+          created=call("/universes/v1/universes/create","POST",{"templatePlaceIdToUse":95206881})
+          uid=int(created["universeId"])
+          pid=int(created["rootPlaceId"])
+          if uid==int(official) or pid in (106517157314333,130653778869946) or min(uid,pid)<1:
+              raise SystemExit("Refusing production or invalid target")
+          print(f"NEW Devlog universe {uid}; root place {pid}",flush=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write(f"New experience: {uid}; root place: {pid}\\nhttps://www.roblox.com/games/{pid}\\n")
+          mapped=call(f"/universes/v1/places/{pid}/universe",auth=False)
+          if int(mapped["universeId"])!=uid: raise SystemExit("Root mapping mismatch")
+          route=f"/cloud/v2/universes/{uid}"
+          info=call(route)
+          if info.get("visibility")!="PRIVATE":
+              raise SystemExit("Privacy not confirmed; refusing publication.")
+          call(route+"?updateMask=displayName,description","PATCH",{"displayName":"Blank Wilds - Devlog","description":"Private recording environment for historical development footage."})
+          result=call(f"/universes/v1/{uid}/places/{pid}/versions?versionType=Published","POST",pathlib.Path("Devlog.rbxl").read_bytes(),"application/octet-stream")
+          if "versionNumber" not in result: raise SystemExit("Publication not confirmed")
+          info=call(route)
+          if info.get("visibility")!="PRIVATE": raise SystemExit("Final privacy check failed")
+          print(f"Published private Devlog: https://www.roblox.com/games/{pid} version {result['versionNumber']}",flush=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write(f"Private publication verified: version {result['versionNumber']}\\n")
+          PY

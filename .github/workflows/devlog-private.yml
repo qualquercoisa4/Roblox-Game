@@ -68,7 +68,8 @@ jobs:
                       raw=r.read()
                       return json.loads(raw) if raw else {}
               except urllib.error.HTTPError as e:
-                  raise SystemExit(f"Roblox HTTP {e.code}: {method} {path}") from None
+                  detail=e.read(4096).decode("utf-8","replace").replace(key,"[REDACTED]")
+                  raise SystemExit(f"Roblox HTTP {e.code}: {method} {path}; detail={detail}") from None
           official=call("/universes/v1/places/106517157314333/universe",auth=False)["universeId"]
           created=call("/universes/v1/universes/create","POST",{"templatePlaceIdToUse":95206881})
           uid=int(created["universeId"])

@@ -304,3 +304,23 @@ Inv.add(Items,kingBag,"pressure_core",1)
 assert(Inv.craft(Items,kingBag,miniRecipe) and Inv.amount(kingBag,"strange_miniature")==1)
 assert(Inv.amount(kingBag,"forest_core")==0 and Inv.amount(kingBag,"pressure_core")==0 and Inv.amount(kingBag,"wood")==existingWood)
 print("Forest King progression recipe passed")
+
+-- Sacred fruit unlock is permanent in saves and cannot grant a fifth slot.
+local sacredBag=Inv.new(Items,nil)
+assert(sacredBag.gear.accessory4==nil)
+Inv.add(Items,sacredBag,"trail_boots",1)
+assert(not Inv.equip(Items,sacredBag,4,"accessory4"))
+assert(Inv.unlockAccessory(sacredBag) and not Inv.unlockAccessory(sacredBag))
+assert(Inv.equip(Items,sacredBag,4,"accessory4"))
+local sacredReload=Inv.new(Items,sacredBag)
+assert(sacredReload.gear.accessory4=="trail_boots" and not Inv.unlockAccessory(sacredReload))
+assert(Inv.unequip(Items,sacredReload,"accessory4",4))
+assert(Inv.new(Items,sacredReload).gear.accessory4==false)
+for _,id in ipairs({"iron_sword","abissalite_maul","wood_crossbow","iron_daggers","ruby_staff","bee_scroll"}) do
+ local class=Items.weaponClass(id); assert(class and Items.Definitions[Items.RewardWeapons[class]])
+end
+assert(Items.rewardWeapon({warrior=30,tank=100,ranged=20})=="ancestral_fists")
+assert(Items.rewardWeapon({assassin=100,mage=150,summoner=120})=="rooter")
+assert(Items.rewardWeapon({summoner=500})=="autoseeder")
+assert(Items.rewardWeapon({})=="ancestral_sword")
+print("Sacred fruit save and six class reward rules passed")

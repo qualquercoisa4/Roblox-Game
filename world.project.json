@@ -107,6 +107,9 @@
       },
       "ForestKing": {
         "$path": "src/world/ForestKing.luau"
+      },
+      "AncestralCombat": {
+        "$path": "src/world/AncestralCombat.luau"
       }
     },
     "StarterPlayer": {

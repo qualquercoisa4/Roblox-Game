@@ -676,7 +676,7 @@ local function cycleAmmo()
  for n=1,#Items.Arrows do local id=Items.Arrows[(i+n-1)%#Items.Arrows+1]; if ammoCount(id)>0 then ammoPreference=id; break end end
 end
 ammoButton.Activated:Connect(cycleAmmo)
-Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
+Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then if s.id=="tree_launcher" then ammoButton.Text="Madeira ×"..ammoCount("wood"); return end; local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
 local function attack(target,screen)
  if not ready() or open then return end
  if not slots[selected] then return end
@@ -684,8 +684,10 @@ local function attack(target,screen)
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
  if d.ranged or d.magic or d.summon then
   local factor=player:GetAttribute("WildsAttackFactor") or 1
-  local ammo=if d.ranged then chosenAmmo() else nil; if d.ranged and not ammo then showNotice("Sem flechas."); return end
-  local cooldown=if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown
+  local launcher=slots[selected].id=="tree_launcher"
+  local ammo=if launcher then (if ammoCount("wood")>0 then "wood" else nil) elseif d.ranged then chosenAmmo() else nil
+  if d.ranged and not ammo then showNotice(if launcher then "Sem madeira." else "Sem flechas."); return end
+  local cooldown=d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
   if os.clock()-lastSwing<cooldown/factor then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
@@ -1138,6 +1140,13 @@ local function animateCharacter(c,dt)
  local heldKind=maul and maul:GetAttribute("Kind")
  if heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
+ if heldKind=="ancestral_fists" then
+  local stamp=c:GetAttribute("WildsMaulAt"); local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 10
+  local lift=if t>=0 and t<1 then math.sin(math.pi*t) else 0
+  poseJoint(joints.arm,30+lift*100,0,-17,.82); poseJoint(joints.ls,30+lift*100,0,17,.82)
+  poseJoint(joints.elbow,-35-lift*30,0,0,.85); poseJoint(joints.le,-35-lift*30,0,0,.85)
+  poseJoint(joints.waist,15*(1-lift),0,0,.6); return
+ end
  if maul and maul:GetAttribute("Kind")=="abissalite_maul" then
   local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
   local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
@@ -1164,12 +1173,12 @@ local function animateCharacter(c,dt)
  end
  if joints.maulIK then joints.maulIK:Destroy(); joints.maulIK=nil end
  local bow=c:FindFirstChild("WildsHeld")
- if bow and bow:GetAttribute("Kind")=="bee_scroll" then
+ if bow and (heldKind=="bee_scroll" or heldKind=="autoseeder") then
   local at=c:GetAttribute("WildsBeeCastAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local pulse=if t>=0 and t<.4 then math.sin(math.pi*t/.4) else 0
   poseJoint(joints.arm,38+pulse*30,5,-13,.82); poseJoint(joints.elbow,-55+pulse*18,0,0,.9); poseJoint(joints.ls,24+pulse*15,0,15,.5); poseJoint(joints.le,-42,0,0,.6); return
  end
- if bow and bow:GetAttribute("Kind")=="ruby_staff" then
+ if bow and (heldKind=="ruby_staff" or heldKind=="rooter") then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local pulse=if t>=0 and t<.42 then math.sin(math.pi*math.clamp(t/.42,0,1)) else 0
   local pitch=aimPitch(c:GetAttribute("WildsMagicAim"))
@@ -1179,6 +1188,13 @@ local function animateCharacter(c,dt)
   poseJoint(joints.le,-30,0,0,.4)
   poseJoint(joints.waist,3*pulse,11*pulse,0,.55*pulse)
   return
+ end
+ if bow and heldKind=="tree_launcher" then
+  local stamp=c:GetAttribute("WildsCrossbowFireAt")
+  local kick=if type(stamp)=="number" then math.clamp(1-(workspace:GetServerTimeNow()-stamp)/.22,0,1) else 0
+  poseJoint(joints.arm,65+kick*15+aimPitch(c:GetAttribute("WildsCrossbowAim"))*.40,0,-8,.85)
+  poseJoint(joints.elbow,-35-kick*10,0,0,.85)
+  poseJoint(joints.ls,58,8,22,.72); poseJoint(joints.le,-44,0,0,.72); return
  end
  if bow and bow:GetAttribute("Kind")=="wood_crossbow" then
   local stamp=c:GetAttribute("WildsCrossbowLoadAt"); local readyAt=c:GetAttribute("WildsCrossbowReadyAt"); local now=workspace:GetServerTimeNow()

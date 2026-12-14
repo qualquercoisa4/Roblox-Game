@@ -236,6 +236,8 @@ function B.tick(contexts,dt)
  tickShots(dt,list)
  local now=workspace:GetServerTimeNow(); local t=now-e.started; local id=e.clip
  local target,distance=nearest(e.pos,list,220)
+ local rooted=(e.rootedUntil or 0)>os.clock() and (id=="idle" or id=="walk" or id=="charge")
+ local beforeRoot=e.pos
  if id=="death" then if t>=Motion.ById.death.duration then discard() end; return end
  if not target then
   e.record.p=arr(e.pos); dirty(); discard()
@@ -356,6 +358,7 @@ function B.tick(contexts,dt)
   if t>=2 then releaseGrab(); clip("idle") end
  end
  if e.clip==id then e.prev=t end
+ if rooted then e.pos=beforeRoot end
  e.record.p=arr(e.pos); setRoot()
 end
 return B

@@ -27,6 +27,7 @@ local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local King=require(script.Parent:WaitForChild("ForestKing"))
 local Progress=require(script.Parent:WaitForChild("ForestProgress"))
+local Rewards=require(script.Parent:WaitForChild("AncestralCombat"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local Bees=require(script.Parent:WaitForChild("Bees"))
 local CatalogAssets=require(script.Parent:WaitForChild("CatalogAssets"))
@@ -705,6 +706,29 @@ local function attack(target,aim,ammo)
  if target and target:IsA("Model") and target:GetAttribute("SacredTree") then sacredAction(target); return end
  local def,slot=selected()
  if not def or not slot or os.clock()<(contexts[player].heavyUntil or 0) then return end
+ if slot.id=="tree_launcher" or slot.id=="rooter" or slot.id=="autoseeder" or slot.id=="ancestral_fists" then
+  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
+  local ctx=contexts[player]; local dir=aim.Unit
+  local delay=(def.interval or .8)/Food.attackFactor(ctx.hunger)
+  if os.clock()-lastAttack<delay then return end
+  local ok=false
+  if slot.id=="tree_launcher" then
+   if Inv.amount(inventory,"wood")<1 then message("Sem madeira para munição."); return end
+   ok=Rewards.launcher(player,dir)
+   if ok then Inv.consume(inventory,"wood",1); onDirty(); send() end
+  elseif slot.id=="rooter" then
+   ctx.mana=ctx.mana or Items.Magic.Max; ctx.manaUnlocked=true
+   if ctx.mana<10 then message("Mana insuficiente."); return end
+   ok=Rewards.rooter(player,dir)
+   if ok then
+    ctx.mana-=10; ctx.manaSpent=os.clock(); manaUpdate(player,ctx)
+    player.Character:SetAttribute("WildsMagicAim",dir); player.Character:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
+   end
+  elseif slot.id=="autoseeder" then ok=Rewards.summon(player,target,dir)
+  else ok=Rewards.fists(player,dir); if ok then ctx.heavyUntil=os.clock()+delay end end
+  if ok then lastAttack=os.clock(); flush() end
+  return
+ end
  if def.ranged then fireBow(target,aim,ammo); return end
  if def.magic then castMagic(aim); return end
  if def.summon then
@@ -802,6 +826,7 @@ local function attack(target,aim,ammo)
    end
    local share=Food.share(d.damage or 5,#targets)
    local hits={}
+   if item=="ancestral_sword" then Rewards.sword(attacker,origin+Vector3.new(0,1,0),swingDir) end
    for _,t in ipairs(targets) do
     if t.hum then
      local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)))
@@ -809,7 +834,9 @@ local function attack(target,aim,ammo)
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker,item) then table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}) end end
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker,item) then
+       if item=="wooden_stakes" then Rewards.stakes(attacker,at,t.model) end
+       table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}) end end
     end
    end
    if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end
@@ -846,7 +873,7 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
- if not c.manaUnlocked and (Inv.amount(inventory,"ruby_staff")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
+ if not c.manaUnlocked and (Inv.amount(inventory,"ruby_staff")>0 or Inv.amount(inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
  if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
@@ -1210,6 +1237,7 @@ function Survival.init(record,p,canEdit,dirty)
  local function creatureDrop(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end
  Creatures.init(creatureDrop)
  King.init(record,dirty,Creatures.targets(),canEdit,creatureDrop)
+ Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,groundEffect)
  Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)
 end
 function Survival.add(p,saved,savedHunger)
@@ -1226,7 +1254,7 @@ end
 function Survival.remove(p)
  flush()
  local c=contexts[p]; if not c then return nil end
- stopCook(p); stopEat(p); Bees.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
+ stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
  return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,manaUnlocked=c.manaUnlocked==true}
 end
@@ -1236,7 +1264,7 @@ end
 function Survival.start()
  started=true
  local accumulated=0
- Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts) end end)
+ Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts); Rewards.tick(math.min(elapsed,.12),contexts) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18

@@ -33,8 +33,14 @@ def publish(place,filename):
     for _ in range(35):
         op=api("/assets/v1/"+path)
         if op.get("done"):
-            if op.get("error") or op.get("response",{}).get("isPublished") is not True:
-                raise RuntimeError(f"Roblox did not confirm publication of {place}")
+            if op.get("error"):
+                error=op["error"]
+                if isinstance(error,dict):
+                    raise RuntimeError(f"Roblox rejected publication of {place}: code={error.get('code')}, message={str(error.get('message',''))[:500]}")
+                raise RuntimeError(f"Roblox rejected publication of {place}")
+            if op.get("response",{}).get("isPublished") is not True:
+                response=op.get("response",{})
+                raise RuntimeError(f"Roblox did not confirm publication of {place}; revision={response.get('revisionId')}, isPublished={response.get('isPublished')}")
             print(f"Published place {place}; revision {op['response'].get('revisionId')}",flush=True)
             return
         time.sleep(5)
@@ -76,12 +82,19 @@ world_id=0
 build("world.project.json","Survival.rbxl")
 try:
     candidate=provision()
+    if os.environ.get("PUBLISH_WORLD_ONLY","").lower()=="true" and candidate!=130653778869946:
+        raise RuntimeError("Survival-only release requires the existing published lobby destination")
     pathlib.Path("world-place-id.txt").write_text(str(candidate))
     publish(candidate,"Survival.rbxl")
     world_id=candidate
 except Exception as exc:
     raise SystemExit(f"Survival publish failed; existing lobby left intact: {exc}")
-pathlib.Path("src/shared/Config.luau").write_text(f"return {{ WorldPlaceId = {world_id} }}\n")
-build("default.project.json","Lobby.rbxl")
-publish(ROOT,"Lobby.rbxl")
-summary(f"Lobby published. Connected survival place: {world_id or 'not configured'}")
+if os.environ.get("PUBLISH_WORLD_ONLY","").lower()=="true":
+    # Only valid for an existing survival place with the existing lobby routing.
+    # The caller explicitly chooses a survival-only release; do not claim lobby was republished.
+    summary(f"Survival published: {world_id}. Lobby intentionally unchanged.")
+else:
+    pathlib.Path("src/shared/Config.luau").write_text(f"return {{ WorldPlaceId = {world_id} }}\n")
+    build("default.project.json","Lobby.rbxl")
+    publish(ROOT,"Lobby.rbxl")
+    summary(f"Lobby published. Connected survival place: {world_id or 'not configured'}")

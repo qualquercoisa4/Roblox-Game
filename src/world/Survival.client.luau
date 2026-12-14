@@ -1342,6 +1342,7 @@ local tipOwner,tipTouch,tipStart
 local tipSerial=0
 local function hideTip() tipSerial+=1; tooltip.Visible=false; tipOwner=nil; tipTouch=nil end
 local function showTip(owner,id,pos)
+ if not open or not bag.Visible or not gui.Enabled then hideTip(); return end
  local info=Items.info(id)
  if not info then hideTip(); return end
  local lines={}; for _,v in ipairs(info.lines) do table.insert(lines,Language.text(v)) end
@@ -1353,10 +1354,10 @@ local function showTip(owner,id,pos)
  tipOwner=owner; tooltip.Visible=true
 end
 local function bindTip(btn,get)
- btn.MouseEnter:Connect(function() if not UIS.TouchEnabled or UIS.MouseEnabled then showTip(btn,get(),UIS:GetMouseLocation()) end end)
+ btn.MouseEnter:Connect(function() if open and (not UIS.TouchEnabled or UIS.MouseEnabled) then showTip(btn,get(),UIS:GetMouseLocation()) end end)
  btn.MouseLeave:Connect(function() if tipOwner==btn and not tipTouch then hideTip() end end)
  btn.InputBegan:Connect(function(input)
-  if input.UserInputType~=Enum.UserInputType.Touch then return end
+  if not open or not bag.Visible or input.UserInputType~=Enum.UserInputType.Touch then return end
   local pos=Vector2.new(input.Position.X,input.Position.Y)
   tipSerial+=1; tipTouch=input; tipStart=pos; showTip(btn,get(),pos); if tooltip.Visible then tipTouch=input end
  end)
@@ -1367,6 +1368,7 @@ for i,v in ipairs(chestCells) do bindTip(v.button,function() return chestSlots a
 for role,v in pairs(furnaceCells) do bindTip(v.button,function() return furnaceState and Furnace.item(furnaceState,role) end) end
 for _,v in pairs(recipeRows) do bindTip(v.row,function() return v.recipe.output end) end
 UIS.InputChanged:Connect(function(input)
+ if not open or not bag.Visible then if tooltip.Visible or tipOwner or tipTouch then hideTip() end; return end
  if tipTouch and input==tipTouch and (Vector2.new(input.Position.X,input.Position.Y)-tipStart).Magnitude>9 then hideTip()
  elseif tooltip.Visible and not tipTouch and input.UserInputType==Enum.UserInputType.MouseMovement and tipOwner then
   local pos=UIS:GetMouseLocation(); local s=tooltip.AbsoluteSize; tooltip.Position=UDim2.fromOffset(math.clamp(pos.X+12,6,math.max(6,gui.AbsoluteSize.X-s.X-6)),math.clamp(pos.Y-s.Y-10,6,math.max(6,gui.AbsoluteSize.Y-s.Y-6)))
@@ -1377,6 +1379,7 @@ UIS.InputEnded:Connect(function(input) if input==tipTouch then
  task.delay(2.5,function() if serial==tipSerial then hideTip() end end)
  end end)
 player:GetAttributeChangedSignal("WildsInventoryOpen"):Connect(hideTip)
+bag:GetPropertyChangedSignal("Visible"):Connect(hideTip)
 gui:GetPropertyChangedSignal("Enabled"):Connect(hideTip)
 Language.bind(gui)
 Language.bind(confirmationGui)

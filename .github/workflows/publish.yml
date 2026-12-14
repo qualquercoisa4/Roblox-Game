@@ -1,6 +1,11 @@
 name: Publicar Blank Wilds no Roblox
 on:
   workflow_dispatch:
+    inputs:
+      world_only:
+        description: 'Publish only the existing survival place; keep lobby unchanged'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -62,6 +67,7 @@ jobs:
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           WORLD_PLACE_ID: ${{ vars.WORLD_PLACE_ID }}
+          PUBLISH_WORLD_ONLY: ${{ (github.event_name == 'workflow_dispatch' && inputs.world_only) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[world-only]')) }}
         run: python3 deploy/publish.py
       - uses: actions/upload-artifact@v4
         if: always()

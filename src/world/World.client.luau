@@ -14,11 +14,11 @@ local loading=label(overlay,"Gerando terreno...",UDim2.fromScale(.9,.3),UDim2.fr
 local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
 local back=Instance.new("TextButton")
-back.Text="Voltar ao lobby"; back.Size=UDim2.fromOffset(128,38); back.Position=UDim2.new(1,-140,0,66)
+back.Text="Studio only"; back.Size=UDim2.fromOffset(128,38); back.Position=UDim2.new(1,-140,0,66)
 back.TextColor3=Color3.fromRGB(248,241,219); back.BackgroundColor3=Color3.fromRGB(45,65,48)
 back.TextSize=14; back.Font=Enum.Font.GothamBold; back.ZIndex=5; back.Parent=gui
 local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,8); c.Parent=back
-back.Activated:Connect(function() back.Text="Voltando..."; event:FireServer("return") end)
+back.Visible=false
 local notice=label(gui,"",UDim2.new(.65,0,0,30),UDim2.new(.175,0,0,64),13)
 notice.TextStrokeTransparency=.35
 local saveStatus=label(gui,"",UDim2.fromOffset(160,25),UDim2.new(1,-170,0,108),12)
@@ -34,7 +34,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=n.."\n"..s
+	header.Text="PROTOTYPE RECREATION • 0.0.7 BASE\n"..s
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end

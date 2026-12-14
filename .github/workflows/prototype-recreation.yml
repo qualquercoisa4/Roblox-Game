@@ -1,0 +1,43 @@
+name: Build Studio-only prototype recreation
+on:
+  push:
+    branches: [prototype-007-placeholder-recreation]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile Luau and build isolated Studio file
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
+          unzip -q /tmp/rojo.zip -d /tmp/rojo
+          chmod +x /tmp/rojo/rojo
+          curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o /tmp/lune.zip
+          unzip -q /tmp/lune.zip -d /tmp/lune
+          chmod +x /tmp/lune/lune
+          cat > /tmp/check.luau <<'LUA'
+          local fs=require("@lune/fs")
+          local luau=require("@lune/luau")
+          local function walk(dir)
+            for _,n in ipairs(fs.readDir(dir)) do
+              local p=dir.."/"..n
+              if fs.isDir(p) then walk(p)
+              elseif string.match(n,"%.luau$") then luau.compile(fs.readFile(p));print("OK",p) end
+            end
+          end
+          walk("src")
+          LUA
+          /tmp/lune/lune run /tmp/check.luau
+          /tmp/lune/lune run tests/inventory.luau
+          /tmp/rojo/rojo build world.project.json -o BlankWilds_007_Prototype_Recreation.rbxl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlankWilds-007-Prototype-Recreation
+          path: |
+            BlankWilds_007_Prototype_Recreation.rbxl
+            PROTOTYPE_RECREATION.md

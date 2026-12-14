@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local TeleportService=game:GetService("TeleportService")
 local RunService=game:GetService("RunService")
+if not RunService:IsStudio() then return end
 local Http=game:GetService("HttpService")
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
@@ -75,26 +76,8 @@ local function save(release)
 	return ok==true
 end
 local function returnLobby(player)
-	if busy[player] then return end
-	busy[player]=true
-	if acquired and not released and player.UserId==ownerId then
-		closing=true
-		capture(player)
-		if not save(false) then
-			closing=false; busy[player]=nil
-			notify(player,"Não foi possível salvar. Tente voltar novamente.")
-			return
-		end
-	end
-	local ok=pcall(function() TeleportService:TeleportAsync(LOBBY,{player}) end)
-	if not ok then if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Não foi possível retornar.") end
-	task.delay(15,function()
-		if player.Parent and busy[player] then if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Tente retornar novamente.") end
-	end)
+ notify(player,"Studio-only recreation; stop the play test to return.")
 end
-TeleportService.TeleportInitFailed:Connect(function(player)
-	if player.UserId==ownerId then closing=false end; busy[player]=nil; notify(player,"Não foi possível retornar.")
-end)
 local terrainParams=RaycastParams.new()
 terrainParams.FilterType=Enum.RaycastFilterType.Include
 terrainParams.FilterDescendantsInstances={workspace.Terrain}
@@ -110,7 +93,7 @@ local function loadPlayer(player)
 	readyPlayers[player]=true
 	player.RespawnLocation=spawn
 	local function respawn()
-		if player.Parent and readyPlayers[player] then player:LoadCharacter() end
+		if player.Parent and readyPlayers[player] then player:LoadCharacterAsync() end
 	end
 	player.CharacterAdded:Connect(function(character)
 		local hum=character:WaitForChild("Humanoid",10)
@@ -247,7 +230,7 @@ local function added(player)
 	starting=true
 	ownerId=player.UserId; token=Http:GenerateGUID(false)
 	if studio then
-		worldId=Store.create(ownerId,"Mundo de teste","Small",12345,Scale.WidthStuds.Small)
+		worldId=Store.create(ownerId,"Prototype recreation (0.0.7 base)","Small",12345,Scale.WidthStuds.Small)
 	else worldId=d.worldId end
 	if not worldId then workspace:SetAttribute("GenerationStatus","Falha ao criar mundo de teste."); starting=false; return end
 	local record,err=Store.acquire(ownerId,worldId,token)

@@ -37,7 +37,7 @@ function Edits.apply(cx,cz,folder)
 	if not b then return end
 	for id,v in pairs(b.trees) do
   local tree=folder:FindFirstChild(id); if tree then tree:Destroy() end
-  if type(v)=="table" and v.pos then Edits.stump(folder,id,v.pos) end
+  -- Retrospective placeholder variant: removed trees leave no stump.
  end
 	for id,p in pairs(b.parts) do block(folder,id,p) end
 end

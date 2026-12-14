@@ -53,31 +53,6 @@ local function attachCharacter(c)
  bag=Models.attach("backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
  rig=nil; equip()
 end
-local function animate(c)
- -- Authored wind-up, strike and recovery; use C0 so the procedural swing replicates.
- local shoulder=c:FindFirstChild("RightShoulder",true) or c:FindFirstChild("Right Shoulder",true)
- if not shoulder or not shoulder:IsA("Motor6D") then return end
- local original=shoulder.C0
- local waist=c:FindFirstChild("Waist",true)
- local waistOriginal=waist and waist:IsA("Motor6D") and waist.C0 or nil
- swingSerial=(swingSerial or 0)+1
- local id=swingSerial
- local function motion(obj,prop,goal,duration,style)
-  if obj and obj.Parent then Tween:Create(obj,TweenInfo.new(duration,style or Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{[prop]=goal}):Play() end
- end
- motion(shoulder,"C0",original*CFrame.Angles(math.rad(-115),math.rad(-14),math.rad(26)),.16)
- if waistOriginal then motion(waist,"C0",waistOriginal*CFrame.Angles(0,math.rad(-24),0),.16) end
- task.delay(.16,function()
-  if id~=swingSerial or not shoulder.Parent then return end
-  motion(shoulder,"C0",original*CFrame.Angles(math.rad(25),math.rad(18),math.rad(-20)),.14,Enum.EasingStyle.Quad)
-  if waistOriginal then motion(waist,"C0",waistOriginal*CFrame.Angles(0,math.rad(22),0),.14) end
- end)
- task.delay(.34,function()
-  if id~=swingSerial then return end
-  motion(shoulder,"C0",original,.26)
-  if waistOriginal then motion(waist,"C0",waistOriginal,.26) end
- end)
-end
 local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={workspace.Terrain}; params.IgnoreWater=true
 local function ground(x,z)
  local hit=workspace:Raycast(Vector3.new(x,120,z),Vector3.new(0,-155,0),params)
@@ -191,24 +166,11 @@ local function impact(tree,entry,hr)
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
   local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
-  addDrop(id.."_wood_"..i,"wood",amount,Vector3.new(x,ground(x,z)+.6,z),os.time()+4)
+  addDrop(id.."_wood_"..i,"wood",amount,Vector3.new(x,ground(x,z)+.6,z),os.time())
  end
  damage[id]=nil
- tree:SetAttribute("Falling",true); tree.Parent=fallFolder
- for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
- Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
+ tree:Destroy()
  onDirty()
- local axis=Vector3.yAxis:Cross(dir)
- task.spawn(function()
-  local startedAt=os.clock()
-  while tree.Parent do
-   local t=math.clamp((os.clock()-startedAt)/2.5,0,1)
-   tree:PivotTo(CFrame.new(q)*CFrame.fromAxisAngle(axis,math.rad(89)*(t*t))*base.Rotation)
-   if t>=1 then break end
-   task.wait(.033)
-  end
-  if tree.Parent then tree:Destroy() end
- end)
 end
 local function attack(target)
  if os.clock()-lastAttack<.75 then return end
@@ -217,16 +179,7 @@ local function attack(target)
  local hr=root(); if not hr then return end
  lastAttack=os.clock()
  local tree,entry=findTree(hr,target)
- local c=player.Character
- animate(c)
- task.delay(.25,function()
-  if not usable() or player.Character~=c or not tree or not tree.Parent then return end
-  local d=selected()
-  if not d or d.model~="axe" then return end
-  local now=root()
-  local actual,actualEntry=findTree(now,tree)
-  if actual==tree and actualEntry==entry then impact(tree,entry,now) end
- end)
+ if tree and tree.Parent then impact(tree,entry,hr) end
 end
 remote.OnServerEvent:Connect(function(p,action,a,b,c)
  if p~=player or not inventory then return end

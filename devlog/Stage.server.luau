@@ -1,6 +1,57 @@
 -- Private recording stage. No production systems, data stores or teleport calls.
 local Players=game:GetService("Players")
 Players.CharacterAutoLoads=false
+local RS=game:GetService("ReplicatedStorage")
+local templates=Instance.new("Folder");templates.Name="TrailerAvatarTemplates";templates.Parent=RS
+-- Use real platform avatar descriptions, not hand-built body parts. The owner's
+-- own avatar is the first explorer; two Roblox-owned profile avatars are the companions.
+local function avatarDescription(id)
+ local ok,d=pcall(function() return Players:GetHumanoidDescriptionFromUserIdAsync(id) end)
+ if not ok or not d then d=Instance.new("HumanoidDescription") end
+ -- Keep identity, clothes, body and facial assets. Limit hats/hair to avoid blocking shots.
+ pcall(function()
+  local allowed={}
+  for _,a in ipairs(d:GetAccessories(true)) do
+   if #allowed<3 and (a.AccessoryType==Enum.AccessoryType.Hair or a.AccessoryType==Enum.AccessoryType.Hat or a.AccessoryType==Enum.AccessoryType.Face) then
+    table.insert(allowed,a)
+   end
+  end
+  d:SetAccessories(allowed,true)
+ end)
+ d.HeightScale=1; d.WidthScale=1; d.DepthScale=1; d.HeadScale=1
+ return d
+end
+local function prepareCast(owner)
+ local colors={Color3.fromRGB(66,104,82),Color3.fromRGB(118,88,61),Color3.fromRGB(73,85,124)}
+ for i,id in ipairs({owner.UserId,156,1}) do
+  local d=avatarDescription(id)
+  local ok,m=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+  if not ok or not m then
+   local fallback=Instance.new("HumanoidDescription")
+   fallback.TorsoColor=colors[i];fallback.LeftArmColor=Color3.fromRGB(218,168,117);fallback.RightArmColor=fallback.LeftArmColor
+   fallback.LeftLegColor=Color3.fromRGB(57,62,69);fallback.RightLegColor=fallback.LeftLegColor
+   fallback.HeadColor=fallback.LeftArmColor
+   m=Players:CreateHumanoidModelFromDescriptionAsync(fallback,Enum.HumanoidRigType.R15)
+   fallback:Destroy()
+  end
+  d:Destroy()
+  m.Name="Explorer"..i
+  for _,x in ipairs(m:GetDescendants()) do
+   if x:IsA("BaseScript") then x:Destroy()
+   elseif x:IsA("BasePart") then x.Anchored=x.Name=="HumanoidRootPart";x.CanCollide=false;x.CanTouch=false;x.CanQuery=false;x.Massless=true
+   end
+  end
+  local humanoid=m:FindFirstChildOfClass("Humanoid")
+  humanoid.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+  humanoid.AutoRotate=false
+  m.Parent=templates
+ end
+ templates:SetAttribute("Ready",true)
+end
+task.spawn(function()
+ local owner=Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+ prepareCast(owner)
+end)
 local terrain=workspace.Terrain
 terrain:Clear()
 local function smooth(t) t=math.clamp(t,0,1); return t*t*(3-2*t) end

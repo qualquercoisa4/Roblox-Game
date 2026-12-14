@@ -184,74 +184,130 @@ local poseKing=kingRig(king)
 poseKing(Motion.sample("emerge",0))
 king.Parent=nil
 local miniature=item(shrine,"strange_miniature",V(1440,4.3,8),0);miniature.Parent=nil
--- Three classic block avatars; scripted poses with planted feet and original tools.
-local castColors={{skin=C(222,177,129),shirt=C(48,80,68),pants=C(55,54,52),hair=C(64,42,28)},
- {skin=C(151,105,76),shirt=C(112,74,45),pants=C(53,62,73),hair=C(40,34,30)},
- {skin=C(235,194,152),shirt=C(65,69,112),pants=C(44,47,58),hair=C(93,60,39)}}
+-- Actual R15 Roblox avatar models with native Motor6D skeletons.
 local actors={}
+local templates=RS:WaitForChild("TrailerAvatarTemplates")
+while not templates:GetAttribute("Ready") do task.wait(.1) end
+local animationIds={idle=507766666,walk=507777826,run=507767714}
 local function actor(i)
- local pal=castColors[i]
- local m=Instance.new("Model");m.Name="Explorer"..i;m.Parent=cast
- local function p(name,size,col,mat) return part(m,name,size,CFrame.identity,col,mat) end
- local a={model=m,props={},shirt=pal.shirt}
- a.torso=p("Torso",V(2,2,1),pal.shirt,Enum.Material.Fabric)
- a.head=p("Head",V(1.23,1.24,1.23),pal.skin)
- local mesh=Instance.new("SpecialMesh");mesh.MeshType=Enum.MeshType.Head;mesh.Scale=V(1.04,1.04,1.04);mesh.Parent=a.head
- local face=Instance.new("Decal");face.Texture="rbxasset://textures/face.png";face.Face=Enum.NormalId.Front;face.Parent=a.head
- a.hair=p("Hair",V(1.36,.43,1.34),pal.hair);a.hairBack=p("HairBack",V(1.29,.65,.38),pal.hair)
- a.arms={};a.legs={};a.hands={};a.sleeves={};a.boots={}
- for j=1,2 do
-  a.arms[j]=p("Arm"..j,V(.91,1.85,.94),pal.skin)
-  a.sleeves[j]=p("Sleeve"..j,V(.96,.83,.99),pal.shirt,Enum.Material.Fabric)
-  a.legs[j]=p("Leg"..j,V(.95,1.9,.96),pal.pants,Enum.Material.Fabric)
-  a.boots[j]=p("Boot"..j,V(.98,.43,1.17),C(53,42,34),Enum.Material.Leather)
+ local m=templates:WaitForChild("Explorer"..i):Clone();m.Name="Explorer"..i;m.Parent=cast
+ local humanoid=m:FindFirstChildOfClass("Humanoid")
+ local root=m:WaitForChild("HumanoidRootPart")
+ local animator=humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator",humanoid)
+ local a={model=m,root=root,humanoid=humanoid,joints={},tracks={},mode="",tool=nil,lastTool="",face=m:FindFirstChildWhichIsA("FaceControls",true)}
+ for _,j in ipairs(m:GetDescendants()) do
+  if j:IsA("Motor6D") then a.joints[j.Name]={motor=j,c0=j.C0} end
  end
- a.belt=p("Belt",V(2.06,.23,1.08),C(76,54,39),Enum.Material.Leather)
- a.buckle=p("Buckle",V(.34,.28,.12),C(154,139,92),Enum.Material.Metal)
- a.pack=p("Backpack",V(1.55,1.64,.6),C(95,73,49),Enum.Material.Fabric)
- a.flap=p("PackFlap",V(1.62,.58,.68),C(119,91,59),Enum.Material.Leather)
- for _,id in ipairs({"wood_hammer","iron_axe","iron_hammer","iron_pickaxe","iron_sword","ruby_staff","strange_miniature","wood_bow"}) do a.props[id]=Items.make(id) end
+ for mode,id in pairs(animationIds) do
+  local anim=Instance.new("Animation");anim.AnimationId="rbxassetid://"..id;anim.Parent=m
+  local ok,track=pcall(function() return animator:LoadAnimation(anim) end)
+  if ok and track then track.Looped=true;track.Priority=if mode=="idle" then Enum.AnimationPriority.Idle else Enum.AnimationPriority.Movement;a.tracks[mode]=track end
+ end
+ -- Actual root-to-ground distance from the avatar bounding box rather than guessed limb heights.
+ local cf,size=m:GetBoundingBox()
+ a.height=math.clamp(root.Position.Y-(cf.Position.Y-size.Y*.5),2.2,4.3)
+ a.hand=m:WaitForChild("RightHand")
  return a
 end
 for i=1,3 do actors[i]=actor(i) end
+local function joint(a,name,x,y,z)
+ local j=a.joints[name]
+ if j then j.motor.C0=j.c0*CFrame.Angles(x or 0,y or 0,z or 0) end
+end
+local function neutral(a)
+ for _,j in pairs(a.joints) do j.motor.C0=j.c0;j.motor.Transform=CFrame.identity end
+end
+local function changeMode(a,mode)
+ if a.mode==mode then return end
+ for _,track in pairs(a.tracks) do if track.IsPlaying then track:Stop(.1) end end
+ neutral(a)
+ a.mode=mode
+ local tr=a.tracks[mode]
+ if tr then tr:Play(.14,1,1) end
+end
+local function expression(a,mode,t,phase)
+ local face=a.face
+ if not face then return end
+ local blink=math.max(0,1-math.abs(((t+phase*2)%3.2)-.14)/.12)
+ local surprise=if mode=="recoil" then .78 elseif mode=="look" then .24 else 0
+ local focus=if mode=="fight" or mode=="cast" or mode=="forge" then .52 else 0
+ local happy=if mode=="cheer" then .85 elseif mode=="idle" or mode=="look" then .32 else .05
+ pcall(function()
+  face.LeftEyeClosed=blink;face.RightEyeClosed=blink
+  face.JawDrop=surprise*.65;face.LeftInnerBrowRaiser=surprise*.8;face.RightInnerBrowRaiser=surprise*.8
+  face.LeftBrowLowerer=focus;face.RightBrowLowerer=focus
+  face.LeftLipCornerPuller=happy;face.RightLipCornerPuller=happy
+ end)
+end
 local function actorPose(a,pos,yaw,mode,t,tool,phase)
  phase=phase or 0
- local wave=math.sin(t*8+phase)
- local walk=mode=="walk" or mode=="run"
- local swing=if walk then (if mode=="run" then .9 else .61)*wave else 0
- local bob=if walk then math.abs(wave)*.14 else math.sin(t*2+phase)*.035
- local crouch=if mode=="plant" then .9*math.sin(interval(t,0,1.2)*PI/2)*(1-interval(t,2.6,3.7)) else 0
- local root=CFrame.new(pos+V(0,bob-crouch,0))*CFrame.Angles(0,yaw,0)
- local body=root*CFrame.new(0,3,0)*CFrame.Angles(if walk then .11 else crouch*.28,0,0)
- a.torso.CFrame=body;a.head.CFrame=body*CFrame.new(0,1.62,0)
- a.hair.CFrame=a.head.CFrame*CFrame.new(0,.48,.03);a.hairBack.CFrame=a.head.CFrame*CFrame.new(0,.05,.48)
- a.belt.CFrame=body*CFrame.new(0,-.87,0);a.buckle.CFrame=body*CFrame.new(0,-.87,-.57)
- a.pack.CFrame=body*CFrame.new(0,.06,.77);a.flap.CFrame=body*CFrame.new(0,.65,.82)
- local armPitch=if walk then swing else .04*math.sin(t*3+phase)
- if mode=="chop" or mode=="forge" or mode=="build" or mode=="fight" then
-  local cycle=(t*(if mode=="forge" then 1.75 elseif mode=="fight" then 1.4 else 1.13)+phase)%1
-  armPitch=if cycle<.5 then lerp(.7,2.7,smooth(cycle*2)) else lerp(2.7,.72,smooth((cycle-.5)*2))
- elseif mode=="cast" then armPitch=1.45+.38*math.sin(t*4)
- elseif mode=="plant" then armPitch=.7+crouch*.85
- elseif mode=="guard" then armPitch=.98
- elseif mode=="recoil" then armPitch=1.25+math.sin(t*5)*.22 end
- local handCF
- for j=1,2 do
-  local side=if j==1 then -1 else 1
-  local angle=if j==2 then armPitch else -swing
-  if mode=="cast" or mode=="plant" then angle=if j==2 then armPitch else armPitch*.6 end
-  local arm=body*CFrame.new(side*1.43,.72,0)*CFrame.Angles(angle,0,side*.08)
-  a.arms[j].CFrame=arm*CFrame.new(0,-.78,0);a.sleeves[j].CFrame=arm*CFrame.new(0,-.22,0)
-  if j==2 then handCF=arm*CFrame.new(0,-1.52,-.04) end
-  local hip=root*CFrame.new(side*.51,1.95+crouch*.32,0)*CFrame.Angles(side*-swing-crouch*.48,0,0)
-  a.legs[j].CFrame=hip*CFrame.new(0,-.91,0);a.boots[j].CFrame=hip*CFrame.new(0,-1.67,-.10)
+ changeMode(a,mode)
+ local walk=mode=="walk" or mode=="run" or mode=="back"
+ local crouch=if mode=="plant" then interval(t,0,.95)*(1-interval(t,2.6,3.9)) else 0
+ local recoil=if mode=="recoil" then interval(t,0,.45)*(1-interval(t,3.4,4.8)) else 0
+ local wave=math.sin(t*(if mode=="run" then 12 else 7)+phase)
+ local tr=a.tracks[mode]
+ if tr and tr.IsPlaying then tr:AdjustSpeed(if mode=="walk" then .78 elseif mode=="run" then .93 else 1) end
+ local native=tr and tr.IsPlaying and tr.Length>0
+ local drop=.68*crouch+.15*recoil
+ a.model:PivotTo(CFrame.new(pos+V(0,a.height-drop,0))*CFrame.Angles(0,yaw,0))
+ a.position=pos+V(0,2.7,0)
+ local rx,ry,rz=0,0,0
+ local lx,ly,lz=0,0,0
+ local re,le=0,0
+ local waist,twist,neck=0,0,0
+ local rh,lh,rk,lk=0,0,0,0
+ local handWave=math.sin(t*2.2+phase)
+ if walk and not native then
+  local k=if mode=="run" then .86 else .55
+  rx=k*wave;lx=-rx;rh=-rx;lh=rx;rk=.22+math.max(0,-wave)*.45;lk=.22+math.max(0,wave)*.45
+  re=.22;le=.22;waist=.10
+ elseif mode=="chop" or mode=="forge" or mode=="build" then
+  local freq=if mode=="forge" then 1.20 elseif mode=="chop" then .88 else .72
+  local cycle=(t*freq+phase)%1
+  local raise=if cycle<.52 then interval(cycle,0,.52) else 1-interval(cycle,.52,.83)
+  rx=lerp(.66,2.12,raise);rz=-.18;re=lerp(.38,1.24,raise)
+  lx=if mode=="forge" then .66 else .38;le=.70
+  waist=lerp(.23,-.12,raise);twist=.14*raise;neck=-.18
+  rh=-.14;lh=.18;rk=.12;lk=.2
+ elseif mode=="fight" then
+  local cycle=(t*1.05+phase)%1
+  local strike=interval(cycle,.28,.58)
+  local ready=1-interval(cycle,.70,1)
+  rx=.84+strike*.76;ry=lerp(-.65,.66,strike);rz=lerp(-.92,.18,strike)
+  re=.46+.72*(1-strike);lx=.58;le=.9;waist=.12;twist=(strike-.5)*.52*ready;neck=-twist*.4
+  rh=-.22;lh=.20;rk=.22;lk=.32
+ elseif mode=="cast" then
+  local q=(t*.84+phase)%1
+  local aim=interval(q,.12,.40)*(1-interval(q,.73,1))
+  rx=.72+aim*.75;re=1.14-aim*.60;rz=-.22;lx=.42+aim*.50;le=.75;waist=-.08+aim*.12;twist=.08*aim
+  rh=-.12;lh=.15;rk=.18;lk=.18
+ elseif mode=="plant" then
+  rx=.45+1.1*crouch;lx=.25+.8*crouch;re=.65;le=.58;waist=.50*crouch;neck=.32*crouch
+  rh=-.75*crouch;lh=-.45*crouch;rk=1.25*crouch;lk=1.0*crouch
+ elseif mode=="recoil" then
+  rx=.65+recoil*.75;lx=.8+recoil*.54;rz=-.45*recoil;lz=.45*recoil;re=.52;le=.45
+  waist=-.22*recoil;neck=-.40*recoil;rh=.25*recoil;lh=-.26*recoil;rk=.27*recoil;lk=.3*recoil
+ elseif mode=="guard" then
+  rx=.85;re=.96;rz=-.23;lx=.32;le=.55;waist=.10;rh=-.16;lh=.10;rk=.16;lk=.2
+ elseif mode=="cheer" then
+  rx=1.8+.16*handWave;lx=1.66-.15*handWave;re=.65;le=.75;rz=-.22;lz=.23;waist=-.12;neck=-.15
+ elseif mode=="look" then
+  neck=-.26+.08*handWave;twist=math.sin(t*1.2+phase)*.10;rx=.18;lx=.12
  end
- for id,m in pairs(a.props) do
-  if id==tool and handCF then
-   if m.Parent~=a.model then m.Parent=a.model end
-   m:PivotTo(handCF*CFrame.Angles(-.55,0,-.2))
-  elseif m.Parent then m.Parent=nil end
+ -- No procedural locomotion when the official Roblox locomotion track is available.
+ if not native or not walk then
+  joint(a,"RightShoulder",rx,ry,rz);joint(a,"LeftShoulder",lx,ly,lz)
+  joint(a,"RightElbow",re,0,0);joint(a,"LeftElbow",le,0,0)
+  joint(a,"Waist",waist,twist,0);joint(a,"Neck",neck,math.sin(t*1.7+phase)*.12,0)
+  joint(a,"RightHip",rh,0,0);joint(a,"LeftHip",lh,0,0);joint(a,"RightKnee",rk,0,0);joint(a,"LeftKnee",lk,0,0)
  end
+ if a.lastTool~=tool then
+  if a.tool then a.tool:Destroy();a.tool=nil end
+  a.lastTool=tool
+  if tool then a.tool=Items.attach(tool,a.hand,CFrame.new(0,-a.hand.Size.Y*.24,0)*CFrame.Angles(-PI*.5,0,0),"CinematicTool") end
+ end
+ expression(a,mode,t,phase)
 end
 local function yawTo(a,b) local d=b-a;return math.atan2(-d.X,-d.Z) end
 local function pose(i,p,target,mode,t,tool,phase)

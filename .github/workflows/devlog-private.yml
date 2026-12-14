@@ -1,4 +1,5 @@
 name: Criar Blank Wilds Devlog privado
+# Retry after owner updated authorization; previous creation returned 403 before assigning IDs.
 on:
   push:
     branches: [devlog-private]

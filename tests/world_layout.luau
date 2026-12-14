@@ -195,3 +195,47 @@ for x=-1900,1900,64 do for z=-1900,1900,64 do
 end end
 assert(jungleCount>0)
 print("Jungle overlay preserves terrain and protected chunks")
+
+
+-- Equal biome budgets on new worlds; central beginner safety is included in
+-- the forest quota. Sample the real classifier, not a separate preview map.
+local History=require("../src/shared/GenerationHistory")
+for _,width in ipairs({4096,8192,16384}) do
+ for _,seed in ipairs({7,12345,983127}) do
+  local record={seed=seed,width=width,layout=Layout.new(width,false)}
+  record.layout.biomeRevision=5
+  History.prepare(record); Layout.enableNatural(record); Layout.enableSnow(record)
+  assert(History.surface(record.layout))
+  local b=record.layout.bounds
+  local mask={explored=record.layout.natural.protected}
+  local frozen=function(x,z) return Layout.seen(mask,x,z) end
+  local model=Natural.new(seed,b,frozen,nil,nil,5)
+  local legacy=Natural.new(seed,b,frozen,function() return true end,function() return true end)
+  local counts={forest=0,desert=0,snow=0,jungle=0}
+  for z=b.minZ,b.maxZ do for x=b.minX,b.maxX do
+   local biome=model.biome(x*64+32,z*64+32)
+   counts[biome]+=1
+  end end
+  local quota=(b.maxX-b.minX+1)*(b.maxZ-b.minZ+1)/4
+  for name,count in pairs(counts) do assert(count==quota,name..": "..count.." vs "..quota) end
+  assert(model.biome(0,0)=="forest" and model.biome(128,-128)=="forest")
+  assert(model.biome((b.maxX+1)*64+32,0)=="forest")
+  assert(History.versionAt(record.layout,"surface",0,0)==5)
+  assert(not History.prepare(record) and not History.surface(record.layout))
+  for i,p in ipairs(model.sources) do
+   assert(p.x==legacy.sources[i].x and p.z==legacy.sources[i].z)
+  end
+  if width==4096 then
+   local same=Natural.new(seed,b,frozen,nil,nil,5)
+   for x=-1900,1900,137 do for z=-1900,1900,137 do
+    assert(model.biome(x,z)==same.biome(x,z))
+    local h=model.height(x,z,65,false)
+    assert(h==h and h>-24 and h<112)
+   end end
+  end
+ end
+end
+local oldRecord={seed=12345,width=4096,layout=Layout.new(4096,false)}
+History.prepare(oldRecord); Layout.enableNatural(oldRecord); Layout.enableSnow(oldRecord); History.surface(oldRecord.layout)
+assert(History.versionAt(oldRecord.layout,"surface",24,24)==4 and not History.surface(oldRecord.layout))
+print("Balanced biome quotas, deterministic fields, river routes and legacy revision passed")

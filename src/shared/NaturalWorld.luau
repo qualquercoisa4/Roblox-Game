@@ -8,7 +8,50 @@ local function rng(seed)
  return function(a,b) n=n*48271%2147483647; return mix(a,b,n/2147483647) end
 end
 local function key(x,z) return x..":"..z end
-function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed)
+-- Revision 5: quota-calibrated continuous noise fields. Only new worlds opt in.
+-- Rank chunk centres once; the same continuous thresholds classify every voxel,
+-- so terrain, vegetation, ice and cartography agree without chunk-shaped borders.
+local function balancedClimate(seed,bounds)
+ local sx=(seed%4093)*.173
+ local sz=(math.floor(seed/4093)%4091)*.193
+ local function fields(x,z)
+  local reserve=3*(1-smooth(420,640,math.sqrt(x*x+z*z)))
+  -- The tiny continuous tie breaker gives distinct ranks at lattice centres.
+  local tie=(x*1024+z)*1e-12
+  local a=math.noise(x/1050+sx,z/1050+sz,11.3)*.76
+    +math.noise(x/380+sx,z/380+sz,24.7)*.24-reserve+tie
+  local b=math.noise(x/920+sz,z/920-sx,38.4)*.73
+    +math.noise(x/310+sz,z/310-sx,52.6)*.27-reserve+tie
+  return a,b
+ end
+ local cells={}
+ for z=bounds.minZ,bounds.maxZ do for x=bounds.minX,bounds.maxX do
+  local a,b=fields(x*64+32,z*64+32)
+  cells[#cells+1]={a=a,b=b}
+ end end
+ local half=math.floor(#cells/2)
+ local quarter=math.floor(#cells/4)
+ table.sort(cells,function(a,b) return a.a<b.a end)
+ local split=(cells[half].a+cells[half+1].a)*.5
+ local cool,warm={},{}
+ for i,c in ipairs(cells) do
+  if i<=half then cool[#cool+1]=c.b else warm[#warm+1]=c.b end
+ end
+ table.sort(cool); table.sort(warm)
+ local low=(cool[quarter]+cool[quarter+1])*.5
+ local high=(warm[quarter]+warm[quarter+1])*.5
+ local function biome(x,z)
+  local a,b=fields(x,z)
+  if a<=split then return if b<=low then "forest" else "snow" end
+  return if b<=high then "desert" else "jungle"
+ end
+ local function aridity(x,z)
+  local a,b=fields(x,z)
+  return smooth(split-.10,split+.10,a)*(1-smooth(high-.10,high+.10,b))
+ end
+ return biome,aridity
+end
+function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  local r=rng(seed+2847021)
  local minX,maxX=bounds.minX*64,(bounds.maxX+1)*64
  local minZ,maxZ=bounds.minZ*64,(bounds.maxZ+1)*64
@@ -45,7 +88,10 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed)
   end
   return smooth(0,96,d)
  end
+ local balancedBiome,balancedAridity
+ if revision==5 then balancedBiome,balancedAridity=balancedClimate(seed,bounds) end
  local function climate(x,z)
+  if balancedAridity then return balancedAridity(x,z) end
   local wx=x+math.noise(x/span*5+shift,z/span*5,1.4)*span*.20+math.noise(x/230,z/230+shift,2.1)*38
   local wz=z+math.noise(x/span*5,z/span*5+shift,8.8)*span*.20+math.noise(x/230+shift,z/230,7.1)*38
   local hot,cool=math.huge,math.huge
@@ -153,6 +199,7 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed)
   if d<w+5 and height<level-.15 then return math.floor(level*4+.5)/4 end
  end
  function model.snow(x,z)
+  if balancedBiome then return x>=minX and x<maxX and z>=minZ and z<maxZ and protect(x,z)>=.55 and balancedBiome(x,z)=="snow" end
   if not snowAllowed or not snowAllowed(math.floor(x/64),math.floor(z/64)) or protect(x,z)<.55 then return false end
   local dx,dz=x/span,z/span
   local bearing=angle+math.pi*.57
@@ -160,6 +207,10 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed)
   return cold>.145 and climate(x,z)*protect(x,z)<.47
  end
  function model.biome(x,z)
+  if balancedBiome then
+   if x<minX or x>=maxX or z<minZ or z>=maxZ or protect(x,z)<.55 then return "forest" end
+   return balancedBiome(x,z)
+  end
   if climate(x,z)*protect(x,z)>.57 then return "desert" end
   if model.snow(x,z) then return "snow" end
   -- No change to previous climate, elevation or river RNG.

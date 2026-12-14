@@ -64,7 +64,9 @@ function Store.create(owner,name,size,seed,width,settings,free)
 		for _ in pairs(doc.worlds) do count+=1 end
 		if count>=Store.MaxWorlds then reason="Limite de 6 mundos atingido."; return nil end
 		local now=os.time()
-		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={},layout=Layout.new(width,false),settings=Directory.settings(settings),freeWorld=free==true,gameMode=if free then "free" else "survival"}
+		local layout=Layout.new(width,false)
+		layout.biomeRevision=5
+		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={},layout=layout,settings=Directory.settings(settings),freeWorld=free==true,gameMode=if free then "free" else "survival"}
 		return doc
 	end)
 	if not ok then return nil,"Falha ao salvar o novo mundo." end

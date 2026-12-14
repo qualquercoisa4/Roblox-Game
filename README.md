@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.41
+# Blank Wilds 0.1.42
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -304,3 +304,6 @@ Use the owner-selected audio asset 127039883737564 at original pitch, volume 0.2
 
 ### 0.1.41 — Desktop sprint input
 Disable Roblox's default Shift Lock in the survival place and bind both Shift/Ctrl keys above normal PlayerModule input priority, consuming them only during active ground gameplay. Clear held state when gameplay is blocked or focus is lost. Preserve mobile toggles, gamepad, inventory modifiers, creative flight and server hunger/speed rules. Survival-only deployment; live desktop playtest pending.
+
+### 0.1.42 — Equal biome distribution (new worlds)
+New worlds opt into surface revision 5: exactly one quarter of land chunk centres assigned to forest, desert, snow and jungle using seed-dependent continuous noise fields calibrated once at initialization. Boundaries are evaluated at actual terrain coordinates, not hard chunk rectangles. A protected beginner forest near the original spawn counts toward the forest quota; existing starter cave, hydrology routes, difficulty, recipes and progression unchanged. River water/ice, vegetation and reveal use the same biome classifier. Existing worlds retain their previous surface revisions and map/saves without reallocation. Quotas exclude beaches/ocean outside land bounds; actual coloured pixel area varies with curved edges, rivers and map shading. Automated tests added across three seeds and all world sizes; live terrain, map appearance and startup profiling require Roblox playtest.

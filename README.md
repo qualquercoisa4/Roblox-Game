@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.40
+# Blank Wilds 0.1.41
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -301,3 +301,6 @@ Shop signs raised 1.3 studs and brought 1.45 studs forward, both shop models rot
 
 ### 0.1.40 — Achievement audio
 Use the owner-selected audio asset 127039883737564 at original pitch, volume 0.22, with the existing fallback and anti-overlap cooldown. Survival-only update; no lobby, gameplay or save changes. Audio permissions and playback require live verification.
+
+### 0.1.41 — Desktop sprint input
+Disable Roblox's default Shift Lock in the survival place and bind both Shift/Ctrl keys above normal PlayerModule input priority, consuming them only during active ground gameplay. Clear held state when gameplay is blocked or focus is lost. Preserve mobile toggles, gamepad, inventory modifiers, creative flight and server hunger/speed rules. Survival-only deployment; live desktop playtest pending.

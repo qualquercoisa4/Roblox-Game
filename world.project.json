@@ -176,7 +176,8 @@
       },
       "$properties": {
         "CameraMinZoomDistance": 0.5,
-        "CameraMaxZoomDistance": 32
+        "CameraMaxZoomDistance": 32,
+        "EnableMouseLockOption": false
       }
     },
     "Lighting": {

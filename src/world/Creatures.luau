@@ -9,6 +9,7 @@ local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
+local Combat=require(RS:WaitForChild("CombatRules"))
 local M={}
 local King=require(script.Parent:WaitForChild("ForestKing"))
 local mode=Difficulty.Default
@@ -304,6 +305,10 @@ local function snowball(e,victim,offset)
  local p=Instance.new("Part"); p.Name="Snowball"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.85; p.Color=Color3.fromRGB(220,242,255); p.Material=Enum.Material.Snow; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.Position=start; p.Parent=folder
  table.insert(shots,{p=p,v=v,life=2.2,gravity=28,damage=8,layer="surface",radius=.4,slow=rank==4})
 end
+local function rememberAttack(e,which)
+ e.abyssStreak=if e.abyssLast==which then (e.abyssStreak or 0)+1 else 1
+ e.abyssLast=which
+end
 local function crystalBurst(e,victim)
  if rules.crystalWaves==0 then return end
  local origin=e.root.Position; local target=victim.root.Position
@@ -550,7 +555,22 @@ function M.tick(contexts)
      if e.chainBounce then e.chainBounce=false; e.timer=1.25 else e.chainBounce=true; e.timer=.25 end
     end
    end
-   if e.grounded and e.timer<=0 and e.recoil<=0 then
+
+   local spitAllowed=abyss and rules.crystalWaves>0 and #shots<144 and e.alert>0 and distance<(if rank>=3 then 110 else 85)
+   if spitAllowed and (e.spitWindup or (e.grounded and e.timer<=0)) then
+    spitAllowed=sight(pos,victim.root.Position,{m},victim.char)
+   end
+   if abyss and e.spitWindup then
+    desired=Vector3.zero
+    if not spitAllowed then e.spitWindup=nil; e.timer=.25
+    elseif e.timer<=0 then
+     e.spitWindup=nil; e.dir=unit(planar(delta))
+     crystalBurst(e,victim); rememberAttack(e,"spit")
+     e.timer=rng:NextNumber(1.6,2.4)
+    else e.dir=unit(planar(delta)) end
+   elseif e.grounded and e.timer<=0 and e.recoil<=0 and abyss and Combat.abyssAttack(spitAllowed,distance,e.abyssLast,e.abyssStreak or 0,rng:NextNumber())=="spit" then
+    e.spitWindup=true; e.timer=.7; e.dir=unit(planar(delta)); desired=Vector3.zero
+   elseif e.grounded and e.timer<=0 and e.recoil<=0 then
     local dir,speed=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi)),if abyss then rng:NextNumber(7,10) elseif cave then rng:NextNumber(17,23) else rng:NextNumber(8.4,16)
     if e.alert>0 and e.lastSeen then
      local lead=if rank>=3 and not abyss then planar(victim.root.AssemblyLinearVelocity)*(if rank==4 then .75 else .42) else Vector3.zero
@@ -561,11 +581,11 @@ function M.tick(contexts)
     if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
     if not surface(pos+dir*(if abyss then 4 else 5),false,e.kind) then speed=0 end
     e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then rng:NextNumber(38,44) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
-    if abyss and distance<(if rank>=3 then 110 else 85) and e.alert>0 then crystalBurst(e,victim) end
+    if abyss and e.alert>0 then rememberAttack(e,"jump") end
     e.air=true; e.hit=false; e.grounded=false; e.timer=1
    elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
-   motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"
+   motion=if e.recoil>0 then "hurt" elseif not e.grounded then "jump" elseif abyss and e.spitWindup then "spit" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"
    move(e,dt,desired,allPlayers)
    if e.air and not e.hit and e.recoil<=0 and (rank~=1 or e.provoked or abyss) then
     for _,p in ipairs(allPlayers) do

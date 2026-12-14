@@ -91,9 +91,9 @@ local function sign(p,text,size)
 	label.Parent=sg
 end
 local function lantern(parent,x,y,z)
- local base=part("Lantern",Vector3.new(.7,1.1,.7),Vector3.new(x,y,z),Color3.fromRGB(233,172,78),Enum.Material.Neon,parent); base.CanCollide=false
- local cap=part("LanternCap",Vector3.new(.93,.18,.93),Vector3.new(x,y+.65,z),Color3.fromRGB(60,54,44),Enum.Material.Metal,parent); cap.CanCollide=false
- local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=14; light.Brightness=1.35; light.Shadows=false; light.Parent=base
+ local base=part("Lantern",Vector3.new(.52,.82,.52),Vector3.new(x,y,z),Color3.fromRGB(233,172,78),Enum.Material.Neon,parent); base.CanCollide=false
+ local cap=part("LanternCap",Vector3.new(.72,.14,.72),Vector3.new(x,y+.46,z),Color3.fromRGB(60,54,44),Enum.Material.Metal,parent); cap.CanCollide=false
+ local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=14; light.Brightness=.85; light.Shadows=false; light.Parent=base
 end
 -- Entrance arch spans the path, with open walking clearance and warm lights.
 local gate=Instance.new("Model"); gate.Name="BlankWildsEntrance"; gate.Parent=map
@@ -116,7 +116,7 @@ sign(title,"BLANK WILDS")
 for _,side in ipairs({-1,1}) do
  local q=part("LeafDecoration",V(1.15,.55,1.0),V(side*8.3,12.2,35.5),C(77,113,44),Enum.Material.LeafyGrass,gate); q.CFrame*=CFrame.Angles(0,side*.3,side*.25); q.CanCollide=false
 end
-for _,z in ipairs({47,23,-15}) do
+for _,z in ipairs({23,-15}) do
  for _,side in ipairs({-1,1}) do
   local x=side*9.0
   part("PathPost",V(.48,2.6,.48),V(x,1.3,z),wood,Enum.Material.Wood)
@@ -156,9 +156,9 @@ local function portalArt(parent,x,z,action)
    end
   else
    local col=if i%3==0 then accent else magic
-   deco("LuminousJoint",V(.13,.60,.10),cf*CFrame.new(.18,0,.61)*CFrame.Angles(0,0,.28),col,Enum.Material.Neon)
+   if i%3==0 then deco("LuminousJoint",V(.10,.43,.08),cf*CFrame.new(.18,0,.61)*CFrame.Angles(0,0,.28),col,Enum.Material.Neon) end
   end
-  deco("PortalRim",V(1.70,.10,.14),CFrame.new(center+outward*3.22+V(0,0,.63))*CFrame.Angles(0,0,a+math.pi/2),if i%4==0 then accent else magic,Enum.Material.Neon)
+  if i%2==0 then deco("PortalRim",V(1.50,.075,.10),CFrame.new(center+outward*3.22+V(0,0,.63))*CFrame.Angles(0,0,a+math.pi/2),if i%4==0 then accent else magic,Enum.Material.Neon) end
  end
  local function crystal(at,height,col,tilt)
   local cf=CFrame.new(at)*CFrame.Angles(0,math.pi/4,tilt)

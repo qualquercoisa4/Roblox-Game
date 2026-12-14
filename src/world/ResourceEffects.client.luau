@@ -39,7 +39,14 @@ Run.RenderStepped:Connect(function()
    local duration=m:GetAttribute("MagnetDuration")
    local p=type(uid)=="number" and uid~=0 and Players:GetPlayerByUserId(uid)
    local hr=p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   if hr and type(start)=="number" and type(duration)=="number" and duration>0 then
+   local tossAt=m:GetAttribute("ThrowStart")
+    local tossFrom=m:GetAttribute("ThrowOrigin")
+    local tossDuration=m:GetAttribute("ThrowDuration")
+    if type(tossAt)=="number" and typeof(tossFrom)=="Vector3" and type(tossDuration)=="number" and tossDuration>0 and now<tossAt+tossDuration then
+     local t=math.clamp((now-tossAt)/tossDuration,0,1)
+     local pos=tossFrom:Lerp(base.Position,t)+Vector3.new(0,math.sin(t*math.pi)*1.35,0)
+     m:PivotTo(CFrame.new(pos)*base.Rotation*CFrame.Angles(t*math.pi*2,0,0)); state.moved=true
+    elseif hr and type(start)=="number" and type(duration)=="number" and duration>0 then
     local t=math.clamp((now-start)/duration,0,1)
     local target=hr.Position+Vector3.new(0,.25,0)
     local pos=base.Position:Lerp(target,t)

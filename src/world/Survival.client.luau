@@ -16,6 +16,7 @@ local Furnace=require(RS:WaitForChild("FurnaceRules"))
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local BuildRules=require(RS:WaitForChild("BuildRules"))
 local ChestRules=require(RS:WaitForChild("ChestRules"))
+local Language=require(RS:WaitForChild("Language"))
 local hotbarSize=9
 local backpackSize=math.max(0,Items.Slots-hotbarSize)
 local rowHeight=47
@@ -323,6 +324,7 @@ do
   local name=label(row,Items.Definitions[recipe.output].name..(if (recipe.count or 1)>1 then " ×"..recipe.count else ""),UDim2.fromOffset(63,3),UDim2.new(1,-166,0,20),13); name.TextXAlignment=Enum.TextXAlignment.Left
   local station=label(row,({hand="À mão",bench="Bancada",anvil="Bigorna",loom="Tear"})[recipe.station] or recipe.station,UDim2.fromOffset(63,24),UDim2.new(1,-166,0,15),11,C.gold); station.TextXAlignment=Enum.TextXAlignment.Left
   local cost=label(row,"",UDim2.fromOffset(63,40),UDim2.new(1,-166,0,33),11); cost.TextXAlignment=Enum.TextXAlignment.Left
+  cost.RichText=true; cost.AutoLocalize=false; cost:SetAttribute("WildsNoTranslate",true)
   local make=button(row,"Fabricar",UDim2.new(1,-99,0,16),UDim2.fromOffset(94,44)); make.TextSize=12; make.TextWrapped=true
   make.Activated:Connect(function()
    if not open or tab~="craft" or pending then return end
@@ -456,15 +458,21 @@ refreshCraft=function()
     visible+=1
     if not entry.loaded then renderModel(entry.view,recipe.output); entry.loaded=true end
     local costs={}; local enough=true
+
     for id,n in pairs(recipe.cost) do
-     local have=Inv.amount(bagState,id); if have<n then enough=false end
-     table.insert(costs,Items.Definitions[id].name.." "..have.."/"..n)
+     local have=Inv.amount(bagState,id); local met=have>=n
+     if not met then enough=false end
+     local name=Language.text(Items.Definitions[id].name)
+     name=name:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
+     table.insert(costs,{name=name,text='<font color="'..(if met then "#A9DC91" else "#F0A28D")..'">'..name.." "..have.."/"..n..'</font>'})
     end
-    table.sort(costs); entry.cost.Text=table.concat(costs,"  •  ")
+    table.sort(costs,function(a,b) return a.name<b.name end)
+    local parts={}; for _,cost in ipairs(costs) do parts[#parts+1]=cost.text end
+    entry.cost.Text=table.concat(parts,"  •  ")
     local stationReady=true
     local ok=craftable
     entry.station.TextColor3=if stationReady then C.gold else Color3.fromRGB(232,160,139)
-    entry.cost.TextColor3=if enough then C.muted else Color3.fromRGB(232,160,139)
+    entry.cost.TextColor3=C.muted
     entry.button.BackgroundColor3=if ok then Color3.fromRGB(79,105,58) else C.base
     entry.button.Text=if ok then "Fabricar" elseif enough then "Inventário cheio." else "Faltam itens"
    end
@@ -1334,7 +1342,6 @@ task.spawn(function()
  end
 end)
 
-local Language=require(RS:WaitForChild("Language"))
 -- Item information on mouse hover and stationary touch. Independent of drag and transfer UI.
 local tooltip=Instance.new("Frame"); tooltip.Name="ItemTooltip"; tooltip.BackgroundColor3=C.base; tooltip.BackgroundTransparency=.03; tooltip.Size=UDim2.fromOffset(260,120); tooltip.Visible=false; tooltip.ZIndex=70; tooltip.Parent=gui; corner(tooltip,7); stroke(tooltip,C.edge,1)
 local tipText=label(tooltip,"",UDim2.fromOffset(9,6),UDim2.new(1,-18,1,-12),13,C.text); tipText.TextXAlignment=Enum.TextXAlignment.Left; tipText.TextYAlignment=Enum.TextYAlignment.Top; tipText.ZIndex=71; tipText.RichText=true; tipText.AutoLocalize=false; tipText:SetAttribute("WildsNoTranslate",true)
@@ -1383,5 +1390,7 @@ bag:GetPropertyChangedSignal("Visible"):Connect(hideTip)
 gui:GetPropertyChangedSignal("Enabled"):Connect(hideTip)
 Language.bind(gui)
 Language.bind(confirmationGui)
+player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(function() if open then refresh() end end)
+player:GetPropertyChangedSignal("LocaleId"):Connect(function() if open and Language.choice()=="auto" then refresh() end end)
 -- Localize streamed cave prompts too; no translation of player-created names.
 game:GetService("ProximityPromptService").PromptShown:Connect(function(prompt) Language.bindPrompt(prompt) end)

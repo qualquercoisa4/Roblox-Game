@@ -146,4 +146,9 @@ function Inventory.craft(catalog,inv,recipe)
  inv.slots=draft.slots; inv.revision+=1
  return true
 end
+function Inventory.discardEligible(drop,userId,distance,sameLayer)
+ if drop.discardOwner~=userId then return true,false end
+ if not sameLayer or distance>14 then drop.discardOwner=nil; return true,true end
+ return false,false
+end
 return Inventory

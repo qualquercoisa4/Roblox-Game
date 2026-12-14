@@ -205,6 +205,8 @@ function Models.make(kind,icon)
   if not iron and upgraded~="sword" then
    for j=1,3 do p("Binding",0,1.52+j*.12,0,.47,.08,.47,Color3.fromRGB(139,110,78),Enum.Material.Fabric,0) end
   end
+
+  m:SetAttribute("AttachmentMode","forged")
   m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
  end
  if BuildModels.isPiece(kind) or BuildModels.isHammer(kind) or kind=="loom" then return BuildModels.make(kind,icon) end
@@ -501,9 +503,20 @@ function Models.attach(kind,limb,offset,name)
  if mode=="grip" then
   local a=limb:FindFirstChild("RightGripAttachment")
   offset=if a and a:IsA("Attachment") then a.CFrame else CFrame.new(0,-limb.Size.Y*.45,0)
+
+ elseif mode=="forged" then
+  local a=limb:FindFirstChild("RightGripAttachment")
+  local pos=if a and a:IsA("Attachment") then a.Position else Vector3.new(0,-limb.Size.Y*.44,0)
+  local tool=kind:match("^[^_]+_(.+)$")
+  local pitch=if tool=="axe" then -58 elseif tool=="pickaxe" then -65 elseif tool=="hammer" then -62 else -78
+  local yaw=if tool=="sword" then 0 else math.pi/2
+  offset=CFrame.new(pos)*CFrame.Angles(math.rad(pitch),0,0)*CFrame.Angles(0,yaw,0)*CFrame.new(0,.20,0)
  elseif mode=="back" then
   local a=limb:FindFirstChild("BodyBackAttachment")
   if a and a:IsA("Attachment") then offset=a.CFrame end
+ end
+ if kind=="abissalite_lantern" and name=="WildsLantern" then
+  offset=offset*CFrame.new(0,-.62,0)
  end
  m:PivotTo(limb.CFrame*offset)
  -- Parent to the character, not to a replaceable body-part container.

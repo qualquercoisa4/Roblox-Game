@@ -6,4 +6,11 @@ end
 function C.inReach(horizontal,vertical,reach,height)
  return horizontal<=(reach or C.Reach) and math.abs(vertical)<=(height or C.Vertical)
 end
+-- Range-sensitive selection with no fixed sequence.
+function C.abyssAttack(canSpit,distance,last,streak,roll)
+ if not canSpit then return "jump" end
+ if streak>=2 then return if last=="spit" then "jump" else "spit" end
+ local chance=if distance<18 then .27 elseif distance<42 then .49 else .68
+ return if roll<chance then "spit" else "jump"
+end
 return C

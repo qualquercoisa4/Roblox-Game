@@ -156,8 +156,8 @@ local function makeUndergroundSlime(model,kind,ore)
  return rig
 end
 local function animateUnderground(e,rig,base,motion,dt,now,age)
- local wanted=if age<.17 then .77 elseif motion=="jump" then 1.19 elseif motion=="crouch" then .68 else 1
- if rig.lights then for _,light in ipairs(rig.lights) do light.Brightness=(if motion=="crouch" then 3.6 else 2.1)+math.sin(now*4)*.45 end end
+ local wanted=if age<.17 then .77 elseif motion=="jump" then 1.19 elseif motion=="spit" then 1.10+math.sin(now*12)*.07 elseif motion=="crouch" then .68 else 1
+ if rig.lights then for _,light in ipairs(rig.lights) do light.Brightness=(if motion=="spit" then 4.1 elseif motion=="crouch" then 3.6 else 2.1)+math.sin(now*(if motion=="spit" then 12 else 4))*.45 end end
  rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)
  local scale=Vector3.new(1/math.sqrt(rig.squash),rig.squash,1/math.sqrt(rig.squash))
  if not rig.bulkParts then rig.bulkParts={}; rig.bulkFrames={}; for i,v in ipairs(rig.parts) do rig.bulkParts[i]=v.p end end

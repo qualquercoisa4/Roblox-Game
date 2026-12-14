@@ -36,6 +36,7 @@ local remote=Instance.new("RemoteEvent"); remote.Name="SurvivalEvent"; remote.Pa
 local player,inventory,drops,allowed,onDirty,dropFolder,fallFolder
 local visuals,damage={},{}
 local magnets={}
+local throws={}
 local EFFECT_TAG="WildsResourceMotion"
 local lastAttack,lastAction,lastSync=0,0,0
 local actionTokens=24
@@ -130,10 +131,13 @@ local function armor()
  if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
  local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
- local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
+
+ local waist=c:FindFirstChild("LowerTorso") or c:FindFirstChild("Torso")
  local old=c:FindFirstChild("WildsLantern")
- if old and (not worn or not Models.healthy(old,torso,"abissalite_lantern")) then old:Destroy(); old=nil end
- if worn and torso and not old then Models.attach("abissalite_lantern",torso,CFrame.new(torso.Size.X*.5+.42,-torso.Size.Y*.42,-torso.Size.Z*.35),"WildsLantern") end
+ if old and (not worn or not Models.healthy(old,waist,"abissalite_lantern")) then old:Destroy(); old=nil end
+ if worn and waist and not old then
+  Models.attach("abissalite_lantern",waist,CFrame.new(waist.Size.X*.5+.24,-waist.Size.Y*.5+.18,waist.Size.Z*.5+.18),"WildsLantern")
+ end
 end
 local function attachCharacter(c)
  if player.Character~=c then return end
@@ -171,7 +175,14 @@ local function spawnDrop(id,d)
  if kind=="bench" or kind=="furnace" or kind=="loom" then m:ScaleTo(.3) elseif BuildModels.isPiece(kind) then m:ScaleTo(.12) end
  m:SetAttribute("MotionKind","drop")
  m:SetAttribute("MotionBase",m:GetPivot())
+
  m:SetAttribute("MagnetUser",0)
+ local thrown=throws[id]
+ if thrown then
+  m:SetAttribute("ThrowStart",thrown.start)
+  m:SetAttribute("ThrowOrigin",thrown.origin)
+  m:SetAttribute("ThrowDuration",thrown.duration)
+ end
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end end
  Tags:AddTag(m,EFFECT_TAG)
  m.Parent=dropFolder
@@ -209,19 +220,25 @@ local function pickupTick()
   local origin=Vector3.new(d.p[1],d.p[2],d.p[3])
   local layer=Layers.fromY(origin.Y)
   local visible=false
+
   local target,dist=nil,12
+  local thrown=throws[id]
+  local flying=thrown and now<thrown.start+thrown.duration
+  if thrown and not flying then throws[id]=nil end
   for p,c in pairs(active) do
+   local eligible,unlocked=Inv.discardEligible(d,p.UserId,(origin-c.pos).Magnitude,c.layer==layer)
+   if unlocked then onDirty() end
    if c.layer==layer then
     local offset=origin-c.pos; local squared=offset:Dot(offset)
     if squared<=96*96 then visible=true end
     local distance=if squared<=12*12 then math.sqrt(squared) else math.huge
-    if distance<=12 and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
+    if eligible and not flying and distance<=12 and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
    end
   end
   local current=magnets[id]
   if current then
    local c=active[current.player]
-   if c and c.layer==layer and (origin-c.pos).Magnitude<=12 and cachedCapacity(d.id,c.inv)>0 then
+   if c and not flying and d.discardOwner~=current.player.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 and cachedCapacity(d.id,c.inv)>0 then
     target=current.player; dist=(origin-c.pos).Magnitude
    else
     magnets[id]=nil; current=nil
@@ -245,7 +262,7 @@ local function pickupTick()
     end
     if current and target and now>=current.start+current.duration then
      local c=active[target]
-     if c and (origin-c.pos).Magnitude<=12 then
+     if c and d.discardOwner~=target.UserId and (origin-c.pos).Magnitude<=12 then
       local n=Inv.add(Items,c.inv,d.id,d.n)
       if n>0 then
        d.n-=n; onDirty()
@@ -1214,14 +1231,34 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   remote:FireClient(player,"furnace",a,state)
  elseif action=="discard" then
   if not root() or c~=inventory.revision or dropCount>=MAX_DROPS then send(ack); return end
-  local hr=root(); local p=hr.Position+hr.CFrame.LookVector*5
-  if Layers.underground(player:GetAttribute("WildsLayer")) then
-   local _,clearance=(if player:GetAttribute("WildsLayer")=="deep" then Deep.height else Caves.height)(p.X,p.Z)
+
+  local hr=root(); local which=player:GetAttribute("WildsLayer") or "surface"
+  local look=hr.CFrame.LookVector
+  local flat=Vector3.new(look.X,0,look.Z)
+  local direction=if flat.Magnitude>.01 then flat.Unit else Vector3.new(0,0,-1)
+  local from=hr.Position+Vector3.new(0,.25,0)
+  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude
+  q.FilterDescendantsInstances={player.Character,dropFolder,fallFolder}; q.IgnoreWater=true; q.RespectCanCollide=true
+  local hit=workspace:Raycast(from,direction*9,q)
+  local reach=if hit then math.max(0,hit.Distance-1) else 9
+  local p=hr.Position+direction*reach
+  if Layers.underground(which) then
+   local _,clearance=(if which=="deep" then Deep.height else Caves.height)(p.X,p.Z)
    if clearance<9 then p=hr.Position end
   end
+  local floor=workspace:Raycast(Vector3.new(p.X,from.Y+.5,p.Z),Vector3.new(0,-20,0),q)
+  local y=if floor and floor.Normal.Y>.35 then floor.Position.Y+.7 else ground(p.X,p.Z)+.7
+  if Layers.fromY(y)~=which or math.abs(y-hr.Position.Y)>18 then
+   p=hr.Position; y=ground(p.X,p.Z)+.7
+  end
+  if Layers.fromY(y)~=which or math.abs(y-hr.Position.Y)>18 then send(ack); return end
   local s=Inv.take(Items,inventory,a)
   if s then
-   addDrop(Http:GenerateGUID(false),s.id,s.n,Vector3.new(p.X,ground(p.X,p.Z)+.7,p.Z),os.time()+3)
+   local id=Http:GenerateGUID(false)
+   addDrop(id,s.id,s.n,Vector3.new(p.X,y,p.Z),os.time())
+   drops[id].discardOwner=player.UserId
+   throws[id]={origin=from,start=workspace:GetServerTimeNow(),duration=.46}
+   spawnDrop(id,drops[id])
    onDirty(); equip()
   end
   send(ack)

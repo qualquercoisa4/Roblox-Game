@@ -239,3 +239,53 @@ local oldRecord={seed=12345,width=4096,layout=Layout.new(4096,false)}
 History.prepare(oldRecord); Layout.enableNatural(oldRecord); Layout.enableSnow(oldRecord); History.surface(oldRecord.layout)
 assert(History.versionAt(oldRecord.layout,"surface",24,24)==4 and not History.surface(oldRecord.layout))
 print("Balanced biome quotas, deterministic fields, river routes and legacy revision passed")
+
+-- Organic river revision: retain quota fields and old worlds, and validate the
+-- actual sampled centreline, variable banks, endpoints and deterministic shape.
+for _,width in ipairs({4096,8192,16384}) do
+ local b=Layout.new(width,false).bounds
+ for _,seed in ipairs({7,12345,983127}) do
+  local frozen=function() return false end
+  local prev=Natural.new(seed,b,frozen,nil,nil,5)
+  local river=Natural.new(seed,b,frozen,nil,nil,6)
+  local same=Natural.new(seed,b,frozen,nil,nil,6)
+  assert(#river.courses>=#river.sources and #same.courses==#river.courses)
+  local curved=0
+  for i,course in ipairs(river.courses) do
+   local first,last=course[1],course[#course]
+   local dx,dz=last.x-first.x,last.z-first.z
+   local chord=math.sqrt(dx*dx+dz*dz)
+   local length=0
+   local lo,hi=math.huge,0
+   for j,p in ipairs(course) do
+    local q=same.courses[i][j]
+    assert(p.x==q.x and p.z==q.z)
+    if j>1 then
+     local a=course[j-1]; length+=math.sqrt((a.x-p.x)^2+(a.z-p.z)^2)
+    end
+    local d,w,y=river.river(p.x,p.z)
+    assert(d<.001 and w>=8 and y>=12 and y<=28)
+    lo=math.min(lo,w); hi=math.max(hi,w)
+   end
+   assert(hi-lo>1)
+   if length>chord*1.10 then curved+=1 end
+  end
+  assert(curved>=math.floor(#river.sources/2),"Too few winding courses")
+  for x=b.minX,b.maxX,7 do for z=b.minZ,b.maxZ,7 do
+   assert(river.biome(x*64+32,z*64+32)==prev.biome(x*64+32,z*64+32))
+  end end
+  for _,p in ipairs(river.sources) do
+   local h=river.height(p.x,p.z,65,false)
+   assert(river.wet(p.x,p.z,h))
+  end
+ end
+end
+for _,revision in ipairs({5,6}) do
+ local r={width=4096,seed=12345,layout=Layout.new(4096,false)}
+ r.layout.biomeRevision=revision
+ History.prepare(r); Layout.enableNatural(r); Layout.enableSnow(r)
+ assert(History.surface(r.layout))
+ assert(History.versionAt(r.layout,"surface",20,20)==revision)
+ assert(not History.prepare(r) and not History.surface(r.layout))
+end
+print("Organic rivers: reproducibility, curvature, variable widths, water and old revisions passed")

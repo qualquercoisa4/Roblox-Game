@@ -89,7 +89,7 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
   return smooth(0,96,d)
  end
  local balancedBiome,balancedAridity
- if revision==5 then balancedBiome,balancedAridity=balancedClimate(seed,bounds) end
+ if revision==5 or revision==6 then balancedBiome,balancedAridity=balancedClimate(seed,bounds) end
  local function climate(x,z)
   if balancedAridity then return balancedAridity(x,z) end
   local wx=x+math.noise(x/span*5+shift,z/span*5,1.4)*span*.20+math.noise(x/230,z/230+shift,2.1)*38
@@ -103,7 +103,48 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  end
  local function coastDistance(x,z) return math.min(x-minX,maxX-x,z-minZ,maxZ-z) end
  local segments={}
+ local courses={}
+ -- Independent local noise per course; no fixed repeated sine wave or shared phase.
+ -- The longitudinal coordinate remains monotonic, so a branch cannot loop over itself.
+ local organic=revision==6
+ local function organicCourse(ax,az,bx,bz,cx,cz,width,phase)
+  local dx,dz=cx-ax,cz-az
+  local length=math.max(1,math.sqrt(dx*dx+dz*dz))
+  local nx,nz=-dz/length,dx/length
+  local bend=(bx-(ax+cx)*.5)*nx+(bz-(az+cz)*.5)*nz
+  local salt=phase*19.7+shift
+  local steps=math.max(24,math.ceil(length/16))
+  local broad=math.clamp(length*.13,70,230)
+  local result={{x=ax,z=az}}
+  local function halfWidth(t)
+   local d=t*length
+   local variation=math.noise(d/310,salt,8.3)*.38+math.noise(d/115,salt,13.1)*.18
+   return width*math.clamp(.85+.27*t+variation,.65,1.55)
+  end
+  local px,pz,pw=ax,az,halfWidth(0)
+  for i=1,steps do
+   local t=i/steps
+   local d=t*length
+   -- Variable local wavelength, bend strength and asymmetry across the entire river.
+   local warped=d+math.noise(d/460,salt,3.2)*165
+   local envelope=smooth(0,135,d)*smooth(0,180,length-d)
+   local amplitude=.85+math.noise(d/570,salt,27.1)*.55
+   local sway=(math.noise(warped/205,salt,2.7)*broad*1.8
+      +math.noise(warped/83,salt,15.2)*52
+      +math.noise(d/420,salt,32.8)*95)*amplitude*envelope
+   local lateral=2*t*(1-t)*bend+sway
+   local x,z=ax+dx*t+nx*lateral,az+dz*t+nz*lateral
+   local w=halfWidth(t)
+   local vx,vz=x-px,z-pz
+   table.insert(segments,{ax=px,az=pz,dx=vx,dz=vz,len=math.max(.001,vx*vx+vz*vz),w=pw,wEnd=w,minX=math.min(px,x)-240,maxX=math.max(px,x)+240,minZ=math.min(pz,z)-240,maxZ=math.max(pz,z)+240})
+   result[#result+1]={x=x,z=z}
+   px,pz,pw=x,z,w
+  end
+  courses[#courses+1]=result
+  return result
+ end
  local function course(ax,az,bx,bz,cx,cz,width,phase)
+  if organic then return organicCourse(ax,az,bx,bz,cx,cz,width,phase) end
   local dx,dz=cx-ax,cz-az; local length=math.max(1,math.sqrt(dx*dx+dz*dz))
   local nx,nz=-dz/length,dx/length
   local steps=math.max(24,math.ceil(length/44))
@@ -146,11 +187,28 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
   local b=best; local w=r(16,26)
   table.insert(sources,{x=b.ax,z=b.az})
   local trunk=course(b.ax,b.az,b.bx,b.bz,b.cx,b.cz,w,r(0,math.pi*2))
-  if i%2==0 then
-   local join=trunk[math.max(2,math.floor(#trunk*.42))]
+  local hasBranch=if organic then r(0,1)<.70 else i%2==0
+  if hasBranch then
+   local joinFraction=if organic then r(.25,.72) else .42
+   local join=trunk[math.max(2,math.floor(#trunk*joinFraction))]
    local ax=math.clamp(join.x-b.dx*span*.13-b.dz*span*.12,minX+128,maxX-128)
    local az=math.clamp(join.z-b.dz*span*.13+b.dx*span*.12,minZ+128,maxZ-128)
    if ax*ax+az*az>340^2 then course(ax,az,(ax+join.x)*.5-b.dz*60,(az+join.z)*.5+b.dx*60,join.x,join.z,w*.67,r(0,math.pi*2)) end
+  end
+ end
+ -- Coarse spatial index keeps the denser paths from increasing the work of
+ -- every new chunk or reveal pixel. Legacy revisions retain their exact scan.
+ local coarse={}
+ if organic then
+  for _,s in ipairs(segments) do
+   for iz=math.floor(s.minZ/256),math.floor(s.maxZ/256) do
+    for ix=math.floor(s.minX/256),math.floor(s.maxX/256) do
+     local k=key(ix,iz)
+     local bucket=coarse[k]
+     if not bucket then bucket={}; coarse[k]=bucket end
+     bucket[#bucket+1]=s
+    end
+   end
   end
  end
  local riverBins={}; local riverBinCount=0
@@ -160,7 +218,8 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
   if not list then
    if riverBinCount>=4096 then table.clear(riverBins); riverBinCount=0 end
    list={}
-   for _,s in ipairs(segments) do
+   local candidates=if organic then (coarse[key(math.floor(cx/4),math.floor(cz/4))] or {}) else segments
+   for _,s in ipairs(candidates) do
     if cx*64<=s.maxX and (cx+1)*64>=s.minX and cz*64<=s.maxZ and (cz+1)*64>=s.minZ then table.insert(list,s) end
    end
    riverBins[k]=list; riverBinCount+=1
@@ -169,13 +228,14 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
   for _,s in ipairs(list) do
    local t=math.clamp(((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.len,0,1)
    local ds=(x-s.ax-s.dx*t)^2+(z-s.az-s.dz*t)^2
-   if ds<d then d=ds; w=s.w end
+   if ds<d then d=ds; w=if s.wEnd then mix(s.w,s.wEnd,t) else s.w end
   end
   w=w+math.noise(x/170+shift,z/170,7.4)*7
+  if organic then w=math.max(8,w) end
   local level=12+16*smooth(0,280,coastDistance(x,z))
   return math.sqrt(d),w,level
  end
- local model={sources=sources,segments=segments,protect=protect,climate=climate,river=river}
+ local model={sources=sources,segments=segments,protect=protect,climate=climate,river=river,courses=courses}
  function model.height(x,z,base,isCoast)
   local factor=protect(x,z)
   if factor<=0 then return base end

@@ -1,10 +1,10 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=5,cave=2,deep=2}}
+local H={Current={surface=6,cave=2,deep=2}}
 -- Do not recolour established worlds: a new surface allocation is opt-in at creation.
 local function target(layout,which)
- if which=="surface" and layout.biomeRevision~=5 then return 4 end
+ if which=="surface" then return if layout.biomeRevision==6 then 6 elseif layout.biomeRevision==5 then 5 else 4 end
  return H.Current[which]
 end
 local names={"surface","cave","deep"}
@@ -96,8 +96,8 @@ end
 function H.surface(layout)
  local state=layout.generationHistory.layers.surface
  if state.current then return H.upgrade(layout,"surface",state.current,target(layout,"surface")) end
- if layout.biomeRevision==5 then
-  state.current=5
+ if layout.biomeRevision==5 or layout.biomeRevision==6 then
+  state.current=layout.biomeRevision
   state.epochs={}
   return true
  end

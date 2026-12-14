@@ -1,3 +1,3 @@
-# Blank Wilds — cinematic v2.0
+# Blank Wilds — private prototype recreation
 
-Revision after viewing feedback: genuine Roblox R15 avatars from platform descriptions (owner plus Roblox-owned profile companions), native locomotion, articulated tool acting and dynamic heads when supported; side/front and wide/medium coverage with near-camera actor clearance. Approximately 61 seconds including title. All writes are isolated to the private Devlog place. No change to live survival game. Runtime visuals must be checked in Roblox.
+Current recording build: modified retrospective variant based on archived 0.0.7, not original historical evidence. Block tools, no attack animation, instant tree removal, original inventory and generator, session-local saves and private place guard. Prior cinematic remains recoverable at baef093c577ec6c958fdeaed2ef22bbda470bcea. No changes to main or official place.

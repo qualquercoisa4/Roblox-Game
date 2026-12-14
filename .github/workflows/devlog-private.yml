@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and validate isolated cinematic
+      - name: Build and validate isolated prototype recreation
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
@@ -26,32 +26,24 @@ jobs:
           curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o /tmp/lune.zip
           unzip -q /tmp/lune.zip -d /tmp/lune-bin
           chmod +x /tmp/lune-bin/lune
-          python3 - <<'PY'
-          from pathlib import Path
-          d=Path("devlog")
-          forest=Path("src/world/ForestV1.luau").read_text()
-          (d/"TrailerTrees.luau").write_text(forest[:forest.index("local templates={}")]+"\nreturn treeTemplate\n")
-          art=Path("src/world/CreatureArt.client.luau").read_text()
-          helpers=art[art.index("local function part(parent,name)"):art.index("local function v(")]
-          slime=art[art.index("local function makeUndergroundSlime"):art.index("local function animateUnderground")]
-          (d/"TrailerSlime.luau").write_text(helpers+slime+"\nreturn makeUndergroundSlime\n")
-          preview=Path("src/lobby/ForestKingPreview.client.luau").read_text()
-          rig=preview[preview.index("local V=Vector3.new"):preview.index("local effects=Instance.new")]
-          (d/"TrailerKingRig.luau").write_text("return function(king)\n"+rig+"\nreturn transform\nend\n")
-          PY
-          cat > /tmp/trailer-validate.luau <<'LUA'
+          cat > /tmp/prototype-validate.luau <<'LUA'
           local fs=require("@lune/fs")
           local luau=require("@lune/luau")
-          for _,file in ipairs(fs.readDir("devlog")) do
-            if string.match(file,"%.luau$") then
-              luau.compile(fs.readFile("devlog/"..file))
-              print("Luau OK: "..file)
+          local function walk(dir)
+            for _,name in ipairs(fs.readDir(dir)) do
+              local path=dir.."/"..name
+              if fs.isDir(path) then walk(path)
+              elseif string.match(name,"%.luau$") then
+                luau.compile(fs.readFile(path))
+                print("Luau OK: "..path)
+              end
             end
           end
+          walk("devlog/prototype/src")
           LUA
-          /tmp/lune-bin/lune run /tmp/trailer-validate.luau
-          /tmp/rojo-bin/rojo build devlog/trailer.project.json -o Devlog.rbxl
-      - name: Publish only the existing private trailer root
+          /tmp/lune-bin/lune run /tmp/prototype-validate.luau
+          /tmp/rojo-bin/rojo build devlog/prototype/world.project.json -o Devlog.rbxl
+      - name: Publish only the existing private Devlog root
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
@@ -88,7 +80,7 @@ jobs:
           info=call(route)
           if info.get("visibility")!="PRIVATE":
               raise SystemExit("Privacy not confirmed; refusing publication.")
-          call(route+"?updateMask=displayName,description","PATCH",{"displayName":"Blank Wilds - Devlog","description":"Private recording environment for historical development footage."})
+          call(route+"?updateMask=displayName,description","PATCH",{"displayName":"Blank Wilds - Devlog","description":"Private recording environment: labeled prototype recreation based on archived 0.0.7, with simplified tools and instant tree removal."})
           result=call(f"/universes/v1/{uid}/places/{pid}/versions?versionType=Published","POST",pathlib.Path("Devlog.rbxl").read_bytes(),"application/octet-stream")
           if "versionNumber" not in result: raise SystemExit("Publication not confirmed")
           info=call(route)

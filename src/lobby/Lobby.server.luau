@@ -56,7 +56,9 @@ pave("CentralPortalPath",12,-31,-15,0)
 part("Cross path",V(91,.2,10),V(0,.12,-26),sand,Enum.Material.Ground)
 for _,x in ipairs({-35,35}) do pave("SidePortalPath",10,-31,-21,x) end
 for _,side in ipairs({-1,1}) do
- part("ShopPath",V(22,.18,6),V(side*19,.09,25),sand,Enum.Material.Ground)
+ local from,to=V(side*16,.10,8),V(side*28.5,.10,13)
+ local q=part("ShopPath",V(5.5,.18,(to-from).Magnitude+1),(from+to)*.5,sand,Enum.Material.Ground)
+ q.CFrame=CFrame.lookAt(q.Position,to)
 end
 local plaza=part("Plaza",Vector3.new(2,39,39),Vector3.new(0,.3,4),stone,Enum.Material.Slate)
 plaza.Shape=Enum.PartType.Cylinder
@@ -260,7 +262,12 @@ local function shop(x,accent)
   local q=part("Awning",V(2.05,.16,3.4),V(x+(i-2.5)*2.05,6.05,z+5.95),if i%2==0 then accent else C(205,189,149),Enum.Material.Fabric,f)
   q.CFrame=CFrame.new(q.Position)*CFrame.Angles(.22,0,0); q.CanCollide=false
  end
- local board=part("ShopSign",V(10,1.65,.5),V(x,7.5,z+5.8),C(67,47,32),Enum.Material.WoodPlanks,f)
+ -- Raise the whole sign clear of the awning and the front roof edge.
+ local board=part("ShopSign",V(10,1.65,.5),V(x,8.8,z+7.25),C(67,47,32),Enum.Material.WoodPlanks,f)
+ for _,side in ipairs({-1,1}) do
+  local support=part("SignBracket",V(.42,.42,2.6),V(x+side*4.1,8.4,z+6.0),wood,Enum.Material.Wood,f)
+  support.CanCollide=false; support.CanQuery=false; support.CanTouch=false
+ end
  sign(board,"LOJA")
  local note=part("ComingSoon",V(5,.85,.12),V(x,2.3,z+5.18),C(75,55,40),Enum.Material.WoodPlanks,f)
  sign(note,"EM BREVE")
@@ -270,6 +277,12 @@ local function shop(x,accent)
   local bottle=part("DisplayJar",V(.56,.85,.56),V(x+side*2.3,3.73,z+4.2),accent,Enum.Material.Glass,f); bottle.Transparency=.18
   part("Cork",V(.35,.22,.35),V(x+side*2.3,4.23,z+4.2),wood,Enum.Material.Wood,f)
  end
+ -- The original front is local +Z. Rotate every part together around the foundation.
+ -- Left faces +X, right faces -X, so both storefronts face the centre of camp.
+ local pivot=CFrame.new(x,0,z)
+ local yaw=if x<0 then math.pi/2 else -math.pi/2
+ local delta=pivot*CFrame.Angles(0,yaw,0)*pivot:Inverse()
+ for _,p in ipairs(f:GetDescendants()) do if p:IsA("BasePart") then p.CFrame=delta*p.CFrame end end
 end
 shop(-35,C(73,111,128)); shop(35,C(144,77,59))
 local fireBase=part("Fire base",Vector3.new(1,9,9),Vector3.new(0,.7,4),stone,Enum.Material.Cobblestone)

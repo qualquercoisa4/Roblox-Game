@@ -401,12 +401,24 @@ Run.RenderStepped:Connect(function(dt)
   local ranked={}
   for _,e in pairs(states) do if e.root.Parent then table.insert(ranked,{e=e,d=(e.root.Position-camera.CFrame.Position).Magnitude}) end end
   table.sort(ranked,function(a,b) return a.d<b.d end)
-  local made=0
+  local made,hareRank=0,0
   for i,r in ipairs(ranked) do
    local high=i<=4 and r.d<55
+   local changeLOD
+   if r.e.kind=="hare" then
+    hareRank+=1
+    -- Preserve the approved detailed silhouette much farther away.
+    -- Independent hare budget avoids nearby skeletons/slimes stealing all detailed slots.
+    -- Hysteresis: upgrade below 90, downgrade beyond 105; cap only exceptionally dense groups.
+    local withinBudget=hareRank<=6 or (r.e.detail==true and hareRank<=7)
+    high=withinBudget and r.d<(if r.e.detail==true then 105 else 90)
+    changeLOD=r.e.detail~=high
+   else
+    changeLOD=r.e.detail~=high and (r.d<45 or r.d>65 or i>6)
+   end
    local upgrade=(r.e.kind=="skeleton" or r.e.kind=="frozen_skeleton") and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
    if r.d>145 then if r.e.art then destroy(r.e) end
-   elseif made<2 and (not r.e.art or upgrade or (r.e.detail~=high and (r.d<45 or r.d>65 or i>6))) then build(r.e,high); made+=1 end
+   elseif made<2 and (not r.e.art or upgrade or changeLOD) then build(r.e,high); made+=1 end
   end
  end
  for m,e in pairs(states) do

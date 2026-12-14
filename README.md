@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.38
+# Blank Wilds 0.1.39
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -295,3 +295,6 @@ Solid full-body hare LOD, anchored batched hare geometry, atomic creature root m
 
 ### 0.1.38 — Lobby redesign
 Entrance timber arch over a stone-edged path, campfire plaza retained, rustic wood/green creation portal, blue/pink Abissalite saved-world portal, orange volcanic join portal, two decorative shopfronts marked coming soon. Existing ProximityPrompt actions and world routing preserved. Exact near tree prototypes from survival ForestV1; simplified far silhouettes from same source. Reduced warm-light ranges and limited portal particle rates. No gameplay, save, purchases or generation changes. Visual quality and actual mobile performance require live Roblox testing.
+
+### 0.1.39 — Shopfront and presentation fixes
+Shop signs raised 1.3 studs and brought 1.45 studs forward, both shop models rotated inward by 90 degrees with connected approach paths. Hare detail now upgrades within 90 camera studs and downgrades beyond 105; six nearest detailed hares (seven with rank hysteresis) are budgeted separately, full-model culling remains 145. Achievement sound replaced with Creator Store Success (97881181065416) at original pitch, Pro Sound Effects Synth Chime (9119802009) as loaded fallback, no overlap and four-second cooldown. Audio availability and sound quality must be confirmed in a live client. No changes to gameplay or saves.

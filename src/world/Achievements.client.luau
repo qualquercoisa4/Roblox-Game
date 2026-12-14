@@ -86,16 +86,32 @@ local sweep=frame(toast,UDim2.fromOffset(22,65),UDim2.fromOffset(-30,-12),C.gold
 local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=Enum.Font.GothamBold
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
-local notes={}
-for i,pitch in ipairs({.75,1.0}) do
- local sound=Instance.new("Sound"); sound.SoundId="rbxasset://sounds/electronicpingshort.wav"; sound.Volume=.075; sound.PlaybackSpeed=pitch; sound.Parent=gui
- local eq=Instance.new("EqualizerSoundEffect"); eq.HighGain=-17; eq.MidGain=-5; eq.LowGain=2; eq.Parent=sound; notes[i]=sound
+-- Ready-made Creator Store effects, unmodified pitch. No synthesized double beep.
+-- Success: https://create.roblox.com/store/asset/97881181065416/Success
+-- Fallback: Pro Sound Effects, Synth Chime Single Synth Tone 3 (9119802009).
+local SoundService=game:GetService("SoundService")
+local ContentProvider=game:GetService("ContentProvider")
+local function makeChime(id,volume)
+ local sound=Instance.new("Sound")
+ sound.Name="WildsAchievementChime"; sound.SoundId="rbxassetid://"..id
+ sound.Volume=volume; sound.PlaybackSpeed=1; sound.Looped=false; sound.Parent=SoundService
+ return sound
 end
-task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(notes) end) end)
+local achievementSound=makeChime("97881181065416",.22)
+local fallbackSound=makeChime("9119802009",.16)
+for _,sound in ipairs({achievementSound,fallbackSound}) do
+ task.spawn(function() pcall(function() ContentProvider:PreloadAsync({sound}) end) end)
+end
+gui.Destroying:Connect(function() achievementSound:Destroy(); fallbackSound:Destroy() end)
 local lastChime=-10
 local function chime()
- local now=os.clock(); if now-lastChime<5 then return end; lastChime=now
- for i,s in ipairs(notes) do task.delay((i-1)*.18,function() if s.Parent then s:Stop(); s.TimePosition=0; s:Play() end end) end
+ local now=os.clock(); if now-lastChime<4 then return end
+ local sound=if achievementSound.IsLoaded then achievementSound elseif fallbackSound.IsLoaded then fallbackSound else nil
+ if not sound then return end
+ lastChime=now
+ if achievementSound.IsPlaying then achievementSound:Stop() end
+ if fallbackSound.IsPlaying then fallbackSound:Stop() end
+ sound.TimePosition=0; sound:Play()
 end
 local state,selected,zoom=nil,"tree",.65
 local maxX,maxY=0,0

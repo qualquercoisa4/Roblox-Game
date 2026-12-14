@@ -105,8 +105,10 @@ function R.rooter(p,dir)
  local aim=workspace:Raycast(origin,dir*65,q)
  local at=if aim then aim.Position else origin+dir*math.min(38,65)
  -- Surface point may be the body of an enemy; find the floor below it.
- local floor=workspace:Raycast(at+V(0,4,0),V(0,-18,0),q)
- if floor then at=floor.Position end
+ local floorRay=RaycastParams.new(); floorRay.FilterType=Enum.RaycastFilterType.Exclude; floorRay.FilterDescendantsInstances={c,folder,workspace:FindFirstChild("WildsCreatures") or folder}; floorRay.RespectCanCollide=true; floorRay.IgnoreWater=true
+ local floor=workspace:Raycast(at+V(0,4,0),V(0,-22,0),floorRay)
+ if not floor or floor.Normal.Y<.4 then return false end
+ at=floor.Position
  if (at-origin).Magnitude>70 then return false end
  rootFx(at)
  area(p,at,9,"rooter",24,nil,.5)
@@ -122,6 +124,8 @@ function R.fists(p,dir)
  local c,hr,h=char(p); if not hr or jumps[p] or h.FloorMaterial==Enum.Material.Air or p:GetAttribute("WildsFlying") then return false end
  local flatDir=unit(flat(dir)); local state={c=c,l=layer(p),start=os.clock(),air=false,from=hr.Position}
  jumps[p]=state
+ pcall(function() hr:SetNetworkOwner(nil) end)
+ state.root=hr
  c:SetAttribute("WildsMaulAt",workspace:GetServerTimeNow()); c:SetAttribute("WildsMaulDuration",.75); c:SetAttribute("WildsMaulAim",flatDir)
  h:ChangeState(Enum.HumanoidStateType.Jumping)
  hr.AssemblyLinearVelocity=flatDir*25+V(0,47,0)
@@ -221,7 +225,11 @@ local function tickMinions(dt,contexts)
    local boosted=if marked(e,e.target) then 1.3 else 1
    if delta.Magnitude<5.5 and math.abs(target.Y-e.pos.Y)<6 and e.serial%2==1 then
     -- Brief visible punch, with a short arm thrust; no physics body.
-    local fist=e.model:FindFirstChild("Fist"); if fist then local from=fist.CFrame; fist.CFrame=from+direction*.65; task.delay(.12,function() if fist.Parent then fist.CFrame=from end end) end
+    local fist=e.model:FindFirstChild("Fist"); if fist then
+     local from=e.model:GetPivot():ToObjectSpace(fist.CFrame)
+     fist.CFrame=fist.CFrame+direction*.65
+     task.delay(.12,function() if fist.Parent and e.model.Parent then fist.CFrame=e.model:GetPivot()*from end end)
+    end
     hit(p,e.target,18*boosted,e.pos,"autoseeder")
    else
     local at=e.pos+V(0,2.1,0)
@@ -234,7 +242,11 @@ function R.init(allowed,report,wave)
  canUse=allowed; feedback=report; groundEffect=wave
  folder=Instance.new("Folder"); folder.Name="AncestralEffects"; folder.Parent=workspace
 end
-function R.remove(p) dismiss(p); jumps[p]=nil end
+local function endJump(p)
+ local j=jumps[p]; if j and j.root and j.root.Parent and not j.root.Anchored then pcall(function() j.root:SetNetworkOwnershipAuto() end) end
+ jumps[p]=nil
+end
+function R.remove(p) dismiss(p); endJump(p) end
 function R.tick(dt,contexts)
  for i=#projectiles,1,-1 do
   local a=projectiles[i]; a.life-=dt
@@ -259,11 +271,11 @@ function R.tick(dt,contexts)
  end
  for p,j in pairs(jumps) do
   local c,hr,h=char(p)
-  if not hr or c~=j.c or layer(p)~=j.l or p:GetAttribute("WildsFlying") or (hr.Position-j.from).Magnitude>45 or os.clock()-j.start>2.5 then jumps[p]=nil
+  if not hr or c~=j.c or layer(p)~=j.l or p:GetAttribute("WildsFlying") or (hr.Position-j.from).Magnitude>45 or os.clock()-j.start>2.5 then endJump(p)
   else
    if h.FloorMaterial==Enum.Material.Air then j.air=true
    elseif j.air and os.clock()-j.start>.18 then
-    jumps[p]=nil; local q=ray(c); q.RespectCanCollide=true
+    endJump(p); local q=ray(c); q.RespectCanCollide=true
     local floor=workspace:Raycast(hr.Position,V(0,-9,0),q)
     if floor then local at=floor.Position+V(0,.12,0); groundEffect(at); area(p,at,20,"ancestral_fists",40,20) end
    end

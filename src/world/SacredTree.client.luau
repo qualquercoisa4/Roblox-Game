@@ -99,7 +99,7 @@ Run.Heartbeat:Connect(function()
   local age=math.max(0,now-e.born); local t=math.clamp(age/7,0,1)
   local ripe=not m:GetAttribute("FruitTaken") and (workspace:GetAttribute("WildsElapsed") or 0)>=(m:GetAttribute("FruitAt") or math.huge)
   if ripe and not e.fruit then
-   e.fruit=Models.make("sacred_fruit"); e.fruit:ScaleTo(1.9); e.fruit:PivotTo(e.at*CFrame.new(1.9,10.0,-2.0)); e.fruit.Parent=e.art
+   e.fruit=Models.make("sacred_fruit"); e.fruit:ScaleTo(1.9); e.fruit:PivotTo(e.at*CFrame.new(-.95,10.9,-2.0)); e.fruit.Parent=e.art
    local glow=Instance.new("PointLight"); glow.Color=Color3.fromRGB(255,229,111); glow.Range=8; glow.Brightness=1.2; glow.Parent=e.fruit.PrimaryPart
   elseif not ripe and e.fruit then e.fruit:Destroy(); e.fruit=nil end
   local falling=m:GetAttribute("FellingAt")

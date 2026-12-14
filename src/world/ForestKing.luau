@@ -6,6 +6,7 @@ local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Progress=require(script.Parent:WaitForChild("ForestProgress"))
 local Motion=require(RS:WaitForChild("ForestKingMotion"))
+local itemCatalog=require(RS:WaitForChild("Items"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local B={}
@@ -117,7 +118,6 @@ function B.summon(p,at)
 end
 function B.hit(model,amount,attacker,weapon)
  if not e or e.model~=model or e.invulnerable or e.hp<=0 or not attacker or not allowed(attacker) then return false end
- local itemCatalog=require(RS:WaitForChild("Items"))
  local class=itemCatalog.weaponClass(weapon)
  if class then
   e.record.classDamage=e.record.classDamage or {}

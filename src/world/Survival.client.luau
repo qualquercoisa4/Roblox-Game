@@ -93,9 +93,9 @@ local gear=Instance.new("Frame"); gear.Name="Equipment"; gear.Position=UDim2.fro
 local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
 for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3","Acessório 4"}) do
  local col=if i<=3 then 0 else 1; local row=if i<=3 then i-1 else i-4
- local x=col*220; local y=31+row*64
+ local x=col*220; local y=31+row*52
  local caption=label(gear,name,UDim2.fromOffset(x,y),UDim2.fromOffset(146,50),14); caption.TextXAlignment=Enum.TextXAlignment.Left
- local cell=Instance.new("TextButton"); cell.Text=""; cell.AutoButtonColor=false; cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
+ local cell=Instance.new("TextButton"); cell.Text=""; cell.AutoButtonColor=false; cell.Size=UDim2.fromOffset(47,47); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
  local mark=label(cell,"—",UDim2.fromScale(0,0),UDim2.fromScale(1,1),15,C.muted); mark.TextTransparency=.4
  do
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-4); view.Position=UDim2.fromOffset(2,2); view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(207,211,205); view.LightColor=Color3.fromRGB(248,245,230); view.Parent=cell
@@ -226,7 +226,7 @@ local function refresh()
   g.mark.Visible=not id; g.cell.BackgroundTransparency=if id then 0 else .25
   if key=="accessory4" then
    g.cell.Active=gearState.accessory4~=nil
-   g.mark.Text=if gearState.accessory4==nil then "🔒" else "—"
+   g.mark.Text=if gearState.accessory4==nil then "Bloq." else "—"
   end
  end
  local defense=0; for _,id in pairs(gearState) do if id and Items.Definitions[id] then defense+=Items.Definitions[id].defense or 0 end end

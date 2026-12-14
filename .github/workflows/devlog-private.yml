@@ -71,35 +71,7 @@ jobs:
                   detail=e.read(4096).decode("utf-8","replace").replace(key,"[REDACTED]")
                   raise SystemExit(f"Roblox HTTP {e.code}: {method} {path}; detail={detail}") from None
           official=call("/universes/v1/places/106517157314333/universe",auth=False)["universeId"]
-          with urllib.request.urlopen("https://develop.roblox.com/v1/gametemplates",timeout=30) as response:
-              templates=json.load(response)
-          candidates=[]
-          def walk(obj):
-              if isinstance(obj,list):
-                  for item in obj: walk(item)
-              elif isinstance(obj,dict):
-                  name=str(obj.get("name",obj.get("displayName","")))
-                  pid=obj.get("placeId",obj.get("rootPlaceId",obj.get("templatePlaceId")))
-                  if name and pid and ("baseplate" in name.lower() or "flat terrain" in name.lower()):
-                      candidates.append((name,int(pid)))
-                  for item in obj.values():
-                      if isinstance(item,(dict,list)): walk(item)
-          walk(templates)
-          print("Official template candidates:",candidates,flush=True)
-          candidates=sorted(set(candidates),key=lambda t:("baseplate" not in t[0].lower(),"classic" in t[0].lower(),t[1]))
-          candidates=[(n,p) for n,p in candidates if p!=95206881]
-          if not candidates:
-              print("Template response shape:",str(templates)[:6000],flush=True)
-              raise SystemExit("No alternative official template found")
-          created=None
-          for name,template in candidates:
-              try:
-                  created=call("/universes/v1/universes/create","POST",{"templatePlaceIdToUse":template})
-                  break
-              except SystemExit as e:
-                  if "Invalid template place" not in str(e): raise
-                  print("Rejected template:",name,template,flush=True)
-          if created is None: raise SystemExit("No valid template accepted by Roblox")
+          created=call("/universes/v1/universes/create","POST",{"templatePlaceId":95206881})
           uid=int(created["universeId"])
           pid=int(created["rootPlaceId"])
           if uid==int(official) or pid in (106517157314333,130653778869946) or min(uid,pid)<1:

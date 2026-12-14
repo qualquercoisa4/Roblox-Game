@@ -186,7 +186,7 @@ for i=1,Items.Slots do
  view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(213,211,198); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
  view.Parent=cell
  view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
- local keyLabel=label(cell,if i<=9 then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
+ local keyLabel=label(cell,if i<=9 and not UIS.TouchEnabled then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
  local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
  cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil}
 end
@@ -217,7 +217,7 @@ local function setOpen(value)
  root.Visible=not open; gui.DisplayOrder=if open then 30 else 12
  player:SetAttribute("WildsInventoryOpen",open)
  if open then remote:FireServer("cancelFood") end
- source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if open then "FECHAR  [E]" else "MOCHILA  [E]"
+ source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if UIS.TouchEnabled then (if open then "Fechar" else "Mochila") else (if open then "FECHAR  [E]" else "MOCHILA  [E]")
 end
 local function refresh()
  for key,g in pairs(gearCells) do
@@ -793,8 +793,13 @@ end)
 local foodButton=button(gui,"Usar [F]",UDim2.new(1,-116,1,-152),UDim2.fromOffset(104,38)); foodButton.Visible=false
 local function actionLayout()
  if UIS.TouchEnabled then
-  local sz=gui.AbsoluteSize; root.Size=UDim2.fromOffset(math.min(640,math.max(180,sz.X-200)),48)
-  foodButton.Size=UDim2.fromOffset(82,36); foodButton.Position=UDim2.new(1,-147,1,-HUD.controlBottom(sz.Y)-40)
+  local sz=gui.AbsoluteSize; local v=HUD.mobile(sz.X,sz.Y)
+  root.Size=UDim2.fromOffset(v.hotbarWidth,v.hotbarHeight); root.Position=UDim2.new(.5,0,1,-8)
+  bagButton.Size=UDim2.fromOffset(76,26); bagButton.Position=UDim2.new(1,-76,0,-28); bagButton.TextSize=11; bagButton.Text=if open then "Fechar" else "Mochila"
+  itemName.Size=UDim2.new(1,-83,0,23); itemName.Position=UDim2.fromOffset(0,-26); itemName.TextSize=11; itemName.TextWrapped=false; itemName.TextTruncate=Enum.TextTruncate.AtEnd
+  notice.TextSize=11; notice.Position=UDim2.new(.23,0,.13,0); notice.Size=UDim2.new(.54,0,0,29)
+  ammoButton.TextSize=10; ammoButton.Size=UDim2.fromOffset(142,25); ammoButton.Position=UDim2.new(.5,-71,1,-(v.hotbarHeight+38))
+  foodButton.TextSize=11; foodButton.Size=UDim2.fromOffset(70,32); foodButton.Position=UDim2.new(1,-147,1,-HUD.controlBottom(sz.Y)-40)
  end
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(actionLayout); actionLayout()

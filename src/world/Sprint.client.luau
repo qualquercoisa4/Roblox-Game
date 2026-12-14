@@ -26,7 +26,8 @@ local function change(value)
 end
 local function update()
  local bottom=math.max(160,HUD.controlBottom(gui.AbsoluteSize.Y)+44)
- b.Position=UDim2.new(0,12,1,-bottom); duck.Position=UDim2.new(0,66,1,-bottom); b.Visible=UIS.TouchEnabled and ready(); duck.Visible=b.Visible; b.Text=Language.text("Correr"); duck.Text=Language.text("Agachar")
+ b.Size=UDim2.fromOffset(44,36); duck.Size=UDim2.fromOffset(57,36); b.TextSize=10; duck.TextSize=10
+ b.Position=UDim2.new(0,12,1,-bottom); duck.Position=UDim2.new(0,62,1,-bottom); b.Visible=UIS.TouchEnabled and ready(); duck.Visible=b.Visible; b.Text=Language.text("Correr"); duck.Text=Language.text("Agachar")
  if not ready() then change(false); setCrouch(false) end
 end
 CAS:BindAction("WildsSprint",function(_,state)

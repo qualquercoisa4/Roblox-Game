@@ -13,7 +13,15 @@ local function button(parent,txt,size,pos)
 end
 local terminal=button(gui,"Terminal [T]",UDim2.fromOffset(104,28),UDim2.new(.5,-52,0,64))
 local fly=button(gui,"Voar [V]",UDim2.fromOffset(64,42),UDim2.new(0,66,1,-116)); fly.AnchorPoint=Vector2.new(0,1)
-local function layoutFlightButton() fly.Position=UDim2.new(0,140,1,-math.max(160,HUD.controlBottom(gui.AbsoluteSize.Y)+44)) end
+local function layoutFlightButton()
+ if UIS.TouchEnabled then
+  terminal.Text="Terminal"; terminal.TextSize=11; terminal.Size=UDim2.fromOffset(74,26); terminal.Position=UDim2.new(.5,-37,0,30)
+  fly.TextSize=10; fly.Size=UDim2.fromOffset(52,34)
+  fly.Position=UDim2.new(0,12,1,-math.max(204,HUD.controlBottom(gui.AbsoluteSize.Y)+88))
+ else
+  fly.Position=UDim2.new(0,140,1,-math.max(160,HUD.controlBottom(gui.AbsoluteSize.Y)+44))
+ end
+end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFlightButton); layoutFlightButton()
 local up=button(gui,"Subir",UDim2.fromOffset(53,42),UDim2.new(1,-65,1,-151))
 local down=button(gui,"Descer",UDim2.fromOffset(53,42),UDim2.new(1,-124,1,-151))

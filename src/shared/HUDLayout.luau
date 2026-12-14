@@ -10,8 +10,12 @@ function H.metrics(w,h,touch,expanded,objectives)
  local show=expanded and budget>=34+48+5+26
  if show and budget<34+48+5+goal then goal=26 end
  if not show and budget<26+5+goal then goal=26 end
- local side=math.clamp(math.floor(math.min(w*.17,h*.25,budget-34-5-goal)),48,128)
- return {top=6,right=8,side=side,width=math.max(side+8,100),height=if show then side+34 else 26,goalWidth=math.min(158,math.max(116,math.floor(w*.31))),goalHeight=goal,body=objectives and goal>26,show=show}
+ local side=math.clamp(math.floor(math.min(w*.15,h*.22,budget-34-5-goal)),48,105)
+ return {top=6,right=8,side=side,width=math.max(side+8,86),height=if show then side+34 else 26,goalWidth=math.min(138,math.max(100,math.floor(w*.27))),goalHeight=goal,body=objectives and goal>26,show=show}
+end
+function H.mobile(w,h)
+ local compact=h<420
+ return {barWidth=math.clamp(math.floor(w*.19),78,122),barHeight=if compact then 15 else 19,barTop=if compact then 35 else 43,barGap=4,font=if compact then 10 else 12,hotbarHeight=if compact then 40 else 46,hotbarWidth=math.min(570,math.max(180,w-190))}
 end
 function H.controlBottom(h) return if h>=500 then 136 else 91 end
 function H.spans(w,d,aspect,zoom)

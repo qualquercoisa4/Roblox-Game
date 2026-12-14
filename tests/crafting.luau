@@ -324,3 +324,17 @@ assert(Items.rewardWeapon({assassin=100,mage=150,summoner=120})=="rooter")
 assert(Items.rewardWeapon({summoner=500})=="autoseeder")
 assert(Items.rewardWeapon({})=="ancestral_sword")
 print("Sacred fruit save and six class reward rules passed")
+
+-- Onboarding and Forest King achievement graph.
+local Dstart=require("../src/shared/DifficultyRules")
+assert(Dstart.earlySpawn(0,false)==0 and Dstart.earlySpawn(119,false)==0)
+assert(Dstart.earlySpawn(120,false)==.4 and Dstart.earlySpawn(599,false)==.4 and Dstart.earlySpawn(600,false)==1)
+assert(Dstart.earlySpawn(0,true)==1)
+local kingAch=Ach.new({version=8,earned={journey=true,iron_wood=true,pressure_core=true},progress={}})
+assert(Ach.revealed(Ach.byId.ancestral_fell,Ach.completed(kingAch)))
+assert(not Ach.revealed(Ach.byId.forest_king,Ach.completed(kingAch)))
+for _,id in ipairs({"ancestral_fell","forest_core","miniature_craft","king_summon","forest_king","sacred_fruit_collect","sacred_fruit_eat","sacred_fell","forest_heart","ancestral_sword","ancestral_fists","tree_launcher","wooden_stakes","rooter","autoseeder"}) do
+ assert(Ach.add(kingAch,id,1)); assert(Ach.completed(kingAch)[id])
+end
+assert(Ach.new(kingAch).earned.autoseeder)
+print("Forest King achievement chain and early spawn rules passed")

@@ -251,7 +251,7 @@ local function pickupTick()
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
-       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect",pressure_core="pressure_core",boar_tusk="tusk_collect",bee_stinger="stinger_collect"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
+       local achievement=({wood="wood",stone="rock",coal="coal",red_berry="berry_collect",pressure_core="pressure_core",boar_tusk="tusk_collect",bee_stinger="stinger_collect",forest_core="forest_core",forest_heart="forest_heart",sacred_fruit="sacred_fruit_collect",ancestral_sword="ancestral_sword",ancestral_fists="ancestral_fists",tree_launcher="tree_launcher",wooden_stakes="wooden_stakes",rooter="rooter",autoseeder="autoseeder"})[d.id]; if achievement then Achievements.record(target,achievement,n) end
       end
       magnets[id]=nil
       if d.n==0 then drops[id]=nil; dropCount-=1; deleteVisual(id)
@@ -368,6 +368,7 @@ local function impact(tree,entry,hr)
  local dropsTotal=if jungle then Random.new():NextInteger(18,28) else Random.new():NextInteger(5,10)
  if ancestral then
   if not Edits.removeResource(entry.x,entry.z,id) then return end
+  Achievements.record(player,"ancestral_fell")
   local at=q+dir*6
   local floor=Vector3.new(at.X,ground(at.X,at.Z)+.7,at.Z)
   addDrop(id.."_ancestral","ancestral_wood",Random.new():NextInteger(16,24),floor,os.time()+3)
@@ -682,7 +683,7 @@ local function sacredAction(target)
   if inventory.gear.accessory4~=nil then message("Você já desbloqueou seu quarto acessório."); return end
   if not Progress.ripe(rec) then message(if rec.fruitTaken then "A fruta já foi colhida." else "A fruta ainda está amadurecendo."); return end
   if capacity("sacred_fruit",inventory)<1 then message("Inventário cheio."); return end
-  if Progress.harvest(target) then Inv.add(Items,inventory,"sacred_fruit",1); onDirty(); send() end
+  if Progress.harvest(target) then Inv.add(Items,inventory,"sacred_fruit",1); Achievements.record(player,"sacred_fruit_collect"); onDirty(); send() end
   return
  end
  local hp=target:GetAttribute("HitsRemaining") or 72
@@ -692,6 +693,7 @@ local function sacredAction(target)
  if hp>0 then return end
  if dropCount+4>MAX_DROPS then target:SetAttribute("HitsRemaining",1); message("Recolha os itens no chão."); return end
  local r,key=Progress.fell(target); if not r then return end
+ Achievements.record(player,"sacred_fell")
  local dir=Vector3.new(at.X-hr.Position.X,0,at.Z-hr.Position.Z); dir=if dir.Magnitude>.1 then dir.Unit else Vector3.xAxis
  local floor=at+dir*4; floor=Vector3.new(floor.X,ground(floor.X,floor.Z)+.8,floor.Z)
  addDrop("sacred_"..key.."_wood","ancestral_wood",24,floor,os.time()+3)
@@ -945,6 +947,7 @@ local function tickEat(p)
  if e.id=="sacred_fruit" then
   if inventory.gear.accessory4~=nil then message("O espaço adicional já foi liberado."); stopEat(p); return end
   Inv.unlockAccessory(inventory)
+  Achievements.record(p,"sacred_fruit_eat")
  elseif c.hunger>=Food.MaxHunger or not amount then stopEat(p); return end
  slot.n-=1; if slot.n==0 then inventory.slots[e.index]=false end
  inventory.revision+=1; c.hunger=math.min(Food.MaxHunger,c.hunger+amount); c.healTime=0
@@ -1066,7 +1069,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
-     local key=({bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
+     local key=({strange_miniature="miniature_craft",bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
       if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
@@ -1101,7 +1104,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    local ok,why=King.summon(player,pos)
    if ok then
     slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
-    inventory.revision+=1; onDirty(); equip(); message("O Forest King está despertando...")
+    inventory.revision+=1; Achievements.record(player,"king_summon"); onDirty(); equip(); message("O Forest King está despertando...")
    else message(why) end
    send(ack); return
   end

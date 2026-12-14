@@ -23,7 +23,7 @@ local function button(p,value,size,pos,z)
  local t=Instance.new("TextButton"); t.Size=size; t.Position=pos; t.Text=value; t.TextColor3=C.text; t.TextSize=13; t.Font=Enum.Font.GothamBold; t.TextWrapped=true; t.BackgroundColor3=C.panel; t.BorderSizePixel=0; t.ZIndex=z or 3; t.Parent=p; round(t,6); return t
 end
 -- The header always opens the achievement tree; a separate arrow folds the tracker.
-local expanded=true
+local expanded=not UIS.TouchEnabled
 local tracker=frame(gui,UDim2.fromOffset(if expanded then 190 else 112,if expanded then 76 else 30),UDim2.new(1,-13,0,58),C.bg,3)
 tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); stroke(tracker,C.edge)
 local openTree=button(tracker,"Objetivos",UDim2.new(1,-34,0,30),UDim2.fromOffset(0,0),5)
@@ -57,7 +57,7 @@ end
 toggleTracker.Activated:Connect(function() setExpanded(not expanded) end)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTracker)
 player:GetAttributeChangedSignal("WildsMapExpanded"):Connect(layoutTracker)
-setExpanded(true)
+setExpanded(expanded)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
 local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); stroke(panel,C.edge,1.5)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
@@ -76,7 +76,7 @@ local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,
 local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,13); round(progress,2)
 local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
 local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
-local toast=frame(gui,UDim2.fromOffset(186,38),UDim2.fromOffset(12,81),C.bg,8); toast.AnchorPoint=Vector2.new(0,0); toast.Visible=false; round(toast,8); stroke(toast,C.gold,1.5)
+local toast=frame(gui,UDim2.fromOffset(186,38),UDim2.fromOffset(12,if UIS.TouchEnabled then 112 else 81),C.bg,8); toast.AnchorPoint=Vector2.new(0,0); toast.Visible=false; round(toast,8); stroke(toast,C.gold,1.5)
 local toastMax=Instance.new("UISizeConstraint"); toastMax.MinSize=Vector2.new(156,38); toastMax.MaxSize=Vector2.new(186,38); toastMax.Parent=toast
 toast.ClipsDescendants=true
 local toastRim=toast:FindFirstChildOfClass("UIStroke")
@@ -107,13 +107,13 @@ local function toastNext()
  if showing or #queue==0 or shade.Visible or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") then return end
  showing=true; local id=table.remove(queue,1); local n=Rules.byId[id]
  if n then
-  toastName.Text=n.name; toast.Position=UDim2.fromOffset(-192,81); toast.BackgroundTransparency=.05; toast.Visible=true
+  toastName.Text=n.name; toast.Position=UDim2.fromOffset(-192,if UIS.TouchEnabled then 112 else 81); toast.BackgroundTransparency=.05; toast.Visible=true
   badge.TextTransparency=0; toastTitle.TextTransparency=0; toastName.TextTransparency=0; sweep.Position=UDim2.fromOffset(-30,-12)
-  Tween:Create(toast,TweenInfo.new(.25,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(12,81)}):Play()
+  Tween:Create(toast,TweenInfo.new(.25,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(12,if UIS.TouchEnabled then 112 else 81)}):Play()
   Tween:Create(sweep,TweenInfo.new(.65,Enum.EasingStyle.Quad),{Position=UDim2.fromOffset(206,-12)}):Play()
   if toastRim then toastRim.Thickness=3; Tween:Create(toastRim,TweenInfo.new(.55),{Thickness=1.5}):Play() end
   chime()
-  task.delay(1.65,function() if toast.Visible then Tween:Create(toast,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromOffset(-192,81)}):Play() end end)
+  task.delay(1.65,function() if toast.Visible then Tween:Create(toast,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromOffset(-192,if UIS.TouchEnabled then 112 else 81)}):Play() end end)
  end
  task.delay(1.93,function() toast.Visible=false; showing=false; toastNext() end)
 end

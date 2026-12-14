@@ -213,8 +213,13 @@ local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(1,1); fill.Backgroun
 local function label(parent,text,pos,size,font)
  local l=Instance.new("TextLabel"); l.Text=text; l.Position=pos; l.Size=size; l.BackgroundTransparency=1; l.Font=Enum.Font.GothamBold; l.TextColor3=Color3.fromRGB(245,239,215); l.TextSize=font; l.Parent=parent; return l
 end
-label(bg,"FOREST KING",UDim2.fromOffset(0,1),UDim2.new(1,0,0,20),15)
+local bossTitle=label(bg,"FOREST KING",UDim2.fromOffset(0,1),UDim2.new(1,0,0,20),15)
 local health=label(bar,"",UDim2.fromScale(0,0),UDim2.fromScale(1,1),13)
+if game:GetService("UserInputService").TouchEnabled then
+ bg.Size=UDim2.new(.43,0,0,34); size.MinSize=Vector2.new(150,34); size.MaxSize=Vector2.new(400,34)
+ bossTitle.TextSize=12; bossTitle.Size=UDim2.new(1,0,0,15)
+ bar.Position=UDim2.fromOffset(5,17); bar.Size=UDim2.new(1,-10,0,13); health.TextSize=10
+end
 local tracked,state=nil,nil
 local function discover(m)
  if m:IsA("Model") and m:GetAttribute("CreatureKind")=="forest_king" then tracked=m end

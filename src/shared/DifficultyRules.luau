@@ -29,4 +29,12 @@ function D.starvation(id,hp,maxHp)
  if rank==3 then return math.min(2,math.max(0,hp-1)) end
  return math.min(3,hp)
 end
+-- New-world onboarding only. Advanced players and mature worlds retain original rates.
+function D.earlySpawn(elapsed,advanced)
+ if advanced then return 1 end
+ elapsed=math.max(0,tonumber(elapsed) or 0)
+ if elapsed<120 then return 0 end
+ if elapsed<600 then return .4 end
+ return 1
+end
 return D

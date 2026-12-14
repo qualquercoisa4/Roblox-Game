@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=8
+A.version=9
 A.nodes={
  {id="journey",name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -107,6 +107,21 @@ A.nodes={
  {id="bee_scroll_craft",name="Pacto com o enxame",description="Fabrique o Pergaminho da Abelha.",goal="Fabrique o Pergaminho da Abelha",target=1,icon="bee_scroll",parents={"jungle_tree","stinger_collect"},x=14,y=12},
  {id="bee_mark",name="Alvo escolhido",description="Marque um inimigo com o pergaminho.",goal="Marque um inimigo",target=1,icon="bee_scroll",parents={"bee_scroll_craft"},x=15,y=12},
  {id="bee_hit",name="Uma aliada alada",description="Acerte um inimigo com sua invocação.",goal="Acerte com a abelha",target=1,icon="bee_stinger",parents={"bee_scroll_craft"},x=15,y=13},
+ {id="ancestral_fell",name="Madeira dos antigos",description="Derrube uma Árvore Ancestral com um machado de ferro.",goal="Derrube uma Árvore Ancestral",target=1,icon="iron_axe",parents={"iron_wood"},x=18,y=10},
+ {id="forest_core",name="O coração da mata",description="Recolha um Núcleo Florestal da Árvore Ancestral.",goal="Colete um Núcleo Florestal",target=1,icon="forest_core",parents={"ancestral_fell"},x=19,y=10},
+ {id="miniature_craft",name="Uma presença estranha",description="Fabrique a Miniatura Estranha na bancada.",goal="Fabrique a Miniatura Estranha",target=1,icon="strange_miniature",parents={"forest_core","pressure_core"},x=20,y=10},
+ {id="king_summon",name="O despertar do rei",description="Plante a Miniatura Estranha na floresta.",goal="Invoque o Forest King",target=1,icon="strange_miniature",parents={"miniature_craft"},x=21,y=10},
+ {id="forest_king",name="O rei caiu",description="Participe da derrota do Forest King causando dano nele.",goal="Derrote o Forest King",target=1,icon="strange_miniature",parents={"king_summon"},x=22,y=10},
+ {id="sacred_fruit_collect",name="Paciência sagrada",description="Obtenha a fruta madura da Árvore Sagrada.",goal="Obtenha uma Fruta Sagrada",target=1,icon="sacred_fruit",parents={"forest_king"},x=23,y=9},
+ {id="sacred_fruit_eat",name="Além dos limites",description="Coma a Fruta Sagrada e libere o quarto acessório.",goal="Desbloqueie o quarto acessório",target=1,icon="sacred_fruit",parents={"sacred_fruit_collect"},x=24,y=9},
+ {id="sacred_fell",name="Legado do rei",description="Derrube a Árvore Sagrada.",goal="Derrube uma Árvore Sagrada",target=1,icon="ancestral_wood",parents={"forest_king"},x=23,y=11},
+ {id="forest_heart",name="Essência ancestral",description="Recolha o Coração da Floresta.",goal="Obtenha o Coração da Floresta",target=1,icon="forest_heart",parents={"sacred_fell"},x=24,y=11},
+ {id="ancestral_sword",name="A lâmina do rei",description="Obtenha a Espada de Madeira.",goal="Obtenha a Espada de Madeira",target=1,icon="ancestral_sword",parents={"sacred_fell"},x=25,y=10},
+ {id="ancestral_fists",name="A força das raízes",description="Obtenha os Punhos Ancestrais.",goal="Obtenha os Punhos Ancestrais",target=1,icon="ancestral_fists",parents={"sacred_fell"},x=25,y=11},
+ {id="tree_launcher",name="Artilharia da floresta",description="Obtenha o Lança Árvores.",goal="Obtenha o Lança Árvores",target=1,icon="tree_launcher",parents={"sacred_fell"},x=25,y=12},
+ {id="wooden_stakes",name="Farpas fatais",description="Obtenha as Estacas de Madeira.",goal="Obtenha as Estacas de Madeira",target=1,icon="wooden_stakes",parents={"sacred_fell"},x=26,y=10},
+ {id="rooter",name="O chamado das raízes",description="Obtenha o Raizator.",goal="Obtenha o Raizator",target=1,icon="rooter",parents={"sacred_fell"},x=26,y=11},
+ {id="autoseeder",name="Exército de sementes",description="Obtenha a Runa da Sementeira.",goal="Obtenha a Runa da Sementeira",target=1,icon="autoseeder",parents={"sacred_fell"},x=26,y=12},
 }
 local v2={
  {id="journey",target=1,parents={}},

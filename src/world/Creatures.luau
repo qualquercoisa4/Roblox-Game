@@ -151,9 +151,10 @@ local function nearest(at,players,layer)
  for _,p in ipairs(players) do if not layer or p.layer==layer then local d=(p.root.Position-at).Magnitude; if d<dist then best,dist=p,d end end end
  return best,dist
 end
-local function candidate(p,players,kind)
+local SpawnDifficulty=require(RS:WaitForChild("DifficultyRules"))
+local function candidate(p,players,kind,early)
  local slime=kind=="slime"; local hostile=slime or kind=="skeleton" or kind=="frozen_skeleton"
- local close=kind=="frozen_skeleton"
+ local close=kind=="frozen_skeleton" and not early
  for attempt=1,16 do
   local dir=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))
   local at=surface(p.root.Position+dir*rng:NextNumber(if close then 22 elseif hostile then 100 else 36,if close then 44 elseif hostile then 136 else 88),true,kind)
@@ -173,7 +174,7 @@ local function candidate(p,players,kind)
    local roof=RaycastParams.new(); roof.FilterType=Enum.RaycastFilterType.Exclude; roof.FilterDescendantsInstances={folder}
    local cover=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,22,0),roof)
    if hostile and cover and cover.Instance:IsDescendantOf(workspace:FindFirstChild("PlacedBuildings") or folder) then continue end
-   local e=spawn(kind,at); if (slime or kind=="skeleton") and rank~=1 and not p.char:GetAttribute("WildsStealth") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
+   local e=spawn(kind,at); if not early and (slime or kind=="skeleton") and rank~=1 and not p.char:GetAttribute("WildsStealth") and not Buildings.lit(p.root.Position) then e.investigate=p.root.Position; e.investigateTime=28 end
    return true
   end
  end
@@ -581,36 +582,42 @@ function M.tick(contexts)
   if m:GetAttribute("Motion")~=motion then m:SetAttribute("Motion",motion) end
 
  end
+ local worldAge=workspace:GetAttribute("WildsElapsed") or 0
+ local function onboarding(p)
+  local advanced=Achievements.hasProgress(p,"stone") or Achievements.hasProgress(p,"iron_pick") or Achievements.hasProgress(p,"forest_king")
+  return SpawnDifficulty.earlySpawn(worldAge,advanced)
+ end
  for _,p in ipairs(players) do
-  local t=timers[p.p] or {slime=28,hare=rng:NextNumber(3.5,6),boar=5,skeleton=12}; timers[p.p]=t
+  local early=onboarding(p.p); local reduced=early<1
+  local t=timers[p.p] or {slime=if reduced then 70 else 28,hare=rng:NextNumber(3.5,6),boar=if reduced then 24 else 5,skeleton=if reduced then 35 else 12}; timers[p.p]=t
   local night=workspace:GetAttribute("WildsNight")==true
   if t.night~=night then t.night=night; t.slime=math.min(t.slime,if night then 8 else 28); t.hare=if night then math.max(t.hare,12) else math.min(t.hare,5) end
-  t.slime-=dt; t.hare-=dt; t.boar-=dt; t.skeleton-=dt
+  if early>0 then t.slime-=dt*early; t.boar-=dt*early; t.skeleton-=dt*early end; t.hare-=dt
   local biome=Chunk.biome(p.root.Position.X,p.root.Position.Z)
   t.penguin=(t.penguin or 2)-dt
   if t.penguin<=0 then
    t.penguin=rng:NextNumber(4,8)
    if biome=="snow" and np<16 then local count=0; for _,e in pairs(live) do if e.kind=="penguin" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<5 and candidate(p,players,"penguin") then np+=1 end end
   end
-  if t.boar<=0 then
+  if early>0 and t.boar<=0 then
    t.boar=rng:NextNumber(7,13)
-   if biome=="desert" and nb<10 then local count=0; for _,e in pairs(live) do if e.kind=="boar" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<3 and candidate(p,players,"boar") then nb+=1 end end
+   if biome=="desert" and nb<10 then local count=0; for _,e in pairs(live) do if e.kind=="boar" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<152 then count+=1 end end; if count<(if reduced then 1 else 3) and candidate(p,players,"boar",reduced) then nb+=1 end end
   end
-  if t.skeleton<=0 then
+  if early>0 and t.skeleton<=0 then
    t.skeleton=rng:NextNumber(9,16)/rules.spawn
-   if night and biome~="snow" and nk<10 and not Buildings.lit(p.root.Position) then local count=0; for _,e in pairs(live) do if e.kind=="skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end; if count<2 and candidate(p,players,"skeleton") then nk+=1 end end
+   if night and biome~="snow" and nk<10 and not Buildings.lit(p.root.Position) then local count=0; for _,e in pairs(live) do if e.kind=="skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end; if count<(if reduced then 1 else 2) and candidate(p,players,"skeleton",reduced) then nk+=1 end end
   end
-  if t.slime<=0 then
+  if early>0 and t.slime<=0 then
    t.slime=(if night then 12 else 28)*rng:NextNumber(.85,1.15)/rules.spawn
    local count=0; for _,e in pairs(live) do if e.kind=="slime" and (e.root.Position-p.root.Position).Magnitude<176 then count+=1 end end
    local chance=(if night then .95 else .82)*(if Buildings.lit(p.root.Position) then .5 else 1)
-   if not night and ns<12 and count<(if night then 6 else 4) and rng:NextNumber()<chance then if candidate(p,players,"slime") then ns+=1 else t.slime=math.min(t.slime,8) end end
+   if not night and ns<12 and count<(if reduced then 1 elseif night then 6 else 4) and rng:NextNumber()<chance then if candidate(p,players,"slime",reduced) then ns+=1 else t.slime=math.min(t.slime,if reduced then 28 else 8) end end
   end
-  t.frozen=(t.frozen or 3)-dt
-  if night and biome=="snow" and t.frozen<=0 then
+  t.frozen=(t.frozen or (if reduced then 24 else 3))-dt*early
+  if early>0 and night and biome=="snow" and t.frozen<=0 then
    t.frozen=rng:NextNumber(10,18)/rules.spawn
    local count=0; for _,e in pairs(live) do if e.kind=="frozen_skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<100 then count+=1 end end
-   if nf<12 and count<3 and not Buildings.lit(p.root.Position) and candidate(p,players,"frozen_skeleton") then nf+=1 end
+   if nf<12 and count<(if reduced then 1 else 3) and not Buildings.lit(p.root.Position) and candidate(p,players,"frozen_skeleton",reduced) then nf+=1 end
   end
   if t.hare<=0 then
    t.hare=if night then rng:NextNumber(15,23) else rng:NextNumber(3.5,6)
@@ -621,7 +628,8 @@ function M.tick(contexts)
  for _,p in ipairs(allPlayers) do
   if p.layer=="surface" then continue end
   local t=timers[p.p] or {slime=28,hare=5,boar=5,skeleton=12}; timers[p.p]=t
-  t.underground=(t.underground or 4)-dt
+  local beginner=p.layer=="cave" and onboarding(p.p)<1
+  t.underground=(t.underground or (if beginner then 20 else 4))-dt*(if beginner then .4 else 1)
   if t.underground<=0 then
    local large=p.layer=="deep"; local kind=if large then "abyss_slime" else "cave_slime"
    local count=0; for _,e in pairs(live) do if e.kind==kind and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<110 then count+=1 end end
@@ -630,7 +638,8 @@ function M.tick(contexts)
     if na<4 and count<1 then local n=undergroundGroup(p,allPlayers,kind,1); na+=n; if n==0 then t.underground=8 end end
    else
     t.underground=rng:NextNumber(14,23)/rules.spawn
-    if nc<24 and count<8 then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,8-count)); nc+=n; if n==0 then t.underground=5 end end
+    local limit=if beginner then 2 else 8
+    if nc<24 and count<limit then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,limit-count)); nc+=n; if n==0 then t.underground=if beginner then 15 else 5 end end
    end
   end
  end

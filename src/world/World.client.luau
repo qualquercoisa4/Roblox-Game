@@ -33,7 +33,7 @@ local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
  hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
  hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(210,146,52)
- hungerText.Text=string.format("%.1f / 20",h)
+ hungerText.Text=string.format("%.0f / 20",h)
 end
 player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
@@ -47,8 +47,8 @@ local GuiService=game:GetService("GuiService")
 local Language=require(RS:WaitForChild("Language"))
 local Teleport=game:GetService("TeleportService")
 local menuOpen,settingsOpen,waiting=false,false,false
-local showTitle=true
-pcall(function() if Teleport:GetTeleportSetting("WildsShowTitle")==false then showTitle=false end end)
+local showTitle=not UIS.TouchEnabled
+pcall(function() local value=Teleport:GetTeleportSetting("WildsShowTitle"); if type(value)=="boolean" then showTitle=value end end)
 gui.DisplayOrder=24
 local function round(o,r)
  local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
@@ -156,6 +156,20 @@ local notice=label(gui,"",UDim2.new(.65,0,0,30),UDim2.new(.175,0,0,64),13)
 notice.TextStrokeTransparency=.35
 local saveStatus=label(gui,"",UDim2.fromOffset(160,25),UDim2.new(.5,-80,0,52),12)
 saveStatus.TextStrokeTransparency=.35
+local HUD=require(RS:WaitForChild("HUDLayout"))
+local function mobileLayout()
+ if not UIS.TouchEnabled then return end
+ local size=gui.AbsoluteSize; local v=HUD.mobile(size.X,size.Y)
+ for i,box in ipairs({healthBox,hungerBox,manaBox}) do
+  box.Size=UDim2.fromOffset(v.barWidth,v.barHeight)
+  box.Position=UDim2.fromOffset(8,v.barTop+(i-1)*(v.barHeight+v.barGap))
+ end
+ for _,label in ipairs({healthText,hungerText,manaText}) do label.TextSize=v.font end
+ poisonText.Size=UDim2.fromOffset(v.barWidth,15); poisonText.Position=UDim2.fromOffset(8,v.barTop+3*(v.barHeight+v.barGap)); poisonText.TextSize=10
+ header.Size=UDim2.new(.43,0,0,22); header.Position=UDim2.new(.285,0,0,4); header.TextSize=11; header.TextWrapped=false; header.TextTruncate=Enum.TextTruncate.AtEnd
+ pause.TextSize=17; notice.TextSize=11; saveStatus.TextSize=10
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(mobileLayout); mobileLayout()
 local serial=0
 event.OnClientEvent:Connect(function(msg)
 	waiting=false; menuStatus.Text=tostring(msg)
@@ -167,7 +181,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then "Cavernas" else s)
+	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then "Cavernas" else s)
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
@@ -178,7 +192,7 @@ local function refresh()
  hungerBox.Visible=healthBox.Visible; drawMana(); poisonText.Visible=healthBox.Visible and player.Character~=nil and (player.Character:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow()
  pause.Visible=not overlay.Visible and not blocked
  notice.Visible=not blocked and not menuOpen
- saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and saveStatus.Text~="Salvo"
+ saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and not UIS.TouchEnabled and saveStatus.Text~="Salvo" and saveStatus.Text~="Saved"
 end
 for _,a in ipairs({"WorldName","WorldSize","WorldReady","GenerationStatus","GenerationError","GenerationProgress","SaveStatus"}) do workspace:GetAttributeChangedSignal(a):Connect(refresh) end
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(refresh)

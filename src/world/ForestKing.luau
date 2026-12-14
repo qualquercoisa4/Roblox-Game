@@ -9,6 +9,7 @@ local Motion=require(RS:WaitForChild("ForestKingMotion"))
 local itemCatalog=require(RS:WaitForChild("Items"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Water=require(RS:WaitForChild("WaterSurface"))
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local B={}
 local V=Vector3.new
 local SCALE=30.25/19.25
@@ -118,6 +119,9 @@ function B.summon(p,at)
 end
 function B.hit(model,amount,attacker,weapon)
  if not e or e.model~=model or e.invulnerable or e.hp<=0 or not attacker or not allowed(attacker) then return false end
+ e.record.contributors=e.record.contributors or {}
+ local uid=tostring(attacker.UserId)
+ e.record.contributors[uid]=(e.record.contributors[uid] or 0)+math.min(e.hp,amount)
  local class=itemCatalog.weaponClass(weapon)
  if class then
   e.record.classDamage=e.record.classDamage or {}
@@ -125,6 +129,9 @@ function B.hit(model,amount,attacker,weapon)
  end
  e.hp=math.max(0,e.hp-amount); e.record.hp=e.hp; e.model:SetAttribute("Health",e.hp); e.model:SetAttribute("HitAt",workspace:GetServerTimeNow()); dirty()
  if e.hp<=0 then
+  for _,who in ipairs(Players:GetPlayers()) do
+   if (e.record.contributors[tostring(who.UserId)] or 0)>0 then Achievements.record(who,"forest_king") end
+  end
   releaseGrab()
   clip("death")
   local at=ground(e.pos) or e.pos; e.pos=at

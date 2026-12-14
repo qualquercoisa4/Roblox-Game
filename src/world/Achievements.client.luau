@@ -87,7 +87,7 @@ local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
 -- Ready-made Creator Store effects, unmodified pitch. No synthesized double beep.
--- Success: https://create.roblox.com/store/asset/97881181065416/Success
+-- Achievement audio selected by the project owner: 127039883737564.
 -- Fallback: Pro Sound Effects, Synth Chime Single Synth Tone 3 (9119802009).
 local SoundService=game:GetService("SoundService")
 local ContentProvider=game:GetService("ContentProvider")
@@ -97,7 +97,7 @@ local function makeChime(id,volume)
  sound.Volume=volume; sound.PlaybackSpeed=1; sound.Looped=false; sound.Parent=SoundService
  return sound
 end
-local achievementSound=makeChime("97881181065416",.22)
+local achievementSound=makeChime("127039883737564",.22)
 local fallbackSound=makeChime("9119802009",.16)
 for _,sound in ipairs({achievementSound,fallbackSound}) do
  task.spawn(function() pcall(function() ContentProvider:PreloadAsync({sound}) end) end)

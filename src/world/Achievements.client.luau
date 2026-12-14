@@ -87,12 +87,15 @@ local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
 local notes={}
-for i,pitch in ipairs({1,1.2599,1.4983,2}) do
- local sound=Instance.new("Sound"); sound.SoundId="rbxasset://sounds/electronicpingshort.wav"; sound.Volume=if i==4 then .28 else .22; sound.PlaybackSpeed=pitch; sound.Parent=gui; notes[i]=sound
+for i,pitch in ipairs({.75,1.0}) do
+ local sound=Instance.new("Sound"); sound.SoundId="rbxasset://sounds/electronicpingshort.wav"; sound.Volume=.075; sound.PlaybackSpeed=pitch; sound.Parent=gui
+ local eq=Instance.new("EqualizerSoundEffect"); eq.HighGain=-17; eq.MidGain=-5; eq.LowGain=2; eq.Parent=sound; notes[i]=sound
 end
 task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(notes) end) end)
+local lastChime=-10
 local function chime()
- for i,s in ipairs(notes) do task.delay((i-1)*.075,function() if s.Parent then s.TimePosition=0; s:Play() end end) end
+ local now=os.clock(); if now-lastChime<5 then return end; lastChime=now
+ for i,s in ipairs(notes) do task.delay((i-1)*.18,function() if s.Parent then s:Stop(); s.TimePosition=0; s:Play() end end) end
 end
 local state,selected,zoom=nil,"tree",.65
 local maxX,maxY=0,0

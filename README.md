@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.36
+# Blank Wilds 0.1.37
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -289,3 +289,6 @@ Weapon balance (initial): sword 21 + 28 projectile, fists 40 impact/20 area, lau
 
 ### 0.1.36 — Inventory tooltip and targeted publishing
 Item details are shown only while the inventory panel is open, on mouse and touch; close clears active tooltip state immediately. Survival-only release keeps the successfully published lobby from 0.1.34 unchanged and validates the existing survival destination. Publishing still requires explicit Roblox confirmation; normal full releases remain the default, with improved operation error diagnostics. No gameplay or save changes.
+
+### 0.1.37 — Playtest polish
+Solid full-body hare LOD, anchored batched hare geometry, atomic creature root models, no welded paper-thin-only distant limbs. Skeleton recoil direction decoupled from facing. Hare/penguin first-hit stun .7 s, subsequent .15 s, reduced knockback and gradual escape speed. Lobby sign moved before camp, spawn at entry, world cabins behind camp, test ancestral tree archived. Shift/Ctrl hold on desktop (both sides); mobile toggles retained. Softer two-note EQ-filtered achievement chime with cooldown (no new external audio asset). Seven new ancestral ability achievements, thematic graph lanes, stable existing IDs/prerequisites, main boss goals added to auto-track. Live mobile rendering, audio and lobby layout still require testing.

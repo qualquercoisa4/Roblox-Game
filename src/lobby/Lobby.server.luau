@@ -30,8 +30,9 @@ local sand=Color3.fromRGB(144,120,84)
 part("Ground",Vector3.new(190,8,150),Vector3.new(0,-4,0),grass,Enum.Material.Grass)
 workspace.Terrain:SetMaterialColor(Enum.Material.Grass,grass)
 workspace.Terrain:SetMaterialColor(Enum.Material.Rock,stone)
-part("Path",Vector3.new(16,.2,95),Vector3.new(0,.1,5),sand,Enum.Material.Ground)
-part("Cross path",Vector3.new(116,.2,15),Vector3.new(0,.12,-22),sand,Enum.Material.Ground)
+part("Path",Vector3.new(16,.2,111),Vector3.new(0,.1,5),sand,Enum.Material.Ground)
+for _,x in ipairs({-17,17}) do part("CampPath",Vector3.new(7,.12,42),Vector3.new(x,.12,4),sand,Enum.Material.Ground) end
+part("Cross path",Vector3.new(116,.2,15),Vector3.new(0,.12,-32),sand,Enum.Material.Ground)
 local plaza=part("Plaza",Vector3.new(2,39,39),Vector3.new(0,.3,4),stone,Enum.Material.Slate)
 plaza.Shape=Enum.PartType.Cylinder
 plaza.CFrame=CFrame.new(0,.2,4)*CFrame.Angles(0,0,math.pi/2)
@@ -39,7 +40,7 @@ plaza.Size=Vector3.new(.4,39,39)
 local spawn=Instance.new("SpawnLocation")
 spawn.Name="LobbySpawn"
 spawn.Size=Vector3.new(10,1,10)
-spawn.CFrame=CFrame.new(0,.5,34)
+spawn.CFrame=CFrame.lookAt(Vector3.new(0,.5,48),Vector3.new(0,.5,4))
 spawn.Anchored=true
 spawn.Neutral=true
 spawn.Duration=0
@@ -62,16 +63,19 @@ local function sign(p,text,size)
 	label.Text=text
 	label.Parent=sg
 end
-local title=part("Title",Vector3.new(49,6,1),Vector3.new(0,15,-41),wood,Enum.Material.WoodPlanks)
+local title=part("Title",Vector3.new(24,4.5,.75),Vector3.new(-22,6.2,30),wood,Enum.Material.WoodPlanks)
 sign(title,"BLANK WILDS")
-for _,dx in ipairs({-23,23}) do part("TitleSupport",Vector3.new(1.4,14,1.4),Vector3.new(dx,7,-41),wood,Enum.Material.Wood) end
+for _,dx in ipairs({-32,-12}) do part("TitleSupport",Vector3.new(.85,5.2,.85),Vector3.new(dx,2.6,30),wood,Enum.Material.Wood) end
+local info=part("Wayfinding",Vector3.new(15,2.25,.48),Vector3.new(15,3.1,30),wood,Enum.Material.WoodPlanks)
+sign(info,"MUNDOS  →") 
+for _,dx in ipairs({9,21}) do part("WayfindingPost",Vector3.new(.65,2.6,.65),Vector3.new(dx,1.3,30),wood,Enum.Material.Wood) end
 local function lantern(parent,x,y,z)
  local base=part("Lantern",Vector3.new(.7,1.1,.7),Vector3.new(x,y,z),Color3.fromRGB(233,172,78),Enum.Material.Neon,parent); base.CanCollide=false
  local cap=part("LanternCap",Vector3.new(.93,.18,.93),Vector3.new(x,y+.65,z),Color3.fromRGB(60,54,44),Enum.Material.Metal,parent); cap.CanCollide=false
  local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=21; light.Brightness=2.1; light.Shadows=false; light.Parent=base
 end
 local function portal(x,label,action,color)
- local z=-28
+ local z=-38
  local f=Instance.new("Folder"); f.Name=action; f.Parent=map
  part("Foundation",Vector3.new(23,1,18),Vector3.new(x,.5,z),stone,Enum.Material.Slate,f)
  local roof=Color3.fromRGB(69,57,42)
@@ -163,21 +167,9 @@ for i=1,32 do
  local x,z
  if i<=18 then x=(if i%2==0 then 1 else -1)*rng:NextNumber(71,88); z=rng:NextNumber(-62,63)
  else x=rng:NextNumber(-82,82); z=(if i%2==0 then 1 else -1)*rng:NextNumber(57,69) end
- tree(x,z)
+ if math.abs(x)>30 or z<0 then tree(x,z) end
 end
--- Approved ancestral tree remains available for visual inspection; king preview archived in source.
-do
- local Art=require(RS:WaitForChild("ForestKingArt"))
- local display=Instance.new("Folder"); display.Name="AncestralTreeExhibit"; display.Parent=map
- local tree=Art.ancestralTree(CFrame.new(-36,0,31)); tree.Parent=display
- for _,spec in ipairs({{Vector3.new(-27,5,42),28,2.1},{Vector3.new(-36,24,30),30,1.4}}) do
-  local p=part("ExhibitFill",Vector3.one,spec[1],wood,Enum.Material.SmoothPlastic,display)
-  p.Transparency=1; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
-  local fill=Instance.new("PointLight"); fill.Color=Color3.fromRGB(255,216,157); fill.Range=spec[2]; fill.Brightness=spec[3]; fill.Shadows=false; fill.Parent=p
- end
- local board=part("ExhibitSign",Vector3.new(12,2.1,.45),Vector3.new(-18,1.8,38),wood,Enum.Material.WoodPlanks,display)
- sign(board,"ÁRVORE ANCESTRAL")
-end
+-- Approved exhibition models remain archived in source; no test tree obstructs the lobby.
 -- Layered natural ridge behind the camp and invisible perimeter collision.
 for i=0,13 do
  local x=-94+i*14.5

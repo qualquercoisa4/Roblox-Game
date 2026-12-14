@@ -25,38 +25,52 @@ local function attach(group,at,size,col,detail,rx,ry,rz)
   end
  end
 end
+local function hareAttach(g,at,size,col,detail,rx,ry,rz)
+ local pose=CFrame.new(at)*CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0))
+ local core=Instance.new("Part"); core.Name="SolidVolume"; core.Shape=Enum.PartType.Ball
+ core.Size=size*(if g.high then .84 else 1); core.CFrame=pose; core.Color=col; core.Material=Enum.Material.SmoothPlastic
+ core.Anchored=true; core.CanCollide=false; core.CanQuery=false; core.CanTouch=false; core.CastShadow=false; core.Parent=g.root
+ if g.high then G.ellipsoid(g.root,pose,size,col,detail[1],detail[2]) end
+end
 local function makeHare(model,variant,high)
  local fur=if variant<.65 then Color3.fromHex("#95704d") else Color3.fromHex("#786657")
  local pale=Color3.fromHex("#dfc9a6"); local dark=fur:Lerp(Color3.new(0,0,0),.22)
  local detail=if high then {8,4} else {6,3}
  local small=if high then {6,3} else {4,2}
- local body=group(model,"Body",CFrame.identity)
- attach(body,v(0,.32,.08),v(.40,.50,.68),fur,detail,-12)
- attach(body,v(0,.25,-.12),v(.30,.37,.42),pale,detail)
- attach(body,v(0,.37,.40),v(.20,.21,.22),pale,small)
- local head=group(model,"Head",cf(0,.47,-.22))
- attach(head,v(0,.035,-.065),v(.34,.32,.35),fur,detail,-10)
- attach(head,v(0,-.035,-.22),v(.24,.17,.25),pale,small)
- attach(head,v(0,.003,-.337),v(.085,.066,.058),Color3.fromHex("#423031"),small)
+ local body=group(model,"Body",CFrame.identity); body.high=high
+ hareAttach(body,v(0,.32,.08),v(.40,.50,.68),fur,detail,-12)
+ hareAttach(body,v(0,.25,-.12),v(.30,.37,.42),pale,detail)
+ hareAttach(body,v(0,.37,.40),v(.20,.21,.22),pale,small)
+ local head=group(model,"Head",cf(0,.47,-.22)); head.high=high
+ hareAttach(head,v(0,.035,-.065),v(.34,.32,.35),fur,detail,-10)
+ hareAttach(head,v(0,-.035,-.22),v(.24,.17,.25),pale,small)
+ hareAttach(head,v(0,.003,-.337),v(.085,.066,.058),Color3.fromHex("#423031"),small)
  local ears,legs={},{}
  for _,side in ipairs({-1,1}) do
-  attach(head,v(side*.145,.07,-.15),v(.072,.086,.078),Color3.fromHex("#231e1c"),small)
-  if high then attach(head,v(side*.176,.095,-.17),v(.024,.026,.026),Color3.fromHex("#fff4da"),{4,2}) end
-  local ear=group(model,"Ear",cf(side*.103,.27,.025,-13,0,side*-13))
-  attach(ear,Vector3.zero,v(.115,.46,.14),fur,small)
-  attach(ear,v(0,.01,-.053),v(.066,.34,.045),Color3.fromHex("#c79a92"),small)
-  if high then attach(ear,v(0,.18,.005),v(.097,.09,.12),dark,small) end
+  hareAttach(head,v(side*.145,.07,-.15),v(.072,.086,.078),Color3.fromHex("#231e1c"),small)
+  if high then hareAttach(head,v(side*.176,.095,-.17),v(.024,.026,.026),Color3.fromHex("#fff4da"),{4,2}) end
+  local ear=group(model,"Ear",cf(side*.103,.27,.025,-13,0,side*-13)); ear.high=high
+  hareAttach(ear,Vector3.zero,v(.115,.46,.14),fur,small)
+  hareAttach(ear,v(0,.01,-.053),v(.066,.34,.045),Color3.fromHex("#c79a92"),small)
+  if high then hareAttach(ear,v(0,.18,.005),v(.097,.09,.12),dark,small) end
   table.insert(ears,ear)
-  local rear=group(model,"RearLeg",cf(side*.15,.27,.22))
-  attach(rear,v(0,-.015,0),v(.21,.31,.33),fur,detail,-22)
-  attach(rear,v(0,-.19,-.035),v(.13,.12,.28),dark,small)
+  local rear=group(model,"RearLeg",cf(side*.15,.27,.22)); rear.high=high
+  hareAttach(rear,v(0,-.015,0),v(.21,.31,.33),fur,detail,-22)
+  hareAttach(rear,v(0,-.19,-.035),v(.13,.12,.28),dark,small)
   table.insert(legs,rear)
-  local front=group(model,"FrontLeg",cf(side*.10,.24,-.22))
-  attach(front,v(0,-.09,0),v(.10,.21,.11),fur,small)
-  attach(front,v(0,-.19,-.048),v(.11,.10,.19),pale,small)
+  local front=group(model,"FrontLeg",cf(side*.10,.24,-.22)); front.high=high
+  hareAttach(front,v(0,-.09,0),v(.10,.21,.11),fur,small)
+  hareAttach(front,v(0,-.19,-.048),v(.11,.10,.19),pale,small)
   table.insert(legs,front)
  end
- return {body=body,head=head,ears=ears,legs=legs}
+ local groups={body,head}; for _,g in ipairs(ears) do table.insert(groups,g) end; for _,g in ipairs(legs) do table.insert(groups,g) end
+ local parts,offsets,owners,frames={},{},{},{}
+ for _,g in ipairs(groups) do
+  for _,p in ipairs(g.root:GetChildren()) do if p:IsA("BasePart") then
+   table.insert(parts,p); table.insert(offsets,g.root.CFrame:ToObjectSpace(p.CFrame)); table.insert(owners,g.root); table.insert(frames,p.CFrame)
+  end end
+ end
+ return {body=body,head=head,ears=ears,legs=legs,parts=parts,offsets=offsets,owners=owners,frames=frames}
 end
 local function makePenguin(model,variant,high)
  local back=Color3.fromHex(if variant<.6 then "#263847" else "#314452")
@@ -348,13 +362,14 @@ local function animateSkeleton(e,r,base,motion,dt,now)
 end
 local function destroy(state)
  if state.art then state.art:Destroy(); state.art=nil end
+ state.rig=nil; state.flash=nil; state.fill=nil; state.label=nil
  if state.bar then state.bar:Destroy(); state.bar=nil end
 end
 local function build(state,high)
  destroy(state)
- local m=Instance.new("Model"); m.Name=state.kind.."Art"
+ local m=Instance.new("Model"); m.Name=state.kind.."Art"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  state.art=m
- state.detail=high
+ state.detail=high; state.step=1
  state.rig=if state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
@@ -395,7 +410,8 @@ Run.RenderStepped:Connect(function(dt)
   end
  end
  for m,e in pairs(states) do
-  if not e.art or not e.root.Parent then continue end
+  if not e.root.Parent then destroy(e); states[m]=nil; continue end
+  if not e.art then continue end
   local target=e.root.CFrame
   local far=(target.Position-camera.CFrame.Position).Magnitude>70
   e.step=(e.step or 0)+dt
@@ -450,6 +466,8 @@ Run.RenderStepped:Connect(function(dt)
     ear.root.CFrame=headCF*ear.offset*CFrame.Angles(angle,0,0)
    end
    for i,leg in ipairs(rig.legs) do leg.root.CFrame=rigCF*leg.offset*CFrame.Angles(if moving then math.sin(e.phase+(if i%2==0 then math.pi else 0))*.62 else 0,0,0) end
+   for i,offset in ipairs(rig.offsets) do rig.frames[i]=rig.owners[i].CFrame*offset end
+   workspace:BulkMoveTo(rig.parts,rig.frames,Enum.BulkMoveMode.FireCFrameChanged)
   end
  end
 end)

@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Debris=game:GetService("Debris")
 local Tween=game:GetService("TweenService")
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local R={}
 local V=Vector3.new
 local wood=Color3.fromRGB(137,91,52)
@@ -40,6 +41,8 @@ local function hit(p,m,amount,origin,weapon,rootTime)
  local c=char(p); local e=c and valid(m,layer(p)); if not e then return false end
  local at=Creatures.aimPoint(e,origin); local hp=e.hp; local kind=e.kind
  if Creatures.hit(m,amount,origin,p,weapon) then
+  local achievement=({ancestral_sword="ancestral_sword_hit",ancestral_fists="ancestral_fists_hit",tree_launcher="tree_launcher_hit",wooden_stakes="wooden_stakes_hit",rooter="rooter_hit",autoseeder="autoseeder_hit"})[weapon]
+  if achievement then Achievements.record(p,achievement) end
   if rootTime and e.hp>0 then e.rootedUntil=math.max(e.rootedUntil or 0,os.clock()+rootTime) end
   feedback(p,{{at=at,amount=math.min(amount,hp),dead=hp<=amount,kind=kind}})
   return true
@@ -183,6 +186,7 @@ function R.summon(p,target,dir)
    if #e.marks>=3 then unmark(e,1) end
    local hi=Instance.new("Highlight"); hi.Name="AutoseederMark"; hi.Adornee=choice; hi.DepthMode=Enum.HighlightDepthMode.Occluded; hi.FillColor=glow; hi.FillTransparency=.85; hi.OutlineColor=glow; hi.Parent=e.model
    table.insert(e.marks,{target=choice,highlight=hi})
+   if #e.marks==3 then Achievements.record(p,"autoseeder_three") end
   end
  end
  c:SetAttribute("WildsBeeCastAt",workspace:GetServerTimeNow()); return true

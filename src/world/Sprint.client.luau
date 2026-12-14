@@ -30,16 +30,35 @@ local function update()
  b.Position=UDim2.new(0,12,1,-bottom); duck.Position=UDim2.new(0,62,1,-bottom); b.Visible=UIS.TouchEnabled and ready(); duck.Visible=b.Visible; b.Text=Language.text("Correr"); duck.Text=Language.text("Agachar")
  if not ready() then change(false); setCrouch(false) end
 end
+local keys={}
+local function keyboard()
+ if not ready() or UIS:GetFocusedTextBox() then change(false); setCrouch(false); return end
+ local ctrl=keys[Enum.KeyCode.LeftControl] or keys[Enum.KeyCode.RightControl]
+ local shift=keys[Enum.KeyCode.LeftShift] or keys[Enum.KeyCode.RightShift]
+ if ctrl then change(false); setCrouch(true)
+ else setCrouch(false); change(shift==true) end
+end
+local function hold(_,state,input)
+ if state==Enum.UserInputState.Begin then
+  if ready() and not UIS:GetFocusedTextBox() then keys[input.KeyCode]=true; keyboard() end
+ elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then keys[input.KeyCode]=nil; keyboard() end
+ return Enum.ContextActionResult.Pass
+end
+CAS:BindAction("WildsKeyboardSprint",hold,false,Enum.KeyCode.LeftShift,Enum.KeyCode.RightShift)
+CAS:BindAction("WildsKeyboardCrouch",hold,false,Enum.KeyCode.LeftControl,Enum.KeyCode.RightControl)
 CAS:BindAction("WildsSprint",function(_,state)
  if state==Enum.UserInputState.Begin then if ready() then change(true) end
  elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then change(false) end
  return Enum.ContextActionResult.Pass
-end,false,Enum.KeyCode.LeftShift,Enum.KeyCode.ButtonL3)
+end,false,Enum.KeyCode.ButtonL3)
 b.Activated:Connect(function() if ready() then change(not held) end end)
 duck.Activated:Connect(function() if ready() then setCrouch(not crouch) end end)
-CAS:BindAction("WildsCrouch",function(_,state) if state==Enum.UserInputState.Begin and ready() then setCrouch(not crouch) end; return Enum.ContextActionResult.Pass end,false,Enum.KeyCode.C,Enum.KeyCode.ButtonB)
+CAS:BindAction("WildsCrouch",function(_,state) if state==Enum.UserInputState.Begin and ready() then setCrouch(not crouch) end; return Enum.ContextActionResult.Pass end,false,Enum.KeyCode.ButtonB)
+local function resetKeys() table.clear(keys); change(false); setCrouch(false) end
+UIS.WindowFocusReleased:Connect(resetKeys)
+UIS.TextBoxFocused:Connect(resetKeys)
 for _,a in ipairs({"WildsSpawnReady","WildsInventoryOpen","WildsAchievementsOpen","WildsMenuOpen","WildsTransition","WildsMapOpen","WildsTerminalOpen","WildsFlying","WildsLanguageRevision"}) do p:GetAttributeChangedSignal(a):Connect(update) end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-p.CharacterRemoving:Connect(function() change(false); setCrouch(false) end)
+p.CharacterRemoving:Connect(resetKeys)
 update()

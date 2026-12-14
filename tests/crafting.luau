@@ -338,3 +338,10 @@ for _,id in ipairs({"ancestral_fell","forest_core","miniature_craft","king_summo
 end
 assert(Ach.new(kingAch).earned.autoseeder)
 print("Forest King achievement chain and early spawn rules passed")
+
+-- Added ancestral ability achievements keep prerequisite gating and preserve old earned IDs.
+local ability=Ach.new({version=9,earned={ancestral_sword=true,autoseeder=true},progress={}})
+assert(Ach.revealed(Ach.byId.ancestral_sword_hit,Ach.completed(ability)))
+assert(Ach.add(ability,"ancestral_sword_hit",1) and Ach.completed(ability).ancestral_sword_hit)
+assert(Ach.add(ability,"autoseeder_three",1) and Ach.completed(ability).autoseeder_three)
+assert(Ach.completed(Ach.new(ability)).ancestral_sword_hit)

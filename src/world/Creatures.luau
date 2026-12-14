@@ -52,7 +52,7 @@ end
 -- Anchored, server-authoritative collider; rendering never relies on sleeping rigid bodies.
 local function spawn(kind,at)
  local cave=kind=="cave_slime"; local abyss=kind=="abyss_slime"; local slime=kind=="slime"; local skeletal=kind=="skeleton" or kind=="frozen_skeleton"
- local m=Instance.new("Model"); m.Name=if cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
+ local m=Instance.new("Model"); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m.Name=if cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
  local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(12,8.6,12) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
@@ -119,10 +119,22 @@ local function remove(m) live[m]=nil; if m.Parent then m:Destroy() end end
 function M.hit(m,amount,origin,attacker,weapon)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
  if e.kind=="forest_king" then return King.hit(m,amount,attacker,weapon) end
+ local firstHit=e.hp==(m:GetAttribute("MaxHealth") or e.hp)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
  e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; if e.kind~="abyss_slime" then e.timer=0 end
- if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end e.recoil=.35; e.dir=unit(planar(e.root.Position-origin))
- if e.kind=="abyss_slime" then e.recoil=0 else e.velocity=e.dir*27+Vector3.new(0,12,0); e.grounded=false; e.hit=true end
+ if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end
+ local away=unit(planar(e.root.Position-origin))
+ local timid=e.kind=="hare" or e.kind=="penguin"
+ e.recoil=if timid then (if firstHit then .7 else .15) else .35
+ if timid then
+  e.fleeStart=os.clock()+e.recoil
+  e.goal=e.root.Position+away*24; e.state="flee"; e.timer=e.recoil+.65
+ elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then
+  local toward=planar(origin-e.root.Position); if toward.Magnitude>.01 then e.dir=toward.Unit end
+ else e.dir=away end
+ if e.kind=="abyss_slime" then e.recoil=0 else
+  e.velocity=away*(if timid then 10.8 else 27)+Vector3.new(0,if timid then 4.8 else 12,0); e.grounded=false; e.hit=true
+ end
  if rank>=3 and (e.kind=="hare" or e.kind=="penguin" or e.kind=="cave_slime") then
   for _,ally in pairs(live) do if ally~=e and ally.kind==e.kind and ally.hp>0 and (ally.root.Position-e.root.Position).Magnitude<24 then
    if e.kind=="cave_slime" then ally.alert=5; ally.lastSeen=origin; ally.provoked=true; ally.timer=math.min(ally.timer,.25)
@@ -400,7 +412,7 @@ local function penguin(e,m,victim,players,dt)
  if e.state=="ice_approach" and ice then e.state="slide"; e.timer=1.8 end
  if e.state=="slide" and not ice then e.state="wander"; e.timer=.7 end
  local off=planar(e.goal-pos); local moving=e.state~="idle" and off.Magnitude>2.2
- local dir=unit(off); local speed=if e.state=="slide" then e.slideSpeed or 21 elseif e.state=="flee" then (if rank>=3 and ice then 25 else 14.4) else 6.2
+ local dir=unit(off); local speed=if e.state=="slide" then e.slideSpeed or 21 elseif e.state=="flee" then (if rank>=3 and ice then 25 else 14.4)*(if e.fleeStart then .70+.30*math.clamp((os.clock()-e.fleeStart)/1.5,0,1) else 1) else 6.2
  local nextAt=pos+dir*math.max(.6,speed*dt)
  local ground=if moving then surface(nextAt,false,"penguin") else nil
  if moving and (not ground or math.abs(ground.Y-pos.Y)>(if e.state=="slide" then 1.44 else 2.32) or e.blocked>1) then moving=false; e.timer=0 end
@@ -519,6 +531,11 @@ function M.tick(contexts)
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
   local delta=victim.root.Position-pos
   local motion="idle"; local desired=e.velocity
+  -- Brief recoil deceleration for small prey; no prolonged sliding during stun.
+  if (e.kind=="hare" or e.kind=="penguin") and e.recoil>0 then
+   local damp=math.exp(-dt*13); e.velocity=Vector3.new(e.velocity.X*damp,e.velocity.Y,e.velocity.Z*damp)
+   move(e,dt,e.velocity,players); m:SetAttribute("Motion","hurt"); continue
+  end
   if e.kind=="boar" then motion=boar(e,m,victim,players,dt,now)
   elseif e.kind=="skeleton" then motion=skeleton(e,m,victim,players,dt,now)
   elseif e.kind=="frozen_skeleton" then motion=frozen(e,m,victim,players,dt,now)
@@ -572,7 +589,7 @@ function M.tick(contexts)
     if not ahead or (g and math.abs(ahead.Y-g.Y)>2.2) or (moving and not sight(pos,pos+dir*3,{m})) then moving=false; if e.state~="idle" then e.timer=0 end end
     if moving then
      e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*10)))
-     local speed=if e.state=="flee" then 19.2 else 6.6
+     local speed=if e.state=="flee" then 19.2*(if e.fleeStart then .70+.30*math.clamp((now-e.fleeStart)/1.5,0,1) else 1) else 6.6
      desired=dir*speed+Vector3.new(0,e.velocity.Y,0)
      motion=if e.state=="flee" then "flee" else "walk"
     else desired=Vector3.new(0,e.velocity.Y,0) end

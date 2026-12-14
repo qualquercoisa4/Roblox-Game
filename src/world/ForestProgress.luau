@@ -3,6 +3,8 @@ local RS=game:GetService("ReplicatedStorage")
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local P={}
 local data,dirty
+local Cycle=require(RS:WaitForChild("WorldCycle"))
+local function elapsed() return workspace:GetAttribute("WildsElapsed") or 0 end
 local V=Vector3.new
 local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
 local function vector(a) return V(a[1],a[2],a[3]) end
@@ -11,6 +13,10 @@ function P.init(record,onDirty)
  if type(d)~="table" then d={} end
  d.craters=d.craters or {}; d.sacred=d.sacred or {}
  record.forestKing=d; data=d; dirty=onDirty
+ for _,rec in pairs(d.sacred) do
+  if rec.fruitAt==nil then rec.fruitAt=(record.worldTime or 0)+Cycle.Day end
+  rec.weapon=rec.weapon or "ancestral_sword"
+ end
  return d
 end
 function P.data() return data end
@@ -76,8 +82,8 @@ function P.decorate(cx,cz,entry)
  end
  for id,rec in pairs(data.sacred) do
   local at=vector(rec.p)
-  if math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
-   local m=Instance.new("Model"); m.Name="SacredTree_"..id; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born)
+  if not rec.felled and math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
+   local m=Instance.new("Model"); m.Name="SacredTree_"..id; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born); m:SetAttribute("FruitAt",rec.fruitAt); m:SetAttribute("FruitTaken",rec.fruitTaken==true); m:SetAttribute("TreeHealth",72)
    local root=part(m,"SacredRoot",V(4.8,16,4.8),CFrame.new(at+V(0,8,0)),Color3.fromRGB(192,161,108),Enum.Material.Wood)
    root.Transparency=1; root.CanCollide=true; root.CanQuery=true; root.PivotOffset=CFrame.new(0,-8,0); m.PrimaryPart=root; m.Parent=folder
    game:GetService("CollectionService"):AddTag(m,"WildsSacredTree")
@@ -92,10 +98,30 @@ function P.crater(id,at,entries)
   end end
  end
 end
-function P.victory(id,at,entry)
- if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65}; dirty() end
+function P.victory(id,at,entry,weapon)
+ if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65,fruitAt=elapsed()+3.65+7+Cycle.Day,weapon=weapon or "ancestral_sword"}; dirty() end
  data.active=nil; dirty()
  -- The marker is created after the death pose; saved sites also restore on chunk load.
  task.delay(3.65,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)
+end
+-- All interactions are resolved against saved state, not client-created art.
+function P.lookup(model)
+ if not data or not model or not model:IsA("Model") or not model:GetAttribute("SacredTree") then return nil end
+ local id=model.Name:match("^SacredTree_(.+)$")
+ local rec=id and data.sacred[id]
+ if not rec or rec.felled or not model.Parent then return nil end
+ return rec,id
+end
+function P.ripe(rec) return not rec.fruitTaken and elapsed()>=(rec.fruitAt or math.huge) end
+function P.harvest(model)
+ local rec=P.lookup(model)
+ if not rec or not P.ripe(rec) then return false end
+ rec.fruitTaken=true; model:SetAttribute("FruitTaken",true); dirty(); return true
+end
+function P.fell(model)
+ local rec,id=P.lookup(model)
+ if not rec then return nil end
+ rec.felled=true; model:SetAttribute("FellingAt",workspace:GetServerTimeNow()); dirty()
+ return rec,id
 end
 return P

@@ -24,7 +24,140 @@ local function wedge(m,name,size,cf,color,mat)
  p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Massless=true; p.CastShadow=false; p.Parent=m
  return p
 end
+local ancestralKinds={ancestral_sword=true,ancestral_fists=true,tree_launcher=true,wooden_stakes=true,rooter=true,autoseeder=true,sacred_fruit=true,forest_heart=true}
+local function ancestral(kind,icon)
+ local m=Instance.new("Model"); m.Name=kind
+ local V=Vector3.new; local C=Color3.fromRGB
+ local bark=C(111,72,40); local honey=C(166,113,66); local deep=C(73,47,31); local moss=C(95,113,43); local leaf=C(129,153,53); local sap=C(161,255,69)
+ local W=Enum.Material.Wood; local N=Enum.Material.Neon; local L=Enum.Material.LeafyGrass
+ local function box(n,x,y,z,sx,sy,sz,col,mat,rx,ry,rz)
+  return part(m,n,V(sx,sy,sz),CFrame.new(x,y,z)*CFrame.Angles(rx or 0,ry or 0,rz or 0),col,mat or W)
+ end
+ local function line(n,a,b,width,depth,col,mat)
+  local d=b-a
+  return part(m,n,V(width,depth,d.Magnitude+.035),CFrame.lookAt((a+b)/2,b),col,mat or W)
+ end
+ local function poly(n,at,size,col,mat)
+  box(n,at.X,at.Y,at.Z,size.X*.76,size.Y*.68,size.Z*.76,col,mat,0,math.pi/4,0)
+  for i=0,3 do
+   local angle=i*math.pi/2
+   wedge(m,n.."Facet",V(size.X*.72,size.Y*.28,size.Z*.44),CFrame.new(at)*CFrame.Angles(0,angle,0)*CFrame.new(0,size.Y*.30,-size.Z*.22),col:Lerp(honey,.07*(i%3)),mat)
+   wedge(m,n.."Facet",V(size.X*.72,size.Y*.28,size.Z*.44),CFrame.new(at)*CFrame.Angles(0,angle,math.pi)*CFrame.new(0,size.Y*.30,-size.Z*.22),col:Lerp(deep,.10*(i%3)),mat)
+  end
+ end
+ local function sprig(x,y,z,side)
+  local a=V(x,y,z); local b=a+V(side*.36,.38,.02)
+  line("Twig",a,b,.10,.10,bark)
+  box("Leaf",b.X,b.Y,b.Z,.30,.13,.44,leaf,L,0,.36,side*.45)
+  box("Leaf",b.X-side*.16,b.Y+.20,b.Z,.27,.13,.39,moss,L,0,-.35,-side*.48)
+ end
+ local function grip(x,y,z,len)
+  box("Handle",x,y,z,.29,len,.31,deep)
+  for i=0,4 do box("MossWrap",x,y+(i-2)*len/5,z,.33,len/6,.35,moss,L,0,0,.14) end
+  box("Pommel",x,y-len*.54,z,.43,.24,.43,bark,W,0,math.pi/4,0)
+ end
+ local function blade(x,y,z,len,width)
+  -- Central spine, lighter beveled cutting edges and pointed chisel tip.
+  box("WoodSpine",x,y+len*.42,z,width*.64,len*.84,.23,bark)
+  for _,s in ipairs({-1,1}) do
+   wedge(m,"BladeBevel",V(.23,len*.84,width*.25),CFrame.new(x+s*width*.39,y+len*.42,z)*CFrame.Angles(0,s*math.pi/2,0),honey,W)
+   line("Edge",V(x+s*width*.40,y+.04,z),V(x+s*width*.40,y+len*.83,z),.095,.18,honey)
+   line("PointEdge",V(x+s*width*.40,y+len*.83,z),V(x,y+len,z),.095,.15,honey)
+  end
+  wedge(m,"Point",V(.22,len*.27,width*.68),CFrame.new(x,y+len*.84,z)*CFrame.Angles(0,math.pi/2,0),honey,W)
+  for _,s in ipairs({-1,1}) do
+   local prev=V(x,y+.08,z+s*.13)
+   for j=1,4 do local pt=V(x+(if j%2==0 then -.13 else .13)*width,y+len*j/5,z+s*.13); line("GlowingSap",prev,pt,.045,.055,sap,N); prev=pt end
+  end
+ end
+ local function guard(x,y,z,width)
+  for _,s in ipairs({-1,1}) do
+   local a=V(x,y,z); local b=V(x+s*width*.64,y+.06,z); local c=V(x+s*width*.88,y+.45,z+.02)
+   line("RootGuard",a,b,.24,.26,bark); line("RootGuard",b,c,.19,.21,honey)
+   sprig(c.X,c.Y,c.Z,s)
+  end
+  box("HeartGem",x,y,z+.15,.32,.32,.22,sap,N,0,0,math.pi/4)
+ end
+ local function stake(x,y,z)
+  grip(x,y,z,.65); guard(x,y+.39,z,.41); blade(x,y+.42,z,1.68,.49)
+  for j=1,3 do local s=if j%2==0 then -1 else 1; line("Thorn",V(x+s*.19,y+.6+j*.29,z),V(x+s*.36,y+.75+j*.29,z),.14,.15,honey) end
+ end
+ local function fist(x,y,z)
+  box("Palm",x,y,z,.96,1.13,.87,bark)
+  for j=0,3 do
+   box("Knuckle",x+(j-1.5)*.26,y+.46,z-.20,.24,.46,.70,honey,W,0,0,(j-1.5)*.04)
+   box("BarkPlate",x+(j-1.5)*.26,y+.18,z-.46,.23,.37,.20,deep,W,.18,0,0)
+  end
+  box("Thumb",x+.52,y+.13,z-.1,.32,.66,.45,honey,W,0,0,-.22)
+  box("Cuff",x,y-.52,z,1.13,.39,1.05,deep)
+  box("MossCap",x,y-.73,z,1.04,.25,.95,moss,L)
+  for j=0,2 do line("RootWrap",V(x-.49,y-.5+j*.27,z-.47),V(x+.49,y-.35+j*.25,z-.47),.15,.16,honey) end
+  line("SapCrack",V(x-.18,y-.64,z-.54),V(x+.08,y+.16,z-.54),.07,.06,sap,N)
+ end
+ local root=box("GripRoot",0,0,0,.1,.1,.1,deep); root.Transparency=1
+ if kind=="ancestral_sword" then grip(0,0,0,.85); guard(0,.56,0,.78); blade(0,.72,0,3.26,.96)
+ elseif kind=="wooden_stakes" then
+  stake(if icon then -.64 else 0,0,0); if icon then stake(.64,-.18,0) end
+ elseif kind=="ancestral_fists" then
+  fist(if icon then -.67 else 0,0,0); if icon then fist(.67,0,0) end
+ elseif kind=="tree_launcher" then
+  box("Stock",0,.25,.82,.65,.66,1.14,deep,W,-.15,0,0)
+  box("Receiver",0,.44,-.25,.94,.87,1.30,bark)
+  box("Grip",0,-.15,.33,.38,.73,.44,deep,W,-.20,0,0)
+  -- Hollow octagonal log barrel made from eight longitudinal slats.
+  for j=0,7 do local a=j*math.pi/4
+   box("BarrelStave",math.cos(a)*.48,.47+math.sin(a)*.48,-1.10,.39,.22,1.45,honey,W,0,0,a+math.pi/2)
+   box("MuzzleRim",math.cos(a)*.54,.47+math.sin(a)*.54,-1.88,.43,.22,.24,bark,W,0,0,a+math.pi/2)
+  end
+  for _,s in ipairs({-1,1}) do
+   line("BowArm",V(0,.90,.04),V(s*.94,1.06,-.50),.22,.23,bark)
+   line("BowTip",V(s*.94,1.06,-.50),V(s*1.15,.95,-.91),.16,.18,honey)
+   line("TensionCord",V(s*1.15,.95,-.91),V(0,1.02,.39),.045,.045,C(200,177,117))
+   sprig(s*.46,.82,-1.10,s)
+  end
+  box("RunePlate",.48,.43,-.18,.11,.63,.76,moss,L)
+  line("TreeRune",V(.55,.17,-.18),V(.55,.68,-.18),.045,.045,sap,N)
+  for _,s in ipairs({-1,1}) do line("RuneBranch",V(.55,.40,-.18),V(.55,.62,-.18+s*.21),.045,.045,sap,N) end
+ elseif kind=="rooter" then
+  grip(0,-.20,0,1.18)
+  line("Staff",V(0,-1.15,0),V(.12,2.10,0),.36,.34,bark)
+  local old=V(0,-1.12,0)
+  for j=1,11 do local a=j*.93; local pt=V(math.cos(a)*.24,-1.12+j*.29,math.sin(a)*.24); line("TwistedRoot",old,pt,.14,.17,honey); old=pt end
+  poly("ForestCrystal",V(.12,2.60,0),V(.72,.91,.72),sap,N)
+  for _,s in ipairs({-1,1}) do
+   local a,b,c,d=V(.12,1.96,0),V(.12+s*.58,2.35,0),V(.12+s*.63,2.94,0),V(.12+s*.29,3.28,.03)
+   line("RootClaw",a,b,.25,.26,bark); line("RootClaw",b,c,.23,.24,honey); line("RootClaw",c,d,.17,.18,bark); sprig(c.X,c.Y,c.Z,s)
+  end
+ elseif kind=="autoseeder" then
+  box("Pages",0,0,0,1.42,1.92,.34,C(202,177,120))
+  box("FrontCover",0,0,-.27,1.62,2.08,.18,bark)
+  box("BackCover",0,0,.27,1.62,2.08,.18,deep)
+  box("MossInset",0,0,-.38,1.28,1.72,.06,moss,L)
+  for _,s in ipairs({-1,1}) do
+   for _,k in ipairs({-1,1}) do box("BarkCorner",s*.70,k*.90,-.40,.29,.34,.18,honey,W,0,0,s*k*.14) end
+   line("BindingRoot",V(s*.76,-.84,-.44),V(s*.49,.12,-.44),.12,.15,honey)
+   line("BindingRoot",V(s*.49,.12,-.44),V(s*.74,.84,-.44),.14,.15,bark)
+  end
+  line("TreeRune",V(0,-.52,-.45),V(0,.57,-.45),.075,.055,sap,N)
+  for _,s in ipairs({-1,1}) do
+   line("RuneLimb",V(0,.05,-.45),V(s*.42,.44,-.45),.07,.05,sap,N)
+   line("RuneTwig",V(s*.24,.28,-.45),V(s*.24,.61,-.45),.05,.05,sap,N)
+  end
+  box("Clasp",.57,-.18,-.48,.38,.37,.15,honey,W,0,0,math.pi/4)
+  box("SeedGem",.57,-.18,-.58,.20,.27,.10,sap,N,0,0,math.pi/4)
+  sprig(-.59,.83,-.38,-1)
+ elseif kind=="forest_heart" then
+  poly("Heart",V(0,0,0),V(.82,1.18,.77),sap,N)
+  for j=0,3 do local a=j*math.pi/2; line("BarkCage",V(math.cos(a)*.37,-.46,math.sin(a)*.37),V(math.cos(a)*.45,.46,math.sin(a)*.45),.16,.20,bark) end
+ else
+  poly("Meat",V(0,0,0),V(.91,1.04,.91),C(236,215,104),Enum.Material.SmoothPlastic)
+  box("Stem",0,.60,0,.12,.26,.12,bark); sprig(.05,.51,0,1)
+  box("SacredMark",0,.06,-.39,.17,.27,.06,sap,N,0,0,math.pi/4)
+ end
+ m.PrimaryPart=root; return m
+end
 function Models.make(kind,icon)
+ if ancestralKinds[kind] then return ancestral(kind,icon) end
  if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
  if kind=="iron_helmet" or kind=="iron_chestplate" or kind=="iron_leggings" then return ArmorModels.icon(kind) end
  local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")

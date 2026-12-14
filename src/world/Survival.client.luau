@@ -91,8 +91,8 @@ local gearState={head=false,chest=false,legs=false,accessory1=false,accessory2=f
 local gearCells={}
 local gear=Instance.new("Frame"); gear.Name="Equipment"; gear.Position=UDim2.fromOffset(465,83); gear.Size=UDim2.fromOffset(435,250); gear.BackgroundTransparency=1; gear.Parent=bag
 local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
-for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3"}) do
- local col=if i<=3 then 0 else 1; local row=(i-1)%3
+for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3","Acessório 4"}) do
+ local col=if i<=3 then 0 else 1; local row=if i<=3 then i-1 else i-4
  local x=col*220; local y=31+row*64
  local caption=label(gear,name,UDim2.fromOffset(x,y),UDim2.fromOffset(146,50),14); caption.TextXAlignment=Enum.TextXAlignment.Left
  local cell=Instance.new("TextButton"); cell.Text=""; cell.AutoButtonColor=false; cell.Size=UDim2.fromOffset(52,52); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear; stroke(cell,C.edge,1)
@@ -102,7 +102,7 @@ for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","
   gearCells[Items.GearSlots[i]]={cell=cell,mark=mark,view=view}
  end
 end
-local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,224),UDim2.fromOffset(430,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
+local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,224),UDim2.fromOffset(210,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
 local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
 local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
 local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34))
@@ -224,6 +224,10 @@ local function refresh()
   local id=gearState[key] or nil
   if g.id~=id then renderModel(g.view,id); g.id=id end
   g.mark.Visible=not id; g.cell.BackgroundTransparency=if id then 0 else .25
+  if key=="accessory4" then
+   g.cell.Active=gearState.accessory4~=nil
+   g.mark.Text=if gearState.accessory4==nil then "🔒" else "—"
+  end
  end
  local defense=0; for _,id in pairs(gearState) do if id and Items.Definitions[id] then defense+=Items.Definitions[id].defense or 0 end end
  gearHint.Text=string.format("Defesa: %d%%",math.floor(defense*100+.5))
@@ -649,7 +653,7 @@ local function targetAt(screen)
  local hit=workspace:Raycast(ray.Origin,ray.Direction*90,params)
  local node=hit and hit.Instance
  while node and node~=workspace do
-  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("BerryBush") or node:GetAttribute("BeeHive") or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
+  if node:IsA("Model") and (node.Name:sub(1,5)=="Tree_" or node:GetAttribute("SacredTree") or node:GetAttribute("BerryBush") or node:GetAttribute("BeeHive") or node:GetAttribute("OreKind") or node:GetAttribute("CreatureKind") or (Players:GetPlayerFromCharacter(node) and node~=player.Character)) then return node end
   node=node.Parent
  end
 end
@@ -848,6 +852,7 @@ local function useWorld(screen)
  if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
+ if target and target:GetAttribute("SacredTree") then remote:FireServer("sacred",target); return end
  if def and (def.ranged or def.slam or def.magic or def.summon) then attack(target,screen); return end
  if target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
  if slots[selected] and slots[selected].id=="glass" then

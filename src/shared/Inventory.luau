@@ -15,9 +15,11 @@ function Inventory.new(catalog,saved)
     inv.slots[i]={id=id,n=s.n}
    end
   end
-  if type(saved.gear)=="table" then for _,key in ipairs(catalog.GearSlots) do
+  if type(saved.gear)=="table" then
+   if saved.gear.accessory4~=nil then inv.gear.accessory4=false end
+   for _,key in ipairs(catalog.GearSlots) do
    local id=saved.gear[key]; if type(id)=="string" and catalog.resolve then id=catalog.resolve(id) end; local d=type(id)=="string" and catalog.Definitions[id]
-   if d and catalog.canEquip(id,key) then inv.gear[key]=id end
+   if d and catalog.canEquip(id,key) and (key~="accessory4" or inv.gear.accessory4~=nil) then inv.gear[key]=id end
   end end
   if catalog.validIndex(saved.selected) and saved.selected<=9 then inv.selected=saved.selected end
  end
@@ -64,7 +66,7 @@ end
 function Inventory.equip(catalog,inv,index,key)
  if not catalog.validIndex(index) then return false end
  local s=inv.slots[index]; local d=s and catalog.Definitions[s.id]
- if not d or not catalog.canEquip(s.id,key) or s.n~=1 then return false end
+ if not d or not catalog.canEquip(s.id,key) or s.n~=1 or (key=="accessory4" and inv.gear.accessory4==nil) then return false end
  local old=inv.gear[key]; inv.gear[key]=s.id
  inv.slots[index]=if old then {id=old,n=1} else false
  inv.revision+=1; return true
@@ -78,6 +80,10 @@ function Inventory.unequip(catalog,inv,key,index)
   if not index or index==false then return false end
  end
  inv.slots[index]={id=id,n=1}; inv.gear[key]=false; inv.revision+=1; return true
+end
+function Inventory.unlockAccessory(inv)
+ if inv.gear.accessory4~=nil then return false end
+ inv.gear.accessory4=false; inv.revision+=1; return true
 end
 function Inventory.defense(catalog,inv)
  local total=0

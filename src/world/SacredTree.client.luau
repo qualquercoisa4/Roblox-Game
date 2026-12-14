@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Tags=game:GetService("CollectionService")
 local Run=game:GetService("RunService")
 local Art=require(RS:WaitForChild("ForestKingArt"))
+local Models=require(RS:WaitForChild("ItemModels"))
 local V=Vector3.new
 local visuals={}
 local folder=Instance.new("Folder"); folder.Name="LocalSacredTrees"; folder.Parent=workspace
@@ -88,7 +89,7 @@ Run.Heartbeat:Connect(function()
   if not m.Parent then remove(m); continue end
   local distance=(camera.CFrame.Position-e.at.Position).Magnitude
   if distance>250 then
-   if e.art then e.art:Destroy(); e.art=nil; e.groups=nil; e.halo=nil; e.parts=nil; e.frames=nil; e.aura=nil end
+   if e.art then e.art:Destroy(); e.art=nil; e.fruit=nil; e.fallBase=nil; e.fallParts=nil; e.fallFrames=nil; e.groups=nil; e.halo=nil; e.parts=nil; e.frames=nil; e.aura=nil end
    continue
   end
   if not e.art then
@@ -96,6 +97,24 @@ Run.Heartbeat:Connect(function()
    build(e); built=true
   end
   local age=math.max(0,now-e.born); local t=math.clamp(age/7,0,1)
+  local ripe=not m:GetAttribute("FruitTaken") and (workspace:GetAttribute("WildsElapsed") or 0)>=(m:GetAttribute("FruitAt") or math.huge)
+  if ripe and not e.fruit then
+   e.fruit=Models.make("sacred_fruit"); e.fruit:ScaleTo(1.9); e.fruit:PivotTo(e.at*CFrame.new(1.9,10.0,-2.0)); e.fruit.Parent=e.art
+   local glow=Instance.new("PointLight"); glow.Color=Color3.fromRGB(255,229,111); glow.Range=8; glow.Brightness=1.2; glow.Parent=e.fruit.PrimaryPart
+  elseif not ripe and e.fruit then e.fruit:Destroy(); e.fruit=nil end
+  local falling=m:GetAttribute("FellingAt")
+  if falling then
+   if not e.fallBase then
+    e.fallBase=e.art:GetPivot(); e.fallParts={}; e.fallFrames={}
+    for _,p in ipairs(e.art:GetDescendants()) do if p:IsA("BasePart") then table.insert(e.fallParts,p); table.insert(e.fallFrames,e.at:ToObjectSpace(p.CFrame)) end end
+   end
+   local direction=m:GetAttribute("FallDirection") or Vector3.xAxis
+   local axis=Vector3.yAxis:Cross(direction); local u=math.clamp((now-falling)/2.65,0,1)
+   local cf=e.at*CFrame.fromAxisAngle(axis,math.pi*.49*u*u)
+   local frames={}; for i,frame in ipairs(e.fallFrames) do frames[i]=cf*frame end
+   workspace:BulkMoveTo(e.fallParts,frames,Enum.BulkMoveMode.FireCFrameChanged)
+   continue
+  end
   if not e.grown then animate(e,t,age)
   elseif e.halo and distance<135 and now-(e.lastHalo or 0)>.20 then
    e.lastHalo=now

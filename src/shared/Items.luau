@@ -1,5 +1,13 @@
 local Items={}
 Items.Definitions={
+ sacred_fruit={name="Fruta Sagrada",kind="food",max=1,model="sacred_fruit",eatTime=1.2,hunger=4,description="Libera um quarto espaço de acessório permanentemente, uma vez por jogador neste mundo."},
+ forest_heart={name="Coração da Floresta",kind="material",max=99,model="forest_heart",description="Essência da Árvore Sagrada, obtida após vencer o Forest King."},
+ ancestral_sword={name="Espada de Madeira",kind="weapon",max=1,model="ancestral_sword",damage=21,interval=.54,reach=13.8,description="Lança um projétil de madeira de 28 de dano a cada golpe."},
+ ancestral_fists={name="Punhos Ancestrais",kind="weapon",max=1,model="ancestral_fists",damage=40,slam=true,interval=1.75,description="Salta e esmaga o chão. Impacto de 40 de dano e onda de 20."},
+ tree_launcher={name="Lança Árvores",kind="weapon",max=1,model="tree_launcher",damage=30,ranged=true,interval=1.1,description="Usa 1 madeira por disparo; o toco se rompe em seis farpas de 8 de dano."},
+ wooden_stakes={name="Estacas de Madeira",kind="weapon",max=1,model="wooden_stakes",damage=13,interval=.23,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Cada acerto libera três farpas de madeira de 6 de dano."},
+ rooter={name="Raizator",kind="weapon",max=1,model="rooter",damage=24,magic=true,interval=.8,description="Invoca raízes em uma área, prende inimigos por 0,5 s e consome 10 de mana."},
+ autoseeder={name="Runa da Sementeira",kind="weapon",max=1,model="autoseeder",damage=18,summon=true,interval=.55,description="Invoca um guerreiro árvore que soca e dispara esporos. Marca até três inimigos, aumentando em 30% o dano da invocação."},
  ancestral_wood={name="Madeira ancestral",kind="material",max=99,model="ancestral_wood",description="Madeira rara da Árvore Ancestral."},
  forest_core={name="Núcleo florestal",kind="material",max=99,model="forest_core",description="Coração luminoso da Árvore Ancestral."},
  strange_miniature={name="Miniatura estranha",kind="seed",max=10,model="strange_miniature",description="Plante em terra firme na floresta para invocar o Forest King."},
@@ -127,10 +135,10 @@ local descriptions={
 function Items.info(id)
  local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
  local lines={types[d.kind] or d.kind}
- if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if d.ranged then " + munição" else "")) end
- if d.slam then table.insert(lines,"Onda de choque: 12 de dano") end
- if d.magic then table.insert(lines,"Mana: 5 por disparo") end
- if d.summon then table.insert(lines,"Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
+ if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
+ if d.slam then table.insert(lines,"Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
+ if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" else "Mana: 5 por disparo") end
+ if d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then
@@ -152,10 +160,23 @@ function Items.info(id)
  end
  return {name=d.name,lines=lines,description=description}
 end
-Items.GearSlots={"head","chest","legs","accessory1","accessory2","accessory3"}
+Items.GearSlots={"head","chest","legs","accessory1","accessory2","accessory3","accessory4"}
+Items.RewardOrder={"warrior","tank","ranged","assassin","mage","summoner"}
+Items.RewardWeapons={warrior="ancestral_sword",tank="ancestral_fists",ranged="tree_launcher",assassin="wooden_stakes",mage="rooter",summoner="autoseeder"}
+function Items.weaponClass(id)
+ local d=Items.Definitions[id]
+ if not d or d.kind~="weapon" then return nil end
+ if d.slam then return "tank" elseif d.ranged then return "ranged" elseif d.dual then return "assassin" elseif d.magic then return "mage" elseif d.summon then return "summoner" end
+ return "warrior"
+end
+function Items.rewardWeapon(damage)
+ local best,amount="warrior",0
+ for _,k in ipairs(Items.RewardOrder) do local n=tonumber((damage or {})[k]) or 0; if n>amount then best,amount=k,n end end
+ return Items.RewardWeapons[best]
+end
 function Items.canEquip(id,key)
  local d=Items.Definitions[id]; if not d then return false end
- return (d.kind=="armor" and d.slot==key) or (d.kind=="accessory" and (key=="accessory1" or key=="accessory2" or key=="accessory3"))
+ return (d.kind=="armor" and d.slot==key) or (d.kind=="accessory" and (key=="accessory1" or key=="accessory2" or key=="accessory3" or key=="accessory4"))
 end
 function Items.recipeCategory(id)
  local d=Items.Definitions[id]

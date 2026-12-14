@@ -16,38 +16,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b5d4b420eb00913e7f10326e7d40aa225edb5c51
           persist-credentials: false
-      - name: Build standalone historical Day 1
+      - name: Build and validate isolated cinematic
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
           unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
           chmod +x /tmp/rojo-bin/rojo
+          curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o /tmp/lune.zip
+          unzip -q /tmp/lune.zip -d /tmp/lune-bin
+          chmod +x /tmp/lune-bin/lune
           python3 - <<'PY'
-          import pathlib,json
-          p=pathlib.Path("src/world/World.server.luau")
-          s=p.read_text()
-          a=s.index("local function returnLobby(player)")
-          b=s.index("local function loadPlayer(player)",a)
-          s=s[:a]+'''local function returnLobby(player)
-              player:Kick("Devlog session unavailable")
-          end
-          local function readConfig(player)
-              return {name="Devlog Day 1",size="Small",seed=12345,worldId="devlog",owner=player.UserId}
-          end
-          '''+s[b:]
-          s=s.replace('workspace.Terrain.Decoration=true','').replace('player:LoadCharacter()','player:LoadCharacterAsync()')
-          s=s.replace('local LOBBY=106517157314333','')
-          p.write_text(s)
-          p=pathlib.Path("world.project.json")
-          d=json.loads(p.read_text())
-          d["name"]="BlankWildsDevlog"
-          d["tree"].pop("StarterPlayer",None)
-          p.write_text(json.dumps(d))
+          from pathlib import Path
+          d=Path("devlog")
+          forest=Path("src/world/ForestV1.luau").read_text()
+          (d/"TrailerTrees.luau").write_text(forest[:forest.index("local templates={}")]+"\nreturn treeTemplate\n")
+          art=Path("src/world/CreatureArt.client.luau").read_text()
+          helpers=art[art.index("local function part(parent,name)"):art.index("local function v(")]
+          slime=art[art.index("local function makeUndergroundSlime"):art.index("local function animateUnderground")]
+          (d/"TrailerSlime.luau").write_text(helpers+slime+"\nreturn makeUndergroundSlime\n")
+          preview=Path("src/lobby/ForestKingPreview.client.luau").read_text()
+          rig=preview[preview.index("local V=Vector3.new"):preview.index("local effects=Instance.new")]
+          (d/"TrailerKingRig.luau").write_text("return function(king)\n"+rig+"\nreturn transform\nend\n")
           PY
-          /tmp/rojo-bin/rojo build world.project.json -o Devlog.rbxl
-      - name: Create private experience and publish only its new root
+          cat > /tmp/trailer-validate.luau <<'LUA'
+          local fs=require("@lune/fs")
+          local luau=require("@lune/luau")
+          for _,file in ipairs(fs.readDir("devlog")) do
+            if string.match(file,"%.luau$") then
+              luau.compile(fs.readFile("devlog/"..file))
+              print("Luau OK: "..file)
+            end
+          end
+          LUA
+          /tmp/lune-bin/lune run /tmp/trailer-validate.luau
+          /tmp/rojo-bin/rojo build devlog/trailer.project.json -o Devlog.rbxl
+      - name: Publish only the existing private trailer root
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
@@ -77,7 +81,7 @@ jobs:
               raise SystemExit("Refusing production or invalid target")
           print(f"Existing Devlog universe {uid}; root place {pid}",flush=True)
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
-              f.write(f"New experience: {uid}; root place: {pid}\\nhttps://www.roblox.com/games/{pid}\\n")
+              f.write(f"New experience: {uid}; root place: {pid}\nhttps://www.roblox.com/games/{pid}\n")
           mapped=call(f"/universes/v1/places/{pid}/universe",auth=False)
           if int(mapped["universeId"])!=uid: raise SystemExit("Root mapping mismatch")
           route=f"/cloud/v2/universes/{uid}"
@@ -90,5 +94,5 @@ jobs:
           info=call(route)
           if info.get("visibility")!="PRIVATE": raise SystemExit("Final privacy check failed")
           print(f"Published private Devlog: https://www.roblox.com/games/{pid} version {result['versionNumber']}",flush=True)
-          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write(f"Private publication verified: version {result['versionNumber']}\\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write(f"Private publication verified: version {result['versionNumber']}\n")
           PY

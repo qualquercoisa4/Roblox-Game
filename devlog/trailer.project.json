@@ -1,0 +1,62 @@
+{
+  "name": "BlankWildsTrailer",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
+    "ServerScriptService": {
+      "Stage": {
+        "$path": "Stage.server.luau"
+      }
+    },
+    "ReplicatedStorage": {
+      "ForestKingArt": {
+        "$path": "../src/shared/ForestKingArt.luau"
+      },
+      "ForestKingMotion": {
+        "$path": "../src/shared/ForestKingMotion.luau"
+      },
+      "FacetedGeometry": {
+        "$path": "../src/shared/FacetedGeometry.luau"
+      },
+      "BuildModels": {
+        "$path": "../src/shared/BuildModels.luau"
+      },
+      "FenceRules": {
+        "$path": "../src/shared/FenceRules.luau"
+      },
+      "ItemModels": {
+        "$path": "../src/shared/ItemModels.luau"
+      },
+      "ArmorModels": {
+        "$path": "../src/shared/ArmorModels.luau"
+      },
+      "AccessoryModels": {
+        "$path": "../src/shared/AccessoryModels.luau"
+      },
+      "Items": {
+        "$path": "../src/shared/Items.luau"
+      },
+      "TrailerTrees": {
+        "$path": "TrailerTrees.luau"
+      },
+      "TrailerSlime": {
+        "$path": "TrailerSlime.luau"
+      },
+      "TrailerKingRig": {
+        "$path": "TrailerKingRig.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Trailer": {
+          "$path": "Trailer.client.luau"
+        }
+      }
+    }
+  }
+}

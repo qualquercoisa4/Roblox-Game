@@ -1,3 +1,3 @@
-# Blank Wilds — private cinematic v1.0
+# Blank Wilds — cinematic v2.0
 
-47.05 seconds of staged scenes plus 4.6 seconds of title, repeatable Play. Original ForestKingArt/Motion, ForestV1 trees, BuildModels, ItemModels and cave slime art sourced from the unchanged production snapshot. Local scripted R6-style actors and purpose-built terrain; no gameplay, saves, or official place writes. Only devlog place 132722897772613.
+Revision after viewing feedback: genuine Roblox R15 avatars from platform descriptions (owner plus Roblox-owned profile companions), native locomotion, articulated tool acting and dynamic heads when supported; side/front and wide/medium coverage with near-camera actor clearance. Approximately 61 seconds including title. All writes are isolated to the private Devlog place. No change to live survival game. Runtime visuals must be checked in Roblox.

@@ -245,7 +245,7 @@ local function actorPose(a,pos,yaw,mode,t,tool,phase)
  local walk=mode=="walk" or mode=="run" or mode=="back"
  local crouch=if mode=="plant" then interval(t,0,.95)*(1-interval(t,2.6,3.9)) else 0
  local recoil=if mode=="recoil" then interval(t,0,.45)*(1-interval(t,3.4,4.8)) else 0
- local wave=math.sin(t*(if mode=="run" then 12 else 7)+phase)
+ local wave=math.sin(t*(if mode=="run" then 12 elseif mode=="back" then -7 else 7)+phase)
  local tr=a.tracks[mode]
  if tr and tr.IsPlaying then tr:AdjustSpeed(if mode=="walk" then .78 elseif mode=="run" then .93 else 1) end
  local native=tr and tr.IsPlaying and tr.Length>0
@@ -360,8 +360,32 @@ end
 local function cam(a,b,targetA,targetB,t,d,fov,shake)
  local k=smooth(t/d)
  local p=a:Lerp(b,k);local target=targetA:Lerp(targetB,k)
- if shake and shake>0 then p+=V(math.sin(t*49),math.sin(t*61+1),math.cos(t*42))*(shake*.22) end
- camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(p,target);camera.FieldOfView=fov
+ -- Keep the lens outside actors' near field. Do not push toward a blocked target;
+ -- move laterally away from the cast's silhouettes if a character crosses the line.
+ local forward=target-p
+ local len=forward.Magnitude
+ if len>1 then
+  local dir=forward.Unit
+  local right=dir:Cross(V(0,1,0))
+  if right.Magnitude>.01 then
+   right=right.Unit
+   for _,actor in ipairs(actors) do
+    if actor.position then
+     local along=(actor.position-p):Dot(dir)
+     if along>0 and along<math.min(7,len*.72) then
+      local offset=actor.position-(p+dir*along)
+      local clearance=3.4-offset.Magnitude
+      if clearance>0 then
+       local side=if offset:Dot(right)>0 then -1 else 1
+       p+=right*side*clearance*1.35
+      end
+     end
+    end
+   end
+  end
+ end
+ if shake and shake>0 then p+=V(math.sin(t*49),math.sin(t*61+1),math.cos(t*42))*(shake*.17) end
+ camera.CameraType=Enum.CameraType.Scriptable;camera.CFrame=CFrame.lookAt(p,target);camera.FieldOfView=fov;camera.Focus=CFrame.new(target)
 end
 local function show(m,parent,yes) local dest=if yes then parent else nil;if m.Parent~=dest then m.Parent=dest end end
 local function resetProps()
@@ -370,113 +394,163 @@ local function resetProps()
  for _,m in ipairs(logs) do show(m,village,false) end
  show(forged,village,false);show(ingot,village,true)
  show(miniature,shrine,false);show(king,shrine,false);clearFX()
- for _,m in ipairs(mobs) do show(m.model,caves,true);m.model:PivotTo(CFrame.new(m.pos)) end
+ for _,m in ipairs(mobs) do show(m.model,caves,true);m.model:ScaleTo(1);m.model:PivotTo(CFrame.new(m.pos)) end
  abyss.model:PivotTo(CFrame.new(abyss.pos));show(abyss.model,deep,true)
 end
+-- Shot grammar: establish geography, then medium side/front angles for readable actions.
 local function ridge(t)
  for i=1,3 do
-  local x=(i-2)*4.2;local z=lerp(24+(i%2)*2,-6,interval(t,0,5.8))
-  pose(i,V(x,ground(x,z),z),V(x,36,-40),if t<5.8 then "walk" else "idle",t,nil,i*1.4)
+  local x=(i-2)*3.8;local delay=(i-1)*.32
+  local z=lerp(22+delay*3,-7,interval(t,delay,5.3+delay))
+  local p=V(x,ground(x,z),z)
+  local target=if t>6.0 and i==3 then V(-4,38,-8) else V(x,38,-40)
+  pose(i,p,target,if t<5.3+delay then "walk" else "look",t,nil,i*.73)
  end
- cam(V(18,44,40),V(10,43,17),V(-2,38,-23),V(-11,34,-72),t,7,63)
+ if t<3.2 then
+  cam(V(18,40,-3),V(14,40,-7),V(0,39,14),V(0,39,3),t,3.2,48)
+ else
+  cam(V(27,48,20),V(34,47,4),V(-4,36,-19),V(-10,30,-60),t-3.2,5.3,63)
+ end
 end
 local function construction(t)
  for _,h in ipairs(house) do
   local visible=t>=h.at
   show(h.model,village,visible)
-  if visible then h.model:PivotTo(h.cf+V(0,(1-interval(t,h.at,h.at+.3))*1.6,0)) end
+  if visible then h.model:PivotTo(h.cf+V(0,(1-interval(t,h.at,h.at+.3))*1.1,0)) end
  end
- pose(1,V(349,4,18),V(354,4,0),"build",t,"wood_hammer")
- pose(2,V(364,4,20),V(360,4,0),"build",t,"wood_hammer",.35)
- pose(3,V(376,4,13),V(360,4,0),"build",t,"wood_hammer",.65)
- cam(V(389,24,44),V(380,15,33),V(360,10,0),V(359,11,0),t,5,57)
+ local done=t>4.8
+ pose(1,V(349,4,16),V(354,4,12),if done then "cheer" else "build",t,if done then nil else "wood_hammer")
+ pose(2,V(363,4,16),V(360,4,11),if done then "look" else "build",t,if done then nil else "wood_hammer",.32)
+ pose(3,V(375,4,7),V(373,4,0),if done then "cheer" else "build",t,if done then nil else "wood_hammer",.65)
+ -- Front/side establishing frame stays beyond the doorway, not behind the actors.
+ cam(V(333,20,37),V(338,17,32),V(359,8,5),V(360,11,6),t,6.3,60)
 end
 local function chopping(t)
- local q=interval(t,2.75,4.35)
- felled:PivotTo(treeCF*CFrame.Angles(0,0,-q*1.43));show(felled,village,q<.999);show(stump,village,t>=2.75)
- for _,m in ipairs(logs) do show(m,village,t>4.1) end
- pose(1,chopAt+V(3.3,0,2.3),chopAt,"chop",t,"iron_axe")
- pose(2,chopAt+V(-4,0,3),chopAt,"chop",t,"iron_axe",.36)
- pose(3,chopAt+V(5,0,7),chopAt,"guard",t,"iron_pickaxe")
- if t<2.8 then burst(chopAt+V(0,2.1,0),t*1.13,C(185,125,68),"chip") else clearFX() end
- cam(V(342,10,25),V(339,8,20),chopAt+V(0,7,0),chopAt+V(0,5,0),t,5,55)
+ local q=interval(t,2.95,4.85)
+ felled:PivotTo(treeCF*CFrame.Angles(0,0,-q*1.43));show(felled,village,q<.999);show(stump,village,t>=3.0)
+ for _,m in ipairs(logs) do show(m,village,t>4.65) end
+ local retreat=interval(t,2.85,3.65)
+ pose(1,chopAt+V(2.4+retreat*2.5,0,1.4+retreat*3),chopAt,if t<2.85 then "chop" elseif t<3.65 then "back" else "look",t,"iron_axe")
+ pose(2,chopAt+V(-3.1-retreat*1.5,0,1.2),chopAt,if t<2.85 then "chop" else "look",t,"iron_axe",.37)
+ pose(3,chopAt+V(-6,0,5),chopAt,if t<4.5 then "look" else "cheer",t,nil)
+ if t<3 then burst(chopAt+V(0,2,0),t*.88,C(185,125,68),"chip") else clearFX() end
+ if t<2.75 then
+  cam(V(323,7,13),V(324,6.6,11),chopAt+V(0,2.8,0),chopAt+V(0,3,0),t,2.75,54)
+ else
+  cam(V(322,13,26),V(322,12,23),chopAt+V(0,9,0),chopAt+V(5,5,0),t-2.75,3.25,60)
+ end
 end
 local function forging(t)
- pose(1,V(377,4,4.4),V(377,4,0),"forge",t,"iron_hammer")
- pose(2,V(381,4,6),V(377,4,1),"guard",t,"iron_pickaxe")
- pose(3,V(373,4,4),V(377,4,1),"idle",t)
- show(ingot,village,t<3.2);show(forged,village,t>=3.2)
- if t<3.15 then burst(V(377,6.7,1),t*1.75,C(255,172,56),"spark") else clearFX() end
- cam(V(386,9,12),V(382,7.5,8.5),V(377.5,6.4,1),V(377,6.6,1),t,5,47)
+ local completed=t>=3.55
+ pose(1,V(377,4,3.4),V(377,4,0),if completed then "guard" else "forge",t,if completed then "iron_sword" else "iron_hammer")
+ pose(2,V(382,4,5),V(377,4,1),if completed then "cheer" else "look",t,nil)
+ pose(3,V(380,4,-3.5),V(377,4,1),if completed then "look" else "idle",t)
+ show(ingot,village,not completed);show(forged,village,false)
+ if t<3.5 then burst(V(377,6.4,1),t*1.2,C(255,172,56),"spark") else clearFX() end
+ if t<3.55 then
+  cam(V(368,8,-3),V(370,7.8,-2.5),V(377,6.6,1),V(377,6.55,1),t,3.55,47)
+ else
+  cam(V(370,8,-6),V(371,7.5,-4),V(377,7.3,3),V(377,7.2,3),t-3.55,2.5,44)
+ end
 end
 local function caveBattle(t)
- local center=V(720,0,-10)
  for i,m in ipairs(mobs) do
-  local k=interval(t,.1+i*.2,2.0+i*.15)
-  local p=m.pos+V((i-2)*k*.8,math.abs(math.sin(t*3+i))*.65,k*5)
-  if t>3.35+i*.24 then show(m.model,caves,false) else show(m.model,caves,true);m.model:PivotTo(CFrame.new(p)) end
+  local k=interval(t,.1+i*.15,2.0+i*.15)
+  local dest=V(720+(i-2)*4,0,-1.3)
+  local p=m.pos:Lerp(dest,k)+V(0,math.abs(math.sin(t*3+i))*.6,0)
+  local deathAt=3.7+i*.38
+  if t>deathAt+.33 then show(m.model,caves,false) else
+   show(m.model,caves,true);m.model:PivotTo(CFrame.new(p))
+   local q=interval(t,deathAt,deathAt+.33)
+   m.model:ScaleTo(math.max(.12,1-q*.88))
+  end
  end
  for i=1,3 do
-  local x=720+(i-2)*3.4;local p=V(x,0,lerp(8,0,interval(t,0,1.8)))
-  pose(i,p,center,if t<1.8 then "run" else "fight",t,if i==3 then "iron_axe" else "iron_sword",i*.22)
+  local x=720+(i-2)*4;local p=V(x,0,lerp(6,1.6,interval(t,0,1.8)))
+  pose(i,p,V(x,0,-1.3),if t<1.8 then "run" elseif t>5.3 then "guard" else "fight",t,if i==3 then "iron_axe" else "iron_sword",i*.22)
  end
- if t>=2.0 then burst(V(720,1.3,-2),t*1.45,C(183,204,233),"spark") end
- cam(V(734,8,15),V(731,6,7),V(720,2.7,-3),V(720,2.1,-7),t,5,61)
+ if t>=2.1 and t<5.2 then burst(V(720,1.3,-1.3),t*1.1,C(183,204,233),"spark") end
+ if t<2.2 then
+  cam(V(710,5,3),V(711,4.8,1),V(720,2,-2),V(720,2,-2),t,2.2,59)
+ else
+  cam(V(709,5,-6),V(712,4.5,-5),V(720,2,0),V(720,2,0),t-2.2,4.1,61)
+ end
 end
 local function deepMagic(t)
- pose(1,V(1075,0,3),abyss.pos,"guard",t,"iron_sword")
- pose(2,V(1084,0,5),abyss.pos,"cast",t,"ruby_staff")
- pose(3,V(1080,0,9),abyss.pos,"cast",t,"ruby_staff",.5)
- local jump=math.abs(math.sin(t*1.75))*1.5
- abyss.model:PivotTo(CFrame.new(abyss.pos+V(0,jump,interval(t,0,4)*3))*CFrame.Angles(0,PI,0))
- local q=(t*1.22)%1;local start=V(1083,4.0,3);local finish=abyss.pos+V(0,4+jump,3)
- orb.CFrame=CFrame.new(start:Lerp(finish,q));orb.Transparency=if q>.93 then 1 else 0;orbLight.Brightness=if q>.93 then 0 else 2.3
- if q>.75 then burst(finish,q*3,C(255,91,160),"spark") else for _,p in ipairs(bits) do p.Transparency=1 end end
- cam(V(1097,9,19),V(1091,6,11),V(1080,4,-8),V(1080,5,-12),t,5,58)
+ pose(1,V(1075,0,1),abyss.pos,"guard",t,"iron_sword")
+ pose(2,V(1083,0,3),abyss.pos,"cast",t,"ruby_staff")
+ pose(3,V(1080,0,6.8),abyss.pos,"cast",t,"ruby_staff",.44)
+ local jump=math.abs(math.sin(t*1.65))*1.25
+ local approachZ=interval(t,0,5)*2.5
+ abyss.model:PivotTo(CFrame.new(abyss.pos+V(0,jump,approachZ))*CFrame.Angles(0,PI,0))
+ local q=(t*.84)%1
+ local staff=actors[2].tool
+ local start=if staff then staff:GetPivot().Position+V(0,1.8,-.8) else V(1083,4,3)
+ local finish=abyss.pos+V(0,4+jump,approachZ+3)
+ local flight=math.clamp((q-.36)/.52,0,1)
+ orb.CFrame=CFrame.new(start:Lerp(finish,flight))
+ orb.Transparency=if q<.36 or q>.94 then 1 else 0
+ orbLight.Brightness=if orb.Transparency==0 then 2.3 else 0
+ if q>.77 then burst(finish,q*3,C(255,91,160),"spark") else for _,p in ipairs(bits) do p.Transparency=1 end end
+ if t<2.9 then
+  cam(V(1094,6.8,-1),V(1092,6,-2),V(1082,3,-5),V(1080,4,-7),t,2.9,63)
+ else
+  cam(V(1066,6,-4),V(1069,5.8,-6),V(1081,4,-4),V(1080,4,-9),t-2.9,3.5,61)
+ end
 end
 local function approach(t)
  for i=1,3 do
   local p=V(1440+(i-2)*4.4,4,lerp(29,18,interval(t,0,4.4))+i%2*1.8)
-  pose(i,p,ancestralAt,"walk",t,nil,i*.66)
+  pose(i,p,ancestralAt,if t<4.4 then "walk" else "look",t,nil,i*.66)
  end
- cam(V(1462,15,54),V(1454,10,28),ancestralAt+V(0,21,0),ancestralAt+V(0,16,0),t,5,65)
+ -- Wide tree reveal, then camera moves in toward the glowing heart, not an avatar.
+ if t<3 then
+  cam(V(1468,17,46),V(1461,13,35),ancestralAt+V(0,20,0),ancestralAt+V(0,19,0),t,3,63)
+ else
+  cam(V(1453,10,4),V(1447,9,-.8),ancestralAt+V(0,8,0),ancestralAt+V(0,6,0),t-3,3,43)
+ end
 end
 local function plant(t)
- pose(1,V(1440,4,12),kingAt,"plant",t,if t<2.3 then "strange_miniature" else nil)
- pose(2,V(1434,4,14),kingAt,"idle",t)
- pose(3,V(1446,4,14),kingAt,"idle",t)
+ pose(1,V(1440,4,10.25),kingAt,if t<3.9 then "plant" else "recoil",t,if t<2.25 then "strange_miniature" else nil)
+ pose(2,V(1435,4,11),kingAt,if t<3.4 then "look" else "recoil",t)
+ pose(3,V(1445,4,12),kingAt,if t<3.4 then "look" else "recoil",t,nil,.45)
  show(miniature,shrine,t>=2.25)
  if t>=2.25 then miniature:PivotTo(CFrame.new(kingAt+V(0,.23,0))*CFrame.Angles(0,t*.2,0)) end
  if t>3.3 then burst(kingAt,t*1.4,C(144,117,78),"dust") end
- cam(V(1450,9,20),V(1445,6.2,15),kingAt+V(0,2.1,0),kingAt+V(0,1.3,0),t,5,50,interval(t,3.2,4.8))
+ -- Side closeup: miniature foreground, explorer face and both observers remain in frame.
+ cam(V(1448,8,3.8),V(1447,7.5,4.5),kingAt+V(0,2.4,1.7),kingAt+V(0,1.3,.9),t,5.8,51,interval(t,3.2,5.5))
 end
 local function emerge(t)
  show(miniature,shrine,false);show(king,shrine,true)
  local sample=Motion.sample("emerge",math.min(t,4.8));poseKing(sample)
  for i=1,3 do
-  local p=V(1440+(i-2)*5,4,lerp(15,24,interval(t,0,3.7))+i%2)
-  pose(i,p,kingAt,"recoil",t,if i==2 then "iron_sword" else nil,i*.4)
+  local p=V(1440+(i-2)*5.4,4,lerp(13,24,interval(t,0,2.8))+i%2)
+  pose(i,p,kingAt,if t<2.8 then "back" else "recoil",t,if i==2 then "iron_sword" else nil,i*.4)
  end
  if t<4.5 then burst(kingAt+V(0,.6,0),t*1.2,C(143,119,87),"dust") else clearFX() end
- cam(V(1456,8,35),V(1451,8,27),kingAt+V(0,3,0),kingAt+V(0,11,0),t,5.05,59,(1-interval(t,3.8,5))*.95)
+ if t<1.85 then
+  cam(V(1455,7.5,16),V(1454,8,16),kingAt+V(0,2.5,0),kingAt+V(0,5,0),t,1.85,56,.85)
+ else
+  cam(V(1461,10,32),V(1457,10,28),kingAt+V(0,8,0),kingAt+V(0,11,0),t-1.85,4.15,58,(1-interval(t,3.8,5.8))*.85)
+ end
 end
 local shots={
- {7,"sunset",ridge},
- {5,"day",construction},
- {5,"day",chopping},
- {5,"sunset",forging},
- {5,"cave",caveBattle},
- {5,"deep",deepMagic},
- {5,"day",approach},
- {5,"sunset",plant},
- {5.05,"sunset",emerge},
+ {8.5,"sunset",ridge},
+ {6.3,"day",construction},
+ {6,"day",chopping},
+ {6,"sunset",forging},
+ {6.3,"cave",caveBattle},
+ {6.4,"deep",deepMagic},
+ {6,"day",approach},
+ {5.8,"sunset",plant},
+ {6,"sunset",emerge},
 }
 local duration=0;for _,s in ipairs(shots) do duration+=s[1] end
 local active=false
 local started=0
 local lastShot=0
 local function menu()
- active=false;resetProps();lighting("sunset");ridge(6.2)
+ active=false;resetProps();lighting("sunset");ridge(7.5)
  title.Visible=false;subtitle.Visible=false;veil.BackgroundTransparency=.38
  for _,bar in ipairs(bars) do bar.Visible=false end
  play.Visible=true

@@ -25,13 +25,21 @@ local function prepareCast(owner)
  local colors={Color3.fromRGB(66,104,82),Color3.fromRGB(118,88,61),Color3.fromRGB(73,85,124)}
  for i,id in ipairs({owner.UserId,156,1}) do
   local d=avatarDescription(id)
+  -- Real official dynamic heads, so companions can blink and emote.
+  if i>1 then d.Head=if i==2 then 10638267973 else 10723855306;d.Face=0 end
   local ok,m=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+  if ok and m and not m:FindFirstChildWhichIsA("FaceControls",true) then
+   d.Head=10638267973;d.Face=0
+   local faceOK,faceModel=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15) end)
+   if faceOK and faceModel then m:Destroy();m=faceModel end
+  end
   if not ok or not m then
    local fallback=Instance.new("HumanoidDescription")
    fallback.TorsoColor=colors[i];fallback.LeftArmColor=Color3.fromRGB(218,168,117);fallback.RightArmColor=fallback.LeftArmColor
    fallback.LeftLegColor=Color3.fromRGB(57,62,69);fallback.RightLegColor=fallback.LeftLegColor
-   fallback.HeadColor=fallback.LeftArmColor
-   m=Players:CreateHumanoidModelFromDescriptionAsync(fallback,Enum.HumanoidRigType.R15)
+   fallback.HeadColor=fallback.LeftArmColor;fallback.Head=10638267973
+   local fallbackOK,fallbackModel=pcall(function() return Players:CreateHumanoidModelFromDescriptionAsync(fallback,Enum.HumanoidRigType.R15) end)
+   if fallbackOK and fallbackModel then m=fallbackModel else fallback.Head=0;m=Players:CreateHumanoidModelFromDescriptionAsync(fallback,Enum.HumanoidRigType.R15) end
    fallback:Destroy()
   end
   d:Destroy()

@@ -227,4 +227,25 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree,biomeAt)
   end
  end
 end
+-- Lobby uses the same source geometry, with optional distant silhouette simplification.
+-- No changes to saved forest generation, runtime templates or RNG.
+local decorativeTemplates={}
+function Forest.decorative(variant,position,scale,yaw,distant)
+ variant=math.clamp(math.floor(variant),1,4)
+ local key=tostring(variant)..(if distant then ":far" else ":near")
+ if not decorativeTemplates[key] then
+  local m=treeTemplate(variant,false)
+  for _,p in ipairs(m:GetDescendants()) do
+   if p:IsA("BasePart") then
+    if distant and p.Name=="CanopySlope" then p:Destroy()
+    else p.CastShadow=not distant; p.CanTouch=false; p.CanCollide=not distant and p.CanCollide; p.CanQuery=p.CanCollide end
+   end
+  end
+  decorativeTemplates[key]=m
+ end
+ local m=decorativeTemplates[key]:Clone()
+ m.Name="LobbyForestTree"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ m:ScaleTo(scale); m:PivotTo(CFrame.new(position)*CFrame.Angles(0,yaw,0))
+ return m
+end
 return Forest

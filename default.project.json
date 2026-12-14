@@ -52,6 +52,9 @@
       },
       "FreeEntitlements": {
         "$path": "src/lobby/FreeEntitlements.luau"
+      },
+      "ForestV1": {
+        "$path": "src/world/ForestV1.luau"
       }
     },
     "StarterPlayer": {

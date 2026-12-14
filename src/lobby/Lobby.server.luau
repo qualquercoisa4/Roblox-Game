@@ -3,6 +3,7 @@ local RS = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")
 local Lighting = game:GetService("Lighting")
 local Config = require(RS:WaitForChild("WildsConfig"))
+local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local event = Instance.new("RemoteEvent")
 event.Name = "LobbyEvent"
 event.Parent = RS
@@ -30,9 +31,33 @@ local sand=Color3.fromRGB(144,120,84)
 part("Ground",Vector3.new(190,8,150),Vector3.new(0,-4,0),grass,Enum.Material.Grass)
 workspace.Terrain:SetMaterialColor(Enum.Material.Grass,grass)
 workspace.Terrain:SetMaterialColor(Enum.Material.Rock,stone)
-part("Path",Vector3.new(16,.2,111),Vector3.new(0,.1,5),sand,Enum.Material.Ground)
-for _,x in ipairs({-17,17}) do part("CampPath",Vector3.new(7,.12,42),Vector3.new(x,.12,4),sand,Enum.Material.Ground) end
-part("Cross path",Vector3.new(116,.2,15),Vector3.new(0,.12,-32),sand,Enum.Material.Ground)
+-- A single clear route from spawn to campfire and the three world portals.
+local V=Vector3.new
+local C=Color3.fromRGB
+local pathRng=Random.new(381)
+local function pave(name,width,z0,z1,x)
+ local center=(z0+z1)*.5
+ part(name,V(width,.20,z1-z0),V(x,.10,center),sand,Enum.Material.Ground)
+ for z=z0+2,z1-2,3.65 do
+  for j=-1,1 do
+   local q=part("SteppingSlate",V(pathRng:NextNumber(2.7,4.1),.13,pathRng:NextNumber(2.1,3.1)),V(x+j*width*.29+pathRng:NextNumber(-.45,.45),.225,z+pathRng:NextNumber(-.3,.3)),C(126+pathRng:NextInteger(-9,10),118,101),Enum.Material.Slate)
+   q.CFrame=CFrame.new(q.Position)*CFrame.Angles(0,pathRng:NextNumber(-.23,.23),0); q.CanCollide=false; q.CanQuery=false; q.CanTouch=false
+  end
+ end
+ for _,side in ipairs({-1,1}) do
+  for z=z0+1.6,z1-1,3.2 do
+   local q=part("PathEdging",V(.9,.34,3.05),V(x+side*(width*.5+.30),.17,z),C(111,105,91),Enum.Material.Rock)
+   q.CanCollide=false; q.CanTouch=false
+  end
+ end
+end
+pave("EntrancePath",15,22,62,0)
+pave("CentralPortalPath",12,-31,-15,0)
+part("Cross path",V(91,.2,10),V(0,.12,-26),sand,Enum.Material.Ground)
+for _,x in ipairs({-35,35}) do pave("SidePortalPath",10,-31,-21,x) end
+for _,side in ipairs({-1,1}) do
+ part("ShopPath",V(22,.18,6),V(side*19,.09,25),sand,Enum.Material.Ground)
+end
 local plaza=part("Plaza",Vector3.new(2,39,39),Vector3.new(0,.3,4),stone,Enum.Material.Slate)
 plaza.Shape=Enum.PartType.Cylinder
 plaza.CFrame=CFrame.new(0,.2,4)*CFrame.Angles(0,0,math.pi/2)
@@ -40,7 +65,7 @@ plaza.Size=Vector3.new(.4,39,39)
 local spawn=Instance.new("SpawnLocation")
 spawn.Name="LobbySpawn"
 spawn.Size=Vector3.new(10,1,10)
-spawn.CFrame=CFrame.lookAt(Vector3.new(0,.5,48),Vector3.new(0,.5,4))
+spawn.CFrame=CFrame.lookAt(V(0,.65,54),V(0,.65,4))
 spawn.Anchored=true
 spawn.Neutral=true
 spawn.Duration=0
@@ -63,17 +88,113 @@ local function sign(p,text,size)
 	label.Text=text
 	label.Parent=sg
 end
-local title=part("Title",Vector3.new(24,4.5,.75),Vector3.new(-22,6.2,30),wood,Enum.Material.WoodPlanks)
-sign(title,"BLANK WILDS")
-for _,dx in ipairs({-32,-12}) do part("TitleSupport",Vector3.new(.85,5.2,.85),Vector3.new(dx,2.6,30),wood,Enum.Material.Wood) end
-local info=part("Wayfinding",Vector3.new(15,2.25,.48),Vector3.new(15,3.1,30),wood,Enum.Material.WoodPlanks)
-sign(info,"MUNDOS  →") 
-for _,dx in ipairs({9,21}) do part("WayfindingPost",Vector3.new(.65,2.6,.65),Vector3.new(dx,1.3,30),wood,Enum.Material.Wood) end
 local function lantern(parent,x,y,z)
  local base=part("Lantern",Vector3.new(.7,1.1,.7),Vector3.new(x,y,z),Color3.fromRGB(233,172,78),Enum.Material.Neon,parent); base.CanCollide=false
  local cap=part("LanternCap",Vector3.new(.93,.18,.93),Vector3.new(x,y+.65,z),Color3.fromRGB(60,54,44),Enum.Material.Metal,parent); cap.CanCollide=false
- local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=21; light.Brightness=2.1; light.Shadows=false; light.Parent=base
+ local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,187,93); light.Range=14; light.Brightness=1.35; light.Shadows=false; light.Parent=base
 end
+-- Entrance arch spans the path, with open walking clearance and warm lights.
+local gate=Instance.new("Model"); gate.Name="BlankWildsEntrance"; gate.Parent=map
+local function beam(parent,name,a,b,width,depth,color,material)
+ local d=b-a
+ local q=part(name,V(width,depth,d.Magnitude+.04),(a+b)*.5,color,material,parent)
+ q.CFrame=CFrame.lookAt((a+b)*.5,b); return q
+end
+for _,side in ipairs({-1,1}) do
+ local x=side*9.5
+ part("StoneFoot",V(3,1.5,3),V(x,.75,35),stone,Enum.Material.Rock,gate)
+ part("GatePost",V(1.65,11,1.65),V(x,6.6,35),wood,Enum.Material.Wood,gate)
+ part("PostCap",V(2.2,.45,2.2),V(x,12.1,35),C(117,84,52),Enum.Material.WoodPlanks,gate)
+ beam(gate,"TimberBrace",V(x,7.5,35),V(side*6.5,10.3,35),.65,.65,wood,Enum.Material.Wood)
+ lantern(gate,x,6.8,36.25)
+end
+part("Crossbeam",V(21,1.05,1.75),V(0,11.0,35),wood,Enum.Material.Wood,gate)
+local title=part("Title",V(18.6,3.0,.75),V(0,10.85,35.8),C(77,52,33),Enum.Material.WoodPlanks,gate)
+sign(title,"BLANK WILDS")
+for _,side in ipairs({-1,1}) do
+ local q=part("LeafDecoration",V(1.15,.55,1.0),V(side*8.3,12.2,35.5),C(77,113,44),Enum.Material.LeafyGrass,gate); q.CFrame*=CFrame.Angles(0,side*.3,side*.25); q.CanCollide=false
+end
+for _,z in ipairs({47,23,-15}) do
+ for _,side in ipairs({-1,1}) do
+  local x=side*9.0
+  part("PathPost",V(.48,2.6,.48),V(x,1.3,z),wood,Enum.Material.Wood)
+  lantern(map,x,2.8,z)
+ end
+end
+
+-- Static portal geometry and light effects. Keep only one light and one particle emitter per portal.
+local function portalArt(parent,x,z,action)
+ local center=V(x,4.85,z+5.0)
+ local isWood=action=="create"; local isCrystal=action=="saved"
+ local dark=if isWood then C(102,70,41) elseif isCrystal then C(40,43,70) else C(52,39,35)
+ local trim=if isWood then C(142,107,61) elseif isCrystal then C(83,70,135) else C(83,56,43)
+ local magic=if isWood then C(157,199,77) elseif isCrystal then C(65,172,255) else C(255,112,30)
+ local accent=if isWood then C(203,215,119) elseif isCrystal then C(224,85,208) else C(255,190,68)
+ local mat=if isWood then Enum.Material.Wood else Enum.Material.Rock
+ local function deco(n,sz,cf,col,material)
+  local p=part(n,sz,cf.Position,col,material,parent); p.CFrame=cf
+  p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
+  return p
+ end
+ -- A dark tinted interior, luminous border and a second thinner inset.
+ local disk=deco("PortalInterior",V(.28,6.55,6.55),CFrame.new(center)*CFrame.Angles(0,math.pi/2,0),dark,Enum.Material.SmoothPlastic)
+ disk.Shape=Enum.PartType.Cylinder
+ local veil=deco("PortalVeil",V(.12,6.22,6.22),CFrame.new(center+V(0,0,.20))*CFrame.Angles(0,math.pi/2,0),magic,Enum.Material.Neon)
+ veil.Shape=Enum.PartType.Cylinder; veil.Transparency=.64
+ local inner=deco("PortalInnerGlow",V(.10,4.9,4.9),CFrame.new(center+V(0,0,.29))*CFrame.Angles(0,math.pi/2,0),accent,Enum.Material.Neon)
+ inner.Shape=Enum.PartType.Cylinder; inner.Transparency=.87
+ for i=0,11 do
+  local a=i*math.pi/6; local outward=V(math.cos(a),math.sin(a),0)
+  local cf=CFrame.new(center+outward*3.65)*CFrame.Angles(0,0,a+math.pi/2)
+  local block=deco("PortalFrame",V(1.94,.86,1.15),cf,if i%3==0 then trim else dark,mat)
+  if isWood then
+   deco("RootBand",V(1.80,.22,1.21),cf*CFrame.new(0,-.25,.04),trim,Enum.Material.Wood)
+   if i%2==0 then
+    deco("Moss",V(.9,.34,.65),cf*CFrame.new(.12,-.48,.34)*CFrame.Angles(0,0,.3),C(72,108,44),Enum.Material.LeafyGrass)
+   end
+  else
+   local col=if i%3==0 then accent else magic
+   deco("LuminousJoint",V(.13,.60,.10),cf*CFrame.new(.18,0,.61)*CFrame.Angles(0,0,.28),col,Enum.Material.Neon)
+  end
+  deco("PortalRim",V(1.70,.10,.14),CFrame.new(center+outward*3.22+V(0,0,.63))*CFrame.Angles(0,0,a+math.pi/2),if i%4==0 then accent else magic,Enum.Material.Neon)
+ end
+ local function crystal(at,height,col,tilt)
+  local cf=CFrame.new(at)*CFrame.Angles(0,math.pi/4,tilt)
+  deco("AbissaliteCrystal",V(.76,height,.76),cf*CFrame.new(0,height*.5,0),col,Enum.Material.Neon)
+  local tip=Instance.new("WedgePart"); tip.Name="CrystalTip"; tip.Size=V(.76,.55,.76)
+  tip.CFrame=cf*CFrame.new(0,height+.25,0); tip.Material=Enum.Material.Neon; tip.Color=col
+  tip.Anchored=true; tip.CanCollide=false; tip.CanQuery=false; tip.CanTouch=false; tip.CastShadow=false; tip.Parent=parent
+ end
+ for _,side in ipairs({-1,1}) do
+  if isCrystal then
+   local at=center+V(side*4.6,-3.7,.65)
+   crystal(at,2.2,magic,side*.23)
+   crystal(at+V(side*.8,0,.25),1.35,accent,-side*.34)
+   crystal(at+V(-side*.65,0,.5),.90,accent,side*.3)
+  elseif not isWood then
+   for j=0,2 do
+    local cf=CFrame.new(center+V(side*(4.1+j*.46),-3.45+j*.09,.7))*CFrame.Angles(.12*j,side*.3*j,side*.15)
+    deco("VolcanicRock",V(1.15-j*.16,.65+j*.15,1.2),cf,dark,Enum.Material.Basalt)
+    deco("LavaFissure",V(.12,.6+j*.14,.08),cf*CFrame.new(.12,.08,.63),magic,Enum.Material.Neon)
+   end
+  else
+   local a=center+V(side*4.2,-3.7,.65); local b=center+V(side*4.1,-1.8,.6)
+   local root=beam(parent,"PortalRoot",a,b,.45,.5,trim,Enum.Material.Wood); root.CanCollide=false; root.CanQuery=false; root.CanTouch=false
+   deco("RootLeaves",V(.85,.45,1.0),CFrame.new(a+V(0,.6,0))*CFrame.Angles(0,.4,side*.2),C(80,117,47),Enum.Material.LeafyGrass)
+  end
+ end
+ local lamp=Instance.new("PointLight"); lamp.Color=magic; lamp.Range=13; lamp.Brightness=1.55; lamp.Shadows=false; lamp.Parent=disk
+ local sparks=Instance.new("ParticleEmitter"); sparks.Name="PortalMotes"; sparks.Texture="rbxasset://textures/particles/sparkles_main.dds"
+ sparks.Rate=if isWood then 3 else 5; sparks.Lifetime=NumberRange.new(.7,1.5); sparks.Speed=NumberRange.new(.3,1.6)
+ sparks.SpreadAngle=Vector2.new(45,45); sparks.EmissionDirection=Enum.NormalId.Top; sparks.Acceleration=V(0,if isWood then .35 else 1.6,0)
+ sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.16),NumberSequenceKeypoint.new(1,0)})
+ sparks.Transparency=NumberSequence.new(.22,1); sparks.Color=ColorSequence.new(magic,accent); sparks.LightEmission=.8; sparks.Parent=disk
+ if action=="join" then
+  local fireAnchor=deco("PortalEmbers",V(1,1,1),CFrame.new(center+V(0,-2.6,.65)),magic,Enum.Material.Neon); fireAnchor.Transparency=1
+  local fire=Instance.new("Fire"); fire.Size=3.2; fire.Heat=4; fire.Color=accent; fire.SecondaryColor=C(255,67,18); fire.Parent=fireAnchor
+ end
+end
+
 local function portal(x,label,action,color)
  local z=-38
  local f=Instance.new("Folder"); f.Name=action; f.Parent=map
@@ -92,11 +213,12 @@ local function portal(x,label,action,color)
   r.CFrame=CFrame.new(r.Position)*CFrame.Angles(side*math.rad(24),0,0)
  end
  part("Ridge",Vector3.new(23,1,1.1),Vector3.new(x,14,z),wood,Enum.Material.Wood,f)
- local board=part("Sign",Vector3.new(18.5,2.5,.45),Vector3.new(x,9.15,z+5.95),Color3.fromRGB(64,52,36),Enum.Material.WoodPlanks,f)
+ local board=part("Sign",Vector3.new(18.5,2.5,.45),Vector3.new(x,10.0,z+6.0),Color3.fromRGB(64,52,36),Enum.Material.WoodPlanks,f)
  sign(board,label)
  for _,dx in ipairs({-7.5,7.5}) do lantern(f,x+dx,7,z+6.1) end
  local rug=part("TrailRug",Vector3.new(12,.14,5.5),Vector3.new(x,1.08,z+2),color,Enum.Material.Fabric,f); rug.CanCollide=false
- local trigger=part("Interaction",Vector3.new(8,4,3),Vector3.new(x,3,z+3),wood,Enum.Material.Wood,f); trigger.Transparency=1; trigger.CanCollide=false; trigger.CanQuery=false; trigger.CanTouch=false
+ portalArt(f,x,z,action)
+ local trigger=part("Interaction",Vector3.new(8,4,3),Vector3.new(x,3,z+7.6),wood,Enum.Material.Wood,f); trigger.Transparency=1; trigger.CanCollide=false; trigger.CanQuery=false; trigger.CanTouch=false
  local prompt=Instance.new("ProximityPrompt"); prompt.ActionText=label; prompt.ObjectText="Blank Wilds"; prompt.HoldDuration=0
  prompt.MaxActivationDistance=14; prompt.RequiresLineOfSight=false; prompt.Parent=trigger
  prompt.Triggered:Connect(function(player) event:FireClient(player,"open",action) end)
@@ -114,15 +236,42 @@ for i=0,3 do
   local q=part("BenchLeg",Vector3.new(.6,1.7,.75),(cf*CFrame.new(dx,.95,0)).Position,wood,Enum.Material.Wood); q.CFrame=cf*CFrame.new(dx,.95,0)
  end
 end
-for _,x in ipairs({-52,52}) do
- local f=Instance.new("Folder"); f.Name="Supplies"; f.Parent=map
- for i=0,2 do
-  local q=part("Crate",Vector3.new(3.5,3.3,3.4),Vector3.new(x+(i%2)*3.6,1.65+math.floor(i/2)*3.3,12),wood,Enum.Material.WoodPlanks,f)
-  q.CFrame=CFrame.new(q.Position)*CFrame.Angles(0,i*.12,0)
+-- Two small shopfronts, decorative until the shop system is specified.
+local function shop(x,accent)
+ local z=13
+ local f=Instance.new("Model"); f.Name=if x<0 then "LeftShop" else "RightShop"; f.Parent=map
+ part("ShopFoundation",V(17, .7, 13),V(x,.35,z),stone,Enum.Material.Slate,f)
+ local sideColor=C(113,79,48)
+ for _,side in ipairs({-1,1}) do
+  for _,dz in ipairs({-5,5}) do
+   part("ShopPost",V(.95,7,.95),V(x+side*7,4.2,z+dz),wood,Enum.Material.Wood,f)
+  end
+  part("ShopSide",V(.65,5.9,10),V(x+side*7,3.7,z),sideColor,Enum.Material.WoodPlanks,f)
  end
- local pole=part("TorchPost",Vector3.new(.6,6,.6),Vector3.new(x,3,18),wood,Enum.Material.Wood,f)
- lantern(f,x,6,18)
+ part("ShopBack",V(14,6.1,.65),V(x,3.8,z-5),sideColor,Enum.Material.WoodPlanks,f)
+ for _,side in ipairs({-1,1}) do
+  local roof=part("ShopRoof",V(17,.55,7.2),V(x,8.4,z+side*2.9),C(79,58,40),Enum.Material.WoodPlanks,f)
+  roof.CFrame=CFrame.new(roof.Position)*CFrame.Angles(side*math.rad(23),0,0)
+ end
+ part("ShopRidge",V(17,.6,.8),V(x,9.75,z),wood,Enum.Material.Wood,f)
+ part("CounterBase",V(12,2.2,1.65),V(x,1.8,z+4.3),wood,Enum.Material.WoodPlanks,f)
+ part("Countertop",V(12.6,.38,2.1),V(x,3.1,z+4.3),C(146,105,65),Enum.Material.WoodPlanks,f)
+ for i=0,5 do
+  local q=part("Awning",V(2.05,.16,3.4),V(x+(i-2.5)*2.05,6.05,z+5.95),if i%2==0 then accent else C(205,189,149),Enum.Material.Fabric,f)
+  q.CFrame=CFrame.new(q.Position)*CFrame.Angles(.22,0,0); q.CanCollide=false
+ end
+ local board=part("ShopSign",V(10,1.65,.5),V(x,7.5,z+5.8),C(67,47,32),Enum.Material.WoodPlanks,f)
+ sign(board,"LOJA")
+ local note=part("ComingSoon",V(5,.85,.12),V(x,2.3,z+5.18),C(75,55,40),Enum.Material.WoodPlanks,f)
+ sign(note,"EM BREVE")
+ lantern(f,x-6.45,5.2,z+5.7); lantern(f,x+6.45,5.2,z+5.7)
+ for _,side in ipairs({-1,1}) do
+  local q=part("Crate",V(1.6,1.55,1.7),V(x+side*5.1,1.5,z+1.8),C(130,92,51),Enum.Material.WoodPlanks,f); q.CFrame*=CFrame.Angles(0,side*.13,0)
+  local bottle=part("DisplayJar",V(.56,.85,.56),V(x+side*2.3,3.73,z+4.2),accent,Enum.Material.Glass,f); bottle.Transparency=.18
+  part("Cork",V(.35,.22,.35),V(x+side*2.3,4.23,z+4.2),wood,Enum.Material.Wood,f)
+ end
 end
+shop(-35,C(73,111,128)); shop(35,C(144,77,59))
 local fireBase=part("Fire base",Vector3.new(1,9,9),Vector3.new(0,.7,4),stone,Enum.Material.Cobblestone)
 fireBase.Shape=Enum.PartType.Cylinder
 fireBase.CFrame=CFrame.new(0,.7,4)*CFrame.Angles(0,0,math.pi/2)
@@ -141,33 +290,27 @@ fire.SecondaryColor=Color3.fromRGB(255,80,30)
 fire.Parent=ember
 local light=Instance.new("PointLight")
 light.Color=Color3.fromRGB(255,174,85)
-light.Range=34
-light.Brightness=3.3
+light.Range=27
+light.Brightness=2.25
 light.Shadows=false
 light.Parent=ember
 local rng=Random.new(732)
 local function tree(x,z)
- local h=rng:NextNumber(13,20)
- local bark=part("Trunk",Vector3.new(h,1.9,1.9),Vector3.new(x,h*.5,z),wood,Enum.Material.Wood); bark.Shape=Enum.PartType.Cylinder; bark.CFrame=CFrame.new(bark.Position)*CFrame.Angles(0,0,math.pi/2)
- local palette={Color3.fromRGB(55,84,44),Color3.fromRGB(69,104,52),Color3.fromRGB(82,117,60)}
- for tier=1,3 do
-  local width=(4-tier)*3.4
-  local center=Vector3.new(x,h*.61+tier*3,z)
-  -- Faceted silhouettes rather than disconnected green balls.
-  local core=part("Crown",Vector3.new(width*1.35,3.6,width*1.35),center,palette[tier],Enum.Material.LeafyGrass); core.CanCollide=false; core.CanQuery=false; core.CanTouch=false
-  for q=0,3 do
-   local angle=q*math.pi/2
-   local leaf=Instance.new("WedgePart"); leaf.Name="CanopySlope"; leaf.Size=Vector3.new(width,3.8,width*.5); leaf.Anchored=true; leaf.CanCollide=false; leaf.CanTouch=false; leaf.CanQuery=false
-   leaf.CFrame=CFrame.new(center+Vector3.new(math.sin(angle)*width*.49,0,math.cos(angle)*width*.49))*CFrame.Angles(0,angle,0)
-   leaf.Color=palette[tier]; leaf.Material=Enum.Material.LeafyGrass; leaf.Parent=map
-  end
- end
+ local m=Forest.decorative(rng:NextInteger(1,3),V(x,-.45,z),rng:NextNumber(.72,.98),rng:NextNumber(0,math.pi*2),false)
+ m.Parent=map
 end
-for i=1,32 do
- local x,z
- if i<=18 then x=(if i%2==0 then 1 else -1)*rng:NextNumber(71,88); z=rng:NextNumber(-62,63)
- else x=rng:NextNumber(-82,82); z=(if i%2==0 then 1 else -1)*rng:NextNumber(57,69) end
- if math.abs(x)>30 or z<0 then tree(x,z) end
+-- Frame the camp and keep the entrance, shops and portal signs unobstructed.
+for _,side in ipairs({-1,1}) do
+ for i=0,7 do tree(side*(58+rng:NextNumber(-3,5)),-52+i*15+rng:NextNumber(-2,2)) end
+ for i=0,3 do tree(side*(13+i*15)+rng:NextNumber(-2,2),-60-rng:NextNumber(0,5)) end
+ for i=0,1 do tree(side*(29+i*17),58+rng:NextNumber(-2,2)) end
+end
+-- Small rocks and grass clusters only off paths, keeping the centre clean.
+for i=1,22 do
+ local side=if i%2==0 then 1 else -1
+ local x=side*rng:NextNumber(13,25); local z=rng:NextNumber(34,59)
+ local q=part("TrailStone",V(rng:NextNumber(.7,1.6),.45,rng:NextNumber(.7,1.5)),V(x,.2,z),C(97,103,88),Enum.Material.Rock)
+ q.Shape=Enum.PartType.CornerWedge; q.CFrame*=CFrame.Angles(0,rng:NextNumber(0,6.28),0); q.CanCollide=false; q.CanQuery=false; q.CanTouch=false
 end
 -- Approved exhibition models remain archived in source; no test tree obstructs the lobby.
 -- Layered natural ridge behind the camp and invisible perimeter collision.
@@ -202,24 +345,18 @@ for ring=1,2 do
   mound.Shape=Enum.PartType.Ball; mound.CanCollide=false; mound.CanTouch=false; mound.CanQuery=false; mound.CastShadow=false
  end
 end
--- Simple distant conifer silhouettes; no physics, no shadows, no scripts.
-for i=0,95 do
- local angle=i*2*math.pi/96+landscape:NextNumber(-.025,.025)
- local radius=landscape:NextNumber(100,135)
+-- Distant trees reuse simplified silhouettes from the same survival forest.
+for i=0,39 do
+ local angle=i*2*math.pi/40+landscape:NextNumber(-.03,.03)
+ local radius=landscape:NextNumber(105,132)
  local x,z=math.cos(angle)*radius,math.sin(angle)*radius*.85
- local h=landscape:NextNumber(13,24)
- local trunk=part("DistantTrunk",Vector3.new(1.1,h,1.1),Vector3.new(x,h*.5+7,z),wood,Enum.Material.Wood,backdrop)
- trunk.CanCollide=false; trunk.CanQuery=false; trunk.CanTouch=false; trunk.CastShadow=false
- for tier=1,2 do
-  local w=h*(if tier==1 then .52 else .36)
-  local crown=part("DistantPine",Vector3.new(w,h*.65,w),Vector3.new(x,7+h*(.55+tier*.22),z),Color3.fromRGB(35,54,40),Enum.Material.SmoothPlastic,backdrop)
-  crown.Shape=Enum.PartType.Ball; crown.CanCollide=false; crown.CanQuery=false; crown.CanTouch=false; crown.CastShadow=false
- end
+ local m=Forest.decorative(landscape:NextInteger(1,4),V(x,6,z),landscape:NextNumber(.85,1.15),angle,true)
+ m.Parent=backdrop
 end
 -- Lobby-only night: no time-of-day loop and no survival lighting changes.
 Lighting.ClockTime=0.25
 Lighting.Brightness=1.35
-Lighting.ExposureCompensation=-0.12
+Lighting.ExposureCompensation=-0.28
 Lighting.OutdoorAmbient=Color3.fromRGB(70,85,116)
 Lighting.Ambient=Color3.fromRGB(53,61,83)
 Lighting.EnvironmentDiffuseScale=0.25

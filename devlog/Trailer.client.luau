@@ -80,7 +80,7 @@ end
 for x=-142,142,19 do for z=-145,-37,19 do
  local xx=x+rng:NextNumber(-5,5);local zz=z+rng:NextNumber(-4,4)
  tree(hill,V(xx,ground(xx,zz),zz),rng:NextNumber(.63,1.04),rng:NextInteger(1,3),rng:NextNumber(0,6.28))
-end end
+end task.wait() end
 for _,side in ipairs({-1,1}) do for z=-20,76,23 do
  local x=side*rng:NextNumber(32,73)
  tree(hill,V(x,ground(x,z),z),rng:NextNumber(.7,1),rng:NextInteger(1,3),rng:NextNumber(0,6.28))
@@ -95,6 +95,7 @@ local function decorateForest(parent,cx,exclude)
  for i=1,38 do
   local ang=rng:NextNumber(0,2*PI);local r=rng:NextNumber(exclude,83);local x,z=math.cos(ang)*r,math.sin(ang)*r
   tree(parent,V(cx+x,level(x,z),z),rng:NextNumber(.63,1.03),rng:NextInteger(1,3),rng:NextNumber(0,6.28))
+  if i%8==0 then task.wait() end
  end
 end
 decorateForest(village,360,33)
@@ -312,7 +313,7 @@ local function resetProps()
  felled:PivotTo(treeCF);show(felled,village,true);show(stump,village,false)
  for _,m in ipairs(logs) do show(m,village,false) end
  show(forged,village,false);show(ingot,village,true)
- show(miniature,shrine,false);show(king,shrine,false);poseKing(Motion.sample("emerge",0));clearFX()
+ show(miniature,shrine,false);show(king,shrine,false);clearFX()
  for _,m in ipairs(mobs) do show(m.model,caves,true);m.model:PivotTo(CFrame.new(m.pos)) end
  abyss.model:PivotTo(CFrame.new(abyss.pos));show(abyss.model,deep,true)
 end

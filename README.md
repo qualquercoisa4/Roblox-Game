@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.46
+# Blank Wilds 0.1.47
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -319,3 +319,6 @@ Alternates the existing aimed crystal spike volley on a normal landing with a te
 
 ### 0.1.46 — Large biome regions and safe surface migration
 Surface revision 7 uses low-frequency warped regional boundaries calibrated to equal chunk-centre quotas, with a contiguous starter forest and seed-dependent orientation. No repeated small climate patches. Stronger broad-scale river meanders, retaining continuous path samples, width variation and the spatial index. Existing worlds capture the previous surface version and freeze explored/cartographed terrain, edits, player positions, cached ancestral sites, saved ruin/boss footprints and nearby explored coastline; the unexplored side blends over 192 studs into the new height field and tapers old/new channels. Existing underground revisions remain unchanged. Previously persisted /reveal coverage cannot reliably be distinguished from actual discoveries and is conservatively retained; future /reveal uses a session-only overlay, not exploration history. Existing ruins and their inventories stay where saved. Tests include connectivity, quotas, immutable old heights/biomes/rivers and mixed seams; runtime visual and startup checks remain necessary.
+
+### 0.1.47 — Complimentary Free mode access
+Add creator-authorized entitlement for the exact Roblox username eunascifeio, resolved and pinned to its numeric UserId by the existing server-side grant mechanism. Existing grant and paid pass remain unchanged.

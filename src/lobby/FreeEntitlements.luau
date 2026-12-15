@@ -6,7 +6,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Pass=require(RS:WaitForChild("FreePass"))
 local store=DSS:GetDataStore("BlankWilds_FreeEntitlements_v1")
 local M={}
-local grants={{key="grant_001",username="carlaolegalzao"}}
+local grants={{key="grant_001",username="carlaolegalzao"},{key="grant_002",username="eunascifeio"}}
 local resolved={}
 local function resolve(grant)
  if resolved[grant.key] then return resolved[grant.key] end

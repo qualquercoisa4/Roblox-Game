@@ -1,7 +1,7 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=7,cave=2,deep=2}}
+local H={Current={surface=8,cave=2,deep=2}}
 -- Revision 7 migrates only unprotected surface chunks, unlike revisions 5/6.
 local function target(layout,which) return H.Current[which] end
 local names={"surface","cave","deep"}
@@ -112,9 +112,11 @@ end
 -- Seed the surface history from immutable historical natural and snow masks.
 function H.surface(layout)
  local state=layout.generationHistory.layers.surface
- if state.current==7 then return false end
+ if state.current==8 then return false end
  if not state.current then
-  if layout.biomeRevision==7 then state.current=7; state.epochs={}; return true end
+  if layout.biomeRevision==8 then state.current=8; state.epochs={}; return true end
+  if layout.biomeRevision==7 then state.current=7; state.epochs={} 
+  else
   if layout.biomeRevision==5 or layout.biomeRevision==6 then state.current=layout.biomeRevision; state.epochs={}
   else
    state.epochs={
@@ -124,8 +126,10 @@ function H.surface(layout)
    state.current=3
    H.upgrade(layout,"surface",3,4)
   end
+  end
  end
- layout.surfaceBaseRevision=state.current
+ local previous=state.current
+ if previous<7 then layout.surfaceBaseRevision=previous end
  -- Preserve the coastline height sampled by an already explored ocean chunk.
  local b=layout.bounds
  for x=b.minX-5,b.maxX+5 do for z=b.minZ-5,b.maxZ+5 do
@@ -133,13 +137,15 @@ function H.surface(layout)
    Layout.mark(state,math.clamp(x,b.minX,b.maxX),math.clamp(z,b.minZ,b.maxZ))
   end
  end end
- H.upgrade(layout,"surface",state.current,7)
+ if previous<7 then H.upgrade(layout,"surface",previous,7) end
+ layout.surfaceMigrated8=true
+ H.upgrade(layout,"surface",7,8)
  -- Empty ancestral site caches are reusable only if their whole region is new.
  for k,site in pairs(layout.ancestralSites or {}) do
   if site==false then
    local tx,tz=coords(k); local fresh=tx~=nil
    if fresh then for x=tx*5,tx*5+4 do for z=tz*6,tz*6+5 do
-    if H.versionAt(layout,"surface",x,z)<7 then fresh=false end
+    if H.versionAt(layout,"surface",x,z)<8 then fresh=false end
    end end end
    if fresh then layout.ancestralSites[k]=nil end
   end

@@ -110,6 +110,114 @@ local function regionalClimate(seed,bounds)
  end
  return biome,aridity
 end
+-- Revision 8: macro-climate provinces with controlled repetition, not a
+-- four-way partition or pixelwise climate noise. Seeded well-spaced centres
+-- guarantee broad interior areas; continuous two-scale warping shapes borders.
+local function provinceClimate(seed,bounds)
+ local r=rng(seed+5931749)
+ local x0,z0=bounds.minX*64,bounds.minZ*64
+ local width,depth=(bounds.maxX-bounds.minX+1)*64,(bounds.maxZ-bounds.minZ+1)*64
+ local span=math.min(width,depth)
+ local target=if span<=4096 then 8 elseif span<=8192 then 10 else 13
+ local sx,sz=r(-900,900),r(-900,900)
+ local angle=r(0,math.pi*2)
+ local sites={{u=.5,v=.5,w=1.12,biome="forest",area=0}}
+ -- Best-candidate sampling avoids both a regular grid and tightly clustered seeds.
+ for i=2,target do
+  local best,score
+  for _=1,48 do
+   local u,v=r(.075,.925),r(.075,.925)
+   local nearest=math.huge
+   for _,p in ipairs(sites) do nearest=math.min(nearest,(u-p.u)^2+(v-p.v)^2) end
+   local merit=nearest*r(.82,1.18)
+   if not score or merit>score then best={u=u,v=v,w=r(.91,1.10),area=0}; score=merit end
+  end
+  sites[i]=best
+ end
+ local function warped(u,v)
+  local d=math.sqrt((u-.5)^2+(v-.5)^2)
+  local fade=smooth(.045,.14,d)
+  local a=math.noise(u*3.1+sx,v*3.1+sz,17.3)*.112+math.noise(u*8.4+sx,v*8.4+sz,7.7)*.024
+  local b=math.noise(u*3.1+sz,v*3.1-sx,31.2)*.112+math.noise(u*8.4+sz,v*8.4-sx,9.1)*.024
+  return u+a*fade,v+b*fade
+ end
+ local function nearest(u,v)
+  local a,b=warped(u,v)
+  local winner,dist=1,math.huge
+  for i,p in ipairs(sites) do
+   local d=((a-p.u)^2+(b-p.v)^2)/p.w
+   if d<dist then winner,dist=i,d end
+  end
+  return winner
+ end
+ -- Estimate province areas once on a small stratified grid. All four biomes
+ -- get a principal province, then remaining provinces favour underrepresented
+ -- climates. Relax quotas to retain natural shapes and different world layouts.
+ local samples=48
+ local grid={}; local adjacent={}
+ for i=1,#sites do adjacent[i]={} end
+ for z=0,samples-1 do for x=0,samples-1 do
+  local id=nearest((x+.5)/samples,(z+.5)/samples)
+  local p=sites[id]; p.area+=1/(samples*samples)
+  local k=z*samples+x+1; grid[k]=id
+  local function edge(other)
+   if other and other~=id then adjacent[id][other]=true; adjacent[other][id]=true end
+  end
+  if x>0 then edge(grid[k-1]) end
+  if z>0 then edge(grid[k-samples]) end
+ end end
+ local totals={forest=sites[1].area,snow=0,desert=0,jungle=0}
+ local function preference(p,name)
+  local heat=((p.u-.5)*math.cos(angle)+(p.v-.5)*math.sin(angle))*.95
+       +math.noise(p.u*2+sx,p.v*2+sz,50)*.22
+  local moisture=math.noise(p.u*2.5+sz,p.v*2.5-sx,60)
+  if name=="snow" then return -heat
+  elseif name=="desert" then return heat-moisture*.24
+  elseif name=="jungle" then return heat+moisture*.24
+  else return .22-math.abs(heat) end
+ end
+ local order={"snow","desert","jungle"}
+ if r(0,1)<.5 then order[2],order[3]=order[3],order[2] end
+ for _,name in ipairs(order) do
+  local best,value
+  for i,p in ipairs(sites) do
+   if not p.biome then
+    local score=p.area*3+preference(p,name)*.38
+    if not value or score>value then best=i; value=score end
+   end
+  end
+  sites[best].biome=name; totals[name]+=sites[best].area
+ end
+ local remaining={}
+ for i,p in ipairs(sites) do if not p.biome then remaining[#remaining+1]=i end end
+ table.sort(remaining,function(a,b) if sites[a].area==sites[b].area then return a<b end; return sites[a].area>sites[b].area end)
+ local names={"forest","snow","desert","jungle"}
+ for _,i in ipairs(remaining) do
+  local p=sites[i]; local best,value
+  for _,name in ipairs(names) do
+   local joins=false
+   for j in pairs(adjacent[i]) do if sites[j].biome==name then joins=true; break end end
+   -- Prefer a separated repeat when the area budgets are close, but still
+   -- permit neighbouring provinces to merge into a larger main biome.
+   local score=totals[name]-preference(p,name)*.07+(if joins then .035 else 0)
+   if not value or score<value then best=name; value=score end
+  end
+  p.biome=best; totals[best]+=p.area
+ end
+ local function biome(x,z)
+  return sites[nearest((x-x0)/width,(z-z0)/depth)].biome
+ end
+ local function aridity(x,z)
+  local u,v=warped((x-x0)/width,(z-z0)/depth)
+  local desert,other=math.huge,math.huge
+  for _,p in ipairs(sites) do
+   local d=((u-p.u)^2+(v-p.v)^2)/p.w
+   if p.biome=="desert" then desert=math.min(desert,d) else other=math.min(other,d) end
+  end
+  return 1-smooth(-.018,.018,desert-other)
+ end
+ return biome,aridity
+end
 function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  local r=rng(seed+2847021)
  local minX,maxX=bounds.minX*64,(bounds.maxX+1)*64
@@ -149,7 +257,8 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  end
  local balancedBiome,balancedAridity
  if revision==5 or revision==6 then balancedBiome,balancedAridity=balancedClimate(seed,bounds)
- elseif revision==7 then balancedBiome,balancedAridity=regionalClimate(seed,bounds) end
+ elseif revision==7 then balancedBiome,balancedAridity=regionalClimate(seed,bounds)
+ elseif revision==8 then balancedBiome,balancedAridity=provinceClimate(seed,bounds) end
  local function climate(x,z)
   if balancedAridity then return balancedAridity(x,z) end
   local wx=x+math.noise(x/span*5+shift,z/span*5,1.4)*span*.20+math.noise(x/230,z/230+shift,2.1)*38
@@ -166,8 +275,8 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  local courses={}
  -- Independent local noise per course; no fixed repeated sine wave or shared phase.
  -- The longitudinal coordinate remains monotonic, so a branch cannot loop over itself.
- local organic=revision==6 or revision==7
- local stronger=revision==7
+ local organic=revision==6 or revision==7 or revision==8
+ local stronger=revision==7 or revision==8
  local function organicCourse(ax,az,bx,bz,cx,cz,width,phase)
   local dx,dz=cx-ax,cz-az
   local length=math.max(1,math.sqrt(dx*dx+dz*dz))
@@ -352,23 +461,24 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
 end
 -- Stable mixed surface: old chunks are byte-for-byte sampled through their
 -- historical model. Only the new side of a seam receives the height blend.
-function M.mixed(seed,bounds,frozen,versionAt,oldRevision)
+function M.mixed(seed,bounds,frozen,versionAt,oldRevision,newRevision,previousModel)
+ local revision=newRevision or 7
  local function prior(x,z)
-  local v=versionAt(x,z); return if v>=7 then oldRevision else v
+  local v=versionAt(x,z); return if v>=revision then oldRevision else v
  end
  local function inside(x,z) return x>=bounds.minX and x<=bounds.maxX and z>=bounds.minZ and z<=bounds.maxZ end
- local old=M.new(seed,bounds,frozen,function(x,z) return inside(x,z) and prior(x,z)>=3 end,function(x,z) return inside(x,z) and prior(x,z)>=4 end,if oldRevision>=5 then oldRevision else nil)
- local fresh=M.new(seed,bounds,frozen,nil,nil,7)
+ local old=previousModel or M.new(seed,bounds,frozen,function(x,z) return inside(x,z) and prior(x,z)>=3 end,function(x,z) return inside(x,z) and prior(x,z)>=4 end,if oldRevision>=5 then oldRevision else nil)
+ local fresh=M.new(seed,bounds,frozen,nil,nil,revision)
  local cache={}; local count=0
  local function weight(x,z)
   local cx,cz=math.floor(x/64),math.floor(z/64)
-  if versionAt(cx,cz)<7 then return 0 end
+  if versionAt(cx,cz)<revision then return 0 end
   local k=key(cx,cz); local near=cache[k]
   if near==nil then
    if count>=4096 then table.clear(cache); count=0 end
    near={}
    for dx=-3,3 do for dz=-3,3 do
-    if versionAt(cx+dx,cz+dz)<7 then near[#near+1]={cx+dx,cz+dz} end
+    if versionAt(cx+dx,cz+dz)<revision then near[#near+1]={cx+dx,cz+dz} end
    end end
    if #near==0 then near=false end
    cache[k]=near; count+=1
@@ -412,5 +522,12 @@ function M.mixed(seed,bounds,frozen,versionAt,oldRevision)
   if d<w+5 and height<l-.15 then return math.floor(l*4+.5)/4 end
  end
  return model
+end
+-- Reconstruct the actual revision-7 mixed surface before applying revision 8.
+-- Merely choosing a raw revision-7 model would erase older blended seams.
+function M.mixed8(seed,bounds,frozen,versionAt,baseRevision)
+ local function version7(x,z) return math.min(7,versionAt(x,z)) end
+ local previous=if baseRevision then M.mixed(seed,bounds,frozen,version7,baseRevision) else M.new(seed,bounds,frozen,nil,nil,7)
+ return M.mixed(seed,bounds,frozen,versionAt,7,8,previous)
 end
 return M

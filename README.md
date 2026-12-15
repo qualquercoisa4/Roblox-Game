@@ -1,4 +1,4 @@
-# Blank Wilds 0.1.47
+# Blank Wilds 0.1.48
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -322,3 +322,6 @@ Surface revision 7 uses low-frequency warped regional boundaries calibrated to e
 
 ### 0.1.47 — Complimentary Free mode access
 Add creator-authorized entitlement for the exact Roblox username eunascifeio, resolved and pinned to its numeric UserId by the existing server-side grant mechanism. Existing grant and paid pass remain unchanged.
+
+### 0.1.48 — Natural macro-climate provinces
+Surface revision 8 uses 8/10/13 well-spaced seeded province centres by world size, two-scale continuous boundary warping, approximate area balancing and climate preferences for snow, desert and jungle. At least one principal province per biome, plus secondary provinces that can merge or recur naturally; exact 25% quotas intentionally relaxed. Central forest remains beginner-friendly. Revision-7 river paths and water rules are retained. Existing worlds migrate only unprotected chunks, reconstructing the actual previous mixed surface (including revision-6/7 seams) before blending over 192 studs. Old reveal protection remains conservative. No new biomes, resource recipes, caves, or entitlement changes. Automated macro-region, hydrology and migration checks; runtime map appearance requires playtest.

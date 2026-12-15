@@ -15,5 +15,12 @@
 - Preserve existing saves, gameplay, and translations unless explicitly asked to change them.
 - Use the connected GitHub repository, check current main before writing, record versions in README, and report verified deployment status rather than assuming publication.
 
+## Release policy (mandatory)
+
+- All gameplay changes go first to branch `devlog-private`, published only to the private Devlog experience (universe 10787517308, lobby 132722897772613). Never edit or publish main for unapproved changes.
+- Test the private lobby and survival together; the publisher validates privacy and distinct universe ownership, injects test teleport routes into the build only, and enables free-mode testing without production purchases. DataStore and MemoryStore are universe-local; do not copy player saves.
+- Promote the tested commit to main ONLY after the creator explicitly approves the release. The main workflow publishes only with a deliberate [release-approved] commit marker or explicit release_approved manual dispatch on main. Record the tested commit and release status. Do not promote test-only IDs, perks or old devlog assets.
+- The historic trailer/thumbnail/prototype branch content is retained in Git history; the Devlog experience now hosts the complete game.
+
 ## Generator compatibility (mandatory)
 - Use `GenerationHistory` per layer for new generator revisions; retain immutable implementations and existing version masks. Never edit a published generator in place if that would change protected terrain. Explicitly dispatch new revisions and add seamless transition logic, including surface climate/hydrology, entrances, resource site IDs and cartography. Existing surface natural/snow snapshots remain supported. Capture all member map/visit and modification evidence before migration; additive content may be inserted only when its footprint is safe. Test old and new saves, mixed seams, depletion and idempotence before publication.

@@ -328,3 +328,7 @@ Surface revision 8 uses 8/10/13 well-spaced seeded province centres by world siz
 
 ### 0.1.49 — Jungle carnivore and river tint
 A deterministic subset of tall jungle trees hosts an articulated hanging predator. Telegraph, lunge, bite, retract and recovery; 48 base health, 90 base bite damage before difficulty and armor. Water and Free mode prevent bites; solid geometry blocks the lunge. Killing the plant or felling its host claims the same persistent resource and drops 4–8 vines before difficulty loot scaling. Ordinary jungle trees no longer drop vines. Additive tree attributes preserve terrain, tree/hive IDs and saved structures. Client-side faceted head, two independent jaws, teeth, leaves and segmented flexible stem. Jungle river strips gradually blend blue to green without changing water height, river routes or ice. Bee scroll marks only within 28 studs and releases beyond 32; autonomous seek and damage unchanged. Live visual, combat and multiplayer verification still needed.
+
+## Development and release environments
+
+Private playtest: https://www.roblox.com/games/132722897772613 — branch `devlog-private`, full lobby and survival. Test saves/sessions are separate by universe. Free mode available in the private build without purchases. Main is stable production; publish only after explicit creator approval with `[release-approved]` or manual `release_approved`. The publish script validates private universe ownership and injects staging routes into the temporary build, never into promoted gameplay source.

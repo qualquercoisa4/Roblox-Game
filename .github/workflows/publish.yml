@@ -1,13 +1,17 @@
-name: Publicar Blank Wilds no Roblox
+name: Blank Wilds — testes e publicação aprovada
 on:
   workflow_dispatch:
     inputs:
+      release_approved:
+        description: 'Confirm explicit approval to publish MAIN to production'
+        type: boolean
+        default: false
       world_only:
         description: 'Publish only the existing survival place; keep lobby unchanged'
         type: boolean
         default: false
   push:
-    branches: [main]
+    branches: [main, devlog-private]
     paths:
       - 'default.project.json'
       - 'src/**'
@@ -17,10 +21,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: roblox-106517157314333
+  group: blank-wilds-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   publish:
+    if: >-
+      github.ref == 'refs/heads/devlog-private' ||
+      (github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.release_approved) ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[release-approved]'))))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -63,16 +71,22 @@ jobs:
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
           unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
           chmod +x /tmp/rojo-bin/rojo
-      - name: Provision and publish places
+      - name: Publish approved production release
+        if: github.ref == 'refs/heads/main'
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           WORLD_PLACE_ID: ${{ vars.WORLD_PLACE_ID }}
           PUBLISH_WORLD_ONLY: ${{ (github.event_name == 'workflow_dispatch' && inputs.world_only) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[world-only]')) }}
         run: python3 deploy/publish.py
+      - name: Publish complete private test experience
+        if: github.ref == 'refs/heads/devlog-private'
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 deploy/publish_test.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: BlankWilds-places
+          name: BlankWilds-${{ github.ref_name }}-places
           path: |
             *.rbxl
             world-place-id.txt

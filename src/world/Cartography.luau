@@ -16,11 +16,12 @@ local function inside(x,z,which)
  local pad=if which=="surface" then 6 else 0
  return x>=(bounds.minX-pad)*64 and x<(bounds.maxX+pad+1)*64 and z>=(bounds.minZ-pad)*64 and z<(bounds.maxZ+pad+1)*64
 end
-local function sample(s,which,ix,iz)
+local function sample(s,which,ix,iz,preview)
  local x,z=(ix+.5)*s.data.step,(iz+.5)*s.data.step
  if not inside(x,z,which) then return end
- local tiles=s.data[which]
+ local tiles=if preview then s.preview[which] else s.data[which]
  if Rules.get(tiles,ix,iz)~=Rules.Unknown then return end
+ if preview and Rules.get(s.data[which],ix,iz)~=Rules.Unknown then return end
  local color
  if which=="deep" then
   local _,clearance=Deep.height(x,z); color=Rules.deepColor(clearance)
@@ -30,7 +31,10 @@ local function sample(s,which,ix,iz)
   local biome,h,wet=Chunk.mapSample(x,z); color=Rules.color(biome,h,wet)
  end
  local k=Rules.put(tiles,ix,iz,color)
- if k then s.dirty[which][k]=true; History.note(record.layout,which,math.floor(x/64),math.floor(z/64),0) end
+ if k then
+  s.dirty[which][k]=true
+  if not preview then History.note(record.layout,which,math.floor(x/64),math.floor(z/64),0) end
+ end
 end
 local function gateAt(s,which,g,k)
  local x,z
@@ -81,7 +85,7 @@ function Map.add(p,saved)
  data.caveGeometry=geometry
  for id in pairs(data.gates.deep) do local x,z=id:match("^deep:(-?%d+):(-?%d+)$"); if not x or not Deep.isOpen(tonumber(x),tonumber(z)) then data.gates.deep[id]=nil end end
  saved.cartography=data
- local s={data=data,dirty={surface={},cave={},deep={}},gateDirty=true,lastRequest=-10}
+ local s={data=data,preview={surface={},cave={},deep={}},dirty={surface={},cave={},deep={}},gateDirty=true,lastRequest=-10}
  if not data.migrated and p.UserId==owner then
   local old={}
   for k,tile in pairs(oldExploration) do
@@ -110,7 +114,7 @@ function Map.reveal(p,admin)
    local count=0
    for z=minZ,maxZ do for x=minX,maxX do
     if states[p]~=s or not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") then s.revealing=false; return end
-    sample(s,which,x,z); count+=1
+    sample(s,which,x,z,true); count+=1
     if count%128==0 then task.wait() end
    end end
   end
@@ -119,6 +123,23 @@ function Map.reveal(p,admin)
  return true
 end
 function Map.remove(p) states[p]=nil end
+-- Actual discovery wins over the session-only reveal overlay.
+local function displayedTile(s,which,k)
+ local real=s.data[which][k]; local preview=s.preview[which][k]
+ if not real then return preview end
+ if not preview then return real end
+ local out={}
+ for i=1,256 do
+  local a=real:sub(i,i); out[i]=if a==Rules.Unknown then preview:sub(i,i) else a
+ end
+ return table.concat(out)
+end
+local function displayedTiles(s,which)
+ local tiles={}
+ for k in pairs(s.data[which]) do tiles[k]=displayedTile(s,which,k) end
+ for k in pairs(s.preview[which]) do if not tiles[k] then tiles[k]=displayedTile(s,which,k) end end
+ return tiles
+end
 local function sendTiles(p,which,tiles,filter)
  local out={}; local count=0
  for k,value in pairs(tiles) do
@@ -134,7 +155,7 @@ event.OnServerEvent:Connect(function(p,action)
  if action~="sync" or not s or not ready(p) or os.clock()-s.lastRequest<3 then return end
  s.lastRequest=os.clock(); s.synced=true
  event:FireClient(p,"init",s.data.step,bounds)
- sendTiles(p,"surface",s.data.surface); sendTiles(p,"cave",s.data.cave); sendTiles(p,"deep",s.data.deep)
+ sendTiles(p,"surface",displayedTiles(s,"surface")); sendTiles(p,"cave",displayedTiles(s,"cave")); sendTiles(p,"deep",displayedTiles(s,"deep"))
  event:FireClient(p,"gates",s.data.gates)
  s.dirty={surface={},cave={},deep={}}; s.gateDirty=false
 end)
@@ -177,7 +198,7 @@ function Map.tick()
    for _,which in ipairs({"surface","cave","deep"}) do
     if next(s.dirty[which]) then
      -- Send only the changed tiles, not the full explored history.
-     local delta={}; for k in pairs(s.dirty[which]) do delta[k]=s.data[which][k] end
+     local delta={}; for k in pairs(s.dirty[which]) do delta[k]=displayedTile(s,which,k) end
      sendTiles(p,which,delta); table.clear(s.dirty[which])
     end
    end

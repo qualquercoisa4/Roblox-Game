@@ -106,7 +106,12 @@ function Chunk.init(seed,size,version,record)
  end
  if layout.natural then
   local frozen={explored=layout.natural.protected}
-  natural=Natural.new(seed,layout.bounds,function(x,z) return Layout.seen(frozen,x,z) end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=4 end,if layout.biomeRevision==layout.generationHistory.layers.surface.current then layout.biomeRevision else nil)
+  local isFrozen=function(x,z) return Layout.seen(frozen,x,z) end
+  if layout.surfaceBaseRevision then
+   natural=Natural.mixed(seed,layout.bounds,isFrozen,function(x,z) return History.versionAt(layout,"surface",x,z) end,layout.surfaceBaseRevision)
+  else
+   natural=Natural.new(seed,layout.bounds,isFrozen,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=4 end,layout.generationHistory.layers.surface.current)
+  end
  end
  active.init(seed,size,layout.bounds)
  Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)

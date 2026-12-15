@@ -205,6 +205,7 @@ for _,width in ipairs({4096,8192,16384}) do
   local record={seed=seed,width=width,layout=Layout.new(width,false)}
   record.layout.biomeRevision=5
   History.prepare(record); Layout.enableNatural(record); Layout.enableSnow(record)
+  History.note(record.layout,"surface",0,0,0)
   assert(History.surface(record.layout))
   local b=record.layout.bounds
   local mask={explored=record.layout.natural.protected}
@@ -237,7 +238,7 @@ for _,width in ipairs({4096,8192,16384}) do
 end
 local oldRecord={seed=12345,width=4096,layout=Layout.new(4096,false)}
 History.prepare(oldRecord); Layout.enableNatural(oldRecord); Layout.enableSnow(oldRecord); History.surface(oldRecord.layout)
-assert(History.versionAt(oldRecord.layout,"surface",24,24)==4 and not History.surface(oldRecord.layout))
+assert(History.versionAt(oldRecord.layout,"surface",24,24)==7 and not History.surface(oldRecord.layout))
 print("Balanced biome quotas, deterministic fields, river routes and legacy revision passed")
 
 -- Organic river revision: retain quota fields and old worlds, and validate the
@@ -284,8 +285,81 @@ for _,revision in ipairs({5,6}) do
  local r={width=4096,seed=12345,layout=Layout.new(4096,false)}
  r.layout.biomeRevision=revision
  History.prepare(r); Layout.enableNatural(r); Layout.enableSnow(r)
+ History.note(r.layout,"surface",20,20,0)
  assert(History.surface(r.layout))
  assert(History.versionAt(r.layout,"surface",20,20)==revision)
+ assert(History.versionAt(r.layout,"surface",24,24)==7)
  assert(not History.prepare(r) and not History.surface(r.layout))
 end
 print("Organic rivers: reproducibility, curvature, variable widths, water and old revisions passed")
+
+-- Revision 7 uses four large regions, not independently scattered chunks.
+for _,width in ipairs({4096,8192,16384}) do
+ for _,seed in ipairs({7,12345,983127}) do
+  local record={seed=seed,width=width,layout=Layout.new(width,false)}
+  record.layout.biomeRevision=7
+  History.prepare(record); Layout.enableNatural(record); Layout.enableSnow(record)
+  assert(History.surface(record.layout) and record.layout.surfaceBaseRevision==nil)
+  local b=record.layout.bounds
+  local mask={explored=record.layout.natural.protected}
+  local frozen=function(x,z) return Layout.seen(mask,x,z) end
+  local model=Natural.new(seed,b,frozen,nil,nil,7)
+  local n=b.maxX-b.minX+1
+  local grid,counts,first={},{forest=0,snow=0,desert=0,jungle=0},{}
+  for z=0,n-1 do for x=0,n-1 do
+   local i=z*n+x+1; local biome=model.biome((x+b.minX)*64+32,(z+b.minZ)*64+32)
+   grid[i]=biome; counts[biome]+=1; first[biome]=i
+  end end
+  for name,count in pairs(counts) do
+   assert(count==n*n/4,"Quota "..name.." "..count)
+   local stack={first[name]}; local visited={[first[name]]=true}; local connected=0
+   while #stack>0 do
+    local i=table.remove(stack); connected+=1
+    local x,z=(i-1)%n,math.floor((i-1)/n)
+    for dx=-1,1 do for dz=-1,1 do
+     local xx,zz=x+dx,z+dz; local j=zz*n+xx+1
+     if xx>=0 and xx<n and zz>=0 and zz<n and not visited[j] and grid[j]==name then visited[j]=true; stack[#stack+1]=j end
+    end end
+   end
+   assert(connected==count,"Fragmented "..name)
+  end
+  assert(model.biome(0,0)=="forest")
+  for _,course in ipairs(model.courses) do
+   for i=1,#course,17 do
+    local p=course[i]; local d,w,l=model.river(p.x,p.z)
+    assert(d<.001 and w>=8 and l>=12 and l<=28)
+   end
+  end
+ end
+end
+-- Persisted revision-6 protection is immutable, including boss/ruin and edits.
+local migrated={width=4096,seed=12345,layout=Layout.new(4096,false),edits={["-12:12"]={}},members={guest={position={640,50,640},cartography={step=16,surface={["2:2"]="a"..string.rep(".",255)}}}}}
+migrated.layout.biomeRevision=6
+History.prepare(migrated); Layout.enableNatural(migrated); Layout.enableSnow(migrated)
+History.upgrade(migrated.layout,"surface",6,6)
+History.note(migrated.layout,"surface",4,4,0)
+assert(History.surface(migrated.layout))
+assert(migrated.layout.surfaceBaseRevision==6)
+assert(History.versionAt(migrated.layout,"surface",4,4)==6 and History.versionAt(migrated.layout,"surface",-12,12)==6)
+assert(History.versionAt(migrated.layout,"surface",-24,-24)==7)
+local b=migrated.layout.bounds
+local frozen=function(x,z) return Layout.seen({explored=migrated.layout.natural.protected},x,z) end
+local old=Natural.new(migrated.seed,b,frozen,nil,nil,6)
+local new=Natural.new(migrated.seed,b,frozen,nil,nil,7)
+local mixed=Natural.mixed(migrated.seed,b,frozen,function(x,z) return History.versionAt(migrated.layout,"surface",x,z) end,6)
+for dx=2,62,8 do for dz=2,62,8 do
+ local x,z=4*64+dx,4*64+dz
+ local height=old.height(x,z,65,false)
+ assert(mixed.height(x,z,65,false)==height)
+ assert(mixed.biome(x,z)==old.biome(x,z))
+ local d,w,l=mixed.river(x,z); local od,ow,ol=old.river(x,z)
+ assert(d==od and w==ow and l==ol and mixed.wet(x,z,height)==old.wet(x,z,height))
+end end
+assert(mixed.weight(-1500,-1500)==1)
+assert(mixed.height(-1500,-1500,65,false)==new.height(-1500,-1500,65,false))
+assert(mixed.biome(-1500,-1500)==new.biome(-1500,-1500))
+assert(mixed.weight(320,288)==0 and mixed.weight(384,288)>0 and mixed.weight(384,288)<1)
+assert(math.abs(mixed.height(319.99,288,65,false)-mixed.height(320.01,288,65,false))<.2)
+History.note(migrated.layout,"surface",-24,-24,0)
+assert(not History.surface(migrated.layout) and History.versionAt(migrated.layout,"surface",-24,-24)==7)
+print("Connected regional biomes, legacy surface protection and new-side migration passed")

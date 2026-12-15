@@ -125,7 +125,7 @@ L.enableSnow(surfaceRecord)
 assert(H.surface(surfaceRecord.layout))
 assert(H.versionAt(surfaceRecord.layout,"surface",4,4)==1)
 assert(H.versionAt(surfaceRecord.layout,"surface",12,12)==2)
-assert(H.versionAt(surfaceRecord.layout,"surface",24,24)==4)
+assert(H.versionAt(surfaceRecord.layout,"surface",24,24)==7)
 assert(not H.surface(surfaceRecord.layout))
 print("Historical surface generator masks retained")
 

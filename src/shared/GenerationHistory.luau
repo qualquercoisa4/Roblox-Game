@@ -1,12 +1,9 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=6,cave=2,deep=2}}
--- Do not recolour established worlds: a new surface allocation is opt-in at creation.
-local function target(layout,which)
- if which=="surface" then return if layout.biomeRevision==6 then 6 elseif layout.biomeRevision==5 then 5 else 4 end
- return H.Current[which]
-end
+local H={Current={surface=7,cave=2,deep=2}}
+-- Revision 7 migrates only unprotected surface chunks, unlike revisions 5/6.
+local function target(layout,which) return H.Current[which] end
 local names={"surface","cave","deep"}
 local function layer(y) return if y < -400 then "deep" elseif y < -184 then "cave" else "surface" end
 local function markSet(set,x,z,r)
@@ -41,6 +38,23 @@ function H.prepare(record)
 end
 function H.refresh(record)
  local l=record.layout
+ -- Merge the original exploration bitset even when a historic save has separate ledgers.
+ local surface=l.generationHistory.layers.surface.explored
+ for k,tile in pairs(l.explored or {}) do
+  local old=surface[k]
+  if not old then surface[k]=tile
+  elseif old~=tile then
+   local chars={}
+   for i=1,math.min(#old,#tile) do chars[i]=string.format("%x",bit32.bor(tonumber(old:sub(i,i),16) or 0,tonumber(tile:sub(i,i),16) or 0)) end
+   surface[k]=table.concat(chars)
+  end
+ end
+ for _,site in pairs(l.ancestralSites or {}) do
+  if type(site)=="table" and type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,1) end
+ end
+ for _,site in ipairs((l.snowRuins or {}).sites or {}) do
+  if type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,2) end
+ end
  local function pos(p,r)
   if type(p)=="table" and type(p[1])=="number" and type(p[2])=="number" and type(p[3])=="number" then
    H.note(l,layer(p[2]),math.floor(p[1]/64),math.floor(p[3]/64),r)
@@ -56,8 +70,11 @@ function H.refresh(record)
  local starter=record.cavePlan and record.cavePlan.starter
  if starter then H.note(l,"surface",starter.cx,starter.cz,Layout.Buffer) end
  pos(record.position,2)
+ local king=record.forestKing or {}
+ for _,group in ipairs({king.craters or {},king.sacred or {}}) do for _,site in pairs(group) do pos(site.p,2) end end
  for _,member in pairs(record.members or {}) do
   pos(member.position,2)
+  for _,k in ipairs((member.achievements or {}).visited or {}) do local x,z=coords(k); if x then H.note(l,"surface",x,z,1) end end
   local m=member.cartography
   if type(m)=="table" and type(m.step)=="number" and m.step>0 and m.step<=256 then
    for _,which in ipairs(names) do
@@ -95,18 +112,38 @@ end
 -- Seed the surface history from immutable historical natural and snow masks.
 function H.surface(layout)
  local state=layout.generationHistory.layers.surface
- if state.current then return H.upgrade(layout,"surface",state.current,target(layout,"surface")) end
- if layout.biomeRevision==5 or layout.biomeRevision==6 then
-  state.current=layout.biomeRevision
-  state.epochs={}
-  return true
+ if state.current==7 then return false end
+ if not state.current then
+  if layout.biomeRevision==7 then state.current=7; state.epochs={}; return true end
+  if layout.biomeRevision==5 or layout.biomeRevision==6 then state.current=layout.biomeRevision; state.epochs={}
+  else
+   state.epochs={
+    {version=1,protected=table.clone(layout.natural.protected)},
+    {version=2,protected=table.clone(layout.snow.protected)}
+   }
+   state.current=3
+   H.upgrade(layout,"surface",3,4)
+  end
  end
- state.epochs={
-  {version=1,protected=table.clone(layout.natural.protected)},
-  {version=2,protected=table.clone(layout.snow.protected)}
- }
- state.current=3
- H.upgrade(layout,"surface",3,target(layout,"surface"))
+ layout.surfaceBaseRevision=state.current
+ -- Preserve the coastline height sampled by an already explored ocean chunk.
+ local b=layout.bounds
+ for x=b.minX-5,b.maxX+5 do for z=b.minZ-5,b.maxZ+5 do
+  if not Layout.inside(b,x,z) and Layout.seen(state,x,z) then
+   Layout.mark(state,math.clamp(x,b.minX,b.maxX),math.clamp(z,b.minZ,b.maxZ))
+  end
+ end end
+ H.upgrade(layout,"surface",state.current,7)
+ -- Empty ancestral site caches are reusable only if their whole region is new.
+ for k,site in pairs(layout.ancestralSites or {}) do
+  if site==false then
+   local tx,tz=coords(k); local fresh=tx~=nil
+   if fresh then for x=tx*5,tx*5+4 do for z=tz*6,tz*6+5 do
+    if H.versionAt(layout,"surface",x,z)<7 then fresh=false end
+   end end end
+   if fresh then layout.ancestralSites[k]=nil end
+  end
+ end
  return true
 end
 function H.upgrade(layout,which,previous,current)

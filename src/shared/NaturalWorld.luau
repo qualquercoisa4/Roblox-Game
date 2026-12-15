@@ -51,6 +51,65 @@ local function balancedClimate(seed,bounds)
  end
  return biome,aridity
 end
+-- Revision 7: four large connected regions. Two low-frequency warped
+-- cuts have bounded slopes; rank the cut coordinates to retain equal quotas.
+-- No high-frequency field can create isolated biome islands.
+local function regionalClimate(seed,bounds)
+ local r=rng(seed+781933)
+ local x0,z0=bounds.minX*64,bounds.minZ*64
+ local width,depth=(bounds.maxX-bounds.minX+1)*64,(bounds.maxZ-bounds.minZ+1)*64
+ local sx,sz=r(-1,1),r(-1,1)
+ local flip=r(0,1)<.5 and -1 or 1
+ local mirrorX,mirrorZ=r(0,1)<.5,r(0,1)<.5
+ local function fields(x,z)
+  local u,v=(x-x0)/width,(z-z0)/depth
+  if mirrorX then u=1-u end
+  if mirrorZ then v=1-v end
+  -- Broad cuts with slopes below one. Keep the central starter reserve within
+  -- the forest without a disconnected artificial island.
+  local a=u-.145*math.cos((v-.5)*math.pi*2+sx*.10)-.003*math.sin(v*math.pi*3+sz)
+  local b=v-.145*math.cos((u-.5)*math.pi*2+sz*.10)-.003*math.sin(u*math.pi*3+sx)
+  return a+v*1e-10,b+u*1e-10
+ end
+ local cells={}
+ for z=bounds.minZ,bounds.maxZ do for x=bounds.minX,bounds.maxX do
+  local a,b=fields(x*64+32,z*64+32); cells[#cells+1]={a=a,b=b}
+ end end
+ local half,quarter=math.floor(#cells/2),math.floor(#cells/4)
+ table.sort(cells,function(a,b) return a.a<b.a end)
+ local cut=(cells[half].a+cells[half+1].a)*.5
+ local left,right={},{}
+ for i,c in ipairs(cells) do
+  local group=if i<=half then left else right
+  group[#group+1]=c.b
+ end
+ table.sort(left); table.sort(right)
+ local lc=(left[quarter]+left[quarter+1])*.5
+ local rc=(right[quarter]+right[quarter+1])*.5
+ local function region(x,z)
+  local a,b=fields(x,z)
+  if a<=cut then return if b<=lc then 1 else 2 end
+  return if b<=rc then 3 else 4
+ end
+ local names={}
+ local home=region(0,0)
+ names[home]="forest"
+ local others={"desert","snow","jungle"}
+ if flip<0 then others[1],others[3]=others[3],others[1] end
+ local offset=math.floor(r(0,3))
+ local j=0
+ for i=1,4 do if i~=home then names[i]=others[(j+offset)%3+1]; j+=1 end end
+ local desertRegion=table.find(names,"desert")
+ local function biome(x,z) return names[region(x,z)] end
+ local function aridity(x,z)
+  local a,b=fields(x,z)
+  local rightWeight=smooth(cut-.045,cut+.045,a)
+  local topL=smooth(lc-.045,lc+.045,b)
+  local topR=smooth(rc-.045,rc+.045,b)
+  return if desertRegion==1 then (1-rightWeight)*(1-topL) elseif desertRegion==2 then (1-rightWeight)*topL elseif desertRegion==3 then rightWeight*(1-topR) else rightWeight*topR
+ end
+ return biome,aridity
+end
 function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  local r=rng(seed+2847021)
  local minX,maxX=bounds.minX*64,(bounds.maxX+1)*64
@@ -89,7 +148,8 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
   return smooth(0,96,d)
  end
  local balancedBiome,balancedAridity
- if revision==5 or revision==6 then balancedBiome,balancedAridity=balancedClimate(seed,bounds) end
+ if revision==5 or revision==6 then balancedBiome,balancedAridity=balancedClimate(seed,bounds)
+ elseif revision==7 then balancedBiome,balancedAridity=regionalClimate(seed,bounds) end
  local function climate(x,z)
   if balancedAridity then return balancedAridity(x,z) end
   local wx=x+math.noise(x/span*5+shift,z/span*5,1.4)*span*.20+math.noise(x/230,z/230+shift,2.1)*38
@@ -106,7 +166,8 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
  local courses={}
  -- Independent local noise per course; no fixed repeated sine wave or shared phase.
  -- The longitudinal coordinate remains monotonic, so a branch cannot loop over itself.
- local organic=revision==6
+ local organic=revision==6 or revision==7
+ local stronger=revision==7
  local function organicCourse(ax,az,bx,bz,cx,cz,width,phase)
   local dx,dz=cx-ax,cz-az
   local length=math.max(1,math.sqrt(dx*dx+dz*dz))
@@ -114,7 +175,7 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
   local bend=(bx-(ax+cx)*.5)*nx+(bz-(az+cz)*.5)*nz
   local salt=phase*19.7+shift
   local steps=math.max(24,math.ceil(length/16))
-  local broad=math.clamp(length*.13,70,230)
+  local broad=if stronger then math.clamp(length*.18,100,345) else math.clamp(length*.13,70,230)
   local result={{x=ax,z=az}}
   local function halfWidth(t)
    local d=t*length
@@ -132,6 +193,10 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
    local sway=(math.noise(warped/205,salt,2.7)*broad*1.8
       +math.noise(warped/83,salt,15.2)*52
       +math.noise(d/420,salt,32.8)*95)*amplitude*envelope
+   if stronger then
+    -- Longer, visible bends survive the full-map zoom, with smaller irregular curves on top.
+    sway=sway*1.22+math.noise(d/680,salt,44.3)*broad*1.6*envelope
+   end
    local lateral=2*t*(1-t)*bend+sway
    local x,z=ax+dx*t+nx*lateral,az+dz*t+nz*lateral
    local w=halfWidth(t)
@@ -282,6 +347,69 @@ function M.new(seed,bounds,frozen,snowAllowed,jungleAllowed,revision)
    if warmth+moisture>.105 and x*x+z*z>260^2 then return "jungle" end
   end
   return "forest"
+ end
+ return model
+end
+-- Stable mixed surface: old chunks are byte-for-byte sampled through their
+-- historical model. Only the new side of a seam receives the height blend.
+function M.mixed(seed,bounds,frozen,versionAt,oldRevision)
+ local function prior(x,z)
+  local v=versionAt(x,z); return if v>=7 then oldRevision else v
+ end
+ local function inside(x,z) return x>=bounds.minX and x<=bounds.maxX and z>=bounds.minZ and z<=bounds.maxZ end
+ local old=M.new(seed,bounds,frozen,function(x,z) return inside(x,z) and prior(x,z)>=3 end,function(x,z) return inside(x,z) and prior(x,z)>=4 end,if oldRevision>=5 then oldRevision else nil)
+ local fresh=M.new(seed,bounds,frozen,nil,nil,7)
+ local cache={}; local count=0
+ local function weight(x,z)
+  local cx,cz=math.floor(x/64),math.floor(z/64)
+  if versionAt(cx,cz)<7 then return 0 end
+  local k=key(cx,cz); local near=cache[k]
+  if near==nil then
+   if count>=4096 then table.clear(cache); count=0 end
+   near={}
+   for dx=-3,3 do for dz=-3,3 do
+    if versionAt(cx+dx,cz+dz)<7 then near[#near+1]={cx+dx,cz+dz} end
+   end end
+   if #near==0 then near=false end
+   cache[k]=near; count+=1
+  end
+  if near==false then return 1 end
+  local d=math.huge
+  for _,p in ipairs(near) do
+   local dx=math.max(p[1]*64-x,0,x-(p[1]+1)*64)
+   local dz=math.max(p[2]*64-z,0,z-(p[2]+1)*64)
+   d=math.min(d,dx*dx+dz*dz)
+  end
+  return smooth(0,192,math.sqrt(d))
+ end
+ local model={protect=old.protect,weight=weight}
+ function model.height(x,z,base,isCoast)
+  local t=weight(x,z)
+  if t==0 then return old.height(x,z,base,isCoast) end
+  if t==1 then return fresh.height(x,z,base,isCoast) end
+  return mix(old.height(x,z,base,isCoast),fresh.height(x,z,base,isCoast),t)
+ end
+ function model.biome(x,z)
+  return if weight(x,z)<.5 then old.biome(x,z) else fresh.biome(x,z)
+ end
+ function model.snow(x,z) return model.biome(x,z)=="snow" end
+ function model.river(x,z)
+  local t=weight(x,z)
+  if t==0 then return old.river(x,z) end
+  if t==1 then return fresh.river(x,z) end
+  local d,w,l=old.river(x,z); local nd,nw,nl=fresh.river(x,z)
+  -- Gradually narrow old channels and open new ones in the unprotected strip.
+  d+=t*math.max(w+8,38); nd+=(1-t)*math.max(nw+8,38)
+  if d-w<=nd-nw then return d,w,l end
+  return nd,nw,nl
+ end
+ function model.wet(x,z,height)
+  local t=weight(x,z)
+  if t==0 then return old.wet(x,z,height) end
+  if t==1 then return fresh.wet(x,z,height) end
+  if model.protect(x,z)<.90 then return nil end
+  local d,w,l=model.river(x,z)
+  if d<w+5 and height<l-.15 then return math.floor(l*4+.5)/4 end
  end
  return model
 end

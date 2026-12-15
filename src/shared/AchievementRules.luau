@@ -201,12 +201,11 @@ end
 A.nodes=ordered
 A.byId={}
 for _,n in ipairs(A.nodes) do A.byId[n.id]=n end
--- Nodes are topologically sorted; completion never depends on the pinned objective.
+-- Completion depends only on recorded progress; prerequisites govern discovery and pinning.
 function A.completed(state)
  local done={}
  for _,n in ipairs(A.nodes) do
-  local unlocked=A.unlocked(n,done)
-  if (state.earned and state.earned[n.id]) or (state.legacy and state.legacy[n.id]) or (unlocked and (state.progress[n.id] or 0)>=n.target) then done[n.id]=true end
+  if (state.earned and state.earned[n.id]) or (state.legacy and state.legacy[n.id]) or (state.progress[n.id] or 0)>=n.target then done[n.id]=true end
  end
  return done
 end

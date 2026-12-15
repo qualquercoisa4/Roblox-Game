@@ -13,8 +13,8 @@ end
 hide()
 local function lock()
  camera.CameraType=Enum.CameraType.Scriptable
- camera.FieldOfView=43
- camera.CFrame=CFrame.lookAt(Vector3.new(0,6.7,29),Vector3.new(0,5.3,-3))
+ camera.FieldOfView=38
+ camera.CFrame=CFrame.lookAt(Vector3.new(0,6.4,20.5),Vector3.new(0,5.0,-3))
  camera.Focus=CFrame.new(0,4,-3)
 end
 R:BindToRenderStep("PhotoCamera",Enum.RenderPriority.Camera.Value+10,lock)

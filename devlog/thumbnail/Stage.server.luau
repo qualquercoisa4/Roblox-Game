@@ -17,7 +17,6 @@ L.GlobalShadows=true;L.ExposureCompensation=0;L.EnvironmentDiffuseScale=.6;L.Env
 local atm=Instance.new("Atmosphere");atm.Density=.23;atm.Offset=.15;atm.Color=C(207,222,232);atm.Decay=C(149,171,163);atm.Glare=.05;atm.Haze=.6;atm.Parent=L
 workspace.Terrain:Clear()
 workspace.Terrain:FillBlock(CFrame.new(0,-8,0),V(240,16,240),Enum.Material.Grass)
-workspace.Terrain.Decoration=true
 local function part(name,size,cf,color,material)
  local q=Instance.new("Part");q.Name=name;q.Size=size;q.CFrame=cf;q.Color=color;q.Material=material or Enum.Material.SmoothPlastic;q.Anchored=true;q.CanCollide=false;q.Parent=stage;return q
 end
@@ -85,7 +84,11 @@ local function makeActor(r,i,owner)
   if v:IsA("BaseScript") then v:Destroy()
   elseif v:IsA("BasePart") then v.Anchored=v.Name=="HumanoidRootPart";v.CanCollide=false;v.CanTouch=false;v.CanQuery=false end
  end
- local pos=V(r[3],h.HipHeight+m.HumanoidRootPart.Size.Y/2,r[5])
+ local rise=if i>=3 then 1.6 else 0
+ if rise>0 then
+  local plinth=part("Grassy ledge",V(4.6,rise,4.2),CFrame.new(r[3],rise/2,r[5]),C(108,119,80),Enum.Material.Grass)
+ end
+ local pos=V(r[3],rise+h.HipHeight+m.HumanoidRootPart.Size.Y/2,r[5])
  m:PivotTo(CFrame.new(pos)*CFrame.Angles(0,math.rad(180+r[8]),0))
  if r[7] then Armor.apply(m,{head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"}) end
  setJoint(m,"RightShoulder",if i==3 then -70 else -36,0,if i==3 then 22 else 15)

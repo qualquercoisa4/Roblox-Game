@@ -368,3 +368,18 @@ assert(normal.radius<hard.radius and hard.radius<extreme.radius)
 assert(normal.damage<hard.damage and hard.damage<extreme.damage)
 assert(normal.push<hard.push and hard.push<extreme.push)
 print("Discard owner lock and alternating abyssal landing patterns passed")
+
+assert(Combat.plantEligible(20,3,false,false))
+assert(not Combat.plantEligible(20,3,true,false))
+assert(not Combat.plantEligible(24,3,false,false))
+assert(not Combat.plantEligible(10,3,false,true))
+assert(Combat.plantDamage(1,0)==90 and Combat.plantDamage(1,.5)==45)
+assert(Items.Bee.Range==28 and Items.Bee.MarkRelease==32 and Items.Bee.Seek==70)
+local hosts=0
+for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do
+ local has=Combat.plantHost(123,x,z,i,j)
+ assert(has==Combat.plantHost(123,x,z,i,j))
+ if has then hosts+=1 end
+end end end end
+assert(hosts>200 and hosts<550)
+print("Carnivore water eligibility, damage, host distribution and bee mark range passed")

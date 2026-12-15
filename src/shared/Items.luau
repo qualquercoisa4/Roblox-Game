@@ -11,7 +11,7 @@ Items.Definitions={
  ancestral_wood={name="Madeira ancestral",kind="material",max=99,model="ancestral_wood",description="Madeira rara da Árvore Ancestral."},
  forest_core={name="Núcleo florestal",kind="material",max=99,model="forest_core",description="Coração luminoso da Árvore Ancestral."},
  strange_miniature={name="Miniatura estranha",kind="seed",max=10,model="strange_miniature",description="Plante em terra firme na floresta para invocar o Forest King."},
- vine={name="Vinha",kind="material",max=99,model="vine",description="Fibra resistente das árvores da Selva."},
+ vine={name="Vinha",kind="material",max=99,model="vine",description="Fibra resistente obtida das plantas carnívoras da Selva."},
  bee_stinger={name="Ferrão",kind="material",max=99,model="bee_stinger",description="Ferrão de uma abelha selvagem."},
  honey={name="Mel",kind="food",max=99,model="honey",hunger=3,eatTime=.8,description="Mel doce das colmeias da Selva."},
  bee_scroll={name="Pergaminho da Abelha",kind="weapon",max=1,model="bee_scroll",damage=14,summon=true,description="Invoca uma abelha e marca inimigos. Alvos marcados recebem 30% a mais de dano da invocação."},
@@ -113,7 +113,7 @@ function Items.bowConfig(ammo,bow) if bow=="wood_crossbow" then return if ammo==
 Items.Crossbow={Draw=.75,Cooldown=.25,Speed=140,Gravity=24,Life=3.2}
 Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
 Items.Magic={Max=50,Cost=5,Interval=.55,Speed=95,Range=80,Pierce=2,Regen=6,RegenDelay=1.2}
-Items.Bee={Interval=.45,Range=100,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
+Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end
 Items.Maul={Windup=1.05,Cooldown=1.75,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}

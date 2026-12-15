@@ -20,4 +20,16 @@ function C.abyssSlam(rank) return slam[rank] or slam[2] end
 function C.abyssJump(heavy,roll)
  return if heavy then 58+6*math.clamp(roll,0,1) else 38+6*math.clamp(roll,0,1)
 end
+C.Plant={Health=48,Damage=90,Range=23,Windup=.70,Lunge=.26,Bite=.18,Retract=.62,Recovery=1.55,MarkRange=28,MarkRelease=32}
+function C.plantEligible(distance,vertical,wet,free)
+ return not wet and not free and distance<=C.Plant.Range and math.abs(vertical)<=18
+end
+function C.plantDamage(multiplier,defense)
+ return C.Plant.Damage*multiplier*(1-math.clamp(defense,0,.8))
+end
+function C.plantHost(seed,cx,cz,ix,iz)
+ local n=(seed+cx*73856093+cz*19349663+ix*83492791+iz*49979687)%2147483647
+ n=(n*48271)%2147483647
+ return n%100<8
+end
 return C

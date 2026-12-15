@@ -400,7 +400,8 @@ local function impact(tree,entry,hr)
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
  Achievements.record(player,"tree")
  if jungle then
-  Achievements.record(player,"jungle_tree"); addDrop(id.."_vine","vine",Random.new():NextInteger(4,8),Vector3.new(q.X,ground(q.X,q.Z)+.7,q.Z),os.time()+4)
+  Achievements.record(player,"jungle_tree")
+  Creatures.hostFelled(tree,entry.x,entry.z,player)
   local hive=entry.folder:FindFirstChild("Hive_"..id); if hive then breakHive(hive,entry,player) end
  end
  for i=1,3 do
@@ -1275,7 +1276,7 @@ function Survival.init(record,p,canEdit,dirty)
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace
  fallFolder=Instance.new("Folder"); fallFolder.Name="FallingTrees"; fallFolder.Parent=workspace
  local function creatureDrop(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end
- Creatures.init(creatureDrop)
+ Creatures.init(creatureDrop,dirty)
  King.init(record,dirty,Creatures.targets(),canEdit,creatureDrop)
  Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,groundEffect)
  Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)

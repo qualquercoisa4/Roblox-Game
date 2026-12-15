@@ -1,5 +1,6 @@
 -- Seeded vegetation independent of original forest IDs and RNG.
 local J={}
+local Combat=require(game:GetService("ReplicatedStorage"):WaitForChild("CombatRules"))
 local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
 local greens={Color3.fromRGB(29,90,47),Color3.fromRGB(42,115,52),Color3.fromRGB(65,140,60),Color3.fromRGB(33,104,63)}
 local bark=Color3.fromRGB(79,67,43)
@@ -55,6 +56,9 @@ function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint)
    local dx,dz=math.cos(a),math.sin(a); local spread=12+3*math.sin(j+ix*1.7+iz)
    local tip=at(dx*spread,tall*(.78+.045*j),dz*spread)
    branch(m,at(0,tall*(.43+.05*j),0),tip,r*.42,false)
+    if j==2 and tall>=68 and Combat.plantHost(math.floor(sx*100000+sz*10000),cx,cz,ix,iz) then
+     m:SetAttribute("CarnivoreAnchor",tip:Lerp(at(0,tall*(.43+.05*j),0),.17))
+    end
    crown(m,CFrame.new(tip+Vector3.new(0,3,0))*CFrame.Angles(0,yaw+a,0),(29+2*j)*foliage,10+2*j,27*foliage,greens[j])
    local len=20+4*j+oldR*5; local top=at(dx*(spread+4),tall*(.78+.045*j),dz*(spread+4))
    piece(m,"HangingVine",Vector3.new(.35,len,.35),CFrame.new(top-Vector3.new(0,len*.5,0))*CFrame.Angles(0,a,.025),greens[4],Enum.Material.Grass,false,false)

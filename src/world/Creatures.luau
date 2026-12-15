@@ -10,6 +10,7 @@ local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
+local Edits=require(script.Parent:WaitForChild("Edits"))
 local M={}
 local King=require(script.Parent:WaitForChild("ForestKing"))
 local mode=Difficulty.Default
@@ -17,7 +18,10 @@ local rules=Difficulty.get(mode)
 local rank=rules.rank
 local rng=Random.new()
 local live,timers={},{}
-local folder,loot
+local folder,loot,dirty
+local plants={}
+local nextPlantScan=0
+local plantCfg=Combat.Plant
 local last=os.clock()
 local function planar(v) return Vector3.new(v.X,0,v.Z) end
 local function unit(v) return if v.Magnitude>.01 then v.Unit else Vector3.zAxis end
@@ -107,7 +111,8 @@ local function move(e,dt,desired,players)
  local center=nextFeet+Vector3.new(0,half,0)
  e.root.CFrame=CFrame.lookAt(center,center+e.dir)
 end
-function M.init(fn)
+function M.init(fn,onDirty)
+ dirty=onDirty
  mode=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty")); rules=Difficulty.get(mode); rank=rules.rank
  loot=function(id,n,at) fn(id,if id=="pressure_core" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
 end
@@ -117,10 +122,158 @@ function M.aimPoint(e,origin)
  local cf=e.root.CFrame; local p=cf:PointToObjectSpace(origin); local half=e.root.Size*.5-Vector3.new(.25,.25,.25)
  return cf:PointToWorldSpace(Vector3.new(math.clamp(p.X,-half.X,half.X),math.clamp(p.Y,-half.Y,half.Y),math.clamp(p.Z,-half.Z,half.Z)))
 end
-local function remove(m) live[m]=nil; if m.Parent then m:Destroy() end end
+local function remove(m)
+ local e=live[m]
+ if e and e.host and plants[e.host]==m then plants[e.host]=nil end
+ live[m]=nil; if m.Parent then m:Destroy() end
+end
+local function plantId(tree) return "Carnivore_"..tree.Name end
+local function spawnPlant(tree,cx,cz)
+ if plants[tree] then return plants[tree] end
+ local anchor=tree:GetAttribute("CarnivoreAnchor")
+ if typeof(anchor)~="Vector3" or not tree.Parent or tree:GetAttribute("Falling") or Edits.resourceRemoved(cx,cz,plantId(tree)) then return nil end
+ local base=tree:GetPivot().Position
+ local out=unit(planar(anchor-base))
+ local rest=base+out*9+Vector3.new(0,15,0)
+ local m=Instance.new("Model"); m.Name="JungleCarnivore"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=Vector3.new(5.2,4.8,5.2); root.Transparency=1; root.Anchored=true; root.CanCollide=false; root.CanTouch=false; root.CanQuery=true
+ root.CFrame=CFrame.lookAt(rest,rest+out); root.Parent=m; m.PrimaryPart=root
+ local hp=Difficulty.enemyHealth(mode,plantCfg.Health)
+ m:SetAttribute("CreatureKind","carnivore"); m:SetAttribute("CreatureLayer","surface"); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp); m:SetAttribute("PlantAnchor",anchor); m:SetAttribute("Motion","idle")
+ live[m]={kind="carnivore",layer="surface",root=root,hp=hp,host=tree,cx=cx,cz=cz,anchor=anchor,base=base,rest=rest,feet=rest-Vector3.new(0,2.4,0),dir=out,velocity=Vector3.zero,grounded=false,timer=0,recoil=0,alert=0,state="idle",untilAt=0}
+ plants[tree]=m; m.Parent=folder
+ return m
+end
+local function killPlant(m,e)
+ if e.deadAt then return end
+ e.hp=0; m:SetAttribute("Health",0); m:SetAttribute("Motion","death"); e.root.CanQuery=false
+ e.deadAt=os.clock(); e.deathFrom=e.root.Position
+ local at=e.deathFrom; local y=Chunk.height(at.X,at.Z)
+ local floor=workspace:Raycast(Vector3.new(at.X,y+12,at.Z),Vector3.new(0,-30,0),surfaceRay)
+ e.deathTo=Vector3.new(at.X,(if floor then floor.Position.Y else y)+1.1,at.Z)
+ if Edits.removeResource(e.cx,e.cz,plantId(e.host)) then
+  loot("vine",rng:NextInteger(4,8),e.deathTo)
+  if dirty then dirty() end
+ end
+end
+function M.hostFelled(tree,cx,cz,attacker)
+ if not tree:GetAttribute("CarnivoreAnchor") then return end
+ local m=plants[tree] or spawnPlant(tree,cx,cz)
+ if m and live[m] then killPlant(m,live[m]) end
+end
+local function plantWet(p)
+ local pos=p.root.Position
+ local y,depth=Water.sample(pos)
+ return y~=nil and depth~=nil and depth>.35 and pos.Y-3<=y+.4
+end
+local function plantTarget(e,players)
+ local target,best=nil,math.huge
+ for _,p in ipairs(players) do
+  local pos=p.root.Position; local delta=pos-e.base; local dist=planar(delta).Magnitude
+  if dist<best and dist<=plantCfg.Range and Combat.plantEligible(dist,delta.Y,plantWet(p),p.p:GetAttribute("WildsGameMode")=="free") and sight(e.root.Position,pos,{e.root.Parent,e.host},p.char) then
+   target,best=p,dist
+  end
+ end
+ return target
+end
+local function plantPose(e,at,toward)
+ local d=planar(toward-at); if d.Magnitude>.1 then e.dir=d.Unit end
+ e.root.CFrame=CFrame.lookAt(at,at+e.dir)
+ e.feet=at-Vector3.new(0,e.root.Size.Y*.5,0)
+end
+local function plantState(m,e,state,now,duration)
+ e.state=state; e.startAt=now; e.untilAt=now+duration
+ m:SetAttribute("Motion",state)
+end
+local function tickPlant(m,e,players,now)
+ if e.deadAt then
+  local t=math.clamp((now-e.deadAt)/.85,0,1)
+  plantPose(e,e.deathFrom:Lerp(e.deathTo,t*t),e.deathTo+e.dir)
+  if now-e.deadAt>1.15 then remove(m) end
+  return
+ end
+ if not e.host.Parent or e.host:GetAttribute("Falling") then
+  if e.host:GetAttribute("Falling") then killPlant(m,e) else remove(m) end
+  return
+ end
+ local close=false
+ for _,p in ipairs(players) do if (p.root.Position-e.base).Magnitude<156 then close=true; break end end
+ if not close then remove(m); return end
+ local state=e.state
+ if state=="idle" then
+  local target=plantTarget(e,players)
+  local bob=Vector3.new(math.sin(now*1.7+e.anchor.X)*.45,math.sin(now*2)*.35,math.cos(now*1.5+e.anchor.Z)*.40)
+  plantPose(e,e.rest+bob,if target then target.root.Position else e.rest+e.dir)
+  if target and now>=e.untilAt and (e.rootedUntil or 0)<=now then
+   e.target=target.p; plantState(m,e,"windup",now,plantCfg.Windup)
+  end
+ elseif state=="windup" then
+  local target=plantTarget(e,players)
+  if not target or target.p~=e.target or (e.rootedUntil or 0)>now then plantState(m,e,"idle",now,.5); return end
+  plantPose(e,e.rest+Vector3.new(0,2.3*math.clamp((now-e.startAt)/plantCfg.Windup,0,1),0),target.root.Position)
+  if now>=e.untilAt then
+   e.from=e.root.Position
+   local aim=target.root.Position; local dir=unit(planar(aim-e.from))
+   local goal=aim-dir*1.2+Vector3.new(0,.3,0)
+   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={m,e.host,target.char}; q.RespectCanCollide=true; q.IgnoreWater=true
+   local travel=goal-e.from; local hit=workspace:Raycast(e.from,travel,q)
+   e.goal=if hit then e.from+travel.Unit*math.max(0,hit.Distance-2.2) else goal
+   plantState(m,e,"lunge",now,plantCfg.Lunge)
+  end
+ elseif state=="lunge" then
+  local t=math.clamp((now-e.startAt)/plantCfg.Lunge,0,1)
+  plantPose(e,e.from:Lerp(e.goal,1-(1-t)^2),e.goal+e.dir)
+  if now>=e.untilAt then
+   for _,p in ipairs(players) do
+    local pos=p.root.Position
+    if p.p==e.target and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and (pos-e.root.Position).Magnitude<=5.5 and sight(e.root.Position,pos,{m,e.host},p.char) and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0) then
+     p.p:SetAttribute("WildsMobHitUntil",now+.85)
+     p.hum:TakeDamage(Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0))
+    end
+   end
+   plantState(m,e,"bite",now,plantCfg.Bite)
+  end
+ elseif state=="bite" then
+  if now>=e.untilAt then e.from=e.root.Position; plantState(m,e,"retract",now,plantCfg.Retract) end
+ elseif state=="retract" then
+  local t=math.clamp((now-e.startAt)/plantCfg.Retract,0,1)
+  plantPose(e,e.from:Lerp(e.rest,t*t*(3-2*t)),e.rest+e.dir)
+  if now>=e.untilAt then plantState(m,e,"idle",now,plantCfg.Recovery) end
+ end
+end
+local function scanPlants(players,now)
+ if now<nextPlantScan then return end
+ nextPlantScan=now+1.25
+ local count=0
+ for _,m in pairs(plants) do if live[m] and not live[m].deadAt then count+=1 end end
+ if count>=16 then return end
+ local scanned={}
+ for _,p in ipairs(players) do
+  local pos=p.root.Position; local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
+  for dx=-2,2 do for dz=-2,2 do
+   local x,z=cx+dx,cz+dz; local k=x..":"..z
+   if not scanned[k] then
+    scanned[k]=true
+    local entry=Chunk.entry(x,z)
+    if entry and entry.folder then
+     for _,tree in ipairs(entry.folder:GetChildren()) do
+      if tree:IsA("Model") and tree:GetAttribute("CarnivoreAnchor") and not plants[tree] and (tree:GetPivot().Position-pos).Magnitude<132 then
+       if spawnPlant(tree,x,z) then count+=1; if count>=16 then return end end
+      end
+     end
+    end
+   end
+  end end
+ end
+end
 function M.hit(m,amount,origin,attacker,weapon)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
  if e.kind=="forest_king" then return King.hit(m,amount,attacker,weapon) end
+ if e.kind=="carnivore" then
+  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp); m:SetAttribute("HitAt",workspace:GetServerTimeNow())
+  if e.hp<=0 then killPlant(m,e) end
+  return true
+ end
  local firstHit=e.hp==(m:GetAttribute("MaxHealth") or e.hp)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
  e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; if e.kind~="abyss_slime" then e.timer=0 end
@@ -540,6 +693,7 @@ function M.tick(contexts)
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
   if e.kind=="forest_king" then continue end
+  if e.kind=="carnivore" then tickPlant(m,e,players,now); continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=surface(pos,false,e.kind)
@@ -642,6 +796,7 @@ function M.tick(contexts)
   if m:GetAttribute("Motion")~=motion then m:SetAttribute("Motion",motion) end
 
  end
+ scanPlants(players,now)
  local worldAge=workspace:GetAttribute("WildsElapsed") or 0
  local function onboarding(p)
   local advanced=Achievements.hasProgress(p,"stone") or Achievements.hasProgress(p,"iron_pick") or Achievements.hasProgress(p,"forest_king")

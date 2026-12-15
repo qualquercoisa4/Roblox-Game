@@ -360,6 +360,71 @@ local function animateSkeleton(e,r,base,motion,dt,now)
   end
  end
 end
+-- Faceted jaw shells pivot independently; the stem is a flexible client rig.
+local function makeCarnivore(model,high)
+ local rig={head=group(model,"Head"),upper=group(model,"UpperJaw"),lower=group(model,"LowerJaw"),stem={},open=0}
+ local green=Color3.fromRGB(57,121,49); local light=Color3.fromRGB(128,168,54); local red=Color3.fromRGB(145,47,77)
+ local detail=if high then {7,4} else {5,3}
+ local function facet(g,at,size,col,rx,ry,rz) attach(g,at,size,col,detail,rx,ry,rz) end
+ facet(rig.head,Vector3.new(0,0,1.15),Vector3.new(4.5,4.25,3.7),green)
+ -- Five pointed sepals give a readable silhouette with few facets.
+ for i=1,5 do
+  local theta=i*math.pi*2/5
+  local at=Vector3.new(math.cos(theta)*1.55,math.sin(theta)*1.55,1.5)
+  local p=Instance.new("WedgePart"); p.Name="Sepal"; p.Size=Vector3.new(1.5,1.0,3.1); p.Color=light; p.Material=Enum.Material.SmoothPlastic
+  p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Massless=true; p.Anchored=false
+  local pose=CFrame.new(at)*CFrame.Angles(0,0,theta); p.CFrame=pose; p.Parent=rig.head.root
+  local w=Instance.new("Weld"); w.Part0=rig.head.root; w.Part1=p; w.C0=pose; w.Parent=p
+ end
+ for _,jaw in ipairs({rig.upper,rig.lower}) do
+  local sign=if jaw==rig.upper then 1 else -1
+  facet(jaw,Vector3.new(0,sign*.65,-1.40),Vector3.new(5.0,2.0,4.65),green)
+  facet(jaw,Vector3.new(0,sign*.13,-1.55),Vector3.new(4.30,.45,3.8),red)
+  for i=1,5 do
+   local angle=(i-3)*.52
+   local x=math.sin(angle)*2.15; local z=-1.45-math.cos(angle)*1.85
+   local tooth=Instance.new("WedgePart"); tooth.Name="Tooth"; tooth.Size=Vector3.new(.30,.79,.44); tooth.Color=Color3.fromRGB(246,233,170); tooth.Material=Enum.Material.SmoothPlastic
+   tooth.CanCollide=false; tooth.CanTouch=false; tooth.CanQuery=false; tooth.CastShadow=false; tooth.Massless=true; tooth.Anchored=false
+   local pose=CFrame.new(x,-sign*.30,z)*CFrame.Angles(if sign>0 then math.pi else 0,angle,0)
+   tooth.CFrame=pose; tooth.Parent=jaw.root; local weld=Instance.new("Weld"); weld.Part0=jaw.root; weld.Part1=tooth; weld.C0=pose; weld.Parent=tooth
+  end
+ end
+ for i=1,(if high then 8 else 5) do
+  local p=Instance.new("Part"); p.Name="StemJoint"; p.Shape=Enum.PartType.Cylinder; p.Material=Enum.Material.SmoothPlastic; p.Color=if i%2==0 then green else Color3.fromRGB(39,99,47)
+  p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false; p.Parent=model
+  local leaf=Instance.new("WedgePart"); leaf.Name="StemLeaf"; leaf.Color=light; leaf.Material=Enum.Material.SmoothPlastic; leaf.Size=Vector3.new(1.3,.42,2.7); leaf.Anchored=true; leaf.CanCollide=false; leaf.CanTouch=false; leaf.CanQuery=false; leaf.CastShadow=false; leaf.Parent=model
+  rig.stem[i]={p=p,leaf=leaf}
+ end
+ return rig
+end
+local function animateCarnivore(e,rig,motion,dt,now)
+ local pos=e.pose.Position; local dir=e.pose.LookVector
+ local anchor=e.model:GetAttribute("PlantAnchor") or pos+Vector3.new(0,8,0)
+ local dead=motion=="death"
+ local wanted=if motion=="windup" then 1.03 elseif motion=="lunge" then .88 elseif motion=="bite" then .02 elseif motion=="retract" then .18 else .10+math.sin(now*2)*.035
+ rig.open+=(wanted-rig.open)*math.min(1,dt*(if motion=="bite" then 24 else 10))
+ local tilt=if dead then .95 else -.15
+ local head=CFrame.lookAt(pos,pos+dir)*CFrame.Angles(tilt,0,if dead then .65 else 0)
+ rig.head.root.CFrame=head
+ rig.upper.root.CFrame=head*CFrame.new(0,.16,.85)*CFrame.Angles(rig.open,0,0)
+ rig.lower.root.CFrame=head*CFrame.new(0,-.16,.85)*CFrame.Angles(-rig.open,0,0)
+ if dead then anchor=pos+Vector3.new(0,4.3,0)-dir*2 end
+ local endPoint=head:PointToWorldSpace(Vector3.new(0,1.1,1.8))
+ local last=anchor
+ local n=#rig.stem
+ for i,g in ipairs(rig.stem) do
+  local t=i/n
+  local bend=math.sin(t*math.pi)*(if dead then .6 else 2.4)
+  local nextPoint=anchor:Lerp(endPoint,t)+Vector3.new(math.sin(now*1.4+t*4)*bend,0,math.cos(now*1.4+t*4)*bend)
+  local d=nextPoint-last; local axis=if d.Magnitude>.001 then d.Unit else Vector3.yAxis
+  local up=if math.abs(axis.Y)>.94 then Vector3.zAxis else Vector3.yAxis
+  local radius=.58-.26*t
+  g.p.Size=Vector3.new(math.max(.05,d.Magnitude+.16),radius*2,radius*2)
+  g.p.CFrame=CFrame.fromMatrix((last+nextPoint)*.5,axis,(up-axis*up:Dot(axis)).Unit)
+  g.leaf.CFrame=CFrame.new(nextPoint)*CFrame.Angles(.45,now*.22+i*2.4,.35)*CFrame.new(0,0,-1.1)
+  last=nextPoint
+ end
+end
 local function destroy(state)
  if state.art then state.art:Destroy(); state.art=nil end
  state.rig=nil; state.flash=nil; state.fill=nil; state.label=nil
@@ -370,7 +435,7 @@ local function build(state,high)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  state.art=m
  state.detail=high; state.step=1
- state.rig=if state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
+ state.rig=if state.kind=="carnivore" then makeCarnivore(m,high) elseif state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton") elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
  local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 elseif state.kind=="abyss_slime" then 7.8 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
@@ -383,7 +448,7 @@ local function add(m)
  if not m:IsA("Model") or states[m] then return end
  local root=m:FindFirstChild("CreatureRoot")
  local kind=m:GetAttribute("CreatureKind")
- if root and (kind=="cave_slime" or kind=="abyss_slime" or kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
+ if root and (kind=="carnivore" or kind=="cave_slime" or kind=="abyss_slime" or kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then states[m]={model=m,root=root,kind=kind,variant=m:GetAttribute("FurVariant") or .4,pose=root.CFrame,phase=0,hop=0,pitch=0} end
 end
 for _,m in ipairs(folder:GetChildren()) do add(m) end
 folder.ChildAdded:Connect(function(m) task.defer(add,m) end)
@@ -439,7 +504,8 @@ Run.RenderStepped:Connect(function(dt)
   e.bar.Enabled=type(hp)=="number" and type(max)=="number" and hp<max and hp>0 and age<6
   if e.bar.Enabled then e.fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); e.label.Text=string.format("%g / %g",math.floor(hp*10+.5)/10,max) end
   local rig=e.rig
-  if e.kind=="cave_slime" or e.kind=="abyss_slime" then animateUnderground(e,rig,base,motion,dt,now,age)
+  if e.kind=="carnivore" then animateCarnivore(e,rig,motion,dt,now)
+  elseif e.kind=="cave_slime" or e.kind=="abyss_slime" then animateUnderground(e,rig,base,motion,dt,now,age)
   elseif e.kind=="slime" then
    local wanted=if age>=0 and age<.16 then .72 elseif motion=="crouch" then .76 elseif motion=="jump" then 1.13 elseif motion=="hurt" then .90 else 1
    rig.squash+=(wanted-rig.squash)*math.min(1,dt*12)

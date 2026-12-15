@@ -46,20 +46,30 @@ end
 local function waterStrips(parent,cx,cz,height)
  -- Merge equal-height ice cells in both dimensions. Opaque slabs prevent visible internal
  -- faces and retain the exact liquid water elevation and full-depth solid collision.
- local grid={}
+ local grid,tints={},{}
+ local function tint(x,z)
+  if not Chunk.land(math.floor(x/64),math.floor(z/64)) then return 0 end
+  local sum=0
+  for dx=-1,1 do for dz=-1,1 do
+   if natural.biome(x+dx*28,z+dz*28)=="jungle" then sum+=1 end
+  end end
+  return sum
+ end
  for iz=0,15 do
-  grid[iz]={}
+  grid[iz]={}; tints[iz]={}
   for ix=0,15 do
    local x,z=cx*64+ix*4+2,cz*64+iz*4+2
    local level=natural.wet(x,z,height(x,z))
    grid[iz][ix]=if level and Chunk.land(cx,cz) and natural.biome(x,z)=="snow" then -level else level
+   tints[iz][ix]=if level and grid[iz][ix]>0 then tint(x,z) else 0
   end
  end
  for iz=0,15 do for ix=0,15 do
   local code=grid[iz][ix]
   if code then
    local w,h=1,1
-   while ix+w<16 and grid[iz][ix+w]==code do w+=1 end
+   local grade=tints[iz][ix]
+   while ix+w<16 and grid[iz][ix+w]==code and tints[iz][ix+w]==grade do w+=1 end
    if code<0 then
     while iz+h<16 do
      local same=true
@@ -71,7 +81,7 @@ local function waterStrips(parent,cx,cz,height)
    for z=iz,iz+h-1 do for x=ix,ix+w-1 do grid[z][x]=nil end end
    local x,z=cx*64+ix*4+w*2,cz*64+iz*4+h*2
    if code<0 then Water.createIce(parent,x,z,-code,w*4,h*4)
-   else Water.create(parent,x,z,code,4,{width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150),transparency=.23}) end
+   else Water.create(parent,x,z,code,4,{width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150):Lerp(Color3.fromRGB(47,126,82),grade/9),transparency=.23}) end
   end
  end end
 end

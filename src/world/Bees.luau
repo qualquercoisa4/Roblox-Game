@@ -199,7 +199,7 @@ function B.tick(dt,contexts)
   local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
   if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
   e.age+=dt; local q=params(c); local origin=hr.Position
-  local marked=e.mark and valid(e.mark,e.layer,origin,cfg.Range+15)
+  local marked=e.mark and valid(e.mark,e.layer,origin,cfg.MarkRelease)
   if e.mark and (not marked or not e.a0 or not e.a0.Parent) then unmark(e); marked=nil end
   local target=if marked then e.mark else nil; local v=marked
   if not target then

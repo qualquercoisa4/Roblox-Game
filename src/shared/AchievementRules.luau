@@ -202,6 +202,8 @@ A.nodes=ordered
 A.byId={}
 for _,n in ipairs(A.nodes) do A.byId[n.id]=n end
 -- Completion depends only on recorded progress; prerequisites govern discovery and pinning.
+-- Saved counters that reached their targets before this change also count on reload.
+-- Do not grant the missing ancestors: each objective retains its own independent progress.
 function A.completed(state)
  local done={}
  for _,n in ipairs(A.nodes) do

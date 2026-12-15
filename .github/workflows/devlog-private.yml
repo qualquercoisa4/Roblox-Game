@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and validate isolated prototype recreation
+      - name: Build and validate isolated thumbnail stage
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
@@ -39,10 +39,10 @@ jobs:
               end
             end
           end
-          walk("devlog/prototype/src")
+          walk("devlog/thumbnail")
           LUA
           /tmp/lune-bin/lune run /tmp/prototype-validate.luau
-          /tmp/rojo-bin/rojo build devlog/prototype/world.project.json -o Devlog.rbxl
+          /tmp/rojo-bin/rojo build devlog/thumbnail/thumbnail.project.json -o Devlog.rbxl
       - name: Publish only the existing private Devlog root
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
@@ -80,7 +80,7 @@ jobs:
           info=call(route)
           if info.get("visibility")!="PRIVATE":
               raise SystemExit("Privacy not confirmed; refusing publication.")
-          call(route+"?updateMask=displayName,description","PATCH",{"displayName":"Blank Wilds - Devlog","description":"Private recording environment: labeled prototype recreation based on archived 0.0.7, with simplified tools and instant tree removal."})
+          call(route+"?updateMask=displayName,description","PATCH",{"displayName":"Blank Wilds - Devlog","description":"Private recording environment: static class lineup with original equipment models for thumbnail capture."})
           result=call(f"/universes/v1/{uid}/places/{pid}/versions?versionType=Published","POST",pathlib.Path("Devlog.rbxl").read_bytes(),"application/octet-stream")
           if "versionNumber" not in result: raise SystemExit("Publication not confirmed")
           info=call(route)

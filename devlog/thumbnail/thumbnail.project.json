@@ -1,0 +1,53 @@
+{
+  "name": "BlankWildsThumbnail",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
+    "ServerScriptService": {
+      "Stage": {
+        "$path": "Stage.server.luau"
+      }
+    },
+    "ReplicatedStorage": {
+      "ItemModels": {
+        "$path": "ItemModels.luau"
+      },
+      "ArmorModels": {
+        "$path": "ArmorModels.luau"
+      },
+      "AccessoryModels": {
+        "$path": "AccessoryModels.luau"
+      },
+      "BuildModels": {
+        "$path": "BuildModels.luau"
+      },
+      "FenceRules": {
+        "$path": "FenceRules.luau"
+      },
+      "Items": {
+        "$path": "Items.luau"
+      },
+      "FacetedGeometry": {
+        "$path": "FacetedGeometry.luau"
+      },
+      "ForestV1": {
+        "$path": "ForestV1.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Camera": {
+          "$path": "Camera.client.luau"
+        },
+        "BeeArt": {
+          "$path": "BeeArt.client.luau"
+        }
+      }
+    }
+  }
+}

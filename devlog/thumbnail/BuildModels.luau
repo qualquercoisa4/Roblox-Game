@@ -1,0 +1,182 @@
+-- Wooden kit, dimensions and geometry from BPG7 0.9.9.34 stations.gd; 4 studs/metre.
+local B={}
+local Fence=require(game:GetService("ReplicatedStorage"):WaitForChild("FenceRules"))
+local S=4
+local wood=Color3.fromRGB(158,113,65)
+local dark=Color3.fromHex("#765035")
+local pale=Color3.fromHex("#b48a58")
+local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
+B.sizes={
+ wood_fence=Vector3.new(.2,1.25,.2)*S,wood_gate=Vector3.new(1.5,1.25,.22)*S,
+ loom=Vector3.new(1.45,1.45,.85)*S,painting_landscape=Vector3.new(1.5,1.02,.14)*S,painting_sunset=Vector3.new(1.5,1.02,.14)*S,
+ wood_foundation=Vector3.new(3.2,.70,3.2)*S,wood_wall=Vector3.new(3.2,2.8,.18)*S,
+ wood_door=Vector3.new(3.2,2.8,.18)*S,wood_window=Vector3.new(3.2,2.8,.18)*S,
+ wood_triangle=Vector3.new(3.2,2.8,.18)*S,wood_roof=Vector3.new(3.2,.2,3.2)*S,
+ wood_ramp=Vector3.new(3.2,2.8,3.2)*S,wood_stairs=Vector3.new(3.12,2.8,3.2)*S,
+ wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
+ wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
+ campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,colored_torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+B.stone={}
+for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","triangle","pillar","stairs","ramp"}) do
+ local canonical=if k=="doorframe" then "wood_door" else "wood_"..k
+ B.stone["stone_"..k]=canonical; B.sizes["stone_"..k]=B.sizes[canonical]
+end
+function B.canonical(k) return B.stone[k] or k end
+B.TorchColors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
+function B.isTorch(k) return k=="torch" or k=="colored_torch" end
+function B.colorTorch(m,index)
+ local flame=m:FindFirstChild("Flame"); local col=B.TorchColors[index] or B.TorchColors[1]
+ if flame then flame.Color=col; local light=flame:FindFirstChildWhichIsA("PointLight"); if light then light.Color=col end end
+end
+function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" and k~="loom" end
+function B.isFence(k) return Fence.is(k) end
+function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
+function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
+function B.make(kind,icon)
+ local actual=kind; local stone=B.stone[kind]~=nil; kind=B.canonical(kind)
+ local m=Instance.new("Model"); m.Name=actual
+ local function box(name,x,y,z,w,h,d,col,angle,class,roll)
+  local p=Instance.new(class or "Part"); p.Name=name; p.Size=Vector3.new(w,h,d)*S
+  p.CFrame=CFrame.new(Vector3.new(x,y,z)*S)*CFrame.Angles(0,roll or 0,0)*CFrame.Angles(angle or 0,0,0)
+  p.Color=col or wood; p.Material=Enum.Material.WoodPlanks;
+  if stone and name~="DoorBoard" and name~="Brace" and name~="Handle" then
+   local shade=math.floor((math.abs(x*37+y*67+z*17)*11)%27)
+   p.Color=Color3.fromRGB(101+shade,109+shade,115+shade); p.Material=Enum.Material.Slate
+  end p.Anchored=true; p.CanTouch=false
+  p.CanCollide=false; p.CanQuery=false; p.CastShadow=false; p.Parent=m
+  return p
+ end
+ local function plank(i) return colors[i%#colors+1] end
+ if stone and kind=="wood_foundation" then
+  for x=-1,1 do for z=-1,1 do box("FoundationStone",x*1.06,.35,z*1.06,1.06,.70,1.06,wood) end end
+  box("StoneCap",0,.66,0,3.2,.08,3.2,dark)
+ elseif stone and kind=="wood_roof" then
+  for x=-1,1 do for z=-1,1 do box("RoofStone",x*1.067,.1,z*1.067,1.067,.2,1.067,wood) end end
+ elseif kind=="wood_foundation" then
+  for i=0,9 do box("Board",0,.62,-1.44+i*.32,3.2,.16,.32,plank(i)) end
+  for _,x in ipairs({-1.43,1.43}) do box("Beam",x,.28,0,.25,.56,3.17,dark) end
+  for _,z in ipairs({-1.43,0,1.43}) do box("Crossbeam",0,.37,z,3.17,.28,.25,dark) end
+  for _,x in ipairs({-1.34,1.34}) do for _,z in ipairs({-1.34,1.34}) do box("Foot",x,.28,z,.28,.56,.28,dark) end end
+ elseif kind=="wood_roof" then
+  for i=0,9 do box("Board",0,.135,-1.44+i*.32,3.2,.13,.32,plank(i)) end
+  for _,x in ipairs({-1.4,1.4}) do box("Beam",x,.05,0,.19,.1,3.16,dark) end
+  for _,z in ipairs({-1.4,1.4}) do box("Beam",0,.05,z,3.16,.1,.18,dark) end
+ elseif kind=="wood_wall" or kind=="wood_door" or kind=="wood_window" then
+  local function section(x,y,w,h)
+   local n=math.ceil(h/(if stone then .46 else .28))
+   if stone then box("MortarBacking",x,y,0,w,h,.18,dark) end
+   for i=0,n-1 do
+    if stone then
+     local count=math.max(1,math.ceil(w/.72)); local step=w/count
+     for j=0,count-1 do box("Masonry",x-w/2+(j+.5)*step,y-h/2+(i+.5)*h/n,0,step-.012,h/n-.012,.195,wood) end
+    else box("Board",x,y-h/2+(i+.5)*h/n,0,w,h/n,.18,plank(i)) end
+   end
+  end
+  if kind=="wood_wall" then section(0,1.4,3.2,2.8) else
+   local opening=if kind=="wood_door" then 1.48 else 1.5
+   local side=(3.2-opening)/2
+   for _,sign in ipairs({-1,1}) do section(sign*(opening/2+side/2),1.4,side,2.8) end
+   local top=if kind=="wood_door" then 2.22 else 2.18
+   section(0,(2.8+top)/2,opening,2.8-top)
+   if kind=="wood_window" then section(0,.46,opening,.92); box("Sill",0,.92,0,1.55,.1,.25,dark) end
+  end
+  for _,x in ipairs({-1.51,1.51}) do box("Frame",x,1.4,0,.14,2.8,.20,dark) end
+  box("Lintel",0,2.71,0,3.2,.15,.21,dark)
+  if kind=="wood_wall" then box("Base trim",0,.09,0,3.2,.15,.21,dark) end
+  if kind=="wood_door" and actual~="stone_doorframe" then
+   local leaf=Instance.new("Model"); leaf.Name="DoorLeaf"
+   for i=0,5 do local p=box("DoorBoard",-.715+(i+.5)*1.43/6,1.09,0,1.43/6,2.14,.1,plank(i)); p.Parent=leaf end
+   for _,y in ipairs({.24,1.90}) do local p=box("Brace",0,y,0,1.43,.14,.14,dark); p.Parent=leaf end
+   local handle=box("Handle",.575,1.05,0,.08,.08,.20,Color3.fromHex("#c3a26c")); handle.Parent=leaf
+   local hingeRoot=leaf:FindFirstChildWhichIsA("BasePart"); leaf.PrimaryPart=hingeRoot
+   hingeRoot.PivotOffset=hingeRoot.CFrame:ToObjectSpace(CFrame.new(-.715*S,0,0)); leaf.Parent=m
+  end
+ elseif kind=="wood_ramp" then
+  local length=math.sqrt(3.2^2+2.8^2); local angle=-math.atan2(2.8,3.2)
+  box("RampSurface",0,1.4,0,3.2,.16,length,wood,angle)
+  for i=0,11 do local f=(i+.5)/12; local p=box("Board",0,2.8*f+.035,3.2*(f-.5),3.2,.035,length/12,plank(i),angle); p:SetAttribute("Decor",true) end
+ elseif kind=="wood_stairs" then
+  for i=0,11 do local top=2.8*(i+1)/12; box("Step",0,top/2,-1.6+3.2*(i+.5)/12,3.12,top,3.2/12,plank(i)) end
+ elseif kind=="wood_triangle" then
+  box("Triangle",0,1.4,0,.18,2.8,3.2,wood,0,"WedgePart",math.pi/2)
+ elseif kind=="wood_fence" then
+  box("Post",0,.625,0,.2,1.25,.2,dark)
+  box("Cap",0,1.21,0,.23,.08,.23,pale)
+  if icon then for _,y in ipairs({.42,.91}) do box("Rail",.48,y,0,.96,.12,.10,wood) end end
+ elseif kind=="wood_gate" then
+  for _,x in ipairs({-.65,.65}) do box("Post",x,.625,0,.20,1.25,.20,dark); box("Cap",x,1.21,0,.23,.08,.23,pale) end
+  local leaf=Instance.new("Model"); leaf.Name="DoorLeaf"
+  for _,y in ipairs({.42,.91}) do local p=box("GateRail",0,y,0,1.10,.12,.12,wood); p.Parent=leaf end
+  for _,x in ipairs({-.48,0,.48}) do local p=box("GateSlat",x,.67,0,.10,.82,.12,pale); p.Parent=leaf end
+  local root=leaf:FindFirstChildWhichIsA("BasePart"); leaf.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new(-.55*S,0,0)); leaf.Parent=m
+ elseif kind=="loom" then
+  for _,x in ipairs({-.61,.61}) do
+   box("Foot",x,.07,0,.23,.14,.85,dark); box("Upright",x,.73,-.20,.14,1.4,.14,wood)
+   box("Support",x,.53,.26,.14,1.06,.14,dark)
+  end
+  for _,y in ipairs({.22,1.37}) do box("Crossbeam",0,y,-.20,1.36,.13,.16,dark) end
+  box("WeavingBed",0,.87,.08,1.16,.12,.62,wood)
+  local fabric=box("WovenCloth",0,.91,.08,.88,.05,.55,Color3.fromRGB(199,180,143)); fabric.Material=Enum.Material.Fabric
+  for i=0,11 do local thread=box("Thread",-.49+i*.089,1.14,-.11,.014,.45,.015,Color3.fromRGB(222,207,177)); thread.Material=Enum.Material.Fabric; thread:SetAttribute("Decor",true) end
+  box("Shuttle",.16,.98,.10,.50,.05,.10,pale)
+ elseif B.isPainting(kind) then
+  box("Backing",0,.51,0,1.50,1.02,.14,dark)
+  for _,x in ipairs({-.70,.70}) do box("Frame",x,.51,.085,.10,1.02,.07,pale) end
+  for _,y in ipairs({.05,.97}) do box("Frame",0,y,.085,1.30,.10,.07,pale) end
+  local canvas=box("Canvas",0,.51,.083,1.30,.845,.035,if kind=="painting_sunset" then Color3.fromRGB(230,177,94) else Color3.fromRGB(138,187,195))
+  canvas.Material=Enum.Material.SmoothPlastic
+  canvas:SetAttribute("PaintingKind",kind)
+  if icon then
+   for i=0,5 do
+    local col=if kind=="painting_sunset" then Color3.fromRGB(63+i*10,54+i*6,30+i*4) else Color3.fromRGB(52+i*8,92+i*9,65+i*6)
+    box("IconLandscape",-.54+i*.215,.31+(i%3)*.045,.109,.22,.40+(i%3)*.09,.01,col).Material=Enum.Material.SmoothPlastic
+   end
+  else game:GetService("CollectionService"):AddTag(canvas,"WildsPaintingCanvas") end
+ elseif kind=="wood_pillar" then
+  box("Post",0,1.4,0,.48,2.8,.48,dark)
+  for _,y in ipairs({.12,2.68}) do box("Capital",0,y,0,.64,.24,.64,pale) end
+ elseif kind=="wood_table" then
+  box("Top",0,.92,0,1.70,.13,1.05,wood)
+  for _,x in ipairs({-.68,.68}) do for _,z in ipairs({-.36,.36}) do box("Leg",x,.44,z,.14,.88,.14,dark) end end
+  box("Surface",0,.99,0,1.78,.06,1.13,pale)
+ elseif kind=="wood_chair" then
+  box("Seat",0,.54,0,.76,.10,.76,wood)
+  for _,x in ipairs({-.24,.24}) do
+   for _,z in ipairs({-.24,.24}) do box("Leg",x,.28,z,.10,.56,.10,dark) end
+   box("BackPost",x,.86,-.24,.10,.82,.10,dark)
+  end
+  box("Back",0,1.04,-.24,.76,.44,.10,wood)
+  if not icon then local seat=box("Sit",0,.61,0,.66,.08,.66,wood,0,"Seat",math.pi); seat.Transparency=1; seat:SetAttribute("Invisible",true) end
+ elseif kind=="chest" then
+  for i=0,4 do box("Board",0,.095+i*.1,0,1.1,.105,.94,plank(i)) end
+  box("Lid",0,.62,0,1.14,.18,.98,pale)
+  for _,x in ipairs({-.43,.43}) do box("Band",x,.35,0,.09,.70,1,dark) end
+  box("Latch",0,.47,.50,.19,.20,.055,Color3.fromHex("#beaa75"))
+ elseif kind=="campfire" then
+  local rocks={Color3.fromRGB(104,109,100),Color3.fromRGB(128,125,112),Color3.fromRGB(91,95,88)}
+  for i=0,9 do
+   local a=i*math.pi/5; local p=box("Stone",math.cos(a)*.48,.12,math.sin(a)*.48,.29,.24,.27,rocks[i%3+1],0,nil,a)
+   p.Material=Enum.Material.Slate
+  end
+  for i=0,2 do local p=box("Log",0,.16+i*.045,0,.86,.12,.14,dark,0,nil,i*math.pi/3); p.Material=Enum.Material.Wood end
+  local ember=box("Embers",0,.23,0,.37,.10,.37,Color3.fromRGB(219,76,25)); ember.Material=Enum.Material.Neon; ember:SetAttribute("Decor",true)
+  if not icon then
+   local fire=Instance.new("Fire"); fire.Color=Color3.fromRGB(255,191,79); fire.SecondaryColor=Color3.fromRGB(245,81,21); fire.Size=5; fire.Heat=7; fire.Parent=ember
+   local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,161,71); light.Range=30; light.Brightness=1.15; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",1.15); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=ember
+   local sparks=Instance.new("ParticleEmitter"); sparks.Texture="rbxasset://textures/particles/sparkles_main.dds"; sparks.Color=ColorSequence.new(Color3.fromRGB(255,204,100),Color3.fromRGB(255,95,25)); sparks.Rate=5; sparks.Lifetime=NumberRange.new(.5,1.25); sparks.Speed=NumberRange.new(2,5); sparks.SpreadAngle=Vector2.new(20,20); sparks.LightEmission=1; sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.14),NumberSequenceKeypoint.new(1,0)}); sparks.Parent=ember
+  end
+ elseif B.isTorch(kind) then
+  box("Handle",0,.34,0,.10,.68,.10,dark)
+  local flame=box("Flame",0,.83,0,.17,.22,.17,Color3.fromHex("#ffae42")); flame.Material=Enum.Material.Neon
+  if not icon then local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,174,77); light.Range=22; light.Brightness=.85; light.Shadows=false; light:SetAttribute("WildsBaseBrightness",.85); game:GetService("CollectionService"):AddTag(light,"WildsManagedLight"); light.Parent=flame end
+  if kind=="colored_torch" then B.colorTorch(m,1) end
+ elseif B.isHammer(kind) then
+  box("Handle",0,.22,0,.065,.70,.065,dark)
+  local head=box("Head",0,.59,0,.38,.19,.19,if kind=="stone_hammer" then Color3.fromRGB(125,132,126) else wood)
+  if kind=="stone_hammer" then head.Material=Enum.Material.Slate end
+ end
+ local root=m:FindFirstChildWhichIsA("BasePart",true)
+ if root then m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity) end
+ return m
+end
+return B

@@ -1,5 +1,5 @@
 local M=require("../src/shared/ForestKingMotion")
-assert(#M.Clips==14)
+assert(#M.Clips==15 and M.ById.grab_miss~=nil)
 for _,c in ipairs(M.Clips) do
  for i=0,200 do
   local p=M.sample(c.id,c.duration*i/200)

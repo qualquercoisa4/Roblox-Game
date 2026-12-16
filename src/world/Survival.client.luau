@@ -848,7 +848,7 @@ end
 -- The visible button toggles cooking; F keeps its hold-to-cook behavior.
 -- Releasing a touch on the button must not immediately stop the new session.
 foodButton.Activated:Connect(function(input) if input and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch or input.KeyCode==Enum.KeyCode.ButtonA) then beginUse(nil) end end)
-UIS.InputEnded:Connect(function(input) if useInput and input==useInput then endUse() end end)
+UIS.InputEnded:Connect(function(input) if useInput and (input==useInput or (useInput.KeyCode==Enum.KeyCode.F and input.KeyCode==Enum.KeyCode.F)) then endUse() end end)
 UIS.WindowFocusReleased:Connect(function() if heldUse then endUse() end end)
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
@@ -890,6 +890,13 @@ local function useWorld(screen)
  if confirmToken or not ready() or open then return end
  local clicked=getPoint(screen)
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
+ if clicked and not (slot and BuildModels.isHammer(slot.id)) then
+  local node=clicked.Instance
+  while node and node~=workspace do
+   if node:IsA("Model") and node:GetAttribute("WildsFurnaceId") then remote:FireServer("furnaceOpen",clicked.Position,node); return end
+   node=node.Parent
+  end
+ end
  if target and target:GetAttribute("SacredTree") then remote:FireServer("sacred",target); return end
  if def and (def.ranged or def.slam or def.magic or def.summon) then attack(target,screen); return end
  if target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
@@ -900,10 +907,6 @@ local function useWorld(screen)
  if clicked then
   local node=clicked.Instance
   while node and node~=workspace do
-   if node:IsA("Model") and node:GetAttribute("WildsFurnaceId") then
-    if not (slot and BuildModels.isHammer(slot.id)) then remote:FireServer("furnaceOpen",clicked.Position,node); return end
-    break
-   end
    if node:IsA("Model") and node:GetAttribute("BuildKind")=="chest" then
     if not (slots[selected] and BuildModels.isHammer(slots[selected].id)) then remote:FireServer("chestOpen",clicked.Position); return end
     break

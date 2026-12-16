@@ -1074,7 +1074,7 @@ local function tickCook(p)
   if now-state.lostFire>1.25 then stopCook(p) end
   return
  end
- state.lostFire=nil
+ if state.lostFire then state.start+=now-state.lostFire; state.lostFire=nil end
  local toward=Vector3.new(at.X,hr.Position.Y,at.Z)-hr.Position
  if toward.Magnitude>.1 and hr.CFrame.LookVector:Dot(toward.Unit)<.98 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+toward) end
  local slot=inventory.slots[if state.stage==0 then state.index else state.output]

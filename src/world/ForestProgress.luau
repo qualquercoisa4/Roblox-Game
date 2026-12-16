@@ -2,7 +2,9 @@
 local RS=game:GetService("ReplicatedStorage")
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local P={}
-local data,dirty
+local data,dirty,worldRecord
+local Items=require(RS:WaitForChild("Items"))
+local Rewards=require(RS:WaitForChild("SacredRewards"))
 local Cycle=require(RS:WaitForChild("WorldCycle"))
 local function elapsed() return workspace:GetAttribute("WildsElapsed") or 0 end
 local V=Vector3.new
@@ -12,11 +14,13 @@ function P.init(record,onDirty)
  local d=record.forestKing
  if type(d)~="table" then d={} end
  d.craters=d.craters or {}; d.sacred=d.sacred or {}
- record.forestKing=d; data=d; dirty=onDirty
+ record.forestKing=d; data=d; dirty=onDirty; worldRecord=record
+ local changed=false
  for _,rec in pairs(d.sacred) do
-  if rec.fruitAt==nil then rec.fruitAt=(record.worldTime or 0)+Cycle.Day end
-  rec.weapon=rec.weapon or "ancestral_sword"
+  if rec.fruitAt==nil then rec.fruitAt=(record.worldTime or 0)+Cycle.Day; changed=true end
+  if Rewards.migrate(Items,rec) then changed=true end
  end
+ if changed then dirty() end
  return d
 end
 function P.data() return data end
@@ -82,6 +86,21 @@ function P.decorate(cx,cz,entry)
  end
  for id,rec in pairs(data.sacred) do
   local at=vector(rec.p)
+  if rec.restorePending and rec.felled and math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz then
+   -- Only restore in the original footprint if neither saved buildings nor live
+   -- scenery occupy it. A blocked site stays pending for the next chunk load.
+   local floor=workspace:Raycast(V(at.X,at.Y+30,at.Z),V(0,-65,0),ray)
+   if floor and floor.Normal.Y>.45 and Rewards.siteFree({at.X,floor.Position.Y,at.Z},worldRecord.buildings,worldRecord.benches,Edits.plants()) then
+    local pos=floor.Position
+    local query=OverlapParams.new(); query.FilterType=Enum.RaycastFilterType.Exclude
+    local exclusions={workspace.Terrain}
+    for _,p in ipairs(game:GetService("Players"):GetPlayers()) do if p.Character then table.insert(exclusions,p.Character) end end
+    query.FilterDescendantsInstances=exclusions
+    local safe=true
+    for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos+V(0,8,0)),V(5.2,16,5.2),query)) do if part.CanCollide then safe=false; break end end
+    if Rewards.restore(rec,safe,workspace:GetServerTimeNow(),{pos.X,pos.Y,pos.Z}) then at=pos; dirty() end
+   end
+  end
   if not rec.felled and math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
    local m=Instance.new("Model"); m.Name="SacredTree_"..id; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born); m:SetAttribute("FruitAt",rec.fruitAt); m:SetAttribute("FruitTaken",rec.fruitTaken==true); m:SetAttribute("TreeHealth",72)
    local root=part(m,"SacredRoot",V(4.8,16,4.8),CFrame.new(at+V(0,8,0)),Color3.fromRGB(192,161,108),Enum.Material.Wood)
@@ -98,8 +117,8 @@ function P.crater(id,at,entries)
   end end
  end
 end
-function P.victory(id,at,entry,weapon)
- if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65,fruitAt=elapsed()+3.65+7+Cycle.Day,weapon=weapon or "ancestral_sword"}; dirty() end
+function P.victory(id,at,entry,weapon,personal)
+ if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65,fruitAt=elapsed()+3.65+7+Cycle.Day,weapon=Rewards.weapon(Items,weapon),rewards=personal or {},rewardRevision=Rewards.Revision}; dirty() end
  data.active=nil; dirty()
  -- The marker is created after the death pose; saved sites also restore on chunk load.
  task.delay(3.65,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)

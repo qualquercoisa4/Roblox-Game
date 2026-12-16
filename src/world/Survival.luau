@@ -27,6 +27,7 @@ local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local King=require(script.Parent:WaitForChild("ForestKing"))
 local Progress=require(script.Parent:WaitForChild("ForestProgress"))
+local SacredRewards=require(RS:WaitForChild("SacredRewards"))
 local Rewards=require(script.Parent:WaitForChild("AncestralCombat"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local Bees=require(script.Parent:WaitForChild("Bees"))
@@ -164,15 +165,27 @@ local function capacity(id,inv)
  end
  return n
 end
-local function addDrop(id,item,n,pos,available)
- drops[id]={id=item,n=n,p={pos.X,pos.Y,pos.Z},available=available or os.time()}
- dropCount+=1
+local function addDrop(id,item,n,pos,available,owner)
+ if not drops[id] then dropCount+=1 end
+ drops[id]={id=item,n=n,p={pos.X,pos.Y,pos.Z},available=available or os.time(),rewardOwner=owner}
 end
 local function spawnDrop(id,d)
  local kind=Items.Definitions[d.id].model
  local m=Models.make(kind); m.Name="Drop_"..id
  m:PivotTo(CFrame.new(d.p[1],d.p[2],d.p[3])*CFrame.Angles(0,math.rad((#id*29)%360),if kind=="wood" or kind=="stone" or kind=="coal" or kind=="iron_ore" or kind=="bench" then 0 else math.pi/2))
  if kind=="bench" or kind=="furnace" or kind=="loom" then m:ScaleTo(.3) elseif BuildModels.isPiece(kind) then m:ScaleTo(.12) end
+ if d.sacred then
+  -- The weapon may be much longer than its pivot; keep every visible part
+  -- above its own terrain surface, even on a crater slope.
+  local bottom=math.huge
+  for _,part in ipairs(m:GetDescendants()) do if part:IsA("BasePart") and part.Transparency<1 then
+   local cf=part.CFrame; local half=part.Size*.5
+   local extent=math.abs(cf.RightVector.Y)*half.X+math.abs(cf.UpVector.Y)*half.Y+math.abs(cf.LookVector.Y)*half.Z
+   bottom=math.min(bottom,part.Position.Y-extent)
+  end end
+  if bottom<math.huge and bottom<d.p[2]-.35 then m:PivotTo(m:GetPivot()+Vector3.new(0,d.p[2]-.35-bottom,0)) end
+ end
+ m:SetAttribute("RewardOwner",d.rewardOwner or 0)
  m:SetAttribute("MotionKind","drop")
  m:SetAttribute("MotionBase",m:GetPivot())
 
@@ -230,7 +243,7 @@ local function pickupTick()
    if unlocked then onDirty() end
    if c.layer==layer then
     local offset=origin-c.pos; local squared=offset:Dot(offset)
-    if squared<=96*96 then visible=true end
+    if squared<=96*96 and Inv.rewardEligible(d,p.UserId) then visible=true end
     local distance=if squared<=12*12 then math.sqrt(squared) else math.huge
     if eligible and not flying and distance<=12 and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
    end
@@ -238,7 +251,7 @@ local function pickupTick()
   local current=magnets[id]
   if current then
    local c=active[current.player]
-   if c and not flying and d.discardOwner~=current.player.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 and cachedCapacity(d.id,c.inv)>0 then
+   if c and not flying and Inv.rewardEligible(d,current.player.UserId) and d.discardOwner~=current.player.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 and cachedCapacity(d.id,c.inv)>0 then
     target=current.player; dist=(origin-c.pos).Magnitude
    else
     magnets[id]=nil; current=nil
@@ -262,7 +275,7 @@ local function pickupTick()
     end
     if current and target and now>=current.start+current.duration then
      local c=active[target]
-     if c and d.discardOwner~=target.UserId and (origin-c.pos).Magnitude<=12 then
+     if c and Inv.rewardEligible(d,target.UserId) and d.discardOwner~=target.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 then
       local n=Inv.add(Items,c.inv,d.id,d.n)
       if n>0 then
        d.n-=n; onDirty()
@@ -724,17 +737,34 @@ local function sacredAction(target)
  remote:FireAllClients("sfx","woodHit",at)
  local c=player.Character; c:SetAttribute("WildsSwingKind","tool"); c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  if hp>0 then return end
- if dropCount+4>MAX_DROPS then target:SetAttribute("HitsRemaining",1); message("Recolha os itens no chão."); return end
+ local ripe=Progress.ripe(rec)
+ local rewards=SacredRewards.plan(Items,rec,ripe)
+ local needed=0
+ for _,reward in ipairs(rewards) do if not drops["sacred_"..id.."_"..reward.key] then needed+=1 end end
+ if dropCount+needed>MAX_DROPS then target:SetAttribute("HitsRemaining",1); message("Recolha os itens no chão."); return end
  local r,key=Progress.fell(target); if not r then return end
  remote:FireAllClients("sfx","woodBreak",at)
  task.delay(.55,function() remote:FireAllClients("sfx","treeFall",at) end)
- Achievements.record(player,"sacred_fell")
  local dir=Vector3.new(at.X-hr.Position.X,0,at.Z-hr.Position.Z); dir=if dir.Magnitude>.1 then dir.Unit else Vector3.xAxis
- local floor=at+dir*4; floor=Vector3.new(floor.X,ground(floor.X,floor.Z)+.8,floor.Z)
- addDrop("sacred_"..key.."_wood","ancestral_wood",24,floor,os.time()+3)
- addDrop("sacred_"..key.."_heart","forest_heart",1,floor+Vector3.new(1.4,0,0),os.time()+3)
- addDrop("sacred_"..key.."_weapon",r.weapon,1,floor+Vector3.new(-1.4,0,0),os.time()+3)
- if Progress.ripe(r) then r.fruitTaken=true; addDrop("sacred_"..key.."_fruit","sacred_fruit",1,floor+Vector3.new(0,0,1.4),os.time()+3) end
+ local side=Vector3.new(-dir.Z,0,dir.X)
+ -- Individual terrain queries, distinct stable keys and owner-locked weapons.
+ -- Offline participants keep their rewards in the saved world until returning.
+ for i,reward in ipairs(rewards) do
+  local angle=(i-1)*2.39996323; local radius=math.min(8,2.1+math.sqrt(i)*1.05)
+  local point=at+dir*(4+math.cos(angle)*radius)+side*(math.sin(angle)*radius)
+  local floor=Vector3.new(point.X,ground(point.X,point.Z)+1.4,point.Z)
+  local dropId="sacred_"..key.."_"..reward.key
+  local existing=drops[dropId]
+  if existing then
+   -- Do not overwrite or duplicate a legacy drop that was never collected.
+   existing.p={floor.X,floor.Y,floor.Z}; existing.available=os.time()+3; existing.sacred=true; existing.rewardOwner=reward.owner
+   magnets[dropId]=nil; deleteVisual(dropId)
+  else
+   addDrop(dropId,reward.item,reward.n,floor,os.time()+3,reward.owner); drops[dropId].sacred=true
+  end
+ end
+ if ripe then r.fruitTaken=true end
+ Achievements.record(player,"sacred_fell")
  target:SetAttribute("FallDirection",dir)
  target.PrimaryPart.CanCollide=false; target.PrimaryPart.CanQuery=false
  onDirty(); task.delay(5,function() if target.Parent then target:Destroy() end end)
@@ -1283,7 +1313,10 @@ function Survival.init(record,p,canEdit,dirty)
  Benches.init(record)
  Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end)
  drops=record.drops or {}
- for _,e in pairs(drops) do if type(e.id)=="string" then e.id=Items.resolve(e.id) end end
+ for id,e in pairs(drops) do
+  if type(e.id)=="string" then e.id=Items.resolve(e.id) end
+  if type(id)=="string" and id:sub(1,7)=="sacred_" then e.sacred=true end
+ end
  for _,e in pairs(record.buildings or {}) do if type(e.slots)=="table" then for _,slot in pairs(e.slots) do if type(slot)=="table" then slot.id=Items.resolve(slot.id) end end end end
  for _ in pairs(drops) do dropCount+=1 end
  dropFolder=Instance.new("Folder"); dropFolder.Name="WorldDrops"; dropFolder.Parent=workspace

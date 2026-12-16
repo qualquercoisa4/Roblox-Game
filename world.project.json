@@ -220,6 +220,9 @@
       "CharacterGait": {
         "$path": "src/shared/CharacterGait.luau"
       },
+      "SacredRewards": {
+        "$path": "src/shared/SacredRewards.luau"
+      },
       "Inventory": {
         "$path": "src/shared/Inventory.luau"
       },

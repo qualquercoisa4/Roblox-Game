@@ -247,7 +247,7 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  glyph.ZIndex=if kind=="treasure" then 20 elseif kind=="own" then 19 elseif kind=="other" then 18 else 16
  glyph.Rotation=if kind=="gate" or kind=="exit" or kind=="treasure" then 0 else math.deg(math.atan2(dx,-dz))
  glyph.TextColor3=if kind=="treasure" then Color3.fromRGB(255,72,65) elseif kind=="exit" then Color3.fromRGB(105,231,255) elseif kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
- title.Text=name; title.Visible=full and (kind=="treasure" or kind=="exit" or (kind=="other" and name~="" and zoom>=2))
+ title.Text=name; title.Visible=full and (kind=="exit" or (kind=="other" and name~="" and zoom>=2))
 end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
@@ -259,7 +259,7 @@ local function renderMarkers(origin,span)
    if not occupied[key] then occupied[key]=true; marker("gate:"..id,if selected=="deep" then "Saída" else "",at[1],at[2],0,-1,if selected=="deep" then "exit" else "gate",origin,span) end
   end
  end
- if selected=="surface" then for id,at in pairs(treasures) do if type(at)=="table" then marker("treasure:"..id,"Ruínas Nevadas",at[1],at[2],0,-1,"treasure",origin,span) end end end
+ if selected=="surface" then for id,at in pairs(treasures) do if type(at)=="table" then marker("treasure:"..id,"",at[1],at[2],0,-1,"treasure",origin,span) end end end
  for _,entry in ipairs(players) do
   if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
  end

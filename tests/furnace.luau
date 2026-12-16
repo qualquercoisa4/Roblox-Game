@@ -25,3 +25,6 @@ assert(F.transfer(Items,bag,glass,"ore",4,true,false,I.add)==2)
 assert(F.transfer(Items,bag,glass,"fuel",5,true,false,I.add)==1)
 assert(F.advance(glass,12) and F.output(glass)=="glass" and glass.output==2)
 assert(F.transfer(Items,bag,glass,"output",false,false,false,I.add)==2 and I.amount(bag,"glass")==2)
+
+local charcoal=F.new(); charcoal.ore=2; charcoal.charcoal=1
+assert(F.Fuel.charcoal==F.Fuel.coal and F.advance(charcoal,12) and charcoal.output==2)

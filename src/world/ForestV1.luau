@@ -172,8 +172,12 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree,biomeAt)
 			if density<-.10 and variant==4 then variant=2 end
 			-- Consume identical random draws even when the climate rejects this tree.
 			local scale=rng:NextNumber(.73,1.12); local yaw=rng:NextNumber(0,math.pi*2)
-			if not allowTree or allowTree(x,z) then
-				local m=(if biomeAt and biomeAt(x,z)=="snow" then snowyPine else templates[variant]):Clone()
+			local snow=biomeAt and biomeAt(x,z)=="snow"
+   -- Keep one third of natural snowy tree candidates, without advancing the
+   -- generator RNG or renaming surviving trees. Other biomes are unchanged.
+   local snowKeep=not snow or ((cx*17+cz*31+ix+iz*2+hash%3)%3==0)
+   if snowKeep and (not allowTree or allowTree(x,z)) then
+				local m=(if snow then snowyPine else templates[variant]):Clone()
 				m.Name=string.format("Tree_%d_%d_%d_%d",cx,cz,ix,iz)
 				m:ScaleTo(scale)
 				m:PivotTo(CFrame.new(x,ground(x,z)-.65,z)*CFrame.Angles(0,yaw,0))

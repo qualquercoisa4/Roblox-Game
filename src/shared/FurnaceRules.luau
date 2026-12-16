@@ -1,5 +1,5 @@
 -- FieldFurnace port from BPG7 0.9.9.35; no offline progress.
-local F={Seconds=6,Limit=99,Fuel={wood=1,coal=2,charcoal=1}}
+local F={Seconds=6,Limit=99,Fuel={wood=1,coal=2,charcoal=2}}
 function F.new()
  return {ore=0,output=0,wood=0,coal=0,charcoal=0,energy=0,remaining=0}
 end

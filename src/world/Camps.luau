@@ -63,7 +63,7 @@ local function art(s)
  local m=Instance.new("Model"); m.Name=s.id; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  m:SetAttribute("CampCenter",V(s.x,s.y,s.z))
  local origin=CFrame.new(s.x,s.y,s.z)
- local cloth=({Color3.fromRGB(136,121,89),Color3.fromRGB(114,120,86),Color3.fromRGB(143,112,79)})[s.variant or 1]
+ local cloth=({Color3.fromRGB(169,139,101),Color3.fromRGB(162,140,107),Color3.fromRGB(171,129,91)})[s.variant or 1]
  local dark=Color3.fromRGB(84,72,54); local wood=Color3.fromRGB(91,66,43); local stone=Color3.fromRGB(105,107,98)
  local function part(name,size,cf,color,mat,solid)
   local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=origin*cf; p.Color=color; p.Material=mat; p.Anchored=true; p.CanCollide=solid==true; p.CanTouch=false; p.CanQuery=solid==true; p.CastShadow=solid==true; p.Parent=m
@@ -110,6 +110,25 @@ local function art(s)
  end
  part("Ash",V(2.9,.08,2.9),CFrame.new(fire+V(0,.07,0)),Color3.fromRGB(50,49,45),Enum.Material.Slate,false)
  for _,a in ipairs({.7,-.7}) do part("CharredLog",V(.55,.52,2.8),CFrame.new(fire+V(0,.31,0))*CFrame.Angles(0,a,0),Color3.fromRGB(43,34,26),Enum.Material.Wood,false) end
+ -- A weathered signal mast rises above ordinary foliage. The tiny amber lamp
+ -- is a visible emissive landmark even by day; its actual light stays weak.
+ local mast=V(-10,0,4)
+ line("SignalMast",mast,mast+V(0,34,0),.36,wood,Enum.Material.Wood,true)
+ line("MastBrace",mast+V(-1.8,.15,0),mast+V(0,3.3,0),.25,wood,Enum.Material.Wood,false)
+ line("LampArm",mast+V(0,33.8,0),mast+V(1.5,33.8,0),.24,wood,Enum.Material.Wood,false)
+ line("LampHook",mast+V(1.5,33.8,0),mast+V(1.5,33.0,0),.12,wood,Enum.Material.Metal,false)
+ local lampAt=mast+V(1.5,32.55,0)
+ local amber=Color3.fromRGB(255,190,89)
+ local lamp=part("CampSignalLantern",V(.68,.85,.68),CFrame.new(lampAt),amber,Enum.Material.Neon,false)
+ for _,dy in ipairs({-.48,.48}) do part("LampCap",V(.9,.15,.9),CFrame.new(lampAt+V(0,dy,0)),dark,Enum.Material.Metal,false) end
+ local glow=Instance.new("PointLight"); glow.Color=amber; glow.Brightness=.55; glow.Range=13; glow.Shadows=false; glow.Parent=lamp
+ local flag=part("WeatheredFlag",V(2.5,1.55,.09),CFrame.new(mast+V(1.28,29.8,0)),Color3.fromRGB(181,124,69),Enum.Material.Fabric,false)
+ -- A small world-occluded glow helps readability at distance without text or a HUD waypoint.
+ local halo=Instance.new("BillboardGui"); halo.Name="SignalGlow"; halo.Adornee=lamp; halo.Size=UDim2.fromOffset(16,16); halo.MaxDistance=320; halo.AlwaysOnTop=false; halo.LightInfluence=0; halo.Parent=lamp
+ local dot=Instance.new("Frame"); dot.Size=UDim2.fromScale(1,1); dot.BackgroundColor3=amber; dot.BackgroundTransparency=.72; dot.BorderSizePixel=0; dot.Parent=halo
+ local round=Instance.new("UICorner"); round.CornerRadius=UDim.new(1,0); round.Parent=dot
+ local core=Instance.new("Frame"); core.AnchorPoint=Vector2.new(.5,.5); core.Position=UDim2.fromScale(.5,.5); core.Size=UDim2.fromScale(.42,.42); core.BackgroundColor3=Color3.fromRGB(255,220,142); core.BorderSizePixel=0; core.Parent=dot
+ local r=Instance.new("UICorner"); r.CornerRadius=UDim.new(1,0); r.Parent=core
  m.Parent=folder
  return m
 end
@@ -121,7 +140,7 @@ function M.tick(players)
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
    if root and p:GetAttribute("WildsSpawnReady") and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") then
     local d=(root.Position-at).Magnitude
-    if d<145 then near=true end
+    if d<320 then near=true end
     if d<25 then trigger=true end
    end
   end

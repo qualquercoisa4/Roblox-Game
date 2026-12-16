@@ -354,7 +354,7 @@ do
    if recipe.station=="bench" and player:GetAttribute("NearWorkbench")~=true then showNotice("Aproxime-se de uma bancada."); return end
    if recipe.station=="anvil" and player:GetAttribute("NearAnvil")~=true then showNotice("Aproxime-se de uma bigorna."); return end
     if recipe.station=="loom" and player:GetAttribute("NearLoom")~=true then showNotice("Aproxime-se de um tear."); return end
-   for id,n in pairs(recipe.cost) do if Inv.amount(bagState,id)<n then showNotice("Materiais insuficientes."); return end end
+   for id,n in pairs(recipe.cost) do if Inv.recipeAmount(bagState,id)<n then showNotice("Materiais insuficientes."); return end end
    request("craft",recipe.id,false)
   end)
   recipeRows[recipe.id]={row=row,cost=cost,button=make,station=station,recipe=recipe,view=view,category=Items.recipeCategory(recipe.output),index=index}
@@ -481,9 +481,9 @@ refreshCraft=function()
     local costs={}; local enough=true
 
     for id,n in pairs(recipe.cost) do
-     local have=Inv.amount(bagState,id); local met=have>=n
+     local have=Inv.recipeAmount(bagState,id); local met=have>=n
      if not met then enough=false end
-     local name=Language.text(Items.Definitions[id].name)
+     local name=if id=="coal" or id=="charcoal" then Language.text("Carvão ou carvão vegetal") else Language.text(Items.Definitions[id].name)
      name=name:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
      table.insert(costs,{name=name,text='<font color="'..(if met then "#A9DC91" else "#F0A28D")..'">'..name.." "..have.."/"..n..'</font>'})
     end

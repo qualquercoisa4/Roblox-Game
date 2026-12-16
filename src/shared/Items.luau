@@ -127,7 +127,7 @@ function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Defin
 local types={usable="Utilizável",ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
  wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
- stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha.",charcoal="Combustível produzido a partir de madeira.",
+ stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha e material de fabricação, equivalente ao carvão vegetal.",charcoal="Combustível produzido a partir de madeira; substitui o carvão em todas as receitas.",
  iron_ore="Minério que pode ser fundido na fornalha.",iron_bar="Ferro refinado para equipamentos e fabricação.",
  abissalite="Cristal luminoso encontrado nas cavernas profundas.",abissalite_lantern="Ilumina o caminho enquanto equipada.",
  leather="Couro animal utilizado na fabricação.",fur="Pelos de animais utilizados em tecidos.",bone="Osso obtido de esqueletos.",slime_gel="Material viscoso obtido de slimes.",

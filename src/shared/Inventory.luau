@@ -125,8 +125,13 @@ function Inventory.consume(inv,id,n)
  for i,s in ipairs(inv.slots) do if s and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
  inv.revision+=1; return true
 end
+-- Coal and charcoal are interchangeable only as crafting ingredients.
+function Inventory.recipeAmount(inv,id)
+ if id=="coal" or id=="charcoal" then return Inventory.amount(inv,"coal")+Inventory.amount(inv,"charcoal") end
+ return Inventory.amount(inv,id)
+end
 function Inventory.recipeVisible(inv,recipe)
- for id in pairs(recipe.cost) do if Inventory.amount(inv,id)>0 then return true end end
+ for id in pairs(recipe.cost) do if Inventory.recipeAmount(inv,id)>0 then return true end end
  return false
 end
 function Inventory.canCraft(catalog,inv,recipe)
@@ -140,16 +145,20 @@ function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
  return ok or showUnavailable==true,ok
 end
 function Inventory.craft(catalog,inv,recipe)
- for id,n in pairs(recipe.cost) do if Inventory.amount(inv,id)<n then return false,"Materiais insuficientes." end end
- local draft=Inventory.new(catalog,inv)
+ local cost={}
  for id,n in pairs(recipe.cost) do
-  for i,s in ipairs(draft.slots) do
-   if s and s.id==id then
-    local take=math.min(n,s.n); s.n-=take; n-=take
-    if s.n==0 then draft.slots[i]=false end
-    if n==0 then break end
-   end
+  local key=if id=="charcoal" then "coal" else id
+  cost[key]=(cost[key] or 0)+n
+ end
+ for id,n in pairs(cost) do if Inventory.recipeAmount(inv,id)<n then return false,"Materiais insuficientes." end end
+ local draft=Inventory.new(catalog,inv)
+ for id,n in pairs(cost) do
+  -- Prefer charcoal to conserve mined coal. Allow a single recipe to mix both stacks.
+  if id=="coal" then
+   local use=math.min(n,Inventory.amount(draft,"charcoal"))
+   if use>0 then Inventory.consume(draft,"charcoal",use); n-=use end
   end
+  if n>0 and not Inventory.consume(draft,id,n) then return false,"Materiais insuficientes." end
  end
  local count=recipe.count or 1
  if Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end

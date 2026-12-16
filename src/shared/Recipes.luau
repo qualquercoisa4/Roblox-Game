@@ -31,7 +31,6 @@ return {
  {id="wood_chair",output="wood_chair",count=2,station="bench",cost={wood=8}},
  {id="chest",output="chest",count=1,station="bench",cost={wood=10}},
  {id="campfire_coal",output="campfire",station="hand",cost={wood=5,stone=3,coal=1}},
- {id="campfire_charcoal",output="campfire",station="hand",cost={wood=5,stone=3,charcoal=1}},
  {id="anvil",output="anvil",station="bench",cost={iron_bar=8,stone=4}},
  {id="iron_pickaxe",output="iron_pickaxe",station="anvil",cost={wood=3,iron_bar=6}},
  {id="iron_axe",output="iron_axe",station="anvil",cost={wood=3,iron_bar=6}},

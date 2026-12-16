@@ -259,7 +259,7 @@ function Chunk.generate(cx,cz)
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do
      if obj:IsA("Model") or obj:IsA("BasePart") then local p=obj:GetPivot().Position; local name=string.lower(obj.Name)
-      if math.abs(p.X-s.x)<16 and math.abs(p.Z-s.z)<11 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and (name:find("tree") or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
+      if math.abs(p.X-s.x)<20 and math.abs(p.Z-s.z)<20 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and not obj:GetAttribute("PlantedStage") and not name:find("tree_p_",1,true) and (name:find("tree") or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
      end
     end end
    end end

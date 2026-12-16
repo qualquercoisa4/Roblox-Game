@@ -72,10 +72,10 @@ local function showDetails(recipe)
  for id in pairs(recipe.cost) do keys[#keys+1]=id end
  table.sort(keys,function(a,b) return itemName(a)<itemName(b) end)
  for i,id in ipairs(keys) do
-  local need=recipe.cost[id]; local have=totals[id] or 0
+  local need=recipe.cost[id]; local fuel=id=="coal" or id=="charcoal"; local have=if fuel then (totals.coal or 0)+(totals.charcoal or 0) else (totals[id] or 0)
   local row=frame(ingredients,"Ingredient",UDim2.fromOffset(0,0),UDim2.new(1,-7,0,26),C.panel); row.LayoutOrder=i
   icon(row,id,22)
-  label(row,itemName(id),UDim2.fromOffset(30,0),UDim2.new(1,-104,1,0),12)
+  label(row,if fuel then Lang.text("Carvão ou carvão vegetal") else itemName(id),UDim2.fromOffset(30,0),UDim2.new(1,-104,1,0),12)
   local q=label(row,tostring(have).." / "..tostring(need),UDim2.new(1,-70,0,0),UDim2.fromOffset(62,26),12,if have>=need then C.green else Color3.fromRGB(237,154,130)); q.TextXAlignment=Enum.TextXAlignment.Right
  end
  if recipe.fuel then

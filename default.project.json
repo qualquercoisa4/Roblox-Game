@@ -29,6 +29,9 @@
       },
       "ForestKingMotion": {
         "$path": "src/shared/ForestKingMotion.luau"
+      },
+      "WildsSFX": {
+        "$path": "src/shared/WildsSFX.luau"
       }
     },
     "ServerScriptService": {
@@ -61,6 +64,9 @@
       "StarterPlayerScripts": {
         "LobbyUI": {
           "$path": "src/lobby/Lobby.client.luau"
+        },
+        "SFXController": {
+          "$path": "src/shared/SFXController.client.luau"
         }
       }
     },

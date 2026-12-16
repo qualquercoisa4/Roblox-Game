@@ -283,6 +283,7 @@ local function pickupTick()
   local inv=active[p].inv
   if p.Parent then
    remote:FireClient(p,"state",inv.slots,inv.selected,inv.revision,nil,inv.gear)
+   remote:FireClient(p,"sfx","pickup")
    local parts={}
    for id,n in pairs(loot) do table.insert(parts,"+"..n.." "..Items.Definitions[id].name) end
    table.sort(parts); remote:FireClient(p,"notice",table.concat(parts," · "))
@@ -366,6 +367,7 @@ local function impact(tree,entry,hr)
  local n=(damage[id] or 0)+(def and def.power or 1)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,hp-n))
  remote:FireClient(player,"hit",tree,math.max(0,hp-n))
+ remote:FireAllClients("sfx","woodHit",tree:GetPivot().Position)
  if n<hp then
   local original=tree:GetPivot()
   local p=original.Position
@@ -393,6 +395,8 @@ local function impact(tree,entry,hr)
   damage[id]=nil; tree:SetAttribute("Falling",true); tree.Parent=fallFolder
   for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
   onDirty(); motion(tree,"fall",base,Vector3.yAxis:Cross(dir),2.5)
+ remote:FireAllClients("sfx","woodBreak",base.Position)
+ task.delay(.55,function() remote:FireAllClients("sfx","treeFall",base.Position) end)
   task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
   return -- no stump or seed, even after reloading
  end
@@ -415,6 +419,8 @@ local function impact(tree,entry,hr)
  Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
  onDirty()
  motion(tree,"fall",base,Vector3.yAxis:Cross(dir),2.5)
+ remote:FireAllClients("sfx","woodBreak",base.Position)
+ task.delay(.55,function() remote:FireAllClients("sfx","treeFall",base.Position) end)
  task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
 end
 local function findOre(hr,target)
@@ -462,6 +468,11 @@ local function mine(m,def)
  damage[id]=rule.hp-left
  m:SetAttribute("HitsRemaining",left)
  remote:FireClient(player,"hit",m,left)
+ local soundAt=m:GetPivot().Position
+ local crystal=kind=="abissalite" or kind=="ruby"
+ local metal=kind=="iron_ore"
+ remote:FireAllClients("sfx",if crystal then "crystalHit" elseif metal then "oreHit" else "stoneHit",soundAt)
+ if left==0 then remote:FireAllClients("sfx",if crystal then "crystalBreak" elseif metal then "oreBreak" else "stoneBreak",soundAt) end
  if left>0 then
   motion(m,"ore",m:GetPivot(),Vector3.xAxis,.18)
   return
@@ -531,6 +542,7 @@ local function fireBow(target,aim,preferred)
   if not selectPlayer(p) or not usable() or p.Character~=c or p:GetAttribute("WildsTransition") or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
   local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows>=100 or not Inv.consume(inventory,ammo,1) then return end
   local start=now.Position+Vector3.new(0,1.1,0)
+  remote:FireAllClients("sfx","bow",start)
   local part=typeof(target)=="Instance" and target:IsA("Model") and (target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart"))
   local shoot=dir
   if part and part:IsA("BasePart") and part:IsDescendantOf(workspace) then local d=part.Position-start; if d.Magnitude>1 and d.Magnitude<=170 and d.Unit:Dot(dir)>.88 then shoot=d.Unit end end
@@ -595,6 +607,7 @@ local function castMagic(aim)
  if ctx.mana<Items.Magic.Cost then message("Mana insuficiente."); return end
  ctx.mana-=Items.Magic.Cost; ctx.manaSpent=os.clock(); lastAttack=os.clock(); manaUpdate(p,ctx)
  local dir=aim.Unit; local pos=hr.Position+Vector3.new(0,1.1,0)
+ remote:FireAllClients("sfx","magic",pos)
  local m=Instance.new("Model"); m.Name="RubyOrb"
  local core=Instance.new("Part"); core.Name="Core"; core.Shape=Enum.PartType.Ball; core.Size=Vector3.one*1.0; core.Color=Color3.fromRGB(255,178,219); core.Material=Enum.Material.Neon; core.Anchored=true; core.CanCollide=false; core.CanTouch=false; core.CanQuery=false; core.CastShadow=false; core.Parent=m; m.PrimaryPart=core
  local shell=core:Clone(); shell.Name="RubyAura"; shell.Size=Vector3.one*1.55; shell.Color=Color3.fromRGB(238,42,101); shell.Transparency=.50; shell.Parent=m
@@ -607,6 +620,7 @@ local function castMagic(aim)
 end
 local waves={}
 local function groundEffect(center)
+ remote:FireAllClients("sfx","heavy",center)
  local color=Color3.fromRGB(83,213,255); local pink=Color3.fromRGB(241,89,218)
  local effect=Instance.new("Folder"); effect.Name="AbissaliteShockwave"; effect.Parent=workspace
  local tween=game:GetService("TweenService"); local debris=game:GetService("Debris")
@@ -707,10 +721,13 @@ local function sacredAction(target)
  local hp=target:GetAttribute("HitsRemaining") or 72
  hp=math.max(0,hp-(def.power or 1)); target:SetAttribute("HitsRemaining",hp)
  remote:FireClient(player,"hit",target,hp)
+ remote:FireAllClients("sfx","woodHit",at)
  local c=player.Character; c:SetAttribute("WildsSwingKind","tool"); c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  if hp>0 then return end
  if dropCount+4>MAX_DROPS then target:SetAttribute("HitsRemaining",1); message("Recolha os itens no chão."); return end
  local r,key=Progress.fell(target); if not r then return end
+ remote:FireAllClients("sfx","woodBreak",at)
+ task.delay(.55,function() remote:FireAllClients("sfx","treeFall",at) end)
  Achievements.record(player,"sacred_fell")
  local dir=Vector3.new(at.X-hr.Position.X,0,at.Z-hr.Position.Z); dir=if dir.Magnitude>.1 then dir.Unit else Vector3.xAxis
  local floor=at+dir*4; floor=Vector3.new(floor.X,ground(floor.X,floor.Z)+.8,floor.Z)
@@ -753,7 +770,7 @@ local function attack(target,aim,ammo)
  if def.magic then castMagic(aim); return end
  if def.summon then
   if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 or os.clock()-lastAttack<Items.Bee.Interval then return end
-  if Bees.cast(player,target,aim.Unit) then lastAttack=os.clock() end; return
+  if Bees.cast(player,target,aim.Unit) then lastAttack=os.clock(); remote:FireAllClients("sfx","summon",root().Position) end; return
  end
  if def.slam then slam(aim); return end
  local isPick=def.tier~=nil
@@ -1087,6 +1104,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
+     remote:FireClient(player,"sfx",if recipe.station=="anvil" then "anvil" else "craft")
      local key=({strange_miniature="miniature_craft",bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
@@ -1094,7 +1112,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
       if Items.recipeCategory(recipe.output)=="construction" then Achievements.record(player,"pieces",recipe.count or 1); if recipe.output:sub(1,6)=="stone_" then Achievements.record(player,"stone_build",recipe.count or 1) end end
      end
      onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name)
-    else message(err) end
+    else remote:FireClient(player,"sfx","invalid"); message(err) end
     break
    end
   end
@@ -1170,6 +1188,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   if not err then err="Encaixe inválido." end
   if ok then
+   remote:FireAllClients("sfx","build",root().Position)
    if slot.id=="bench" then Achievements.record(player,"bench")
    elseif slot.id=="furnace" then Achievements.record(player,"furnace")
    elseif slot.id=="anvil" then Achievements.record(player,"anvil_place")
@@ -1213,7 +1232,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local canDrop=function(n) return dropCount+n<=MAX_DROPS end
   local loot,at
   if building then loot,at=Buildings.demolish(point,canDrop,model) else loot,at=Benches.demolish(p,point,canDrop,model) end
-  if loot then for _,item in ipairs(loot) do addDrop(Http:GenerateGUID(false),item.id,item.n,at,os.time()+1) end; onDirty(); message("Construção desmontada.")
+  if loot then remote:FireAllClients("sfx","demolish",at); for _,item in ipairs(loot) do addDrop(Http:GenerateGUID(false),item.id,item.n,at,os.time()+1) end; onDirty(); message("Construção desmontada.")
   else message("Não foi possível desmontar essa construção.") end
   send(ack)
  elseif action=="chest" then
@@ -1260,6 +1279,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    drops[id].discardOwner=player.UserId
    throws[id]={origin=from,start=workspace:GetServerTimeNow(),duration=.46}
    spawnDrop(id,drops[id])
+   remote:FireClient(player,"sfx","drop")
    onDirty(); equip()
   end
   send(ack)

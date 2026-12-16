@@ -1,0 +1,69 @@
+local SoundService=game:GetService("SoundService")
+local Debris=game:GetService("Debris")
+local Content=game:GetService("ContentProvider")
+local S={}
+-- {Creator Store asset ID, volume, playback speed, pitch variation, audible radius}
+local bank={
+ click={"139719503904449",.24,1,0,0},
+ bagOpen={"3834500350",.36,1,0,0},
+ bagClose={"79760769367225",.36,1,0,0}, -- separate zipper clip; reverse playback unsupported
+ select={"117008203765162",.32,1,0,0},
+ invalid={"139719503904449",.26,.65,0,0}, -- provisional distinct pitch, same recorded asset
+ craft={"117008203765162",.38,.85,0,0}, -- provisional confirmation
+ anvil={"866697902",.46,1,0,0},
+ woodHit={"9120888980",.48,1,.08,60},
+ woodBreak={"9120804993",.38,1,.04,65},
+ treeFall={"1911995155",.62,1,.04,100},
+ stoneHit={"9125869504",.46,1,.08,55},
+ stoneBreak={"7158347304",.50,1,.04,60},
+ oreHit={"9113132124",.39,1,.08,55},
+ oreBreak={"7158347304",.45,.86,.04,60},
+ crystalHit={"158050602",.25,1.35,.08,55},
+ crystalBreak={"158050602",.40,.88,.04,65},
+ pickup={"76905474546464",.36,1,.06,0},
+ drop={"140562468516526",.40,1,.05,0},
+ bow={"7118966167",.30,1.3,.06,65}, -- provisional recorded swish until bow-specific asset selected
+ magic={"905731845",.42,1,.06,70},
+ summon={"905731845",.40,.83,.04,70},
+ hit={"139520673393967",.40,1,.08,60},
+ heavy={"9119641536",.67,.85,.04,150},
+ kingEmerge={"9114224675",.78,1,0,200},
+ kingRoar={"7127123554",.76,1,0,200},
+ kingDeath={"84103328033337",.78,1,0,200},
+ build={"9120888980",.38,1.16,.06,45},
+ demolish={"9120804993",.44,.94,.06,55},
+}
+local group=SoundService:FindFirstChild("WildsSFX")
+if not group then group=Instance.new("SoundGroup"); group.Name="WildsSFX"; group.Volume=1; group.Parent=SoundService end
+local count=0
+local last={}
+function S.play(key,at)
+ local d=bank[key]; if not d then return end
+ local spatial=typeof(at)=="Vector3" and d[5]>0
+ if spatial then
+  local camera=workspace.CurrentCamera
+  if not camera or (camera.CFrame.Position-at).Magnitude>d[5] then return end
+ end
+ local now=os.clock(); local gap=if key=="pickup" then .15 elseif key=="invalid" then .2 elseif key=="click" then .06 else .035
+ if now-(last[key] or -100)<gap or count>=24 then return end
+ last[key]=now
+ local parent=SoundService
+ if spatial then
+  local node=Instance.new("Part"); node.Name="LocalSFX"; node.Size=Vector3.one*.1; node.Position=at; node.Anchored=true; node.Transparency=1; node.CanCollide=false; node.CanTouch=false; node.CanQuery=false; node.CastShadow=false; node.Parent=workspace; parent=node
+ end
+ local sound=Instance.new("Sound"); sound.Name="Wilds_"..key; sound.SoundId="rbxassetid://"..d[1]; sound.Volume=d[2]; sound.PlaybackSpeed=d[3]+(math.random()-.5)*2*d[4]; sound.SoundGroup=group
+ if spatial then sound.RollOffMode=Enum.RollOffMode.InverseTapered; sound.RollOffMinDistance=if d[5]>=150 then 18 else 5; sound.RollOffMaxDistance=d[5] end
+ sound.Parent=parent; count+=1
+ local finished=false
+ local function cleanup()
+  if finished then return end; finished=true; count=math.max(0,count-1)
+  if spatial then parent:Destroy() else sound:Destroy() end
+ end
+ sound.Ended:Once(cleanup); task.delay(20,cleanup); sound:Play()
+end
+task.spawn(function()
+ local ids={}
+ for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","hit"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
+ pcall(function() Content:PreloadAsync(ids,function(id,status) if status~=Enum.AssetFetchStatus.Success then warn("Wilds SFX unavailable:",id,status) end end) end)
+end)
+return S

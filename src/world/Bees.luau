@@ -23,10 +23,13 @@ local function part(m,n,size,cf,col,mat,shape,alpha)
  local p=Instance.new("Part"); p.Name=n; p.Size=size; p.CFrame=cf; p.Color=col; p.Material=mat; p.Shape=shape or Enum.PartType.Block
  p.Transparency=alpha or 0; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=m; return p
 end
+local function buzz(root,volume)
+ local s=Instance.new("Sound"); s.Name="WildsBeeSFX"; s.SoundId="rbxassetid://9113414508"; s.Volume=volume; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=4; s.RollOffMaxDistance=35; s.Parent=root; s:Play()
+end
 local function makeBee(at,large)
  local m=Instance.new("Model"); m.Name="SummonedBee"
  local core=part(m,"BeeBody",Vector3.new(2,1.7,2.6),CFrame.identity,Color3.fromRGB(205,149,43),Enum.Material.SmoothPlastic,nil,1)
- m.PrimaryPart=core; m:SetAttribute("BeeScale",1.6); m:PivotTo(CFrame.new(at)); m.Parent=folder; return m
+ m.PrimaryPart=core; m:SetAttribute("BeeScale",1.6); m:PivotTo(CFrame.new(at)); m.Parent=folder; buzz(core,.16); return m
 end
 local function emitter(root)
  local p=Instance.new("ParticleEmitter"); p.Name="Swarm"; p.Texture="rbxasset://textures/particles/sparkles_main.dds"
@@ -36,7 +39,7 @@ end
 local function makeSwarm(at)
  local m=Instance.new("Model"); m.Name="WildSwarm"; m:SetAttribute("BeeSwarm",true)
  local root=part(m,"SwarmRoot",Vector3.new(2.5,2.5,2.5),CFrame.new(at),Color3.new(0,0,0),Enum.Material.SmoothPlastic,nil,1)
- m.PrimaryPart=root; emitter(root); m.Parent=folder; return m
+ m.PrimaryPart=root; emitter(root); m.Parent=folder; buzz(root,.24); return m
 end
 local function params(char)
  local q=queries[char]; if not q then q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,char}; q.IgnoreWater=true; q.RespectCanCollide=true; queries[char]=q end; return q

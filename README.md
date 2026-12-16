@@ -332,3 +332,6 @@ A deterministic subset of tall jungle trees hosts an articulated hanging predato
 ## Development and release environments
 
 Private playtest: https://www.roblox.com/games/132722897772613 — branch `devlog-private`, full lobby and survival. Test saves/sessions are separate by universe. Free mode available in the private build without purchases. Main is stable production; publish only after explicit creator approval with `[release-approved]` or manual `release_approved`. The publish script validates private universe ownership and injects staging routes into the temporary build, never into promoted gameplay source.
+
+### 0.1.50 — Asset-only SFX pass (private playtest)
+Owner-selected UI, backpack, selection, anvil, tree/stone mining, pickups/discards, sword and hit, Forest King emergence/roar/death IDs. Synchronized boss impacts and staged tree fall, material-specific ore/crystal cues, local UI/audio event pool, catalog magic, campfire and bees. No generated audio. Reversed zipper is not supported by runtime; separate supplied zipper clip used for closing. Provisional craft/invalid/bow cues reuse catalog recordings. Creature-specific movement/death, footsteps, eating and remaining bespoke assets still need a further pass; asset permission/audibility and live playtest not yet verified. Production unchanged.

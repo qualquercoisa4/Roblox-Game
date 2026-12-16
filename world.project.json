@@ -167,6 +167,9 @@
         },
         "SacredTreeArtClient": {
           "$path": "src/world/SacredTree.client.luau"
+        },
+        "SFXController": {
+          "$path": "src/shared/SFXController.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -309,6 +312,9 @@
       },
       "ForestKingMotion": {
         "$path": "src/shared/ForestKingMotion.luau"
+      },
+      "WildsSFX": {
+        "$path": "src/shared/WildsSFX.luau"
       }
     }
   }

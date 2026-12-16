@@ -103,6 +103,9 @@ local function spawn(id,e)
  end end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
+ if e.kind=="campfire" and m.PrimaryPart then
+  local s=Instance.new("Sound"); s.Name="WildsCampfireSFX"; s.SoundId="rbxassetid://121442216641422"; s.Volume=.19; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=5; s.RollOffMaxDistance=36; s.Parent=m.PrimaryPart; s:Play()
+ end
  if Fence.is(e.kind) then rebuildFence(id,e) end
  if e.kind=="wood_window" and e.glazed then addGlass(m,e) end
  if e.ruin and e.kind=="torch" then local flame=m:FindFirstChild("Flame"); local light=flame and flame:FindFirstChildWhichIsA("PointLight"); if light then game:GetService("CollectionService"):RemoveTag(light,"WildsManagedLight"); light.Brightness=1.25; light.Range=23; light.Shadows=true end end

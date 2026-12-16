@@ -6,6 +6,7 @@ local Tween=game:GetService("TweenService")
 local Run=game:GetService("RunService")
 local player=Players.LocalPlayer
 local remote=RS:WaitForChild("SurvivalEvent")
+local SFX=require(RS:WaitForChild("WildsSFX"))
 local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
@@ -116,6 +117,7 @@ local notice=label(gui,"",UDim2.new(.15,0,.20,0),UDim2.new(.7,0,0,30),15,C.gold)
 notice.TextStrokeTransparency=.45
 local noticeSerial=0
 local function showNotice(t)
+ if type(t)=="string" and (t:find("insuficiente") or t:find("inválid") or t:find("incompatível") or t:find("cheio") or t:find("Aproxime%-se") or t:find("^Sem ")) then SFX.play("invalid") end
  noticeSerial+=1; local n=noticeSerial; notice.Text=t
  task.delay(2.5,function() if noticeSerial==n then notice.Text="" end end)
 end
@@ -208,6 +210,7 @@ local function layoutInventory()
  for _,v in ipairs({divide,discard,transferButton,closeFooter}) do v.Position=UDim2.new(v.Position.X.Scale,v.Position.X.Offset,0,footerY+30) end
 end
 local function setOpen(value)
+ if open~=value then SFX.play(if value then "bagOpen" else "bagClose") end
  open=value; bag.Visible=open; shade.Visible=open
  if not open then tab="bag"; releaseChest() end
  if open then
@@ -259,6 +262,7 @@ local function syncReady()
  refresh()
 end
 local function toggle() if ready() then setOpen(not open); refresh() end end
+bagButton:SetAttribute("WildsSpecialSFX",true); close:SetAttribute("WildsSpecialSFX",true); closeFooter:SetAttribute("WildsSpecialSFX",true)
 bagButton.Activated:Connect(toggle); close.Activated:Connect(toggle); closeFooter.Activated:Connect(toggle)
 local function request(action,a,b)
  if revision<0 then return end
@@ -285,7 +289,10 @@ local function request(action,a,b)
   changed=Furnace.transfer(Items,draft,state,b.role,b.index,b.deposit,b.half,Inv.add)>0
   if changed then predictedFurnace=state; furnaceState=state end
  end
- if changed then slots,selected,gearState=draft.slots,draft.selected,draft.gear; refresh() end
+ if changed then
+  if action=="select" then SFX.play("select") end
+  slots,selected,gearState=draft.slots,draft.selected,draft.gear; refresh()
+ end
  remote:FireServer(action,a,b,revision,id)
  task.spawn(function()
   for _=1,3 do
@@ -580,9 +587,10 @@ local function activate(i)
   elseif slots[i] then source=i end; refresh()
  elseif source then
   if source==i then source=false; split=false; refresh() else move(source,i) end
- elseif slots[i] then source=i; refresh() end
+ elseif slots[i] then source=i; SFX.play("select"); refresh() end
 end
 for i,c in ipairs(cells) do
+ c.cell:SetAttribute("WildsSpecialSFX",true)
  c.cell.Activated:Connect(function() task.defer(activate,i) end)
  c.cell.InputBegan:Connect(function(input)
   if not open or not slots[i] or not ready() then return end

@@ -13,11 +13,11 @@ local function sound(id,volume,pitch)
  local s=Instance.new("Sound"); s.SoundId=id; s.Volume=volume; s.PlaybackSpeed=pitch; s.Parent=game:GetService("SoundService")
  table.insert(sounds,s); return s
 end
-local swish=sound("rbxassetid://12222216",.21,1.22)
--- Creator Store / ProSoundEffects: wet gelatinous impact and sharp body impact.
-local slimeImpact=sound("rbxassetid://9119990100",.42,1.08)
-local bodyImpact=sound("rbxassetid://9119060148",.40,1.06)
-local heavyImpact=sound("rbxassetid://9119641536",.42,1.12)
+local swish=sound("rbxassetid://7118966167",.21,1.22)
+-- Owner-selected Creator Store impact, shared across all confirmed hits.
+local slimeImpact=sound("rbxassetid://139520673393967",.42,1.08)
+local bodyImpact=sound("rbxassetid://139520673393967",.40,1.06)
+local heavyImpact=sound("rbxassetid://139520673393967",.42,1.12)
 task.spawn(function() pcall(function() Content:PreloadAsync(sounds) end) end)
 local function play(s) s.TimePosition=0; s:Play() end
 local function part(name,parent)

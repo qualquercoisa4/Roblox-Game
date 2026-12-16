@@ -11,6 +11,9 @@ local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local B={}
+local function audio(key,at)
+ local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx",key,at) end
+end
 local V=Vector3.new
 local SCALE=30.25/19.25
 local HP={1000,1500,2000,3000}
@@ -64,6 +67,9 @@ local function clip(id)
  e.model:SetAttribute("KingClip",id..":"..string.format("%.4f",e.started))
  e.root.CanQuery=id~="emerge" and id~="death"
  e.invulnerable=not e.root.CanQuery
+ if id=="emerge" then audio("kingEmerge",e.pos)
+ elseif id=="roar" or id=="phase" then audio("kingRoar",e.pos)
+ elseif id=="death" then audio("kingDeath",e.pos) end
 end
 local function spawn(rec,at)
  local m=Instance.new("Model"); m.Name="ForestKing"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
@@ -245,7 +251,11 @@ function B.tick(contexts,dt)
  local target,distance=nearest(e.pos,list,220)
  local rooted=(e.rootedUntil or 0)>os.clock() and (id=="idle" or id=="walk" or id=="charge")
  local beforeRoot=e.pos
- if id=="death" then if t>=Motion.ById.death.duration then discard() end; return end
+ if id=="death" then
+  if crossed(t,2.1) then audio("heavy",e.pos) end
+  e.prev=t
+  if t>=Motion.ById.death.duration then discard() end; return
+ end
  if not target then
   e.record.p=arr(e.pos); dirty(); discard()
   return
@@ -259,7 +269,8 @@ function B.tick(contexts,dt)
   if e.craterFrom and e.craterGoal then
    local u=math.clamp((t-2.1)/1.55,0,1); e.pos=e.craterFrom:Lerp(e.craterGoal,u*u*(3-2*u))
   end
-  if t>=4.8 then e.record.emerged=true; dirty(); clip("idle") end
+  if crossed(t,3.85) then audio("kingRoar",e.pos) end
+   if t>=4.8 then e.record.emerged=true; dirty(); clip("idle") end
  elseif id=="idle" then
   face(target.root.Position,dt)
   if t>=.65 then
@@ -295,7 +306,7 @@ function B.tick(contexts,dt)
     e.pos=e.from:Lerp(e.goal,math.clamp((phase-start)/(finish-start),0,1))
    end
    local hitTime=(if high then 0 else index*1.81)+finish
-   if crossed(t,hitTime) then e.pos=e.goal; area(list,if high then "pursuit" else "slam",e.goal,if high then 8.8 else 13.2,26) end
+   if crossed(t,hitTime) then e.pos=e.goal; audio("heavy",e.pos); area(list,if high then "pursuit" else "slam",e.goal,if high then 8.8 else 13.2,26) end
   end
   if t>=Motion.ById[id].duration then e.model:SetAttribute("LandingGoal",nil); clip("idle") end
  elseif id=="walk" then

@@ -1267,6 +1267,75 @@ local function arcAxes(yaw,elevation)
  local down=Vector3.new(math.sin(a)*math.sin(b),-math.cos(b),-math.cos(a)*math.sin(b))
  return shaft,down
 end
+-- Native R15 clips. Default Roblox locomotion stays in Animate, and
+-- Action tracks use the authored joint poses rather than manually forcing arms.
+local nativeClips={hold="507768375",slash="522635514",twohand="13978504790",dual="13978510688"}
+local nativeState=setmetatable({}, {__mode="k"})
+local function nativeTrack(c,key)
+ local humanoid=c:FindFirstChildOfClass("Humanoid"); local animator=humanoid and humanoid:FindFirstChildOfClass("Animator")
+ if not animator then return nil end
+ local state=nativeState[c]
+ if not state then state={tracks={},animations={}}; nativeState[c]=state end
+ if state.tracks[key] then return state.tracks[key],state end
+ local a=Instance.new("Animation"); a.Name="Wilds_"..key; a.AnimationId="rbxassetid://"..nativeClips[key]
+ local ok,track=pcall(function() return animator:LoadAnimation(a) end)
+ if not ok then a:Destroy(); return nil,state end
+ track.Priority=if key=="hold" then Enum.AnimationPriority.Action else Enum.AnimationPriority.Action2
+ track.Looped=key=="hold"
+ state.animations[key]=a; state.tracks[key]=track
+ return track,state
+end
+local function stopNative(c,except)
+ local state=nativeState[c]; if not state then return end
+ for key,track in pairs(state.tracks) do if key~=except and track.IsPlaying then track:Stop(.10) end end
+end
+local function configureLocomotion(c)
+ local animate=c:WaitForChild("Animate",10); if not animate then return end
+ local h=c:FindFirstChildOfClass("Humanoid"); if not h or h.RigType~=Enum.HumanoidRigType.R15 then return end
+ for _,entry in ipairs({{"walk","WalkAnim","507777826"},{"run","RunAnim","507767714"}}) do
+  local folder=animate:FindFirstChild(entry[1]); local a=folder and folder:FindFirstChild(entry[2])
+  if a and a:IsA("Animation") then a.AnimationId="rbxassetid://"..entry[3] end
+ end
+ -- Preload the ready and attack animations so the first strike need not wait.
+ for key in pairs(nativeClips) do nativeTrack(c,key) end
+end
+player.CharacterAdded:Connect(function(c) task.spawn(configureLocomotion,c) end)
+if player.Character then task.spawn(configureLocomotion,player.Character) end
+player.CharacterRemoving:Connect(function(c)
+ stopNative(c,nil); local state=nativeState[c]
+ if state then for _,a in pairs(state.animations) do a:Destroy() end; nativeState[c]=nil end
+end)
+local function normalTool(kind)
+ if not kind then return false end
+ return kind=="sword" or kind=="stone_sword" or kind=="iron_sword" or kind=="ancestral_sword" or kind=="abissalite_sword"
+  or kind=="axe" or kind=="stone_axe" or kind=="iron_axe" or kind=="pickaxe" or kind=="stone_pickaxe" or kind=="iron_pickaxe"
+  or kind=="wood_hammer" or kind=="stone_hammer" or kind=="iron_hammer" or kind=="iron_daggers" or kind=="wooden_stakes"
+end
+local function carrySupport(c,joints,held,kind,enable)
+ if not enable or not held or kind=="iron_daggers" or kind=="wooden_stakes" then clearSupport(joints,"carryIK"); return end
+ local primary=held.PrimaryPart; local upper=c:FindFirstChild("LeftUpperArm"); local hand=c:FindFirstChild("LeftHand")
+ if not primary or not upper or not hand then clearSupport(joints,"carryIK"); return end
+ local target=primary:FindFirstChild("WildsCarryGrip")
+ if not target then
+  target=Instance.new("Attachment"); target.Name="WildsCarryGrip"
+  if kind=="abissalite_maul" then
+   local a=primary:FindFirstChild("MaulSupportGrip"); target.CFrame=if a and a:IsA("Attachment") then a.CFrame else CFrame.new(0,.48,0)
+  else
+   -- The original grip is authoritative; use a short support point rather
+   -- than moving the weapon or twisting wrists to an inferred mesh axis.
+   target.CFrame=primary.PivotOffset*CFrame.new(0,-.27,0)
+  end
+  target.Parent=primary
+ end
+ local lower=c:FindFirstChild("LeftLowerArm")
+ local reach=upper.Size.Y+(lower and lower.Size.Y or 1)+hand.Size.Y*.55
+ local shoulder=upper:FindFirstChild("LeftShoulderRigAttachment")
+ local at=if shoulder and shoulder:IsA("Attachment") then shoulder.WorldPosition else upper.Position
+ local distance=(target.WorldPosition-at).Magnitude
+ -- Never stretch the left arm across the body if a model/pose is out of reach.
+ local weight=math.clamp((reach-distance)/.45,0,1)*.85
+ if weight>.02 then supportIK(c,joints,"carryIK","Left",target,weight) else clearSupport(joints,"carryIK") end
+end
 local function animateCharacter(c,dt)
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
@@ -1295,7 +1364,7 @@ local function animateCharacter(c,dt)
  local wanted=if locomotion and crouching then 1 else 0
  joints.crouch+=(wanted-joints.crouch)*(1-math.exp(-dt*13))
  local weight=joints.crouch
- local moveTarget=if locomotion and speed>1.0 and not crouching and joints.lk and joints.rk then 1 else 0
+ local moveTarget=0
  joints.gait+=(moveTarget-joints.gait)*(1-math.exp(-dt*11))
  joints.gaitSpeed+=(math.min(speed,34)-joints.gaitSpeed)*(1-math.exp(-dt*10))
  local runTarget=if h.WalkSpeed>17 and speed>12 then math.clamp((speed-11)/10,0,1) else 0
@@ -1305,38 +1374,7 @@ local function animateCharacter(c,dt)
   joints.gaitSide+=(vel.X/speed-joints.gaitSide)*(1-math.exp(-dt*10))
  end
  joints.idlePhase=(joints.idlePhase+dt*2.25)%(math.pi*2)
- if joints.gait>.012 then
-  local run=joints.run; local g=joints.gait*(1-weight)
-  -- One full cycle moves roughly one stride pair; faster boots do not make legs flicker.
-  local hz=math.clamp(joints.gaitSpeed/(7.8+run*2.5),.65,2.8)
-  joints.phase=(joints.phase+dt*hz*math.pi*2)%(math.pi*2)
-  local phase=joints.phase; local wave=math.sin(phase)
-  local f=joints.gaitForward; local side=joints.gaitSide
-  local stride=27+run*17
-  local left=wave*stride*f; local right=-left
-  local sideStep=wave*side*(17+run*8)
-  local leftKnee=8+math.max(0,-math.cos(phase))*(24+run*31)
-  local rightKnee=8+math.max(0,math.cos(phase))*(24+run*31)
-  poseJoint(joints.lh,left,0,-sideStep,g*.90)
-  poseJoint(joints.rh,right,0,-sideStep,g*.90)
-  poseJoint(joints.lk,-leftKnee,0,0,g*.92); poseJoint(joints.rk,-rightKnee,0,0,g*.92)
-  poseJoint(joints.la,math.clamp(leftKnee*.48-left*.22,-15,27),0,sideStep*.18,g*.75)
-  poseJoint(joints.ra,math.clamp(rightKnee*.48-right*.22,-15,27),0,sideStep*.18,g*.75)
-  local swing=wave*(20+run*49)*f
-  local armPitch=run*8
-  poseJoint(joints.arm,armPitch+swing,0,-7-run*3,g*.96)
-  poseJoint(joints.ls,armPitch-swing,0,7+run*3,g*.96)
-  poseJoint(joints.elbow,-(13+run*65+math.max(0,wave)*13),0,0,g*.96)
-  poseJoint(joints.le,-(13+run*65+math.max(0,-wave)*13),0,0,g*.96)
-  local bob=(1-math.cos(phase*2))*.043*(1+run*.55)
-  crouchPose(joints.root,0,.025+bob,g*.65)
-  poseJoint(joints.waist,-(2+run*8)*math.max(.35,math.abs(f)),wave*(3+run*2),-side*(3+run*4)+wave*1.7,g*.8)
-  poseJoint(joints.neck,run*3,-wave*2,side*2-wave,g*.52)
- elseif locomotion and weight<.05 then
-  -- Subtle breathing over the idle, without replacing native stance.
-  poseJoint(joints.waist,math.sin(joints.idlePhase)*1.8,0,math.sin(joints.idlePhase*.5)*.7,.24)
-  poseJoint(joints.neck,math.sin(joints.idlePhase)*-.7,0,0,.20)
- end
+ -- Walking/running are authored animation clips driven by Roblox Animate.
  if weight>.01 then
   local phase=joints.phase
   if crouching then joints.phase=(phase+dt*math.clamp(speed*1.12,0,8))%(math.pi*2) end
@@ -1360,17 +1398,20 @@ local function animateCharacter(c,dt)
  end
  local maul=c:FindFirstChild("WildsHeld")
  local heldKind=maul and maul:GetAttribute("Kind")
- if maul and heldKind and locomotion and joints.run<.4 and joints.crouch<.25 then
-  local blade=heldKind=="sword" or heldKind=="stone_sword" or heldKind=="iron_sword" or heldKind=="abissalite_sword" or heldKind=="ancestral_sword"
-  local tool=heldKind=="axe" or heldKind=="stone_axe" or heldKind=="iron_axe" or heldKind=="pickaxe" or heldKind=="stone_pickaxe" or heldKind=="iron_pickaxe" or heldKind=="abissalite_maul" or heldKind=="wood_hammer" or heldKind=="stone_hammer" or heldKind=="iron_hammer"
-  local now=workspace:GetServerTimeNow()
-  local stamp=math.max(c:GetAttribute("WildsSwingAt") or -100,c:GetAttribute("LocalSwordStart") or -100,c:GetAttribute("WildsMaulAt") or -100)
-  if (blade or tool) and now-stamp>1.7 then
-   local shaft,face=arcAxes(22,if blade then 52 else 60)
-   if heldKind:find("axe",1,true) and not heldKind:find("pickaxe",1,true) then face=Vector3.new(0,0,-1) end
-   twoHand(c,joints,maul,Vector3.new(.09,.14,-.88),shaft,face,if blade then .42 elseif heldKind:find("hammer",1,true) then .26 else .60,math.clamp(1-joints.run*2.5,0,1))
-   return
+ local own=c==player.Character
+ local now=workspace:GetServerTimeNow()
+ local heavyAt=c:GetAttribute("WildsMaulAt") or -100
+ local heavyDuration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
+ local heavyActive=heldKind=="abissalite_maul" and now-heavyAt<heavyDuration+.55
+ local running=locomotion and (h.WalkSpeed>17 and speed>10)
+ local carrying=(normalTool(heldKind) or heldKind=="abissalite_maul") and not heavyActive and locomotion and not running and not crouching
+ if own and not normalTool(heldKind) and heldKind~="abissalite_maul" then stopNative(c,nil) end
+ if not carrying then clearSupport(joints,"carryIK") end
+ if heldKind=="abissalite_maul" then
+  if own then
+   if carrying then local track=nativeTrack(c,"hold"); if track and not track.IsPlaying then track:Play(.16) end else stopNative(c,nil) end
   end
+  if carrying then carrySupport(c,joints,maul,heldKind,true) end
  end
  if heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
@@ -1532,93 +1573,44 @@ local function animateCharacter(c,dt)
   poseJoint(joints.arm,56+math.sin(t*2)*2,0,-9,w*.94); poseJoint(joints.elbow,-18,0,0,w*.93)
   poseJoint(joints.waist,6,0,0,w*.55); poseJoint(joints.neck,7,0,0,w*.55); return
  end
+ if not normalTool(heldKind) then return end
  local start=c:GetAttribute("WildsSwingAt")
- local localStart=if c==player.Character then c:GetAttribute("LocalSwordStart") else nil
  local kind=c:GetAttribute("WildsSwingKind")
- local predicted=false
- if c==player.Character then
-  -- Own sword animation is played only from the local input. An acknowledgement cannot restart it.
-  if type(localStart)=="number" and (kind=="sword" or not start or localStart>=start) then start=localStart; predicted=true; kind="sword"
-  elseif kind=="sword" then return end
+ local item=c:GetAttribute("WildsSwingItem")
+ if own then
+  local localStart=c:GetAttribute("LocalSwordStart")
+  if type(localStart)=="number" and (not start or localStart>=start-.30) then
+   start=localStart; kind="sword"; item=c:GetAttribute("LocalSwordItem")
+  end
  end
- if not start then return end
- local held=c:FindFirstChild("WildsHeld")
- local item=if predicted then c:GetAttribute("LocalSwordItem") else c:GetAttribute("WildsSwingItem")
- local weapon=item and Items.Definitions[item]
- if kind=="sword" and (not held or not weapon or weapon.kind~="weapon" or weapon.ranged or weapon.magic or weapon.summon or weapon.slam or weapon.model~=held:GetAttribute("Kind")) then return end
- local elapsed=workspace:GetServerTimeNow()-start
- if elapsed<0 then return end
- if kind=="sword" then
-  local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
-  local impact=weapon.impact or .12
-  local duration=math.max(impact+.06,(weapon.interval or .58)*.92)
-  if elapsed>duration then return end
-  local prep=ease(elapsed/math.max(.02,impact*.52))
-  local swing=if elapsed<=impact then .63*ease((elapsed-impact*.48)/math.max(.02,impact*.52)) else .63+.37*ease((elapsed-impact)/math.max(.04,duration*.19))
-  local recoverStart=math.min(duration-.035,impact+duration*.17)
-  local recover=ease((elapsed-recoverStart)/math.max(.035,duration-recoverStart))
-  local w=(1-recover)*ease(elapsed/.025)
-  if weapon.dual then
-   -- Alternating compact dagger strikes: free arm guards, shoulders stay relaxed.
-   local right=side==1
-   local shoulder=if right then joints.arm else joints.ls
-   local elbow=if right then joints.elbow else joints.le
-   local wrist=if right then joints.rw else joints.lw
-   local off=if right then joints.ls else joints.arm
-   local offElbow=if right then joints.le else joints.elbow
-   local sign=if right then 1 else -1
-   local roll=-sign*(13+prep*9-swing*15)
-   poseJoint(shoulder,24+prep*34+swing*21,sign*(-21*prep+29*swing),roll,w)
-   poseJoint(elbow,-(29+prep*46-swing*53),0,0,w)
-   poseJoint(wrist,0,sign*(prep*8-swing*12),0,w*.55)
-   poseJoint(off,22,0,sign*13,w*.72); poseJoint(offElbow,-48,0,0,w*.76)
-   poseJoint(joints.waist,3*swing,sign*(-11*prep+21*swing),-sign*3*swing,w*.86)
-   poseJoint(joints.neck,-2*swing,sign*(5*prep-7*swing),0,w*.5)
-  else
-   local back=Vector3.new(side*.85,.83,.28)
-   local forward=Vector3.new(-side*.78,.42,-.87)
-   local rest=Vector3.new(.10,.18,-.92)
-   local center=rest:Lerp(back,prep):Lerp(forward,swing):Lerp(rest,recover)
-   local yaw=side*(24+100*prep-198*swing)
-   local elev=37+15*prep-21*swing
-   local shaft=arcAxes(yaw,elev)
-   local angle=math.rad(yaw)
-   local edge=Vector3.new(-side*math.cos(angle),-.13,-side*math.sin(angle))
-   poseJoint(joints.waist,-5*prep-6*swing,side*(-24*prep+49*swing),-side*4*swing,w*.93)
-   poseJoint(joints.neck,2*prep-3*swing,side*(13*prep-23*swing),0,w*.55)
-   if not twoHand(c,joints,held,center,shaft,edge,.42,w) then
-    poseJoint(joints.arm,50+prep*28-swing*20,side*(-46*prep+82*swing),-12,w); poseJoint(joints.ls,50+prep*28-swing*20,side*(-46*prep+82*swing),12,w)
-    poseJoint(joints.elbow,-48+25*swing,0,0,w); poseJoint(joints.le,-48+25*swing,0,0,w)
+ local def=item and Items.Definitions[item]
+ local elapsed=if type(start)=="number" then now-start else math.huge
+ local duration=if kind=="sword" and def then (def.interval or .58)*.90 else .66/(c:GetAttribute("WildsToolFactor") or 1)
+ local attacking=def~=nil and def.model==heldKind and elapsed>=0 and elapsed<duration
+ if own then
+  local key=if attacking then (if kind=="sword" then (if def.dual then "dual" else "twohand") else "slash") else "hold"
+  if attacking then
+   local track,state=nativeTrack(c,key)
+   if track and track.Length<=0 and key~="slash" then track,state=nativeTrack(c,"slash"); key="slash" end
+   if track and state and state.lastStart~=start then
+    state.lastStart=start
+    stopNative(c,key)
+    if track.IsPlaying then track:Stop(.025) end
+    local length=if track.Length>.05 then track.Length else .55
+    track:Play(.035,1,math.clamp(length/math.max(.15,duration),.55,3.5))
    end
-  end
- else
-  local t=elapsed*(c:GetAttribute("WildsToolFactor") or 1)
-  if t>.68 or not held then return end
-  local prep=ease(t/.19); local strike=ease((t-.19)/.11)
-  local settle=ease((t-.30)/.38); local w=ease(t/.055)*(1-settle)
-  local tool=held:GetAttribute("Kind") or (weapon and weapon.model) or ""
-  local rest=Vector3.new(.13,.10,-.82)
-  local isPick=tool:find("pickaxe",1,true)~=nil
-  local isAxe=not isPick and tool:find("axe",1,true)~=nil
-  local isHammer=not isPick and not isAxe
-  local raised=if isAxe then Vector3.new(.85,1.58,.36) elseif isPick then Vector3.new(.15,1.92,.58) else Vector3.new(.42,1.18,.12)
-  local contact=if isAxe then Vector3.new(.07,.06,-1.42) elseif isPick then Vector3.new(.06,-.25,-1.42) else Vector3.new(.12,.05,-1.20)
-  local center=rest:Lerp(raised,prep):Lerp(contact,strike):Lerp(rest,settle)
-  local elev=if isAxe then 48+95*prep-106*strike elseif isPick then 38+111*prep-166*strike else 43+71*prep-92*strike
-  local yaw=if isAxe then 10+40*prep-50*strike else 5*prep-5*strike
-  local shaft,face=arcAxes(yaw,elev)
-  if isAxe then
-   -- A wood axe cuts with its actual +X blade, aimed into the tree, rather
-   -- than the broad side. Cross-head tools use the rotating downstroke face.
-   face=Vector3.new(-.10*prep,-.20,-1)
-  end
-  poseJoint(joints.waist,9*prep-23*strike,if isAxe then -21*prep+30*strike else -7*prep+11*strike,0,w*.88)
-  poseJoint(joints.neck,-3*prep+8*strike,0,0,w*.55)
-  if not twoHand(c,joints,held,center,shaft,face,if isHammer then .26 else .60,w) then
-   poseJoint(joints.arm,28+prep*105-strike*92,-17*prep+22*strike,-12,w); poseJoint(joints.ls,28+prep*105-strike*92,-17*prep+22*strike,12,w)
-   poseJoint(joints.elbow,-32-prep*27+strike*35,0,0,w); poseJoint(joints.le,-32-prep*27+strike*35,0,0,w)
-  end
+  elseif carrying then
+   stopNative(c,"hold")
+   local track=nativeTrack(c,"hold")
+   if track and not track.IsPlaying then track:Play(.15,1,1) end
+  else stopNative(c,nil) end
  end
+ -- Two-hand/dual slash clips already animate both arms. Do not force another
+ -- solver over them. Ordinary tool strikes use the native supporting hand
+ -- only within reach, with a soft blend.
+ if carrying and not attacking then carrySupport(c,joints,maul,heldKind,true)
+ elseif attacking and kind=="tool" then carrySupport(c,joints,maul,heldKind,true)
+ else clearSupport(joints,"carryIK") end
 end
 Run.PreSimulation:Connect(function(dt)
  local camera=workspace.CurrentCamera

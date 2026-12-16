@@ -4,6 +4,8 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Câmera: fixa"]={"Camera: locked","Cámara: fija"}, ["Câmera: livre"]={"Camera: free","Cámara: libre"},
+ ["Fixa"]={"Locked","Fija"},
  ["Cada golpe lança uma lâmina de energia de 6 de dano e alcance curto."]={"Each swing launches a short-range energy blade dealing 6 damage.","Cada golpe lanza una hoja de energía de corto alcance que inflige 6 de daño."},
  ["Dispara orbes de energia de longo alcance que atravessam até dois inimigos. Consome 5 de mana."]={"Fires long-range energy orbs that pierce up to two enemies. Costs 5 mana.","Dispara orbes de energía de largo alcance que atraviesan hasta dos enemigos. Consume 5 de maná."},
  ["Planta Carnívora"]={"Carnivorous Plant","Planta carnívora"},

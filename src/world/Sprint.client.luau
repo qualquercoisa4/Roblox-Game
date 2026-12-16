@@ -1,5 +1,6 @@
 local CAS=game:GetService("ContextActionService")
 local UIS=game:GetService("UserInputService")
+local Run=game:GetService("RunService")
 local p=game:GetService("Players").LocalPlayer
 local RS=game:GetService("ReplicatedStorage")
 local remote=RS:WaitForChild("SurvivalEvent")
@@ -12,9 +13,53 @@ local b=Instance.new("TextButton"); b.Name="SprintButton"; b.Size=UDim2.fromOffs
 local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,9); corner.Parent=b
 local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(89,120,105); stroke.Parent=b
 local duck=b:Clone(); duck.Name="CrouchButton"; duck.Size=UDim2.fromOffset(66,42); duck.Parent=gui
+local lock=b:Clone(); lock.Name="CameraFacingButton"; lock.Parent=gui
+local cameraLocked=false
+local facingHum,previousAutoRotate
+local function releaseFacing()
+ if facingHum and facingHum.Parent then facingHum.AutoRotate=previousAutoRotate end
+ facingHum=nil; previousAutoRotate=nil
+end
 local function ready()
  return workspace:GetAttribute("WorldReady")==true and p:GetAttribute("WildsSpawnReady")==true and not p:GetAttribute("WildsInventoryOpen") and not p:GetAttribute("WildsAchievementsOpen") and not p:GetAttribute("WildsMenuOpen") and not p:GetAttribute("WildsMapOpen") and not p:GetAttribute("WildsTerminalOpen") and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
 end
+local function refreshLock()
+ local name=Language.text(if cameraLocked then "Câmera: fixa" else "Câmera: livre")
+ lock.Text=if UIS.TouchEnabled then Language.text(if cameraLocked then "Fixa" else "Livre") else name.." [L]"
+ lock.BackgroundColor3=if cameraLocked then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
+ lock.Visible=ready()
+end
+local function toggleLock()
+ if not ready() or UIS:GetFocusedTextBox() then return end
+ cameraLocked=not cameraLocked
+ p:SetAttribute("WildsCameraFacing",cameraLocked)
+ if not cameraLocked then releaseFacing() end
+ refreshLock()
+end
+lock.Activated:Connect(toggleLock)
+CAS:BindActionAtPriority("WildsCameraFacing",function(_,state)
+ if not ready() or UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+ if state==Enum.UserInputState.Begin then toggleLock() end
+ return Enum.ContextActionResult.Sink
+end,false,Enum.ContextActionPriority.High.Value+100,Enum.KeyCode.L)
+-- Keep native orbit/zoom, including touch drag. Only the local network-owned
+-- avatar yaw is controlled, not its position, camera or movement vector.
+Run:BindToRenderStep("WildsCameraFacing",Enum.RenderPriority.Camera.Value+2,function()
+ local c=p.Character
+ local h=c and c:FindFirstChildOfClass("Humanoid")
+ local root=c and c:FindFirstChild("HumanoidRootPart")
+ local camera=workspace.CurrentCamera
+ local state=h and h:GetState()
+ local disabled=not cameraLocked or not ready() or UIS:GetFocusedTextBox() or not h or h.Health<=0 or not root or root.Anchored or not camera or camera.CameraType==Enum.CameraType.Scriptable or h.SeatPart~=nil or h.PlatformStand or state==Enum.HumanoidStateType.Climbing or state==Enum.HumanoidStateType.Physics or state==Enum.HumanoidStateType.Ragdoll or state==Enum.HumanoidStateType.FallingDown or state==Enum.HumanoidStateType.Swimming or root:FindFirstChild("WildsSwimFacing") or c:GetAttribute("WildsCooking")
+ if disabled then releaseFacing(); return end
+ if facingHum~=h then releaseFacing(); facingHum=h; previousAutoRotate=h.AutoRotate end
+ h.AutoRotate=false
+ local look=camera.CFrame.LookVector
+ local direction=Vector3.new(look.X,0,look.Z)
+ if direction.Magnitude<.04 then return end
+ direction=direction.Unit
+ if root.CFrame.LookVector:Dot(direction)<.99995 then root.CFrame=CFrame.lookAt(root.Position,root.Position+direction) end
+end)
 local function setCrouch(value)
  if value~=crouch then crouch=value; remote:FireServer("crouch",value) end
  if value and held then held=false; remote:FireServer("sprint",false); b.BackgroundColor3=Color3.fromRGB(35,65,56) end
@@ -29,7 +74,11 @@ local function update()
  local bottom=math.max(160,HUD.controlBottom(gui.AbsoluteSize.Y)+44)
  b.Size=UDim2.fromOffset(44,36); duck.Size=UDim2.fromOffset(57,36); b.TextSize=10; duck.TextSize=10
  b.Position=UDim2.new(0,12,1,-bottom); duck.Position=UDim2.new(0,62,1,-bottom); b.Visible=UIS.TouchEnabled and ready(); duck.Visible=b.Visible; b.Text=Language.text("Correr"); duck.Text=Language.text("Agachar")
- if not ready() then table.clear(keys); change(false); setCrouch(false) end
+ lock.Size=UDim2.fromOffset(if UIS.TouchEnabled then 58 else 114,36)
+ lock.TextSize=10
+ lock.Position=UDim2.new(0,if UIS.TouchEnabled then 124 else 12,1,-bottom)
+ refreshLock()
+ if not ready() then table.clear(keys); change(false); setCrouch(false); releaseFacing() end
 end
 local function keyboard()
  if not ready() or UIS:GetFocusedTextBox() then change(false); setCrouch(false); return end
@@ -70,5 +119,5 @@ UIS.TextBoxFocused:Connect(resetKeys)
 for _,a in ipairs({"WildsSpawnReady","WildsInventoryOpen","WildsAchievementsOpen","WildsMenuOpen","WildsTransition","WildsMapOpen","WildsTerminalOpen","WildsFlying","WildsLanguageRevision"}) do p:GetAttributeChangedSignal(a):Connect(update) end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-p.CharacterRemoving:Connect(resetKeys)
+p.CharacterRemoving:Connect(function() resetKeys(); releaseFacing() end)
 update()

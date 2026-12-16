@@ -154,7 +154,7 @@ local function openShaft(g,parent,prompt,anchor)
  part(m,"ShaftLanding",Vector3.new(8.6,.6,8.6),CFrame.new(gx,bottom-.15,gz),Color3.fromRGB(22,30,44),Enum.Material.Slate,true)
  for i=0,11 do
   local a=i*math.pi/6; local pos=Vector3.new(gx+math.cos(a)*5.2,bottom+height*.5,gz+math.sin(a)*5.2)
-  part(m,"ShaftWall",Vector3.new(2.9,height,.65),CFrame.lookAt(pos,Vector3.new(gx,pos.Y,gz)),Color3.fromRGB(27+i%3*5,35+i%3*5,48+i%3*5),Enum.Material.Slate,false)
+  part(m,"ShaftWall",Vector3.new(3.05,height+.3,.85),CFrame.lookAt(pos+Vector3.new(0,.15,0),Vector3.new(gx,pos.Y+.15,gz)),Color3.fromRGB(27+i%3*5,35+i%3*5,48+i%3*5),Enum.Material.Slate,true)
  end
  local ladder=Instance.new("TrussPart"); ladder.Name="DeepLadder"; ladder.Size=Vector3.new(2,math.max(8,height+2),2)
  ladder.CFrame=CFrame.new(gx,bottom+(height+2)*.5,gz-3.5); ladder.Anchored=true; ladder.CanCollide=true; ladder.CanTouch=false; ladder.Material=Enum.Material.Wood; ladder.Color=Color3.fromRGB(108,78,51); ladder.Parent=m

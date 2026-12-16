@@ -238,7 +238,10 @@ function Caves.decorate(cx,cz,parent,height)
   local y=height(x,z)
   local h=math.max(4,y-bottom)
   local cf=CFrame.lookAt(Vector3.new(x,bottom+h*.5,z),Vector3.new(gx,bottom+h*.5,gz))
-  makePart(shaft,"DarkStoneWall",Vector3.new(4.5,h,1.3),cf,Enum.Material.Slate,Color3.fromRGB(27,28,27),false)
+  -- Solid overlapping wall segments close the gaps left by the voxel cut.
+  -- Their inner face stays behind the visible lip, leaving the shaft open.
+  local wall=makePart(shaft,"DarkStoneWall",Vector3.new(4.7,h+.3,1.3),cf*CFrame.new(0,.15,0),Enum.Material.Slate,Color3.fromRGB(27,28,27),true)
+  wall.CastShadow=false
   local tint=48+Math.hash(seed,cx*17+i,cz)%17
   local rim=makePart(shaft,"StoneLip",Vector3.new(4.9,1.65+(i%3)*.35,2.5),CFrame.lookAt(Vector3.new(x,y+.1,z),Vector3.new(gx,y+.1,gz))*CFrame.Angles(0,0,math.rad((i%3-1)*7)),Enum.Material.Slate,Color3.fromRGB(tint,tint+2,tint),true)
  end

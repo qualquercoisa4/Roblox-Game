@@ -831,28 +831,30 @@ local function actionLayout()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(actionLayout); actionLayout()
 local cookLabel=label(gui,"",UDim2.new(.5,-112,1,-126),UDim2.fromOffset(224,24),12,C.gold); cookLabel.Visible=false
-local heldUse=false; local useInput; local cookStart=nil; local cookedReady=false
+local heldUse=false; local useInput; local cookStart=nil; local cookedReady=false; local useSerial=0
 local endUse
 local function beginUse(input)
- if heldUse then if cookStart then endUse() end; return end
+ if heldUse then endUse(); return end
  if not ready() or open or pending then return end
  local slot=slots[selected]; if not slot or Items.Definitions[slot.id].kind~="food" then return end
  if Items.Definitions[slot.id].hunger then remote:FireServer("useFood"); return end
- heldUse=true; useInput=input; remote:FireServer("useFood")
- task.delay(1,function() if heldUse and useInput==input and not cookStart then endUse() end end)
+ heldUse=true; useInput=input; useSerial+=1; local serial=useSerial; remote:FireServer("useFood")
+ task.delay(2,function() if heldUse and useSerial==serial and not cookStart then endUse() end end)
 end
 endUse=function()
  if heldUse then remote:FireServer("cookStop") end
- heldUse=false; useInput=nil; cookStart=nil; cookLabel.Visible=false
+ heldUse=false; useInput=nil; useSerial+=1; cookStart=nil; cookLabel.Visible=false
 end
-foodButton.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then beginUse(input) end end)
-UIS.InputEnded:Connect(function(input) if input==useInput or input.KeyCode==Enum.KeyCode.F or input.UserInputType==Enum.UserInputType.MouseButton2 then endUse() end end)
+-- The visible button toggles cooking; F keeps its hold-to-cook behavior.
+-- Releasing a touch on the button must not immediately stop the new session.
+foodButton.Activated:Connect(function() beginUse(nil) end)
+UIS.InputEnded:Connect(function(input) if useInput and input==useInput then endUse() end end)
 local keep=0
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse)
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
- foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Aguardando..." elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
+ foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
  if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end
@@ -934,7 +936,7 @@ UIS.InputBegan:Connect(function(input,processed)
  if processed or UIS:GetFocusedTextBox() or not ready() then return end
  if input.KeyCode==Enum.KeyCode.E then endUse(); toggle(); return end
  if input.KeyCode==Enum.KeyCode.Q and not open and slots[selected] and Items.Definitions[slots[selected].id] and Items.Definitions[slots[selected].id].ranged then cycleAmmo(); return end
- if not open and (input.KeyCode==Enum.KeyCode.F or input.UserInputType==Enum.UserInputType.MouseButton2) then beginUse(input); return end
+ if not open and input.KeyCode==Enum.KeyCode.F then beginUse(input); return end
  if input.KeyCode==Enum.KeyCode.R and placing() then
   local step=if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then 6 else 1
   rotation=(rotation+(if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then -step else step))%24; return
@@ -982,7 +984,7 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
   end
  elseif kind=="cookStart" then if heldUse then cookStart=os.clock(); cookedReady=false else remote:FireServer("cookStop") end
  elseif kind=="cookReady" then cookedReady=true; SFX.play("craftReady")
- elseif kind=="cookEnd" then heldUse=false; useInput=nil; cookStart=nil; cookLabel.Visible=false
+ elseif kind=="cookEnd" then heldUse=false; useInput=nil; useSerial+=1; cookStart=nil; cookLabel.Visible=false
  elseif kind=="crafted" then
   local flash=Instance.new("UIStroke"); flash.Color=Color3.fromRGB(149,230,171); flash.Thickness=2; flash.Parent=craft
   Tween:Create(flash,TweenInfo.new(.35),{Transparency=1}):Play(); task.delay(.4,function() flash:Destroy() end)

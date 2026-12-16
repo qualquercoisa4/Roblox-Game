@@ -396,3 +396,17 @@ for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do
 end end end end
 assert(hosts>200 and hosts<550)
 print("Carnivore water eligibility, damage, host distribution and bee mark range passed")
+
+local Guide=require("../src/shared/RecipeGuideRules")
+local guideBag=Inv.new(Items,nil)
+guideBag.slots[4]={id="wood",n=2}
+guideBag.slots[5]={id="wood",n=3}
+assert(Guide.materials(guideBag.slots,Items).wood==5)
+local woodRecipes=Guide.forMaterial(Recipes,Items,"wood")
+local foundBench,foundCharcoal=false,false
+for _,r in ipairs(woodRecipes) do assert(r.cost.wood); if r.output=="bench" then foundBench=true elseif r.output=="charcoal" then foundCharcoal=true end end
+assert(foundBench and foundCharcoal and #woodRecipes>5)
+local patchRecipes=Guide.forMaterial(Recipes,Items,"patches")
+assert(#patchRecipes==1 and patchRecipes[1].output=="improved_backpack" and patchRecipes[1].station=="loom")
+assert(#Guide.forMaterial(Recipes,Items,"recipe_book")==0)
+assert(Inv.amount(guideBag,"wood")==5)

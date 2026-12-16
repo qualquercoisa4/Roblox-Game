@@ -351,6 +351,9 @@
       },
       "LocalShards": {
         "$path": "src/shared/LocalShards.luau"
+      },
+      "RecipeGuideRules": {
+        "$path": "src/shared/RecipeGuideRules.luau"
       }
     }
   }

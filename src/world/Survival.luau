@@ -1003,7 +1003,7 @@ local function startCook()
   if slot.id~="sacred_fruit" and contexts[player].hunger>=Food.MaxHunger then message("Você não está com fome."); return end
   local c=player.Character
   eating[player]={char=c,index=inventory.selected,slot=slot,id=slot.id,started=os.clock()}
-  c:SetAttribute("WildsEatDuration",Food.eatTime(d)); c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); return
+  c:SetAttribute("WildsEatDuration",Food.eatTime(d)); c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); remote:FireClient(player,"sfx","eat"); return
  end
  local cooked=d.cooksTo
  if not cooked or not Items.Definitions[cooked] or cooking[player] then return end

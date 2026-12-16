@@ -12,6 +12,9 @@ local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local M={}
+local function audio(key,at)
+ local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx",key,at) end
+end
 local King=require(script.Parent:WaitForChild("ForestKing"))
 local mode=Difficulty.Default
 local rules=Difficulty.get(mode)
@@ -300,6 +303,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
   local at=e.root.Position
+  if e.kind=="abyss_slime" then audio("abyssDeath",at) elseif e.kind=="slime" or e.kind=="cave_slime" then audio("slimeDeath",at) elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then audio("skeletonDeath",at) end
   if attacker then Achievements.record(attacker,e.kind) end
   if e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
   elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<rules.coreChance then loot("pressure_core",1,at-Vector3.new(1,0,0)) end
@@ -462,6 +466,7 @@ end
 local function crystalBurst(e,victim)
  if rules.crystalWaves==0 then return end
  local origin=e.root.Position; local target=victim.root.Position
+ audio("crystalShot",origin)
  local velocity=planar(victim.root.AssemblyLinearVelocity)
  if velocity.Magnitude>25 then velocity=velocity.Unit*25 end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder,victim.char}; q.IgnoreWater=true

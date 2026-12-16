@@ -32,6 +32,16 @@ local bank={
  kingDeath={"84103328033337",.78,1,0,200},
  build={"9120888980",.38,1.16,.06,45},
  demolish={"9120804993",.44,.94,.06,55},
+ eat={"18787611572",.26,1,.04,0},
+ slimeMove={"9119990100",.16,1.13,.13,27},
+ slimeDeath={"9119990100",.35,.78,.06,45},
+ abyssMove={"9119990100",.36,.73,.08,55},
+ abyssDeath={"9119990100",.55,.55,.05,75},
+ skeletonMove={"9125869504",.11,1.42,.10,25}, -- provisional dry click
+ skeletonDeath={"9120804993",.30,1.25,.06,45}, -- provisional crack
+ mobSwing={"7118966167",.25,1,.08,45},
+ crystalShot={"158050602",.40,1.18,.06,80},
+ beeSting={"139520673393967",.18,1.32,.04,30},
 }
 local group=SoundService:FindFirstChild("WildsSFX")
 if not group then group=Instance.new("SoundGroup"); group.Name="WildsSFX"; group.Volume=1; group.Parent=SoundService end

@@ -17,11 +17,15 @@ if not RS:FindFirstChild("Items") then return end -- lobby only needs menu click
 local remote=RS:WaitForChild("SurvivalEvent")
 remote.OnClientEvent:Connect(function(kind,key,at) if kind=="sfx" and type(key)=="string" then SFX.play(key,at) end end)
 local SoundService=game:GetService("SoundService")
-local stepIds={grass="123463499",sand="173656827",snow="8453425942",stone="137307604623976"}
+-- Short grass recording and distinct ice loop; the older grass ID was unreliable.
+local stepIds={grass="133687456650659",grassFallback="9120063187",ice="4981969796",iceFallback="7047108275",sand="173656827",snow="8453425942",stone="137307604623976"}
+local stepVolumes={grass=.24,grassFallback=.22,ice=.24,iceFallback=.24,sand=.20,snow=.20,stone=.20}
+local oneShot={grass=true,grassFallback=true}
 local function materialKey(m)
  if m==Enum.Material.Grass or m==Enum.Material.LeafyGrass or m==Enum.Material.Ground or m==Enum.Material.Mud then return "grass" end
  if m==Enum.Material.Sand or m==Enum.Material.Sandstone then return "sand" end
- if m==Enum.Material.Snow or m==Enum.Material.Ice or m==Enum.Material.Glacier then return "snow" end
+ if m==Enum.Material.Ice or m==Enum.Material.Glacier then return "ice" end
+ if m==Enum.Material.Snow then return "snow" end
  return "stone"
 end
 local function onCharacter(c)
@@ -60,11 +64,37 @@ local function onCharacter(c)
  local group=SoundService:FindFirstChild("WildsMutedNativeSteps")
  if not group then group=Instance.new("SoundGroup"); group.Name="WildsMutedNativeSteps"; group.Volume=0; group.Parent=SoundService end
  local clips={}
+ local groundRay=RaycastParams.new()
+ groundRay.FilterType=Enum.RaycastFilterType.Exclude
+ groundRay.FilterDescendantsInstances={c}
+ groundRay.RespectCanCollide=true
+ groundRay.IgnoreWater=true
  for k,id in pairs(stepIds) do
-  local s=Instance.new("Sound"); s.Name="WildsStep_"..k; s.SoundId="rbxassetid://"..id; s.Volume=.20; s.Looped=true; s.SoundGroup=SoundService:FindFirstChild("WildsSFX"); s.Parent=root; clips[k]=s
+  local s=Instance.new("Sound"); s.Name="WildsStep_"..k; s.SoundId="rbxassetid://"..id; s.Volume=stepVolumes[k]; s.Looped=not oneShot[k]; s.SoundGroup=SoundService:FindFirstChild("WildsSFX"); s.Parent=root; clips[k]=s
  end
  task.spawn(function() local list={}; for _,s in pairs(clips) do table.insert(list,s) end; pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end) end)
  local active=nil; local native=nil; local nativeGroup=nil
+ local nextFoot=0
+ local lastBoost=c:GetAttribute("WildsBootBoost")==true
+ local lastStealth=c:GetAttribute("WildsStealth")==true
+ local lantern=Instance.new("Sound")
+ lantern.Name="WildsLanternAmbience"; lantern.SoundId="rbxassetid://9120750810"
+ lantern.Looped=true; lantern.Volume=0; lantern.PlaybackSpeed=.86
+ lantern.SoundGroup=SoundService:FindFirstChild("WildsSFX")
+ lantern.RollOffMinDistance=4; lantern.RollOffMaxDistance=22
+ lantern.Parent=root
+ local eq=Instance.new("EqualizerSoundEffect"); eq.HighGain=-7; eq.MidGain=-2; eq.LowGain=0; eq.Parent=lantern
+ local lanternWanted=false
+ local lanternTween=nil
+ local function setLantern(wanted)
+  if wanted==lanternWanted then return end
+  lanternWanted=wanted
+  if lanternTween then lanternTween:Cancel() end
+  if wanted and not lantern.IsPlaying then lantern:Play() end
+  lanternTween=game:GetService("TweenService"):Create(lantern,TweenInfo.new(.55),{Volume=if wanted then .075 else 0})
+  lanternTween:Play()
+  if not wanted then task.delay(.6,function() if lantern.Parent and not lanternWanted then lantern:Stop() end end) end
+ end
  local function stop()
   if active then active:Stop(); active=nil end
   if native and native.Parent and native.SoundGroup==group then native.SoundGroup=nativeGroup end
@@ -74,15 +104,41 @@ local function onCharacter(c)
   while c.Parent and root.Parent and player.Character==c and h.Health>0 do
    local v=root.AssemblyLinearVelocity; local speed=Vector3.new(v.X,0,v.Z).Magnitude
    local m=h.FloorMaterial
-   local clip=if m~=Enum.Material.Air and m~=Enum.Material.Water and h.MoveDirection.Magnitude>.05 and speed>1.5 then clips[materialKey(m)] else nil
+   local walking=m~=Enum.Material.Air and m~=Enum.Material.Water and h.MoveDirection.Magnitude>.05 and speed>1.5 and not root:FindFirstChild("WildsSwimVelocity") and not player:GetAttribute("WildsFlying") and not player:GetAttribute("WildsTransition")
+   local key=materialKey(m)
+   if walking then
+    -- FrozenRiver is SmoothPlastic for visual reasons: check the real collider.
+    local floor=workspace:Raycast(root.Position,Vector3.new(0,-(h.HipHeight+root.Size.Y*.5+2),0),groundRay)
+    if floor and floor.Instance:GetAttribute("WildsIce")==true then key="ice" end
+   end
+   local clip=if walking then clips[key] else nil
+   if clip and not clip.IsLoaded and clips[key.."Fallback"] then key=key.."Fallback"; clip=clips[key] end
    if not clip or not clip.IsLoaded then stop()
    else
-    if active~=clip then stop(); active=clip; clip:Play() end
-    clip.PlaybackSpeed=math.clamp(speed/13,.65,1.55); clip.Volume=if c:GetAttribute("WildsStealth") then .09 else .20
+    if active~=clip then stop(); active=clip; nextFoot=0; if not oneShot[key] then clip:Play() end end
+    local volume=stepVolumes[key] or .20
+    clip.Volume=if c:GetAttribute("WildsStealth") then volume*.45 else volume
+    if oneShot[key] then
+     if os.clock()>=nextFoot then
+      nextFoot=os.clock()+math.clamp(5.8/speed,.22,.65)
+      clip.PlaybackSpeed=.95+math.random()*.13
+      clip.TimePosition=0; clip:Play()
+     end
+    else clip.PlaybackSpeed=math.clamp(speed/13,.65,1.55) end
     local running=root:FindFirstChild("Running"); if running and running:IsA("Sound") and running~=native then native=running; nativeGroup=native.SoundGroup; native.SoundGroup=group end
    end
-   task.wait(.10)
+   local boost=c:GetAttribute("WildsBootBoost")==true
+   local stealth=c:GetAttribute("WildsStealth")==true
+   if boost and not lastBoost then SFX.play("bootBoost") end
+   if stealth and not lastStealth then SFX.play("cloakReady") end
+   lastBoost=boost; lastStealth=stealth
+   local held=c:FindFirstChild("WildsHeld")
+   local hasLantern=c:FindFirstChild("WildsLantern")~=nil or (held and held:GetAttribute("Kind")=="abissalite_lantern")
+   setLantern(hasLantern==true and not player:GetAttribute("WildsTransition"))
+   task.wait(.08)
   end
+  if lanternTween then lanternTween:Cancel() end
+  lantern:Destroy()
   stop(); for _,s in pairs(clips) do s:Destroy() end
  end)
 end
@@ -121,7 +177,7 @@ end)
 
 local Lighting=game:GetService("Lighting")
 local Tween=game:GetService("TweenService")
-local ambience={forestDay={"9116970949",.095},forestNight={"9112764573",.075},jungleDay={"9112805227",.10},jungleNight={"9112826124",.08},wind={"9116258071",.055},beach={"94143372522318",.12},cave={"9120505060",.055}}
+local ambience={forestDay={"9116970949",.095},forestNight={"9112764573",.075},jungleDay={"9112805227",.10},jungleNight={"9112826124",.08},wind={"9116258071",.055},beach={"9114586981",.105},cave={"9120505060",.055}}
 local ambientGroup=Instance.new("SoundGroup"); ambientGroup.Name="WildsAmbience"; ambientGroup.Volume=1; ambientGroup.Parent=SoundService
 local current,currentKey
 local function bed(key)
@@ -134,12 +190,16 @@ local function bed(key)
  track:Play(); Tween:Create(track,TweenInfo.new(1.6),{Volume=def[2]}):Play()
 end
 task.spawn(function()
- local lastLayer=player:GetAttribute("WildsLayer"); local lastBiome=nil
+ local lastLayer=player:GetAttribute("WildsLayer"); local lastBiome=nil; local nextGull=0
  while player.Parent do
   local layer=player:GetAttribute("WildsLayer"); local biome=player:GetAttribute("WildsAudioBiome"); local night=Lighting.ClockTime>=18 or Lighting.ClockTime<6
   if workspace:GetAttribute("WorldReady") and player:GetAttribute("WildsSpawnReady") and not player:GetAttribute("WildsTransition") then
    local key=if layer=="cave" or layer=="deep" then "cave" elseif biome=="jungle" then (if night then "jungleNight" else "jungleDay") elseif biome=="beach" or biome=="ocean" then "beach" elseif biome=="snow" or biome=="desert" then "wind" else (if night then "forestNight" else "forestDay")
    bed(key)
+   if key=="beach" and biome=="beach" and not night then
+    if lastBiome~=biome or nextGull==0 then nextGull=os.clock()+math.random(4,9) end
+    if os.clock()>=nextGull then SFX.play("seagull"); nextGull=os.clock()+math.random(14,27) end
+   else nextGull=0 end
    if lastLayer and layer~=lastLayer then SFX.play("portal") end
    if lastBiome and biome and biome~=lastBiome and layer==lastLayer then SFX.play("discover") end
    lastLayer=layer; lastBiome=biome

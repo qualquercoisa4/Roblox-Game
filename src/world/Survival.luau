@@ -938,13 +938,16 @@ local function tickHunger(p)
   elseif now-(c.lastGroundedTrail or -100)>.35 then c.trailTime=0 end
  else c.trailTime=0; c.lastGroundedTrail=nil end
  if crouch and char:GetAttribute("WildsOldCloak") then c.cloakTime=(c.cloakTime or 0)+dt else c.cloakTime=0 end
+ -- Preserve the two-second charge and maximum +30%, but ease in over the next second.
+ local bootProgress=math.clamp(((c.trailTime or 0)-cfg.BootDelay)/1,0,1)
  local boost=c.trailTime>=cfg.BootDelay; local stealth=c.cloakTime>=cfg.CloakDelay
+ local bootFactor=1+(cfg.BootMultiplier-1)*bootProgress*bootProgress*(3-2*bootProgress)
  char:SetAttribute("WildsCrouching",crouch); char:SetAttribute("WildsStealth",stealth); char:SetAttribute("WildsBootBoost",boost)
  AccessoryModels.effects(char,boost,stealth)
  if boost then Achievements.record(p,"boots_run") end
  if stealth then Achievements.record(p,"cloak_hide") end
  local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()
- local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*(if boost then cfg.BootMultiplier else 1)*(if frost and not free then .65 else 1)
+ local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
  local state=hum:GetState()
@@ -1312,7 +1315,7 @@ function Survival.init(record,p,canEdit,dirty)
  local function creatureDrop(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end
  Creatures.init(creatureDrop,dirty)
  King.init(record,dirty,Creatures.targets(),canEdit,creatureDrop)
- Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(center) groundEffect(center,true) end)
+ Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(center) groundEffect(center,true) end,function(key,at) remote:FireAllClients("sfx",key,at) end)
  Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)
 end
 function Survival.add(p,saved,savedHunger)

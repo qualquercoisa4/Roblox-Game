@@ -12,7 +12,7 @@ local moss=Color3.fromRGB(83,117,46)
 local glow=Color3.fromRGB(151,255,76)
 local rng=Random.new()
 local projectiles,summons,jumps={},{},{}
-local canUse,feedback,groundEffect
+local canUse,feedback,groundEffect,emitSound
 local folder
 local function unit(d) return if d.Magnitude>.01 then d.Unit else V(0,0,-1) end
 local function flat(d) return V(d.X,0,d.Z) end
@@ -72,8 +72,15 @@ local function splinters(p,at,count,damage,weapon,exclude)
   projectile(p,at,V(math.cos(a),y,math.sin(a)).Unit,"splinter",damage,weapon,exclude)
  end
 end
-function R.sword(p,origin,dir) projectile(p,origin+dir*1.5,dir,"king_chip",28,"ancestral_sword") end
-function R.stakes(p,at,target) splinters(p,at,3,6,"wooden_stakes",target) end
+function R.sword(p,origin,dir)
+ if #projectiles>=120 or not char(p) then return end
+ projectile(p,origin+dir*1.5,dir,"king_chip",28,"ancestral_sword")
+ emitSound("ancestralChip",origin)
+end
+function R.stakes(p,at,target)
+ if #projectiles>=120 or not char(p) then return end
+ splinters(p,at,3,6,"wooden_stakes",target); emitSound("stakeBurst",at)
+end
 local function rootFx(at)
  local m=Instance.new("Folder"); m.Name="RooterBurst"; m.Parent=folder
  for i=1,7 do
@@ -113,13 +120,15 @@ function R.rooter(p,dir)
  if not floor or floor.Normal.Y<.4 then return false end
  at=floor.Position
  if (at-origin).Magnitude>70 then return false end
- rootFx(at)
+ emitSound("rootCast",origin)
+ rootFx(at); emitSound("rootBurst",at)
  area(p,at,9,"rooter",24,nil,.5)
  return true
 end
 function R.launcher(p,dir)
  local c,hr=char(p); if not hr or #projectiles>=120 then return false end
  projectile(p,hr.Position+V(0,1.1,0)+dir*1.1,dir,"log",30,"tree_launcher")
+ emitSound("treeLaunch",hr.Position)
  c:SetAttribute("WildsCrossbowAim",dir); c:SetAttribute("WildsCrossbowFireAt",workspace:GetServerTimeNow())
  return true
 end
@@ -236,13 +245,13 @@ local function tickMinions(dt,contexts)
    else
     e.model:SetAttribute("SporeAt",workspace:GetServerTimeNow())
     local at=e.pos+V(0,2.1,0)
-    projectile(p,at,unit(target-at),"spore",13*boosted,"autoseeder")
+    projectile(p,at,unit(target-at),"spore",13*boosted,"autoseeder"); emitSound("sporeShot",at)
    end
   end
  end
 end
-function R.init(allowed,report,wave)
- canUse=allowed; feedback=report; groundEffect=wave
+function R.init(allowed,report,wave,sound)
+ canUse=allowed; feedback=report; groundEffect=wave; emitSound=sound
  folder=Instance.new("Folder"); folder.Name="AncestralEffects"; folder.Parent=workspace
 end
 local function endJump(p)
@@ -261,10 +270,10 @@ function R.tick(dt,contexts)
     local node=h.Instance; local mob
     while node and node~=workspace do if Creatures.targets()[node] then mob=node; break end; node=node.Parent end
     if mob and mob~=a.exclude then hit(a.p,mob,a.damage,a.pos,a.weapon) end
-    if a.kind=="log" then splinters(a.p,h.Position-unit(delta)*.20,6,8,a.weapon,mob) end
+    if a.kind=="log" then splinters(a.p,h.Position-unit(delta)*.20,6,8,a.weapon,mob); emitSound("treeSplinter",h.Position) end
     dead=true
    elseif a.life<=0 then
-    if a.kind=="log" then splinters(a.p,a.pos,6,8,a.weapon,nil) end
+    if a.kind=="log" then splinters(a.p,a.pos,6,8,a.weapon,nil); emitSound("treeSplinter",a.pos) end
     dead=true
    else
     a.pos+=delta; a.vel-=V(0,(if a.kind=="log" then 24 else 8)*dt,0); a.part.CFrame=CFrame.lookAt(a.pos,a.pos+a.vel)

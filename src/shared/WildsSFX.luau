@@ -32,7 +32,17 @@ local bank={
  kingDeath={"84103328033337",.78,1,0,200},
  build={"9120888980",.38,1.16,.06,45},
  demolish={"9120804993",.44,.94,.06,55},
- eat={"18787611572",.26,1,.04,0},
+ eat={"9113723284",.28,1,.09,0}, -- licensed recorded bite/chew, not a game sample
+ treeLaunch={"9120711836",.44,.92,.08,75},
+ treeSplinter={"9120259711",.32,1.18,.10,65},
+ rootCast={"9125644410",.29,.80,.04,65},
+ rootBurst={"9120888980",.43,.72,.09,75},
+ ancestralChip={"9126283595",.30,.95,.08,65},
+ stakeBurst={"9126283592",.27,1.12,.08,55},
+ sporeShot={"9120711836",.20,1.32,.08,50},
+ bootBoost={"9125644410",.28,1.24,.03,0},
+ cloakReady={"9126284289",.19,.78,.04,0},
+ seagull={"9118858002",.12,1,.04,0},
  slimeMove={"9119990452",.13,1.13,.13,27},
  slimeDeath={"9119990100",.35,.78,.06,45},
  abyssMove={"9119990452",.23,.73,.08,55},
@@ -79,7 +89,7 @@ function S.play(key,at)
   if spatial then parent:Destroy() else sound:Destroy() end
  end
  sound.Ended:Once(cleanup); task.delay(20,cleanup); sound:Play()
- local duration=if key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 else nil
+ local duration=if key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 elseif key=="eat" then 1.1 elseif key=="treeSplinter" then .95 else nil
  if duration then
   local fade=if key=="treeFall" then 1.3 else .35
   task.delay(duration-fade,function()
@@ -90,7 +100,7 @@ function S.play(key,at)
 end
 task.spawn(function()
  local ids={}
- for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","hit"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
+ for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","hit","eat","treeLaunch","treeSplinter","rootCast","rootBurst","bootBoost","seagull"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
  pcall(function() Content:PreloadAsync(ids,function(id,status) if status~=Enum.AssetFetchStatus.Success then warn("Wilds SFX unavailable:",id,status) end end) end)
 end)
 return S

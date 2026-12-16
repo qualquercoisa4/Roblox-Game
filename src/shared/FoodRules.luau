@@ -10,12 +10,12 @@ function F.moveFactor(h) return if h<=0 then .65 else 1 end
 function F.canSprint(h) return h>=5 end
 function F.starvationDamage(hp,maxHp) return math.min(1,math.max(0,hp-math.ceil(maxHp*.25))) end
 function F.replace(items,inv,index,source,result)
- if not items.validIndex(index) then return nil end
+ if not items.validIndex(index,inv) then return nil end
  local slot=inv.slots[index]; if not slot or slot.id~=source then return nil end
  local dest=if slot.n==1 then index else nil
  if not dest then
   for i,s in ipairs(inv.slots) do if s and s.id==result and s.n<items.Definitions[result].max then dest=i; break end end
-  if not dest then for i=1,items.Slots do if not inv.slots[i] then dest=i; break end end end
+  if not dest then for i=1,#inv.slots do if not inv.slots[i] then dest=i; break end end end
  end
  if not dest then return nil end
  slot.n-=1; if slot.n==0 then inv.slots[index]=false end

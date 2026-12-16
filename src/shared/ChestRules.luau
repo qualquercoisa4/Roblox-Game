@@ -13,8 +13,8 @@ function C.transfer(items,bag,chest,opt)
  local internal=opt.internal==true
  local origin=if internal then chest elseif deposit then bag.slots else chest
  local dest=if internal then chest elseif deposit then chest else bag.slots
- local limitFrom=if internal then 27 elseif deposit then items.Slots else 27
- local limitTo=if internal then 27 elseif deposit then 27 else items.Slots
+ local limitFrom=if internal then 27 elseif deposit then #bag.slots else 27
+ local limitTo=if internal then 27 elseif deposit then 27 else #bag.slots
  local function valid(i,n) return type(i)=="number" and i%1==0 and i>=1 and i<=n end
  if not valid(from,limitFrom) or (to~=nil and not valid(to,limitTo)) or (internal and (not to or from==to)) then return false end
  local s=origin[from]; if not s or not items.Definitions[s.id] then return false end

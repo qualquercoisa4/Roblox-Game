@@ -21,3 +21,12 @@ local gear=Inv.new(Items,nil); assert(Inv.add(Items,gear,"abissalite_lantern",1)
 assert(not Inv.equip(Items,gear,4,"head"))
 assert(Inv.equip(Items,gear,4,"accessory2")); assert(Inv.new(Items,gear).gear.accessory2=="abissalite_lantern")
 assert(Inv.unequip(Items,gear,"accessory2",4) and gear.slots[4].id=="abissalite_lantern")
+
+local expanded=Inv.new(Items,nil)
+expanded.slots[4]={id="improved_backpack",n=1}
+assert(not Inv.move(Items,expanded,1,22,false))
+assert(Inv.upgradeBackpack(Items,expanded,4) and #expanded.slots==22 and not expanded.slots[4])
+assert(Inv.move(Items,expanded,1,22,false) and expanded.slots[22].id=="starter_sword")
+assert(Inv.new(Items,expanded).slots[22].id=="starter_sword")
+expanded.slots[4]={id="improved_backpack",n=1}
+assert(not Inv.upgradeBackpack(Items,expanded,4) and expanded.slots[4])

@@ -1,12 +1,13 @@
 local Inventory={}
 -- Pure operations; caller supplies item catalog. False represents an empty slot, including on disk.
 function Inventory.new(catalog,saved)
- local inv={slots=table.create(catalog.Slots,false),selected=1,revision=0,gear={head=false,chest=false,legs=false,accessory1=false,accessory2=false,accessory3=false}}
+ local upgraded=type(saved)=="table" and (saved.upgraded==true or (type(saved.slots)=="table" and #saved.slots==catalog.ExpandedSlots))
+ local inv={upgraded=upgraded,slots=table.create(if upgraded then catalog.ExpandedSlots else catalog.Slots,false),selected=1,revision=0,gear={head=false,chest=false,legs=false,accessory1=false,accessory2=false,accessory3=false}}
  if saved==nil then
   for i,id in ipairs({"starter_sword","starter_axe","starter_pickaxe"}) do inv.slots[i]={id=id,n=1} end
  else
   assert(type(saved)=="table" and type(saved.slots)=="table","Invalid inventory")
-  for i=1,catalog.Slots do
+  for i=1,#inv.slots do
    local s=saved.slots[i]
    if s and type(s)=="table" then
     local id=if catalog.resolve then catalog.resolve(s.id) else s.id
@@ -29,14 +30,14 @@ function Inventory.add(catalog,inv,id,n)
  local d=catalog.Definitions[id]
  if not d or type(n)~="number" or n<1 or n%1~=0 then return 0 end
  local left=n
- for i=1,catalog.Slots do
+ for i=1,#inv.slots do
   local s=inv.slots[i]
   if s and s.id==id and s.n<d.max then
    local a=math.min(left,d.max-s.n); s.n+=a; left-=a
    if left==0 then break end
   end
  end
- for i=1,catalog.Slots do
+ for i=1,#inv.slots do
   if left==0 then break end
   if not inv.slots[i] then local a=math.min(d.max,left); inv.slots[i]={id=id,n=a}; left-=a end
  end
@@ -44,7 +45,7 @@ function Inventory.add(catalog,inv,id,n)
  return n-left
 end
 function Inventory.move(catalog,inv,a,b,split)
- if not catalog.validIndex(a) or not catalog.validIndex(b) or a==b then return false end
+ if not catalog.validIndex(a,inv) or not catalog.validIndex(b,inv) or a==b then return false end
  local s,t=inv.slots[a],inv.slots[b]
  if not s then return false end
  local max=catalog.Definitions[s.id].max
@@ -64,7 +65,7 @@ function Inventory.move(catalog,inv,a,b,split)
  return true
 end
 function Inventory.equip(catalog,inv,index,key)
- if not catalog.validIndex(index) then return false end
+ if not catalog.validIndex(index,inv) then return false end
  local s=inv.slots[index]; local d=s and catalog.Definitions[s.id]
  if not d or not catalog.canEquip(s.id,key) or s.n~=1 or (key=="accessory4" and inv.gear.accessory4==nil) then return false end
  local old=inv.gear[key]; inv.gear[key]=s.id
@@ -74,9 +75,9 @@ end
 function Inventory.unequip(catalog,inv,key,index)
  local id=inv.gear[key]; if not id then return false end
  if index~=nil and index~=false then
-  if not catalog.validIndex(index) or inv.slots[index] then return false end
+  if not catalog.validIndex(index,inv) or inv.slots[index] then return false end
  else
-  for i=1,catalog.Slots do if not inv.slots[i] then index=i; break end end
+  for i=1,#inv.slots do if not inv.slots[i] then index=i; break end end
   if not index or index==false then return false end
  end
  inv.slots[index]={id=id,n=1}; inv.gear[key]=false; inv.revision+=1; return true
@@ -84,6 +85,15 @@ end
 function Inventory.unlockAccessory(inv)
  if inv.gear.accessory4~=nil then return false end
  inv.gear.accessory4=false; inv.revision+=1; return true
+end
+function Inventory.upgradeBackpack(catalog,inv,index)
+ if inv.upgraded or not catalog.validIndex(index,inv) then return false end
+ local slot=inv.slots[index]
+ if not slot or slot.id~="improved_backpack" then return false end
+ inv.slots[index]=false
+ for i=catalog.Slots+1,catalog.ExpandedSlots do inv.slots[i]=false end
+ inv.upgraded=true; inv.revision+=1
+ return true
 end
 function Inventory.defense(catalog,inv)
  local total=0
@@ -94,7 +104,7 @@ function Inventory.defense(catalog,inv)
  return math.clamp(total,0,.8)
 end
 function Inventory.take(catalog,inv,i)
- if not catalog.validIndex(i) then return nil end
+ if not catalog.validIndex(i,inv) then return nil end
  local s=inv.slots[i]
  if not s then return nil end
  inv.slots[i]=false; inv.revision+=1

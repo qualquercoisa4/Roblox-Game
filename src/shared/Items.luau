@@ -1,5 +1,9 @@
 local Items={}
 Items.Definitions={
+ treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="Revela uma Ruína Nevada no mapa deste mundo."},
+ patches={name="Remendos",kind="material",max=99,model="patches",description="Retalhos resistentes para costurar uma mochila maior no tear."},
+ improved_backpack={name="Mochila Reforçada",kind="usable",max=1,model="improved_backpack",description="Use para liberar permanentemente quatro espaços adicionais na mochila deste mundo."},
+ recipe_book={name="Livro de Receitas",kind="usable",max=1,model="recipe_book",description="Consulte tudo o que pode ser fabricado com cada material do inventário. Reutilizável."},
  sacred_fruit={name="Fruta Sagrada",kind="food",max=1,model="sacred_fruit",eatTime=1.2,hunger=4,description="Libera um quarto espaço de acessório permanentemente, uma vez por jogador neste mundo."},
  forest_heart={name="Coração da Floresta",kind="material",max=99,model="forest_heart",description="Essência da Árvore Sagrada, obtida após vencer o Forest King."},
  ancestral_sword={name="Espada de Madeira",kind="weapon",max=1,model="ancestral_sword",damage=21,interval=.54,reach=13.8,description="Lança um projétil de madeira de 28 de dano a cada golpe."},
@@ -120,7 +124,7 @@ function Items.meleeReach(d) return d.reach or 13.8 end
 Items.Maul={Windup=1.05,Cooldown=1.75,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
 function Items.maulDamage(distance) return if distance<=Items.Maul.DirectRadius then Items.Maul.DirectDamage elseif distance<=Items.Maul.Radius then Items.Maul.WaveDamage else 0 end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
-local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
+local types={usable="Utilizável",ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
  wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
  stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha.",charcoal="Combustível produzido a partir de madeira.",
@@ -192,5 +196,6 @@ function Items.recipeCategory(id)
  return "utility"
 end
 Items.Slots=18
-function Items.validIndex(i) return type(i)=="number" and i%1==0 and i>=1 and i<=Items.Slots end
+Items.ExpandedSlots=22
+function Items.validIndex(i,inv) return type(i)=="number" and i%1==0 and i>=1 and i<=(if inv then #inv.slots else Items.Slots) end
 return Items

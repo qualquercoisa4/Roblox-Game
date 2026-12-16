@@ -35,7 +35,7 @@ function F.item(s,role)
 end
 function F.transfer(items,inv,s,role,index,deposit,half,add)
  if deposit then
-  if not items.validIndex(index) then return 0 end
+  if not items.validIndex(index,inv) then return 0 end
   local slot=inv.slots[index]; if not slot then return 0 end
   local key
   if role=="ore" and (slot.id=="iron_ore" or slot.id=="wood" or slot.id=="abissalite") then
@@ -57,7 +57,7 @@ function F.transfer(items,inv,s,role,index,deposit,half,add)
   if half then n=math.max(1,math.floor(n/2)) end
   local moved
   if index~=nil and index~=false then
-   if not items.validIndex(index) then return 0 end
+   if not items.validIndex(index,inv) then return 0 end
    local slot=inv.slots[index]
    if slot and slot.id~=id then return 0 end
    moved=math.min(n,items.Definitions[id].max-(slot and slot.n or 0))

@@ -46,6 +46,7 @@ return {
  {id="wood_fence",output="wood_fence",count=4,station="bench",cost={wood=4}},
  {id="wood_gate",output="wood_gate",station="bench",cost={wood=5}},
  {id="loom",output="loom",station="bench",cost={wood=12,fur=3}},
+ {id="improved_backpack",output="improved_backpack",station="loom",cost={patches=6,fur=2,leather=2}},
  {id="painting_landscape",output="painting_landscape",station="loom",cost={wood=4,fur=2,leather=1}},
  {id="painting_sunset",output="painting_sunset",station="loom",cost={wood=4,fur=2,leather=1}},
  {id="stone_foundation",output="stone_foundation",count=1,station="bench",cost={stone=8}},

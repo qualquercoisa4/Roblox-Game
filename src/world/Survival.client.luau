@@ -214,7 +214,7 @@ local function setOpen(value)
  if value and not open then Motion.enter(bag) end
  if open~=value then SFX.play(if value then (if chestId then "chestOpen" else "bagOpen") else (if chestId then "chestClose" else "bagClose")) end
  open=value; bag.Visible=open; shade.Visible=open
- if not open then tab="bag"; releaseChest() end
+ if not open then tab="bag"; releaseChest(); if furnaceId then remote:FireServer("furnaceClose",furnaceId) end; furnaceId=nil; furnaceState=nil; predictedFurnace=nil end
  if open then
   bar.Parent=bag; bar.Size=UDim2.fromOffset(441,47); bar.BackgroundTransparency=1; layoutInventory()
  else
@@ -847,9 +847,9 @@ endUse=function()
 end
 -- The visible button toggles cooking; F keeps its hold-to-cook behavior.
 -- Releasing a touch on the button must not immediately stop the new session.
-foodButton.Activated:Connect(function() beginUse(nil) end)
+foodButton.Activated:Connect(function(input) if input and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch or input.KeyCode==Enum.KeyCode.ButtonA) then beginUse(nil) end end)
 UIS.InputEnded:Connect(function(input) if useInput and input==useInput then endUse() end end)
-local keep=0
+UIS.WindowFocusReleased:Connect(function() if heldUse then endUse() end end)
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse)
@@ -857,7 +857,6 @@ Run.RenderStepped:Connect(function()
  foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
- if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end
  if cookStart then
   local elapsed=os.clock()-cookStart
   cookLabel.Visible=ready() and not open
@@ -901,6 +900,10 @@ local function useWorld(screen)
  if clicked then
   local node=clicked.Instance
   while node and node~=workspace do
+   if node:IsA("Model") and node:GetAttribute("WildsFurnaceId") then
+    if not (slot and BuildModels.isHammer(slot.id)) then remote:FireServer("furnaceOpen",clicked.Position,node); return end
+    break
+   end
    if node:IsA("Model") and node:GetAttribute("BuildKind")=="chest" then
     if not (slots[selected] and BuildModels.isHammer(slots[selected].id)) then remote:FireServer("chestOpen",clicked.Position); return end
     break
@@ -960,7 +963,8 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
  elseif kind=="chestOpen" then
   if ready() and type(a)=="string" and type(b)=="table" then
    local ok,err=pcall(function()
-    chestId=a; chestSlots=ChestRules.copy(b); chestSource=nil; tab="chest"
+    if furnaceId then remote:FireServer("furnaceClose",furnaceId) end; furnaceId=nil; furnaceState=nil; predictedFurnace=nil
+     chestId=a; chestSlots=ChestRules.copy(b); chestSource=nil; tab="chest"
     setOpen(true); gui.Enabled=true; refresh()
    end)
    if not ok then
@@ -974,13 +978,19 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
    if not chestSlots then setOpen(false); showNotice("Baú fora de alcance.") end
    refresh()
   end
+
+ elseif kind=="furnaceOpen" then
+  if ready() and type(a)=="string" and type(b)=="table" then
+   releaseChest(); furnaceId=a; furnaceState=b; predictedFurnace=nil; furnaceSource=nil; source=false; tab="furnace"
+   setOpen(true); gui.Enabled=true; refresh()
+  else remote:FireServer("furnaceClose",a) end
  elseif kind=="furnace" then
-  local changed=a~=furnaceId
-  if changed then furnaceSource=nil; source=false; predictedFurnace=nil end
-  furnaceId=a
-  if not predictedFurnace or changed then furnaceState=b end
-  if open then
-   if changed then refresh() elseif tab=="furnace" then drawFurnace() end
+  if a==furnaceId and furnaceId then
+   if type(b)~="table" then setOpen(false); showNotice("Fornalha fora de alcance."); refresh()
+   else
+    if not predictedFurnace then furnaceState=b end
+    if open and tab=="furnace" then drawFurnace() end
+   end
   end
  elseif kind=="cookStart" then if heldUse then cookStart=os.clock(); cookedReady=false else remote:FireServer("cookStop") end
  elseif kind=="cookReady" then cookedReady=true; SFX.play("craftReady")

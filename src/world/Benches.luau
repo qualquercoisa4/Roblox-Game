@@ -10,9 +10,10 @@ local Layers=require(RS:WaitForChild("LayerRules"))
 local B={}
 local F=require(RS:WaitForChild("FurnaceRules"))
 local lastTick
-local records,folder
+local records,folder,openPrompt
 local live={}
-function B.init(record)
+function B.init(record,onOpen)
+ openPrompt=onOpen
  records=record.benches or {}; record.benches=records
  lastTick=os.clock()
  folder=Instance.new("Folder"); folder.Name="PlacedBenches"; folder.Parent=workspace
@@ -39,7 +40,14 @@ local function spawn(id,e)
  local m=Models.make(kind); m.Name=(if kind=="furnace" then "Furnace_" elseif kind=="anvil" then "Anvil_" elseif kind=="loom" then "Loom_" else "Bench_")..id; m:PivotTo(cf(e))
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=not p:GetAttribute("Decor"); p.CanQuery=not p:GetAttribute("Decor"); p.CastShadow=not p:GetAttribute("Decor") end end
  m.Parent=folder; live[id]=m
- if kind=="furnace" then flames(m,e) end
+ if kind=="furnace" then
+  m:SetAttribute("WildsFurnaceId",id)
+  flames(m,e)
+  local anchor=m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart",true)
+  if anchor then local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Abrir"; prompt.ObjectText="Fornalha"; prompt.MaxActivationDistance=15; prompt.RequiresLineOfSight=true; prompt.Parent=anchor
+   prompt.Triggered:Connect(function(who) if openPrompt then openPrompt(who,id) end end)
+  end
+ end
 end
 function B.near(pos,kind)
  for _,e in pairs(records) do if (e.kind or "bench")== (kind or "bench") and (cf(e).Position-pos).Magnitude<=15 then return true end end
@@ -55,9 +63,9 @@ function B.nearest(pos)
  end
  return best,best and records[best].state or nil
 end
-function B.access(id,pos)
+function B.access(id,pos,layer)
  local e=type(id)=="string" and records[id]
- if e and e.kind=="furnace" and (cf(e).Position-pos).Magnitude<=15 then return e.state end
+ if e and e.kind=="furnace" and live[id] and live[id].Parent and Layers.fromY(cf(e).Position.Y)==layer and (cf(e).Position-pos).Magnitude<=15 then return e.state end
 end
 function B.tickAll(contexts)
  local now=os.clock(); local dt=math.clamp(now-lastTick,0,1); lastTick=now

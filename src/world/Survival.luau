@@ -1056,7 +1056,7 @@ local function startCook()
  if not fire then message("Aproxime-se de uma fogueira."); return end
  if slot.n>1 and capacity(cooked,inventory)==0 then message("Sem espaço para a carne cozida."); return end
  local now=os.clock(); local ch=player.Character
- cooking[player]={char=ch,index=inventory.selected,slot=slot,id=fire.id,raw=slot.id,cooked=cooked,start=now,keep=now,stage=0}
+ cooking[player]={char=ch,index=inventory.selected,slot=slot,id=fire.id,raw=slot.id,cooked=cooked,start=now,position=hr.Position,stage=0}
  local at=Vector3.new(fire.at.X,hr.Position.Y,fire.at.Z)
  if (at-hr.Position).Magnitude>.1 then hr.CFrame=CFrame.lookAt(hr.Position,at) end
  ch:SetAttribute("WildsCookingAt",workspace:GetServerTimeNow()); ch:SetAttribute("WildsCooking",true)
@@ -1066,8 +1066,15 @@ end
 local function tickCook(p)
  local state=cooking[p]; if not state then return end
  local now=os.clock()
- if not usable() or p.Character~=state.char or inventory.selected~=state.index or now-state.keep>.8 or not Buildings.fireFor(p,state.id) then stopCook(p); return end
- local hr=root(); local at=state.char:GetAttribute("WildsCookingTarget"); if typeof(at)~="Vector3" or hr.AssemblyLinearVelocity.Magnitude>8 then stopCook(p); return end
+ if p.Character~=state.char or inventory.selected~=state.index then stopCook(p); return end
+ local hr=root(); local at=state.char:GetAttribute("WildsCookingTarget")
+ if not hr or typeof(at)~="Vector3" or (hr.Position-state.position).Magnitude>3.5 then stopCook(p); return end
+ if not Buildings.fireFor(p,state.id) then
+  state.lostFire=state.lostFire or now
+  if now-state.lostFire>1.25 then stopCook(p) end
+  return
+ end
+ state.lostFire=nil
  local toward=Vector3.new(at.X,hr.Position.Y,at.Z)-hr.Position
  if toward.Magnitude>.1 and hr.CFrame.LookVector:Dot(toward.Unit)<.98 then hr.CFrame=CFrame.lookAt(hr.Position,hr.Position+toward) end
  local slot=inventory.slots[if state.stage==0 then state.index else state.output]
@@ -1087,6 +1094,16 @@ local function tickCook(p)
   onDirty(); equip(); send(); message("A carne queimou!"); stopCook(p)
  end
 end
+local function openFurnace(p,id)
+ if not usable() then return false end
+ local state=Benches.access(id,root().Position,p:GetAttribute("WildsLayer") or "surface")
+ if not state then return false end
+ Buildings.closeChest()
+ contexts[p].furnaceSession=id
+ lastFurnaceId=nil; lastFurnaceSignature=nil
+ remote:FireClient(p,"furnaceOpen",id,state)
+ return true
+end
 local demolitionRequests={}
 local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
@@ -1095,7 +1112,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="sync" then
   if os.clock()-lastSync>.25 then
    lastSync=os.clock(); send(a)
-   local hr=root(); if hr then local id,state=Benches.nearest(hr.Position); remote:FireClient(player,"furnace",id,state) end
+   local hr=root(); local id=contexts[p].furnaceSession; if hr and id then remote:FireClient(player,"furnace",id,Benches.access(id,hr.Position,p:GetAttribute("WildsLayer") or "surface")) end
   end
   return
  end
@@ -1113,10 +1130,11 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-lastAction>.15 and p:GetAttribute("WildsGameMode")=="free" then lastAction=os.clock(); local n=Survival.give(p,a,Items.Definitions[a].max); if n>0 then message(Items.Definitions[a].name.." × "..n) else message("Inventário cheio.") end end; return end
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
- if action=="cookKeep" then if cooking[p] then cooking[p].keep=os.clock() end; return end
+ if action=="cookKeep" then return end
  if action=="sacred" then if usable() and typeof(a)=="Instance" and a:IsA("Model") then sacredAction(a) end; return end
- if action=="attack" then stopCook(p); if eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b,c); return end
+ if action=="attack" then if cooking[p] or eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b,c); return end
  if action=="chestClose" then Buildings.closeChest(); return end
+ if action=="furnaceClose" then if a==nil or contexts[p].furnaceSession==a then contexts[p].furnaceSession=nil end; return end
  local now=os.clock()
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
  if actionTokens<1 then send(ack); return end
@@ -1124,7 +1142,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="useFood" then if usable() then startCook() end; return end
  if cooking[p] then stopCook(p) end
  if eating[p] then stopEat(p) end
- if action=="chestOpen" then if root() and not Buildings.openChest(a) then message("Aproxime-se do baú e tente novamente.") end; return end
+ if action=="chestOpen" then if root() and Buildings.openChest(a) then contexts[p].furnaceSession=nil else message("Aproxime-se do baú e tente novamente.") end; return end
+ if action=="furnaceOpen" then local kind,id=Benches.demolitionTarget(p,a,b); if kind~="furnace" or not openFurnace(p,id) then message("Aproxime-se da fornalha.") end; return end
  if action=="chestRead" then remote:FireClient(player,"chestState",a,Buildings.chestState(a)); return end
  if action=="select" then
   if Inv.select(inventory,a) then onDirty() end
@@ -1289,7 +1308,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local hr=root()
   if not hr or c~=inventory.revision or type(b)~="table" or type(a)~="string" then send(ack); return end
   if b.role~="ore" and b.role~="fuel" and b.role~="output" then send(ack); return end
-  local state=Benches.access(a,hr.Position)
+  local state=if contexts[p].furnaceSession==a then Benches.access(a,hr.Position,p:GetAttribute("WildsLayer") or "surface") else nil
   if not state then message("Aproxime-se da fornalha."); send(ack); return end
   local outputKind=Furnace.output(state)
   local n=Furnace.transfer(Items,inventory,state,b.role,b.index,b.deposit==true,b.half==true,Inv.add)
@@ -1334,7 +1353,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
 end)
 function Survival.init(record,p,canEdit,dirty)
  allowed=canEdit; onDirty=dirty
- Benches.init(record)
+ Benches.init(record,function(who,id) if selectPlayer(who) then openFurnace(who,id); flush() end end)
  Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end)
  drops=record.drops or {}
  for id,e in pairs(drops) do
@@ -1387,16 +1406,19 @@ function Survival.start()
      if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); armor(); equip() end
      if stationTick then
       Buildings.tick(root())
-      local id,state=Benches.nearest(root().Position)
+      local id=contexts[p].furnaceSession
+      local state=if id then Benches.access(id,root().Position,p:GetAttribute("WildsLayer") or "surface") else nil
+      if id and not state then contexts[p].furnaceSession=nil; remote:FireClient(p,"furnace",id,nil); id=nil end
       p:SetAttribute("NearWorkbench",Benches.near(root().Position))
       p:SetAttribute("NearAnvil",Benches.near(root().Position,"anvil"))
        p:SetAttribute("NearLoom",Benches.near(root().Position,"loom"))
       local signature=state and table.concat({Furnace.input(state),state.ore,state.output,state.wood,state.coal,state.charcoal,state.energy,math.floor(state.remaining*5)},":")
-      if id~=lastFurnaceId or signature~=lastFurnaceSignature then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
+      if id and (id~=lastFurnaceId or signature~=lastFurnaceSignature) then lastFurnaceId,lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
     else
-     if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
-     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") then
+     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") or not p:GetAttribute("WildsSpawnReady") then
+      if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
+      contexts[p].furnaceSession=nil
       local c=contexts[p]; c.sprint=false; c.crouch=false; c.cloakTime=0; c.trailTime=0
       if p.Character then p.Character:SetAttribute("WildsCrouching",false); p.Character:SetAttribute("WildsBootBoost",false); p.Character:SetAttribute("WildsStealth",false); AccessoryModels.effects(p.Character,false,false) end
      end end

@@ -4,6 +4,10 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Selecione uma receita"]={"Select a recipe","Selecciona una receta"},
+ ["Seus itens"]={"Your items","Tus objetos"},
+ ["Estação necessária"]={"Required station","Estación necesaria"},
+
  ["Mapa do Tesouro"]={"Treasure Map","Mapa del Tesoro"},
  ["Remendos"]={"Patches","Retazos"},
  ["Mochila Reforçada"]={"Reinforced Backpack","Mochila reforzada"},

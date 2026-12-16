@@ -122,7 +122,7 @@ end
 function M.campSlime(at)
  local g=surface(at,false,"slime")
  if not g then return false end
- local creature=spawn("slime",g)
+ local creature=spawn("slime",Vector3.new(at.X,math.max(g.Y,at.Y+.22),at.Z))
  creature.dir=Vector3.zAxis; creature.velocity=Vector3.new(0,8,17); creature.grounded=false; creature.air=true; creature.timer=.8; creature.provoked=true; creature.alert=5; creature.lastSeen=at+Vector3.new(0,0,16)
  creature.root.Parent:SetAttribute("Motion","jump")
  return true

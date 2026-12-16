@@ -199,7 +199,7 @@ local function releaseChest()
  chestId=nil; chestSlots=nil; chestSource=nil
 end
 local function layoutInventory()
- local groupHeight=97+backpackRows*rowHeight
+ local groupHeight=97+math.max(1,math.ceil((#slots-hotbarSize)/hotbarSize))*rowHeight
  local y=83+math.max(0,math.floor((contentHeight-groupHeight)/2))
  quickTitle.Position=UDim2.fromOffset(0,y)
  bar.Position=UDim2.fromOffset(0,y+22)
@@ -254,6 +254,7 @@ local function refresh()
   end
  end
  count.Text=used.." / "..(#slots-hotbarSize).." espaços"
+ if open then layoutInventory() end
  local s=slots[source or selected]
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  itemName.Visible=not open

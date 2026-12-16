@@ -88,11 +88,16 @@ local function art(s)
   local y=.43+i*.83; local half=6.5*(1-y/8.4)
   if half>.15 then
    part("RearCanvas",V(half*2,.86,.17),CFrame.new(0,y,-6.48),cloth,Enum.Material.Fabric,true)
-   if y>5.1 then part("FrontValance",V(half*2,.86,.16),CFrame.new(0,y,6.48),dark,Enum.Material.Fabric,true)
+   if y>6.1 then part("FrontValance",V(half*2,.86,.16),CFrame.new(0,y,6.48),dark,Enum.Material.Fabric,true)
    elseif half>2.7 then for _,side in ipairs({-1,1}) do part("FrontFlap",V(half-2.7,.86,.16),CFrame.new(side*(half+2.7)*.5,y,6.48),cloth,Enum.Material.Fabric,true) end end
   end
  end
- local curtain=part("DarkCurtain",V(5.45,5.0,.07),CFrame.new(0,2.55,6.50),Color3.fromRGB(15,14,13),Enum.Material.SmoothPlastic,false); curtain:SetAttribute("CampCurtain",true)
+ for i=0,7 do
+  local y=.43+i*.79
+  local width=math.min(5.45,13*(1-y/8.4))
+  local curtain=part("DarkCurtain",V(width,.82,.07),CFrame.new(0,y,6.50),Color3.fromRGB(15,14,13),Enum.Material.SmoothPlastic,false)
+  curtain:SetAttribute("CampCurtain",true)
+ end
  for _,side in ipairs({-1,1}) do
   local center=V(side*4.1,3.65,6.65); local ring={}
   for i=0,6 do local a=i*math.pi/12+math.pi*.5; ring[#ring+1]=center+V(side*math.cos(a)*1.65,math.sin(a)*1.65,0) end

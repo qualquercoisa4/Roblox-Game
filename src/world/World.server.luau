@@ -529,7 +529,7 @@ local function start(player,record)
   while not released do
    if transitioning or closing then task.wait(.1); continue end
    Achievements.coop(readyPlayers)
-   Camps.tick(readyPlayers)
+   local campsOK,campsError=pcall(Camps.tick,readyPlayers); if not campsOK then warn("Camp streaming:",campsError) end
    local wanted,retain={surface={},cave={},deep={}},{surface={},cave={},deep={}}
    for p in pairs(readyPlayers) do
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")

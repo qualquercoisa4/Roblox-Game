@@ -1047,31 +1047,6 @@ local function jointAt(c,names,childName)
  end
 end
 local jointCache={}
-local function offset(j,x,y,z)
- if not j or not j.Parent then return end
- local old=j.Transform
- if previous[j]==nil then previous[j]=old end
- j.Transform=CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))*old
-end
-local function sample(t,frames)
- for i=2,#frames do
-  local b=frames[i]
-  if t<=b[1] then
-   local a=frames[i-1]
-   local q=math.clamp((t-a[1])/(b[1]-a[1]),0,1)
-   q=q*q*(3-2*q)
-   return a[2]:Lerp(b[2],q)
-  end
- end
- return Vector3.zero
-end
-local function v(x,y,z) return Vector3.new(x,y,z) end
-local arm={{0,v(0,0,0)},{.17,v(125,-22,25)},{.30,v(30,24,-26)},{.40,v(7,15,-12)},{.65,v(0,0,0)}}
-local elbow={{0,v(0,0,0)},{.17,v(65,0,0)},{.30,v(8,0,0)},{.40,v(5,0,0)},{.65,v(0,0,0)}}
-local waist={{0,v(0,0,0)},{.17,v(-7,-27,-8)},{.30,v(13,26,8)},{.40,v(8,14,3)},{.65,v(0,0,0)}}
-local swordArm={{0,v(0,0,0)},{.065,v(55,-62,46)},{.12,v(88,24,-60)},{.22,v(62,64,-42)},{.38,v(18,12,-8)},{.51,v(0,0,0)}}
-local swordElbow={{0,v(0,0,0)},{.065,v(42,0,0)},{.12,v(5,0,0)},{.22,v(12,0,0)},{.51,v(0,0,0)}}
-local swordWaist={{0,v(0,0,0)},{.065,v(0,-18,0)},{.12,v(0,22,0)},{.22,v(0,12,0)},{.51,v(0,0,0)}}
 local function biteCrumbs(c)
  local head=c:FindFirstChild("Head")
  if not head then return end
@@ -1139,34 +1114,88 @@ local function animateCharacter(c,dt)
    lk=jointAt(c,{"LeftKnee"},"LeftLowerLeg"),rk=jointAt(c,{"RightKnee"},"RightLowerLeg"),
    la=jointAt(c,{"LeftAnkle"},"LeftFoot"),ra=jointAt(c,{"RightAnkle"},"RightFoot"),
    root=jointAt(c,{"Root","RootJoint"},"LowerTorso"),ls=jointAt(c,{"LeftShoulder","Left Shoulder"},"LeftUpperArm"),le=jointAt(c,{"LeftElbow"},"LeftLowerArm"),
-   crouch=0,phase=0}; jointCache[c]=joints
+   neck=jointAt(c,{"Neck"},"Head"),rw=jointAt(c,{"RightWrist"},"RightHand"),lw=jointAt(c,{"LeftWrist"},"LeftHand"),
+   crouch=0,phase=0,gait=0,run=0,gaitSpeed=0,gaitForward=1,gaitSide=0,idlePhase=0}; jointCache[c]=joints
  end
- local wanted=if c:GetAttribute("WildsCrouching") then 1 else 0
- joints.crouch+=(wanted-joints.crouch)*math.min(1,dt*14)
+ -- Ground locomotion is a layer below all combat and interaction poses.
+ -- Native Roblox animation remains the fallback for swimming, jumping, climbing, sitting, and R6.
+ local hr=c:FindFirstChild("HumanoidRootPart")
+ local h=c:FindFirstChildOfClass("Humanoid")
+ if not hr or not h or h.Health<=0 then return end
+ local owner=Players:GetPlayerFromCharacter(c)
+ local state=h:GetState()
+ local ground=h.FloorMaterial~=Enum.Material.Air and h.FloorMaterial~=Enum.Material.Water
+ local locomotion=ground and (state==Enum.HumanoidStateType.Running or state==Enum.HumanoidStateType.Landed or state==Enum.HumanoidStateType.RunningNoPhysics)
+  and not (owner and (owner:GetAttribute("WildsFlying") or owner:GetAttribute("WildsTransition")))
+ local worldVel=hr.AssemblyLinearVelocity
+ local vel=hr.CFrame:VectorToObjectSpace(Vector3.new(worldVel.X,0,worldVel.Z))
+ local speed=vel.Magnitude
+ local crouching=c:GetAttribute("WildsCrouching")==true
+ local wanted=if locomotion and crouching then 1 else 0
+ joints.crouch+=(wanted-joints.crouch)*(1-math.exp(-dt*13))
  local weight=joints.crouch
+ local moveTarget=if locomotion and speed>1.0 and not crouching and joints.lk and joints.rk then 1 else 0
+ joints.gait+=(moveTarget-joints.gait)*(1-math.exp(-dt*11))
+ joints.gaitSpeed+=(math.min(speed,34)-joints.gaitSpeed)*(1-math.exp(-dt*10))
+ local runTarget=if h.WalkSpeed>17 and speed>12 then math.clamp((speed-11)/10,0,1) else 0
+ joints.run+=(runTarget-joints.run)*(1-math.exp(-dt*8))
+ if speed>1.0 then
+  joints.gaitForward+=(-vel.Z/speed-joints.gaitForward)*(1-math.exp(-dt*10))
+  joints.gaitSide+=(vel.X/speed-joints.gaitSide)*(1-math.exp(-dt*10))
+ end
+ joints.idlePhase=(joints.idlePhase+dt*2.25)%(math.pi*2)
+ if joints.gait>.012 then
+  local run=joints.run; local g=joints.gait*(1-weight)
+  -- One full cycle moves roughly one stride pair; faster boots do not make legs flicker.
+  local hz=math.clamp(joints.gaitSpeed/(7.8+run*2.5),.65,2.8)
+  joints.phase=(joints.phase+dt*hz*math.pi*2)%(math.pi*2)
+  local phase=joints.phase; local wave=math.sin(phase)
+  local f=joints.gaitForward; local side=joints.gaitSide
+  local stride=27+run*17
+  local left=wave*stride*f; local right=-left
+  local sideStep=wave*side*(17+run*8)
+  local leftKnee=8+math.max(0,-math.cos(phase))*(24+run*31)
+  local rightKnee=8+math.max(0,math.cos(phase))*(24+run*31)
+  poseJoint(joints.lh,left,0,-sideStep,g*.90)
+  poseJoint(joints.rh,right,0,-sideStep,g*.90)
+  poseJoint(joints.lk,-leftKnee,0,0,g*.92); poseJoint(joints.rk,-rightKnee,0,0,g*.92)
+  poseJoint(joints.la,math.clamp(leftKnee*.48-left*.22,-15,27),0,sideStep*.18,g*.75)
+  poseJoint(joints.ra,math.clamp(rightKnee*.48-right*.22,-15,27),0,sideStep*.18,g*.75)
+  local swing=wave*(19+run*19)*f
+  local armPitch=run*15
+  poseJoint(joints.arm,armPitch+swing,0,-8-run*4,g*.82)
+  poseJoint(joints.ls,armPitch-swing,0,8+run*4,g*.82)
+  poseJoint(joints.elbow,-(13+run*35+math.max(0,wave)*10),0,0,g*.84)
+  poseJoint(joints.le,-(13+run*35+math.max(0,-wave)*10),0,0,g*.84)
+  local bob=(1-math.cos(phase*2))*.043*(1+run*.55)
+  crouchPose(joints.root,0,.025+bob,g*.65)
+  poseJoint(joints.waist,-(2+run*8)*math.max(.35,math.abs(f)),wave*(3+run*2),-side*(3+run*4)+wave*1.7,g*.8)
+  poseJoint(joints.neck,run*3,-wave*2,side*2-wave,g*.52)
+ elseif locomotion and weight<.05 then
+  -- Subtle breathing over the idle, without replacing native stance.
+  poseJoint(joints.waist,math.sin(joints.idlePhase)*1.8,0,math.sin(joints.idlePhase*.5)*.7,.24)
+  poseJoint(joints.neck,math.sin(joints.idlePhase)*-.7,0,0,.20)
+ end
  if weight>.01 then
-  local hr=c:FindFirstChild("HumanoidRootPart")
-  local vel=hr and hr.AssemblyLinearVelocity or Vector3.zero
-  local speed=Vector3.new(vel.X,0,vel.Z).Magnitude
-  joints.phase+=dt*math.clamp(speed*1.25,0,9)
-  local swing=math.sin(joints.phase)*math.clamp(speed/5,0,1)*14
+  local phase=joints.phase
+  if crouching then joints.phase=(phase+dt*math.clamp(speed*1.12,0,8))%(math.pi*2) end
+  local swing=math.sin(joints.phase)*math.clamp(speed/5,0,1)*13
   if joints.lk and joints.rk then
-   -- Thighs forward, knees flexed, shins back, soles horizontal. The pelvis
-   -- lowers by the shortening of the two leg segments, scaled for the avatar.
    local upper=c:FindFirstChild("LeftUpperLeg"); local lower=c:FindFirstChild("LeftLowerLeg")
    local len=(upper and upper.Size.Y or 1)+(lower and lower.Size.Y or 1)
-   local drop=len*(1-math.cos(math.rad(48)))
+   local flex=43
+   local drop=len*(1-math.cos(math.rad(flex)))
    crouchPose(joints.root,0,drop,weight)
-   crouchPose(joints.lh,48+swing,0,weight); crouchPose(joints.rh,48-swing,0,weight)
-   crouchPose(joints.lk,-96,0,weight); crouchPose(joints.rk,-96,0,weight)
-   crouchPose(joints.la,48-swing,0,weight); crouchPose(joints.ra,48+swing,0,weight)
-   crouchPose(joints.waist,-12,0,weight)
+   crouchPose(joints.lh,flex+swing,0,weight); crouchPose(joints.rh,flex-swing,0,weight)
+   crouchPose(joints.lk,-flex*2,0,weight); crouchPose(joints.rk,-flex*2,0,weight)
+   crouchPose(joints.la,flex-swing,0,weight); crouchPose(joints.ra,flex+swing,0,weight)
+   crouchPose(joints.waist,-13,0,weight)
   else
-   -- R6 has no separate knee/ankle articulation; use its best available stance.
    crouchPose(joints.root,-8,.23,weight); crouchPose(joints.lh,22+swing,0,weight); crouchPose(joints.rh,-16-swing,0,weight)
   end
-  crouchPose(joints.arm,18-swing*.45,0,weight); crouchPose(joints.ls,18+swing*.45,0,weight)
-  crouchPose(joints.elbow,-32,0,weight); crouchPose(joints.le,-32,0,weight)
+  poseJoint(joints.arm,18-swing*.55,0,-7,weight); poseJoint(joints.ls,18+swing*.55,0,7,weight)
+  poseJoint(joints.elbow,-32,0,0,weight); poseJoint(joints.le,-32,0,0,weight)
+  poseJoint(joints.neck,6,0,0,weight*.5)
  end
  local maul=c:FindFirstChild("WildsHeld")
  local heldKind=maul and maul:GetAttribute("Kind")
@@ -1174,10 +1203,16 @@ local function animateCharacter(c,dt)
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
  if heldKind=="ancestral_fists" then
   local stamp=c:GetAttribute("WildsMaulAt"); local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 10
-  local lift=if t>=0 and t<1 then math.sin(math.pi*t) else 0
-  poseJoint(joints.arm,30+lift*100,0,-17,.82); poseJoint(joints.ls,30+lift*100,0,17,.82)
-  poseJoint(joints.elbow,-35-lift*30,0,0,.85); poseJoint(joints.le,-35-lift*30,0,0,.85)
-  poseJoint(joints.waist,15*(1-lift),0,0,.6); return
+  local duration=c:GetAttribute("WildsMaulDuration") or .65
+  local active=t>=0 and t<duration+.45
+  local raise=if active then ease(t/math.max(.08,duration*.65)) else 0
+  local strike=if active then ease((t-duration*.65)/math.max(.05,duration*.35)) else 0
+  local blend=if active then (1-ease((t-duration)/.45))*ease(t/.08) else 0
+  poseJoint(joints.arm,23+raise*105-strike*112,-8,-19,.42+.56*blend)
+  poseJoint(joints.ls,23+raise*105-strike*112,8,19,.42+.56*blend)
+  poseJoint(joints.elbow,-37-raise*27+strike*48,0,0,.54+.42*blend); poseJoint(joints.le,-37-raise*27+strike*48,0,0,.54+.42*blend)
+  poseJoint(joints.waist,-8*raise+20*strike,0,0,blend*.8); poseJoint(joints.neck,8*raise-11*strike,0,0,blend*.55)
+  return
  end
  if maul and maul:GetAttribute("Kind")=="abissalite_maul" then
   local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
@@ -1187,19 +1222,22 @@ local function animateCharacter(c,dt)
   local recover=if active then ease((t-duration)/.48) else 1
   local blend=if active then (1-recover)*ease(t/.11) else 0
   local lift=ease(phase/.76); local strike=ease((phase-.76)/.24)
-  local pitch=24+lift*125-strike*116
+  local pitch=19+lift*119-strike*125
   local target=maul:FindFirstChild("MaulSupportGrip",true)
   local ik=supportIK(c,joints,"maulIK","Left",target,.82*blend)
   if blend>.001 then
    poseJoint(joints.arm,pitch,8,-14,blend)
    poseJoint(joints.elbow,-(22+lift*38-strike*40),0,0,blend)
    if not ik then poseJoint(joints.ls,pitch+5,-9,21,blend); poseJoint(joints.le,-(36+lift*25-strike*28),0,0,blend) end
-   poseJoint(joints.waist,-12*lift+35*strike,0,0,blend*.88)
-   local knee=12+strike*30
+   poseJoint(joints.waist,-13*lift+26*strike,-5*lift+8*strike,0,blend*.88)
+   poseJoint(joints.neck,8*lift-11*strike,0,0,blend*.55)
+   local knee=10+strike*26
    crouchPose(joints.lh,knee*.5,0,blend*.75); crouchPose(joints.rh,knee*.5,0,blend*.75)
    crouchPose(joints.lk,-knee,0,blend*.75); crouchPose(joints.rk,-knee,0,blend*.75)
    crouchPose(joints.la,knee*.5,0,blend*.75); crouchPose(joints.ra,knee*.5,0,blend*.75)
    crouchPose(joints.root,0,.10+strike*.26,blend)
+  else
+   poseJoint(joints.arm,19,5,-13,.43); poseJoint(joints.elbow,-27,0,0,.52)
   end
   return
  end
@@ -1207,18 +1245,24 @@ local function animateCharacter(c,dt)
  local bow=c:FindFirstChild("WildsHeld")
  if bow and (heldKind=="bee_scroll" or heldKind=="autoseeder") then
   local at=c:GetAttribute("WildsBeeCastAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
-  local pulse=if t>=0 and t<.4 then math.sin(math.pi*t/.4) else 0
-  poseJoint(joints.arm,38+pulse*30,5,-13,.82); poseJoint(joints.elbow,-55+pulse*18,0,0,.9); poseJoint(joints.ls,24+pulse*15,0,15,.5); poseJoint(joints.le,-42,0,0,.6); return
+  local charge=if t>=0 and t<.55 then ease(t/.11)*(1-ease((t-.22)/.33)) else 0
+  local send=if t>=0 and t<.55 then ease((t-.10)/.10)*(1-ease((t-.27)/.28)) else 0
+  poseJoint(joints.arm,36+charge*21,-8-send*8,-14,.77); poseJoint(joints.elbow,-57+send*18,0,0,.87)
+  poseJoint(joints.ls,13+send*53,8,18+charge*9,.48+.47*charge); poseJoint(joints.le,-34-send*14,0,0,.6+.25*charge)
+  poseJoint(joints.waist,2*charge,-9*charge+8*send,0,.55*charge); poseJoint(joints.neck,-4*charge,5*charge,0,.5*charge)
+  return
  end
  if bow and (heldKind=="ruby_staff" or heldKind=="rooter") then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
-  local pulse=if t>=0 and t<.42 then math.sin(math.pi*math.clamp(t/.42,0,1)) else 0
+  local prep=if t>=0 and t<.5 then ease(t/.09)*(1-ease((t-.12)/.10)) else 0
+  local push=if t>=0 and t<.5 then ease(t/.10)*(1-ease((t-.18)/.32)) else 0
   local pitch=aimPitch(c:GetAttribute("WildsMagicAim"))
-  poseJoint(joints.arm,18+50*pulse+pitch*pulse,8,-12,.48+.48*pulse)
-  poseJoint(joints.elbow,-22-12*pulse,0,0,.6+.35*pulse)
-  poseJoint(joints.ls,12+19*pulse,-8,15,.35+.35*pulse)
-  poseJoint(joints.le,-30,0,0,.4)
-  poseJoint(joints.waist,3*pulse,11*pulse,0,.55*pulse)
+  poseJoint(joints.arm,18+prep*23+push*50+pitch*push,-9*prep+6*push,-12,.5+.47*push)
+  poseJoint(joints.elbow,-26-prep*38+push*23,0,0,.6+.34*push)
+  poseJoint(joints.ls,14+25*prep,-8,14+push*13,.40+.38*push)
+  poseJoint(joints.le,-30-prep*21,0,0,.50)
+  poseJoint(joints.waist,-5*prep+4*push,-12*prep+13*push,0,.65*math.max(prep,push))
+  poseJoint(joints.neck,-3*push,0,0,.45*push)
   return
  end
  if bow and heldKind=="tree_launcher" then
@@ -1281,13 +1325,17 @@ local function animateCharacter(c,dt)
    if bite>(joints.eatBites or 0) then joints.eatBites=bite; biteCrumbs(c) end
    local lift=math.sin((t%interval)/interval*math.pi)*.20+.80
    local blend=math.clamp(math.min(t/.13,(duration-t)/.15),0,1)
-   offset(joints.arm,108*lift*blend,-12*blend,24*blend)
-   offset(joints.elbow,75*lift*blend,0,0)
-   offset(joints.waist,4*blend,-7*blend,0)
+   poseJoint(joints.arm,62+15*lift,-12,-17,blend)
+   poseJoint(joints.elbow,-68-19*lift,0,0,blend)
+   poseJoint(joints.waist,3,-5,0,blend*.5); poseJoint(joints.neck,7+4*lift,3,0,blend*.65)
    return
   end
  end
- if c:GetAttribute("WildsCooking") then offset(joints.arm,82,0,0); offset(joints.elbow,12,0,0); return end
+ if c:GetAttribute("WildsCooking") then
+  local t=workspace:GetServerTimeNow()-(c:GetAttribute("WildsCookingAt") or workspace:GetServerTimeNow()); local w=ease(t/.15)
+  poseJoint(joints.arm,56+math.sin(t*2)*2,0,-9,w*.94); poseJoint(joints.elbow,-18,0,0,w*.93)
+  poseJoint(joints.waist,6,0,0,w*.55); poseJoint(joints.neck,7,0,0,w*.55); return
+ end
  local start=c:GetAttribute("WildsSwingAt")
  local localStart=if c==player.Character then c:GetAttribute("LocalSwordStart") else nil
  local kind=c:GetAttribute("WildsSwingKind")
@@ -1306,34 +1354,70 @@ local function animateCharacter(c,dt)
  if elapsed<0 then return end
  if kind=="sword" then
   local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
-  local impact=weapon.impact or .12; local duration=(weapon.interval or .58)*.89
+  local impact=weapon.impact or .12
+  local duration=math.max(impact+.06,(weapon.interval or .58)*.92)
   if elapsed>duration then return end
-  local prep=ease(elapsed/(impact*.56))
-  local sweep=ease((elapsed-impact*.56)/(impact*.78))
-  local recover=ease((elapsed-impact*1.34)/math.max(.025,duration-impact*1.34))
-  local w=(1-recover)*ease(elapsed/.027)
-  local aim=aimPitch(if predicted then c:GetAttribute("LocalSwordAim") else c:GetAttribute("WildsSwingAim"))
+  local prep=ease(elapsed/math.max(.02,impact*.52))
+  local swing=ease((elapsed-impact*.48)/math.max(.025,impact*.66))
+  local recover=ease((elapsed-impact*1.17)/math.max(.035,duration-impact*1.17))
+  local w=(1-recover)*ease(elapsed/.025)
   if weapon.dual then
-   local shoulder=if side==1 then joints.arm else joints.ls
-   local elbowJoint=if side==1 then joints.elbow else joints.le
-   local other=if side==1 then joints.ls else joints.arm
-   local otherElbow=if side==1 then joints.le else joints.elbow
-   poseJoint(shoulder,38+30*prep+15*sweep+aim*.4,side*(-24*prep+45*sweep),side*(-20+18*sweep),w)
-   poseJoint(elbowJoint,-(30+27*prep-34*sweep),0,0,w)
-   poseJoint(other,23,0,side*14,w*.65); poseJoint(otherElbow,-38,0,0,w*.65)
-   poseJoint(joints.waist,3*sweep,side*(-10*prep+20*sweep),0,w*.8)
+   -- Alternating compact dagger strikes: free arm guards, shoulders stay relaxed.
+   local right=side==1
+   local shoulder=if right then joints.arm else joints.ls
+   local elbow=if right then joints.elbow else joints.le
+   local wrist=if right then joints.rw else joints.lw
+   local off=if right then joints.ls else joints.arm
+   local offElbow=if right then joints.le else joints.elbow
+   local sign=if right then 1 else -1
+   local roll=-sign*(13+prep*9-swing*15)
+   poseJoint(shoulder,24+prep*34+swing*21,sign*(-21*prep+29*swing),roll,w)
+   poseJoint(elbow,-(29+prep*46-swing*53),0,0,w)
+   poseJoint(wrist,0,sign*(prep*8-swing*12),0,w*.55)
+   poseJoint(off,22,0,sign*13,w*.72); poseJoint(offElbow,-48,0,0,w*.76)
+   poseJoint(joints.waist,3*swing,sign*(-11*prep+21*swing),-sign*3*swing,w*.86)
+   poseJoint(joints.neck,-2*swing,sign*(5*prep-7*swing),0,w*.5)
   else
-   poseJoint(joints.arm,28+42*prep+16*sweep+aim*.45,side*(-38*prep+81*sweep),-12-12*prep+20*sweep,w)
-   poseJoint(joints.elbow,-(18+35*prep-42*sweep),0,0,w)
-   poseJoint(joints.ls,19+9*prep,0,16,w*.55); poseJoint(joints.le,-30,0,0,w*.55)
-   poseJoint(joints.waist,5*sweep,side*(-15*prep+34*sweep),0,w*.86)
+   -- Alternating diagonal cuts, with a small torso coil and believable follow-through.
+   local crystal=weapon.model=="abissalite_sword"
+   local arc=if crystal then 40 else 49
+   local back=side*(-arc*prep+arc*1.68*swing)
+   local pitch=31+prep*(if side==1 then 52 else 28)+swing*(if side==1 then -18 else 31)
+   poseJoint(joints.arm,pitch,back,-10-side*(15*prep-22*swing),w)
+   poseJoint(joints.elbow,-(24+prep*43-swing*36),0,0,w)
+   poseJoint(joints.rw,0,side*(12*prep-17*swing),side*(4*prep-7*swing),w*.65)
+   poseJoint(joints.ls,19+8*prep,side*5,15,w*.56); poseJoint(joints.le,-33-7*prep,0,0,w*.62)
+   poseJoint(joints.waist,-4*prep+8*swing,side*(-18*prep+33*swing),-side*(3*prep-5*swing),w*.9)
+   poseJoint(joints.neck,2*prep-3*swing,side*(8*prep-13*swing),side*2*swing,w*.50)
   end
  else
+  -- Pickaxe overhead stroke, axe diagonal chopping, hammer short weighted tap.
   local t=elapsed*(c:GetAttribute("WildsToolFactor") or 1)
-  if t>.65 then return end
-  local w=ease(t/.07)*(1-ease((t-.40)/.25))
-  local a,b,d=sample(t,arm),sample(t,elbow),sample(t,waist)
-  poseJoint(joints.arm,a.X,a.Y,-a.Z*.45,w); poseJoint(joints.elbow,-b.X,0,0,w); poseJoint(joints.waist,d.X,d.Y*.65,d.Z*.4,w)
+  if t>.68 then return end
+  local prep=ease(t/.19); local strike=ease((t-.19)/.11)
+  local settle=ease((t-.30)/.38); local w=ease(t/.07)*(1-settle)
+  local tool=held and held:GetAttribute("Kind") or (weapon and weapon.model) or ""
+  if tool:find("pickaxe",1,true) then
+   poseJoint(joints.arm,19+prep*111-strike*91,-8*prep+10*strike,-13,w)
+   poseJoint(joints.elbow,-(23+prep*45-strike*37),0,0,w)
+   poseJoint(joints.rw,-4*prep+8*strike,0,0,w*.5)
+   poseJoint(joints.ls,16+prep*25-strike*16,5,17,w*.62); poseJoint(joints.le,-36,0,0,w*.65)
+   poseJoint(joints.waist,-9*prep+15*strike,-9*prep+10*strike,0,w*.86)
+   poseJoint(joints.neck,7*prep-9*strike,0,0,w*.55)
+  elseif tool:find("axe",1,true) then
+   poseJoint(joints.arm,23+prep*79-strike*51,-32*prep+63*strike,-14-9*prep+15*strike,w)
+   poseJoint(joints.elbow,-(24+prep*45-strike*39),0,0,w)
+   poseJoint(joints.rw,0,6*prep-12*strike,0,w*.55)
+   poseJoint(joints.ls,14+prep*17,7,16,w*.6); poseJoint(joints.le,-34-10*prep,0,0,w*.65)
+   poseJoint(joints.waist,-5*prep+10*strike,-20*prep+34*strike,3*prep-4*strike,w*.86)
+   poseJoint(joints.neck,2*prep-5*strike,9*prep-12*strike,0,w*.5)
+  else
+   poseJoint(joints.arm,16+prep*74-strike*47,-7*prep+12*strike,-12,w)
+   poseJoint(joints.elbow,-(26+prep*49-strike*42),0,0,w)
+   poseJoint(joints.rw,0,0,5*prep-6*strike,w*.5)
+   poseJoint(joints.ls,15+prep*8,0,12,w*.45); poseJoint(joints.le,-28,0,0,w*.5)
+   poseJoint(joints.waist,-5*prep+8*strike,-5*prep+9*strike,0,w*.7)
+  end
  end
 end
 Run.PreSimulation:Connect(function(dt)

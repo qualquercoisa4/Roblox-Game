@@ -186,15 +186,6 @@ local function spawnDrop(id,d)
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end end
  Tags:AddTag(m,EFFECT_TAG)
  m.Parent=dropFolder
- if d.discardOwner and m.PrimaryPart then
-  local prompt=Instance.new("ProximityPrompt"); prompt.Name="RecoverDiscard"; prompt.ActionText="Recuperar"; prompt.ObjectText=Items.Definitions[d.id].name; prompt.KeyboardKeyCode=Enum.KeyCode.E; prompt.MaxActivationDistance=10; prompt.RequiresLineOfSight=false; prompt.Parent=m.PrimaryPart
-  prompt.Triggered:Connect(function(p)
-   if drops[id]~=d or visuals[id]~=m or d.discardOwner~=p.UserId or not contexts[p] or not allowed(p) then return end
-   local char=p.Character; local hr=char and char:FindFirstChild("HumanoidRootPart"); local hum=char and char:FindFirstChildOfClass("Humanoid"); local pos=Vector3.new(d.p[1],d.p[2],d.p[3])
-   if not hr or not hum or hum.Health<=0 or p:GetAttribute("WildsTransition") or p:GetAttribute("WildsLayer")~=Layers.fromY(pos.Y) or (hr.Position-pos).Magnitude>12 or capacity(d.id,contexts[p].inventory)<1 then return end
-   d.discardOwner=nil; prompt:Destroy(); onDirty()
-  end)
- end
  visuals[id]=m
  return m
 end
@@ -236,10 +227,7 @@ local function pickupTick()
   if thrown and not flying then throws[id]=nil end
   for p,c in pairs(active) do
    local eligible,unlocked=Inv.discardEligible(d,p.UserId,(origin-c.pos).Magnitude,c.layer==layer)
-   if unlocked then
-    local model=visuals[id]; local prompt=model and model:FindFirstChild("RecoverDiscard",true); if prompt then prompt:Destroy() end
-    onDirty()
-   end
+   if unlocked then onDirty() end
    if c.layer==layer then
     local offset=origin-c.pos; local squared=offset:Dot(offset)
     if squared<=96*96 then visible=true end

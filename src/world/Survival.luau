@@ -394,10 +394,10 @@ local function impact(tree,entry,hr)
   addDrop(id.."_core","forest_core",1,floor+Vector3.new(1.4,0,0),os.time()+3)
   damage[id]=nil; tree:SetAttribute("Falling",true); tree.Parent=fallFolder
   for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
-  onDirty(); motion(tree,"fall",base,Vector3.yAxis:Cross(dir),2.5)
+  onDirty(); motion(tree,"fall",base,Vector3.yAxis:Cross(dir),4.8)
  remote:FireAllClients("sfx","woodBreak",base.Position)
  task.delay(.55,function() remote:FireAllClients("sfx","treeFall",base.Position) end)
-  task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
+  task.delay(5,function() if tree.Parent then tree:Destroy() end end)
   return -- no stump or seed, even after reloading
  end
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
@@ -411,17 +411,17 @@ local function impact(tree,entry,hr)
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
   local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
-  addDrop(id.."_wood_"..i,"wood",amount,Vector3.new(x,ground(x,z)+.6,z),os.time()+4)
+  addDrop(id.."_wood_"..i,"wood",amount,Vector3.new(x,ground(x,z)+.6,z),os.time()+5)
  end
  damage[id]=nil
  tree:SetAttribute("Falling",true); tree.Parent=fallFolder
  for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
  Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
  onDirty()
- motion(tree,"fall",base,Vector3.yAxis:Cross(dir),2.5)
+ motion(tree,"fall",base,Vector3.yAxis:Cross(dir),4.8)
  remote:FireAllClients("sfx","woodBreak",base.Position)
  task.delay(.55,function() remote:FireAllClients("sfx","treeFall",base.Position) end)
- task.delay(2.6,function() if tree.Parent then tree:Destroy() end end)
+ task.delay(5,function() if tree.Parent then tree:Destroy() end end)
 end
 local function findOre(hr,target)
  local p=hr.Position; local best,score,bestAim
@@ -810,16 +810,8 @@ local function attack(target,aim,ammo)
  if isPick then tree=findOre(hr,target) elseif isAxe then tree,entry=findTree(hr,target) end
  local attacker=player; local c=attacker.Character; local item=slot.id; local layer=attacker:GetAttribute("WildsLayer")
  local swingDir=hr.CFrame.LookVector
- if isSword and typeof(aim)=="Vector3" and aim.X==aim.X and aim.Y==aim.Y and aim.Z==aim.Z and aim.Magnitude>.01 and aim.Magnitude<2 then swingDir=aim.Unit end
  if isSword then
-  local mob=Creatures.targets()[target]
-  local other=target and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target)
-  local validTarget=mob and mob.layer==layer or other and other~=attacker and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==layer
-  local part=if mob then mob.root elseif validTarget and other then target:FindFirstChild("HumanoidRootPart") else nil
-  if validTarget and part then
-   local delta=(if mob then Creatures.aimPoint(mob,hr.Position) else part.Position)-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z)
-   if Combat.inReach(flat.Magnitude,delta.Y,def.reach,def.vertical) and flat.Magnitude>.05 then swingDir=flat.Unit end
-  end
+  local flat=Vector3.new(swingDir.X,0,swingDir.Z); if flat.Magnitude>.01 then swingDir=flat.Unit end
   c:SetAttribute("WildsSwingAim",swingDir)
   c:SetAttribute("WildsSwingSide",if c:GetAttribute("WildsSwingSide")==1 then -1 else 1)
  end
@@ -1105,6 +1097,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     local ok,err=Inv.craft(Items,inventory,recipe)
     if ok then
      remote:FireClient(player,"sfx",if recipe.station=="anvil" then "anvil" else "craft")
+     remote:FireClient(player,"crafted")
      local key=({strange_miniature="miniature_craft",bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then

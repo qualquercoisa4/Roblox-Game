@@ -15,10 +15,10 @@ local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
 local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); healthBox.Position=UDim2.fromOffset(12,52); healthBox.BackgroundColor3=Color3.fromRGB(42,29,29); healthBox.Parent=gui
 local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(174,55,53); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
-local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2
+local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2; healthText.AutoLocalize=false
 local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
 local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(210,146,52); hungerFill.Parent=hungerBox
-local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2
+local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2; hungerText.AutoLocalize=false
 local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
 local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(65,143,235); manaFill.Parent=manaBox
 local manaText=label(manaBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); manaText.ZIndex=2
@@ -33,12 +33,12 @@ local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
  hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
  hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(210,146,52)
- hungerText.Text=string.format("%.0f / 20",h)
+ hungerText.Text=string.format("🍖 %.0f / 20",h)
 end
 player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
  local h=c:WaitForChild("Humanoid",10); if not h then return end
- local function draw() if player.Character~=c then return end; healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text=math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
+ local function draw() if player.Character~=c then return end; healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text="♥ "..math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
  h.HealthChanged:Connect(draw); h:GetPropertyChangedSignal("MaxHealth"):Connect(draw); draw()
 end
 player.CharacterAdded:Connect(health); if player.Character then task.spawn(health,player.Character) end

@@ -1,30 +1,30 @@
 local SoundService=game:GetService("SoundService")
-local Debris=game:GetService("Debris")
+local Tween=game:GetService("TweenService")
 local Content=game:GetService("ContentProvider")
 local S={}
 -- {Creator Store asset ID, volume, playback speed, pitch variation, audible radius}
 local bank={
  click={"139719503904449",.24,1,0,0},
  bagOpen={"3834500350",.36,1,0,0},
- bagClose={"79760769367225",.36,1,0,0}, -- separate zipper clip; reverse playback unsupported
+ bagClose={"79760769367225",.15,1,0,0}, -- separate zipper clip; reverse playback unsupported
  select={"117008203765162",.32,1,0,0},
  invalid={"139719503904449",.26,.65,0,0}, -- provisional distinct pitch, same recorded asset
  craft={"117008203765162",.38,.85,0,0}, -- provisional confirmation
  anvil={"866697902",.46,1,0,0},
  woodHit={"9120888980",.48,1,.08,60},
- woodBreak={"9120804993",.38,1,.04,65},
- treeFall={"1911995155",.62,1,.04,100},
+ woodBreak={"9120259711",.22,1,.04,55},
+ treeFall={"1911995155",.25,1,0,75},
  stoneHit={"9125869504",.46,1,.08,55},
- stoneBreak={"7158347304",.50,1,.04,60},
+ stoneBreak={"7158347304",.22,1,.04,50},
  oreHit={"9113132124",.39,1,.08,55},
- oreBreak={"7158347304",.45,.86,.04,60},
+ oreBreak={"7158347304",.20,.86,.04,50},
  crystalHit={"158050602",.25,1.35,.08,55},
  crystalBreak={"158050602",.40,.88,.04,65},
  pickup={"76905474546464",.36,1,.06,0},
  drop={"140562468516526",.40,1,.05,0},
- bow={"7118966167",.30,1.3,.06,65}, -- provisional recorded swish until bow-specific asset selected
+ bow={"9113166206",.27,1,.06,65}, -- Arrow Out Whooshing Pass By 1
  magic={"905731845",.42,1,.06,70},
- summon={"905731845",.40,.83,.04,70},
+ summon={"9125644410",.25,.95,.04,65},
  hit={"139520673393967",.40,1,.08,60},
  heavy={"9119641536",.67,.85,.04,150},
  kingEmerge={"9114224675",.78,1,0,200},
@@ -33,15 +33,24 @@ local bank={
  build={"9120888980",.38,1.16,.06,45},
  demolish={"9120804993",.44,.94,.06,55},
  eat={"18787611572",.26,1,.04,0},
- slimeMove={"9119990100",.16,1.13,.13,27},
+ slimeMove={"9119990452",.13,1.13,.13,27},
  slimeDeath={"9119990100",.35,.78,.06,45},
- abyssMove={"9119990100",.36,.73,.08,55},
+ abyssMove={"9119990452",.23,.73,.08,55},
  abyssDeath={"9119990100",.55,.55,.05,75},
  skeletonMove={"9125869504",.11,1.42,.10,25}, -- provisional dry click
  skeletonDeath={"9120804993",.30,1.25,.06,45}, -- provisional crack
  mobSwing={"7118966167",.25,1,.08,45},
  crystalShot={"158050602",.40,1.18,.06,80},
  beeSting={"139520673393967",.18,1.32,.04,30},
+ chestOpen={"9120880880",.27,1,.04,0},
+ chestClose={"9120881682",.22,1.12,.04,0},
+ door={"9120838740",.18,1.35,.06,38},
+ gate={"9114145200",.16,1.35,.06,42},
+ equip={"3834500350",.13,1.18,.04,0},
+ move={"117008203765162",.13,1.13,.04,0},
+ portal={"9125644410",.22,.80,.02,0},
+ discover={"9125644410",.17,1.10,.02,0},
+ craftReady={"9125644410",.15,1.2,0,0},
 }
 local group=SoundService:FindFirstChild("WildsSFX")
 if not group then group=Instance.new("SoundGroup"); group.Name="WildsSFX"; group.Volume=1; group.Parent=SoundService end
@@ -70,6 +79,14 @@ function S.play(key,at)
   if spatial then parent:Destroy() else sound:Destroy() end
  end
  sound.Ended:Once(cleanup); task.delay(20,cleanup); sound:Play()
+ local duration=if key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 else nil
+ if duration then
+  local fade=if key=="treeFall" then 1.3 else .35
+  task.delay(duration-fade,function()
+   if not finished and sound.Parent then Tween:Create(sound,TweenInfo.new(fade,Enum.EasingStyle.Linear),{Volume=0}):Play() end
+  end)
+  task.delay(duration,cleanup)
+ end
 end
 task.spawn(function()
  local ids={}

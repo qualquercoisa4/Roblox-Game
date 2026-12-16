@@ -28,7 +28,12 @@ local function onCharacter(c)
  local h=c:WaitForChild("Humanoid",10); local root=c:WaitForChild("HumanoidRootPart",10); if not h or not root or player.Character~=c then return end
  local hp=h.Health
  h.HealthChanged:Connect(function(n)
-  if n<hp and player.Character==c then SFX.play(if n<=0 then "heavy" else "hit") end
+  if n<hp and player.Character==c then
+   SFX.play(if n<=0 then "heavy" else "hit")
+   local old=c:FindFirstChild("WildsDamageFlash"); if old then old:Destroy() end
+   local flash=Instance.new("Highlight"); flash.Name="WildsDamageFlash"; flash.Adornee=c; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromRGB(255,69,63); flash.FillTransparency=.55; flash.OutlineTransparency=1; flash.Parent=c
+   game:GetService("TweenService"):Create(flash,TweenInfo.new(.22),{FillTransparency=1}):Play(); task.delay(.25,function() flash:Destroy() end)
+  end
   hp=n
  end)
  -- Material-specific local footstep loops; retain native audio if an asset fails to load.
@@ -91,5 +96,34 @@ task.spawn(function()
    end
   end
   task.wait(.12)
+ end
+end)
+
+local Lighting=game:GetService("Lighting")
+local Tween=game:GetService("TweenService")
+local ambience={forestDay={"9116970949",.095},forestNight={"9112764573",.075},jungleDay={"9112805227",.10},jungleNight={"9112826124",.08},wind={"9116258071",.055},beach={"94143372522318",.12},cave={"9120505060",.055}}
+local ambientGroup=Instance.new("SoundGroup"); ambientGroup.Name="WildsAmbience"; ambientGroup.Volume=1; ambientGroup.Parent=SoundService
+local current,currentKey
+local function bed(key)
+ if key==currentKey then return end
+ currentKey=key
+ local old=current; current=nil
+ if old then Tween:Create(old,TweenInfo.new(1.35),{Volume=0}):Play(); task.delay(1.4,function() old:Destroy() end) end
+ local def=ambience[key]; if not def then return end
+ local track=Instance.new("Sound"); track.Name="WildsAmbience_"..key; track.SoundId="rbxassetid://"..def[1]; track.Volume=0; track.Looped=true; track.SoundGroup=ambientGroup; track.Parent=SoundService; current=track
+ track:Play(); Tween:Create(track,TweenInfo.new(1.6),{Volume=def[2]}):Play()
+end
+task.spawn(function()
+ local lastLayer=player:GetAttribute("WildsLayer"); local lastBiome=nil
+ while player.Parent do
+  local layer=player:GetAttribute("WildsLayer"); local biome=player:GetAttribute("WildsAudioBiome"); local night=Lighting.ClockTime>=18 or Lighting.ClockTime<6
+  if workspace:GetAttribute("WorldReady") and player:GetAttribute("WildsSpawnReady") and not player:GetAttribute("WildsTransition") then
+   local key=if layer=="cave" or layer=="deep" then "cave" elseif biome=="jungle" then (if night then "jungleNight" else "jungleDay") elseif biome=="beach" or biome=="ocean" then "beach" elseif biome=="snow" or biome=="desert" then "wind" else (if night then "forestNight" else "forestDay")
+   bed(key)
+   if lastLayer and layer~=lastLayer then SFX.play("portal") end
+   if lastBiome and biome and biome~=lastBiome and layer==lastLayer then SFX.play("discover") end
+   lastLayer=layer; lastBiome=biome
+  else bed(nil) end
+  task.wait(.6)
  end
 end)

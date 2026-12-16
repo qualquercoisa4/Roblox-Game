@@ -210,7 +210,7 @@ local function layoutInventory()
  for _,v in ipairs({divide,discard,transferButton,closeFooter}) do v.Position=UDim2.new(v.Position.X.Scale,v.Position.X.Offset,0,footerY+30) end
 end
 local function setOpen(value)
- if open~=value then SFX.play(if value then "bagOpen" else "bagClose") end
+ if open~=value then SFX.play(if value then (if chestId then "chestOpen" else "bagOpen") else (if chestId then "chestClose" else "bagClose")) end
  open=value; bag.Visible=open; shade.Visible=open
  if not open then tab="bag"; releaseChest() end
  if open then
@@ -242,7 +242,7 @@ local function refresh()
   local id=s and s.id or nil
   if id~=c.id then renderModel(c.view,id); c.id=id end
   c.qty.Text=if s and Items.Definitions[s.id].max>1 then tostring(s.n) else ""
-  c.outline.Color=if source==i then Color3.fromRGB(249,221,153) elseif selected==i then C.gold else C.edge
+  c.outline.Color=if source==i then Color3.fromRGB(139,235,158) elseif selected==i then Color3.fromRGB(102,204,137) else C.edge
   c.outline.Thickness=if source==i or selected==i then 2.4 else 1
   c.cell.BackgroundColor3=if selected==i then Color3.fromRGB(59,93,76) else C.slot
  end
@@ -290,7 +290,7 @@ local function request(action,a,b)
   if changed then predictedFurnace=state; furnaceState=state end
  end
  if changed then
-  if action=="select" then SFX.play("select") end
+  if action=="select" then SFX.play("select") elseif action=="move" or action=="split" then SFX.play("move") elseif action=="equipArmor" or action=="unequipArmor" then SFX.play("equip") end
   slots,selected,gearState=draft.slots,draft.selected,draft.gear; refresh()
  end
  remote:FireServer(action,a,b,revision,id)
@@ -333,6 +333,12 @@ do
   local cost=label(row,"",UDim2.fromOffset(63,40),UDim2.new(1,-166,0,33),11); cost.TextXAlignment=Enum.TextXAlignment.Left
   cost.RichText=true; cost.AutoLocalize=false; cost:SetAttribute("WildsNoTranslate",true)
   local make=button(row,"Fabricar",UDim2.new(1,-99,0,16),UDim2.fromOffset(94,44)); make.TextSize=12; make.TextWrapped=true
+  local scale=Instance.new("UIScale"); scale.Scale=1; scale.Parent=make
+  local hovered=false
+  local function animate(v) Tween:Create(scale,TweenInfo.new(.11,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=v}):Play() end
+  make.MouseEnter:Connect(function() hovered=true; animate(1.035) end)
+  make.MouseLeave:Connect(function() hovered=false; animate(1) end)
+  make.Activated:Connect(function() animate(.95); task.delay(.11,function() if make.Parent then animate(if hovered then 1.035 else 1) end end) end)
   make.Activated:Connect(function()
    if not open or tab~="craft" or pending then return end
    local bagState={slots=slots}
@@ -730,9 +736,8 @@ local function attack(target,screen)
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
  local dir=cam and (if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector)
- if d.kind=="weapon" and target and target:IsA("Model") then
-  local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); local part=target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart")
-  if hr and part then local delta=part.Position-hr.Position; local flat=Vector3.new(delta.X,0,delta.Z); if flat.Magnitude>.05 and Combat.inReach(flat.Magnitude,delta.Y,d.reach,d.vertical) then dir=flat.Unit end end
+ if d.kind=="weapon" then
+  local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if hr then dir=hr.CFrame.LookVector end
  end
  if d.kind=="weapon" then
   local ch=player.Character; if ch then ch:SetAttribute("LocalSwordItem",slots[selected].id); ch:SetAttribute("LocalSwordStart",workspace:GetServerTimeNow()); ch:SetAttribute("LocalSwordAim",dir); ch:SetAttribute("LocalSwordSide",if ch:GetAttribute("LocalSwordSide")==1 then -1 else 1) end
@@ -821,13 +826,16 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(actionLayout); actionLayout()
 local cookLabel=label(gui,"",UDim2.new(.5,-112,1,-126),UDim2.fromOffset(224,24),12,C.gold); cookLabel.Visible=false
 local heldUse=false; local useInput; local cookStart=nil; local cookedReady=false
+local endUse
 local function beginUse(input)
- if heldUse or not ready() or open or pending then return end
+ if heldUse then if cookStart then endUse() end; return end
+ if not ready() or open or pending then return end
  local slot=slots[selected]; if not slot or Items.Definitions[slot.id].kind~="food" then return end
  if Items.Definitions[slot.id].hunger then remote:FireServer("useFood"); return end
  heldUse=true; useInput=input; remote:FireServer("useFood")
+ task.delay(1,function() if heldUse and useInput==input and not cookStart then endUse() end end)
 end
-local function endUse()
+endUse=function()
  if heldUse then remote:FireServer("cookStop") end
  heldUse=false; useInput=nil; cookStart=nil; cookLabel.Visible=false
 end
@@ -838,7 +846,7 @@ Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse)
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
- foodButton.Text=if eatingAt then "Comendo..." elseif heldUse then "Soltar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
+ foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Aguardando..." elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
  if heldUse and os.clock()-keep>.25 then keep=os.clock(); remote:FireServer("cookKeep") end
@@ -966,9 +974,12 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
   if open then
    if changed then refresh() elseif tab=="furnace" then drawFurnace() end
   end
- elseif kind=="cookStart" then cookStart=os.clock(); cookedReady=false
- elseif kind=="cookReady" then cookedReady=true
+ elseif kind=="cookStart" then if heldUse then cookStart=os.clock(); cookedReady=false else remote:FireServer("cookStop") end
+ elseif kind=="cookReady" then cookedReady=true; SFX.play("craftReady")
  elseif kind=="cookEnd" then heldUse=false; useInput=nil; cookStart=nil; cookLabel.Visible=false
+ elseif kind=="crafted" then
+  local flash=Instance.new("UIStroke"); flash.Color=Color3.fromRGB(149,230,171); flash.Thickness=2; flash.Parent=craft
+  Tween:Create(flash,TweenInfo.new(.35),{Transparency=1}):Play(); task.delay(.4,function() flash:Destroy() end)
  elseif kind=="notice" then showNotice(a)
  elseif kind=="hit" and typeof(a)=="Instance" and a.Parent then
   local trunk=a:FindFirstChild("Trunk") or a.PrimaryPart

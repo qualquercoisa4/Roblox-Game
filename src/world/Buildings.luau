@@ -130,6 +130,7 @@ local function spawn(id,e)
     end
    end
    e.open=not e.open; door(m,e,true); dirty()
+   local audio=RS:FindFirstChild("SurvivalEvent"); if audio then audio:FireAllClients("sfx",if e.kind=="wood_gate" then "gate" else "door",pos(e)) end
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()

@@ -126,7 +126,7 @@ end
 local function rim(parent,x,y,z,mask)
  local dark=Color3.fromRGB(31,43,57)
  if mask then local disk=part(parent,"DeepShaft",Vector3.new(.18,7,7),CFrame.new(x,y+.15,z)*CFrame.Angles(0,0,math.pi/2),Color3.fromRGB(5,12,22),Enum.Material.SmoothPlastic,false); disk.Shape=Enum.PartType.Cylinder end
- for i=0,7 do local a=i*math.pi/4; part(parent,"StoneRim",Vector3.new(2.8,.65,1.5),CFrame.new(x+math.cos(a)*3.7,y+.35,z+math.sin(a)*3.7)*CFrame.Angles(0,-a,0),dark:Lerp(Color3.fromRGB(74,86,99),i%3*.12),Enum.Material.Slate,false,"WedgePart") end
+ for i=0,7 do local a=i*math.pi/4; part(parent,"StoneRim",Vector3.new(2.8,.65,1.5),CFrame.new(x+math.cos(a)*3.7,y+.35,z+math.sin(a)*3.7)*CFrame.Angles(0,-a,0),dark:Lerp(Color3.fromRGB(74,86,99),i%3*.12),Enum.Material.Slate,true,"WedgePart") end
 end
 -- Actual terrain opening, not a decal over the floor. Keep the excavation within
 -- the normal cave chunk and leave a solid floor well above its -320 boundary.

@@ -281,7 +281,7 @@ function R.tick(dt,contexts)
    elseif j.air and os.clock()-j.start>.18 then
     endJump(p); local q=ray(c); q.RespectCanCollide=true
     local floor=workspace:Raycast(hr.Position,V(0,-9,0),q)
-    if floor then local at=floor.Position+V(0,.12,0); groundEffect(at); area(p,at,20,"ancestral_fists",40,20) end
+    if floor then c:SetAttribute("WildsFistsImpactAt",workspace:GetServerTimeNow()); local at=floor.Position+V(0,.12,0); groundEffect(at); area(p,at,20,"ancestral_fists",40,20) end
    end
   end
  end

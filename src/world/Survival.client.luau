@@ -1024,9 +1024,12 @@ end)
 -- Overlay a authored chopping motion after the Animator writes its pose.
 -- Supports legacy Motor6D and Avatar Joint Upgrade AnimationConstraint.
 local previous={}
+local gripPrevious={}
 local function restore()
  for joint,pose in pairs(previous) do if joint.Parent then joint.Transform=pose end end
  table.clear(previous)
+ for weld,original in pairs(gripPrevious) do if weld.Parent then weld.C0=original end end
+ table.clear(gripPrevious)
 end
 Run.PreAnimation:Connect(restore)
 local function jointAt(c,names,childName)
@@ -1106,6 +1109,163 @@ end
 local function clearSupport(joints,key)
  local ik=joints[key]; if ik then ik:Destroy(); joints[key]=nil end
 end
+local function frames(j)
+ if not j then return end
+ if j:IsA("Motor6D") then return j.Part0,j.Part1,j.C0,j.C1 end
+ local a,b=j.Attachment0,j.Attachment1
+ if a and b and a.Parent:IsA("BasePart") and b.Parent:IsA("BasePart") then return a.Parent,b.Parent,a.CFrame,b.CFrame end
+end
+local function childFrame(j,parent)
+ local p0,p1,a,b=frames(j)
+ if not p0 or not p1 then return nil end
+ return (parent or p0.CFrame)*a*j.Transform*b:Inverse()
+end
+local function setJointFrame(j,parent,child,weight)
+ local p0,p1,a,b=frames(j)
+ if not p0 or not p1 then return end
+ local old=j.Transform
+ if previous[j]==nil then previous[j]=old end
+ j.Transform=old:Lerp(a:Inverse()*parent:Inverse()*child*b,math.clamp(weight,0,1))
+end
+local function ortho(direction,hint)
+ if direction.Magnitude<.001 then return nil end
+ local y=direction.Unit
+ local x=hint-y*hint:Dot(y)
+ if x.Magnitude<.001 then x=Vector3.zAxis-y*Vector3.zAxis:Dot(y) end
+ if x.Magnitude<.001 then x=Vector3.xAxis-y*Vector3.xAxis:Dot(y) end
+ x=x.Unit
+ return CFrame.fromMatrix(Vector3.zero,x,y,x:Cross(y).Unit)
+end
+local function segmentFrame(localA,localB,worldA,worldB,normal)
+ local localAxis=localB-localA; local worldAxis=worldB-worldA
+ local source=ortho(localAxis,Vector3.xAxis); local target=ortho(worldAxis,normal)
+ if not source or not target then return nil end
+ local rot=target*source:Inverse()
+ return CFrame.new(worldA-rot:VectorToWorldSpace(localA))*rot
+end
+local function torsoFrame(c,joints)
+ local hr=c:FindFirstChild("HumanoidRootPart"); if not hr then return end
+ local lower=childFrame(joints.root,hr.CFrame)
+ return childFrame(joints.waist,lower) or (c:FindFirstChild("UpperTorso") and c.UpperTorso.CFrame)
+end
+local function armSolve(c,joints,right,target,handRot,weight)
+ local sh=if right then joints.arm else joints.ls
+ local el=if right then joints.elbow else joints.le
+ local wr=if right then joints.rw else joints.lw
+ local torso=torsoFrame(c,joints); if not torso then return nil end
+ local _,upper,s0,s1=frames(sh); local _,lower,e0,e1=frames(el); local _,hand,w0,w1=frames(wr)
+ if not upper or not lower or not hand or not s0 or not e0 or not w0 then return nil end
+ -- Convert the desired palm frame into a wrist joint center before solving the elbow.
+ local desiredHand=CFrame.new(target)*handRot
+ local wanted=(desiredHand*w1).Position
+ local shoulder=(torso*s0).Position
+ local upperLen=(e0.Position-s1.Position).Magnitude
+ local lowerLen=(w0.Position-e1.Position).Magnitude
+ if upperLen<.05 or lowerLen<.05 then return nil end
+ local delta=wanted-shoulder; if delta.Magnitude<.001 then return nil end
+ local dir=delta.Unit; local distance=math.clamp(delta.Magnitude,math.abs(upperLen-lowerLen)+.035,upperLen+lowerLen-.035)
+ local wrist=shoulder+dir*distance
+ local root=c.HumanoidRootPart.CFrame
+ -- Outward elbow bias prevents forearms crossing the chest or clipping the head.
+ local pole=root:VectorToWorldSpace(Vector3.new(if right then 1 else -1,-.65,.32))
+ local bend=pole-dir*pole:Dot(dir)
+ if bend.Magnitude<.01 then bend=root.RightVector-dir*root.RightVector:Dot(dir) end
+ if bend.Magnitude<.01 then bend=root.UpVector-dir*root.UpVector:Dot(dir) end
+ bend=bend.Unit
+ local along=(upperLen^2-lowerLen^2+distance^2)/(2*distance)
+ local elbow=shoulder+dir*along+bend*math.sqrt(math.max(0,upperLen^2-along^2))
+ local normal=(elbow-shoulder):Cross(wrist-elbow)
+ if normal.Magnitude<.001 then normal=dir:Cross(bend) end
+ normal=normal.Unit
+ if normal:Dot(root.RightVector)<0 then normal=-normal end
+ local upFrame=segmentFrame(s1.Position,e0.Position,shoulder,elbow,normal)
+ local lowFrame=segmentFrame(e1.Position,w0.Position,elbow,wrist,normal)
+ if not upFrame or not lowFrame then return nil end
+ local handFrame=CFrame.new(wrist-handRot:VectorToWorldSpace(w1.Position))*handRot
+ setJointFrame(sh,torso,upFrame,weight)
+ local actualUpper=childFrame(sh,torso) or upFrame
+ setJointFrame(el,actualUpper,lowFrame,weight)
+ local actualLower=childFrame(el,actualUpper) or lowFrame
+ setJointFrame(wr,actualLower,handFrame,weight)
+ return childFrame(wr,actualLower)
+end
+local gripCache=setmetatable({}, {__mode="k"})
+local function gripGeometry(held)
+ local cached=gripCache[held]
+ if cached then return cached end
+ local primary=held.PrimaryPart; if not primary then return end
+ local primaryWeld=primary:FindFirstChildWhichIsA("Weld")
+ if not primaryWeld or not primaryWeld.Part0 then return end
+ local handToPivot=primaryWeld.C0*primaryWeld.C1:Inverse()*primary.PivotOffset
+ local data={parts={},basis=CFrame.identity}
+ for _,part in ipairs(held:GetDescendants()) do
+  if part:IsA("BasePart") then
+   local weld=part:FindFirstChildWhichIsA("Weld")
+   if weld and weld.Part0==primaryWeld.Part0 then
+    table.insert(data.parts,{weld=weld,relative=handToPivot:Inverse()*weld.C0})
+   end
+  end
+ end
+ -- Imported starter assets keep their original geometry. Infer their long shaft
+ -- and cross-head axis in grip space; authored models have +Y shaft/+X cutting face.
+ if held:GetAttribute("Official") then
+  local grip=primary.PivotOffset
+  local axes={Vector3.xAxis,Vector3.yAxis,Vector3.zAxis}
+  local size=primary.Size
+  local lengths={size.X,size.Y,size.Z}
+  local order={1,2,3}; table.sort(order,function(a,b) return lengths[a]>lengths[b] end)
+  local shaft=axes[order[1]]
+  local center=-grip.Position
+  if center:Dot(shaft)<0 then shaft=-shaft end
+  local face=axes[order[2]]
+  local off=center-shaft*center:Dot(shaft)
+  if off:Dot(face)<0 then face=-face end
+  data.basis=ortho(grip:VectorToObjectSpace(shaft),grip:VectorToObjectSpace(face)) or CFrame.identity
+ end
+ gripCache[held]=data
+ return data
+end
+local function twoHand(c,joints,held,center,shaft,face,spacing,weight)
+ if not held or not joints.rw or not joints.lw then return false end
+ local data=gripGeometry(held); if not data then return false end
+ local hr=c:FindFirstChild("HumanoidRootPart"); if not hr then return false end
+ local root=hr.CFrame
+ local axis=shaft.Unit; local across=face-axis*face:Dot(axis)
+ if across.Magnitude<.01 then return false end
+ across=across.Unit
+ local toolBasis=CFrame.fromMatrix(Vector3.zero,across,axis,across:Cross(axis))
+ local canonical=root*CFrame.new(center)*toolBasis
+ local gripRight=canonical:PointToWorldSpace(Vector3.new(0,spacing*.5,0))
+ local gripLeft=canonical:PointToWorldSpace(Vector3.new(0,-spacing*.5,0))
+ -- Palm axes wrap around the same shaft. Both hands remain on the same grip
+ -- and the striking face is fixed to the authored trajectory, not wrist roll.
+ local palmY=root:VectorToWorldSpace(-axis)
+ local palmX=root:VectorToWorldSpace(across)
+ local rightRot=ortho(palmY,palmX)
+ local leftRot=ortho(palmY,-palmX)
+ if not rightRot or not leftRot then return false end
+ local handFrame=armSolve(c,joints,true,gripRight,rightRot,weight)
+ local leftFrame=armSolve(c,joints,false,gripLeft,leftRot,weight)
+ if not handFrame or not leftFrame then return false end
+ local pivot=canonical*data.basis:Inverse()
+ -- Anchor the pivot to the solved right hand. The small correction compensates
+ -- for different avatar arm lengths without visually stretching the joints.
+ pivot=CFrame.new(handFrame.Position-gripRight)*pivot
+ for _,entry in ipairs(data.parts) do
+  local weld=entry.weld
+  if weld.Parent then
+   if gripPrevious[weld]==nil then gripPrevious[weld]=weld.C0 end
+   weld.C0=gripPrevious[weld]:Lerp(handFrame:Inverse()*pivot*entry.relative,weight)
+  end
+ end
+ return true
+end
+local function arcAxes(yaw,elevation)
+ local a,b=math.rad(yaw),math.rad(elevation)
+ local shaft=Vector3.new(math.sin(a)*math.cos(b),math.sin(b),-math.cos(a)*math.cos(b))
+ local down=Vector3.new(math.sin(a)*math.sin(b),-math.cos(b),-math.cos(a)*math.sin(b))
+ return shaft,down
+end
 local function animateCharacter(c,dt)
  local joints=jointCache[c]
  if not joints or not joints.arm or not joints.arm.Parent then
@@ -1138,7 +1298,7 @@ local function animateCharacter(c,dt)
  joints.gait+=(moveTarget-joints.gait)*(1-math.exp(-dt*11))
  joints.gaitSpeed+=(math.min(speed,34)-joints.gaitSpeed)*(1-math.exp(-dt*10))
  local runTarget=if h.WalkSpeed>17 and speed>12 then math.clamp((speed-11)/10,0,1) else 0
- joints.run+=(runTarget-joints.run)*(1-math.exp(-dt*8))
+ joints.run+=(runTarget-joints.run)*(1-math.exp(-dt*10))
  if speed>1.0 then
   joints.gaitForward+=(-vel.Z/speed-joints.gaitForward)*(1-math.exp(-dt*10))
   joints.gaitSide+=(vel.X/speed-joints.gaitSide)*(1-math.exp(-dt*10))
@@ -1161,12 +1321,12 @@ local function animateCharacter(c,dt)
   poseJoint(joints.lk,-leftKnee,0,0,g*.92); poseJoint(joints.rk,-rightKnee,0,0,g*.92)
   poseJoint(joints.la,math.clamp(leftKnee*.48-left*.22,-15,27),0,sideStep*.18,g*.75)
   poseJoint(joints.ra,math.clamp(rightKnee*.48-right*.22,-15,27),0,sideStep*.18,g*.75)
-  local swing=wave*(19+run*19)*f
-  local armPitch=run*15
-  poseJoint(joints.arm,armPitch+swing,0,-8-run*4,g*.82)
-  poseJoint(joints.ls,armPitch-swing,0,8+run*4,g*.82)
-  poseJoint(joints.elbow,-(13+run*35+math.max(0,wave)*10),0,0,g*.84)
-  poseJoint(joints.le,-(13+run*35+math.max(0,-wave)*10),0,0,g*.84)
+  local swing=wave*(20+run*49)*f
+  local armPitch=run*8
+  poseJoint(joints.arm,armPitch+swing,0,-7-run*3,g*.96)
+  poseJoint(joints.ls,armPitch-swing,0,7+run*3,g*.96)
+  poseJoint(joints.elbow,-(13+run*65+math.max(0,wave)*13),0,0,g*.96)
+  poseJoint(joints.le,-(13+run*65+math.max(0,-wave)*13),0,0,g*.96)
   local bob=(1-math.cos(phase*2))*.043*(1+run*.55)
   crouchPose(joints.root,0,.025+bob,g*.65)
   poseJoint(joints.waist,-(2+run*8)*math.max(.35,math.abs(f)),wave*(3+run*2),-side*(3+run*4)+wave*1.7,g*.8)
@@ -1202,42 +1362,64 @@ local function animateCharacter(c,dt)
  if heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
  if heldKind=="ancestral_fists" then
-  local stamp=c:GetAttribute("WildsMaulAt"); local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 10
-  local duration=c:GetAttribute("WildsMaulDuration") or .65
-  local active=t>=0 and t<duration+.45
-  local raise=if active then ease(t/math.max(.08,duration*.65)) else 0
-  local strike=if active then ease((t-duration*.65)/math.max(.05,duration*.35)) else 0
-  local blend=if active then (1-ease((t-duration)/.45))*ease(t/.08) else 0
-  poseJoint(joints.arm,23+raise*105-strike*112,-8,-19,.42+.56*blend)
-  poseJoint(joints.ls,23+raise*105-strike*112,8,19,.42+.56*blend)
-  poseJoint(joints.elbow,-37-raise*27+strike*48,0,0,.54+.42*blend); poseJoint(joints.le,-37-raise*27+strike*48,0,0,.54+.42*blend)
-  poseJoint(joints.waist,-8*raise+20*strike,0,0,blend*.8); poseJoint(joints.neck,8*raise-11*strike,0,0,blend*.55)
+  local stamp=c:GetAttribute("WildsMaulAt"); local now=workspace:GetServerTimeNow()
+  local t=if type(stamp)=="number" then now-stamp else 10
+  local landed=c:GetAttribute("WildsFistsImpactAt")
+  local after=if type(landed)=="number" and type(stamp)=="number" and landed>=stamp then now-landed else nil
+  local active=t>=0 and t<1.8 and (not after or after<.48)
+  if active then
+   local lift=ease(t/.17)
+   local slam=if after then 1 else ease((t-.19)/.20)
+   local recovery=if after then ease(after/.48) else 0
+   local w=1-recovery
+   local high=Vector3.new(.63,2.03,.48)
+   local low=Vector3.new(.65,-.70,-1.32)
+   local rest=Vector3.new(.75,.25,-.58)
+   local at=rest:Lerp(high,lift):Lerp(low,slam):Lerp(rest,recovery)
+   local tilt=-14*lift*(1-slam)+32*slam
+   poseJoint(joints.waist,-tilt,0,0,w*.92)
+   poseJoint(joints.neck,8*lift-16*slam,0,0,w*.65)
+   if after then
+    local knee=38*(1-recovery)
+    crouchPose(joints.root,0,.35*(1-recovery),w); crouchPose(joints.lh,knee,0,w); crouchPose(joints.rh,knee,0,w)
+    crouchPose(joints.lk,-knee*2,0,w); crouchPose(joints.rk,-knee*2,0,w); crouchPose(joints.la,knee,0,w); crouchPose(joints.ra,knee,0,w)
+   end
+   local handRot=hr.CFrame.Rotation*CFrame.Angles(math.rad(-25+slam*65),0,0)
+   if not armSolve(c,joints,true,hr.CFrame:PointToWorldSpace(at),handRot,w) then
+    poseJoint(joints.arm,30+lift*145-slam*130,0,-16,w); poseJoint(joints.elbow,-25-lift*35+slam*38,0,0,w)
+   end
+   local leftAt=Vector3.new(-at.X,at.Y,at.Z)
+   if not armSolve(c,joints,false,hr.CFrame:PointToWorldSpace(leftAt),handRot,w) then
+    poseJoint(joints.ls,30+lift*145-slam*130,0,16,w); poseJoint(joints.le,-25-lift*35+slam*38,0,0,w)
+   end
+  end
   return
  end
- if maul and maul:GetAttribute("Kind")=="abissalite_maul" then
+ if heldKind=="abissalite_maul" then
   local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
   local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
-  local phase=t/math.max(.1,duration)
-  local active=t>=0 and t<duration+.48
-  local recover=if active then ease((t-duration)/.48) else 1
-  local blend=if active then (1-recover)*ease(t/.11) else 0
-  local lift=ease(phase/.76); local strike=ease((phase-.76)/.24)
-  local pitch=19+lift*119-strike*125
-  local target=maul:FindFirstChild("MaulSupportGrip",true)
-  local ik=supportIK(c,joints,"maulIK","Left",target,.82*blend)
-  if blend>.001 then
-   poseJoint(joints.arm,pitch,8,-14,blend)
-   poseJoint(joints.elbow,-(22+lift*38-strike*40),0,0,blend)
-   if not ik then poseJoint(joints.ls,pitch+5,-9,21,blend); poseJoint(joints.le,-(36+lift*25-strike*28),0,0,blend) end
-   poseJoint(joints.waist,-13*lift+26*strike,-5*lift+8*strike,0,blend*.88)
-   poseJoint(joints.neck,8*lift-11*strike,0,0,blend*.55)
-   local knee=10+strike*26
-   crouchPose(joints.lh,knee*.5,0,blend*.75); crouchPose(joints.rh,knee*.5,0,blend*.75)
-   crouchPose(joints.lk,-knee,0,blend*.75); crouchPose(joints.rk,-knee,0,blend*.75)
-   crouchPose(joints.la,knee*.5,0,blend*.75); crouchPose(joints.ra,knee*.5,0,blend*.75)
-   crouchPose(joints.root,0,.10+strike*.26,blend)
-  else
-   poseJoint(joints.arm,19,5,-13,.43); poseJoint(joints.elbow,-27,0,0,.52)
+  local active=t>=0 and t<duration+.55
+  if active then
+   local phase=t/math.max(.1,duration)
+   local lift=ease(phase/.68)
+   local strike=ease((phase-.68)/.32)
+   local recover=ease((t-duration)/.55)
+   local blend=ease(t/.09)*(1-recover)
+   local center=Vector3.new(.18,.18,-.85):Lerp(Vector3.new(.06,2.02,.65),lift):Lerp(Vector3.new(0,-.58,-1.55),strike):Lerp(Vector3.new(.18,.18,-.85),recover)
+   -- Shaft sweeps from over and BEHIND the head through the forward arc.
+   -- At contact the +X metal face points downward along the swing plane.
+   local elevation=26+128*lift-181*strike+53*recover
+   local shaft,face=arcAxes(0,elevation)
+   poseJoint(joints.waist,15*lift-44*strike,0,0,blend*.93)
+   poseJoint(joints.neck,-5*lift+13*strike,0,0,blend*.55)
+   local knee=10+strike*29
+   crouchPose(joints.root,0,.09+strike*.37,blend); crouchPose(joints.lh,knee*.5,0,blend*.78); crouchPose(joints.rh,knee*.5,0,blend*.78)
+   crouchPose(joints.lk,-knee,0,blend*.78); crouchPose(joints.rk,-knee,0,blend*.78)
+   crouchPose(joints.la,knee*.5,0,blend*.78); crouchPose(joints.ra,knee*.5,0,blend*.78)
+   if not twoHand(c,joints,maul,center,shaft,face,.64,blend) then
+    poseJoint(joints.arm,35+lift*142-strike*140,0,-12,blend); poseJoint(joints.ls,35+lift*142-strike*140,0,12,blend)
+    poseJoint(joints.elbow,-22-lift*40+strike*42,0,0,blend); poseJoint(joints.le,-22-lift*40+strike*42,0,0,blend)
+   end
   end
   return
  end
@@ -1342,7 +1524,7 @@ local function animateCharacter(c,dt)
  local predicted=false
  if c==player.Character then
   -- Own sword animation is played only from the local input. An acknowledgement cannot restart it.
-  if type(localStart)=="number" then start=localStart; predicted=true; kind="sword"
+  if type(localStart)=="number" and (kind=="sword" or not start or localStart>=start) then start=localStart; predicted=true; kind="sword"
   elseif kind=="sword" then return end
  end
  if not start then return end
@@ -1378,45 +1560,48 @@ local function animateCharacter(c,dt)
    poseJoint(joints.waist,3*swing,sign*(-11*prep+21*swing),-sign*3*swing,w*.86)
    poseJoint(joints.neck,-2*swing,sign*(5*prep-7*swing),0,w*.5)
   else
-   -- Alternating diagonal cuts, with a small torso coil and believable follow-through.
-   local crystal=weapon.model=="abissalite_sword"
-   local arc=if crystal then 40 else 49
-   local back=side*(-arc*prep+arc*1.68*swing)
-   local pitch=31+prep*(if side==1 then 52 else 28)+swing*(if side==1 then -18 else 31)
-   poseJoint(joints.arm,pitch,back,-10-side*(15*prep-22*swing),w)
-   poseJoint(joints.elbow,-(24+prep*43-swing*36),0,0,w)
-   poseJoint(joints.rw,0,side*(12*prep-17*swing),side*(4*prep-7*swing),w*.65)
-   poseJoint(joints.ls,19+8*prep,side*5,15,w*.56); poseJoint(joints.le,-33-7*prep,0,0,w*.62)
-   poseJoint(joints.waist,-4*prep+8*swing,side*(-18*prep+33*swing),-side*(3*prep-5*swing),w*.9)
-   poseJoint(joints.neck,2*prep-3*swing,side*(8*prep-13*swing),side*2*swing,w*.50)
+   local back=Vector3.new(side*.85,.83,.28)
+   local forward=Vector3.new(-side*.78,.42,-.87)
+   local rest=Vector3.new(.10,.18,-.92)
+   local center=rest:Lerp(back,prep):Lerp(forward,swing):Lerp(rest,recover)
+   local yaw=side*(24+100*prep-198*swing)
+   local elev=37+15*prep-21*swing
+   local shaft=arcAxes(yaw,elev)
+   local angle=math.rad(yaw)
+   local edge=Vector3.new(-side*math.cos(angle),-.13,-side*math.sin(angle))
+   poseJoint(joints.waist,-5*prep-6*swing,side*(-24*prep+49*swing),-side*4*swing,w*.93)
+   poseJoint(joints.neck,2*prep-3*swing,side*(13*prep-23*swing),0,w*.55)
+   if not twoHand(c,joints,held,center,shaft,edge,.42,w) then
+    poseJoint(joints.arm,50+prep*28-swing*20,side*(-46*prep+82*swing),-12,w); poseJoint(joints.ls,50+prep*28-swing*20,side*(-46*prep+82*swing),12,w)
+    poseJoint(joints.elbow,-48+25*swing,0,0,w); poseJoint(joints.le,-48+25*swing,0,0,w)
+   end
   end
  else
-  -- Pickaxe overhead stroke, axe diagonal chopping, hammer short weighted tap.
   local t=elapsed*(c:GetAttribute("WildsToolFactor") or 1)
-  if t>.68 then return end
+  if t>.68 or not held then return end
   local prep=ease(t/.19); local strike=ease((t-.19)/.11)
-  local settle=ease((t-.30)/.38); local w=ease(t/.07)*(1-settle)
-  local tool=held and held:GetAttribute("Kind") or (weapon and weapon.model) or ""
-  if tool:find("pickaxe",1,true) then
-   poseJoint(joints.arm,19+prep*111-strike*91,-8*prep+10*strike,-13,w)
-   poseJoint(joints.elbow,-(23+prep*45-strike*37),0,0,w)
-   poseJoint(joints.rw,-4*prep+8*strike,0,0,w*.5)
-   poseJoint(joints.ls,16+prep*25-strike*16,5,17,w*.62); poseJoint(joints.le,-36,0,0,w*.65)
-   poseJoint(joints.waist,-9*prep+15*strike,-9*prep+10*strike,0,w*.86)
-   poseJoint(joints.neck,7*prep-9*strike,0,0,w*.55)
-  elseif tool:find("axe",1,true) then
-   poseJoint(joints.arm,23+prep*79-strike*51,-32*prep+63*strike,-14-9*prep+15*strike,w)
-   poseJoint(joints.elbow,-(24+prep*45-strike*39),0,0,w)
-   poseJoint(joints.rw,0,6*prep-12*strike,0,w*.55)
-   poseJoint(joints.ls,14+prep*17,7,16,w*.6); poseJoint(joints.le,-34-10*prep,0,0,w*.65)
-   poseJoint(joints.waist,-5*prep+10*strike,-20*prep+34*strike,3*prep-4*strike,w*.86)
-   poseJoint(joints.neck,2*prep-5*strike,9*prep-12*strike,0,w*.5)
-  else
-   poseJoint(joints.arm,16+prep*74-strike*47,-7*prep+12*strike,-12,w)
-   poseJoint(joints.elbow,-(26+prep*49-strike*42),0,0,w)
-   poseJoint(joints.rw,0,0,5*prep-6*strike,w*.5)
-   poseJoint(joints.ls,15+prep*8,0,12,w*.45); poseJoint(joints.le,-28,0,0,w*.5)
-   poseJoint(joints.waist,-5*prep+8*strike,-5*prep+9*strike,0,w*.7)
+  local settle=ease((t-.30)/.38); local w=ease(t/.055)*(1-settle)
+  local tool=held:GetAttribute("Kind") or (weapon and weapon.model) or ""
+  local rest=Vector3.new(.13,.10,-.82)
+  local isPick=tool:find("pickaxe",1,true)~=nil
+  local isAxe=not isPick and tool:find("axe",1,true)~=nil
+  local isHammer=not isPick and not isAxe
+  local raised=if isAxe then Vector3.new(.85,1.58,.36) elseif isPick then Vector3.new(.15,1.92,.58) else Vector3.new(.42,1.18,.12)
+  local contact=if isAxe then Vector3.new(.07,.06,-1.42) elseif isPick then Vector3.new(.06,-.25,-1.42) else Vector3.new(.12,.05,-1.20)
+  local center=rest:Lerp(raised,prep):Lerp(contact,strike):Lerp(rest,settle)
+  local elev=if isAxe then 48+95*prep-106*strike elseif isPick then 38+111*prep-166*strike else 43+71*prep-92*strike
+  local yaw=if isAxe then 10+40*prep-50*strike else 5*prep-5*strike
+  local shaft,face=arcAxes(yaw,elev)
+  if isAxe then
+   -- A wood axe cuts with its actual +X blade, aimed into the tree, rather
+   -- than the broad side. Cross-head tools use the rotating downstroke face.
+   face=Vector3.new(-.10*prep,-.20,-1)
+  end
+  poseJoint(joints.waist,9*prep-23*strike,if isAxe then -21*prep+30*strike else -7*prep+11*strike,0,w*.88)
+  poseJoint(joints.neck,-3*prep+8*strike,0,0,w*.55)
+  if not twoHand(c,joints,held,center,shaft,face,if isHammer then .26 else .60,w) then
+   poseJoint(joints.arm,28+prep*105-strike*92,-17*prep+22*strike,-12,w); poseJoint(joints.ls,28+prep*105-strike*92,-17*prep+22*strike,12,w)
+   poseJoint(joints.elbow,-32-prep*27+strike*35,0,0,w); poseJoint(joints.le,-32-prep*27+strike*35,0,0,w)
   end
  end
 end

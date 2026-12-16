@@ -6,10 +6,19 @@ local Players=game:GetService("Players")
 local TAG="WildsResourceMotion"
 local tracked={}
 local function add(m)
- if m:IsA("Model") then tracked[m]={} end
+ if m:IsA("Model") then
+  local state={}; tracked[m]=state
+  local function privacy(part)
+   local owner=m:GetAttribute("RewardOwner")
+   if part:IsA("BasePart") and type(owner)=="number" and owner~=0 and owner~=Players.LocalPlayer.UserId then part.LocalTransparencyModifier=1 end
+  end
+  for _,part in ipairs(m:GetDescendants()) do privacy(part) end
+  state.privacy=m.DescendantAdded:Connect(privacy)
+ end
 end
 local function remove(m)
  local state=tracked[m]
+ if state and state.privacy then state.privacy:Disconnect() end
  tracked[m]=nil
  if state and state.moved and m.Parent then
   local base=m:GetAttribute("MotionBase")

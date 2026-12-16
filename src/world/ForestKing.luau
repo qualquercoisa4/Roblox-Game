@@ -7,6 +7,7 @@ local Edits=require(script.Parent:WaitForChild("Edits"))
 local Progress=require(script.Parent:WaitForChild("ForestProgress"))
 local Motion=require(RS:WaitForChild("ForestKingMotion"))
 local itemCatalog=require(RS:WaitForChild("Items"))
+local SacredRewards=require(RS:WaitForChild("SacredRewards"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
@@ -118,7 +119,7 @@ function B.summon(p,at)
  return true
 end
 function B.hit(model,amount,attacker,weapon)
- if not e or e.model~=model or e.invulnerable or e.hp<=0 or not attacker or not allowed(attacker) then return false end
+ if not e or e.model~=model or e.invulnerable or e.hp<=0 or not attacker or not allowed(attacker) or type(amount)~="number" or amount~=amount or amount<=0 then return false end
  e.record.contributors=e.record.contributors or {}
  local uid=tostring(attacker.UserId)
  e.record.contributors[uid]=(e.record.contributors[uid] or 0)+math.min(e.hp,amount)
@@ -126,6 +127,9 @@ function B.hit(model,amount,attacker,weapon)
  if class then
   e.record.classDamage=e.record.classDamage or {}
   e.record.classDamage[class]=(e.record.classDamage[class] or 0)+math.min(e.hp,amount)
+  e.record.personalClassDamage=e.record.personalClassDamage or {}
+  local personal=e.record.personalClassDamage[uid] or {}; e.record.personalClassDamage[uid]=personal
+  personal[class]=(personal[class] or 0)+math.min(e.hp,amount)
  end
  e.hp=math.max(0,e.hp-amount); e.record.hp=e.hp; e.model:SetAttribute("Health",e.hp); e.model:SetAttribute("HitAt",workspace:GetServerTimeNow()); dirty()
  if e.hp<=0 then
@@ -135,7 +139,8 @@ function B.hit(model,amount,attacker,weapon)
   releaseGrab()
   clip("death")
   local at=ground(e.pos) or e.pos; e.pos=at
-  Progress.victory(e.id,at,Chunk.entry(math.floor(at.X/64),math.floor(at.Z/64)),itemCatalog.rewardWeapon(e.record.classDamage))
+  local personal=SacredRewards.personal(itemCatalog,e.record.contributors,e.record.personalClassDamage,e.record.classDamage)
+  Progress.victory(e.id,at,Chunk.entry(math.floor(at.X/64),math.floor(at.Z/64)),itemCatalog.rewardWeapon(e.record.classDamage),personal)
   for _,s in ipairs(shots) do s.model:Destroy() end; table.clear(shots)
  end
  return true

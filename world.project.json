@@ -214,6 +214,9 @@
       "Items": {
         "$path": "src/shared/Items.luau"
       },
+      "SacredRewards": {
+        "$path": "src/shared/SacredRewards.luau"
+      },
       "Inventory": {
         "$path": "src/shared/Inventory.luau"
       },

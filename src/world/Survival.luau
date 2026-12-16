@@ -572,19 +572,19 @@ local function manaUpdate(p,ctx)
  if p:GetAttribute("WildsMana")~=amount then p:SetAttribute("WildsMana",amount) end
  if p:GetAttribute("WildsManaUnlocked")~= (ctx.manaUnlocked==true) then p:SetAttribute("WildsManaUnlocked",ctx.manaUnlocked==true) end
 end
-local function magicBurst(at)
- local p=Instance.new("Part"); p.Name="RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
- game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*6,Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
+local function magicBurst(at,crystal)
+ local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
+ game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*(if crystal then 2.4 else 6),Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
 end
 local function tickOrbs(dt)
  for i=#orbs,1,-1 do
-  local a=orbs[i]; local step=math.min(a.remaining,Items.Magic.Speed*dt); local finish=false
+  local a=orbs[i]; local crystal=a.weapon=="abissalite_sword"; local cfg=if crystal then Items.CrystalSlash else Items.Magic; local step=math.min(a.remaining,cfg.Speed*dt); local finish=false
   local pos=a.pos; local left=step
-  if not a.p.Parent or a.p.Character~=a.char then finish=true end
+  if not a.p.Parent or a.p.Character~=a.char or (a.p:GetAttribute("WildsLayer") or "surface")~=a.layer or a.p:GetAttribute("WildsTransition") then finish=true end
   for cast=1,4 do
    if finish or left<=.001 then break end
    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=a.exclude; q.IgnoreWater=true
-   local hit=workspace:Spherecast(pos,.52,a.dir*left,q)
+   local hit=workspace:Spherecast(pos,if crystal then cfg.Radius else .52,a.dir*left,q)
    if not hit then pos+=a.dir*left; left=0; break end
    local node=hit.Instance; local mob,other
    while node and node~=workspace do
@@ -601,16 +601,48 @@ local function tickOrbs(dt)
    end
    pos=hit.Position
    if amount>0 then
-    a.hits+=1; Achievements.record(a.p,"magic_hit"); if a.hits>=2 then Achievements.record(a.p,"magic_pierce") end
+    a.hits+=1; if not crystal then Achievements.record(a.p,"magic_hit"); if a.hits>=2 then Achievements.record(a.p,"magic_pierce") end end
     remote:FireAllClients("combatHits",{{at=hit.Position,amount=amount,dead=dead,kind=kind}},a.p.UserId)
-    if a.hits>=Items.Magic.Pierce then finish=true; break end
+    if a.hits>=cfg.Pierce then finish=true; break end
    end
    if model then table.insert(a.exclude,model); left=math.max(0,left-hit.Distance-.08); pos+=a.dir*.08
    else finish=true; break end
   end
-  a.remaining-=step; a.pos=pos; a.model:PivotTo(CFrame.new(pos))
-  if finish or a.remaining<=.001 then magicBurst(pos); a.model:Destroy(); table.remove(orbs,i) end
+  a.remaining-=step; a.pos=pos
+  if crystal then a.model:PivotTo(CFrame.lookAt(pos,pos+a.dir)*CFrame.Angles(0,0,a.tilt)) else a.model:PivotTo(CFrame.new(pos)) end
+  if finish or a.remaining<=.001 then
+   if not crystal or a.hits>0 then magicBurst(pos,crystal) end
+   a.model:Destroy(); table.remove(orbs,i)
+  end
  end
+end
+-- Compact crystal crescent using the existing swept projectile solver.
+local function castCrystalSlash(p,c,origin,dir,side)
+ if #orbs>=60 then return end
+ local cfg=Items.CrystalSlash
+ local tilt=if side==1 then .38 else -.38
+ local m=Instance.new("Model"); m.Name="AbissaliteSlash"
+ local pivot=Instance.new("Part"); pivot.Name="Pivot"; pivot.Size=Vector3.one*.1; pivot.Transparency=1; pivot.Anchored=true; pivot.CanCollide=false; pivot.CanQuery=false; pivot.CanTouch=false; pivot.CastShadow=false; pivot.Parent=m; m.PrimaryPart=pivot
+ local function attachment(x,z,angle)
+  local a=Instance.new("Attachment"); a.CFrame=CFrame.new(x,0,z)*CFrame.Angles(0,angle,0); a.Parent=pivot; return a
+ end
+ local left=attachment(-1.7,.65,.52)
+ local mid=attachment(0,-.34,0)
+ local right=attachment(1.7,.65,-.52)
+ local function stroke(a,b,w0,w1,glow)
+  local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=b; beam.FaceCamera=true; beam.Segments=7; beam.LightEmission=1
+  beam.CurveSize0=.65; beam.CurveSize1=.65
+  beam.Width0=w0; beam.Width1=w1
+  beam.Color=if glow then ColorSequence.new(Color3.fromRGB(185,91,255),Color3.fromRGB(93,225,255)) else ColorSequence.new(Color3.fromRGB(242,216,255),Color3.fromRGB(178,246,255))
+  beam.Transparency=NumberSequence.new(if glow then .34 else .07); beam.Parent=pivot
+ end
+ for _,glow in ipairs({true,false}) do
+  local width=if glow then .65 else .20
+  stroke(left,mid,.04,width,glow); stroke(mid,right,width,.04,glow)
+ end
+ m:PivotTo(CFrame.lookAt(origin,origin+dir)*CFrame.Angles(0,0,tilt)); m.Parent=workspace
+ table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=m,origin=origin,pos=origin,dir=dir,remaining=cfg.Range,hits=0,damage=cfg.Damage,weapon="abissalite_sword",exclude={c,m},tilt=tilt})
+ remote:FireAllClients("sfx","crystalSlash",origin)
 end
 local function castMagic(aim)
  local p=player; local ctx=contexts[p]; local hr=root(); local c=p.Character; local def=selected()
@@ -872,7 +904,8 @@ local function attack(target,aim,ammo)
    end
    local share=Food.share(d.damage or 5,#targets)
    local hits={}
-   if item=="ancestral_sword" then Rewards.sword(attacker,origin+Vector3.new(0,1,0),swingDir) end
+   if item=="ancestral_sword" then Rewards.sword(attacker,origin+Vector3.new(0,1,0),swingDir)
+   elseif item=="abissalite_sword" then castCrystalSlash(attacker,c,origin+Vector3.new(0,.15,0),flatForward,c:GetAttribute("WildsSwingSide")) end
    for _,t in ipairs(targets) do
     if t.hum then
      local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)))

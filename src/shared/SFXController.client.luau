@@ -83,6 +83,7 @@ local function onCharacter(c)
  lantern.SoundGroup=SoundService:FindFirstChild("WildsSFX")
  lantern.RollOffMinDistance=4; lantern.RollOffMaxDistance=22
  lantern.Parent=root
+ task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({lantern}) end) end)
  local eq=Instance.new("EqualizerSoundEffect"); eq.HighGain=-7; eq.MidGain=-2; eq.LowGain=0; eq.Parent=lantern
  local lanternWanted=false
  local lanternTween=nil
@@ -134,7 +135,7 @@ local function onCharacter(c)
    lastBoost=boost; lastStealth=stealth
    local held=c:FindFirstChild("WildsHeld")
    local hasLantern=c:FindFirstChild("WildsLantern")~=nil or (held and held:GetAttribute("Kind")=="abissalite_lantern")
-   setLantern(hasLantern==true and not player:GetAttribute("WildsTransition"))
+   setLantern(hasLantern==true and lantern.IsLoaded and not player:GetAttribute("WildsTransition"))
    task.wait(.08)
   end
   if lanternTween then lanternTween:Cancel() end
@@ -176,34 +177,68 @@ task.spawn(function()
 end)
 
 local Lighting=game:GetService("Lighting")
-local Tween=game:GetService("TweenService")
-local ambience={forestDay={"9116970949",.095},forestNight={"9112764573",.075},jungleDay={"9112805227",.10},jungleNight={"9112826124",.08},wind={"9116258071",.055},beach={"9114586981",.105},cave={"9120505060",.055}}
+local ambience={forestDay={"9116970949",.095},forestNight={"9112764573",.075},jungleDay={"9112805227",.10},jungleNight={"9112826124",.08},wind={"9116258071",.055},beach={"9114586981",.075},cave={"9120505060",.055}}
 local ambientGroup=Instance.new("SoundGroup"); ambientGroup.Name="WildsAmbience"; ambientGroup.Volume=1; ambientGroup.Parent=SoundService
-local current,currentKey
-local function bed(key)
- if key==currentKey then return end
- currentKey=key
- local old=current; current=nil
- if old then Tween:Create(old,TweenInfo.new(1.35),{Volume=0}):Play(); task.delay(1.4,function() old:Destroy() end) end
- local def=ambience[key]; if not def then return end
- local track=Instance.new("Sound"); track.Name="WildsAmbience_"..key; track.SoundId="rbxassetid://"..def[1]; track.Volume=0; track.Looped=true; track.SoundGroup=ambientGroup; track.Parent=SoundService; current=track
- track:Play(); Tween:Create(track,TweenInfo.new(1.6),{Volume=def[2]}):Play()
+local tracks={}
+local Content=game:GetService("ContentProvider")
+local function getTrack(key)
+ if tracks[key] then return tracks[key] end
+ local def=ambience[key]
+ local sound=Instance.new("Sound"); sound.Name="WildsAmbience_"..key; sound.SoundId="rbxassetid://"..def[1]; sound.Volume=0; sound.Looped=true; sound.SoundGroup=ambientGroup; sound.Parent=SoundService
+ local e={sound=sound,gain=0,peak=def[2],fadeIn=if key=="beach" then 5 else 3.2}
+ tracks[key]=e
+ task.spawn(function() pcall(function() Content:PreloadAsync({sound}) end) end)
+ return e
 end
+local function smooth(x) return x*x*(3-2*x) end
+local gull=Instance.new("Sound"); gull.Name="WildsCoastalBirds"; gull.SoundId="rbxassetid://9118858002"; gull.Volume=0; gull.SoundGroup=ambientGroup; gull.Parent=SoundService
+task.spawn(function() pcall(function() Content:PreloadAsync({gull}) end) end)
+local nextGull=0
 task.spawn(function()
- local lastLayer=player:GetAttribute("WildsLayer"); local lastBiome=nil; local nextGull=0
+ local lastLayer,lastBiome=nil,nil
+ local desired,candidate=nil,nil
+ local candidateSince=os.clock()
+ local lastTick=os.clock()
  while player.Parent do
+  local now=os.clock(); local dt=math.clamp(now-lastTick,0,.25); lastTick=now
   local layer=player:GetAttribute("WildsLayer"); local biome=player:GetAttribute("WildsAudioBiome"); local night=Lighting.ClockTime>=18 or Lighting.ClockTime<6
-  if workspace:GetAttribute("WorldReady") and player:GetAttribute("WildsSpawnReady") and not player:GetAttribute("WildsTransition") then
-   local key=if layer=="cave" or layer=="deep" then "cave" elseif biome=="jungle" then (if night then "jungleNight" else "jungleDay") elseif biome=="beach" or biome=="ocean" then "beach" elseif biome=="snow" or biome=="desert" then "wind" else (if night then "forestNight" else "forestDay")
-   bed(key)
-   if key=="beach" and biome=="beach" and not night then
-    if lastBiome~=biome or nextGull==0 then nextGull=os.clock()+math.random(4,9) end
-    if os.clock()>=nextGull then SFX.play("seagull"); nextGull=os.clock()+math.random(14,27) end
-   else nextGull=0 end
+  local ready=workspace:GetAttribute("WorldReady") and player:GetAttribute("WildsSpawnReady") and not player:GetAttribute("WildsTransition")
+  local key=nil
+  if ready then
+   key=if layer=="cave" or layer=="deep" then "cave" elseif biome=="jungle" then (if night then "jungleNight" else "jungleDay") elseif biome=="beach" or biome=="ocean" then "beach" elseif biome=="snow" or biome=="desert" then "wind" else (if night then "forestNight" else "forestDay")
+  end
+  if key~=candidate then candidate=key; candidateSince=now end
+  if not ready or not desired or now-candidateSince>=.85 then desired=candidate end
+  local target=if desired then getTrack(desired) else nil
+  local targetReady=target and target.sound.IsLoaded
+  for name,e in pairs(tracks) do
+   local wanted=name==desired and targetReady
+   local keepOld=desired~=nil and not targetReady and e.gain>0 and now-candidateSince<8
+   if wanted and not e.sound.IsPlaying then
+    e.gain=0; e.sound.Volume=0; e.sound.TimePosition=0; e.sound:Play()
+   elseif e.sound.IsPlaying then
+    if wanted then e.gain=math.min(1,e.gain+dt/e.fadeIn)
+    elseif not keepOld then e.gain=math.max(0,e.gain-dt/3.2) end
+    e.sound.Volume=e.peak*smooth(e.gain)
+    if e.gain<=0 and not wanted then e.sound:Stop() end
+   end
+  end
+  local coastal=ready and desired=="beach" and biome=="beach" and not night and targetReady and target.gain>.65
+  if coastal then
+   if nextGull==0 then nextGull=now+math.random(4,9) end
+   if now>=nextGull and gull.IsLoaded and not gull.IsPlaying then gull.Volume=0; gull.TimePosition=0; gull:Play(); nextGull=now+math.random(14,27) end
+  else nextGull=0 end
+  if gull.IsPlaying then
+   local remain=math.max(0,gull.TimeLength-gull.TimePosition)
+   local goal=if coastal then .10*math.min(1,gull.TimePosition/.7,remain/.7) else 0
+   gull.Volume=if goal>gull.Volume then math.min(goal,gull.Volume+dt*.14) else math.max(goal,gull.Volume-dt*.14)
+   if not coastal and gull.Volume<=0 then gull:Stop() end
+  end
+  if ready then
    if lastLayer and layer~=lastLayer then SFX.play("portal") end
    if lastBiome and biome and biome~=lastBiome and layer==lastLayer then SFX.play("discover") end
    lastLayer=layer; lastBiome=biome
-  else bed(nil) end
-  task.wait(.6)
+  end
+  task.wait(.10)
  end
 end)

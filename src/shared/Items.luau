@@ -15,10 +15,10 @@ Items.Definitions={
  bee_stinger={name="Ferrão",kind="material",max=99,model="bee_stinger",description="Ferrão de uma abelha selvagem."},
  honey={name="Mel",kind="food",max=99,model="honey",hunger=3,eatTime=.8,description="Mel doce das colmeias da Selva."},
  bee_scroll={name="Pergaminho da Abelha",kind="weapon",max=1,model="bee_scroll",damage=14,summon=true,description="Invoca uma abelha e marca inimigos. Alvos marcados recebem 30% a mais de dano da invocação."},
- abissalite_sword={name="Espada de Abissalite",kind="weapon",max=1,model="abissalite_sword",damage=13,interval=.48,impact=.085,reach=13.8,description="Lâmina cristalina veloz, com dois cristais formando um T na ponta."},
+ abissalite_sword={name="Espada de Abissalite",kind="weapon",max=1,model="abissalite_sword",damage=14,interval=.48,impact=.085,reach=13.8,description="Cada golpe lança uma lâmina de energia de 6 de dano e alcance curto."},
  iron_daggers={name="Adagas de Ferro",kind="weapon",max=1,model="iron_daggers",damage=8,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Duas adagas de curto alcance, com golpes alternados e rápidos."},
  ruby={name="Rubi",kind="material",max=99,model="ruby",description="Cristal vermelho encontrado nas paredes das Cavernas Profundas."},
- ruby_staff={name="Cajado de Rubi",kind="weapon",max=1,model="ruby_staff",damage=13,magic=true,description="Dispara orbes de energia que atravessam até dois inimigos. Consome 5 de mana."},
+ ruby_staff={name="Cajado de Rubi",kind="weapon",max=1,model="ruby_staff",damage=18,magic=true,description="Dispara orbes de energia de longo alcance que atravessam até dois inimigos. Consome 5 de mana."},
  wood_crossbow={name="Besta de madeira",kind="weapon",max=1,model="wood_crossbow",damage=5,ranged=true,crossbow=true,description="Carregue com um toque e dispare com outro. Usa as mesmas flechas do arco."},
  arrow_abissalite={name="Flecha de Abissalita",kind="ammo",max=99,model="arrow_abissalite",damage=8,description="Flecha cristalina leve, com preparação rápida, alta velocidade e trajetória mais reta."},
  abissalite_maul={name="Marreta de Abissalita",kind="weapon",max=1,model="abissalite_maul",damage=24,slam=true,description="Golpe pesado no chão. Causa 24 de dano no impacto e 12 na onda de choque."},
@@ -112,7 +112,8 @@ Items.FastArrow={Draw=.27,Cooldown=.48,Speed=170,Gravity=19,Life=2.6}
 function Items.bowConfig(ammo,bow) if bow=="wood_crossbow" then return if ammo=="arrow_abissalite" then Items.FastCrossbow else Items.Crossbow end; return if ammo=="arrow_abissalite" then Items.FastArrow else Items.Bow end
 Items.Crossbow={Draw=.75,Cooldown=.25,Speed=140,Gravity=24,Life=3.2}
 Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
-Items.Magic={Max=50,Cost=5,Interval=.55,Speed=95,Range=80,Pierce=2,Regen=6,RegenDelay=1.2}
+Items.Magic={Max=50,Cost=5,Interval=.55,Speed=105,Range=90,Pierce=2,Regen=6,RegenDelay=1.2}
+Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end

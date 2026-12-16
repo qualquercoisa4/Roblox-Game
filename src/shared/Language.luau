@@ -4,6 +4,8 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Cada golpe lança uma lâmina de energia de 6 de dano e alcance curto."]={"Each swing launches a short-range energy blade dealing 6 damage.","Cada golpe lanza una hoja de energía de corto alcance que inflige 6 de daño."},
+ ["Dispara orbes de energia de longo alcance que atravessam até dois inimigos. Consome 5 de mana."]={"Fires long-range energy orbs that pierce up to two enemies. Costs 5 mana.","Dispara orbes de energía de largo alcance que atraviesan hasta dos enemigos. Consume 5 de maná."},
  ["Planta Carnívora"]={"Carnivorous Plant","Planta carnívora"},
  ["Fibra resistente obtida das plantas carnívoras da Selva."]={"Tough fibre from carnivorous jungle plants.","Fibra resistente de las plantas carnívoras de la selva."},
  ["Selva"]={"Jungle","Selva"}, ["Vinha"]={"Vine","Enredadera"}, ["Ferrão"]={"Stinger","Aguijón"}, ["Mel"]={"Honey","Miel"}, ["Pergaminho da Abelha"]={"Bee scroll","Pergamino de abeja"}, ["Árvore da Selva: exige machado de ferro."]={"Jungle tree: requires an iron axe.","Árbol de selva: requiere hacha de hierro."},

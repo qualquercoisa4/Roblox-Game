@@ -66,7 +66,7 @@ local function safePosition(v)
 	return config and typeof(v)=="Vector3" and math.abs(v.X)<Layout.OceanLimit*CHUNK-4 and math.abs(v.Z)<Layout.OceanLimit*CHUNK-4 and Layers.validY(Layers.fromY(v.Y),v.Y)
 end
 local function capture(player)
-	if transitioning then return end
+	if transitioning or not player:GetAttribute("WildsSpawnReady") then return end
 	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if root and hum and hum.Health>0 and safePosition(root.Position) then
@@ -306,8 +306,7 @@ local function loadPlayer(player)
  player:SetAttribute("WildsSpawnReady",false)
  local uid=tostring(player.UserId)
  local saved=members[uid] or (if player.UserId==ownerId then {inventory=config.inventory,position=config.position,health=config.health,layer=layer} else {})
- local position=spawn.Position; local which=if player.UserId==ownerId then layer else "surface"
- if player.UserId~=ownerId and spawn.Position.Y< -184 then position=Vector3.new(0,Chunk.height(0,0)+1,0) end
+ local position=spawn.Position; local which="surface"
  if player.UserId==ownerId and not members[uid] then saved.position=lastPos end
  if type(saved.position)=="table" then
   local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=Layers.fromY(p.Y) end
@@ -339,7 +338,8 @@ local function loadPlayer(player)
  local sea,depth; if which=="surface" then sea,depth=Water.sample(position) end
  local y=if sea and depth>=3 then math.max(sea-.5,position.Y-2) else groundY+1
  if not player.Parent then return end
- respawns[player]=Vector3.new(position.X,y,position.Z)
+ local joinPosition=Vector3.new(position.X,y,position.Z)
+ respawns[player]=joinPosition
  player:SetAttribute("WildsLayer",which)
  player:SetAttribute("WildsGameMode",CommandRules.memberMode(config.freeWorld==true,saved.gameMode,config.gameMode))
  saved.gameMode=player:GetAttribute("WildsGameMode")
@@ -355,10 +355,17 @@ local function loadPlayer(player)
   local root=character:WaitForChild("HumanoidRootPart",10)
   if not hum or not root or not readyPlayers[player] then return end
   hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
-  if not first then Survival.resetHunger(player) end
-  first=false
-  local stand=respawns[player]+Vector3.new(0,3,0)
+  local initial=first; first=false
   root.Anchored=true
+  if not initial then
+   Survival.resetHunger(player)
+   player:SetAttribute("WildsLayer","surface")
+   respawns[player]=spawn.Position
+   prewarm(0,0,"surface",1)
+   Survival.prepareBuildings(spawn.Position,"surface")
+  end
+  local base=if initial then joinPosition else spawn.Position
+  local stand=base+Vector3.new(0,math.max(3,hum.HipHeight+root.Size.Y*.5),0)
   character:PivotTo(CFrame.new(stand))
   pcall(function() player:RequestStreamAroundAsync(stand,5) end)
   if character~=player.Character or not root.Parent then return end
@@ -369,7 +376,16 @@ local function loadPlayer(player)
   if saved.flying then FreeMode.restore(player,true); saved.flying=false end
   healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
-  hum.Died:Connect(function() if player.Character~=character then return end; Survival.resetHunger(player); player:SetAttribute("WildsSpawnReady",false); task.delay(3,respawn) end)
+  hum.Died:Connect(function()
+   if player.Character~=character then return end
+   player:SetAttribute("WildsSpawnReady",false)
+   Survival.resetHunger(player)
+   local at=spawn.Position+Vector3.new(0,3,0)
+   positions[uid]={at.X,at.Y,at.Z}; healths[uid]=50; respawns[player]=spawn.Position; saved.flying=false
+   if player.UserId==ownerId then lastPos=positions[uid]; layer="surface" end
+   survivalRevision+=1
+   task.delay(3,function() if player.Character==character then respawn() end end)
+  end)
  end)
  task.spawn(respawn)
 end
@@ -484,13 +500,11 @@ local function start(player,record)
 	end
 	workspace:SetAttribute("GenerationStatus","Preparando nascimento...")
 	spawn=Instance.new("SpawnLocation"); spawn.Name="WorldSpawn"; spawn.Size=Vector3.new(6,1,6)
-	local sea,depth
-	if layer=="surface" then sea,depth=Water.sample(pos) end
-	local floorY=layerGround(pos.X,pos.Z,layer)
-	local buildY=Survival.prepareBuildings(pos,layer)
+	prewarm(0,0,"surface",1)
+	local floorY=layerGround(0,0,"surface")
+	local buildY=Survival.prepareBuildings(Vector3.new(0,floorY,0),"surface")
 	if buildY and buildY>floorY then floorY=buildY end
-	local y=if sea and depth>=3 then math.max(sea-.5,pos.Y-2) else floorY+1
-	spawn.Position=Vector3.new(pos.X,y,pos.Z)
+	spawn.Position=Vector3.new(0,floorY+1,0)
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	workspace:SetAttribute("WorldReady",true)
 	workspace:SetAttribute("SaveStatus","Salvo")
@@ -517,7 +531,7 @@ local function start(player,record)
    for p in pairs(readyPlayers) do
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     local which=p:GetAttribute("WildsLayer") or "surface"
-    if root then
+    if root and p:GetAttribute("WildsSpawnReady") then
      local v=root.Position; local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
      local limit=Layout.OceanLimit*CHUNK
      local invalid=if Layers.underground(which) then not Layers.validY(which,v.Y) or not chunksFor(which).valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
@@ -544,7 +558,7 @@ local function start(player,record)
       end
      end end
     end
-    local at=respawns[p]; if at then for dx=-1,1 do for dz=-1,1 do retain[which][(math.floor(at.X/64)+dx)..":"..(math.floor(at.Z/64)+dz)]=true end end end
+    local at=respawns[p]; if at then local recoveryLayer=Layers.fromY(at.Y); for dx=-1,1 do for dz=-1,1 do retain[recoveryLayer][(math.floor(at.X/64)+dx)..":"..(math.floor(at.Z/64)+dz)]=true end end end
    end
    local queue={}; for _,set in pairs(wanted) do for _,q in pairs(set) do table.insert(queue,q) end end
    table.sort(queue,function(a,b) return a.dist<b.dist end)

@@ -50,7 +50,7 @@ Run:BindToRenderStep("WildsCameraFacing",Enum.RenderPriority.Camera.Value+2,func
  local root=c and c:FindFirstChild("HumanoidRootPart")
  local camera=workspace.CurrentCamera
  local state=h and h:GetState()
- local disabled=not cameraLocked or not ready() or UIS:GetFocusedTextBox() or not h or h.Health<=0 or not root or root.Anchored or not camera or camera.CameraType==Enum.CameraType.Scriptable or h.SeatPart~=nil or h.PlatformStand or state==Enum.HumanoidStateType.Climbing or state==Enum.HumanoidStateType.Physics or state==Enum.HumanoidStateType.Ragdoll or state==Enum.HumanoidStateType.FallingDown or state==Enum.HumanoidStateType.Swimming or root:FindFirstChild("WildsSwimFacing") or c:GetAttribute("WildsCooking")
+ local disabled=not cameraLocked or not ready() or UIS:GetFocusedTextBox() or not h or h.Health<=0 or not root or root.Anchored or not camera or camera.CameraType==Enum.CameraType.Scriptable or h.SeatPart~=nil or h.PlatformStand or state==Enum.HumanoidStateType.Climbing or state==Enum.HumanoidStateType.Physics or state==Enum.HumanoidStateType.Ragdoll or state==Enum.HumanoidStateType.FallingDown or state==Enum.HumanoidStateType.Swimming or root:FindFirstChild("WildsSwimFacing") or c:GetAttribute("WildsCooking") or c:GetAttribute("WildsKingGrabbed")
  if disabled then releaseFacing(); return end
  if facingHum~=h then releaseFacing(); facingHum=h; previousAutoRotate=h.AutoRotate end
  h.AutoRotate=false

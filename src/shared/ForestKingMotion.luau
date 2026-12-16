@@ -19,6 +19,7 @@ M.Clips={
  {id="spit",label="Mastigar e cuspir",duration=7.75},
  {id="charge",label="Investida",duration=4.7},
  {id="grab",label="Agarrar e lançar",duration=2.0},
+ {id="grab_miss",label="Agarrão falhou",duration=1.25},
  {id="phase",label="Rugido fase 2",duration=1.15},
  {id="death",label="Morte",duration=3.65},
 }
@@ -218,6 +219,13 @@ function M.sample(id,t)
    end
    p.prop="dummyFlight"; p.propT=q
   end
+ elseif id=="grab_miss" then
+  local reach=1-smooth(.12,.60,t)
+  local recoil=smooth(.12,.32,t)*(1-smooth(.36,1.10,t))
+  p.hand[1]=vec(3.4*reach+1.5*recoil,-.45*recoil,-3.5*reach+.7*recoil)
+  p.hand[2]=vec(-3.4*reach-1.5*recoil,-.45*recoil,-3.5*reach+.7*recoil)
+  p.body=vec(0,-.30*recoil,.45*recoil); p.pitch=.08*reach-.14*recoil
+  p.jaw=-.23*recoil; p.crown=.10*recoil
  elseif id=="death" then
   -- Buckle on both fists, stagger, then collapse forward as one weighty connected body.
   local weaken=smooth(0,.65,t); local fall=smooth(.65,2.1,t)

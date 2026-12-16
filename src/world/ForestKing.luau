@@ -86,6 +86,7 @@ local function releaseGrab()
  if e and e.grab then
   local root=e.grab.root
   if root and root.Parent and not root.Anchored then pcall(function() root:SetNetworkOwnershipAuto() end) end
+  if e.grab.c then e.grab.c:SetAttribute("WildsKingGrabbed",nil) end
   e.grab=nil
  end
 end
@@ -282,7 +283,7 @@ function B.tick(contexts,dt)
    if e.hp<=e.max*.5 and not e.phase then e.phase=true; e.record.phase=true; dirty(); clip("phase")
    elseif distance>76 then clip("pursuit")
    elseif not e.opening then e.opening=true; e.record.opening=true; dirty(); clip("slam")
-   elseif distance<14 and e.grabCooldown<=0 then e.grabCooldown=8; clip("grab")
+   elseif distance<14 and e.grabCooldown<=0 then e.grabCooldown=8; e.grabTarget=target; clip("grab")
    elseif e.phase and rng:NextNumber()<.62 then clip("charge")
    elseif e.cooldown<=0 then
     local tree=treeNear()
@@ -372,13 +373,33 @@ function B.tick(contexts,dt)
   end
   if t>=4.7 then clip("idle") end
  elseif id=="grab" then
-  if crossed(t,.22) and target.p:GetAttribute("WildsGameMode")~="free" and distance<14 and math.abs(target.root.Position.Y-e.pos.Y)<10 then
-   e.grab=target; pcall(function() target.root:SetNetworkOwner(nil) end)
+  if crossed(t,.22) then
+   local v=e.grabTarget; e.grabTarget=nil
+   local valid=v and v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) and v.p:GetAttribute("WildsLayer")=="surface" and v.p:GetAttribute("WildsGameMode")~="free" and not v.root.Anchored
+   if valid then
+    local delta=v.root.Position-e.pos; local horiz=flat(delta)
+    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.IgnoreWater=true; q.RespectCanCollide=true
+    local at=e.pos+V(0,3,0); local blocked=workspace:Raycast(at,v.root.Position-at,q)
+    valid=horiz.Magnitude<14 and math.abs(delta.Y)<10 and (horiz.Magnitude<.1 or e.dir:Dot(horiz.Unit)>.65) and not blocked
+   end
+   if valid then e.grab=v; v.c:SetAttribute("WildsKingGrabbed",true); pcall(function() v.root:SetNetworkOwner(nil) end)
+   else clip("grab_miss") end
   end
   if e.grab and t<.85 then
-   local v=e.grab; if v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) then v.root.AssemblyLinearVelocity=V(0,0,0); v.root.CFrame=CFrame.new(e.pos+e.dir*10.6+V(0,1+12*math.clamp((t-.22)/.53,0,1),0)) end
-  elseif e.grab and crossed(t,.85) then local v=e.grab; if v.root.Parent and v.p.Character==v.c then hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=e.dir*50+V(0,68,0) end end; releaseGrab() end
-  if t>=2 then releaseGrab(); clip("idle") end
+   local v=e.grab
+   if v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) and v.p:GetAttribute("WildsLayer")=="surface" then
+    v.root.AssemblyLinearVelocity=V(0,0,0); v.root.AssemblyAngularVelocity=V(0,0,0)
+    v.root.CFrame=CFrame.new(e.pos+e.dir*10.6+V(0,1+12*math.clamp((t-.22)/.53,0,1),0))
+   else releaseGrab(); clip("grab_miss") end
+  elseif e.grab and crossed(t,.85) then
+   local v=e.grab
+   if v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) then hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=e.dir*50+V(0,68,0) end; releaseGrab()
+   else releaseGrab(); clip("grab_miss") end
+  end
+  if e.clip=="grab" and t>=2 then releaseGrab(); clip("idle") end
+ elseif id=="grab_miss" then
+  if crossed(t,.20) then audio("mobSwing",e.pos) end
+  if t>=Motion.ById.grab_miss.duration then clip("idle") end
  end
  if e.clip==id then e.prev=t end
  if rooted then e.pos=beforeRoot end

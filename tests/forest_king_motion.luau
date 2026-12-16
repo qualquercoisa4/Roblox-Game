@@ -28,6 +28,8 @@ assert(M.sample("direct",2).prop=="airborne")
 assert(M.sample("spit",2.2).prop=="chew" and M.sample("spit",3).propT<.5)
 for i=1,5 do assert(M.sample("spit",M.SpitFirst+(i-1)*M.SpitInterval+.01).shots==i) end
 assert(M.sample("grab",.7).hand[1].Y>4)
+for i=0,25 do local p=M.sample("grab_miss",i*.05); assert(p.prop=="none" and p.hand[1].Y<=0 and p.hand[2].Y<=0) end
+assert(M.sample("grab_miss",1.25).hand[1].Magnitude<.001)
 local d=M.sample("death",2.6); assert(d.body.Y< -4 and d.pitch<-.7 and not d.independentArms)
 assert(M.sample("death",3.65).fade==1)
 

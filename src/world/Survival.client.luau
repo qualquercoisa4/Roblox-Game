@@ -1239,18 +1239,17 @@ local function twoHand(c,joints,held,center,shaft,face,spacing,weight)
  local gripLeft=canonical:PointToWorldSpace(Vector3.new(0,-spacing*.5,0))
  -- Palm axes wrap around the same shaft. Both hands remain on the same grip
  -- and the striking face is fixed to the authored trajectory, not wrist roll.
- local palmY=root:VectorToWorldSpace(-axis)
- local palmX=root:VectorToWorldSpace(across)
+ local palmY=root:VectorToWorldSpace(-across)
+ local palmX=root:VectorToWorldSpace(axis)
  local rightRot=ortho(palmY,palmX)
  local leftRot=ortho(palmY,-palmX)
  if not rightRot or not leftRot then return false end
  local handFrame=armSolve(c,joints,true,gripRight,rightRot,weight)
- local leftFrame=armSolve(c,joints,false,gripLeft,leftRot,weight)
- if not handFrame or not leftFrame then return false end
- local pivot=canonical*data.basis:Inverse()
- -- Anchor the pivot to the solved right hand. The small correction compensates
- -- for different avatar arm lengths without visually stretching the joints.
- pivot=CFrame.new(handFrame.Position-gripRight)*pivot
+ if not handFrame then return false end
+ local correction=handFrame.Position-gripRight
+ local leftFrame=armSolve(c,joints,false,gripLeft+correction,leftRot,weight)
+ if not leftFrame then return false end
+ local pivot=CFrame.new(correction)*canonical*data.basis:Inverse()
  for _,entry in ipairs(data.parts) do
   local weld=entry.weld
   if weld.Parent then
@@ -1265,6 +1264,16 @@ local function arcAxes(yaw,elevation)
  local shaft=Vector3.new(math.sin(a)*math.cos(b),math.sin(b),-math.cos(a)*math.cos(b))
  local down=Vector3.new(math.sin(a)*math.sin(b),-math.cos(b),-math.cos(a)*math.sin(b))
  return shaft,down
+end
+local function readyGrip(c,joints,held,kind)
+ if not held or joints.run>.40 or joints.crouch>.25 then return end
+ if kind=="iron_daggers" or kind=="wooden_stakes" or kind=="ancestral_fists" then return end
+ local blade=kind=="sword" or kind=="stone_sword" or kind=="iron_sword" or kind=="abissalite_sword" or kind=="ancestral_sword"
+ local tool=kind=="axe" or kind=="stone_axe" or kind=="iron_axe" or kind=="pickaxe" or kind=="stone_pickaxe" or kind=="iron_pickaxe" or kind=="abissalite_maul" or kind=="wood_hammer" or kind=="stone_hammer" or kind=="iron_hammer"
+ if not blade and not tool then return end
+ local shaft,face=arcAxes(22,if blade then 52 else 60)
+ if kind:find("axe",1,true) and not kind:find("pickaxe",1,true) then face=Vector3.new(0,0,-1) end
+ twoHand(c,joints,held,Vector3.new(.09,.14,-.88),shaft,face,if blade then .42 elseif kind:find("hammer",1,true) then .26 else .60,math.clamp(1-joints.run*2.5,0,1))
 end
 local function animateCharacter(c,dt)
  local joints=jointCache[c]
@@ -1369,7 +1378,8 @@ local function animateCharacter(c,dt)
   local active=t>=0 and t<1.8 and (not after or after<.48)
   if active then
    local lift=ease(t/.17)
-   local slam=if after then 1 else ease((t-.19)/.20)
+   local vertical=hr.AssemblyLinearVelocity.Y
+   local slam=if after then 1 elseif vertical>3 then 0 else ease((t-.19)/.24)
    local recovery=if after then ease(after/.48) else 0
    local w=1-recovery
    local high=Vector3.new(.63,2.03,.48)
@@ -1404,7 +1414,7 @@ local function animateCharacter(c,dt)
    local lift=ease(phase/.68)
    local strike=ease((phase-.68)/.32)
    local recover=ease((t-duration)/.55)
-   local blend=ease(t/.09)*(1-recover)
+   local blend=if locomotion and joints.run<.4 then 1 else ease(t/.09)*(1-recover) end
    local center=Vector3.new(.18,.18,-.85):Lerp(Vector3.new(.06,2.02,.65),lift):Lerp(Vector3.new(0,-.58,-1.55),strike):Lerp(Vector3.new(.18,.18,-.85),recover)
    -- Shaft sweeps from over and BEHIND the head through the forward arc.
    -- At contact the +X metal face points downward along the swing plane.
@@ -1420,7 +1430,7 @@ local function animateCharacter(c,dt)
     poseJoint(joints.arm,35+lift*142-strike*140,0,-12,blend); poseJoint(joints.ls,35+lift*142-strike*140,0,12,blend)
     poseJoint(joints.elbow,-22-lift*40+strike*42,0,0,blend); poseJoint(joints.le,-22-lift*40+strike*42,0,0,blend)
    end
-  end
+  elseif locomotion then readyGrip(c,joints,maul,heldKind) end
   return
  end
  if joints.maulIK then joints.maulIK:Destroy(); joints.maulIK=nil end
@@ -1527,22 +1537,24 @@ local function animateCharacter(c,dt)
   if type(localStart)=="number" and (kind=="sword" or not start or localStart>=start) then start=localStart; predicted=true; kind="sword"
   elseif kind=="sword" then return end
  end
- if not start then return end
+ if not start then if locomotion then readyGrip(c,joints,maul,heldKind or "") end; return end
  local held=c:FindFirstChild("WildsHeld")
  local item=if predicted then c:GetAttribute("LocalSwordItem") else c:GetAttribute("WildsSwingItem")
  local weapon=item and Items.Definitions[item]
- if kind=="sword" and (not held or not weapon or weapon.kind~="weapon" or weapon.ranged or weapon.magic or weapon.summon or weapon.slam or weapon.model~=held:GetAttribute("Kind")) then return end
+ if kind=="sword" and (not held or not weapon or weapon.kind~="weapon" or weapon.ranged or weapon.magic or weapon.summon or weapon.slam or weapon.model~=held:GetAttribute("Kind")) then if locomotion then readyGrip(c,joints,maul,heldKind or "") end; return end
  local elapsed=workspace:GetServerTimeNow()-start
  if elapsed<0 then return end
  if kind=="sword" then
   local side=(if predicted then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")) or 1
   local impact=weapon.impact or .12
   local duration=math.max(impact+.06,(weapon.interval or .58)*.92)
-  if elapsed>duration then return end
+  if elapsed>duration then if locomotion then readyGrip(c,joints,held,heldKind or "") end; return end
   local prep=ease(elapsed/math.max(.02,impact*.52))
-  local swing=ease((elapsed-impact*.48)/math.max(.025,impact*.66))
-  local recover=ease((elapsed-impact*1.17)/math.max(.035,duration-impact*1.17))
+  local swing=if elapsed<=impact then .63*ease((elapsed-impact*.48)/math.max(.02,impact*.52)) else .63+.37*ease((elapsed-impact)/math.max(.04,duration*.19))
+  local recoverStart=math.min(duration-.035,impact+duration*.17)
+  local recover=ease((elapsed-recoverStart)/math.max(.035,duration-recoverStart))
   local w=(1-recover)*ease(elapsed/.025)
+  if not weapon.dual and locomotion and joints.run<.4 then w=1 end
   if weapon.dual then
    -- Alternating compact dagger strikes: free arm guards, shoulders stay relaxed.
    local right=side==1
@@ -1564,8 +1576,8 @@ local function animateCharacter(c,dt)
    local forward=Vector3.new(-side*.78,.42,-.87)
    local rest=Vector3.new(.10,.18,-.92)
    local center=rest:Lerp(back,prep):Lerp(forward,swing):Lerp(rest,recover)
-   local yaw=side*(24+100*prep-198*swing)
-   local elev=37+15*prep-21*swing
+   local yaw=(side*(24+100*prep-198*swing))*(1-recover)+22*recover
+   local elev=(37+15*prep-21*swing)*(1-recover)+52*recover
    local shaft=arcAxes(yaw,elev)
    local angle=math.rad(yaw)
    local edge=Vector3.new(-side*math.cos(angle),-.13,-side*math.sin(angle))
@@ -1578,9 +1590,9 @@ local function animateCharacter(c,dt)
   end
  else
   local t=elapsed*(c:GetAttribute("WildsToolFactor") or 1)
-  if t>.68 or not held then return end
+  if t>.68 or not held then if locomotion then readyGrip(c,joints,held,heldKind or "") end; return end
   local prep=ease(t/.19); local strike=ease((t-.19)/.11)
-  local settle=ease((t-.30)/.38); local w=ease(t/.055)*(1-settle)
+  local settle=ease((t-.30)/.38); local w=if locomotion and joints.run<.4 then 1 else ease(t/.055)*(1-settle)
   local tool=held:GetAttribute("Kind") or (weapon and weapon.model) or ""
   local rest=Vector3.new(.13,.10,-.82)
   local isPick=tool:find("pickaxe",1,true)~=nil
@@ -1591,7 +1603,7 @@ local function animateCharacter(c,dt)
   local center=rest:Lerp(raised,prep):Lerp(contact,strike):Lerp(rest,settle)
   local elev=if isAxe then 48+95*prep-106*strike elseif isPick then 38+111*prep-166*strike else 43+71*prep-92*strike
   local yaw=if isAxe then 10+40*prep-50*strike else 5*prep-5*strike
-  local shaft,face=arcAxes(yaw,elev)
+  local shaft,face=arcAxes(yaw*(1-settle)+22*settle,elev*(1-settle)+60*settle)
   if isAxe then
    -- A wood axe cuts with its actual +X blade, aimed into the tree, rather
    -- than the broad side. Cross-head tools use the rotating downstroke face.

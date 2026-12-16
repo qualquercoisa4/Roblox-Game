@@ -84,6 +84,7 @@ function Map.add(p,saved)
  end
  data.caveGeometry=geometry
  for id in pairs(data.gates.deep) do local x,z=id:match("^deep:(-?%d+):(-?%d+)$"); if not x or not Deep.isOpen(tonumber(x),tonumber(z)) then data.gates.deep[id]=nil end end
+ data.treasures=type(data.treasures)=="table" and data.treasures or {}
  saved.cartography=data
  local s={data=data,preview={surface={},cave={},deep={}},dirty={surface={},cave={},deep={}},gateDirty=true,lastRequest=-10}
  if not data.migrated and p.UserId==owner then
@@ -122,6 +123,26 @@ function Map.reveal(p,admin)
  end)
  return true
 end
+function Map.treasure(p)
+ local s=states[p]; if not s or not ready(p) then return false end
+ local choices={}
+ for _,site in ipairs((record.layout.snowRuins or {}).sites or {}) do
+  if not s.data.treasures[site.id] then
+   for _,entry in pairs(record.buildings or {}) do
+    if entry.ruin==site.id and entry.kind=="chest" then
+     local nonempty=false
+     for _,slot in ipairs(entry.slots or {}) do if slot then nonempty=true; break end end
+     if nonempty then choices[#choices+1]=site; break end
+    end
+   end
+  end
+ end
+ if #choices==0 then return false end
+ local site=choices[Random.new():NextInteger(1,#choices)]
+ s.data.treasures[site.id]={site.x,site.z}
+ event:FireClient(p,"treasures",s.data.treasures,{site.x,site.z})
+ return true
+end
 function Map.remove(p) states[p]=nil end
 -- Actual discovery wins over the session-only reveal overlay.
 local function displayedTile(s,which,k)
@@ -157,6 +178,7 @@ event.OnServerEvent:Connect(function(p,action)
  event:FireClient(p,"init",s.data.step,bounds)
  sendTiles(p,"surface",displayedTiles(s,"surface")); sendTiles(p,"cave",displayedTiles(s,"cave")); sendTiles(p,"deep",displayedTiles(s,"deep"))
  event:FireClient(p,"gates",s.data.gates)
+ event:FireClient(p,"treasures",s.data.treasures)
  s.dirty={surface={},cave={},deep={}}; s.gateDirty=false
 end)
 function Map.tick()

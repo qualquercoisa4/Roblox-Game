@@ -4,6 +4,20 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Mapa do Tesouro"]={"Treasure Map","Mapa del Tesoro"},
+ ["Remendos"]={"Patches","Retazos"},
+ ["Mochila Reforçada"]={"Reinforced Backpack","Mochila reforzada"},
+ ["Livro de Receitas"]={"Recipe Book","Libro de recetas"},
+ ["Utilizável"]={"Usable","Utilizable"},
+ ["Mochila já reforçada."]={"Backpack already upgraded.","Mochila ya reforzada."},
+ ["Mochila reforçada: +4 espaços!"]={"Reinforced backpack: +4 slots!","Mochila reforzada: +4 espacios!"},
+ ["Nenhuma nova Ruína Nevada disponível."]={"No new Snow Ruins available.","No hay nuevas ruinas nevadas disponibles."},
+ ["Uma Ruína Nevada foi marcada no mapa."]={"A Snow Ruin was marked on your map.","Se marcó una ruina nevada en tu mapa."},
+ ["Selecione um material"]={"Select a material","Selecciona un material"},
+ ["Receitas"]={"Recipes","Recetas"},
+ ["Ingredientes"]={"Ingredients","Ingredientes"},
+ ["Nenhuma receita usa este item."]={"No recipe uses this item.","Ninguna receta usa este objeto."},
+ ["À mão"]={"By hand","A mano"},
  ["Câmera: fixa"]={"Camera: locked","Cámara: fija"}, ["Câmera: livre"]={"Camera: free","Cámara: libre"},
  ["Fixa"]={"Locked","Fija"},
  ["Cada golpe lança uma lâmina de energia de 6 de dano e alcance curto."]={"Each swing launches a short-range energy blade dealing 6 damage.","Cada golpe lanza una hoja de energía de corto alcance que inflige 6 de daño."},
@@ -509,7 +523,7 @@ function L.text(s)
  local idx=if lang=="en" then 1 elseif lang=="es" then 2 else nil
  if not idx then return s end
  local d=dict[s]; if d then return d[idx] end
- local n=s:match("^(%d+ / 9) espaços$")
+ local n=s:match("^(%d+ / %d+) espaços$")
  if n then return n..(if idx==1 then " slots" else " espacios") end
  local n=s:match("^Fundindo ferro · ([%d%.]+) s$")
  if n then return (if idx==1 then "Smelting iron" else "Fundiendo hierro").." · "..n.." s" end

@@ -46,7 +46,7 @@ local north=label(shade,"N ↑",UDim2.fromOffset(36,23),UDim2.fromOffset(13,46),
 local canvas=frame(miniHost,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); canvas.ClipsDescendants=true; canvas.Active=true; border(canvas)
 local tileLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); tileLayer.ClipsDescendants=true
 local markerLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,13); markerLayer.BackgroundTransparency=1; markerLayer.ClipsDescendants=true
-local tiles={surface={},cave={},deep={}}; local gates={surface={},cave={},deep={}}
+local tiles={surface={},cave={},deep={}}; local gates={surface={},cave={},deep={}}; local treasures={}
 local players={}
 local bounds,step
 local expanded=true; local full=false; local selected="surface"; local follow=true
@@ -242,12 +242,12 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  end
  o.Position=UDim2.fromScale(u,v); o.Visible=true
  local glyph=o.Glyph; local title=o.Title
- glyph.Text=if kind=="exit" then "↑" elseif kind=="gate" then "◆" else "▲"
- glyph.TextSize=if kind=="own" then 21 elseif kind=="gate" then (if full then 15 else 11) else 16
- glyph.ZIndex=if kind=="own" then 19 elseif kind=="other" then 18 else 16
- glyph.Rotation=if kind=="gate" or kind=="exit" then 0 else math.deg(math.atan2(dx,-dz))
- glyph.TextColor3=if kind=="exit" then Color3.fromRGB(105,231,255) elseif kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
- title.Text=name; title.Visible=full and (kind=="exit" or (kind=="other" and name~="" and zoom>=2))
+ glyph.Text=if kind=="treasure" then "X" elseif kind=="exit" then "↑" elseif kind=="gate" then "◆" else "▲"
+ glyph.TextSize=if kind=="treasure" then (if full then 26 else 18) elseif kind=="own" then 21 elseif kind=="gate" then (if full then 15 else 11) else 16
+ glyph.ZIndex=if kind=="treasure" then 20 elseif kind=="own" then 19 elseif kind=="other" then 18 else 16
+ glyph.Rotation=if kind=="gate" or kind=="exit" or kind=="treasure" then 0 else math.deg(math.atan2(dx,-dz))
+ glyph.TextColor3=if kind=="treasure" then Color3.fromRGB(255,72,65) elseif kind=="exit" then Color3.fromRGB(105,231,255) elseif kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
+ title.Text=name; title.Visible=full and (kind=="treasure" or kind=="exit" or (kind=="other" and name~="" and zoom>=2))
 end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
@@ -259,6 +259,7 @@ local function renderMarkers(origin,span)
    if not occupied[key] then occupied[key]=true; marker("gate:"..id,if selected=="deep" then "Saída" else "",at[1],at[2],0,-1,if selected=="deep" then "exit" else "gate",origin,span) end
   end
  end
+ if selected=="surface" then for id,at in pairs(treasures) do if type(at)=="table" then marker("treasure:"..id,"Ruínas Nevadas",at[1],at[2],0,-1,"treasure",origin,span) end end end
  for _,entry in ipairs(players) do
   if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
  end
@@ -280,6 +281,9 @@ event.OnClientEvent:Connect(function(action,a,b)
  if action=="init" then step=a; bounds=b; tiles={surface={},cave={},deep={}}; dirty=true
  elseif action=="tiles" and tiles[a] then for k,v in pairs(b) do tiles[a][k]=v end; if a==selected then dirty=true end
  elseif action=="gates" then gates=a
+ elseif action=="treasures" then
+  treasures=a or {}
+  if type(b)=="table" and ready() then setLayer("surface",false); setOpen(true); zoom=1; local x1,x2,z1,z2=area(); center=Vector2.new((x1+x2)*.5,(z1+z2)*.5); dirty=true end
  elseif action=="players" then players=a end
 end)
 task.spawn(function() while not step do if ready() then event:FireServer("sync") end; task.wait(2) end end)

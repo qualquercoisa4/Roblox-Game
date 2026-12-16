@@ -81,7 +81,7 @@ local function equipUnsafe()
  local c=player.Character
  local d=selected()
  local worn=inventory.gear.accessory1=="abissalite_lantern" or inventory.gear.accessory2=="abissalite_lantern" or inventory.gear.accessory3=="abissalite_lantern" or inventory.gear.accessory4=="abissalite_lantern"
- local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed") and d.model or nil
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed" or d.kind=="usable") and d.model or nil
  if worn and kind=="abissalite_lantern" then kind=nil end
  local ctx=contexts[player]
  if not ctx then return end
@@ -109,12 +109,13 @@ local function repairBackpack(c)
  if not c or player.Character~=c or not c.Parent then return end
  local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
  if not torso then return end
- if Models.healthy(bag,torso,"backpack") then return end
+ local bagKind=if inventory.upgraded then "improved_backpack" else "backpack"
+ if bag and bag:GetAttribute("BagKind")==bagKind and Models.healthy(bag,torso,bagKind) then return end
  if bag then bag:Destroy(); bag=nil end
  local stale=c:FindFirstChild("WildsBackpack")
  if stale then stale:Destroy() end
- local ok,model=pcall(Models.attach,"backpack",torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
- if ok then bag=model else warn("Backpack visual:",model) end
+ local ok,model=pcall(Models.attach,bagKind,torso,CFrame.new(0,.04,torso.Size.Z/2+.42),"WildsBackpack")
+ if ok then bag=model; bag:SetAttribute("BagKind",bagKind) else warn("Backpack visual:",model) end
 end
 local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
 local function clearStealth(c)
@@ -159,7 +160,7 @@ local function capacity(id,inv)
  local d=Items.Definitions[id]
  if not d then return 0 end
  local n=0
- for i=1,Items.Slots do
+ for i=1,#inv.slots do
   local s=inv.slots[i]
   if not s then n+=d.max elseif s.id==id then n+=d.max-s.n end
  end
@@ -1140,6 +1141,23 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if actionTokens<1 then send(ack); return end
  actionTokens-=1
  if action=="useFood" then if usable() then startCook() end; return end
+ if action=="useItem" then
+  if not usable() or cooking[p] or eating[p] then return end
+  local d,slot=selected()
+  if not slot or not d or d.kind~="usable" then return end
+  if slot.id=="recipe_book" then remote:FireClient(p,"recipeGuide",inventory.slots); return end
+  if slot.id=="improved_backpack" then
+   if not Inv.upgradeBackpack(Items,inventory,inventory.selected) then message("Mochila já reforçada."); return end
+   onDirty(); repairBackpack(p.Character); equip(); send(); message("Mochila reforçada: +4 espaços!"); return
+  end
+  if slot.id=="treasure_map" then
+   local map=require(script.Parent:WaitForChild("Cartography"))
+   if not map.treasure(p) then message("Nenhuma nova Ruína Nevada disponível."); return end
+   slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
+   inventory.revision+=1; onDirty(); equip(); send(); message("Uma Ruína Nevada foi marcada no mapa."); return
+  end
+  return
+ end
  if cooking[p] then stopCook(p) end
  if eating[p] then stopEat(p) end
  if action=="chestOpen" then if root() and Buildings.openChest(a) then contexts[p].furnaceSession=nil else message("Aproxime-se do baú e tente novamente.") end; return end
@@ -1386,7 +1404,7 @@ function Survival.remove(p)
  local c=contexts[p]; if not c then return nil end
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
  if player==p then player=nil; inventory=nil end
- return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,manaUnlocked=c.manaUnlocked==true}
+ return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
 end
 function Survival.prepareBuildings(position,layer)
  return Buildings.prepare(position,layer)
@@ -1444,7 +1462,7 @@ end
 function Survival.snapshot()
  flush()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,manaUnlocked=c.manaUnlocked==true} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
  return out,drops
 end
 return Survival

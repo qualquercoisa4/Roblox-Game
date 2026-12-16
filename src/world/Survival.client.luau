@@ -20,7 +20,7 @@ local BuildRules=require(RS:WaitForChild("BuildRules"))
 local ChestRules=require(RS:WaitForChild("ChestRules"))
 local Language=require(RS:WaitForChild("Language"))
 local hotbarSize=9
-local backpackSize=math.max(0,Items.Slots-hotbarSize)
+local backpackSize=math.max(0,Items.ExpandedSlots-hotbarSize)
 local rowHeight=47
 local backpackRows=math.max(1,math.ceil(backpackSize/hotbarSize))
 local contentHeight=math.max(250,144+backpackRows*rowHeight)
@@ -171,7 +171,7 @@ local function renderModel(view,id)
   end
  end
 end
-for i=1,Items.Slots do
+for i=1,Items.ExpandedSlots do
  local parent=if i<=9 then bar else bagRow
  local j=(i-1)%hotbarSize
  local row=if i<=hotbarSize then 0 else math.floor((i-hotbarSize-1)/hotbarSize)
@@ -240,6 +240,7 @@ local function refresh()
  local used=0
  for i,c in ipairs(cells) do
   local s=slots[i]
+  c.cell.Visible=i<=#slots
   if i>9 and s then used+=1 end
   local id=s and s.id or nil
   if id~=c.id then renderModel(c.view,id); c.id=id end
@@ -252,7 +253,7 @@ local function refresh()
    Motion.tween(c.cell,.14,{BackgroundColor3=if active then Color3.fromRGB(59,93,76) else C.slot})
   end
  end
- count.Text=used.." / "..backpackSize.." espaços"
+ count.Text=used.." / "..(#slots-hotbarSize).." espaços"
  local s=slots[source or selected]
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  itemName.Visible=not open
@@ -261,7 +262,7 @@ local function refresh()
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
 end
-local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsTerminalOpen") and not player:GetAttribute("WildsTransition") end
+local function ready() return workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsTerminalOpen") and not player:GetAttribute("WildsRecipeGuideOpen") and not player:GetAttribute("WildsTransition") end
 local function syncReady()
  gui.Enabled=ready()
  if gui.Enabled and revision<0 then remote:FireServer("sync") end
@@ -547,7 +548,7 @@ for key,g in pairs(gearCells) do
    if not Items.canEquip(slots[source].id,key) then showNotice("Equipamento incompatível."); return end
    request("equipArmor",source,key); source=false; split=false; refresh()
   elseif gearState[key] then
-   local free=false; for i=1,Items.Slots do if not slots[i] then free=true; break end end
+   local free=false; for i=1,#slots do if not slots[i] then free=true; break end end
    if free then request("unequipArmor",key,false) else showNotice("Inventário cheio.") end
   end
  end)
@@ -578,7 +579,7 @@ local function point(input)
 end
 local function inCell(pos)
  for i,c in ipairs(cells) do
-  if i<=9 or open then
+  if i<=#slots and (i<=9 or open) then
    local a,b=c.cell.AbsolutePosition,c.cell.AbsoluteSize
    if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then return i end
   end
@@ -587,7 +588,7 @@ end
 local ghost=label(gui,"",UDim2.fromOffset(0,0),UDim2.fromOffset(125,31),12)
 ghost.BackgroundTransparency=.15; ghost.BackgroundColor3=C.base; ghost.Visible=false; ghost.ZIndex=25; corner(ghost,6)
 local function activate(i)
- if os.clock()<suppressUntil or not ready() or revision<0 then return end
+ if os.clock()<suppressUntil or not ready() or revision<0 or i>#slots then return end
  if not open then
   if i<=9 then request("select",i,false) end
  elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,i,false)
@@ -836,7 +837,9 @@ local endUse
 local function beginUse(input)
  if heldUse then endUse(); return end
  if not ready() or open or pending then return end
- local slot=slots[selected]; if not slot or Items.Definitions[slot.id].kind~="food" then return end
+ local slot=slots[selected]; if not slot then return end
+ if Items.Definitions[slot.id].kind=="usable" then remote:FireServer("useItem"); return end
+ if Items.Definitions[slot.id].kind~="food" then return end
  if Items.Definitions[slot.id].hunger then remote:FireServer("useFood"); return end
  heldUse=true; useInput=input; useSerial+=1; local serial=useSerial; remote:FireServer("useFood")
  task.delay(2,function() if heldUse and useSerial==serial and not cookStart then endUse() end end)
@@ -852,7 +855,7 @@ UIS.InputEnded:Connect(function(input) if useInput and (input==useInput or (useI
 UIS.WindowFocusReleased:Connect(function() if heldUse then endUse() end end)
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
- foodButton.Visible=ready() and not open and (food or heldUse)
+ foodButton.Visible=ready() and not open and (food or heldUse or (slot and Items.Definitions[slot.id].kind=="usable"))
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
  foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
@@ -1048,6 +1051,7 @@ player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsMapOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsTerminalOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(syncReady)
+player:GetAttributeChangedSignal("WildsRecipeGuideOpen"):Connect(syncReady)
 syncReady()
 task.spawn(function()
  while revision<0 do

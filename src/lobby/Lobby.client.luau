@@ -5,6 +5,7 @@ local player=game:GetService("Players").LocalPlayer
 player.CameraMinZoomDistance=0.5
 player.CameraMaxZoomDistance=22
 local event=RS:WaitForChild("LobbyEvent")
+local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local Scale=require(RS:WaitForChild("WorldScale"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local difficulty=Difficulty.Default
@@ -21,7 +22,7 @@ gui.Parent=player:WaitForChild("PlayerGui")
 local function round(o,r)
 	local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
 end
-local function text(parent,value,size,pos,fontSize,button)
+local function text(parent,value,size,pos,fontSize,button,customBorder)
 	local o=Instance.new(if button then "TextButton" else "TextLabel")
 	o.Size=size; o.Position=pos
 	o.BackgroundTransparency=if button then 0 else 1
@@ -29,7 +30,10 @@ local function text(parent,value,size,pos,fontSize,button)
 	o.TextColor3=Color3.fromRGB(248,241,219)
 	o.Font=Enum.Font.GothamBold; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
 	o.Parent=parent
-	if button then round(o,8) end
+	if button then
+		round(o,8)
+		if not customBorder then Motion.button(o) end
+	end
 	return o
 end
 local panel=Instance.new("Frame")
@@ -53,14 +57,18 @@ text(form,"TAMANHO",UDim2.fromScale(1,.12),UDim2.fromScale(0,.32),14,false)
 local choices={{"Pequeno","Small"},{"Médio","Medium"},{"Grande","Large"}}
 local selected="Medium"
 local buttons={}
+local function markChoice(button,active)
+ local color=if active then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
+ Motion.tween(button,.16,{BackgroundColor3=color})
+end
 for i,choice in ipairs(choices) do
 	local b=text(form,choice[1].."\n"..Scale.WidthChunks[choice[2]].." × "..Scale.WidthChunks[choice[2]].." chunks",UDim2.fromScale(.31,.17),UDim2.fromScale((i-1)*.345,.43),14,true)
 	buttons[choice[2]]=b
 	b.Activated:Connect(function()
 		selected=choice[2]
-		for k,v in pairs(buttons) do v.BackgroundColor3=if k==selected then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51) end
+		for k,v in pairs(buttons) do markChoice(v,k==selected) end
 	end)
-	b.BackgroundColor3=if choice[2]==selected then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
+	markChoice(b,choice[2]==selected)
 end
 local launch=text(form,"CONTINUAR",UDim2.fromScale(1,.16),UDim2.fromScale(0,.84),15,true)
 local survivalChoice=text(form,"Sobrevivência",UDim2.fromScale(.49,.15),UDim2.fromScale(0,.62),12,true)
@@ -68,8 +76,8 @@ local freeChoice=text(form,"Livre · Bloqueado",UDim2.fromScale(.49,.15),UDim2.f
 local warning=text(form,"Modo Livre não contabiliza conquistas.",UDim2.fromScale(1,.07),UDim2.fromScale(0,.77),10,false)
 warning.TextColor3=Color3.fromRGB(229,197,119)
 local function modeUI()
- survivalChoice.BackgroundColor3=if gameMode=="survival" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
- freeChoice.BackgroundColor3=if gameMode=="free" then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
+ markChoice(survivalChoice,gameMode=="survival")
+ markChoice(freeChoice,gameMode=="free")
  freeChoice.Text=if owns then "Livre" elseif not accessChecked then "Livre · ..." elseif Pass.Id<=0 then "Livre · Em breve" else "Livre · Bloqueado"
 end
 survivalChoice.Activated:Connect(function() gameMode="survival"; modeUI() end)
@@ -109,6 +117,7 @@ keepButton.Activated:Connect(function() keep=not keep; sync() end)
 local function openSettings(w)
  editing=w and w.id or nil; mode=w and w.settings.mode or "N/"; access=w and w.settings.access or "Invited"; names.Text=""; keep=true
  form.Visible=false; saved.Visible=false; refreshButton.Visible=false; other.Visible=false; settings.Visible=true; title.Text="Multiplayer"; sync()
+ Motion.enter(settings)
 end
 local difficultyForm=Instance.new("Frame"); difficultyForm.Size=form.Size; difficultyForm.Position=form.Position; difficultyForm.BackgroundTransparency=1; difficultyForm.Visible=false; difficultyForm.Parent=panel
 local descriptions=text(difficultyForm,"",UDim2.fromScale(1,.23),UDim2.fromScale(0,.54),14,false)
@@ -132,11 +141,16 @@ end
 local function difficultyUI()
  local cfg=Difficulty.get(difficulty); local c=Color3.fromRGB(table.unpack(cfg.rgb))
  descriptions.Text=cfg.description; descriptions.TextColor3=c
- for id,b in pairs(dButtons) do local d=Difficulty.get(id); local col=Color3.fromRGB(table.unpack(d.rgb)); b.BackgroundColor3=if id==difficulty then col:Lerp(Color3.fromRGB(25,29,32),.55) else Color3.fromRGB(45,43,39); b.Selection.Color=col; b.Selection.Thickness=if id==difficulty then 2.5 else 1; b.Selection.Transparency=if id==difficulty then 0 else .5 end
+ for id,b in pairs(dButtons) do
+  local active=id==difficulty
+  local col=b.Selection.Color
+  Motion.tween(b,.15,{BackgroundColor3=if active then col:Lerp(Color3.fromRGB(25,29,32),.55) else Color3.fromRGB(45,43,39)})
+  Motion.tween(b.Selection,.16,{Thickness=if active then 2.5 else 1,Transparency=if active then 0 else .5})
+ end
 end
 for i,id in ipairs(Difficulty.Order) do
  local cfg=Difficulty.get(id); local color=Color3.fromRGB(table.unpack(cfg.rgb)); local x=(i-1)%2; local y=math.floor((i-1)/2)
- local b=text(difficultyForm,"",UDim2.fromScale(.485,.245),UDim2.fromScale(x*.515,y*.265),13,true)
+ local b=text(difficultyForm,"",UDim2.fromScale(.485,.245),UDim2.fromScale(x*.515,y*.265),13,true,true)
  local caption=text(b,cfg.name,UDim2.new(1,-40,1,0),UDim2.fromOffset(35,0),13,false); caption.TextColor3=color
  glyph(b,cfg.icon,color)
  local stroke=Instance.new("UIStroke"); stroke.Name="Selection"; stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; stroke.Color=color; stroke.Parent=b
@@ -144,7 +158,7 @@ for i,id in ipairs(Difficulty.Order) do
 end
 local backDifficulty=text(difficultyForm,"VOLTAR",UDim2.fromScale(.32,.18),UDim2.fromScale(0,.82),13,true)
 local nextDifficulty=text(difficultyForm,"CONTINUAR",UDim2.fromScale(.65,.18),UDim2.fromScale(.35,.82),14,true)
-backDifficulty.Activated:Connect(function() difficultyForm.Visible=false; form.Visible=true; title.Text="Criar mundo" end)
+backDifficulty.Activated:Connect(function() difficultyForm.Visible=false; form.Visible=true; title.Text="Criar mundo"; Motion.enter(form) end)
 nextDifficulty.Activated:Connect(function() if not busy then difficultyForm.Visible=false; openSettings(nil) end end)
 difficultyUI()
 local function requestList()
@@ -177,7 +191,7 @@ local function renderWorlds(worlds,err)
 	end
 end
 close.Activated:Connect(function() if not busy then panel.Visible=false end end)
-launch.Activated:Connect(function() if not busy then form.Visible=false; difficultyForm.Visible=true; title.Text="Dificuldade"; difficultyUI() end end)
+launch.Activated:Connect(function() if not busy then form.Visible=false; difficultyForm.Visible=true; title.Text="Dificuldade"; difficultyUI(); Motion.enter(difficultyForm) end end)
 confirm.Activated:Connect(function()
  if busy then return end
  busy=true; status.Text="Preparando..."
@@ -188,7 +202,8 @@ end)
 local function loadingScreen(worldName)
 	local g=Instance.new("ScreenGui")
 	g.IgnoreGuiInset=true; g.DisplayOrder=100; g.ResetOnSpawn=false
-	local f=Instance.new("Frame"); f.Size=UDim2.fromScale(1,1); f.BackgroundColor3=Color3.fromRGB(23,36,28); f.Parent=g
+	local f=Instance.new("Frame"); f.Size=UDim2.fromScale(1,1); f.BackgroundColor3=Color3.fromRGB(12,23,20); f.Parent=g
+	Motion.trail(f,UDim2.fromScale(.5,.77))
 	text(f,"BLANK WILDS",UDim2.fromScale(.9,.10),UDim2.fromScale(.05,.27),24,false)
 	text(f,worldName,UDim2.fromScale(.9,.18),UDim2.fromScale(.05,.39),32,false):SetAttribute("WildsNoTranslate",true)
 	text(f,"Preparando o mundo...",UDim2.fromScale(.9,.12),UDim2.fromScale(.05,.60),18,false)
@@ -197,6 +212,7 @@ end
 local function openPanel(value)
  if busy then return end
  panel.Visible=true; status.Text=""; current=value
+ Motion.enter(panel)
  settings.Visible=false; difficultyForm.Visible=false; form.Visible=value=="create"; other.Visible=false
  saved.Visible=value~="create"; refreshButton.Visible=value~="create"
  status.Position=UDim2.new(0,14,.85,0); status.Size=UDim2.new(1,-28,.15,0)
@@ -235,6 +251,9 @@ toggle.Activated:Connect(function()
  if panel.Visible or busy then return end
  expanded=not expanded
  syncMenu()
+ if expanded then Motion.enter(home) end
+ arrow.Rotation=if expanded then -90 else 90
+ Motion.tween(arrow,.18,{Rotation=0})
 end)
 panel:GetPropertyChangedSignal("Visible"):Connect(function()
  if panel.Visible then expanded=false end
@@ -248,6 +267,7 @@ event.OnClientEvent:Connect(function(kind,value,token)
  elseif kind=="discover" and current=="join" then busy=false; renderWorlds(value,token)
 	elseif kind=="busy" then status.Text=value
 	elseif kind=="prepare" then
+		if loading then loading:Destroy() end
 		loading=loadingScreen(value)
 		loading.Parent=player.PlayerGui
 		Language.bind(loading)
@@ -262,4 +282,89 @@ end)
 Language.bind(gui)
 task.spawn(function() while gui.Parent do if not accessChecked then event:FireServer("freeAccess") end; task.wait(3) end end)
 task.spawn(function() while gui.Parent do task.wait(10); if current=="join" and panel.Visible and not busy then requestList() end end end)
-task.spawn(function() local map=workspace:WaitForChild("Lobby",15); if map then Language.bind(map) end end)
+
+-- Animate the existing portal pieces locally. A travelling highlight circles
+-- the six rim facets, then the center brightens as the player approaches.
+local function readPortal(folder,phase)
+ local disk=folder:FindFirstChild("PortalInterior")
+ local veil=folder:FindFirstChild("PortalVeil")
+ local center=folder:FindFirstChild("PortalInnerGlow")
+ local light=disk and disk:FindFirstChildOfClass("PointLight")
+ local motes=disk and disk:FindFirstChild("PortalMotes")
+ if not (veil and center and light and motes) then return end
+ local rim={}
+ for _,part in ipairs(folder:GetChildren()) do
+  if part.Name=="PortalRim" then
+   local offset=part.Position-disk.Position
+   table.insert(rim,{part=part,angle=math.atan2(offset.Y,offset.X)})
+  end
+ end
+ if #rim<6 then return end
+ return {disk=disk,veil=veil,center=center,motes=motes,light=light,rim=rim,phase=phase,
+  base=light.Brightness,outer=veil.Transparency,inner=center.Transparency}
+end
+
+local function illuminate(portal,t,strength,near)
+ local angle=t*1.7+portal.phase
+ local pulse=.5+.5*math.sin(angle)
+ portal.light.Brightness=portal.base+strength*(.14*math.sin(angle)+.48*near)
+ portal.veil.Transparency=portal.outer-strength*(.07*pulse+.08*near)
+ portal.center.Transparency=portal.inner-strength*(.08*(1-pulse)+.13*near)
+ for _,facet in ipairs(portal.rim) do
+  facet.part.Transparency=.24*strength*(1-math.cos(angle-facet.angle))
+ end
+ if near>.75 and not portal.lit and strength>0 then
+  portal.lit=true
+  portal.motes:Emit(7)
+ elseif near<.42 then portal.lit=false end
+end
+
+task.spawn(function()
+ local map=workspace:WaitForChild("Lobby",15)
+ if not map then return end
+ Language.bind(map)
+ local fire=map:WaitForChild("Campfire",15)
+ if not (fire and gui.Parent) then return end
+ local light=fire:WaitForChild("PointLight",3)
+ local base=light and light.Brightness
+ local embers=Instance.new("ParticleEmitter")
+ embers.Name="CampEmbers"; embers.Texture="rbxasset://textures/particles/sparkles_main.dds"
+ embers.Color=ColorSequence.new(Color3.fromRGB(255,219,132),Color3.fromRGB(255,91,32))
+ embers.LightEmission=.9; embers.Rate=5; embers.Lifetime=NumberRange.new(.8,1.9)
+ embers.Speed=NumberRange.new(3.2,5.4); embers.SpreadAngle=Vector2.new(21,21)
+ embers.Acceleration=Vector3.new(.75,.8,0); embers.RotSpeed=NumberRange.new(-90,90)
+ embers.Size=NumberSequence.new(.19,.025); embers.Transparency=NumberSequence.new(.08,1)
+ embers.Enabled=false; embers.Parent=fire
+ local portals={}
+ local routes={"create","saved","join"}
+ local preferences=game:GetService("GuiService")
+ while gui.Parent and map.Parent and fire.Parent do
+  local camera=workspace.CurrentCamera
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  local moving=camera and not preferences.ReducedMotionEnabled and not loading
+  local t=os.clock()
+  local strength=if moving then math.clamp((75-(camera.CFrame.Position-fire.Position).Magnitude)/20,0,1) else 0
+  embers.Enabled=strength>0
+  if light then light.Brightness=base+strength*(.4*math.noise(t*3,2)+.22*math.noise(t*7,1)) end
+  for i,route in ipairs(routes) do
+   local portal=portals[route]
+   if not portal or not portal.disk.Parent then
+    local folder=map:FindFirstChild(route)
+    portal=folder and readPortal(folder,i*2.1)
+    portals[route]=portal
+   end
+   if not portal then continue end
+   local pos=portal.disk.Position
+   local weight=if moving then math.clamp((90-(camera.CFrame.Position-pos).Magnitude)/30,0,1) else 0
+   if weight>0 or portal.active then
+    local near=if root then math.clamp((25-(root.Position-pos).Magnitude)/14,0,1) else 0
+    illuminate(portal,t,weight,near)
+    portal.active=weight>0
+   end
+  end
+  task.wait(if moving then .08 else .35)
+ end
+ embers:Destroy()
+ if light and light.Parent then light.Brightness=base end
+ for _,portal in pairs(portals) do if portal.disk.Parent then illuminate(portal,0,0,0) end end
+end)

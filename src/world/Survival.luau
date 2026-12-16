@@ -380,7 +380,7 @@ local function impact(tree,entry,hr)
  local n=(damage[id] or 0)+(def and def.power or 1)
  damage[id]=n; tree:SetAttribute("HitsRemaining",math.max(0,hp-n))
  remote:FireClient(player,"hit",tree,math.max(0,hp-n))
- remote:FireAllClients("sfx","woodHit",tree:GetPivot().Position)
+ remote:FireAllClients("sfx","woodHit",tree:GetPivot().Position,nil,hr.Position)
  if n<hp then
   local original=tree:GetPivot()
   local p=original.Position
@@ -482,10 +482,11 @@ local function mine(m,def)
  m:SetAttribute("HitsRemaining",left)
  remote:FireClient(player,"hit",m,left)
  local soundAt=m:GetPivot().Position
+ local miner=root()
  local crystal=kind=="abissalite" or kind=="ruby"
  local metal=kind=="iron_ore"
- remote:FireAllClients("sfx",if crystal then "crystalHit" elseif metal then "oreHit" else "stoneHit",soundAt)
- if left==0 then remote:FireAllClients("sfx",if crystal then "crystalBreak" elseif metal then "oreBreak" else "stoneBreak",soundAt) end
+ remote:FireAllClients("sfx",if crystal then "crystalHit" elseif metal then "oreHit" else "stoneHit",soundAt,kind,miner and miner.Position)
+ if left==0 then remote:FireAllClients("sfx",if crystal then "crystalBreak" elseif metal then "oreBreak" else "stoneBreak",soundAt,kind,miner and miner.Position) end
  if left>0 then
   motion(m,"ore",m:GetPivot(),Vector3.xAxis,.18)
   return
@@ -632,26 +633,10 @@ local function castMagic(aim)
  table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=m,origin=pos,pos=pos,dir=dir,remaining=Items.Magic.Range,hits=0,damage=def.damage,weapon="ruby_staff",exclude={c,m}})
 end
 local waves={}
-local function groundEffect(center)
- remote:FireAllClients("sfx","heavy",center)
- local color=Color3.fromRGB(83,213,255); local pink=Color3.fromRGB(241,89,218)
- local effect=Instance.new("Folder"); effect.Name="AbissaliteShockwave"; effect.Parent=workspace
- local tween=game:GetService("TweenService"); local debris=game:GetService("Debris")
- local function fx(name,size,cf,col)
-  local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=col; p.Material=Enum.Material.Neon; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=effect; return p
- end
- local disk=fx("ImpactFlash",Vector3.new(.18,5,5),CFrame.new(center)*CFrame.Angles(0,0,math.pi/2),pink); disk.Shape=Enum.PartType.Cylinder
- tween:Create(disk,TweenInfo.new(.28),{Size=Vector3.new(.12,11,11),Transparency=1}):Play()
- for i=1,24 do
-  local a=i*math.pi*2/24; local dir=Vector3.new(math.cos(a),0,math.sin(a)); local rot=CFrame.Angles(0,-a,0)
-  local shard=fx("WaveArc",Vector3.new(.45,.25,1.5),CFrame.new(center+dir*4+Vector3.new(0,.18,0))*rot,if i%3==0 then pink else color)
-  tween:Create(shard,TweenInfo.new(Items.Maul.WaveTime,Enum.EasingStyle.Linear),{CFrame=CFrame.new(center+dir*Items.Maul.Radius+Vector3.new(0,.18,0))*rot,Size=Vector3.new(.65,.13,5.4),Transparency=.86}):Play()
-  if i%2==0 then
-   local p=fx("PressureFragment",Vector3.new(.25,.85,.25),CFrame.new(center+dir*1.8)*CFrame.Angles(a,.4,.7),if i%4==0 then pink else color)
-   tween:Create(p,TweenInfo.new(.45,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{CFrame=p.CFrame+dir*6+Vector3.new(0,3.5,0),Transparency=1}):Play()
-  end
- end
- debris:AddItem(effect,.8)
+-- Ship only the contact time and origin. Nearby clients draw the wave while
+-- the server continues to resolve the original wave at its original speed.
+local function groundEffect(center,ancestral)
+ remote:FireAllClients("sfx","heavy",center,workspace:GetServerTimeNow(),ancestral==true)
 end
 local function waveVisible(w,at,target)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={w.char,workspace:FindFirstChild("WildsCreatures") or w.char}; q.IgnoreWater=true; q.RespectCanCollide=true
@@ -734,7 +719,7 @@ local function sacredAction(target)
  local hp=target:GetAttribute("HitsRemaining") or 72
  hp=math.max(0,hp-(def.power or 1)); target:SetAttribute("HitsRemaining",hp)
  remote:FireClient(player,"hit",target,hp)
- remote:FireAllClients("sfx","woodHit",at)
+ remote:FireAllClients("sfx","woodHit",at,nil,hr.Position)
  local c=player.Character; c:SetAttribute("WildsSwingKind","tool"); c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
  if hp>0 then return end
  local ripe=Progress.ripe(rec)
@@ -791,7 +776,9 @@ local function attack(target,aim,ammo)
     ctx.mana-=10; ctx.manaSpent=os.clock(); manaUpdate(player,ctx)
     player.Character:SetAttribute("WildsMagicAim",dir); player.Character:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
    end
-  elseif slot.id=="autoseeder" then ok=Rewards.summon(player,target,dir)
+  elseif slot.id=="autoseeder" then
+   ok=Rewards.summon(player,target,dir)
+   if ok then remote:FireAllClients("sfx","summon",root().Position) end
   else ok=Rewards.fists(player,dir); if ok then ctx.heavyUntil=os.clock()+delay end end
   if ok then lastAttack=os.clock(); flush() end
   return
@@ -1170,6 +1157,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local rng=Random.new()
   if Edits.plant(cx,cz,"Tree_P_"..Http:GenerateGUID(false),{pos.X,pos.Y-.1,pos.Z},entry.folder,rng:NextInteger(1,4),rng:NextNumber(0,2*math.pi)) then
    slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
+   remote:FireAllClients("plant",nil,pos,slot.id,player.UserId)
    inventory.revision+=1; Achievements.record(player,"plant_tree"); onDirty(); equip(); message("Semente plantada.")
   else message("Limite de árvores plantadas atingido.") end
   send(ack)
@@ -1202,16 +1190,16 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not root() or c~=inventory.revision then send(ack); return end
   local _,slot=selected()
   if not slot then send(ack); return end
-  local ok,err
+  local ok,err,contact
   if BuildModels.isPiece(slot.id) then
-   ok=Buildings.place(slot.id,a,b); err=if ok then "Construção posicionada." else "Encaixe inválido."
+   ok,contact=Buildings.place(slot.id,a,b); err=if ok then "Construção posicionada." else "Encaixe inválido."
   elseif slot.id=="bench" or slot.id=="furnace" or slot.id=="anvil" or slot.id=="loom" then
-   if type(b)=="table" then local candidate=Buildings.stationCandidate(slot.id,a,b); if candidate then ok,err=Benches.place(player,a,0,slot.id,candidate) end
-   else ok,err=Benches.place(player,a,b,slot.id) end
+   if type(b)=="table" then local candidate=Buildings.stationCandidate(slot.id,a,b); if candidate then ok,err,contact=Benches.place(player,a,0,slot.id,candidate) end
+   else ok,err,contact=Benches.place(player,a,b,slot.id) end
   end
   if not err then err="Encaixe inválido." end
   if ok then
-   remote:FireAllClients("sfx","build",root().Position)
+   remote:FireAllClients("sfx","build",contact,slot.id,player.UserId)
    if slot.id=="bench" then Achievements.record(player,"bench")
    elseif slot.id=="furnace" then Achievements.record(player,"furnace")
    elseif slot.id=="anvil" then Achievements.record(player,"anvil_place")
@@ -1324,7 +1312,7 @@ function Survival.init(record,p,canEdit,dirty)
  local function creatureDrop(id,n,at) if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),id,n,at,os.time()); onDirty() end end
  Creatures.init(creatureDrop,dirty)
  King.init(record,dirty,Creatures.targets(),canEdit,creatureDrop)
- Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,groundEffect)
+ Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(center) groundEffect(center,true) end)
  Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)
 end
 function Survival.add(p,saved,savedHunger)

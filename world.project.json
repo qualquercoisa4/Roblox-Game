@@ -170,6 +170,15 @@
         },
         "SFXController": {
           "$path": "src/shared/SFXController.client.luau"
+        },
+        "TreeCompanion": {
+          "$path": "src/world/TreeCompanion.client.luau"
+        },
+        "CharacterMotion": {
+          "$path": "src/shared/CharacterMotion.client.luau",
+          "Actions": {
+            "$path": "src/world/CharacterActions.luau"
+          }
         }
       },
       "StarterCharacterScripts": {
@@ -321,6 +330,18 @@
       },
       "WildsSFX": {
         "$path": "src/shared/WildsSFX.luau"
+      },
+      "CharacterRig": {
+        "$path": "src/shared/CharacterRig.luau"
+      },
+      "CharacterEffects": {
+        "$path": "src/shared/CharacterEffects.luau"
+      },
+      "InterfaceMotion": {
+        "$path": "src/shared/InterfaceMotion.luau"
+      },
+      "LocalShards": {
+        "$path": "src/shared/LocalShards.luau"
       }
     }
   }

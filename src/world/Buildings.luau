@@ -264,7 +264,7 @@ function B.place(k,point,options)
  if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
  records[id]=e; indexAdd(id,e); count+=1; spawn(id,e)
  if Fence.is(e.kind) then refreshFences(id,e) end
- return true
+ return true,c.p
 end
 function B.stationCandidate(k,point,options)
  local hit=aim(point); if not hit or type(options)~="table" then return nil end

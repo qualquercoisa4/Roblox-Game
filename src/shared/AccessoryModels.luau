@@ -46,10 +46,12 @@ local function boot(model,limb,basis,size)
  if limb then
   local a=Instance.new("Attachment"); a.Name="TrailLeft"; a.Position=Vector3.new(-sole.Size.X*.43,0,sole.Size.Z*.42); a.Parent=sole
   local b=Instance.new("Attachment"); b.Name="TrailRight"; b.Position=Vector3.new(sole.Size.X*.43,0,sole.Size.Z*.42); b.Parent=sole
-  local trail=Instance.new("Trail"); trail.Name="BootSpeedTrail"; trail.Attachment0=a; trail.Attachment1=b; trail.Enabled=false; trail.FaceCamera=true; trail.Lifetime=.34; trail.MinLength=.08; trail.LightEmission=.8
-  trail.Color=ColorSequence.new(Color3.fromRGB(212,247,255),Color3.fromRGB(63,153,236)); trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.6,.38),NumberSequenceKeypoint.new(1,1)}); trail.Parent=sole
-  local emit=Instance.new("ParticleEmitter"); emit.Name="TrailBootDust"; emit.Enabled=false; emit.Rate=42; emit.Lifetime=NumberRange.new(.4,.65); emit.Speed=NumberRange.new(3,6); emit.SpreadAngle=Vector2.new(32,28); emit.EmissionDirection=Enum.NormalId.Back; emit.LightEmission=.65; emit.Drag=2
-  emit.Color=ColorSequence.new(Color3.fromRGB(232,247,255),Color3.fromRGB(75,166,236)); emit.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.38),NumberSequenceKeypoint.new(.55,.23),NumberSequenceKeypoint.new(1,0)}); emit.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.04),NumberSequenceKeypoint.new(.55,.25),NumberSequenceKeypoint.new(1,1)}); emit.Parent=sole
+  local trail=Instance.new("Trail"); trail.Name="BootSpeedTrail"; trail.Attachment0=a; trail.Attachment1=b; trail.Enabled=false; trail.FaceCamera=true; trail.Lifetime=.23; trail.MinLength=.06; trail.LightEmission=.68
+  trail.Color=ColorSequence.new(Color3.fromRGB(212,247,255),Color3.fromRGB(63,153,236)); trail.WidthScale=NumberSequence.new({
+   NumberSequenceKeypoint.new(0,.32),NumberSequenceKeypoint.new(.16,.82),NumberSequenceKeypoint.new(1,0)
+  }); trail.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.35),NumberSequenceKeypoint.new(.3,.24),NumberSequenceKeypoint.new(1,1)}); trail.Parent=sole
+  local emit=Instance.new("ParticleEmitter"); emit.Name="TrailBootDust"; emit.Enabled=false; emit.Rate=16; emit.Lifetime=NumberRange.new(.22,.4); emit.Speed=NumberRange.new(3,6); emit.SpreadAngle=Vector2.new(32,28); emit.EmissionDirection=Enum.NormalId.Back; emit.LightEmission=.65; emit.Drag=2
+  emit.Color=ColorSequence.new(Color3.fromRGB(232,247,255),Color3.fromRGB(75,166,236)); emit.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.23),NumberSequenceKeypoint.new(.55,.15),NumberSequenceKeypoint.new(1,0)}); emit.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.04),NumberSequenceKeypoint.new(.55,.25),NumberSequenceKeypoint.new(1,1)}); emit.Parent=sole
  end
  return sole
 end
@@ -159,7 +161,7 @@ function A.effects(c,boost,stealth)
   for _,p in ipairs(m:GetDescendants()) do
    if p:IsA("Trail") or p:IsA("ParticleEmitter") then
     p.Enabled=boost
-    if boost and p:IsA("ParticleEmitter") then p:Emit(10) end
+    if boost and p:IsA("ParticleEmitter") then p:Emit(6) end
     if not boost and p:IsA("Trail") then p:Clear() end
    end
   end

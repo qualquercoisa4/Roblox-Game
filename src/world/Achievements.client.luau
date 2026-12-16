@@ -2,6 +2,8 @@ local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
+local GuiService=game:GetService("GuiService")
+local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local player=Players.LocalPlayer
 local event=RS:WaitForChild("AchievementEvent")
 local Rules=require(RS:WaitForChild("AchievementRules"))
@@ -76,6 +78,7 @@ local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,
 local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,13); round(progress,2)
 local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
 local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
+for _,b in ipairs({toggleTracker,close,auto,minus,plus,pin}) do Motion.button(b) end
 local toast=frame(gui,UDim2.fromOffset(186,38),UDim2.fromOffset(12,if UIS.TouchEnabled then 112 else 81),C.bg,8); toast.AnchorPoint=Vector2.new(0,0); toast.Visible=false; round(toast,8); stroke(toast,C.gold,1.5)
 local toastMax=Instance.new("UISizeConstraint"); toastMax.MinSize=Vector2.new(156,38); toastMax.MaxSize=Vector2.new(186,38); toastMax.Parent=toast
 toast.ClipsDescendants=true
@@ -83,6 +86,9 @@ local toastRim=toast:FindFirstChildOfClass("UIStroke")
 local toastTitle=text(toast,"Conquista concluída!",UDim2.new(1,-12,0,13),UDim2.fromOffset(6,3),10,9); toastTitle.TextColor3=C.gold
 local toastName=text(toast,"",UDim2.new(1,-12,0,19),UDim2.fromOffset(6,16),11,9); toastName.Font=Enum.Font.GothamBold; toastName.TextTruncate=Enum.TextTruncate.AtEnd; toastName.TextWrapped=false
 local sweep=frame(toast,UDim2.fromOffset(22,65),UDim2.fromOffset(-30,-12),C.gold,9); sweep.BackgroundTransparency=.73; sweep.Rotation=25
+local glint=Instance.new("UIGradient")
+glint.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,0),NumberSequenceKeypoint.new(1,1)})
+glint.Parent=sweep
 local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=Enum.Font.GothamBold
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
@@ -122,20 +128,54 @@ local done={}
 local serial=0
 local queue={}
 local showing=false
+-- Keep the current reward at the head of the queue until it has actually
+-- been shown. Closing a menu can resume it without replaying its chime.
 local function toastNext()
- if showing or #queue==0 or shade.Visible or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") then return end
- showing=true; local id=table.remove(queue,1); local n=Rules.byId[id]
- if n then
-  toastName.Text=n.name; toast.Position=UDim2.fromOffset(-192,if UIS.TouchEnabled then 112 else 81); toast.BackgroundTransparency=.05; toast.Visible=true
-  badge.TextTransparency=0; toastTitle.TextTransparency=0; toastName.TextTransparency=0; sweep.Position=UDim2.fromOffset(-30,-12)
-  Tween:Create(toast,TweenInfo.new(.25,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(12,if UIS.TouchEnabled then 112 else 81)}):Play()
-  Tween:Create(sweep,TweenInfo.new(.65,Enum.EasingStyle.Quad),{Position=UDim2.fromOffset(206,-12)}):Play()
-  if toastRim then toastRim.Thickness=3; Tween:Create(toastRim,TweenInfo.new(.55),{Thickness=1.5}):Play() end
-  chime()
-  task.delay(1.65,function() if toast.Visible then Tween:Create(toast,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromOffset(-192,if UIS.TouchEnabled then 112 else 81)}):Play() end end)
+ local blocked=shade.Visible or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen")
+  or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsTerminalOpen")
+  or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady")
+ if blocked then
+  if showing then serial+=1; showing=false; toast.Visible=false end
+  return
  end
- task.delay(1.93,function() toast.Visible=false; showing=false; toastNext() end)
+ if showing or #queue==0 or not toast.Parent then return end
+ showing=true; serial+=1
+ local ticket=serial
+ local reward=queue[1]
+ local y=if UIS.TouchEnabled then 112 else 81
+ toastName.Text=Rules.byId[reward.id].name
+ toast.Position=UDim2.fromOffset(-192,y); toast.BackgroundTransparency=.05
+ badge.Rotation=-24; badge.TextTransparency=.6
+ sweep.Visible=not GuiService.ReducedMotionEnabled; sweep.Position=UDim2.fromOffset(-36,-12)
+ toast.Visible=true
+ Motion.tween(toast,.29,{Position=UDim2.fromOffset(12,y)})
+ Motion.tween(badge,.43,{Rotation=0,TextTransparency=0})
+ if sweep.Visible then
+  Tween:Create(sweep,TweenInfo.new(.58,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,0,false,.12),{Position=UDim2.fromOffset(212,-12)}):Play()
+ end
+ if toastRim then toastRim.Thickness=3; Motion.tween(toastRim,.55,{Thickness=1.5}) end
+ if not reward.played then reward.played=true; chime() end
+ task.delay(1.65,function()
+  if ticket~=serial or not toast.Parent or GuiService.ReducedMotionEnabled then return end
+  Tween:Create(toast,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.fromOffset(-192,y)}):Play()
+ end)
+ task.delay(1.93,function()
+  if ticket~=serial or not toast.Parent then return end
+  toast.Visible=false; showing=false; table.remove(queue,1); toastNext()
+ end)
 end
+local function progressBar(target)
+ local current,last
+ return function(n)
+  local amount=if not n then 0 elseif done[n.id] then 1 else math.clamp((state.progress[n.id] or 0)/n.target,0,1)
+  if n==current and amount==last then return end
+  if n~=current then target.Size=UDim2.fromScale(0,1) end
+  current,last=n,amount
+  Motion.tween(target,.3,{Size=UDim2.fromScale(amount,1)})
+ end
+end
+local trackProgress=progressBar(fill)
+local detailProgress=progressBar(progressFill)
 local function goalText(n)
  local amount=if done[n.id] then n.target else math.min(n.target,(state and state.progress[n.id]) or 0)
  return Language.text(n.goal).." ("..tostring(amount).."/"..n.target..")"
@@ -145,8 +185,9 @@ goal:SetAttribute("WildsNoTranslate",true); requirement:SetAttribute("WildsNoTra
 player:GetAttributeChangedSignal("WildsMapHUDHeight"):Connect(layoutTracker); layoutTracker()
 local function updateTracker()
  local n=state and Rules.byId[state.pinned]
+ trackProgress(n)
  if not state then objective.Text="Carregando conquistas..."; goal.Text=""; bar.Visible=false
- elseif n then objective.Text=n.name; goal.Text=goalText(n); bar.Visible=true; fill.Size=UDim2.fromScale(math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
+ elseif n then objective.Text=n.name; goal.Text=goalText(n); bar.Visible=true
  else objective.Text="Nenhum objetivo fixado."; goal.Text=Language.text("Clique para escolher um."); bar.Visible=false end
  tracker.Visible=not workspace:GetAttribute("WildsFreeWorld") and not player:GetAttribute("WildsTerminalOpen") and workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible and not player:GetAttribute("WildsMapOpen")
 end
@@ -159,14 +200,15 @@ local function icon(parent,n)
  local cf,size=model:GetBoundingBox(); local cam=Instance.new("Camera"); cam.FieldOfView=35; cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,0,math.max(size.X,size.Y,size.Z)*2.05+.15),cf.Position); cam.Parent=view; view.CurrentCamera=cam
 end
 local function drawDetail()
- local n=Rules.byId[selected]; if not n or not state or not Rules.revealed(n,done) then detailName.Text="Selecione uma conquista."; desc.Text=""; status.Text=""; requirement.Text=""; progressFill.Size=UDim2.fromScale(0,1); pin.Active=false; pin.Visible=false; return end
+ local n=Rules.byId[selected]; if not n or not state or not Rules.revealed(n,done) then detailName.Text="Selecione uma conquista."; desc.Text=""; status.Text=""; requirement.Text=""; detailProgress(nil); pin.Active=false; pin.Visible=false; return end
  pin.Visible=true
  local unlocked=Rules.unlocked(n,done); local completed=done[n.id]==true
  detailName.Text=n.name; desc.Text=n.description
  status.Text=if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada"
  status.TextColor3=if completed then Color3.fromRGB(174,218,132) elseif unlocked then C.gold else C.muted
  local missing={}; if not unlocked and not completed then for _,id in ipairs(n.parents) do if not done[id] then table.insert(missing,Language.text(Rules.byId[id].name)) end end end
- requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else ""); progressFill.Size=UDim2.fromScale(if completed then 1 else math.clamp((state.progress[n.id] or 0)/n.target,0,1),1)
+ requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else "")
+ detailProgress(n)
  pin.Text=if state.pinned==n.id then "Desfixar objetivo" else "Fixar objetivo"
  pin.Active=unlocked and not completed; pin.AutoButtonColor=pin.Active; pin.BackgroundColor3=if pin.Active then C.active else C.locked
 end
@@ -183,7 +225,12 @@ local function refresh()
   if v.button.Visible and not v.iconBuilt then icon(v.button,n); v.iconBuilt=true end
   v.button.BackgroundColor3=if done[id] then C.done elseif Rules.unlocked(n,done) then C.active else C.locked
   v.outline.Color=if id==selected then C.gold elseif done[id] then Color3.fromRGB(140,174,100) else C.edge
-  v.outline.Thickness=if id==selected then 2.5 else 1
+  local chosen=id==selected
+  if chosen~=v.chosen then
+   v.chosen=chosen
+   if chosen then v.outline.Thickness=4 end
+   Motion.tween(v.outline,.23,{Thickness=if chosen then 2.5 else 1})
+  end
   v.mark.Text=if done[id] then "✓" elseif state and state.pinned==id then "◆" else ""
  end
  for _,l in ipairs(lines) do l.frame.Visible=Rules.revealed(Rules.byId[l.parent],done) and Rules.revealed(Rules.byId[l.child],done); l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
@@ -208,9 +255,9 @@ local function build()
  for _,n in ipairs(Rules.nodes) do local parents=table.clone(n.parents); for _,id in ipairs(n.anyParents or {}) do table.insert(parents,id) end; for _,parent in ipairs(parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
  for _,n in ipairs(Rules.nodes) do
   local b=button(scroll,"",UDim2.fromOffset(57,57),UDim2.fromOffset(0,0),14)
-  local rim=stroke(b,C.edge,1); b.Visible=false
+  local rim=stroke(b,C.edge,1); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; b.Visible=false
   local mark=text(b,"",UDim2.fromOffset(18,18),UDim2.new(1,-20,0,0),13,16); mark.TextColor3=C.gold
-  nodes[n.id]={button=b,outline=rim,mark=mark}
+  nodes[n.id]={button=b,outline=rim,mark=mark,chosen=false}
   b.Activated:Connect(function() if Rules.revealed(n,done) then selected=n.id; refresh() end end)
  end
  layout()
@@ -218,8 +265,10 @@ end
 local function setOpen(value)
  if value and (workspace:GetAttribute("WildsFreeWorld") or player:GetAttribute("WildsTerminalOpen") or not state or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or not workspace:GetAttribute("WorldReady") or player:GetAttribute("WildsTransition")) then return end
  shade.Visible=value; gui.DisplayOrder=if value then 32 else 25; player:SetAttribute("WildsAchievementsOpen",value)
- if value then toast.Visible=false end
  if value then
+  shade.BackgroundTransparency=.78
+  Motion.tween(shade,.18,{BackgroundTransparency=.2})
+  Motion.enter(panel)
   selected=state.pinned or selected; build()
   local size=scroll.AbsoluteWindowSize
   local vx,vy=0,0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then vx=math.max(vx,n.x); vy=math.max(vy,n.y) end end
@@ -228,7 +277,7 @@ local function setOpen(value)
   local n=Rules.byId[selected]
   if n then scroll.CanvasPosition=Vector2.new(math.max(0,16+n.x*90*zoom-scroll.AbsoluteWindowSize.X/2),math.max(0,16+n.y*90*zoom-scroll.AbsoluteWindowSize.Y/2)) end
  end
- updateTracker(); if not value then toastNext() end
+ updateTracker(); toastNext()
 end
 openTree.Activated:Connect(function() setOpen(true) end)
 body.Activated:Connect(function() setOpen(true) end)
@@ -244,12 +293,12 @@ end)
 event.OnClientEvent:Connect(function(data,new)
  if type(data)~="table" or type(data.progress)~="table" then return end
  state=data; refresh(); if made then layout() end
- if type(new)=="table" then for _,id in ipairs(new) do if Rules.byId[id] then table.insert(queue,id) end end; toastNext() end
+ if type(new)=="table" then for _,id in ipairs(new) do if Rules.byId[id] then table.insert(queue,{id=id}) end end; toastNext() end
 end)
 local function visibility()
  if shade.Visible and (player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") or not workspace:GetAttribute("WorldReady")) then setOpen(false) end
  updateTracker()
- if player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsTransition") then toast.Visible=false else toastNext() end
+ toastNext()
 end
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(visibility)
 player:GetAttributeChangedSignal("WildsSpawnReady"):Connect(visibility)

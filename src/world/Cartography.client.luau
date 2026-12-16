@@ -5,6 +5,7 @@ local UIS=game:GetService("UserInputService")
 local Run=game:GetService("RunService")
 local p=Players.LocalPlayer
 local event=RS:WaitForChild("CartographyEvent")
+local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local Rules=require(RS:WaitForChild("MapRules"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local Language=require(RS:WaitForChild("Language"))
@@ -17,7 +18,7 @@ local function frame(parent,size,pos,color,z)
 end
 local function button(parent,value,size,pos,z)
  local o=Instance.new("TextButton"); o.Size=size; o.Position=pos; o.Text=value; o.Font=Enum.Font.GothamBold; o.TextSize=12; o.TextColor3=C.text; o.BackgroundColor3=C.panel; o.BorderSizePixel=0; o.ZIndex=z or 3; o.Parent=parent
- local r=Instance.new("UICorner"); r.CornerRadius=UDim.new(0,5); r.Parent=o; return o
+ local r=Instance.new("UICorner"); r.CornerRadius=UDim.new(0,5); r.Parent=o; Motion.button(o); return o
 end
 local function label(parent,value,size,pos,z)
  local o=Instance.new("TextLabel"); o.Size=size; o.Position=pos; o.Text=value; o.Font=Enum.Font.GothamMedium; o.TextSize=11; o.TextColor3=C.text; o.BackgroundTransparency=1; o.ZIndex=z or 3; o.Parent=parent; return o
@@ -98,9 +99,9 @@ local function relayout()
 end
 local function layerText()
  miniLayer.Text=if selected=="deep" then "P" elseif selected=="cave" then "C" else "S"
- surface.BackgroundColor3=if selected=="surface" then Color3.fromRGB(73,101,75) else C.panel
- cave.BackgroundColor3=if selected=="cave" then Color3.fromRGB(73,101,75) else C.panel
- deep.BackgroundColor3=if selected=="deep" then Color3.fromRGB(70,100,147) else C.panel
+ Motion.tween(surface,.16,{BackgroundColor3=if selected=="surface" then Color3.fromRGB(73,101,75) else C.panel})
+ Motion.tween(cave,.16,{BackgroundColor3=if selected=="cave" then Color3.fromRGB(73,101,75) else C.panel})
+ Motion.tween(deep,.16,{BackgroundColor3=if selected=="deep" then Color3.fromRGB(70,100,147) else C.panel})
 end
 local function setLayer(which,automatic)
  selected=which; follow=automatic
@@ -116,6 +117,7 @@ local function setOpen(value)
  if value and blocked() then return end
  if full==value then return end
  full=value; shade.Visible=value
+ if full then Motion.enter(fullHost) end
  canvas.Parent=if value then fullHost else miniHost
  if value then local a,b,c,d=area(); local sz=fullHost.AbsoluteSize; local fit=HUD.spans(b-a,d-c,math.max(1,sz.X)/math.max(1,sz.Y),1); center=ownPosition(); zoom=math.clamp(fit/1500,1.5,Rules.MaxZoom) end
  gui.DisplayOrder=if value then 45 else 26
@@ -134,7 +136,10 @@ local function changeZoom(mult)
 end
 minus.Activated:Connect(function() changeZoom(.8) end)
 plus.Activated:Connect(function() changeZoom(1.25) end)
-recenter.Activated:Connect(function() center=ownPosition(); dirty=true end)
+recenter.Activated:Connect(function()
+ center=ownPosition(); dirty=true
+ recenter.TextColor3=C.gold; Motion.tween(recenter,.5,{TextColor3=C.text})
+end)
 local function visibility()
  if full and blocked() then setOpen(false) end
  relayout()

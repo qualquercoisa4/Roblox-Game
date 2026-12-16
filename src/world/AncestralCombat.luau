@@ -136,6 +136,9 @@ function R.fists(p,dir)
 end
 local function makeMinion(at)
  local m=Instance.new("Model"); m.Name="AncestralTreeWarrior"
+ -- Deliver the complete rest pose together for the decorative client rig.
+ m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ m:SetAttribute("SproutAt",workspace:GetServerTimeNow())
  local root=part(m,"Pivot",V(.1,.1,.1),CFrame.new(at),bark); root.Transparency=1; m.PrimaryPart=root
  local function box(n,x,y,z,sx,sy,sz,col,mat,rz)
   return part(m,n,V(sx,sy,sz),CFrame.new(at+V(x,y,z))*CFrame.Angles(0,0,rz or 0),col,mat)
@@ -223,19 +226,15 @@ local function tickMinions(dt,contexts)
    if floor and not wall then e.pos=floor.Position end
   end
   local cf=CFrame.lookAt(e.pos,e.pos+direction)
-  e.model:PivotTo(cf*CFrame.new(0,if delta.Magnitude>4 then math.sin(now*14)*.08 else 0,0))
+  e.model:PivotTo(cf)
   if v and now>=e.next and delta.Magnitude<30 and clear(c,e.pos+V(0,1.8,0),target,e.target) then
    e.next=now+.85; e.serial+=1
    local boosted=if marked(e,e.target) then 1.3 else 1
    if delta.Magnitude<5.5 and math.abs(target.Y-e.pos.Y)<6 and e.serial%2==1 then
-    -- Brief visible punch, with a short arm thrust; no physics body.
-    local fist=e.model:FindFirstChild("Fist"); if fist then
-     local from=e.model:GetPivot():ToObjectSpace(fist.CFrame)
-     fist.CFrame=fist.CFrame+direction*.65
-     task.delay(.12,function() if fist.Parent and e.model.Parent then fist.CFrame=e.model:GetPivot()*from end end)
-    end
+    e.model:SetAttribute("PunchAt",workspace:GetServerTimeNow())
     hit(p,e.target,18*boosted,e.pos,"autoseeder")
    else
+    e.model:SetAttribute("SporeAt",workspace:GetServerTimeNow())
     local at=e.pos+V(0,2.1,0)
     projectile(p,at,unit(target-at),"spore",13*boosted,"autoseeder")
    end

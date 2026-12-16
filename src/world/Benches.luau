@@ -91,7 +91,7 @@ function B.place(player,point,turn,kind,candidate)
  records[id]={p={pos.X,pos.Y,pos.Z},angle=angle,kind=kind}
  if kind=="furnace" then records[id].state=F.new() end
  spawn(id,records[id])
- return true,if kind=="furnace" then "Fornalha posicionada." elseif kind=="anvil" then "Bigorna posicionada." elseif kind=="loom" then "Tear posicionado." else "Bancada posicionada."
+ return true,if kind=="furnace" then "Fornalha posicionada." elseif kind=="anvil" then "Bigorna posicionada." elseif kind=="loom" then "Tear posicionado." else "Bancada posicionada.",pos
 end
 function B.demolitionTarget(player,point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") or typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end

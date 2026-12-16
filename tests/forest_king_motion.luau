@@ -3,7 +3,10 @@ assert(#M.Clips==14)
 for _,c in ipairs(M.Clips) do
  for i=0,200 do
   local p=M.sample(c.id,c.duration*i/200)
-  assert(p.body.X==p.body.X and p.root.Y==p.root.Y and p.jaw==p.jaw)
+  assert(p.body.Magnitude<30 and p.root.Magnitude<=35 and math.abs(p.jaw)<1)
+  assert(math.abs(p.crown)<.21 and math.abs(p.yaw)<.25)
+  assert(p.marker==(p.warning~=nil))
+  if p.marker then assert(p.warning>=0 and p.warning<=1) end
   assert(#p.hand==2 and #p.arm==2 and p.shots>=0 and p.shots<=5)
  end
 end
@@ -27,4 +30,53 @@ for i=1,5 do assert(M.sample("spit",M.SpitFirst+(i-1)*M.SpitInterval+.01).shots=
 assert(M.sample("grab",.7).hand[1].Y>4)
 local d=M.sample("death",2.6); assert(d.body.Y< -4 and d.pitch<-.7 and not d.independentArms)
 assert(M.sample("death",3.65).fade==1)
-print("Forest King preview timeline and continuity OK")
+
+-- The server uses root.Y for its physical hitbox. Additional body motion
+-- must never change the launch, parabola, landing or warning window.
+local function flight(id,start,launch,duration,height)
+ local previous=-1
+ for i=0,119 do
+  local t=(launch+duration)*i/120
+  local p=M.sample(id,start+t+.000001)
+  assert(p.marker and p.warning>previous)
+  previous=p.warning
+  local q=math.clamp((t-launch)/duration,0,1)
+  assert(math.abs(p.root.Y-height*4*q*(1-q))<.001)
+ end
+ local land=M.sample(id,start+launch+duration+.000001)
+ assert(not land.marker and land.root.Y==0 and land.dust>0)
+end
+for i=0,2 do flight("slam",1.81*i,.48,.85,17) end
+flight("pursuit",0,.4,1.28,35)
+
+for id,times in pairs({
+ idle={120},charge={.9,3.55},grab={.22,.75,.85,1.27},
+ spit={.62,1.05,1.95,3.35,6.6},direct={.62,1.05,1.77},
+ pursuit={.4,1.68,2.08},death={.65,2.1,2.55},
+}) do
+ for _,t in ipairs(times) do
+  local left=M.sample(id,t-.00001)
+  local right=M.sample(id,if id=="idle" then 0 else t+.00001)
+  assert((left.body-right.body).Magnitude<.01,id.." torso pops")
+  for i=1,2 do assert((left.hand[i]-right.hand[i]).Magnitude<.01,id.." hand pops") end
+  for _,field in ipairs({"jaw","crown","roll","pitch","yaw"}) do
+   assert(math.abs(left[field]-right[field])<.01,id.." "..field.." pops")
+  end
+ end
+end
+
+for _,id in ipairs({"charge","walk"}) do
+ local start=if id=="charge" then .9 else 0
+ local contacts=0
+ for i=0,260 do
+  local p=M.sample(id,start+i*.01)
+  assert(math.min(p.hand[1].Y,p.hand[2].Y)==0,"one hand must support the torso")
+  if p.contact and p.contact~=contacts then
+   assert(p.contact==contacts+1 and p.side==1+p.contact%2)
+   assert(p.hand[p.side].Y==0 and p.wrist[p.side]==0)
+   contacts=p.contact
+  end
+ end
+ assert(contacts>=(if id=="charge" then 8 else 3))
+end
+print("Forest King timeline, root trajectory, landing cues, alternating support and pose continuity OK")

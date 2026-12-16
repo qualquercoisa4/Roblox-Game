@@ -6,8 +6,12 @@ local Players=game:GetService("Players")
 local Motion=require(RS:WaitForChild("ForestKingMotion"))
 local Art=require(RS:WaitForChild("ForestKingArt"))
 local Items=require(RS:WaitForChild("ItemModels"))
+local Shards=require(RS:WaitForChild("LocalShards"))
 local player=Players.LocalPlayer
 local V=Vector3.new
+local C=Color3.fromRGB
+local bark={colors={C(123,85,52),C(181,123,64),C(229,183,109)},size=V(.16,.36,1.02),speed=11,gravity=53,life=.62}
+local leaves={colors={C(97,146,65),C(145,188,82),C(199,202,91)},size=V(.09,.49,.77),speed=8,gravity=20,life=.84}
 local folder=workspace:WaitForChild("WildsCreatures")
 local effects=Instance.new("Folder"); effects.Name="LocalForestKing"; effects.Parent=workspace
 local function show(m,visible) local parent=if visible then effects else nil; if m.Parent~=parent then m.Parent=parent end end
@@ -24,23 +28,69 @@ local function worldBase(model,root)
  if heading.Magnitude<.01 then heading=V(0,0,-1) end
  return CFrame.lookAt(at,at+heading)
 end
+-- Four quarter circles on the existing horizontal warning disc. Its outer
+-- edge always marks the exact hit radius. An inner line counts up to impact.
+local function warningRing(marker,color,width)
+ local points,arcs={},{}
+ for i=1,4 do
+  local a=Instance.new("Attachment"); a.Parent=marker; points[i]=a
+ end
+ for i=1,4 do
+  local arc=Instance.new("Beam"); arc.Attachment0=points[i]; arc.Attachment1=points[i%4+1]
+  arc.Width0=width; arc.Width1=width; arc.Color=ColorSequence.new(color)
+  arc.FaceCamera=true; arc.Segments=8; arc.LightEmission=.52
+  arc.Transparency=NumberSequence.new(.15); arc.Enabled=false; arc.Parent=marker
+  arcs[i]=arc
+ end
+ local previous=0
+ return function(radius)
+  if previous==radius then return end
+  for i,arc in ipairs(arcs) do
+   if radius>0 then
+    -- In the cylinder's local YZ plane, X points up.
+    local a=i*math.pi*.5; local s,c=math.sin(a),math.cos(a)
+    points[i].CFrame=CFrame.fromMatrix(V(.15,c*radius,s*radius),V(0,-s,c),Vector3.xAxis)
+    arc.CurveSize0=radius*.552285; arc.CurveSize1=arc.CurveSize0
+   end
+   if (previous>0)~=(radius>0) then arc.Enabled=radius>0 end
+  end
+  previous=radius
+ end
+end
+local function transition(p,from,q)
+ p.body=from.body:Lerp(p.body,q)
+ p.pitch+=(from.pitch-p.pitch)*(1-q)
+ p.roll+=(from.roll-p.roll)*(1-q)
+ p.yaw+=(from.yaw-p.yaw)*(1-q)
+ p.crown+=(from.crown-p.crown)*(1-q)
+ p.jaw+=(from.jaw-p.jaw)*(1-q)
+ for i=1,2 do
+  p.hand[i]=from.hand[i]:Lerp(p.hand[i],q)
+  p.wrist[i]+=(from.wrist[i]-p.wrist[i])*(1-q)
+ end
+end
 local function create(model,root)
  local scale=model:GetAttribute("KingScale") or (30.25/19.25)
  local king=Art.forestKing(CFrame.identity)
- local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=king:WaitForChild("Torso")
+ local crown=king:WaitForChild("Torso"):WaitForChild("Crown")
+ local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=crown
  local base=worldBase(model,root)
  local torso=king:WaitForChild("Torso")
 local jaw=torso:WaitForChild("Face"):WaitForChild("JawHinge")
 local function localPosition(m) return m:GetPivot().Position end
 local bodyPivot=localPosition(torso)
 local jawPivot=localPosition(jaw)
+local crownPivot=localPosition(crown)
 -- Each BasePart belongs to exactly one rigid region, including nested decorative models.
 local parts,original,region,frames={},{},{},{}
 local currentFade=0
 local function add(m,skip,id)
  for _,p in ipairs(m:GetDescendants()) do
   if p:IsA("BasePart") and not (skip and p:IsDescendantOf(skip)) then
-   table.insert(parts,p); table.insert(original,p.CFrame); table.insert(region,id); table.insert(frames,p.CFrame); p.Size*=scale
+   local joint=if id==1 and p:IsDescendantOf(crown) then 9 else id
+   local cf=p.CFrame
+   table.insert(parts,p); table.insert(original,CFrame.new(cf.Position*scale)*cf.Rotation)
+   table.insert(region,joint); table.insert(frames,p.CFrame); p.Size*=scale
   end
  end
 end
@@ -85,8 +135,9 @@ local function scaled(cf)
 end
 local function transform(p,apply)
  local root=CFrame.new(p.root)
- local body=CFrame.new(p.body)*about(bodyPivot,CFrame.Angles(p.pitch,0,p.roll))
+ local body=CFrame.new(p.body)*about(bodyPivot,CFrame.Angles(p.pitch,p.yaw,p.roll))
  local joints={root*body,root*body*about(jawPivot,CFrame.Angles(p.jaw,0,0))}
+ joints[9]=joints[1]*about(crownPivot,CFrame.Angles(p.crown,0,-p.roll*.25))
  local wrists={}
  for i,arm in ipairs(arms) do
   local separate=p.independentArms or p.arm[i].Magnitude>.0001 or math.abs(p.armRoll[i])>.0001
@@ -114,7 +165,10 @@ local function transform(p,apply)
   wrists[i]=joints[arm.id+2]*CFrame.new(arm.c)
  end
  if apply~=false then
-  for i=1,#parts do frames[i]=scaled(joints[region[i]]*original[i]) end
+  -- Uniform scale distributes over the joint and its local rest transform.
+  -- Convert nine joints into world space, not each of the rig's facets.
+  for i=1,9 do joints[i]=scaled(joints[i]) end
+  for i=1,#parts do frames[i]=joints[region[i]]*original[i] end
   workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
   local fade=p.fade or 0
   if math.abs(fade-currentFade)>.015 or (fade==0 and currentFade~=0) then
@@ -148,22 +202,50 @@ end
 
  -- A physical tree remains visible until the authoritative cut; only the held copy is local.
  show(tree,false); tree:ScaleTo(scale)
- local treeParts=tree:GetDescendants()
  local groundMini=Items.make("strange_miniature",false); groundMini.Name="PlantedMiniature"; groundMini:ScaleTo(1.25)
  for _,p in ipairs(groundMini:GetDescendants()) do if p:IsA("BasePart") then p.CanQuery=false; p.CanCollide=false; p.CanTouch=false end end
  show(groundMini,false)
  local marker=piece(effects,"LandingWarning",V(.08,26.4,26.4),base,Color3.fromRGB(235,121,43),Enum.Material.Neon,Enum.PartType.Cylinder); marker.Transparency=1
+ local rim=warningRing(marker,Color3.fromRGB(255,133,61),.38)
+ local clock=warningRing(marker,Color3.fromRGB(255,227,158),.21)
  local dustRoot=piece(effects,"DustOrigin",V(.1,.1,.1),base,wood); dustRoot.Transparency=1
- local dust=Instance.new("ParticleEmitter"); dust.Texture="rbxasset://textures/particles/smoke_main.dds"; dust.Rate=0; dust.Enabled=false; dust.Lifetime=NumberRange.new(.35,.8); dust.Speed=NumberRange.new(12,23); dust.SpreadAngle=Vector2.new(180,35); dust.Acceleration=V(0,-25,0); dust.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.4),NumberSequenceKeypoint.new(1,5.5)}); dust.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.3),NumberSequenceKeypoint.new(1,1)}); dust.Color=ColorSequence.new(Color3.fromRGB(157,122,81)); dust.Parent=dustRoot
- local token,lastDust,last=-1,0,0
+ local dust=Instance.new("ParticleEmitter"); dust.Texture="rbxasset://textures/particles/smoke_main.dds"
+ dust.Rate=0; dust.Enabled=false; dust.Lifetime=NumberRange.new(.35,.72); dust.Speed=NumberRange.new(10,20)
+ dust.SpreadAngle=Vector2.new(88,88); dust.Acceleration=V(0,-23,0); dust.Rotation=NumberRange.new(-180,180)
+ dust.Size=NumberSequence.new(1.1,5); dust.Transparency=NumberSequence.new(.53,1)
+ dust.Color=ColorSequence.new(Color3.fromRGB(137,99,62),Color3.fromRGB(205,178,122)); dust.Parent=dustRoot
+ local sap=Instance.new("ParticleEmitter"); sap.Texture="rbxasset://textures/particles/sparkles_main.dds"
+ sap.Enabled=false; sap.Rate=0; sap.Lifetime=NumberRange.new(.36,.78); sap.Speed=NumberRange.new(6,17)
+ sap.SpreadAngle=Vector2.new(78,78); sap.Acceleration=V(0,-28,0); sap.RotSpeed=NumberRange.new(-145,145)
+ sap.Color=ColorSequence.new(Color3.fromRGB(255,229,146),Color3.fromRGB(166,214,104))
+ sap.LightEmission=.55; sap.Size=NumberSequence.new(.62,.13); sap.Transparency=NumberSequence.new(.05,1); sap.Parent=dustRoot
+ local function burst(at,count,glints)
+  dustRoot.CFrame=CFrame.new(at)
+  if count>0 then dust:Emit(count) end
+  if glints>0 then sap:Emit(glints) end
+ end
+ local token,lastDust,lastStep,lastBite,lastShot,last=-1,0,0,0,0,0
+ local previous,from
  local function update(dt,now,distance)
+  local targetBase=worldBase(model,root)
+  base=base:Lerp(targetBase,1-math.exp(-dt*26))
+  if now-last<(if distance>105 then 1/18 else 1/30) then return end
   local id,start=parse(model); local t=math.max(0,now-start)
   local pose=Motion.sample(id,if id=="idle" then now%120 else t)
-  local targetBase=worldBase(model,root)
-  base=base:Lerp(targetBase,math.clamp(dt*20,0,1))
-  if now-last<(if distance>105 then 1/18 else 1/30) then return end
+  local recent=now-last<.24
   last=now
-  if token~=start then token=start; lastDust=0 end
+  if token~=start then
+   token=start; lastDust=0; lastStep=0; lastBite=0; lastShot=0
+   from=if recent then previous else nil
+  end
+  if from and t<.16 then transition(pose,from,smooth(0,.16,t)) else from=nil end
+  -- Server-confirmed hits briefly jolt the canopy. Keep both hand targets,
+  -- the mouth and the server's jump trajectory untouched.
+  local sinceHit=now-(model:GetAttribute("HitAt") or 0)
+  if id~="death" and sinceHit>=0 and sinceHit<.27 then
+   pose.crown+=.082*math.sin(sinceHit*27)*(1-smooth(0,.27,sinceHit))
+  end
+  previous=pose
   if not king.Parent then king.Parent=effects end
   local wrists,body=transform(pose)
   local origin=model:GetAttribute("TreeOrigin")
@@ -189,11 +271,38 @@ end
   end
   local goal=model:GetAttribute("LandingGoal")
   if pose.marker and typeof(goal)=="Vector3" then
-   marker.Size=V(.08,if id=="pursuit" then 17.6 else 26.4,if id=="pursuit" then 17.6 else 26.4)
-   marker.CFrame=CFrame.new(goal+V(0,.10,0))*CFrame.Angles(0,0,math.pi/2); marker.Transparency=.78
-  else marker.Transparency=1 end
-  if pose.dust>0 and pose.dust~=lastDust then
-   dustRoot.CFrame=base*CFrame.new(0,.5,0); dust:Emit(if id=="death" then 50 else 30); lastDust=pose.dust
+   local radius=if id=="pursuit" then 8.8 else 13.2
+   marker.Size=V(.08,2*radius,2*radius)
+   marker.CFrame=CFrame.new(goal+V(0,.10,0))*CFrame.Angles(0,0,math.pi/2)
+   marker.Transparency=.83-.21*smooth(.55,1,pose.warning)
+   rim(radius); clock(radius*(.08+.92*pose.warning))
+  else marker.Transparency=1; rim(0); clock(0) end
+  if pose.dust>0 and pose.dust~=lastDust and id~="direct" then
+   lastDust=pose.dust
+   if recent or t<.3 then
+    local pos=base.Position
+    if id=="emerge" and pose.dust<3 then pos=base:PointToWorldSpace(V(if pose.dust==1 then -7 else 7,0,-3)*scale)
+    elseif id=="death" and pose.dust==2 then pos+=base.LookVector*7
+    elseif (id=="pursuit" or id=="slam") and typeof(goal)=="Vector3" then pos=goal end
+    local near=distance<120
+    burst(pos+V(0,.55,0),if near then (if id=="death" then 33 else 22) else 9,if near then 12 else 0)
+    Shards.emit(pos+V(0,.75,0),leaves,10,V(0,4,0),1.4)
+   end
+  end
+  if pose.contact and lastStep~=pose.contact then
+   lastStep=pose.contact
+   if recent and distance<108 then
+    local palm=wrists[pose.side].Position
+    burst(V(palm.X,base.Position.Y+.4,palm.Z),if id=="charge" then 8 else 4,0)
+   end
+  end
+  if (pose.bites and pose.bites~=lastBite) or pose.shots>lastShot then
+   lastBite=pose.bites or 0; lastShot=pose.shots
+   if recent and distance<120 then
+    local mouth=body:PointToWorldSpace(V(0,8.2,-4.7)*scale)
+    burst(mouth,2,5)
+    Shards.emit(mouth,bark,5,base.LookVector*(if pose.bites then 3 else 14),.82)
+   end
   end
   local planted=id=="emerge" and t<2.1
   show(groundMini,planted); if planted then groundMini:PivotTo(base*CFrame.new(0,.6,0)) end
@@ -209,6 +318,7 @@ local bg=Instance.new("Frame"); bg.AnchorPoint=Vector2.new(.5,0); bg.Position=UD
 local size=Instance.new("UISizeConstraint"); size.MaxSize=Vector2.new(570,46); size.MinSize=Vector2.new(220,46); size.Parent=bg
 local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(111,139,76); stroke.Thickness=1.5; stroke.Parent=bg
 local bar=Instance.new("Frame"); bar.Position=UDim2.fromOffset(5,22); bar.Size=UDim2.new(1,-10,0,18); bar.BackgroundColor3=Color3.fromRGB(54,26,23); bar.BorderSizePixel=0; bar.Parent=bg
+local lost=Instance.new("Frame"); lost.BackgroundColor3=C(218,145,68); lost.BorderSizePixel=0; lost.Parent=bar
 local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(1,1); fill.BackgroundColor3=Color3.fromRGB(174,48,42); fill.BorderSizePixel=0; fill.Parent=bar
 local function label(parent,text,pos,size,font)
  local l=Instance.new("TextLabel"); l.Text=text; l.Position=pos; l.Size=size; l.BackgroundTransparency=1; l.Font=Enum.Font.GothamBold; l.TextColor3=Color3.fromRGB(245,239,215); l.TextSize=font; l.Parent=parent; return l
@@ -221,19 +331,35 @@ if game:GetService("UserInputService").TouchEnabled then
  bar.Position=UDim2.fromOffset(5,17); bar.Size=UDim2.new(1,-10,0,13); health.TextSize=10
 end
 local tracked,state=nil,nil
+local displayed,previousHp
+local shots={}
 local function discover(m)
  if m:IsA("Model") and m:GetAttribute("CreatureKind")=="forest_king" then tracked=m end
+ if m.Name=="KingProjectile" then shots[m]=m:FindFirstChild("Core") end
 end
 for _,m in ipairs(folder:GetChildren()) do discover(m) end
 folder.ChildAdded:Connect(discover)
-folder.DescendantAdded:Connect(function(p) if p.Name=="CreatureRoot" and p.Parent then discover(p.Parent) end end)
-folder.ChildRemoved:Connect(function(m) if tracked==m then tracked=nil end end)
+folder.DescendantAdded:Connect(function(p)
+ if p.Name=="CreatureRoot" and p.Parent then discover(p.Parent)
+ elseif p.Name=="Core" and p.Parent and p.Parent.Name=="KingProjectile" then shots[p.Parent]=p end
+end)
+folder.ChildRemoved:Connect(function(m)
+ if tracked==m then tracked=nil end
+ -- End a thrown tree's effect at its last replicated position. The actual
+ -- flight can end much earlier than the preview clip.
+ local core=shots[m]; shots[m]=nil
+ if core and core:IsA("BasePart") and state and player:GetAttribute("WildsLayer")=="surface" then
+  local large=core.Size.X>8
+  Shards.emit(core.Position,bark,if large then 11 else 5)
+  if large then Shards.emit(core.Position,leaves,8) end
+ end
+end)
 Run.RenderStepped:Connect(function(dt)
  local camera=workspace.CurrentCamera; local root=tracked and tracked:FindFirstChild("CreatureRoot")
  local same=player:GetAttribute("WildsLayer")=="surface"
  local distance=if root and camera then (root.Position-camera.CFrame.Position).Magnitude else math.huge
- if state and (not same or state.model~=tracked or not root or distance>260) then state.dispose(); state=nil end
- if same and root and distance<240 then
+ if state and (not same or state.model~=tracked or state.root~=root or distance>260) then state.dispose(); state=nil end
+ if same and root and (state or distance<240) then
   if not state then state=create(tracked,root) end
   state.update(dt,workspace:GetServerTimeNow(),distance)
  end
@@ -242,6 +368,11 @@ Run.RenderStepped:Connect(function(dt)
  gui.Enabled=visible and not player:GetAttribute("WildsInventoryOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTerminalOpen")
  if visible then
   local hp=tracked:GetAttribute("Health") or 0; local max=math.max(1,tracked:GetAttribute("MaxHealth") or 1)
-  fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); health.Text=string.format("%d / %d",math.ceil(hp),max)
- end
+  local ratio=math.clamp(hp/max,0,1)
+  if displayed~=tracked or previousHp<ratio then previousHp=ratio end
+  displayed=tracked
+  previousHp=ratio+(previousHp-ratio)*math.exp(-dt*6)
+  lost.Size=UDim2.fromScale(previousHp,1)
+  fill.Size=UDim2.fromScale(ratio,1); health.Text=string.format("%d / %d",math.ceil(hp),max)
+ else displayed=nil end
 end)

@@ -1,5 +1,7 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local GuiService=game:GetService("GuiService")
+local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local player=Players.LocalPlayer
 local event=RS:WaitForChild("WorldEvent")
 local gui=Instance.new("ScreenGui")
@@ -22,28 +24,71 @@ local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(
 local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
 local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(65,143,235); manaFill.Parent=manaBox
 local manaText=label(manaBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); manaText.ZIndex=2
+
+-- The numbers update immediately. A light strip marks the amount just lost
+-- or gained. Reuse the same strip and let small passive ticks pass quietly.
+local function meter(fill,text,loss,gain)
+ local strip=Instance.new("Frame")
+ strip.Name="Change"; strip.BackgroundColor3=loss; strip.BorderSizePixel=0
+ strip.Size=UDim2.fromScale(0,1); strip.ZIndex=1; strip.Parent=fill.Parent
+ fill.ZIndex=2; text.ZIndex=3; text.TextStrokeTransparency=.63
+ local tint=Instance.new("UIGradient"); tint.Rotation=90
+ tint.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(.79,.76,.76)); tint.Parent=fill
+ local last,animation
+ return function(fraction,reset)
+  if last==fraction and not reset then return end
+  local delta=fraction-(last or fraction)
+  last=fraction
+  local size=UDim2.fromScale(fraction,1)
+  if animation then animation:Cancel(); animation=nil end
+  if reset or math.abs(delta)<.015 or not fill.Parent.Visible or GuiService.ReducedMotionEnabled then
+   fill.Size=size; strip.Size=size
+  elseif delta<0 then
+   strip.BackgroundColor3=loss
+   fill.Size=size
+   animation=Motion.tween(strip,.53,{Size=size})
+  else
+   strip.BackgroundColor3=gain
+   strip.Size=size
+   animation=Motion.tween(fill,.32,{Size=size})
+  end
+ end
+end
+local healthMeter=meter(healthFill,healthText,Color3.fromRGB(255,177,111),Color3.fromRGB(147,206,117))
+local hungerMeter=meter(hungerFill,hungerText,Color3.fromRGB(224,130,61),Color3.fromRGB(246,215,117))
+local manaMeter=meter(manaFill,manaText,Color3.fromRGB(139,216,248),Color3.fromRGB(146,224,228))
 local function drawMana()
  local n=player:GetAttribute("WildsMana") or 50
- manaFill.Size=UDim2.fromScale(math.clamp(n/50,0,1),1); manaText.Text=string.format("%.0f / 50",n)
+ manaMeter(math.clamp(n/50,0,1)); manaText.Text=string.format("%.0f / 50",n)
  manaBox.Visible=healthBox.Visible and player:GetAttribute("WildsManaUnlocked")==true
 end
 player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
 local poisonText=label(gui,"Envenenado",UDim2.fromOffset(146,18),UDim2.fromOffset(12,136),12); poisonText.TextColor3=Color3.fromRGB(155,232,96); poisonText.Visible=false
+poisonText:GetPropertyChangedSignal("Visible"):Connect(function()
+ if not poisonText.Visible then return end
+ poisonText.TextColor3=Color3.fromRGB(232,255,172)
+ Motion.tween(poisonText,.7,{TextColor3=Color3.fromRGB(155,232,96)})
+end)
 local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
- hungerFill.Size=UDim2.fromScale(math.clamp(h/20,0,1),1)
+ hungerMeter(math.clamp(h/20,0,1))
  hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(210,146,52)
  hungerText.Text=string.format("🍖 %.0f / 20",h)
 end
 player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
  local h=c:WaitForChild("Humanoid",10); if not h then return end
- local function draw() if player.Character~=c then return end; healthFill.Size=UDim2.fromScale(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),1); healthText.Text="♥ "..math.ceil(h.Health).." / "..math.ceil(h.MaxHealth) end
+ local initial=true
+ local function draw()
+  if player.Character~=c then return end
+  healthMeter(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),initial)
+  initial=false
+  healthText.Text="♥ "..math.ceil(h.Health).." / "..math.ceil(h.MaxHealth)
+ end
  h.HealthChanged:Connect(draw); h:GetPropertyChangedSignal("MaxHealth"):Connect(draw); draw()
 end
 player.CharacterAdded:Connect(health); if player.Character then task.spawn(health,player.Character) end
 local UIS=game:GetService("UserInputService")
-local GuiService=game:GetService("GuiService")
 local Language=require(RS:WaitForChild("Language"))
 local Teleport=game:GetService("TeleportService")
 local menuOpen,settingsOpen,waiting=false,false,false
@@ -57,7 +102,7 @@ local function button(parent,txt,size,pos,color)
  local b=Instance.new("TextButton"); b.Size=size; b.Position=pos
  b.Text=txt; b.TextColor3=Color3.fromRGB(245,234,211); b.TextSize=15; b.Font=Enum.Font.GothamBold
  b.BackgroundColor3=color or Color3.fromRGB(65,65,48); b.TextWrapped=true; b.Parent=parent
- round(b,7); return b
+ round(b,7); Motion.button(b); return b
 end
 local pause=button(gui,"Ⅱ",UDim2.fromOffset(42,38),UDim2.new(1,-55,0,13),Color3.fromRGB(40,48,37))
 local function positionPause()
@@ -106,6 +151,11 @@ local function setMenu(value)
  if player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen") then return end
  if waiting and not value then return end
  menuOpen=value; shade.Visible=value; settingsOpen=false
+ if value then
+  shade.BackgroundTransparency=.82
+  Motion.tween(shade,.18,{BackgroundTransparency=.3})
+  Motion.enter(panel)
+ end
  actions.Visible=true; settings.Visible=false; heading.Text="Pausa"
  player:SetAttribute("WildsMenuOpen",value)
  if controls then if value then controls:Disable() else controls:Enable() end end
@@ -118,6 +168,7 @@ resume.Activated:Connect(function() setMenu(false) end)
 settingsButton.Activated:Connect(function()
  if waiting then return end
  settingsOpen=true; heading.Text="Configurações"; actions.Visible=false; settings.Visible=true; updateSettings()
+ Motion.enter(settings)
 end)
 restoreFree.Activated:Connect(function()
  if restoreFree.Visible and not waiting then RS:WaitForChild("FreeModeEvent"):FireServer("restoreFree") end
@@ -125,7 +176,7 @@ end)
 player:GetAttributeChangedSignal("WildsGameMode"):Connect(updateSettings)
 workspace:GetAttributeChangedSignal("WildsFreeWorld"):Connect(updateSettings)
 workspace:GetAttributeChangedSignal("WildsWorldOwner"):Connect(updateSettings)
-backSettings.Activated:Connect(function() settingsOpen=false; heading.Text="Pausa"; actions.Visible=true; settings.Visible=false end)
+backSettings.Activated:Connect(function() settingsOpen=false; heading.Text="Pausa"; actions.Visible=true; settings.Visible=false; Motion.enter(actions) end)
 languageButton.Activated:Connect(function()
  local order={"auto","pt","en","es"}; local i=table.find(order,Language.choice()) or 1
  Language.set(order[i%#order+1]); updateSettings()
@@ -175,7 +226,12 @@ event.OnClientEvent:Connect(function(msg)
 	waiting=false; menuStatus.Text=tostring(msg)
 	notice.Text=tostring(msg); serial+=1
 	local id=serial
-	task.delay(4,function() if serial==id then notice.Text="" end end)
+	Motion.enter(notice)
+	Motion.tween(notice,.12,{TextTransparency=0,TextStrokeTransparency=.35})
+	task.delay(3.7,function()
+		if serial==id and notice.Parent then Motion.tween(notice,.30,{TextTransparency=1,TextStrokeTransparency=1}) end
+	end)
+	task.delay(4,function() if serial==id and notice.Parent then notice.Text="" end end)
 end)
 local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()

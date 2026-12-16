@@ -32,6 +32,18 @@
       },
       "WildsSFX": {
         "$path": "src/shared/WildsSFX.luau"
+      },
+      "CharacterGait": {
+        "$path": "src/shared/CharacterGait.luau"
+      },
+      "CharacterRig": {
+        "$path": "src/shared/CharacterRig.luau"
+      },
+      "CharacterEffects": {
+        "$path": "src/shared/CharacterEffects.luau"
+      },
+      "InterfaceMotion": {
+        "$path": "src/shared/InterfaceMotion.luau"
       }
     },
     "ServerScriptService": {
@@ -67,6 +79,9 @@
         },
         "SFXController": {
           "$path": "src/shared/SFXController.client.luau"
+        },
+        "CharacterMotion": {
+          "$path": "src/shared/CharacterMotion.client.luau"
         }
       }
     },

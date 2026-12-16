@@ -3,13 +3,14 @@ local UIS=game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local p=Players.LocalPlayer
+local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local event=RS:WaitForChild("FreeModeEvent")
 local Language=require(RS:WaitForChild("Language"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local gui=Instance.new("ScreenGui"); gui.Name="FreeModeHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=28; gui.Parent=p:WaitForChild("PlayerGui")
 local function button(parent,txt,size,pos)
  local b=Instance.new("TextButton"); b.Text=txt; b.Size=size; b.Position=pos; b.TextColor3=Color3.fromRGB(246,236,213); b.BackgroundColor3=Color3.fromRGB(35,65,56); b.Font=Enum.Font.GothamBold; b.TextSize=12; b.BorderSizePixel=0; b.Parent=parent
- local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,6); c.Parent=b; return b
+ local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,6); c.Parent=b; Motion.button(b); return b
 end
 local terminal=button(gui,"Terminal [T]",UDim2.fromOffset(104,28),UDim2.new(.5,-52,0,64))
 local fly=button(gui,"Voar [V]",UDim2.fromOffset(64,42),UDim2.new(0,66,1,-116)); fly.AnchorPoint=Vector2.new(0,1)
@@ -38,6 +39,7 @@ local function free() return workspace:GetAttribute("WildsFreeWorld")==true and 
 local function blocked() return not free() or not ready() or p:GetAttribute("WildsMenuOpen") or p:GetAttribute("WildsMapOpen") or p:GetAttribute("WildsInventoryOpen") or p:GetAttribute("WildsAchievementsOpen") end
 local function show(value)
  if value and blocked() then return end
+ if value and not open then Motion.enter(panel) end
  open=value; panel.Visible=value; gui.DisplayOrder=if value then 60 else 28; p:SetAttribute("WildsTerminalOpen",value)
  if value and not UIS.TouchEnabled then entry:CaptureFocus() elseif not value then entry:ReleaseFocus() end
 end

@@ -26,13 +26,33 @@ local function materialKey(m)
 end
 local function onCharacter(c)
  local h=c:WaitForChild("Humanoid",10); local root=c:WaitForChild("HumanoidRootPart",10); if not h or not root or player.Character~=c then return end
+ -- Custom water uses Physics, so Roblox never plays its Swimming entry cue.
+ -- Keep one quiet native splash per avatar, with a cooldown at the shoreline.
+ local splash=Instance.new("Sound")
+ splash.Name="WildsSplash"
+ splash.SoundId="rbxasset://sounds/impact_water.mp3"
+ splash.SoundGroup=SoundService:FindFirstChild("WildsSFX")
+ splash.RollOffMinDistance=6
+ splash.RollOffMaxDistance=48
+ splash.Parent=root
+ local lastSplash=-math.huge
+ root.ChildAdded:Connect(function(child)
+  if child.Name~="WildsSwimVelocity" or not child:IsA("LinearVelocity") then return end
+  if player.Character~=c or h.Health<=0 or os.clock()-lastSplash<.86 then return end
+  lastSplash=os.clock()
+  local strength=math.clamp(-root.AssemblyLinearVelocity.Y/52,0,1)
+  splash.Volume=.11+.16*strength
+  splash.PlaybackSpeed=1.08-.16*strength
+  splash.TimePosition=0
+  splash:Play()
+ end)
  local hp=h.Health
  h.HealthChanged:Connect(function(n)
   if n<hp and player.Character==c then
    SFX.play(if n<=0 then "heavy" else "hit")
    local old=c:FindFirstChild("WildsDamageFlash"); if old then old:Destroy() end
-   local flash=Instance.new("Highlight"); flash.Name="WildsDamageFlash"; flash.Adornee=c; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromRGB(255,69,63); flash.FillTransparency=.55; flash.OutlineTransparency=1; flash.Parent=c
-   game:GetService("TweenService"):Create(flash,TweenInfo.new(.22),{FillTransparency=1}):Play(); task.delay(.25,function() flash:Destroy() end)
+   local flash=Instance.new("Highlight"); flash.Name="WildsDamageFlash"; flash.Adornee=c; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromRGB(255,69,63); flash.FillTransparency=if game:GetService("GuiService").ReducedMotionEnabled then .86 else .62; flash.OutlineColor=Color3.fromRGB(255,176,108); flash.OutlineTransparency=.46; flash.Parent=c
+   game:GetService("TweenService"):Create(flash,TweenInfo.new(.22),{FillTransparency=1,OutlineTransparency=1}):Play(); task.delay(.25,function() flash:Destroy() end)
   end
   hp=n
  end)

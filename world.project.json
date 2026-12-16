@@ -110,6 +110,9 @@
       },
       "AncestralCombat": {
         "$path": "src/world/AncestralCombat.luau"
+      },
+      "Camps": {
+        "$path": "src/world/Camps.luau"
       }
     },
     "StarterPlayer": {
@@ -179,6 +182,12 @@
           "Actions": {
             "$path": "src/world/CharacterActions.luau"
           }
+        },
+        "CampCurtains": {
+          "$path": "src/world/CampCurtains.client.luau"
+        },
+        "RecipeGuide": {
+          "$path": "src/world/RecipeGuide.client.luau"
         }
       },
       "StarterCharacterScripts": {

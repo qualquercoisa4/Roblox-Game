@@ -119,6 +119,14 @@ function M.init(fn,onDirty)
  mode=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty")); rules=Difficulty.get(mode); rank=rules.rank
  loot=function(id,n,at) fn(id,if id=="pressure_core" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
 end
+function M.campSlime(at)
+ local g=surface(at,false,"slime")
+ if not g then return false end
+ local creature=spawn("slime",g)
+ creature.dir=Vector3.zAxis; creature.velocity=Vector3.new(0,8,17); creature.grounded=false; creature.air=true; creature.timer=.8; creature.provoked=true; creature.alert=5; creature.lastSeen=at+Vector3.new(0,0,16)
+ creature.root.Parent:SetAttribute("Motion","jump")
+ return true
+end
 function M.targets() return live end
 function M.aimPoint(e,origin)
  if e.kind~="forest_king" then return e.root.Position end

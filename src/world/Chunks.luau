@@ -244,6 +244,8 @@ local function decorateAncestral(cx,cz,entry)
  tree.Parent=entry.folder
 end
 local ruinSites={}
+local campSites={}
+function Chunk.setCamps(sites) campSites=sites or {} end
 function Chunk.setRuins(sites) ruinSites=sites or {} end
 function Chunk.generate(cx,cz)
  if not Chunk.valid(cx,cz) then return end
@@ -253,6 +255,14 @@ function Chunk.generate(cx,cz)
   if not already then
    decorateAncestral(cx,cz,active.entries()[cx..":"..cz])
    Progress.decorate(cx,cz,active.entries()[cx..":"..cz])
+   for _,s in ipairs(campSites) do if s.cx==cx and s.cz==cz then
+    local entry=active.entries()[cx..":"..cz]
+    if entry then for _,obj in ipairs(entry.folder:GetChildren()) do
+     if obj:IsA("Model") or obj:IsA("BasePart") then local p=obj:GetPivot().Position; local name=string.lower(obj.Name)
+      if math.abs(p.X-s.x)<16 and math.abs(p.Z-s.z)<11 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and (name:find("tree") or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
+     end
+    end end
+   end end
    for _,s in ipairs(ruinSites) do if s.cx==cx and (s.cz==cz or (s.design==2 and s.cz+1==cz)) then
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do

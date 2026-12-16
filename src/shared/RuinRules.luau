@@ -10,6 +10,7 @@ function R.loot(rng,count)
    local idx=rng:NextInteger(1,#pool); local a=table.remove(pool,idx)
    slots[j]={id=a[1],n=rng:NextInteger(a[2],a[3])}
   end
+  slots[7]={id="patches",n=rng:NextInteger(2,5)}
   if i==guaranteed or rng:NextNumber()<.38 then slots[8]={id=accessories[rng:NextInteger(1,#accessories)],n=1} end
   out[i]=slots
  end

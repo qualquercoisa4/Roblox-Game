@@ -52,6 +52,9 @@ function H.refresh(record)
  for _,site in pairs(l.ancestralSites or {}) do
   if type(site)=="table" and type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,1) end
  end
+ for _,site in ipairs((l.camps or {}).sites or {}) do
+  if type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,0) end
+ end
  for _,site in ipairs((l.snowRuins or {}).sites or {}) do
   if type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,2) end
  end

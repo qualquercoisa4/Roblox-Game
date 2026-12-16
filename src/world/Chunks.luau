@@ -70,13 +70,11 @@ local function waterStrips(parent,cx,cz,height)
    local w,h=1,1
    local grade=tints[iz][ix]
    while ix+w<16 and grid[iz][ix+w]==code and tints[iz][ix+w]==grade do w+=1 end
-   if code<0 then
-    while iz+h<16 do
-     local same=true
-     for j=ix,ix+w-1 do if grid[iz+h][j]~=code then same=false; break end end
-     if not same then break end
-     h+=1
-    end
+   while iz+h<16 do
+    local same=true
+    for j=ix,ix+w-1 do if grid[iz+h][j]~=code or tints[iz+h][j]~=grade then same=false; break end end
+    if not same then break end
+    h+=1
    end
    for z=iz,iz+h-1 do for x=ix,ix+w-1 do grid[z][x]=nil end end
    local x,z=cx*64+ix*4+w*2,cz*64+iz*4+h*2

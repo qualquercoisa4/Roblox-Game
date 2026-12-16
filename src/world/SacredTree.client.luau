@@ -109,7 +109,7 @@ Run.Heartbeat:Connect(function()
     for _,p in ipairs(e.art:GetDescendants()) do if p:IsA("BasePart") then table.insert(e.fallParts,p); table.insert(e.fallFrames,e.at:ToObjectSpace(p.CFrame)) end end
    end
    local direction=m:GetAttribute("FallDirection") or Vector3.xAxis
-   local axis=Vector3.yAxis:Cross(direction); local u=math.clamp((now-falling)/2.65,0,1)
+   local axis=Vector3.yAxis:Cross(direction); local u=math.clamp((now-falling)/4.8,0,1)
    local cf=e.at*CFrame.fromAxisAngle(axis,math.pi*.49*u*u)
    local frames={}; for i,frame in ipairs(e.fallFrames) do frames[i]=cf*frame end
    workspace:BulkMoveTo(e.fallParts,frames,Enum.BulkMoveMode.FireCFrameChanged)

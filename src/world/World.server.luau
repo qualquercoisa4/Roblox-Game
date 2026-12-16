@@ -528,7 +528,7 @@ local function start(player,record)
       capture(p)
      end
      updateVisibility(p,root.Position,which)
-     local biome=if which=="surface" then Chunk.biome(root.Position.X,root.Position.Z) else which
+     local biome=if which=="surface" then (if Chunk.land(cx,cz) then Chunk.biome(root.Position.X,root.Position.Z) else "beach") else which
      if p:GetAttribute("WildsAudioBiome")~=biome then p:SetAttribute("WildsAudioBiome",biome) end
      local multiplayer=workspace:GetAttribute("WorldMode")~="N/"
      local radius=if Layers.underground(which) then 3 elseif multiplayer then 4 else GENERATE_RADIUS

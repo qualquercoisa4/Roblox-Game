@@ -78,20 +78,88 @@ local function spawn(kind,at)
 end
 -- The cast excludes characters and other creatures, but not solid terrain, doors or walls.
 local moveQuery=RaycastParams.new(); moveQuery.FilterType=Enum.RaycastFilterType.Exclude; moveQuery.RespectCanCollide=true; moveQuery.IgnoreWater=true
+-- Cached routes: only blocked pursuit requests a path, outside the simulation tick.
+local Pathfinding=game:GetService("PathfindingService")
+local pathJobs,nextPathJob=0,0
+local navQuery=RaycastParams.new(); navQuery.FilterType=Enum.RaycastFilterType.Exclude; navQuery.RespectCanCollide=true; navQuery.IgnoreWater=true
+local function pursue(e,goal,dir,players,now)
+ local offset=planar(goal-e.feet)
+ if offset.Magnitude<2 then e.navPoints=nil; return dir end
+ if now>=(e.navProbeAt or 0) then
+  e.navProbeAt=now+.3
+  local excluded={folder}; for _,p in ipairs(players) do table.insert(excluded,p.char) end
+  navQuery.FilterDescendantsInstances=excluded
+  local size=e.root.Size
+  local probe=offset.Unit*math.min(offset.Magnitude,8)
+  local ground=surface(e.feet+probe,false,e.kind)
+  e.navBlocked=(not ground or ground.Y-e.feet.Y>2.2 or workspace:Blockcast(CFrame.new(e.feet+Vector3.new(0,size.Y*.5+.35,0)),Vector3.new(size.X*.78,size.Y*.65,size.Z*.78),probe,navQuery)~=nil)
+  if not e.navBlocked and e.blocked==0 and offset.Magnitude<=8 then e.navPoints=nil; e.navSide=nil end
+ end
+ local blocked=e.navBlocked or e.blocked>0
+ local points=e.navPoints
+ if points and e.navGoal and planar(goal-e.navGoal).Magnitude>12 then e.navPoints=nil; points=nil end
+ if blocked and not e.navPending and now>=(e.navRetry or 0) and now>=nextPathJob and pathJobs<2 and offset.Magnitude<110 then
+  nextPathJob=now+.18; pathJobs+=1; e.navPending=true; e.navRetry=now+1.5
+  local start=e.feet; local target=surface(goal,false,e.kind) or goal; local size=e.root.Size
+  task.spawn(function()
+   local path
+   local ok,waypoints=pcall(function()
+    path=Pathfinding:CreatePath({AgentRadius=math.max(1,math.ceil(math.max(size.X,size.Z)*.42)),AgentHeight=math.max(2,math.ceil(size.Y)),AgentCanJump=false,AgentCanClimb=false,WaypointSpacing=4})
+    path:ComputeAsync(start+Vector3.new(0,.5,0),target+Vector3.new(0,.5,0))
+    if path.Status==Enum.PathStatus.Success then return path:GetWaypoints() end
+   end)
+   if path then path:Destroy() end
+   pathJobs=math.max(0,pathJobs-1); e.navPending=false
+   if ok and waypoints and #waypoints>=2 and e.root.Parent and not e.deadAt then
+    e.navPoints=waypoints; e.navIndex=2; e.navGoal=goal
+   end
+  end)
+ end
+ if points then
+  local i=e.navIndex or 2
+  while points[i] and planar(points[i].Position-e.feet).Magnitude<math.max(1.7,e.root.Size.X*.35) do i+=1 end
+  e.navIndex=i
+  if points[i] then return unit(planar(points[i].Position-e.feet)) end
+  e.navPoints=nil
+ end
+ if blocked then
+  if not e.navSide or now>=(e.navSideUntil or 0) then
+   local left,right=rotated(offset.Unit,1.25),rotated(offset.Unit,-1.25)
+   local excluded={folder}; for _,p in ipairs(players) do table.insert(excluded,p.char) end
+   navQuery.FilterDescendantsInstances=excluded
+   local size=e.root.Size; local origin=CFrame.new(e.feet+Vector3.new(0,size.Y*.5+.35,0))
+   local box=Vector3.new(size.X*.78,size.Y*.65,size.Z*.78)
+   local function clearance(d)
+    if not surface(e.feet+d*5,false,e.kind) then return 0 end
+    local hit=workspace:Blockcast(origin,box,d*6,navQuery)
+    return if hit then hit.Distance else 6
+   end
+   local l,r=clearance(left),clearance(right)
+   e.navSide=if l==r then (e.navSide or 1) elseif l>r then 1 else -1
+   e.navSideUntil=now+1.15
+  end
+  return rotated(offset.Unit,e.navSide*1.25)
+ end
+ e.navSide=nil
+ return dir
+end
 local function move(e,dt,desired,players)
  local feet=e.feet; local half=e.root.Size.Y*.5
  local excluded={folder}; for _,p in ipairs(players) do table.insert(excluded,p.char) end
  moveQuery.FilterDescendantsInstances=excluded
  local delta=planar(desired)*dt; local nextFeet=feet+delta
  local terrain=surface(nextFeet,false,e.kind)
- if not terrain or (e.grounded and terrain.Y-feet.Y>2.2) then delta=Vector3.zero; nextFeet=feet end
+ if not terrain or (e.grounded and terrain.Y-feet.Y>2.2) then
+  if delta.Magnitude>.001 then e.blocked=math.min(3,e.blocked+1) end
+  delta=Vector3.zero; nextFeet=feet
+ end
  if delta.Magnitude>.001 then
   local center=feet+Vector3.new(0,half+.35,0)
   local hit=workspace:Blockcast(CFrame.new(center),Vector3.new(e.root.Size.X*.78,e.root.Size.Y*.65,e.root.Size.Z*.78),delta,moveQuery)
   if hit then
    local travel=math.max(0,hit.Distance-.10)
    nextFeet=feet+delta.Unit*math.min(delta.Magnitude,travel)
-   if travel<delta.Magnitude*.3 then e.blocked=math.min(3,e.blocked+1) end
+   if travel<delta.Magnitude*.7 then e.blocked=math.min(3,e.blocked+1) else e.blocked=math.max(0,e.blocked-1) end
   else e.blocked=math.max(0,e.blocked-1) end
  end
  local floor=workspace:Raycast(Vector3.new(nextFeet.X,feet.Y+2.3,nextFeet.Z),Vector3.new(0,-20,0),moveQuery)
@@ -445,7 +513,11 @@ local function skeleton(e,m,victim,players,dt,now)
   if e.timer<=0 then e.timer=rng:NextNumber(1.8,4); e.state=if rng:NextNumber()<.3 then "idle" else "wander"; e.goal=pos+rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*18 end
   if e.state=="wander" and planar(e.goal-pos).Magnitude>2 then dir=unit(planar(e.goal-pos)); speed=5; motion="walk" end
  end
- if speed>0 and (e.blocked>0 or not surface(pos+dir*3,false,"skeleton")) then dir=rotated(dir,(if rng:NextNumber()<.5 then -1 else 1)*1.2); speed*=.65; if not surface(pos+dir*3,false,"skeleton") then speed=0 end end
+ if speed>0 and motion=="walk" then
+  local goal=if visible then victim.root.Position elseif e.investigate and e.investigateTime>0 then e.investigate else e.goal
+  dir=pursue(e,goal,dir,players,now)
+  if not surface(pos+dir*3,false,e.kind) then speed=0 end
+ end
  e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*9)))
  move(e,dt,dir*speed+Vector3.new(0,e.velocity.Y,0),players)
  return motion
@@ -550,7 +622,7 @@ local function frozen(e,m,victim,players,dt,now)
  local visible=dist<66*detection(victim) and math.abs(victim.root.Position.Y-e.root.Position.Y)<16 and sight(e.root.Position,victim.root.Position,{folder},victim.char)
  local retreat=dist<18 and -dir*8.8 or (dist>32 and dir*8 or Vector3.zero)
  if rank>=3 and dist>=18 and dist<=40 then retreat=rotated(dir,math.pi/2)*6*(if math.floor(now/3)%2==0 then 1 else -1) end
- if e.blocked>0 then retreat=rotated(retreat,1.25) end
+ if e.blocked>0 and dist<18 then retreat=rotated(retreat,(e.navSide or 1)*1.25) end
  if victim.char:GetAttribute("WildsStealth") and not visible then
   e.state="seek"; e.timer=0; move(e,dt,Vector3.new(0,e.velocity.Y,0),players); return "idle"
  end
@@ -562,7 +634,7 @@ local function frozen(e,m,victim,players,dt,now)
  elseif e.state=="recover" and e.timer>0 then
  elseif visible and dist<=(if rank>=3 then 58 elseif rank==1 then 30 else 45) then e.state="gather"; e.timer=if rank==1 then 1.5 else .95
  else e.state="seek"; retreat=if victim.char:GetAttribute("WildsStealth") and not visible then Vector3.zero else dir*8 end
- if not visible and e.state=="seek" and e.blocked>0 and not victim.char:GetAttribute("WildsStealth") then retreat=rotated(dir,1.5)*7 end
+ if e.state=="seek" and retreat.Magnitude>0 and not victim.char:GetAttribute("WildsStealth") then retreat=pursue(e,victim.root.Position,dir,players,now)*retreat.Magnitude end
  move(e,dt,retreat+Vector3.new(0,e.velocity.Y,0),players)
  return if e.state=="gather" then "gather" elseif e.state=="throw" then "throw" elseif retreat.Magnitude>0 then "walk" else "idle"
 end
@@ -754,7 +826,9 @@ function M.tick(contexts)
      dir=rotated(dir,rng:NextNumber(if abyss then -.14 else -.45,if abyss then .14 else .45))
     elseif e.investigate and (e.investigateTime or 0)>0 and (e.investigate-pos).Magnitude>10 then dir=rotated(unit(planar(e.investigate-pos)),rng:NextNumber(-.30,.30)); speed*=.9
     else speed*=.55 end
-    if e.blocked>0 then dir=rotated(dir,rng:NextNumber(.65,1.6)*(if rng:NextNumber()<.5 then -1 else 1)) end
+    if e.alert>0 and e.lastSeen then dir=pursue(e,e.lastSeen,dir,allPlayers,now)
+    elseif e.investigate and (e.investigateTime or 0)>0 then dir=pursue(e,e.investigate,dir,allPlayers,now)
+    elseif e.blocked>0 then e.navSide=e.navSide or (if rng:NextNumber()<.5 then -1 else 1); dir=rotated(e.dir,e.navSide*1.25) end
     if not surface(pos+dir*(if abyss then 4 else 5),false,e.kind) then speed=0 end
     local heavy=false
     if abyss then

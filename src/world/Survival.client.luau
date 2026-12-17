@@ -732,9 +732,7 @@ local function attack(target,screen)
  end
  if d.slam then
   if os.clock()-lastSwing<Items.Maul.Cooldown/(player:GetAttribute("WildsAttackFactor") or 1) then return end
-  local cam=workspace.CurrentCamera; if not cam then return end
-  local dir=if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector
-  lastSwing=os.clock(); remote:FireServer("attack",target,dir); return
+  lastSwing=os.clock(); remote:FireServer("attack",target); return
  end
  local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
  if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end

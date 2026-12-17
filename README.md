@@ -1,4 +1,12 @@
-# Blank Wilds 0.1.49
+# Blank Wilds 0.1.49 — production hotfix
+
+### Production hotfix (main only)
+- Replaced campfire audio with a long natural fire loop at normal playback speed.
+- Bounded asynchronous pursuit paths and persistent obstacle detours; maul impacts follow avatar facing.
+- River visuals use full-depth noncolliding strips without changing saved terrain or surface elevations.
+- Reduced Forest King charge scans, redundant replication, projectile query allocations and distant rig updates; disabled decorative rig shadow/collision updates and cleared stale sacred-tree fall transforms.
+- Private test branch unchanged by creator request. Live device performance, audio and old-world seams require in-game verification.
+
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.

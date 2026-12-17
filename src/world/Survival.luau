@@ -708,12 +708,11 @@ local function tickWaves(dt)
   if w.age>=Items.Maul.WaveTime or not w.p.Parent then table.remove(waves,i) end
  end
 end
-local function slam(aim)
+local function slam()
  local p=player; local c=p.Character; local hr=root(); if not c or not hr or #waves>=20 then return end
  local cfg=Items.Maul; local factor=Food.attackFactor(contexts[p].hunger)
  if os.clock()-lastAttack<cfg.Cooldown/factor then return end
  local dir=hr.CFrame.LookVector
- if typeof(aim)=="Vector3" and aim.X==aim.X and aim.Y==aim.Y and aim.Z==aim.Z and aim.Magnitude>.1 and aim.Magnitude<2 then local flat=Vector3.new(aim.X,0,aim.Z); if flat.Magnitude>.15 then dir=flat.Unit end end
  dir=Vector3.new(dir.X,0,dir.Z); if dir.Magnitude<.1 then return end; dir=dir.Unit
  local layer=p:GetAttribute("WildsLayer") or "surface"; local delayTime=cfg.Windup/factor
  lastAttack=os.clock(); contexts[p].heavyUntil=lastAttack+cfg.Cooldown/factor; c:SetAttribute("WildsMaulAt",workspace:GetServerTimeNow()); c:SetAttribute("WildsMaulDuration",delayTime); c:SetAttribute("WildsMaulAim",dir)
@@ -721,7 +720,9 @@ local function slam(aim)
   if not selectPlayer(p) or not usable() or p.Character~=c or p:GetAttribute("WildsTransition") or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
   local _,slot=selected(); local now=root(); if not now or not slot or slot.id~="abissalite_maul" then return end
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={c,workspace:FindFirstChild("WildsCreatures") or c}; q.RespectCanCollide=true; q.IgnoreWater=true
-  local offset=dir*cfg.Reach; local wall=workspace:Raycast(now.Position,offset,q); if wall then offset=dir*math.max(.3,wall.Distance-.4) end
+  local facing=now.CFrame.LookVector; local impactDir=Vector3.new(facing.X,0,facing.Z)
+  if impactDir.Magnitude<.1 then impactDir=dir else impactDir=impactDir.Unit end
+  local offset=impactDir*cfg.Reach; local wall=workspace:Raycast(now.Position,offset,q); if wall then offset=impactDir*math.max(.3,wall.Distance-.4) end
   local point=now.Position+offset
   local hit=workspace:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-12,0),q)
   if not hit or hit.Normal.Y<.5 then return end
@@ -821,7 +822,7 @@ local function attack(target,aim,ammo)
   if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 or os.clock()-lastAttack<Items.Bee.Interval then return end
   if Bees.cast(player,target,aim.Unit) then lastAttack=os.clock(); remote:FireAllClients("sfx","summon",root().Position) end; return
  end
- if def.slam then slam(aim); return end
+ if def.slam then slam(); return end
  local isPick=def.tier~=nil
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"

@@ -38,8 +38,9 @@ for _,p in ipairs(Collection:GetTagged(Water.Tag)) do register(p) end
 function Water.create(parent,cx,cz,sea,size,options)
  options=options or {}
  local p=Instance.new("Part")
- p.Name="WaterSurface"; p.Size=Vector3.new(options.width or size,.12,options.length or size)
- p.CFrame=CFrame.new(cx,sea-.06,cz)
+ local thickness=options.visualDepth or .12
+ p.Name="WaterSurface"; p.Size=Vector3.new(options.width or size,thickness,options.length or size)
+ p.CFrame=CFrame.new(cx,sea-thickness*.5,cz)
  p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
  p.CastShadow=false; p.Reflectance=0; p.Material=Enum.Material.SmoothPlastic
  p.Color=options.color or Color3.fromRGB(63,132,148)

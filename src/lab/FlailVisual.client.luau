@@ -46,6 +46,28 @@ local function draw(e,a,b,sag,spin)
  end
  e.head:PivotTo(CFrame.new(b)*CFrame.Angles(spin,spin*.72,spin*.3))
 end
+-- A brief local pressure ring shows the exact impact radius without UI clutter.
+local function splashRing(at)
+ local ring=Instance.new("Model"); ring.Name="FlailImpact"; ring.Parent=folder
+ local segments={}
+ for i=1,16 do
+  local part=piece(ring,Vector3.new(.09,.09,.1),Color3.fromRGB(210,199,175))
+  part.Material=Enum.Material.SmoothPlastic; segments[i]=part
+ end
+ local born=os.clock(); local connection
+ connection=Run.RenderStepped:Connect(function()
+  local t=(os.clock()-born)/.23
+  if t>=1 then connection:Disconnect(); ring:Destroy(); return end
+  local radius=f.SplashRadius*(.20+.80*(1-(1-t)^2))
+  local length=2*math.pi*radius/#segments*.79
+  for i,p in ipairs(segments) do
+   local angle=(i-1)*math.pi*2/#segments
+   p.Size=Vector3.new(.095,.075,length)
+   p.CFrame=CFrame.new(at+Vector3.new(math.cos(angle)*radius,.08,math.sin(angle)*radius))*CFrame.Angles(0,-angle,0)
+   p.Transparency=.25+.75*t
+  end
+ end)
+end
 local function orbit(r,a,held)
  local angle=Items.flailAngle(held)
  local radius=2.55+.55*Items.flailProgress(held)
@@ -63,6 +85,12 @@ Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,f
   seen[c]=true
   local e=cache[c] or create(c); local a=socket.WorldPosition
   local idle=a+Vector3.new(0,-1.8,0)
+  local splashAt=c:GetAttribute("WildsFlailSplashAt")
+  local splashPoint=c:GetAttribute("WildsFlailSplashPoint")
+  if type(splashAt)=="number" and splashAt~=e.lastSplash and typeof(splashPoint)=="Vector3" then
+   e.lastSplash=splashAt
+   if now-splashAt<.35 then splashRing(splashPoint) end
+  end
   local phase=c:GetAttribute("WildsFlailPhase")
   local start=c:GetAttribute("WildsFlailChargeAt")
   local release=c:GetAttribute("WildsFlailReleaseAt")

@@ -11,7 +11,7 @@ local function stamp() return workspace:GetServerTimeNow() end
 local function attr(c,k,v) if c and c.Parent then c:SetAttribute("WildsFlail"..k,v) end end
 local function reset(c)
  attr(c,"Phase",nil)
- for _,k in ipairs({"ChargeAt","ReleaseAt","OutAt","OutDuration","Origin","Direction","Range","ImpactAt","ImpactPoint","ReturnDuration","ReturnAt","ReadyAt"}) do attr(c,k,nil) end
+ for _,k in ipairs({"ChargeAt","ReleaseAt","OutAt","OutDuration","Origin","Direction","Range","ImpactAt","ImpactPoint","ReturnDuration","ReturnAt","ReadyAt","SplashAt","SplashPoint"}) do attr(c,k,nil) end
 end
 local function root(p)
  local c=p.Character; local r=c and c:FindFirstChild("HumanoidRootPart"); local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -60,6 +60,46 @@ local function beginOut(p,e,r,now)
  attr(e.char,"Origin",e.origin); attr(e.char,"OutAt",now); phase(e,"out")
  sound("mobSwing",e.origin)
 end
+local function damageMob(p,model,damage,origin,at)
+ local v=Creatures.targets()[model]
+ if not v or v.hp<=0 or v.invulnerable or v.layer~=(p:GetAttribute("WildsLayer") or "surface") then return false end
+ local before,kind=v.hp,v.kind
+ if Creatures.hit(model,damage,origin,p,"iron_flail") then
+  feedback(p,at,math.min(before,damage),before<=damage,kind)
+  return true
+ end
+ return false
+end
+local function splash(p,e,point,direct,t)
+ -- The primary target is never hit twice. Only the nearest three exposed
+ -- secondary targets take half-strength splash and existing creature knockback.
+ attr(e.char,"SplashPoint",point); attr(e.char,"SplashAt",t)
+ local targets=Creatures.targets()
+ local layer=p:GetAttribute("WildsLayer") or "surface"
+ local exclude={}
+ for _,who in ipairs(Players:GetPlayers()) do if who.Character then table.insert(exclude,who.Character) end end
+ local folder=workspace:FindFirstChild("WildsCreatures"); if folder then table.insert(exclude,folder) end
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=exclude; q.RespectCanCollide=true; q.IgnoreWater=true
+ local candidates={}
+ for model,v in pairs(targets) do
+  if model~=direct and v.hp>0 and not v.invulnerable and v.layer==layer and v.root and v.root.Parent then
+   local at=Creatures.aimPoint(v,point)
+   local delta=at-point
+   local extent=if v.kind=="forest_king" then 0 else math.min(v.root.Size.X,v.root.Size.Z)*.25
+   local distance=math.max(0,delta.Magnitude-extent)
+   if distance<=cfg.SplashRadius then table.insert(candidates,{model=model,at=at,distance=distance}) end
+  end
+ end
+ table.sort(candidates,function(a,b) return a.distance<b.distance end)
+ local count=0
+ for _,candidate in ipairs(candidates) do
+  local delta=candidate.at-point
+  if delta.Magnitude<.05 or not workspace:Raycast(point,delta,q) then
+   if damageMob(p,candidate.model,cfg.SplashDamage,point,candidate.at) then count+=1; if count>=cfg.SplashTargets then break end end
+  end
+ end
+ sound("heavy",point)
+end
 local function impact(p,e,point,t,r)
  e.impact=point; e.impactAt=t; e.returnDuration=Items.flailReturnTime((point-r.Position).Magnitude)
  attr(e.char,"ImpactPoint",point); attr(e.char,"ImpactAt",t); attr(e.char,"ReturnDuration",e.returnDuration)
@@ -84,13 +124,8 @@ function F.tick()
     local point=from+e.dir*hit.Distance
     local node=hit.Instance; local mob
     while node and node~=workspace do if Creatures.targets()[node] then mob=node; break end; node=node.Parent end
-    if mob then
-     local v=Creatures.targets()[mob]
-     if v and v.hp>0 and v.layer==(p:GetAttribute("WildsLayer") or "surface") then
-      local before=v.hp
-      if Creatures.hit(mob,cfg.Damage,e.origin,p,"iron_flail") then feedback(p,hit.Position,math.min(before,cfg.Damage),before<=cfg.Damage,v.kind); sound("heavy",hit.Position) end
-     end
-    end
+    if mob then damageMob(p,mob,cfg.Damage,e.origin,hit.Position) end
+    splash(p,e,point,mob,now)
     impact(p,e,point,now,r)
    elseif distance>=e.range then impact(p,e,e.origin+e.dir*e.range,now,r)
    else e.distance=distance end

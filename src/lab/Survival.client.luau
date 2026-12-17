@@ -932,15 +932,16 @@ local function useWorld(screen)
   if model then request("demolish",clicked.Position,model) end
  else attack(targetAt(screen),screen) end
 end
--- Only an intentional attack press can start a flail charge. World touches on mobile
--- are reserved for camera/joystick gestures; a separate hold button is used for combat.
+-- Touch is initially a candidate, never a fire command. A stationary hold starts
+-- the charge; a pan/pinch cancels it, including if the charge has already started.
 local flailInput,flailStarted,flailCharacter,flailMobile
+local flailTouch
 local flailPendingUntil=0
 local function flailSelected() return slots[selected] and slots[selected].id=="iron_flail" end
-local function flailDirection(mobile)
+local function flailDirection(screen)
  local cam=workspace.CurrentCamera; local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  if not cam or not hr then return Vector3.new(0,0,-1) end
- local screen=if mobile then cam.ViewportSize*.5 else UIS:GetMouseLocation()
+ screen=screen or UIS:GetMouseLocation()
  local ray=cam:ViewportPointToRay(screen.X,screen.Y)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
  local hit=workspace:Raycast(ray.Origin,ray.Direction*150,q)
@@ -951,49 +952,95 @@ local function flailDirection(mobile)
  if flat.Magnitude<.01 then flat=Vector3.new(0,0,-1) end
  return (flat.Unit+Vector3.yAxis*math.clamp(d.Y/math.max(flat.Magnitude,1),0,.65)).Unit
 end
-local flailButton=button(gui,"ATACAR",UDim2.new(1,-94,1,-205),UDim2.fromOffset(66,66))
-flailButton.Name="FlailAttack"; flailButton.Visible=false; flailButton.Active=true; flailButton.AutoButtonColor=false
-flailButton.ZIndex=16; corner(flailButton,33)
 local function canFlail()
  local ch=player.Character
- return ready() and not open and flailSelected() and ch and not ch:GetAttribute("WildsEatingAt") and not ch:GetAttribute("WildsFlailPhase") and os.clock()>=flailPendingUntil
+ return ready() and not open and not confirmToken and flailSelected() and ch and not ch:GetAttribute("WildsEatingAt") and not ch:GetAttribute("WildsFlailPhase") and os.clock()>=flailPendingUntil
 end
 local function beginFlail(input,mobile)
- if flailInput or not canFlail() then return end
+ if flailInput or not canFlail() then return false end
  flailInput=input; flailStarted=os.clock(); flailCharacter=player.Character; flailMobile=mobile
  flailPendingUntil=os.clock()+.30
  remote:FireServer("flailStart")
+ return true
 end
-local function endFlail(cancel)
+local function endFlail(cancel,screen)
  if not flailInput then return end
- local elapsed=os.clock()-flailStarted; local mobile=flailMobile
+ local elapsed=os.clock()-flailStarted
  cancel=cancel or elapsed<Items.Flail.MinHold or player.Character~=flailCharacter
  flailInput=nil; flailStarted=nil; flailCharacter=nil; flailMobile=nil
  if cancel then
   flailPendingUntil=os.clock()+.10; remote:FireServer("flailCancel")
  else
-  -- Bridge replication delay; the server's phase and cooldown remain authoritative.
   flailPendingUntil=os.clock()+.5
-  remote:FireServer("flailRelease",flailDirection(mobile))
+  remote:FireServer("flailRelease",flailDirection(screen))
  end
 end
-flailButton.InputBegan:Connect(function(input)
- if input.UserInputType==Enum.UserInputType.Touch then beginFlail(input,true) end
+local function cancelTouch()
+ local g=flailTouch; flailTouch=nil
+ if g and flailInput==g.input then endFlail(true) end
+end
+local function overControl(pos)
+ if inCell(pos) then return true end
+ local cam=workspace.CurrentCamera; local size=cam and cam.ViewportSize
+ -- Roblox dynamic thumbstick owns the lower-left region even when invisible.
+ if size and pos.X<size.X*.34 and pos.Y>size.Y*.48 then return true end
+ local pg=player:FindFirstChildOfClass("PlayerGui")
+ if pg then
+  for _,obj in ipairs(pg:GetGuiObjectsAtPosition(pos.X,pos.Y)) do
+   if obj:IsA("GuiButton") or obj:IsA("TextBox") or obj:IsA("ScrollingFrame") then return true end
+   if obj:IsA("GuiObject") and obj.Active and (obj.Name:find("Thumbstick") or obj.Name:find("JumpButton")) then return true end
+  end
+ end
+ return false
+end
+local function startTouch(input)
+ local pos=point(input)
+ if overControl(pos) then return end
+ -- A second world finger indicates a camera gesture, not a second attack.
+ if flailTouch then cancelTouch(); return end
+ if flailInput or not canFlail() then return end
+ local cam=workspace.CurrentCamera; local size=cam and cam.ViewportSize or Vector2.new(720,480)
+ local tolerance=math.clamp(math.min(size.X,size.Y)*.035,10,18)
+ flailTouch={input=input,initial=pos,pos=pos,started=os.clock(),travel=0,tolerance=tolerance,character=player.Character,charged=false}
+end
+local function updateTouch(g,pos)
+ g.pos=pos; g.travel=math.max(g.travel,(pos-g.initial).Magnitude)
+ return Items.flailTouchIntent(os.clock()-g.started,g.travel,g.tolerance)
+end
+UIS.InputChanged:Connect(function(input)
+ local g=flailTouch
+ if g and input==g.input and updateTouch(g,point(input))=="drag" then cancelTouch() end
 end)
 UIS.InputEnded:Connect(function(input)
+ local g=flailTouch
+ if g and input==g.input then
+  local intent=updateTouch(g,point(input)); flailTouch=nil
+  if g.charged and flailInput==input then
+   endFlail(intent=="drag" or input.UserInputState==Enum.UserInputState.Cancel or not ready() or open or not flailSelected(),g.pos)
+  end
+  return
+ end
  if flailInput and (input==flailInput or (input.UserInputType==Enum.UserInputType.MouseButton1 and flailInput.UserInputType==input.UserInputType)) then
-  endFlail(not ready() or open or not flailSelected())
+  endFlail(not ready() or open or not flailSelected() or input.UserInputState==Enum.UserInputState.Cancel)
  end
 end)
-UIS.WindowFocusReleased:Connect(function() endFlail(true) end)
-player.CharacterRemoving:Connect(function() endFlail(true) end)
+local function cancelFlailGesture() cancelTouch(); endFlail(true) end
+UIS.WindowFocusReleased:Connect(cancelFlailGesture)
+player.CharacterRemoving:Connect(cancelFlailGesture)
 Run.RenderStepped:Connect(function()
- if flailInput and (not ready() or open or not flailSelected() or player.Character~=flailCharacter) then endFlail(true) end
- flailButton.Visible=UIS.TouchEnabled and ready() and not open and flailSelected() or false
- if flailButton.Visible then
-  local ch=player.Character; local phase=ch and ch:GetAttribute("WildsFlailPhase")
-  flailButton.BackgroundColor3=if phase=="charge" or flailInput then Color3.fromRGB(79,110,73) elseif phase or os.clock()<flailPendingUntil then Color3.fromRGB(48,51,48) else C.slot
+ local g=flailTouch
+ if g then
+  if not ready() or open or not flailSelected() or player.Character~=g.character or g.input.UserInputState==Enum.UserInputState.Cancel then
+   cancelTouch()
+  else
+   local intent=updateTouch(g,point(g.input))
+   if intent=="drag" then cancelTouch()
+   elseif intent=="hold" and not g.charged then
+    if beginFlail(g.input,true) then g.charged=true else cancelTouch() end
+   end
+  end
  end
+ if flailInput and (not ready() or open or not flailSelected() or player.Character~=flailCharacter) then cancelFlailGesture() end
 end)
 UIS.TouchTapInWorld:Connect(function(pos,processed)
  if flailSelected() then return end
@@ -1014,7 +1061,8 @@ UIS.InputBegan:Connect(function(input,processed)
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
  if flailSelected() and not open then
-  if input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then beginFlail(input,false) end
+  if input.UserInputType==Enum.UserInputType.Touch then startTouch(input)
+  elseif input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then beginFlail(input,false) end
   return
  end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end

@@ -349,38 +349,42 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   return
  end
  if heldKind=="ancestral_fists" then
+  -- Use an authored joint arc instead of solving two overextended hands
+  -- every frame. The server's descent timestamp is latched; velocity noise
+  -- cannot switch the pose back to the raised position.
   local stamp=c:GetAttribute("WildsMaulAt")
   local t=if type(stamp)=="number" then now-stamp else 10
   local landed=c:GetAttribute("WildsFistsImpactAt")
-  local after=if type(landed)=="number" and type(stamp)=="number" and landed>=stamp then now-landed else nil
-  local active=t>=0 and t<1.8 and (not after or after<.48)
-  if active then
-   local lift=ease(t/.17)
-   local vertical=hr.AssemblyLinearVelocity.Y
-   local slam=if after then 1 elseif vertical>3 then 0 else ease((t-.19)/.24)
-   local recovery=if after then ease(after/.48) else 0
-   local w=ease(t/.065)*(1-recovery)
-   local high=Vector3.new(.63,2.03,.48)
-   local low=Vector3.new(.65,-.70,-1.32)
-   local rest=Vector3.new(.75,.25,-.58)
-   local at=rest:Lerp(high,lift):Lerp(low,slam):Lerp(rest,recovery)
-   at-=Vector3.zAxis*(math.sin(lift*math.pi)+math.sin(slam*math.pi))*.94
-   local tilt=-14*lift*(1-slam)+32*slam
-   poseJoint(joints.waist,-tilt,0,0,w*.92)
-   poseJoint(joints.neck,8*lift-16*slam,0,0,w*.65)
-   if after then
-    local knee=38*(1-recovery)
-    crouchPose(joints.root,0,.35*(1-recovery),w); crouchPose(joints.lh,knee,0,w); crouchPose(joints.rh,knee,0,w)
-    crouchPose(joints.lk,-knee*2,0,w); crouchPose(joints.rk,-knee*2,0,w); crouchPose(joints.la,knee,0,w); crouchPose(joints.ra,knee,0,w)
-   end
-   local handRot=hr.CFrame.Rotation*CFrame.Angles(math.rad(-25+slam*65),0,0)
-   if not armSolve(c,joints,true,hr.CFrame:PointToWorldSpace(at),handRot,w) then
-    poseJoint(joints.arm,30+lift*145-slam*130,0,-16,w); poseJoint(joints.elbow,25+lift*35-slam*38,0,0,w)
-   end
-   local leftAt=Vector3.new(-at.X,at.Y,at.Z)
-   if not armSolve(c,joints,false,hr.CFrame:PointToWorldSpace(leftAt),handRot,w) then
-    poseJoint(joints.ls,30+lift*145-slam*130,0,16,w); poseJoint(joints.le,25+lift*35-slam*38,0,0,w)
-   end
+  local fall=c:GetAttribute("WildsFistsFallAt")
+  local after=if type(landed)=="number" and type(stamp)=="number" and landed>=stamp then math.max(0,now-landed) else nil
+  local descending=if type(fall)=="number" and type(stamp)=="number" and fall>=stamp then now-fall else nil
+  if joints.fistStamp~=stamp then
+   joints.fistStamp=stamp; joints.fistStrike=0; joints.fistWeight=0
+  end
+  local lift,strike,recovery,weight=Gait.fistArc(t,descending,after)
+  joints.fistStrike=math.max(joints.fistStrike or 0,strike)
+  strike=joints.fistStrike
+  joints.fistWeight=Gait.follow(joints.fistWeight or 0,weight,26,dt)
+  local w=joints.fistWeight
+  if w>.008 then
+   local load=lift*(1-strike)
+   local hit=strike*(1-recovery)
+   local shoulder=28+132*load+19*hit
+   local elbow=56-30*load-42*hit
+   local spread=12+9*load+5*hit
+   poseJoint(joints.arm,shoulder,0,spread,w)
+   poseJoint(joints.ls,shoulder,0,-spread,w)
+   poseJoint(joints.elbow,elbow,0,0,w)
+   poseJoint(joints.le,elbow,0,0,w)
+   poseJoint(joints.rw,-8+18*hit,0,0,w)
+   poseJoint(joints.lw,-8+18*hit,0,0,w)
+   poseJoint(joints.waist,-10*load-30*hit,0,0,w)
+   poseJoint(joints.neck,6*load+16*hit,0,0,w*.8)
+   local knee=18*load+36*hit
+   crouchPose(joints.root,0,.29*hit,w)
+   crouchPose(joints.lh,knee,0,w); crouchPose(joints.rh,knee,0,w)
+   crouchPose(joints.lk,-knee*2,0,w); crouchPose(joints.rk,-knee*2,0,w)
+   crouchPose(joints.la,knee,0,w); crouchPose(joints.ra,knee,0,w)
   elseif locomotion then
    local guard=draw*(1-joints.run)*.83
    poseJoint(joints.arm,15,10,11,guard); poseJoint(joints.ls,20,-10,-11,guard)

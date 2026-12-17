@@ -13,6 +13,16 @@ function G.follow(value,target,rate,dt)
  return value+(target-value)*(1-math.exp(-rate*dt))
 end
 
+-- Ancestral fists: continuous raise, committed descent and landing recovery.
+function G.fistArc(age,descent,after)
+ if age<0 or age>=3.1 then return 0,0,1,0 end
+ local lift=G.smooth(age/.19)
+ local strike=if after~=nil then 1 elseif descent~=nil then G.smooth((descent+.025)/.17) else G.smooth((age-.38)/.22)
+ local recovery=if after~=nil then G.smooth(math.max(0,after-.055)/.48) else G.smooth((age-2.5)/.48)
+ local weight=G.smooth(age/.085)*(1-recovery)
+ return lift,strike,recovery,weight
+end
+
 function G.advance(s,dt,speed,forward,side,sprint,crouch,ground,scale)
  s.crouch=G.follow(s.crouch,if crouch and ground then 1 else 0,15,dt)
  s.run=G.follow(s.run,if sprint and ground and not crouch then G.smooth((speed-10)/12) else 0,10,dt)

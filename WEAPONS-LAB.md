@@ -4,3 +4,6 @@ Dedicated branch, based on main at the time of creation. Build with `rojo build 
 
 ### Bone daggers, stone maul and Grimório dos Mortos
 Lab-only prototypes. Bone daggers retain iron dagger motion, 5 damage. Stone maul: 16 direct, radius 7, outer ring repels without damage. Necromancy has one regenerating skeleton and one captured hostile soul, server-owned, with no PvP or boss capture. Recipes are lab-specific. No persistent saves.
+
+### Ancestral fists animation polish
+Replace unstable dual hand IK with symmetric anatomical joint curves. Latch descent on the server and blend through impact and recovery. No change to launch velocity, damage, range, cooldown, or other weapon animation. Live visual verification still required.

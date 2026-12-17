@@ -513,8 +513,59 @@ function Models.make(kind,icon)
  root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new())
  return m
 end
+-- Only rigid forged tools: all their visible pieces move with the same
+-- grip. Keep the original Handle, pivot, material boundaries and any
+-- interactive/animated model outside this optimization.
+local forgedTemplates={}
+local function bakeForged(kind)
+ local model=Models.make(kind)
+ local groups={}
+ for _,p in ipairs(model:GetChildren()) do
+  if p:IsA("BasePart") and p~=model.PrimaryPart and p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch and #p:GetChildren()==0 and p.Transparency==0 then
+   local key=p.Material
+   groups[key]=groups[key] or {}
+   table.insert(groups[key],p)
+  end
+ end
+ local changed=false
+ for material,parts in pairs(groups) do
+  if #parts<2 then continue end
+  local first=parts[1]; local rest={}
+  for i=2,#parts do table.insert(rest,parts[i]) end
+  local union
+  local ok=pcall(function()
+   union=first:UnionAsync(rest,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Precise)
+   assert(union and union:IsA("UnionOperation"),"No forged union")
+   union.Name="ForgedDetail"; union.Material=material; union.UsePartColor=false
+   union.Anchored=true; union.CanCollide=false; union.CanQuery=false; union.CanTouch=false
+   union.Massless=true; union.CastShadow=false; union.Parent=model
+  end)
+  if ok then
+   for _,p in ipairs(parts) do p:Destroy() end
+   changed=true
+  elseif union then union:Destroy() end
+ end
+ if changed then forgedTemplates[kind]=model else model:Destroy(); forgedTemplates[kind]=false end
+end
+-- Prewarm a bounded set on the server. Never yield in equipment/attack
+-- dispatch (Survival uses a selected-player context) or generate CSG on
+-- every equip. Icons, dropped items and moving weapon mechanisms are unchanged.
+if game:GetService("RunService"):IsServer() then
+ task.defer(function()
+  for _,tier in ipairs({"stone","iron"}) do
+   for _,tool in ipairs({"sword","axe","pickaxe","hammer"}) do
+    local kind=tier.."_"..tool
+    local ok,err=pcall(bakeForged,kind)
+    if not ok then forgedTemplates[kind]=false; warn("Forged prototype fallback:",kind,err) end
+    task.wait()
+   end
+  end
+ end)
+end
 function Models.attach(kind,limb,offset,name)
- local m=Models.make(kind); m.Name=name
+ local template=forgedTemplates[kind]
+ local m=if template then template:Clone() else Models.make(kind)
+ m.Name=name
  local mode=m:GetAttribute("AttachmentMode")
  if mode=="grip" then
   local a=limb:FindFirstChild("RightGripAttachment")

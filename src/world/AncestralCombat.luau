@@ -138,6 +138,7 @@ function R.fists(p,dir)
  jumps[p]=state
  pcall(function() hr:SetNetworkOwner(nil) end)
  state.root=hr
+ c:SetAttribute("WildsFistsFallAt",nil); c:SetAttribute("WildsFistsImpactAt",nil)
  c:SetAttribute("WildsMaulAt",workspace:GetServerTimeNow()); c:SetAttribute("WildsMaulDuration",.75); c:SetAttribute("WildsMaulAim",flatDir)
  h:ChangeState(Enum.HumanoidStateType.Jumping)
  hr.AssemblyLinearVelocity=flatDir*25+V(0,47,0)
@@ -285,7 +286,9 @@ function R.tick(dt,contexts)
   local c,hr,h=char(p)
   if not hr or c~=j.c or layer(p)~=j.l or p:GetAttribute("WildsFlying") or (hr.Position-j.from).Magnitude>45 or os.clock()-j.start>2.5 then endJump(p)
   else
-   if h.FloorMaterial==Enum.Material.Air then j.air=true
+   if h.FloorMaterial==Enum.Material.Air then
+    j.air=true
+    if not j.descending and os.clock()-j.start>.10 and hr.AssemblyLinearVelocity.Y<=3 then j.descending=true; c:SetAttribute("WildsFistsFallAt",workspace:GetServerTimeNow()) end
    elseif j.air and os.clock()-j.start>.18 then
     endJump(p); local q=ray(c); q.RespectCanCollide=true
     local floor=workspace:Raycast(hr.Position,V(0,-9,0),q)

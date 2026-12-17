@@ -396,3 +396,6 @@ Creator explicitly approved promotion on 2026-12-16. Promote the full tested pri
 
 ### Production combat hotfix — Ancestral fists
 Fix confirmed attack-dispatch failure: ancestral fists transmit avatar-forward aim. Validated in private commit 6ca3141fb3b8bbec172c2ed8377b7e1c3808e674, workflow 49973227698. Existing maul behavior and damage preserved. Abyss wave layer fix is lab-only. Live gameplay not independently tested.
+
+### Production hotfix — Ancestral fists motion
+Creator requested animation repair for both production and lab. Apply only fist motion changes tested in private commit 113679eb220e68440b44c2141612fdac75e20785 (workflow 49978097439 succeeded), also published independently in Weapons Lab version 11. No launch physics, damage, range, cooldown, other weapon, or save changes. Live visual verification remains outstanding.

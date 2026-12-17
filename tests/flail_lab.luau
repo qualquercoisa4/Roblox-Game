@@ -1,0 +1,12 @@
+local Items=require("../src/lab/Items")
+local f=Items.Flail
+assert(f.ChargeTime==3 and f.Recovery==.5 and f.Damage==22)
+assert(Items.flailRange(0)==6)
+assert(Items.flailRange(1.5)==15)
+assert(Items.flailRange(3)==24 and Items.flailRange(12)==24)
+assert(Items.flailAngle(2)-Items.flailAngle(1)>Items.flailAngle(1)-Items.flailAngle(0))
+assert(math.abs((Items.flailAngle(4)-Items.flailAngle(3))-f.SpinMax)<.00001)
+assert(Items.flailOutTime(6)>=.2 and Items.flailOutTime(24)>Items.flailOutTime(6))
+assert(Items.flailReturnTime(24)<Items.flailOutTime(24))
+assert(Items.flailReturnTime(0)>=.16)
+print("Flail charge, acceleration, range, travel and recovery rules OK")

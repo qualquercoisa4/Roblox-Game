@@ -310,25 +310,42 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  if heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
  if heldKind=="iron_flail" then
+  local phase=c:GetAttribute("WildsFlailPhase")
   local start=c:GetAttribute("WildsFlailChargeAt")
   local release=c:GetAttribute("WildsFlailReleaseAt")
+  local impact=c:GetAttribute("WildsFlailImpactAt")
+  local returnDuration=c:GetAttribute("WildsFlailReturnDuration") or .16
   local finish=c:GetAttribute("WildsFlailReturnAt")
-  if type(start)=="number" and type(release)~="number" then
-   local t=math.max(0,now-start); local w=ease(t/.17); local a=t*12
-   poseJoint(joints.arm,118+math.sin(a)*9,14+math.cos(a)*16,20+math.sin(a)*8,w)
-   poseJoint(joints.elbow,69+math.cos(a)*11,0,0,w)
-   poseJoint(joints.rw,math.sin(a)*28,0,math.cos(a)*28,w)
-   poseJoint(joints.ls,22,0,-30,w*.8); poseJoint(joints.le,34,0,0,w*.8)
-   poseJoint(joints.waist,4,math.sin(a)*8,-7,w*.75); poseJoint(joints.neck,-4,0,5,w*.6)
-  elseif type(release)=="number" and now-release<1.1 then
-   local t=math.max(0,now-release); local snap=ease(t/.11); local recover=if type(finish)=="number" then ease((now-finish)/.22) else 0
-   poseJoint(joints.arm,118-72*snap+22*recover,15-24*snap,20-28*snap,1-.58*recover)
-   poseJoint(joints.elbow,69-53*snap+34*recover,0,0,1-.45*recover)
-   poseJoint(joints.waist,-14*snap,18*snap,-5,1-.8*recover)
-   poseJoint(joints.ls,25,0,-31,1-.6*recover); poseJoint(joints.le,38,0,0,.8)
-  else
-   poseJoint(joints.arm,24,0,13,draw*.8); poseJoint(joints.elbow,35,0,0,draw*.85)
-  end
+  local t=if type(start)=="number" then math.max(0,now-start) else 0
+  local held=if type(release)=="number" and type(start)=="number" then math.max(0,release-start) else t
+  local a=Items.flailAngle(held)
+  local blend=if phase=="charge" then ease(t/.24) elseif phase then 1 else 0
+  joints.flailBlend=Gait.follow(joints.flailBlend or 0,blend,20,dt)
+  local w=math.max(draw*.8,joints.flailBlend)
+  local swing=math.sin(a)
+  local lift=if phase=="charge" then ease(t/.24) elseif phase then 1 else 0
+  local snap=if type(release)=="number" then ease((now-release)/Items.Flail.CastTime) else 0
+  local recall=if type(impact)=="number" then ease((now-impact)/returnDuration) else 0
+  local rest=if type(finish)=="number" then ease((now-finish)/.30) else 0
+  local upper=24+(90+7*swing)*lift-76*snap+18*recall
+  local elbow=35+(32+8*math.cos(a))*lift-47*snap+27*recall
+  local twist=(12+14*math.cos(a))*lift-24*snap
+  local roll=(13+7*swing)*lift-23*snap
+  local targetArm=if phase then upper+(24-upper)*rest else 24
+  local targetElbow=if phase then elbow+(35-elbow)*rest else 35
+  local targetTwist=if phase then twist*(1-rest) else 0
+  local targetRoll=if phase then roll*(1-rest)+13*rest else 13
+  joints.flailArm=Gait.follow(joints.flailArm or 24,targetArm,24,dt)
+  joints.flailElbow=Gait.follow(joints.flailElbow or 35,targetElbow,24,dt)
+  joints.flailTwist=Gait.follow(joints.flailTwist or 0,targetTwist,24,dt)
+  joints.flailRoll=Gait.follow(joints.flailRoll or 13,targetRoll,24,dt)
+  poseJoint(joints.arm,joints.flailArm,joints.flailTwist,joints.flailRoll,w)
+  poseJoint(joints.elbow,joints.flailElbow,0,0,w)
+  poseJoint(joints.rw,22*swing*lift*(1-snap),0,22*math.cos(a)*lift*(1-snap),w)
+  poseJoint(joints.ls,22+12*snap,0,-27,w*joints.flailBlend*(1-rest))
+  poseJoint(joints.le,34,0,0,w*joints.flailBlend*(1-rest))
+  poseJoint(joints.waist,4*lift-15*snap+8*recall,8*swing*lift*(1-snap)+17*snap,-6,w*joints.flailBlend*(1-rest))
+  poseJoint(joints.neck,-4,0,4,w*joints.flailBlend*(1-rest))
   return
  end
  if heldKind=="ancestral_fists" then

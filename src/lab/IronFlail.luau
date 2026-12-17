@@ -1,4 +1,4 @@
--- Server-authoritative telescoping flail. Only the outward head can deal damage.
+-- Server owns the charge, cast, outbound sweep, recall and cooldown.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Items=require(RS.Items)
@@ -8,45 +8,62 @@ local cfg=Items.Flail
 local states,cooldowns={},{}
 local valid,feedback,sound
 local function stamp() return workspace:GetServerTimeNow() end
-local function attr(c,k,v) if c and c.Parent then c:SetAttribute(k,v) end end
+local function attr(c,k,v) if c and c.Parent then c:SetAttribute("WildsFlail"..k,v) end end
 local function reset(c)
- for _,k in ipairs({"ChargeAt","ReleaseAt","Origin","Direction","Range","ImpactAt","ImpactPoint","ReturnAt"}) do attr(c,"WildsFlail"..k,nil) end
+ attr(c,"Phase",nil)
+ for _,k in ipairs({"ChargeAt","ReleaseAt","OutAt","OutDuration","Origin","Direction","Range","ImpactAt","ImpactPoint","ReturnDuration","ReturnAt","ReadyAt"}) do attr(c,k,nil) end
 end
 local function root(p)
  local c=p.Character; local r=c and c:FindFirstChild("HumanoidRootPart"); local h=c and c:FindFirstChildOfClass("Humanoid")
  if r and h and h.Health>0 then return r,c end
 end
+local function phase(e,name) e.phase=name; attr(e.char,"Phase",name) end
 function F.init(v,f,s) valid,feedback,sound=v,f,s end
 function F.busy(p) return states[p]~=nil end
-function F.charging(p) return states[p]~=nil and states[p].phase=="charge" end
+function F.charging(p) local e=states[p]; return e~=nil and (e.phase=="charge" or e.phase=="cast") end
 function F.clear(p)
- local e=states[p]; if e then if e.phase=="out" or e.phase=="return" then cooldowns[p]=math.max(cooldowns[p] or 0,stamp()+cfg.Recovery) end; reset(e.char); states[p]=nil end
+ local e=states[p]; if not e then return end
+ if e.phase=="cast" or e.phase=="out" or e.phase=="return" then cooldowns[p]=math.max(cooldowns[p] or 0,stamp()+cfg.Recovery) end
+ reset(e.char); states[p]=nil
 end
-function F.cancelCharge(p) if F.charging(p) then F.clear(p) end end
+function F.cancelCharge(p) local e=states[p]; if e and e.phase=="charge" then F.clear(p) end end
 function F.begin(p)
  if not valid(p) or states[p] or stamp()<(cooldowns[p] or 0) then return false end
  local r,c=root(p); if not r then return false end
  reset(c); local t=stamp()
- states[p]={char=c,phase="charge",start=t}; attr(c,"WildsFlailChargeAt",t)
+ local e={char=c,start=t}; states[p]=e; attr(c,"ChargeAt",t); phase(e,"charge")
  return true
 end
 function F.release(p,direction)
  local e=states[p]; if not e or e.phase~="charge" or not valid(p) then return false end
  local r,c=root(p); if not r or c~=e.char then F.clear(p); return false end
+ local t=stamp()
+ if t-e.start<cfg.MinHold then F.clear(p); return false end
  if typeof(direction)~="Vector3" or direction.X~=direction.X or direction.Y~=direction.Y or direction.Z~=direction.Z or direction.Magnitude<.1 or direction.Magnitude>2 then F.clear(p); return false end
  local dir=direction.Unit
- local horizontal=Vector3.new(dir.X,0,dir.Z); if horizontal.Magnitude<.05 then horizontal=Vector3.new(r.CFrame.LookVector.X,0,r.CFrame.LookVector.Z) end
- dir=(horizontal.Unit+Vector3.yAxis*math.clamp(dir.Y/math.max(horizontal.Magnitude,.1),-.35,.7)).Unit
- local t=stamp()
- e.phase="out"; e.release=t; e.origin=r.Position+Vector3.new(0,.65,0); e.dir=dir; e.range=Items.flailRange(t-e.start); e.distance=0
- local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={c}; q.IgnoreWater=true; e.query=q
- attr(c,"WildsFlailOrigin",e.origin); attr(c,"WildsFlailDirection",dir); attr(c,"WildsFlailRange",e.range); attr(c,"WildsFlailReleaseAt",t)
- sound("mobSwing",e.origin)
+ local flat=Vector3.new(dir.X,0,dir.Z)
+ if flat.Magnitude<.05 then flat=Vector3.new(r.CFrame.LookVector.X,0,r.CFrame.LookVector.Z) end
+ if flat.Magnitude<.05 then flat=Vector3.new(0,0,-1) end
+ -- The head travels at combat height, not straight into the floor when the camera looks down.
+ dir=(flat.Unit+Vector3.yAxis*math.clamp(dir.Y/math.max(flat.Magnitude,.1),-.025,.65)).Unit
+ e.release=t; e.outAt=t+cfg.CastTime; e.dir=dir; e.range=Items.flailRange(t-e.start); e.outDuration=Items.flailOutTime(e.range); e.distance=0
+ attr(c,"Direction",dir); attr(c,"Range",e.range); attr(c,"ReleaseAt",t); attr(c,"OutAt",e.outAt); attr(c,"OutDuration",e.outDuration)
+ phase(e,"cast")
  return true
 end
-local function impact(p,e,point,t)
- e.phase="return"; e.impact=point; e.impactAt=t
- attr(e.char,"WildsFlailImpactPoint",point); attr(e.char,"WildsFlailImpactAt",t)
+local function beginOut(p,e,r,now)
+ -- Start at waist level, slightly above small enemies' collider centers.
+ e.origin=r.Position+Vector3.new(0,-.35,0); e.outAt=now
+ local exclude={}
+ for _,who in ipairs(Players:GetPlayers()) do if who.Character then table.insert(exclude,who.Character) end end
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=exclude; q.IgnoreWater=true; e.query=q
+ attr(e.char,"Origin",e.origin); attr(e.char,"OutAt",now); phase(e,"out")
+ sound("mobSwing",e.origin)
+end
+local function impact(p,e,point,t,r)
+ e.impact=point; e.impactAt=t; e.returnDuration=Items.flailReturnTime((point-r.Position).Magnitude)
+ attr(e.char,"ImpactPoint",point); attr(e.char,"ImpactAt",t); attr(e.char,"ReturnDuration",e.returnDuration)
+ phase(e,"return")
 end
 function F.tick()
  local now=stamp()
@@ -54,9 +71,11 @@ function F.tick()
   local r,c=root(p)
   if not r or c~=e.char or not valid(p) then F.clear(p); continue end
   if e.phase=="charge" then
-   if now-e.start>15 then F.clear(p) end
+   if now-e.start>25 then F.clear(p) end
+  elseif e.phase=="cast" then
+   if now>=e.outAt then beginOut(p,e,r,now) end
   elseif e.phase=="out" then
-   local distance=math.min(e.range,(now-e.release)*cfg.OutSpeed)
+   local distance=e.range*math.clamp((now-e.outAt)/e.outDuration,0,1)
    local step=distance-e.distance
    if step<=0 then continue end
    local from=e.origin+e.dir*e.distance
@@ -72,15 +91,15 @@ function F.tick()
       if Creatures.hit(mob,cfg.Damage,e.origin,p,"iron_flail") then feedback(p,hit.Position,math.min(before,cfg.Damage),before<=cfg.Damage,v.kind); sound("heavy",hit.Position) end
      end
     end
-    impact(p,e,point,now)
-   elseif distance>=e.range then impact(p,e,e.origin+e.dir*e.range,now)
+    impact(p,e,point,now,r)
+   elseif distance>=e.range then impact(p,e,e.origin+e.dir*e.range,now,r)
    else e.distance=distance end
   elseif e.phase=="return" then
-   local duration=math.max(.075,(e.impact-(r.Position+Vector3.new(0,.65,0))).Magnitude/cfg.ReturnSpeed)
-   if now-e.impactAt>=duration or now-e.impactAt>.5 then
-    e.phase="recover"; e.finish=now; attr(c,"WildsFlailReturnAt",now); cooldowns[p]=now+cfg.Recovery
+   if now-e.impactAt>=e.returnDuration then
+    e.finish=now; cooldowns[p]=now+cfg.Recovery
+    attr(c,"ReturnAt",now); attr(c,"ReadyAt",cooldowns[p]); phase(e,"recover")
    end
-  elseif now-e.finish>=cfg.Recovery then F.clear(p) end
+  elseif e.phase=="recover" and now>=cooldowns[p] then F.clear(p) end
  end
 end
 Players.PlayerRemoving:Connect(function(p) F.clear(p); cooldowns[p]=nil end)

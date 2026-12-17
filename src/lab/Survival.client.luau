@@ -932,40 +932,67 @@ local function useWorld(screen)
   if model then request("demolish",clicked.Position,model) end
  else attack(targetAt(screen),screen) end
 end
-local flailInput,flailAim,flailStarted
+-- Only an intentional attack press can start a flail charge. World touches on mobile
+-- are reserved for camera/joystick gestures; a separate hold button is used for combat.
+local flailInput,flailStarted,flailCharacter,flailMobile
+local flailPendingUntil=0
 local function flailSelected() return slots[selected] and slots[selected].id=="iron_flail" end
-local function flailDirection(screen)
+local function flailDirection(mobile)
  local cam=workspace.CurrentCamera; local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- if not cam or not hr then return Vector3.zAxis end
+ if not cam or not hr then return Vector3.new(0,0,-1) end
+ local screen=if mobile then cam.ViewportSize*.5 else UIS:GetMouseLocation()
  local ray=cam:ViewportPointToRay(screen.X,screen.Y)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
  local hit=workspace:Raycast(ray.Origin,ray.Direction*150,q)
  local at=if hit then hit.Position else ray.Origin+ray.Direction*150
- local d=at-(hr.Position+Vector3.new(0,.65,0))
- if d.Magnitude<.2 then d=hr.CFrame.LookVector end
- return d.Unit
+ local d=at-(hr.Position+Vector3.new(0,-.35,0))
+ local flat=Vector3.new(d.X,0,d.Z)
+ if flat.Magnitude<.2 then flat=Vector3.new(hr.CFrame.LookVector.X,0,hr.CFrame.LookVector.Z) end
+ if flat.Magnitude<.01 then flat=Vector3.new(0,0,-1) end
+ return (flat.Unit+Vector3.yAxis*math.clamp(d.Y/math.max(flat.Magnitude,1),0,.65)).Unit
 end
-UIS.InputChanged:Connect(function(input)
- if flailInput and input==flailInput and input.UserInputType==Enum.UserInputType.Touch then flailAim=point(input) end
-end)
+local flailButton=button(gui,"ATACAR",UDim2.new(1,-94,1,-205),UDim2.fromOffset(66,66))
+flailButton.Name="FlailAttack"; flailButton.Visible=false; flailButton.Active=true; flailButton.AutoButtonColor=false
+flailButton.ZIndex=16; corner(flailButton,33)
+local function canFlail()
+ local ch=player.Character
+ return ready() and not open and flailSelected() and ch and not ch:GetAttribute("WildsEatingAt") and not ch:GetAttribute("WildsFlailPhase") and os.clock()>=flailPendingUntil
+end
+local function beginFlail(input,mobile)
+ if flailInput or not canFlail() then return end
+ flailInput=input; flailStarted=os.clock(); flailCharacter=player.Character; flailMobile=mobile
+ flailPendingUntil=os.clock()+.30
+ remote:FireServer("flailStart")
+end
 local function endFlail(cancel)
  if not flailInput then return end
- local screen=if flailInput.UserInputType==Enum.UserInputType.MouseButton1 then UIS:GetMouseLocation() else flailAim
- flailInput=nil; flailStarted=nil
- if cancel then remote:FireServer("flailCancel") else remote:FireServer("flailRelease",flailDirection(screen)) end
+ local elapsed=os.clock()-flailStarted; local mobile=flailMobile
+ cancel=cancel or elapsed<Items.Flail.MinHold or player.Character~=flailCharacter
+ flailInput=nil; flailStarted=nil; flailCharacter=nil; flailMobile=nil
+ if cancel then
+  flailPendingUntil=os.clock()+.10; remote:FireServer("flailCancel")
+ else
+  -- Bridge replication delay; the server's phase and cooldown remain authoritative.
+  flailPendingUntil=os.clock()+.5
+  remote:FireServer("flailRelease",flailDirection(mobile))
+ end
 end
+flailButton.InputBegan:Connect(function(input)
+ if input.UserInputType==Enum.UserInputType.Touch then beginFlail(input,true) end
+end)
 UIS.InputEnded:Connect(function(input)
- if flailInput and (input==flailInput or (input.UserInputType==Enum.UserInputType.MouseButton1 and flailInput.UserInputType==input.UserInputType)) then endFlail(not ready() or open or not flailSelected()) end
+ if flailInput and (input==flailInput or (input.UserInputType==Enum.UserInputType.MouseButton1 and flailInput.UserInputType==input.UserInputType)) then
+  endFlail(not ready() or open or not flailSelected())
+ end
 end)
 UIS.WindowFocusReleased:Connect(function() endFlail(true) end)
-local flailMeter=label(gui,"",UDim2.new(.5,-110,1,-142),UDim2.fromOffset(220,26),13,C.text)
-flailMeter.Visible=false; flailMeter.BackgroundColor3=Color3.fromRGB(28,36,32); flailMeter.BackgroundTransparency=.15
+player.CharacterRemoving:Connect(function() endFlail(true) end)
 Run.RenderStepped:Connect(function()
- if flailInput and (not ready() or open or not flailSelected()) then endFlail(true) end
- flailMeter.Visible=ready() and not open and flailSelected() and flailStarted~=nil or false
- if flailMeter.Visible then
-  local range=Items.flailRange(os.clock()-flailStarted)
-  flailMeter.Text=string.format("Alcance  %d / %d studs",math.floor(range+.5),Items.Flail.MaxRange)
+ if flailInput and (not ready() or open or not flailSelected() or player.Character~=flailCharacter) then endFlail(true) end
+ flailButton.Visible=UIS.TouchEnabled and ready() and not open and flailSelected() or false
+ if flailButton.Visible then
+  local ch=player.Character; local phase=ch and ch:GetAttribute("WildsFlailPhase")
+  flailButton.BackgroundColor3=if phase=="charge" or flailInput then Color3.fromRGB(79,110,73) elseif phase or os.clock()<flailPendingUntil then Color3.fromRGB(48,51,48) else C.slot
  end
 end)
 UIS.TouchTapInWorld:Connect(function(pos,processed)
@@ -986,8 +1013,8 @@ UIS.InputBegan:Connect(function(input,processed)
  if input.KeyCode==Enum.KeyCode.X and placing() then inverted=not inverted; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
- if flailSelected() and not open and not inCell(point(input)) and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then
-  if not flailInput then flailInput=input; flailAim=point(input); flailStarted=os.clock(); remote:FireServer("flailStart") end
+ if flailSelected() and not open then
+  if input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then beginFlail(input,false) end
   return
  end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
@@ -1082,7 +1109,8 @@ end)
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not workspace:GetAttribute("WorldReady") then dismissDemolition(true); setOpen(false); ghost.Visible=false end; syncReady() end)
 player.CharacterRemoving:Connect(function() dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end)
 player:GetAttributeChangedSignal("WildsTransition"):Connect(function() if player:GetAttribute("WildsTransition") then dismissDemolition(true); if open then setOpen(false); ghost.Visible=false end end end)
-local function onMenu() if player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+local function onMenu() if player:GetAttribute("WildsLabOpen") or player:GetAttribute("WildsMenuOpen") or player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen") then remote:FireServer("cancelFood"); dismissDemolition(true); setOpen(false); pointer=nil; ghost.Visible=false end; syncReady() end
+player:GetAttributeChangedSignal("WildsLabOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsMenuOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsAchievementsOpen"):Connect(onMenu)
 player:GetAttributeChangedSignal("WildsMapOpen"):Connect(onMenu)

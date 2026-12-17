@@ -42,6 +42,7 @@ jobs:
           end
           LUA
           /tmp/lune-bin/lune run /tmp/lab-check.luau
+          /tmp/lune-bin/lune run tests/flail_lab.luau
       - name: Build standalone place
         run: |
           set -euo pipefail

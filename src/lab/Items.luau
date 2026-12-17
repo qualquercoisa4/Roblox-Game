@@ -118,10 +118,22 @@ Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end
-Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=1.15,Windup=.16,OutSpeed=74,ReturnSpeed=112,Recovery=.75,MoveFactor=.56,Radius=.68}
+Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=3,MinHold=.14,CastTime=.16,OutSpeed=56,MinOutTime=.20,ReturnSpeed=105,MinReturnTime=.16,Recovery=.5,MoveFactor=.56,Radius=.68,SpinStart=3.5,SpinMax=15}
+function Items.flailProgress(held)
+ return math.clamp(held/Items.Flail.ChargeTime,0,1)
+end
 function Items.flailRange(held)
- local f=Items.Flail; local t=math.clamp((held-f.Windup)/f.ChargeTime,0,1)
- return f.MinRange+(f.MaxRange-f.MinRange)*t
+ local f=Items.Flail; return f.MinRange+(f.MaxRange-f.MinRange)*Items.flailProgress(held)
+end
+function Items.flailAngle(held)
+ local f=Items.Flail; local t=math.max(0,held); local ramp=math.min(t,f.ChargeTime)
+ return f.SpinStart*ramp+.5*(f.SpinMax-f.SpinStart)*ramp*ramp/f.ChargeTime+math.max(0,t-ramp)*f.SpinMax
+end
+function Items.flailOutTime(range)
+ local f=Items.Flail; return math.max(f.MinOutTime,range/f.OutSpeed)
+end
+function Items.flailReturnTime(distance)
+ local f=Items.Flail; return math.clamp(distance/f.ReturnSpeed,f.MinReturnTime,.34)
 end
 Items.Maul={Windup=1.05,Cooldown=1.75,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
 function Items.maulDamage(distance) return if distance<=Items.Maul.DirectRadius then Items.Maul.DirectDamage elseif distance<=Items.Maul.Radius then Items.Maul.WaveDamage else 0 end

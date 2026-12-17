@@ -46,7 +46,14 @@ local function draw(e,a,b,sag,spin)
  end
  e.head:PivotTo(CFrame.new(b)*CFrame.Angles(spin,spin*.72,spin*.3))
 end
-Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,function()
+local function orbit(r,a,held)
+ local angle=Items.flailAngle(held)
+ local radius=2.55+.55*Items.flailProgress(held)
+ local ring=r.CFrame.RightVector*math.cos(angle)*radius+r.CFrame.LookVector*math.sin(angle)*radius
+ return a+ring+Vector3.yAxis*(.38+.22*math.sin(angle)),angle
+end
+local function smooth(t) t=math.clamp(t,0,1); return t*t*(3-2*t) end
+Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,function(dt)
  local now=workspace:GetServerTimeNow()
  local seen={}
  for _,p in ipairs(Players:GetPlayers()) do
@@ -55,29 +62,48 @@ Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,f
   if not r or not socket or held:GetAttribute("Kind")~="iron_flail" or (workspace.CurrentCamera and (r.Position-workspace.CurrentCamera.CFrame.Position).Magnitude>180) then continue end
   seen[c]=true
   local e=cache[c] or create(c); local a=socket.WorldPosition
-  local start=c:GetAttribute("WildsFlailChargeAt"); local release=c:GetAttribute("WildsFlailReleaseAt")
-  local b=a+Vector3.new(0,-1.8,0); local sag=.15; local spin=0; local active=false
-  if type(release)=="number" then
-   local origin=c:GetAttribute("WildsFlailOrigin"); local dir=c:GetAttribute("WildsFlailDirection"); local range=c:GetAttribute("WildsFlailRange")
-   local impact=c:GetAttribute("WildsFlailImpactAt"); local point=c:GetAttribute("WildsFlailImpactPoint")
-   if typeof(origin)=="Vector3" and typeof(dir)=="Vector3" and type(range)=="number" then
-    local t=math.max(0,now-release)
-    if type(impact)=="number" and typeof(point)=="Vector3" then
-     local duration=math.max(.075,(point-a).Magnitude/f.ReturnSpeed); local u=math.clamp((now-impact)/duration,0,1)
-     b=point:Lerp(a+Vector3.new(0,-1.8,0),u); active=u<1; sag=.12
-    else
-     b=origin+dir*math.min(range,t*f.OutSpeed); active=true; sag=.10
-    if e.release~=release then e.release=release; e.releaseFrom=e.lastHead or b end
-    if t<.075 then b=e.releaseFrom:Lerp(b,math.clamp(t/.075,0,1)) end
-    end
-    spin=t*18
+  local idle=a+Vector3.new(0,-1.8,0)
+  local phase=c:GetAttribute("WildsFlailPhase")
+  local start=c:GetAttribute("WildsFlailChargeAt")
+  local release=c:GetAttribute("WildsFlailReleaseAt")
+  local origin=c:GetAttribute("WildsFlailOrigin")
+  local dir=c:GetAttribute("WildsFlailDirection")
+  local range=c:GetAttribute("WildsFlailRange")
+  local b=idle; local sag=.15; local spin=0; local active=false
+  local heldTime=if type(start)=="number" then math.max(0,(if type(release)=="number" then release else now)-start) else 0
+  if phase=="charge" then
+   local target,angle=orbit(r,a,heldTime)
+   local u=smooth(heldTime/.24)
+   b=idle:Lerp(target,u); spin=angle; active=Items.flailProgress(heldTime)>.35; sag=.12
+  elseif phase=="cast" then
+   local target,angle=orbit(r,a,heldTime)
+   local t=if type(release)=="number" then now-release else 0
+   local u=smooth(t/f.CastTime)
+   local aim=if typeof(dir)=="Vector3" then dir else r.CFrame.LookVector
+   local launch=r.Position+Vector3.new(0,-.35,0)
+   b=target:Lerp(launch,u)+aim*(math.sin(u*math.pi)*.7)
+   spin=angle+t*10; active=true; sag=.08
+  elseif phase=="out" and typeof(origin)=="Vector3" and typeof(dir)=="Vector3" and type(range)=="number" then
+   local outAt=c:GetAttribute("WildsFlailOutAt") or now
+   local duration=c:GetAttribute("WildsFlailOutDuration") or Items.flailOutTime(range)
+   local t=math.max(0,now-outAt)
+   b=origin+dir*range*math.clamp(t/duration,0,1); spin=Items.flailAngle(heldTime)+t*16; sag=.08; active=true
+  elseif phase=="return" then
+   local point=c:GetAttribute("WildsFlailImpactPoint")
+   local impact=c:GetAttribute("WildsFlailImpactAt")
+   local duration=c:GetAttribute("WildsFlailReturnDuration") or f.MinReturnTime
+   if typeof(point)=="Vector3" and type(impact)=="number" then
+    local u=math.clamp((now-impact)/duration,0,1)
+    b=point:Lerp(idle,u); spin=Items.flailAngle(heldTime)+u*5; sag=.15; active=u<.85
    end
-  elseif type(start)=="number" then
-   local t=math.max(0,now-start); local u=math.clamp(t/.22,0,1)
-   local angle=t*12; local radius=2.6+.6*math.clamp(t/f.ChargeTime,0,1)
-   local orbit=r.CFrame.RightVector*math.cos(angle)*radius+r.CFrame.LookVector*math.sin(angle)*radius
-   b=b:Lerp(a+orbit+Vector3.yAxis*(.35+math.sin(angle)*.33),u); sag=.12; spin=angle; active=u>.6
   end
+  -- Blend replication transitions without snapping the weight back to the grip.
+  if e.phase~=phase then
+   e.phase=phase; e.transitionAt=now; e.transitionFrom=e.lastHead or b
+  end
+  local blendTime=if phase=="out" or phase=="return" then .055 elseif phase=="cast" then .07 else .12
+  local transition=smooth((now-(e.transitionAt or now))/blendTime)
+  if e.transitionFrom then b=e.transitionFrom:Lerp(b,transition) end
   e.lastHead=b; e.trail.Enabled=active; draw(e,a,b,sag,spin)
  end
  for c in pairs(cache) do if not seen[c] then forget(c) end end

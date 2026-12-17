@@ -1124,7 +1124,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local d,slot=selected()
   if not usable() or not d or not d.flail or cooking[p] or eating[p] then Flail.cancelCharge(p); return end
   if action=="flailStart" then
-   if os.clock()<(contexts[p].heavyUntil or 0) or os.clock()-lastAttack<.25 then return end
+   if os.clock()<(contexts[p].heavyUntil or 0) then return end
    Flail.begin(p)
   else
    if Flail.release(p,a) then lastAttack=os.clock(); flush() end

@@ -391,3 +391,5 @@ Coal/charcoal interchangeable in all crafting costs via shared recipe accounting
 
 ### Combat hotfix — private validation
 Ancestral fists send avatar-forward aim. Preserve maul server-authoritative facing and all damage values. Regression tests validate attack dispatch; live gameplay remains to be checked.
+
+Preserved the private branch’s pre-existing maul camera dispatch; no production-only maul behavior is promoted into the private branch.

@@ -741,7 +741,9 @@ local function attack(target,screen)
    if not hr then return end
    lastSwing=os.clock(); remote:FireServer("attack",target,hr.CFrame.LookVector)
   else
-   lastSwing=os.clock(); remote:FireServer("attack",target)
+   local cam=workspace.CurrentCamera; if not cam then return end
+   local dir=if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector
+   lastSwing=os.clock(); remote:FireServer("attack",target,dir)
   end
   return
  end

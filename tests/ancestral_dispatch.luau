@@ -11,6 +11,8 @@ local function check(path)
   local target={}
   local dir={tag="forward"}
   local player={Character={FindFirstChild=function(_,name) assert(name=="HumanoidRootPart"); return {CFrame={LookVector=dir}} end},GetAttribute=function() return 1 end}
+  local cameraDir={tag="camera"}
+  local workspace={CurrentCamera={CFrame={LookVector=cameraDir}}}
   local Items={Maul={Cooldown=1.75}}
   local remote={FireServer=function(_,...) table.insert(calls,table.pack(...)) end}
   local lastSwing=-math.huge
@@ -23,7 +25,7 @@ local function check(path)
   end
   attack()
   assert(#calls==1 and calls[1][1]=="attack" and calls[1][2]==target)
-  if id=="ancestral_fists" then assert(calls[1][3]==dir,"ancestral fists require aim") else assert(calls[1].n==2,"maul retains original dispatch") end
+  if id=="ancestral_fists" then assert(calls[1][3]==dir,"ancestral fists require aim") else assert(calls[1][3]==cameraDir,"private maul retains original camera dispatch") end
  end
  dispatch("ancestral_fists")
  dispatch("abissalite_maul")

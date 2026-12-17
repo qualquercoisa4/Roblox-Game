@@ -569,7 +569,7 @@ local function crystalBurst(e,victim)
   local aa=Instance.new("Attachment"); aa.Position=Vector3.new(0,.52,0); aa.Parent=p
   local bb=Instance.new("Attachment"); bb.Position=Vector3.new(0,-.52,0); bb.Parent=p
   local trail=Instance.new("Trail"); trail.Attachment0=aa; trail.Attachment1=bb; trail.Color=ColorSequence.new(color,Color3.fromRGB(240,225,255)); trail.Lifetime=.28; trail.LightEmission=1; trail.FaceCamera=true; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.05,1); trail.Parent=p
-  table.insert(shots,{p=p,v=v,life=2.5,gravity=gravity,damage=12,layer="deep",radius=.48})
+  table.insert(shots,{p=p,v=v,life=2.5,gravity=gravity,damage=12,layer=e.layer,radius=.48})
  end
 end
 -- Heavy landing spits gel sideways, distinct from the targeted crystal volley.
@@ -590,7 +590,7 @@ local function abyssSpit(e,cfg)
    local bb=Instance.new("Attachment"); bb.Position=Vector3.new(0,-.35,0); bb.Parent=p
    local trail=Instance.new("Trail"); trail.Attachment0=aa; trail.Attachment1=bb; trail.Color=ColorSequence.new(Color3.fromRGB(101,187,255),Color3.fromRGB(232,96,214)); trail.Lifetime=.22; trail.LightEmission=.65; trail.FaceCamera=true; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.12,1); trail.Parent=p
    local speed=if rank==4 then 52 elseif rank==3 then 47 else 42
-   table.insert(shots,{p=p,v=dir*speed+Vector3.new(0,8,0),life=1.55,gravity=14,damage=12,layer="deep",radius=.53})
+   table.insert(shots,{p=p,v=dir*speed+Vector3.new(0,8,0),life=1.55,gravity=14,damage=12,layer=e.layer,radius=.53})
   end
  end
 end
@@ -732,14 +732,14 @@ local function landingWave(e,m,cfg)
   tween:Create(p,TweenInfo.new(life,Enum.EasingStyle.Linear),{CFrame=CFrame.new(center+dir*radius)*CFrame.Angles(0,-a,0),Size=Vector3.new(1.1,if rank==2 then .32 else .65,radius*math.pi*2/count*.98),Transparency=if rank==2 then .48 else .22}):Play()
  end
  game:GetService("Debris"):AddItem(effect,life+.15)
- table.insert(landingWaves,{center=center,radius=radius,life=life,age=0,hit={},source=m,damage=cfg.damage,push=cfg.push,lift=cfg.lift})
+ table.insert(landingWaves,{center=center,radius=radius,life=life,age=0,hit={},source=m,layer=e.layer,damage=cfg.damage,push=cfg.push,lift=cfg.lift})
 end
 local function tickLandingWaves(dt,players,now)
  for i=#landingWaves,1,-1 do
   local w=landingWaves[i]; local previous=2+(w.radius-2)*math.clamp(w.age/w.life,0,1); w.age+=dt
   local radius=2+(w.radius-2)*math.clamp(w.age/w.life,0,1)
   for _,v in ipairs(players) do
-   if v.layer~="deep" or w.hit[v.p] or v.p:GetAttribute("WildsGameMode")=="free" then continue end
+   if v.layer~=w.layer or w.hit[v.p] or v.p:GetAttribute("WildsGameMode")=="free" then continue end
    local pos=v.root.Position; local off=planar(pos-w.center); local dist=off.Magnitude
    if dist<=radius+1.4 and dist>=previous-2.5 and math.abs(pos.Y-w.center.Y)<13 then
     w.hit[v.p]=true

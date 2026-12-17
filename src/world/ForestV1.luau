@@ -24,9 +24,10 @@ local function limb(parent,a,b,r,color,solid)
 end
 -- Faceted foliage: overlapping sloped volumes, not exposed spherical primitives.
 -- Each wedge has a high edge toward the middle and a low edge toward the exterior.
-local function foliage(parent,center,sx,sy,sz,yaw,p,shade)
+local function foliage(parent,center,sx,sy,sz,yaw,p,shade,skipSlopes)
 	local cf=CFrame.new(center)*CFrame.Angles(0,yaw,0)
 	local core=piece(parent,"Crown",Vector3.new(sx*.67,sy*.53,sz*.67),cf,p.leaf:Lerp(p.dark,shade),Enum.Material.LeafyGrass,Enum.PartType.Block,false,true)
+	if skipSlopes then return core end
 	local function wedge(size,offset,angle,col)
 		local w=Instance.new("WedgePart")
 		w.Name="CanopySlope"; w.Size=size
@@ -79,6 +80,8 @@ local function treeTemplate(variant,snow)
 end
 local templates={}
 local snowyPine
+local berryColors={Color3.fromRGB(62,112,52),Color3.fromRGB(82,132,57),Color3.fromRGB(49,91,43)}
+local berrySlopes={}
 local berryCooldown={}
 local BERRY_SECONDS=90
 local function fruitVisible(m,visible)
@@ -91,33 +94,84 @@ function Forest.harvestBerry(m)
  task.delay(BERRY_SECONDS,function() if berryCooldown[id]==untilAt then berryCooldown[id]=nil; if m.Parent then fruitVisible(m,true) end end end)
  return true
 end
+-- CSG is performed on reusable prototypes, never on each generated tree.
+-- Keep all colliders and interactive pieces outside these unions.
+local function fuse(model,parts,name)
+ if #parts<2 then return nil end
+ local main=parts[1]
+ local others={}
+ for i=2,#parts do table.insert(others,parts[i]) end
+ local result
+ local ok,err=pcall(function()
+  result=main:UnionAsync(others,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Automatic)
+  assert(result and result:IsA("UnionOperation"),"No union")
+  result.Name=name; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
+  result.Anchored=true; result.CanCollide=false; result.CanTouch=false; result.CanQuery=false
+  result.CastShadow=true; result.Reflectance=0; result.Parent=model
+ end)
+ if not ok then
+  if result then result:Destroy() end
+  warn("Forest vegetation union unavailable; keeping original geometry:",err)
+  return nil
+ end
+ for _,p in ipairs(parts) do p:Destroy() end
+ return result
+end
+local function fuseCanopy(model)
+ local leaves={}
+ for _,part in ipairs(model:GetChildren()) do
+  if part.Name=="Crown" or part.Name=="CanopySlope" then table.insert(leaves,part) end
+ end
+ fuse(model,leaves,"Canopy")
+end
+local function berryPalette(i)
+ return {leaf=berryColors[i],dark=berryColors[3],light=berryColors[2]}
+end
+local function berrySlopeTemplate(i)
+ if berrySlopes[i]~=nil then return berrySlopes[i] end
+ berrySlopes[i]=false
+ local source=Instance.new("Model")
+ foliage(source,Vector3.zero,2.15,1.8,2.05,0,berryPalette(i),.12)
+ local slopes={}
+ for _,p in ipairs(source:GetChildren()) do if p.Name=="CanopySlope" then table.insert(slopes,p) end end
+ local result=fuse(source,slopes,"CanopySlope")
+ if result then result.Parent=nil; berrySlopes[i]=result end
+ source:Destroy()
+ return berrySlopes[i]
+end
+local function berryCrown(m,at,scale,angle,i)
+ local palette=berryPalette(i)
+ local template=berrySlopeTemplate(i)
+ local part
+ if template then
+  local ok=pcall(function()
+   part=template:Clone()
+   local wanted=template.Size*scale
+   part.Size=wanted
+   assert((part.Size-wanted).Magnitude<.01,"Unexpected berry slope size")
+   part.CFrame=CFrame.new(at)*CFrame.Angles(0,angle,0)*CFrame.new(template.Position*scale)*template.CFrame.Rotation
+   part.Parent=m
+  end)
+  if not ok then
+   if part then part:Destroy() end
+   part=nil; berrySlopes[i]=false; template:Destroy()
+  end
+ end
+ -- Keep the original queryable crown, even when its decorative slopes
+ -- are fused. Berries and the central hitbox also retain their geometry.
+ local core=foliage(m,at,2.15*scale,1.8*scale,2.05*scale,angle,palette,.12,part~=nil)
+ core.CanQuery=true
+end
 function Forest.init()
  snowyPine=treeTemplate(4,true)
-	for i=1,#palettes do
-		local model=treeTemplate(i)
-		-- Fuse each reusable canopy once; do not run CSG per tree/chunk.
-		local leaves={}
-		for _,part in ipairs(model:GetChildren()) do
-			if part.Name=="Crown" or part.Name=="CanopySlope" then table.insert(leaves,part) end
-		end
-		local main=table.remove(leaves,1)
-		if main and #leaves>0 then
-			local ok,result=pcall(function()
-				return main:UnionAsync(leaves,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Automatic)
-			end)
-			if ok and result then
-				result.Name="Canopy"; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
-				result.Anchored=true; result.CanCollide=false; result.CanTouch=false; result.CanQuery=false
-				result.CastShadow=true; result.Reflectance=0; result.Parent=model
-				main:Destroy()
-				for _,part in ipairs(leaves) do part:Destroy() end
-			else
-				-- Keep the original geometry if CSG is unavailable on this server.
-				warn("Forest canopy union unavailable; using primitive fallback",i)
-			end
-		end
-		templates[i]=model
-	end
+ fuseCanopy(snowyPine)
+ for i=1,#palettes do
+  local model=treeTemplate(i)
+  fuseCanopy(model)
+  templates[i]=model
+ end
+ -- Prewarm small decorative prototypes once, outside chunk generation.
+ for i=1,#berryColors do berrySlopeTemplate(i) end
 end
 function Forest.planted(id,position,variant,yaw,stage)
  local template=templates[variant] or templates[1]
@@ -214,11 +268,9 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree,biomeAt)
    local m=Instance.new("Model"); m.Name="BerryBush"; local id=cx..":"..cz..":"..i
    m:SetAttribute("BerryBush",true); m:SetAttribute("BerryId",id)
    scale*=2.35
-   local col={Color3.fromRGB(62,112,52),Color3.fromRGB(82,132,57),Color3.fromRGB(49,91,43)}
    for n=1,4 do
     local angle=n*math.pi*.5+bushRng:NextNumber(-.4,.4); local at=Vector3.new(x+math.cos(angle)*.65*scale,y+.68*scale,z+math.sin(angle)*.65*scale)
-    local palette={leaf=col[n%3+1],dark=col[3],light=col[2]}
-    local crown=foliage(m,at,2.15*scale,1.8*scale,2.05*scale,angle,palette,.12); crown.CanQuery=true
+    berryCrown(m,at,scale,angle,n%3+1)
    end
    for n=1,6 do
     local angle=n*math.pi/3+bushRng:NextNumber(-.25,.25); local at=Vector3.new(x+math.cos(angle)*1.32*scale,y+bushRng:NextNumber(.85,1.38)*scale,z+math.sin(angle)*1.32*scale)

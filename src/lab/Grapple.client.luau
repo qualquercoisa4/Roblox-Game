@@ -116,7 +116,7 @@ end
 local function clearVisual(p)
  local e=effects[p]; if not e then return end
  effects[p]=nil
- e.claw:Destroy(); for _,link in ipairs(e.links) do link:Destroy() end
+ e.claw:Destroy(); for _,link in ipairs(e.links) do for _,bar in ipairs(link) do bar:Destroy() end end
 end
 local function visual(p,serial,at)
  local e={serial=serial,links={},latched=false}
@@ -134,27 +134,43 @@ local function spark(at,normal)
   Debris:AddItem(p,.23)
  end
 end
-local function chain(e,a,b)
+local function chain(e,a,b,near)
  local diff=b-a; local length=diff.Magnitude
- if length<.04 then for _,part in ipairs(e.links) do part.Transparency=1 end; return end
+ local function visibility(link,value) for _,bar in ipairs(link) do bar.Transparency=value end end
+ if length<.04 then for _,link in ipairs(e.links) do visibility(link,1) end; return end
  local axis=diff.Unit
  local ref=if math.abs(axis.Y)>.96 then Vector3.xAxis else Vector3.yAxis
  local right=axis:Cross(ref).Unit
  local up=right:Cross(axis).Unit
- local count=math.clamp(math.ceil(length/1.25),1,56)
+ -- Nearby chain: complete overlapping rectangular iron links. Other
+ -- players use fewer links, with the same silhouette and no physics.
+ local count=math.clamp(math.ceil(length/1.45),1,if near then 42 else 20)
  local segment=length/count
+ local halfLength=segment*.54
+ local halfWidth=math.min(.24,math.max(.10,segment*.20))
+ local thickness=.085
  for i=1,count do
   local link=e.links[i]
-  if not link then link=makePart("ForgedChainLink"); e.links[i]=link end
+  if not link then
+   link={}
+   for j=1,4 do
+    local p=makePart("ForgedChainLink")
+    p.Color=if j<=2 then C(135,151,165) else C(180,191,199)
+    link[j]=p
+   end
+   e.links[i]=link
+  end
   local pos=a+diff*((i-.5)/count)
   local cross=if i%2==0 then right else up
-  link.Transparency=0
-  -- Alternating facets give the chain a distinct linked silhouette.
-  link.Size=V(.095,.22,segment*.85)
-  link.CFrame=CFrame.fromMatrix(pos,cross:Cross(axis).Unit,cross,-axis)
-  link.Color=if i%2==0 then C(175,185,192) else C(109,124,138)
+  local cf=CFrame.fromMatrix(pos,axis:Cross(cross).Unit,cross,-axis)
+  for j=1,2 do
+   local side=if j==1 then -1 else 1
+   local bar=link[j]; bar.Size=V(thickness,thickness,halfLength*2); bar.CFrame=cf*CFrame.new(0,side*halfWidth,0)
+   local bridge=link[j+2]; bridge.Size=V(thickness,halfWidth*2+thickness,thickness); bridge.CFrame=cf*CFrame.new(0,0,side*halfLength)
+  end
+  visibility(link,0)
  end
- for i=count+1,#e.links do e.links[i].Transparency=1 end
+ for i=count+1,#e.links do visibility(e.links[i],1) end
 end
 Run.RenderStepped:Connect(function()
  local cam=workspace.CurrentCamera; if not cam then return end
@@ -179,8 +195,8 @@ Run.RenderStepped:Connect(function()
   local dir=if progress<1 then anchor-from else -normal
   if dir.Magnitude<.01 then dir=Vector3.zAxis end
   local y=dir.Unit; local ref=if math.abs(y.Y)>.96 then Vector3.xAxis else Vector3.yAxis; local x=y:Cross(ref).Unit
-  e.claw:PivotTo(CFrame.fromMatrix(at-y*.45,x,y))
-  chain(e,grip,at)
+  e.claw:PivotTo(CFrame.fromMatrix(at-y*1.03,x,y))
+  chain(e,grip,at,p==player or (cam.CFrame.Position-r.Position).Magnitude<35)
   if progress>=1 and not e.latched then
    e.latched=true
    if typeof(goal)=="Vector3" then SFX.play("hookLatch",anchor); SFX.play("hookPull",r.Position); spark(anchor,normal) end

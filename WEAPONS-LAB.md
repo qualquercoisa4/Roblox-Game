@@ -16,3 +16,6 @@ Bone daggers register the same visual palette and swish as iron. Both use mirror
 
 ### Six class armor sets (lab only)
 Iron 10% base +3 percentage points 3/3, heavy 20% +10% Smasher damage, rogue 10% -25% detection, witch 8% +30% mana regen, hunter 7% 10% ammo conservation, necromancer 4% +1 minion. Distinct themed cloth pieces avoid ambiguous mixed sets. Lab Armaduras tab equips complete sets; inventory shows defense and set progress. No main changes.
+
+### Class armor art pass
+Five individually authored low-poly sets: forged heavy plate, asymmetric stitched rogue outfit, faceted bent witch hat and robe, scout vest and foliage hood, sculpted skull and tattered necromancer mantle. Wedge panels and limb-relative fits; no imported assets. Original iron geometry and all recipes/stat values unchanged. Visual validation in Roblox still required.

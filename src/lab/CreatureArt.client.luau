@@ -533,7 +533,7 @@ local function animateSkeleton(e,r,base,motion,dt,now)
    spray(e,r.ra.root.CFrame*CFrame.new(0,-2.84,-.16),3)
   end
   r.snow.Transparency=if holding then 0 else 1
-  if holding then r.snow.Size=Vector3.one*(if throwing then .92 else .19+.73*smooth(e.motionAge/.77)) end
+  if holding then r.snow.Size=Vector3.one*(if throwing then .92 else .19+.73*smooth(e.motionAge/.77))*(e.visualScale or 1) end
  end
 end
 -- Faceted jaw shells pivot independently; the stem is a flexible client rig.

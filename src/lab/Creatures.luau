@@ -499,7 +499,7 @@ local function boar(e,m,victim,players,dt,now)
  if state=="charge" and e.recoil<=0 and speed>0 then
   for _,p in ipairs(players) do
    if attack(e,m,p,5,now,4.5) then
-    p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass); e.state="recover"; e.timer=1.45; break
+    if not p.ally then p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass) end; e.state="recover"; e.timer=1.45; break
    end
   end
  end

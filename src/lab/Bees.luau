@@ -11,8 +11,8 @@ local cfg=Items.Bee
 local wild,summoned,poison,shots={},{},{},{}
 local activeHives={}
 local folder,loot,feedback,canUse
-local soulCapture
-function B.setSoulCapture(fn) soulCapture=fn end
+local soulCapture,allyTargets
+function B.setSoulCapture(fn,targets) soulCapture,allyTargets=fn,targets end
 local rng=Random.new()
 local queries=setmetatable({}, {__mode="k"})
 local function unit(d) return if d.Magnitude>.001 then d.Unit else Vector3.zAxis end
@@ -75,7 +75,7 @@ end
 function B.swarm(p,at,key,onResolved)
  local c,hr=get(p); if not hr or (key and activeHives[key]) then return false end
  local count=if Difficulty.get(workspace:GetAttribute("WildsDifficulty")).rank>=3 then 6 else 5
- local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved}
+ local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved,hp=12,kind="bee",layer="surface"}; e.root=e.model.PrimaryPart
  if key then activeHives[key]=e end
  table.insert(wild,e); return true
 end
@@ -91,6 +91,24 @@ local function finishSwarm(e,q)
  end
  loot("bee_stinger",e.count,groundDrop(e.pos,q))
  task.delay(1.3,function() if m.Parent then m:Destroy() end end)
+end
+function B.soulTargets()
+ local out={}
+ for _,e in ipairs(wild) do if e.hp>0 and not e.stungAt and e.root.Parent then out[e.model]=e end end
+ return out
+end
+function B.soulHit(model,amount,p)
+ for i=#wild,1,-1 do
+  local e=wild[i]
+  if e.model==model and e.hp>0 and not e.stungAt then
+   e.hp=math.max(0,e.hp-amount)
+   if e.hp<=0 then
+    table.remove(wild,i); if soulCapture then soulCapture(p,"bee",e.pos) end; finishSwarm(e,params(p.Character))
+   end
+   return true
+  end
+ end
+ return false
 end
 function B.strike(p,origin,forward,reach,vertical)
  if layer(p)~="surface" then return false end
@@ -182,6 +200,13 @@ function B.tick(dt,contexts)
   local q=params(c)
   if e.stungAt then
    if now>=e.stungAt+1 then table.remove(wild,i); finishSwarm(e,q) end
+   continue
+  end
+  local ally,near=nil,(e.pos-hr.Position).Magnitude
+  if allyTargets then for _,v in ipairs(allyTargets()) do local d=(v.root.Position-e.pos).Magnitude; if v.layer=="surface" and v.hum.Health>0 and d<near then ally,near=v,d end end end
+  if ally then
+   fly(e,ally.root.Position,32,dt,q)
+   if (e.pos-ally.root.Position).Magnitude<2.5 and clear(e.pos,ally.root.Position,q) then e.stungAt=now; ally.hum:TakeDamage(cfg.WildSting+cfg.PoisonDamage*3) end
    continue
   end
   fly(e,hr.Position+Vector3.new(0,.5,0),32,dt,q)

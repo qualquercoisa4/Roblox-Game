@@ -1389,7 +1389,9 @@ function Survival.init(record,p,canEdit,dirty)
  Rewards.init(function(p) return started and allowed and allowed(p) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(center) groundEffect(center,true) end,function(key,at) remote:FireAllClients("sfx",key,at) end)
  Bees.init(creatureDrop,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(p) return started and allowed and allowed(p) end)
  Dead.init(function(p) local ctx=contexts[p]; local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]; return started and allowed and allowed(p) and slot and slot.id=="dead_grimoire" end,function(p,msg) remote:FireClient(p,"notice",msg) end,function(p,hits) remote:FireAllClients("combatHits",hits,p.UserId) end,function(kind,at,owner) remote:FireAllClients(kind,at,owner) end)
- Bees.setSoulCapture(Dead.capture)
+ Bees.setSoulCapture(Dead.capture,Dead.targets)
+ Dead.setBeeHooks(Bees.soulTargets,Bees.soulHit)
+ King.setAllyTargets(Dead.targets)
 end
 function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end

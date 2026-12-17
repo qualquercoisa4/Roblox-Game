@@ -364,7 +364,8 @@ local stamp=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 
 workspace:GetAttributeChangedSignal("WildsElapsed"):Connect(function() elapsed=workspace:GetAttribute("WildsElapsed") or 0; stamp=os.clock() end)
 local function lighting()
  local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
- local hour=Cycle.hour(seconds)
+ -- Only the isolated Weapons Lab stays at permanent noon.
+ local hour=if workspace:GetAttribute("WeaponsLab") then 12 else Cycle.hour(seconds)
  Lighting.ClockTime=hour
  local which=player:GetAttribute("WildsLayer") or "surface"
  local deep=which=="deep"; local below=which~="surface"

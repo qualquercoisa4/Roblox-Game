@@ -6,6 +6,8 @@ local Shards=require(RS:WaitForChild("LocalShards"))
 local Gait=require(RS:WaitForChild("CharacterGait"))
 local Food=require(RS:WaitForChild("FoodRules"))
 local Gui=game:GetService("GuiService")
+local Tween=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
 local touch=game:GetService("UserInputService").TouchEnabled
 local C,V=Color3.fromRGB,Vector3.new
 local Items=require(RS:WaitForChild("Items"))
@@ -89,6 +91,24 @@ local function makeArc()
  return {node=node,a=a,b=b,wash=stroke(true),edge=stroke(false)}
 end
 
+local function rubySparks(hr,direction,side)
+ -- Local cosmetics on every swing, including misses. No damage or remotes.
+ local dir=Vector3.new(direction.X,0,direction.Z)
+ if dir.Magnitude<.01 then return end
+ dir=dir.Unit
+ local across=Vector3.new(-dir.Z,0,dir.X)
+ local center=hr.Position+V(0,1.15,0)+dir*1.45+across*(side or 1)*.35
+ for i=1,5 do
+  local spark=part("RubySwingSpark",true)
+  local position=center+across*(i-3)*.20+V(0,math.sin(i*1.8)*.24,0)
+  spark.CFrame=CFrame.lookAt(position,position+dir)*CFrame.Angles(0,0,i*.45)
+  spark.Color=if i%2==0 then C(255,92,139) else C(255,190,218)
+  spark.Size=V(.12,.19,.39); spark.Transparency=.12
+  local goal=spark.CFrame+CFrame.new(0,0,-.65).Position-spark.CFrame.Position+across*((i-3)*.20)+V(0,.12,0)
+  Tween:Create(spark,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{CFrame=goal,Size=V(.04,.06,.09),Transparency=1}):Play()
+  Debris:AddItem(spark,.27)
+ end
+end
 local function slash(c,hr,held,def,start,aim,side,distance)
  local own=c==player.Character
  if own then play(swish) end
@@ -111,12 +131,13 @@ local function slash(c,hr,held,def,start,aim,side,distance)
  e.pre=e.impact*.57
  e.post=math.min(e.duration-e.impact,e.pre*.70)
  e.mid=Gait.cut(e.impact,e.impact,e.duration)
- e.tail=if e.dagger then .105 elseif def.dual then .08 elseif def.model=="abissalite_sword" then .105 else .135
+ e.tail=if def.model=="ruby_daggers" then .13 elseif e.dagger then .105 elseif def.dual then .08 elseif def.model=="abissalite_sword" then .105 else .135
  e.radius=(if e.first then 1.65 elseif def.dual then 3.15 else 4.5)
- e.width=(if def.dual then .32 else .66)*(if e.first then .36 else 1)
+ e.width=(if def.model=="ruby_daggers" then .52 elseif def.dual then .32 else .66)*(if e.first then .55 else 1)
  local palette=palettes[def.model]
  e.wash.Color=ColorSequence.new(palette[1],palette[2])
  e.edge.Color=ColorSequence.new(palette[2],C(255,255,242))
+ if def.model=="ruby_daggers" then rubySparks(hr,e.dir,e.side) end
  e.active=true
 end
 

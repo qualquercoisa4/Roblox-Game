@@ -40,8 +40,23 @@ local function clearSummon(p)
 end
 local function sphere(at)
  local m=Instance.new("Model"); m.Name="AbyssOrbit"
- local core=part(m,"Core",Vector3.one*.85,Color3.fromRGB(109,209,255),Enum.Material.Neon); core.Shape=Enum.PartType.Ball; m.PrimaryPart=core
- for i=0,4 do local a=i*math.pi*2/5; local v=part(m,"Crystal",Vector3.new(.23,.55,.23),Color3.fromRGB(80,103,199),Enum.Material.Glass); v.CFrame=CFrame.new(math.cos(a)*.60,.12*math.sin(a*2),math.sin(a)*.60)*CFrame.Angles(.3,a,.6) end
+ local cyan=Color3.fromRGB(107,233,255); local violet=Color3.fromRGB(179,102,255)
+ local core=part(m,"Core",Vector3.one*.66,cyan,Enum.Material.Neon); core.Shape=Enum.PartType.Ball; m.PrimaryPart=core
+ local shell=part(m,"CrystalShell",Vector3.one*.98,Color3.fromRGB(90,137,230),Enum.Material.Glass); shell.Shape=Enum.PartType.Ball; shell.Transparency=.5
+ for i=0,5 do
+  local a=i*math.pi/3
+  local shard=part(m,"OrbitFacet",Vector3.new(.20,.66,.26),if i%2==0 then violet else cyan,if i%2==0 then Enum.Material.Neon else Enum.Material.Glass)
+  shard.CFrame=CFrame.new(math.cos(a)*.67,.10*math.sin(a*2),math.sin(a)*.67)*CFrame.Angles(.35,a,.25)
+ end
+ for i=0,7 do
+  local a=i*math.pi/4
+  local gem=part(m,"Halo",Vector3.new(.16,.11,.26),if i%2==0 then violet else cyan,Enum.Material.Neon)
+  gem.CFrame=CFrame.new(math.cos(a)*.97,.05,math.sin(a)*.97)*CFrame.Angles(0,-a,0)
+ end
+ local glow=Instance.new("PointLight"); glow.Name="AbyssGlow"; glow.Color=cyan; glow.Range=9; glow.Brightness=.75; glow.Shadows=false; glow.Parent=core
+ local dust=Instance.new("ParticleEmitter"); dust.Name="AbyssMotes"; dust.Rate=5; dust.Lifetime=NumberRange.new(.35,.65); dust.Speed=NumberRange.new(.25,.8); dust.SpreadAngle=Vector2.new(180,180)
+ dust.Color=ColorSequence.new(cyan,violet); dust.LightEmission=.85; dust.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.13),NumberSequenceKeypoint.new(1,0)})
+ dust.Transparency=NumberSequence.new(.15,1); dust.Parent=core
  m:PivotTo(CFrame.new(at)); m.Parent=workspace; return m
 end
 function P.summon(p)
@@ -54,8 +69,9 @@ function P.summon(p)
 end
 local function clearGrapple(p)
  local e=grapples[p]; if not e then return end; grapples[p]=nil
- e.align:Destroy(); e.attachment:Destroy(); e.anchor:Destroy()
- if e.root.Parent then pcall(function() e.root:SetNetworkOwnershipAuto() end) end
+ -- The rope never changes network ownership or zeros AssemblyLinearVelocity.
+ -- Detaching consequently preserves the player's current swing momentum.
+ e.rope:Destroy(); e.attachment:Destroy(); e.anchor:Destroy()
  if e.char.Parent then e.char:SetAttribute("WildsGrappled",false) end
 end
 function P.grapple(p,aim)
@@ -63,24 +79,31 @@ function P.grapple(p,aim)
  local c,r=get(p); if not r or r.Anchored or p:GetAttribute("WildsFlying") then return false end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return false end
  local hit=workspace:Raycast(r.Position,aim.Unit*Items.Grapple.Range,query(c))
- if not hit or hit.Normal.Y>.65 or (hit.Position-r.Position).Magnitude<3 then return false end
+ -- Ground, walls and ceilings are all valid. Reject only non-static targets.
+ if not hit or (hit.Position-r.Position).Magnitude<3 then return false end
  if hit.Instance:IsA("BasePart") and not hit.Instance.Anchored then return false end
- local target=hit.Position+hit.Normal*2.4
+ local target=hit.Position+hit.Normal*.20
  local obstruction=workspace:Raycast(r.Position,target-r.Position,query(c))
- if obstruction and obstruction.Distance<(target-r.Position).Magnitude-.2 then return false end
- local marker=part(workspace,"ClimbingHookAnchor",Vector3.new(.35,.35,.65),Color3.fromRGB(174,188,194),Enum.Material.Metal); marker.CFrame=CFrame.lookAt(hit.Position+hit.Normal*.15,hit.Position-hit.Normal)
- local a=Instance.new("Attachment"); a.Parent=r
+ if obstruction and obstruction.Distance<(target-r.Position).Magnitude-.20 then return false end
+ local marker=part(workspace,"ClimbingHookAnchor",Vector3.new(.34,.34,.65),Color3.fromRGB(174,188,194),Enum.Material.Metal)
+ marker.CFrame=CFrame.lookAt(target,target-hit.Normal)
+ local a=Instance.new("Attachment"); a.Name="ClimbingRope"; a.Parent=r
  local b=Instance.new("Attachment"); b.Parent=marker
- local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=b; beam.Width0=.11; beam.Width1=.11; beam.Color=ColorSequence.new(Color3.fromRGB(120,130,134)); beam.FaceCamera=true; beam.Parent=marker
- local align=Instance.new("AlignPosition"); align.Mode=Enum.PositionAlignmentMode.OneAttachment; align.Attachment0=a; align.Position=target; align.MaxVelocity=Items.Grapple.Speed; align.MaxForce=math.max(50000,r.AssemblyMass*1600); align.Responsiveness=30; align.ApplyAtCenterOfMass=true; align.Parent=r
- pcall(function() r:SetNetworkOwner(nil) end)
- grapples[p]={char=c,root=r,anchor=marker,attachment=a,align=align,hit=hit.Instance,layer=p:GetAttribute("WildsLayer"),target=target,started=os.clock()}
+ local rope=Instance.new("RopeConstraint"); rope.Name="ClimbingHookRope"; rope.Attachment0=a; rope.Attachment1=b
+ rope.Visible=true; rope.Thickness=.10; rope.Color=BrickColor.new("Medium stone grey")
+ rope.Length=(r.Position-target).Magnitude; rope.WinchEnabled=true
+ rope.WinchTarget=Items.Grapple.HoldLength; rope.WinchSpeed=Items.Grapple.Speed
+ rope.WinchForce=math.max(4500,r.AssemblyMass*310); rope.WinchResponsiveness=30
+ rope.Parent=r
+ -- Rope physics simulates on the owner's client, unlike a server-owned
+ -- AlignPosition. It allows pendulum movement and a velocity-preserving release.
+ grapples[p]={char=c,root=r,anchor=marker,attachment=a,rope=rope,hit=hit.Instance,layer=p:GetAttribute("WildsLayer"),target=target,started=os.clock()}
  c:SetAttribute("WildsGrappled",true); return true
 end
 function P.tickGrapples(contexts)
  for p,e in pairs(grapples) do
   local c,r=get(p)
-  if not r or c~=e.char or selection(contexts[p])~="climbing_hook" or p:GetAttribute("WildsLayer")~=e.layer or not e.hit.Parent or p:GetAttribute("WildsFlying") or (os.clock()-e.started>2.5 and (r.Position-e.target).Magnitude>5) then clearGrapple(p) end
+  if not r or c~=e.char or selection(contexts[p])~="climbing_hook" or p:GetAttribute("WildsLayer")~=e.layer or not e.hit.Parent or p:GetAttribute("WildsFlying") or (r.Position-e.target).Magnitude>Items.Grapple.Range+8 then clearGrapple(p) end
  end
 end
 function P.rubyFactor(ctx,c)
@@ -94,7 +117,7 @@ end
 local function rubyVisual(c,stacks)
  c:SetAttribute("WildsRubyStacks",stacks)
  for _,name in ipairs({"WildsHeld","WildsHeldLeft"}) do
-  local m=c:FindFirstChild(name); local light=m and m:FindFirstChild("RubyFrenzyGlow",true); if light then light.Brightness=.2+stacks*.12 end
+  local m=c:FindFirstChild(name); local light=m and m:FindFirstChild("RubyFrenzyGlow",true); if light then light.Brightness=.60+stacks*.15 end
  end
 end
 function P.rubyHit(ctx,c,target)

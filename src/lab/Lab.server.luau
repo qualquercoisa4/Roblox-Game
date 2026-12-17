@@ -29,6 +29,7 @@ local Creatures=require(script.Parent.Creatures)
 local King=require(script.Parent.ForestKing)
 local Bees=require(script.Parent.Bees)
 local Dead=require(script.Parent.Necromancy)
+local ArmorGallery=require(script.Parent.ArmorGallery)
 local Difficulty=require(RS.DifficultyRules)
 workspace:SetAttribute("WildsDifficulty",Difficulty.Default)
 local terrain=workspace.Terrain
@@ -51,6 +52,7 @@ for _,pos in ipairs({V(-105,0,-80),V(-80,0,-105),V(-45,0,-70),V(-95,0,-35),V(-35
 for _,pos in ipairs({V(44,3,-76),V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V(-39,3,95)}) do block("Boulder",pos,V(9,6,8),Enum.Material.Rock,Color3.fromRGB(107,103,97)) end
 block("Wall",V(82,5,40),V(3,10,28),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,104))
+ArmorGallery.build(decor)
 local entries={}
 local Minerals=require(script.Parent.Minerals)
 local function specimen(x,z,site)

@@ -1,9 +1,9 @@
 local Items={}
 Items.Definitions={
- ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Golpes seguidos no mesmo alvo aumentam a cadência em 5%, até 50%. Expira após 2 segundos."},
+ ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.22,impact=.05,reach=7.4,vertical=5.5,dual=true,description="Golpes rápidos, com faíscas mesmo sem atingir alvos. Acertos consecutivos no mesmo inimigo aumentam a cadência em 5%, até 50%."},
  frost_staff={name="Cajado de Geada",kind="weapon",max=1,model="frost_staff",magic=true,damage=2,interval=1/6,description="Segure o ataque para disparar seis bolas de neve por segundo. 5 mana/s; lentidão de 20%, não cumulativa."},
- abyss_staff={name="Cajado Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=12,interval=.45,description="Invoca uma esfera orbital por uso, limitada aos espaços de invocação. Cada esfera dispara esporos independentemente."},
- climbing_hook={name="Gancho de escalada",kind="tool",max=1,model="climbing_hook",grapple=true,description="Mire numa parede ou teto e use para se puxar. Use novamente ou troque de item para soltar."},
+ abyss_staff={name="Orbe Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=12,interval=.45,description="Um foco cristalino de invocação. Cria esferas luminosas que orbitam o jogador e disparam esporos; uma esfera por espaço de lacaio."},
+ climbing_hook={name="Gancho de escalada",kind="tool",max=1,model="climbing_hook",grapple=true,description="Prende-se ao chão, a paredes ou ao teto. O cabo puxa sem impedir o balanço; solte no impulso para ganhar velocidade."},
  thread={name="Linha",kind="material",max=99,model="thread"},
  iron_chain={name="Corrente de ferro",kind="material",max=99,model="iron_chain"},
  iron_hook={name="Gancho de ferro",kind="material",max=99,model="iron_hook"},
@@ -145,7 +145,7 @@ Items.Magic={Max=50,Cost=5,Interval=.55,Speed=105,Range=90,Pierce=2,Regen=6,Rege
 Items.ImprovisedMagic={Cost=4,Interval=.80,Speed=46,Range=48,Pierce=1,Radius=.46,Search=24,Cone=.65,Turn=1.9,Wobble=.22}
 Items.FrostMagic={Cost=5/6,Interval=1/6,Speed=74,Range=48,Pierce=1,Radius=.32,Slow=.20,SlowTime=.5}
 Items.AbyssSpore={Speed=88,Range=48,Pierce=1,Radius=.30,Damage=12,Interval=.8}
-Items.Grapple={Range=60,Speed=55}
+Items.Grapple={Range=70,Speed=64,HoldLength=2.6}
 function Items.magicConfig(id) return if id=="improvised_staff" then Items.ImprovisedMagic elseif id=="frost_staff" then Items.FrostMagic elseif id=="abyss_staff" then Items.AbyssSpore else Items.Magic end
 function Items.rubyFactor(stacks) return 1+.05*math.clamp(stacks or 0,0,10) end
 Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}

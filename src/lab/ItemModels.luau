@@ -317,7 +317,12 @@ function Models.make(kind,icon)
    piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,material)
    piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,material)
    local bladeEdge=piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,if ruby then Enum.Material.Neon else material)
-   if ruby and not icon then local glow=Instance.new("PointLight"); glow.Name="RubyFrenzyGlow"; glow.Color=edge; glow.Range=5; glow.Brightness=.2; glow.Shadows=false; glow.Parent=bladeEdge end
+   if ruby and not icon then
+    local glow=Instance.new("PointLight"); glow.Name="RubyFrenzyGlow"; glow.Color=edge; glow.Range=7; glow.Brightness=.60; glow.Shadows=false; glow.Parent=bladeEdge
+    local motes=Instance.new("ParticleEmitter"); motes.Name="RubyMotes"; motes.Color=ColorSequence.new(edge,Color3.fromRGB(255,190,209)); motes.LightEmission=.85
+    motes.Rate=4; motes.Lifetime=NumberRange.new(.18,.34); motes.Speed=NumberRange.new(.15,.60); motes.SpreadAngle=Vector2.new(120,120)
+    motes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.11),NumberSequenceKeypoint.new(1,0)}); motes.Transparency=NumberSequence.new(.1,1); motes.Parent=bladeEdge
+   end
    piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,material).CFrame*=CFrame.Angles(0,0,.45)
    piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,material)
    return grip
@@ -343,13 +348,36 @@ function Models.make(kind,icon)
  elseif kind=="ruby" then
   root=p("Ruby",Vector3.new(.73,1.05,.72),0,0,0,Color3.fromRGB(206,32,68),Enum.Material.Glass); root.CFrame*=CFrame.Angles(.22,.6,.35)
   for i=1,4 do local a=i*math.pi/2; local v=p("Facet",Vector3.new(.32,.50,.29),math.cos(a)*.37,0,math.sin(a)*.37,Color3.fromRGB(255,75,109),Enum.Material.Neon); v.CFrame*=CFrame.Angles(0,a,.35) end
- elseif kind=="frost_staff" or kind=="abyss_staff" then
-  local frost=kind=="frost_staff"; local pale=if frost then Color3.fromRGB(220,245,255) else Color3.fromRGB(117,226,255)
-  local accent=if frost then Color3.fromRGB(94,158,184) else Color3.fromRGB(56,76,143)
+ elseif kind=="abyss_staff" then
+  -- A crystal summoning focus, not a mage's staff. Keep the old item ID for compatibility.
+  local cyan=Color3.fromRGB(120,233,255); local violet=Color3.fromRGB(184,103,255); local frame=Color3.fromRGB(52,63,107)
+  root=p("PalmGrip",Vector3.new(.37,.60,.38),0,0,0,frame,Enum.Material.Metal)
+  p("HandBinding",Vector3.new(.40,.16,.42),0,-.22,0,Color3.fromRGB(39,38,64),Enum.Material.Fabric)
+  p("FocusStem",Vector3.new(.20,.50,.20),0,.47,0,frame,Enum.Material.Metal)
+  local core=p("OrbitCore",Vector3.one*.66,0,1.08,0,cyan,Enum.Material.Neon,Enum.PartType.Ball)
+  local outer=p("OuterCrystal",Vector3.one*.90,0,1.08,0,Color3.fromRGB(93,146,220),Enum.Material.Glass,Enum.PartType.Ball); outer.Transparency=.55
+  for i=0,5 do
+   local a=i*math.pi/3
+   local shard=p("SummonCrystal",Vector3.new(.20,.62,.23),math.cos(a)*.62,1.08+math.sin(a*2)*.08,math.sin(a)*.62,if i%2==0 then violet else cyan,if i%2==0 then Enum.Material.Neon else Enum.Material.Glass)
+   shard.CFrame*=CFrame.Angles(.32,a,.38)
+  end
+  for i=0,7 do
+   local a=i*math.pi/4
+   local link=p("FocusHalo",Vector3.new(.17,.10,.24),math.cos(a)*.93,1.08,math.sin(a)*.93,if i%2==0 then violet else cyan,Enum.Material.Neon)
+   link.CFrame*=CFrame.Angles(0,-a,0)
+  end
+  if not icon then
+   local light=Instance.new("PointLight"); light.Name="AbyssFocusGlow"; light.Color=cyan; light.Range=8; light.Brightness=.7; light.Shadows=false; light.Parent=core
+   local sparks=Instance.new("ParticleEmitter"); sparks.Name="AbyssFocusMotes"; sparks.Color=ColorSequence.new(cyan,violet); sparks.LightEmission=.85
+   sparks.Rate=5; sparks.Lifetime=NumberRange.new(.25,.48); sparks.Speed=NumberRange.new(.25,.7); sparks.SpreadAngle=Vector2.new(180,180)
+   sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(1,0)}); sparks.Transparency=NumberSequence.new(.12,1); sparks.Parent=core
+  end
+ elseif kind=="frost_staff" then
+  local pale=Color3.fromRGB(220,245,255); local accent=Color3.fromRGB(94,158,184)
   root=p("Grip",Vector3.new(.30,.85,.30),0,0,0,dark,Enum.Material.Fabric)
-  p("Shaft",Vector3.new(.27,2.65,.27),0,1.04,0,if frost then wood else accent,if frost then Enum.Material.Wood else Enum.Material.Metal)
+  p("Shaft",Vector3.new(.27,2.65,.27),0,1.04,0,wood,Enum.Material.Wood)
   for i=1,4 do p("Binding",Vector3.new(.42,.10,.42),0,.42+i*.35,0,accent,Enum.Material.Metal) end
-  p("Core",Vector3.new(.78,.78,.78),0,2.65,0,pale,if frost then Enum.Material.Ice else Enum.Material.Neon,Enum.PartType.Ball)
+  p("Core",Vector3.new(.78,.78,.78),0,2.65,0,pale,Enum.Material.Ice,Enum.PartType.Ball)
   for i=0,3 do local a=i*math.pi/2; local shard=p("CrystalClaw",Vector3.new(.25,.95,.25),math.cos(a)*.43,2.60,math.sin(a)*.43,accent,Enum.Material.Glass); shard.CFrame*=CFrame.Angles(math.sin(a)*.35,a,-math.cos(a)*.35) end
   p("Pommel",Vector3.new(.40,.26,.40),0,-.46,0,accent,Enum.Material.Metal)
  elseif kind=="climbing_hook" or kind=="iron_hook" then

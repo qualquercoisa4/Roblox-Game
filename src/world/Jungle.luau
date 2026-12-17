@@ -80,12 +80,59 @@ local function crown(m,cf,sx,sy,sz,col)
  end
  crownParts(m,cf,sx,sy,sz,col)
 end
-local function fern(parent,at,yaw,s)
+local function fernParts(parent,at,yaw,s)
  for j=0,4 do
   wedge(parent,"JungleFern",Vector3.new(1.65,1.25,4.5)*s,CFrame.new(at)*CFrame.Angles(0,yaw+j*math.pi*2/5,0)*CFrame.new(0,s,-1.7*s)*CFrame.Angles(-.24,0,0),greens[j%4+1],Enum.Material.LeafyGrass,false)
  end
 end
-function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint)
+local function shrubParts(parent,at,yaw,s)
+ local cf=CFrame.new(at+Vector3.new(0,s*.8,0))*CFrame.Angles(0,yaw,0)
+ wedge(parent,"JungleShrub",Vector3.new(4,3,4)*s,cf,greens[2],Enum.Material.LeafyGrass,false)
+ wedge(parent,"JungleShrub",Vector3.new(4,3,4)*s,cf*CFrame.Angles(0,math.pi,0),greens[1],Enum.Material.LeafyGrass,false)
+end
+local decorations={}
+local function decorationTemplate(name,builder)
+ if decorations[name]~=nil then return decorations[name] end
+ decorations[name]=false
+ local m=Instance.new("Model")
+ builder(m,Vector3.zero,0,1)
+ local parts=m:GetChildren()
+ local first=table.remove(parts,1)
+ local result
+ local ok,err=pcall(function()
+  result=first:UnionAsync(parts,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Precise)
+  assert(result and result:IsA("UnionOperation"),"No decoration union")
+  result.Name=name; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
+  result.Anchored=true; result.CanCollide=false; result.CanQuery=false; result.CanTouch=false; result.CastShadow=false
+ end)
+ m:Destroy()
+ if not ok then
+  if result then result:Destroy() end
+  warn("Jungle decoration union unavailable:",err)
+  return false
+ end
+ decorations[name]=result; return result
+end
+local function decoration(parent,at,yaw,s,name,builder,keepOriginal)
+ if not keepOriginal then
+  local template=decorationTemplate(name,builder)
+  if template then
+   local part
+   local ok=pcall(function()
+    part=template:Clone()
+    local size=template.Size*s; part.Size=size
+    assert((part.Size-size).Magnitude<.01,"Unexpected decoration size")
+    part.CFrame=CFrame.new(at)*CFrame.Angles(0,yaw,0)*CFrame.new(template.Position*s)*template.CFrame.Rotation
+    part.Parent=parent
+   end)
+   if ok then return end
+   if part then part:Destroy() end
+   decorations[name]=false; template:Destroy()
+  end
+ end
+ builder(parent,at,yaw,s)
+end
+function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint,keepDecorationParts)
  local rng=Random.new(math.floor((cx*73856093+cz*19349663+sx*100000+sz*10000+531891)%2147483647))
  for ix=0,3 do for iz=0,3 do
   local x,z=cx*64+ix*16+8+rng:NextNumber(-3,3),cz*64+iz*16+8+rng:NextNumber(-3,3)
@@ -142,10 +189,8 @@ function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint)
   local hit=workspace:Raycast(Vector3.new(x,115,z),Vector3.new(0,-145,0),ray)
   if hit and hit.Normal.Y>.55 then
    if i%3==0 then
-    local cf=CFrame.new(hit.Position+Vector3.new(0,s*.8,0))*CFrame.Angles(0,yaw,0)
-    wedge(parent,"JungleShrub",Vector3.new(4,3,4)*s,cf,greens[2],Enum.Material.LeafyGrass,false)
-    wedge(parent,"JungleShrub",Vector3.new(4,3,4)*s,cf*CFrame.Angles(0,math.pi,0),greens[1],Enum.Material.LeafyGrass,false)
-   else fern(parent,hit.Position,yaw,s) end
+    decoration(parent,hit.Position,yaw,s,"JungleShrub",shrubParts,keepDecorationParts)
+   else decoration(parent,hit.Position,yaw,s,"JungleFern",fernParts,keepDecorationParts) end
   end
  end
 end

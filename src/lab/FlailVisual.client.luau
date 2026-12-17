@@ -46,23 +46,23 @@ local function draw(e,a,b,sag,spin)
  end
  e.head:PivotTo(CFrame.new(b)*CFrame.Angles(spin,spin*.72,spin*.3))
 end
--- A brief local pressure ring shows the exact impact radius without UI clutter.
+-- Short, neutral iron-impact dust ring. No neon, crystal shards or maul effects.
 local function splashRing(at)
  local ring=Instance.new("Model"); ring.Name="FlailImpact"; ring.Parent=folder
  local segments={}
  for i=1,16 do
-  local part=piece(ring,Vector3.new(.09,.09,.1),Color3.fromRGB(210,199,175))
+  local part=piece(ring,Vector3.new(.09,.09,.1),if i%2==0 then Color3.fromRGB(173,162,148) else Color3.fromRGB(206,200,190))
   part.Material=Enum.Material.SmoothPlastic; segments[i]=part
  end
  local born=os.clock(); local connection
  connection=Run.RenderStepped:Connect(function()
-  local t=(os.clock()-born)/.23
+  local t=(os.clock()-born)/.18
   if t>=1 then connection:Disconnect(); ring:Destroy(); return end
   local radius=f.SplashRadius*(.20+.80*(1-(1-t)^2))
   local length=2*math.pi*radius/#segments*.79
   for i,p in ipairs(segments) do
    local angle=(i-1)*math.pi*2/#segments
-   p.Size=Vector3.new(.095,.075,length)
+   p.Size=Vector3.new(.07,.055,length*.86)
    p.CFrame=CFrame.new(at+Vector3.new(math.cos(angle)*radius,.08,math.sin(angle)*radius))*CFrame.Angles(0,-angle,0)
    p.Transparency=.25+.75*t
   end

@@ -118,12 +118,12 @@ Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end
-Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=3,MinHold=.14,CastTime=.16,OutSpeed=56,MinOutTime=.20,ReturnSpeed=105,MinReturnTime=.16,Recovery=.5,MoveFactor=.56,Radius=.68,SpinStart=3.5,SpinMax=15,TouchHold=.20,SplashRadius=6,SplashDamage=10,SplashTargets=3}
--- Gesture classification has no Roblox dependencies; dragging wins even after a hold.
-function Items.flailTouchIntent(elapsed,travel,tolerance)
- if travel>tolerance then return "drag" end
- if elapsed>=Items.Flail.TouchHold then return "hold" end
- return "pending"
+Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=3,MinHold=.14,CastTime=.16,OutSpeed=56,MinOutTime=.20,ReturnSpeed=105,MinReturnTime=.16,Recovery=.5,MoveFactor=.56,Radius=.68,SpinStart=3.5,SpinMax=15,HitRadius=1.25,AimAngle=16,SplashRadius=3.25,SplashDamage=10,SplashTargets=3}
+-- A small aim cone helps intentional direct hits without locking onto distant enemies.
+function Items.flailAimScore(dot,distance,range)
+ local f=Items.Flail
+ if distance<.05 or distance>range+f.HitRadius or dot<math.cos(math.rad(f.AimAngle)) then return nil end
+ return (1-dot)*10+distance/math.max(range,1)*.16
 end
 function Items.flailProgress(held)
  return math.clamp(held/Items.Flail.ChargeTime,0,1)

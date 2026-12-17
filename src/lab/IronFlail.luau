@@ -52,12 +52,33 @@ function F.release(p,direction)
  return true
 end
 local function beginOut(p,e,r,now)
- -- Start at waist level, slightly above small enemies' collider centers.
  e.origin=r.Position+Vector3.new(0,-.35,0); e.outAt=now
  local exclude={}
  for _,who in ipairs(Players:GetPlayers()) do if who.Character then table.insert(exclude,who.Character) end end
- local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=exclude; q.IgnoreWater=true; e.query=q
- attr(e.char,"Origin",e.origin); attr(e.char,"OutAt",now); phase(e,"out")
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=exclude; q.RespectCanCollide=true; q.IgnoreWater=true; e.query=q
+ local layer=p:GetAttribute("WildsLayer") or "surface"
+ local roots={}
+ local bestDir,bestScore=nil,math.huge
+ for _,v in pairs(Creatures.targets()) do
+  if v.hp>0 and not v.invulnerable and v.layer==layer and v.root and v.root.Parent and v.root.CanQuery then
+   table.insert(roots,v.root)
+   local at=Creatures.aimPoint(v,e.origin)
+   local delta=at-e.origin; local distance=delta.Magnitude
+   if distance>.05 then
+    local direction=delta.Unit
+    local score=Items.flailAimScore(e.dir:Dot(direction),distance,e.range)
+    if score and score<bestScore and not workspace:Raycast(e.origin,delta,q) then
+     bestScore=score; bestDir=direction
+    end
+   end
+  end
+ end
+ if bestDir then e.dir=bestDir end
+ -- A more forgiving creature-only sweep does not enlarge the physical
+ -- collision radius against walls, ground or trees.
+ local mobQuery=RaycastParams.new(); mobQuery.FilterType=Enum.RaycastFilterType.Include; mobQuery.FilterDescendantsInstances=roots; mobQuery.IgnoreWater=true
+ e.mobQuery=mobQuery; e.hasTargets=#roots>0
+ attr(e.char,"Direction",e.dir); attr(e.char,"Origin",e.origin); attr(e.char,"OutAt",now); phase(e,"out")
  sound("mobSwing",e.origin)
 end
 local function damageMob(p,model,damage,origin,at)
@@ -85,8 +106,7 @@ local function splash(p,e,point,direct,t)
   if model~=direct and v.hp>0 and not v.invulnerable and v.layer==layer and v.root and v.root.Parent then
    local at=Creatures.aimPoint(v,point)
    local delta=at-point
-   local extent=if v.kind=="forest_king" then 0 else math.min(v.root.Size.X,v.root.Size.Z)*.25
-   local distance=math.max(0,delta.Magnitude-extent)
+   local distance=delta.Magnitude
    if distance<=cfg.SplashRadius then table.insert(candidates,{model=model,at=at,distance=distance}) end
   end
  end
@@ -98,7 +118,9 @@ local function splash(p,e,point,direct,t)
    if damageMob(p,candidate.model,cfg.SplashDamage,point,candidate.at) then count+=1; if count>=cfg.SplashTargets then break end end
   end
  end
- sound("heavy",point)
+ -- The heavy SFX key also launches the Abissalite maul crystal shockwave.
+ -- Use a separate, ordinary physical impact sound; the flail has its own VFX.
+ sound("stoneHit",point)
 end
 local function impact(p,e,point,t,r)
  e.impact=point; e.impactAt=t; e.returnDuration=Items.flailReturnTime((point-r.Position).Magnitude)
@@ -119,7 +141,9 @@ function F.tick()
    local step=distance-e.distance
    if step<=0 then continue end
    local from=e.origin+e.dir*e.distance
-   local hit=workspace:Spherecast(from,cfg.Radius,e.dir*step,e.query)
+   local wall=workspace:Spherecast(from,cfg.Radius,e.dir*step,e.query)
+   local mobHit=if e.hasTargets then workspace:Spherecast(from,cfg.HitRadius,e.dir*step,e.mobQuery) else nil
+   local hit=if mobHit and (not wall or mobHit.Distance<wall.Distance) then mobHit else wall
    if hit then
     local point=from+e.dir*hit.Distance
     local node=hit.Instance; local mob

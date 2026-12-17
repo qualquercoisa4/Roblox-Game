@@ -1,5 +1,7 @@
 local Items={}
 Items.Definitions={
+ manekita={name="Manekita",kind="material",max=99,model="manekita",description="Mineral de brilho azulado fraco, encontrado nas cavernas comuns."},
+ improvised_staff={name="Cajado de Gambiarra",kind="weapon",max=1,model="improvised_staff",magic=true,damage=8,interval=.80,description="Cajado rústico que libera pequenas descargas instáveis de mana. Consome 4 de mana."},
  bone_daggers={name="Adagas de Osso",kind="weapon",max=1,model="bone_daggers",damage=5,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Adagas primitivas de osso, rápidas e de curto alcance."},
  stone_maul={name="Marreta de Pedra",kind="weapon",max=1,model="stone_maul",damage=16,slam=true,interval=1.75,description="Esmaga o ponto de impacto; a pequena onda apenas repele inimigos."},
  dead_grimoire={name="Grimório dos Mortos",kind="weapon",max=1,model="dead_grimoire",damage=5,summon=true,interval=.7,description="Esqueleto permanente enquanto equipado. Captura a última alma hostil derrotada; use para materializá-la."},
@@ -117,6 +119,8 @@ function Items.bowConfig(ammo,bow) if bow=="wood_crossbow" then return if ammo==
 Items.Crossbow={Draw=.75,Cooldown=.25,Speed=140,Gravity=24,Life=3.2}
 Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
 Items.Magic={Max=50,Cost=5,Interval=.55,Speed=105,Range=90,Pierce=2,Regen=6,RegenDelay=1.2}
+Items.ImprovisedMagic={Cost=4,Interval=.80,Speed=46,Range=48,Pierce=1,Radius=.46,Search=24,Cone=.65,Turn=1.9,Wobble=.22}
+function Items.magicConfig(id) return if id=="improvised_staff" then Items.ImprovisedMagic else Items.Magic end
 Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
@@ -184,7 +188,7 @@ function Items.info(id)
  local lines={types[d.kind] or d.kind}
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
  if d.slam then table.insert(lines,if id=="stone_maul" then "Onda de choque: repulsão sem dano" else "Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
- if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" else "Mana: 5 por disparo") end
+ if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" elseif id=="improvised_staff" then "Mana: 4 por disparo" else "Mana: 5 por disparo") end
  if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end

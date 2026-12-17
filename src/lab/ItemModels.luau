@@ -322,6 +322,22 @@ function Models.make(kind,icon)
   end
   root=dagger(0,0,if icon then -.24 else 0)
   if icon then dagger(.9,.15,.24) end
+ elseif kind=="manekita" then
+  local stone=Color3.fromRGB(86,98,105); local blue=Color3.fromRGB(101,164,192)
+  root=p("RawStone",Vector3.new(.66,.75,.60),0,0,0,stone,Enum.Material.Slate,Enum.PartType.CornerWedge)
+  for j=1,3 do local a=j*2.1; local q=p("ManaVein",Vector3.new(.25,.45,.23),math.cos(a)*.22,.12,math.sin(a)*.22,blue,Enum.Material.Glass); q.CFrame*=CFrame.Angles(.4,a,.3) end
+  p("PaleCore",Vector3.new(.16,.28,.17),0,.25,0,Color3.fromRGB(131,192,216),Enum.Material.Neon)
+ elseif kind=="improvised_staff" then
+  local brown=Color3.fromRGB(111,78,48); local blue=Color3.fromRGB(121,184,207); local fiber=Color3.fromRGB(177,154,110)
+  root=p("Grip",Vector3.new(.26,.72,.26),0,0,0,brown,Enum.Material.Wood)
+  p("BentTwig",Vector3.new(.22,1.28,.23),.06,.84,0,brown,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,-.12)
+  p("Fork",Vector3.new(.19,.70,.20),-.18,1.44,0,brown,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,.48)
+  p("Fork",Vector3.new(.18,.65,.18),.28,1.44,0,brown,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,-.42)
+  for j=1,5 do p("FurBinding",Vector3.new(.43,.085,.38),.06,.93+j*.10,0,fiber,Enum.Material.Fabric).CFrame*=CFrame.Angles(0,0,(j%2-.5)*.27) end
+  p("DriedGel",Vector3.new(.42,.28,.36),.06,1.49,0,Color3.fromRGB(96,122,79),Enum.Material.SmoothPlastic)
+  local core=p("ManaCore",Vector3.new(.40,.57,.35),.06,1.73,0,blue,Enum.Material.Glass); core.CFrame*=CFrame.Angles(.21,.42,-.18)
+  p("ManaFleck",Vector3.new(.12,.34,.13),.07,1.75,-.18,Color3.fromRGB(151,211,233),Enum.Material.Neon)
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Range=5; light.Brightness=.35; light.Shadows=false; light.Parent=core end
  elseif kind=="ruby" then
   root=p("Ruby",Vector3.new(.73,1.05,.72),0,0,0,Color3.fromRGB(206,32,68),Enum.Material.Glass); root.CFrame*=CFrame.Angles(.22,.6,.35)
   for i=1,4 do local a=i*math.pi/2; local v=p("Facet",Vector3.new(.32,.50,.29),math.cos(a)*.37,0,math.sin(a)*.37,Color3.fromRGB(255,75,109),Enum.Material.Neon); v.CFrame*=CFrame.Angles(0,a,.35) end

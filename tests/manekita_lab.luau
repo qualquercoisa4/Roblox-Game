@@ -1,0 +1,11 @@
+local I=require("../src/lab/Items")
+local O=require("../src/lab/OreRules")
+local R=require("../src/lab/Recipes")
+assert(I.weaponClass("improvised_staff")=="mage")
+assert(I.Definitions.improvised_staff.damage<I.Definitions.ruby_staff.damage)
+assert(I.magicConfig("improvised_staff").Pierce==1 and I.magicConfig("ruby_staff")==I.Magic)
+assert(O.Defs.manekita.tier==2 and O.Defs.manekita.min==2)
+assert(O.manekitaKind("stone",13)=="manekita" and O.manekitaKind("stone",14)=="stone")
+assert(O.manekitaKind("iron_ore",0)=="iron_ore")
+for _,r in ipairs(R) do if r.id=="improvised_staff" then assert(r.cost.manekita==2 and r.cost.wood==4 and r.cost.slime_gel==3 and r.cost.fur==2); print("Manekita prototype recipe and magic configuration OK"); return end end
+error("Missing recipe")

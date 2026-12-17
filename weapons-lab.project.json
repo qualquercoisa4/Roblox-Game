@@ -58,7 +58,7 @@
         "$path": "src/world/CaveLayout.luau"
       },
       "Minerals": {
-        "$path": "src/world/Minerals.luau"
+        "$path": "src/lab/Minerals.luau"
       },
       "Benches": {
         "$path": "src/world/Benches.luau"
@@ -239,7 +239,7 @@
         "$path": "src/lab/Recipes.luau"
       },
       "OreRules": {
-        "$path": "src/shared/OreRules.luau"
+        "$path": "src/lab/OreRules.luau"
       },
       "Placement": {
         "$path": "src/shared/Placement.luau"

@@ -7,3 +7,6 @@ Lab-only prototypes. Bone daggers retain iron dagger motion, 5 damage. Stone mau
 
 ### Ancestral fists animation polish
 Replace unstable dual hand IK with symmetric anatomical joint curves. Latch descent on the server and blend through impact and recovery. No change to launch velocity, damage, range, cooldown, or other weapon animation. Live visual verification still required.
+
+### Manekita and Cajado de Gambiarra
+Lab-only starter mage prototype; 8 damage, 4 mana, .8 s cooldown, short unstable curved projectile. Two mineable Manekita samples near (19,22). Cave ore selection opt-in prepared in lab Minerals, not activated in natural saved worlds; future promotion requires generation history revision and compatibility checks. No production changes.

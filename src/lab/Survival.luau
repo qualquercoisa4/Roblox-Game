@@ -485,7 +485,7 @@ local function mine(m,def)
  remote:FireClient(player,"hit",m,left)
  local soundAt=m:GetPivot().Position
  local miner=root()
- local crystal=kind=="abissalite" or kind=="ruby"
+ local crystal=kind=="abissalite" or kind=="ruby" or kind=="manekita"
  local metal=kind=="iron_ore"
  remote:FireAllClients("sfx",if crystal then "crystalHit" elseif metal then "oreHit" else "stoneHit",soundAt,kind,miner and miner.Position)
  if left==0 then remote:FireAllClients("sfx",if crystal then "crystalBreak" elseif metal then "oreBreak" else "stoneBreak",soundAt,kind,miner and miner.Position) end
@@ -501,6 +501,9 @@ local function mine(m,def)
   local at=Deep.mineCrystal(m,def.power)
   if at then damage[id]=nil; addDrop(id.."_crystal",kind,Random.new():NextInteger(rule.min,rule.max),at,os.time()); Achievements.record(player,if kind=="ruby" then "ruby_mine" else "abissalite_mine"); if kind=="abissalite" then Achievements.record(player,"deep_crystal") end; onDirty() end
   return
+ end
+ if m:GetAttribute("LabManekita")==true then
+  local p=m:GetPivot().Position+Vector3.new(0,1,0); addDrop(id.."_ore","manekita",2,p,os.time()); damage[id]=nil; m:Destroy(); return
  end
  if not Minerals.mine(m) then return end
  if kind=="iron_ore" then Achievements.record(player,"iron") end
@@ -574,19 +577,54 @@ local function manaUpdate(p,ctx)
  if p:GetAttribute("WildsMana")~=amount then p:SetAttribute("WildsMana",amount) end
  if p:GetAttribute("WildsManaUnlocked")~= (ctx.manaUnlocked==true) then p:SetAttribute("WildsManaUnlocked",ctx.manaUnlocked==true) end
 end
-local function magicBurst(at,crystal)
- local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
- game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*(if crystal then 2.4 else 6),Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
+local function magicBurst(at,crystal,unstable)
+ local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if unstable then Color3.fromRGB(145,208,239) elseif crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
+ game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*(if unstable then 2.1 elseif crystal then 2.4 else 6),Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
+end
+-- Unstable mana follows a smooth irregular curve; acquire only forward, visible monsters.
+local function steerMana(a,dt,cfg)
+ a.age+=dt
+ if a.age>=(a.scanAt or 0) then
+  a.scanAt=a.age+.15; local best,score=nil,math.huge
+  for model,e in pairs(Creatures.targets()) do
+   if e.hp<=0 or e.invulnerable or e.layer~=a.layer or e.kind=="hare" or e.kind=="penguin" then continue end
+   local delta=Creatures.aimPoint(e,a.pos)-a.pos; local dist=delta.Magnitude
+   if dist>.1 and dist<=math.min(cfg.Search,a.remaining+2) and delta.Unit:Dot(a.heading)>=cfg.Cone then
+    local value=dist+(1-delta.Unit:Dot(a.heading))*14
+    if value<score then
+     local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={a.char,a.model,workspace:FindFirstChild("WildsCreatures")}; q.RespectCanCollide=true; q.IgnoreWater=true
+     if not workspace:Raycast(a.pos,delta,q) then best,score=model,value end
+    end
+   end
+  end
+  a.lock=best
+ end
+ local target=a.lock and Creatures.targets()[a.lock]
+ if target and target.hp>0 and target.root.Parent then
+  local delta=Creatures.aimPoint(target,a.pos)-a.pos
+  if delta.Magnitude>.1 then
+   local desired=delta.Unit
+   local alpha=math.min(1,cfg.Turn*dt)
+   local next=a.heading:Lerp(desired,alpha)
+   if next.Magnitude>.01 then a.heading=next.Unit end
+  end
+ end
+ local right=a.heading:Cross(Vector3.yAxis); if right.Magnitude<.01 then right=Vector3.xAxis else right=right.Unit end
+ local up=right:Cross(a.heading).Unit
+ local near=if target then math.clamp((target.root.Position-a.pos).Magnitude/8,.22,1) else 1
+ local t=a.age; local k=a.seed
+ local wiggle=right*(math.sin(t*12+k)+.42*math.sin(t*23+k*2))+up*(.72*math.sin(t*16+k*.7)+.25*math.cos(t*27+k))
+ a.dir=(a.heading+wiggle*cfg.Wobble*near).Unit
 end
 local function tickOrbs(dt)
  for i=#orbs,1,-1 do
-  local a=orbs[i]; local crystal=a.weapon=="abissalite_sword"; local cfg=if crystal then Items.CrystalSlash else Items.Magic; local step=math.min(a.remaining,cfg.Speed*dt); local finish=false
+  local a=orbs[i]; local crystal=a.weapon=="abissalite_sword"; local unstable=a.weapon=="improvised_staff"; local cfg=if crystal then Items.CrystalSlash else Items.magicConfig(a.weapon); if unstable then steerMana(a,dt,cfg) end; local step=math.min(a.remaining,cfg.Speed*dt); local finish=false
   local pos=a.pos; local left=step
   if not a.p.Parent or a.p.Character~=a.char or (a.p:GetAttribute("WildsLayer") or "surface")~=a.layer or a.p:GetAttribute("WildsTransition") then finish=true end
   for cast=1,4 do
    if finish or left<=.001 then break end
    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances=a.exclude; q.IgnoreWater=true
-   local hit=workspace:Spherecast(pos,if crystal then cfg.Radius else .52,a.dir*left,q)
+   local hit=workspace:Spherecast(pos,if crystal or unstable then cfg.Radius else .52,a.dir*left,q)
    if not hit then pos+=a.dir*left; left=0; break end
    local node=hit.Instance; local mob,other
    while node and node~=workspace do
@@ -613,7 +651,7 @@ local function tickOrbs(dt)
   a.remaining-=step; a.pos=pos
   if crystal then a.model:PivotTo(CFrame.lookAt(pos,pos+a.dir)*CFrame.Angles(0,0,a.tilt)) else a.model:PivotTo(CFrame.new(pos)) end
   if finish or a.remaining<=.001 then
-   if not crystal or a.hits>0 then magicBurst(pos,crystal) end
+   if not crystal or a.hits>0 then magicBurst(pos,crystal,unstable) end
    a.model:Destroy(); table.remove(orbs,i)
   end
  end
@@ -647,24 +685,25 @@ local function castCrystalSlash(p,c,origin,dir,side)
  remote:FireAllClients("sfx","crystalSlash",origin)
 end
 local function castMagic(aim)
- local p=player; local ctx=contexts[p]; local hr=root(); local c=p.Character; local def=selected()
+ local p=player; local ctx=contexts[p]; local hr=root(); local c=p.Character; local def,slot=selected()
  if not hr or not c or not def or not def.magic or #orbs>=60 then return end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
- if os.clock()-lastAttack<Items.Magic.Interval/Food.attackFactor(ctx.hunger) then return end
+ local weapon=slot.id; local unstable=weapon=="improvised_staff"; local cfg=Items.magicConfig(weapon)
+ if os.clock()-lastAttack<cfg.Interval/Food.attackFactor(ctx.hunger) then return end
  ctx.mana=ctx.mana or Items.Magic.Max; ctx.manaUnlocked=true
- if ctx.mana<Items.Magic.Cost then message("Mana insuficiente."); return end
- ctx.mana-=Items.Magic.Cost; ctx.manaSpent=os.clock(); lastAttack=os.clock(); manaUpdate(p,ctx)
+ if ctx.mana<cfg.Cost then message("Mana insuficiente."); return end
+ ctx.mana-=cfg.Cost; ctx.manaSpent=os.clock(); lastAttack=os.clock(); manaUpdate(p,ctx)
  local dir=aim.Unit; local pos=hr.Position+Vector3.new(0,1.1,0)
  remote:FireAllClients("sfx","magic",pos)
- local m=Instance.new("Model"); m.Name="RubyOrb"
- local core=Instance.new("Part"); core.Name="Core"; core.Shape=Enum.PartType.Ball; core.Size=Vector3.one*1.0; core.Color=Color3.fromRGB(255,178,219); core.Material=Enum.Material.Neon; core.Anchored=true; core.CanCollide=false; core.CanTouch=false; core.CanQuery=false; core.CastShadow=false; core.Parent=m; m.PrimaryPart=core
- local shell=core:Clone(); shell.Name="RubyAura"; shell.Size=Vector3.one*1.55; shell.Color=Color3.fromRGB(238,42,101); shell.Transparency=.50; shell.Parent=m
+ local m=Instance.new("Model"); m.Name=if unstable then "UnstableMana" else "RubyOrb"
+ local core=Instance.new("Part"); core.Name="Core"; core.Shape=Enum.PartType.Ball; core.Size=Vector3.one*(if unstable then .54 else 1); core.Color=if unstable then Color3.fromRGB(179,225,247) else Color3.fromRGB(255,178,219); core.Material=Enum.Material.Neon; core.Anchored=true; core.CanCollide=false; core.CanTouch=false; core.CanQuery=false; core.CastShadow=false; core.Parent=m; m.PrimaryPart=core
+ local shell=core:Clone(); shell.Name="RubyAura"; shell.Size=Vector3.one*(if unstable then .90 else 1.55); shell.Color=if unstable then Color3.fromRGB(73,150,199) else Color3.fromRGB(238,42,101); shell.Transparency=.50; shell.Parent=m
  local a=Instance.new("Attachment"); a.Position=Vector3.new(0,.45,0); a.Parent=core; local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-.45,0); b.Parent=core
- local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b; trail.Color=ColorSequence.new(Color3.fromRGB(255,175,216),Color3.fromRGB(222,40,108)); trail.Lifetime=.32; trail.FaceCamera=true; trail.LightEmission=1; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.1,1); trail.Parent=core
- local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(255,74,134); light.Range=12; light.Brightness=1.5; light.Parent=core
+ local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b; trail.Color=if unstable then ColorSequence.new(Color3.fromRGB(187,232,250),Color3.fromRGB(73,150,199)) else ColorSequence.new(Color3.fromRGB(255,175,216),Color3.fromRGB(222,40,108)); trail.Lifetime=if unstable then .23 else .32; trail.FaceCamera=true; trail.LightEmission=1; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.1,1); trail.Parent=core
+ local light=Instance.new("PointLight"); light.Color=if unstable then Color3.fromRGB(117,185,225) else Color3.fromRGB(255,74,134); light.Range=if unstable then 5 else 12; light.Brightness=if unstable then .45 else 1.5; light.Parent=core
  m:PivotTo(CFrame.new(pos)); m.Parent=workspace
  c:SetAttribute("WildsMagicAim",dir); c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
- table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=m,origin=pos,pos=pos,dir=dir,remaining=Items.Magic.Range,hits=0,damage=def.damage,weapon="ruby_staff",exclude={c,m}})
+ table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=m,origin=pos,pos=pos,dir=dir,remaining=cfg.Range,hits=0,damage=def.damage,weapon=weapon,exclude={c,m},heading=dir,age=0,seed=Random.new():NextNumber(0,6.28)})
 end
 local waves={}
 -- Ship only the contact time and origin. Nearby clients draw the wave while
@@ -959,7 +998,7 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
- if not c.manaUnlocked and (Inv.amount(inventory,"ruby_staff")>0 or Inv.amount(inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
+ if not c.manaUnlocked and (Inv.amount(inventory,"improvised_staff")>0 or Inv.amount(inventory,"ruby_staff")>0 or Inv.amount(inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
  if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"

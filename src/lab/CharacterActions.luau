@@ -438,7 +438,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   poseJoint(joints.neck,-3*charge+5*send,6*charge-9*send,0,.65*cast)
   return
  end
- if bow and (heldKind=="ruby_staff" or heldKind=="rooter") then
+ if bow and (heldKind=="ruby_staff" or heldKind=="improvised_staff" or heldKind=="rooter") then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local prep=if t>=0 and t<.5 then ease(t/.09)*(1-ease((t-.12)/.10)) else 0
   local push=if t>=0 and t<.5 then ease(t/.10)*(1-ease((t-.18)/.32)) else 0

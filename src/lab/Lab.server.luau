@@ -52,6 +52,13 @@ for _,pos in ipairs({V(44,3,-76),V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V
 block("Wall",V(82,5,40),V(3,10,28),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 local entries={}
+local Minerals=require(script.Parent.Minerals)
+local function specimen(x,z,site)
+ local cx,cz=math.floor(x/64),math.floor(z/64); local k=cx..":"..cz
+ local e=entries[k]; if not e then local folder=Instance.new("Folder"); folder.Name="LabResources_"..k; folder.Parent=decor; e={folder=folder,x=cx,z=cz}; entries[k]=e end
+ local ore=Minerals.manekita(e.folder,V(x,.08,z),cx,cz,site,"surface"); ore:SetAttribute("LabManekita",true)
+end
+specimen(19,22,1); specimen(24,22,2)
 local function inBounds(x,z) return x>=-2 and x<2 and z>=-2 and z<2 end
 Chunk.land=inBounds; Chunk.valid=inBounds; Chunk.has=inBounds
 Chunk.height=function() return 0 end

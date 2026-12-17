@@ -731,8 +731,17 @@ local function attack(target,screen)
   remote:FireServer("attack",target,dir,ammo); return
  end
  if d.slam then
-  if os.clock()-lastSwing<Items.Maul.Cooldown/(player:GetAttribute("WildsAttackFactor") or 1) then return end
-  lastSwing=os.clock(); remote:FireServer("attack",target); return
+  local fists=slots[selected].id=="ancestral_fists"
+  local cooldown=if fists then (d.interval or 1.75) else Items.Maul.Cooldown
+  if os.clock()-lastSwing<cooldown/(player:GetAttribute("WildsAttackFactor") or 1) then return end
+  if fists then
+   local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+   if not hr then return end
+   lastSwing=os.clock(); remote:FireServer("attack",target,hr.CFrame.LookVector)
+  else
+   lastSwing=os.clock(); remote:FireServer("attack",target)
+  end
+  return
  end
  local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
  if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end

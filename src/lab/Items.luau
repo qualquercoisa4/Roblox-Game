@@ -1,0 +1,202 @@
+local Items={}
+Items.Definitions={
+ iron_flail={name="Mangual de ferro",kind="weapon",max=1,model="iron_flail",damage=22,flail=true,interval=.78,description="Segure para girar e aumentar o alcance. Solte para arremessar; dano fixo e retorno rápido."},
+ sacred_fruit={name="Fruta Sagrada",kind="food",max=1,model="sacred_fruit",eatTime=1.2,hunger=4,description="Libera um quarto espaço de acessório permanentemente, uma vez por jogador neste mundo."},
+ forest_heart={name="Coração da Floresta",kind="material",max=99,model="forest_heart",description="Essência da Árvore Sagrada, obtida após vencer o Forest King."},
+ ancestral_sword={name="Espada de Madeira",kind="weapon",max=1,model="ancestral_sword",damage=21,interval=.54,reach=13.8,description="Lança um projétil de madeira de 28 de dano a cada golpe."},
+ ancestral_fists={name="Punhos Ancestrais",kind="weapon",max=1,model="ancestral_fists",damage=40,slam=true,interval=1.75,description="Salta e esmaga o chão. Impacto de 40 de dano e onda de 20."},
+ tree_launcher={name="Lança Árvores",kind="weapon",max=1,model="tree_launcher",damage=30,ranged=true,interval=1.1,description="Usa 1 madeira por disparo; o toco se rompe em seis farpas de 8 de dano."},
+ wooden_stakes={name="Estacas de Madeira",kind="weapon",max=1,model="wooden_stakes",damage=13,interval=.23,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Cada acerto libera três farpas de madeira de 6 de dano."},
+ rooter={name="Raizator",kind="weapon",max=1,model="rooter",damage=24,magic=true,interval=.8,description="Invoca raízes em uma área, prende inimigos por 0,5 s e consome 10 de mana."},
+ autoseeder={name="Runa da Sementeira",kind="weapon",max=1,model="autoseeder",damage=18,summon=true,interval=.55,description="Invoca um guerreiro árvore que soca e dispara esporos. Marca até três inimigos, aumentando em 30% o dano da invocação."},
+ ancestral_wood={name="Madeira ancestral",kind="material",max=99,model="ancestral_wood",description="Madeira rara da Árvore Ancestral."},
+ forest_core={name="Núcleo florestal",kind="material",max=99,model="forest_core",description="Coração luminoso da Árvore Ancestral."},
+ strange_miniature={name="Miniatura estranha",kind="seed",max=10,model="strange_miniature",description="Plante em terra firme na floresta para invocar o Forest King."},
+ vine={name="Vinha",kind="material",max=99,model="vine",description="Fibra resistente obtida das plantas carnívoras da Selva."},
+ bee_stinger={name="Ferrão",kind="material",max=99,model="bee_stinger",description="Ferrão de uma abelha selvagem."},
+ honey={name="Mel",kind="food",max=99,model="honey",hunger=3,eatTime=.8,description="Mel doce das colmeias da Selva."},
+ bee_scroll={name="Pergaminho da Abelha",kind="weapon",max=1,model="bee_scroll",damage=14,summon=true,description="Invoca uma abelha e marca inimigos. Alvos marcados recebem 30% a mais de dano da invocação."},
+ abissalite_sword={name="Espada de Abissalite",kind="weapon",max=1,model="abissalite_sword",damage=14,interval=.48,impact=.085,reach=13.8,description="Cada golpe lança uma lâmina de energia de 6 de dano e alcance curto."},
+ iron_daggers={name="Adagas de Ferro",kind="weapon",max=1,model="iron_daggers",damage=8,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Duas adagas de curto alcance, com golpes alternados e rápidos."},
+ ruby={name="Rubi",kind="material",max=99,model="ruby",description="Cristal vermelho encontrado nas paredes das Cavernas Profundas."},
+ ruby_staff={name="Cajado de Rubi",kind="weapon",max=1,model="ruby_staff",damage=18,magic=true,description="Dispara orbes de energia de longo alcance que atravessam até dois inimigos. Consome 5 de mana."},
+ wood_crossbow={name="Besta de madeira",kind="weapon",max=1,model="wood_crossbow",damage=5,ranged=true,crossbow=true,description="Carregue com um toque e dispare com outro. Usa as mesmas flechas do arco."},
+ arrow_abissalite={name="Flecha de Abissalita",kind="ammo",max=99,model="arrow_abissalite",damage=8,description="Flecha cristalina leve, com preparação rápida, alta velocidade e trajetória mais reta."},
+ abissalite_maul={name="Marreta de Abissalita",kind="weapon",max=1,model="abissalite_maul",damage=24,slam=true,description="Golpe pesado no chão. Causa 24 de dano no impacto e 12 na onda de choque."},
+ wood_bow={name="Arco de madeira",kind="weapon",max=1,model="wood_bow",damage=1,ranged=true,description="Dispara flechas após puxar a corda. O dano do arco é somado ao da munição."},
+ arrow_stone={name="Flecha de pedra",kind="ammo",max=99,model="arrow_stone",damage=3,description="Munição comum para arcos."},
+ arrow_iron={name="Flecha de ferro",kind="ammo",max=99,model="arrow_iron",damage=6,description="Flecha com ponta de ferro."},
+ arrow_tusk={name="Flecha de presa",kind="ammo",max=99,model="arrow_tusk",damage=9,description="Flecha com ponta afiada de presa de javali."},
+ boar_tusk={name="Presa de javali",kind="material",max=99,model="boar_tusk",description="Presa resistente, usada para fabricar flechas."},
+ abyss_gel={name="Gel abissal denso",kind="material",max=99,model="abyss_gel",description="Gel mineral denso extraído dos Slimes Abissais. Material para equipamentos futuros."},
+ pressure_core={name="Núcleo de pressão",kind="material",max=99,model="pressure_core",description="Núcleo raro e pulsante de um Slime Abissal. Material para equipamentos futuros."},
+ stone_foundation={name="Fundação de pedra",kind="placeable",max=64,model="stone_foundation"},
+ stone_wall={name="Parede de pedra",kind="placeable",max=64,model="stone_wall"},
+ stone_roof={name="Teto de pedra",kind="placeable",max=64,model="stone_roof"},
+ stone_door={name="Parede de pedra com porta",kind="placeable",max=64,model="stone_door"},
+ stone_doorframe={name="Moldura de porta de pedra",kind="placeable",max=64,model="stone_doorframe"},
+ stone_window={name="Parede de pedra com janela",kind="placeable",max=64,model="stone_window"},
+ stone_triangle={name="Parede triangular de pedra",kind="placeable",max=64,model="stone_triangle"},
+ stone_pillar={name="Pilar de pedra",kind="placeable",max=64,model="stone_pillar"},
+ stone_stairs={name="Escada de pedra",kind="placeable",max=64,model="stone_stairs"},
+ stone_ramp={name="Rampa de pedra",kind="placeable",max=64,model="stone_ramp"},
+ excavation_gloves={name="Luvas de escavação",kind="accessory",max=1,model="excavation_gloves",description="Aumentam em 30% a velocidade de uso de ferramentas."},
+ old_cloak={name="Manto velho",kind="accessory",max=1,model="old_cloak",description="Após 2 segundos agachado, fica 70% transparente e reduz a distância de detecção dos inimigos."},
+ trail_boots={name="Botas de trilha",kind="accessory",max=1,model="trail_boots",description="Após 2 segundos em movimento, aumenta a velocidade em 30%. Deixa um rastro de partículas."},
+ wood_fence={name="Cerca de madeira",kind="placeable",max=64,model="wood_fence"},
+ wood_gate={name="Portão de madeira",kind="placeable",max=32,model="wood_gate"},
+ loom={name="Tear",kind="placeable",max=1,model="loom"},
+ painting_landscape={name="Quadro de paisagem",kind="placeable",max=16,model="painting_landscape"},
+ painting_sunset={name="Quadro do pôr do sol",kind="placeable",max=16,model="painting_sunset"},
+ penguin_raw={name="Carne de pinguim crua",kind="food",max=99,model="penguin_raw",cooksTo="penguin_cooked"},
+ penguin_cooked={name="Carne de pinguim cozida",kind="food",max=99,model="penguin_cooked",hunger=7},
+ red_berry={name="Fruta vermelha",kind="food",max=99,model="red_berry",hunger=2,eatTime=.85},
+ abissalite={name="Abissalite",kind="material",max=99,model="abissalite"},
+ abissalite_lantern={name="Lanterna de Abissalite",kind="accessory",max=1,model="abissalite_lantern"},
+ glass={name="Vidro",kind="material",max=99,model="glass"},
+ colored_torch={name="Tocha colorida",kind="placeable",max=64,model="colored_torch"},
+ tree_seed={name="Semente de árvore",kind="seed",max=99,model="tree_seed"},
+ anvil={name="Bigorna",kind="placeable",max=1,model="anvil"},
+ iron_pickaxe={name="Picareta de ferro",kind="tool",max=1,model="iron_pickaxe",tier=3,power=3},
+ iron_axe={name="Machado de ferro",kind="tool",max=1,model="iron_axe",power=3},
+ iron_sword={name="Espada de ferro",kind="weapon",max=1,model="iron_sword",damage=12},
+ iron_hammer={name="Martelo de ferro",kind="tool",max=1,model="iron_hammer"},
+ iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=.04},
+ iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=.06},
+ iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=.05},
+ slime_gel={name="Gosma",kind="material",max=99,model="slime_gel"},
+ leather={name="Couro",kind="material",max=99,model="leather"},
+ fur={name="Pelos",kind="material",max=99,model="fur"},
+ boar_raw={name="Carne de javali crua",kind="food",max=99,model="boar_raw",cooksTo="boar_cooked"},
+ boar_cooked={name="Carne de javali cozida",kind="food",max=99,model="boar_cooked",hunger=8},
+ bone={name="Osso",kind="material",max=99,model="bone"},
+ hare_raw={name="Carne de lebre crua",kind="food",max=99,model="hare_raw",cooksTo="hare_cooked"},
+ hare_cooked={name="Carne de lebre cozida",kind="food",max=99,model="hare_cooked",hunger=6},
+ campfire={name="Fogueira",kind="placeable",max=5,model="campfire"},
+ starter_sword={name="Espada inicial",kind="weapon",max=1,model="sword",damage=5},
+ starter_axe={name="Machado inicial",kind="tool",max=1,model="axe"},
+ starter_pickaxe={name="Picareta inicial",kind="tool",max=1,model="pickaxe",tier=1,power=1},
+ stone_pickaxe={name="Picareta de pedra",kind="tool",max=1,model="stone_pickaxe",tier=2,power=2},
+ stone_axe={name="Machado de pedra",kind="tool",max=1,model="stone_axe",power=2},
+ stone_sword={name="Espada de pedra",kind="weapon",max=1,model="stone_sword",power=2,damage=8},
+ stone={name="Pedra",kind="material",max=99,model="stone"},
+ coal={name="Carvão",kind="material",max=99,model="coal"},
+ iron_ore={name="Minério de ferro",kind="material",max=99,model="iron_ore"},
+ iron_bar={name="Barra de ferro",kind="material",max=99,model="iron_bar"},
+ charcoal={name="Carvão vegetal",kind="material",max=99,model="charcoal"},
+ furnace={name="Fornalha",kind="placeable",max=99,model="furnace"},
+ bench={name="Bancada",kind="placeable",max=99,model="bench"},
+ wood={name="Madeira",kind="material",max=99,model="wood"},
+ wood_hammer={name="Martelo de madeira",kind="tool",max=1,model="wood_hammer"},
+ stone_hammer={name="Martelo de pedra",kind="tool",max=1,model="stone_hammer"},
+ wood_foundation={name="Fundação de madeira",kind="placeable",max=64,model="wood_foundation"},
+ wood_wall={name="Parede de madeira",kind="placeable",max=64,model="wood_wall"},
+ wood_roof={name="Telhado de madeira",kind="placeable",max=64,model="wood_roof"},
+ wood_door={name="Parede com porta",kind="placeable",max=64,model="wood_door"},
+ wood_window={name="Parede com janela",kind="placeable",max=64,model="wood_window"},
+ wood_ramp={name="Rampa de madeira",kind="placeable",max=64,model="wood_ramp"},
+ wood_stairs={name="Escada de madeira",kind="placeable",max=64,model="wood_stairs"},
+ wood_triangle={name="Parede triangular",kind="placeable",max=64,model="wood_triangle"},
+ wood_pillar={name="Pilar de madeira",kind="placeable",max=64,model="wood_pillar"},
+ wood_table={name="Mesa de madeira",kind="placeable",max=32,model="wood_table"},
+ wood_chair={name="Cadeira de madeira",kind="placeable",max=32,model="wood_chair"},
+ chest={name="Baú",kind="placeable",max=64,model="chest"},
+ torch={name="Tocha",kind="placeable",max=64,model="torch"},
+}
+Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
+function Items.cloakAlpha(original) return math.max(original,.7) end
+Items.Legacy={frost_charm="excavation_gloves"}
+function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
+Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk","arrow_abissalite"}
+Items.Bow={Draw=.54,Cooldown=.75,Speed=100,Gravity=34,Life=3.2}
+Items.FastArrow={Draw=.27,Cooldown=.48,Speed=170,Gravity=19,Life=2.6}
+function Items.bowConfig(ammo,bow) if bow=="wood_crossbow" then return if ammo=="arrow_abissalite" then Items.FastCrossbow else Items.Crossbow end; return if ammo=="arrow_abissalite" then Items.FastArrow else Items.Bow end
+Items.Crossbow={Draw=.75,Cooldown=.25,Speed=140,Gravity=24,Life=3.2}
+Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
+Items.Magic={Max=50,Cost=5,Interval=.55,Speed=105,Range=90,Pierce=2,Regen=6,RegenDelay=1.2}
+Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
+Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
+function Items.meleeInterval(d) return d.interval or .58 end
+function Items.meleeReach(d) return d.reach or 13.8 end
+Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=1.15,Windup=.16,OutSpeed=74,ReturnSpeed=112,Recovery=.48,MoveFactor=.56,Radius=.68}
+function Items.flailRange(held)
+ local f=Items.Flail; local t=math.clamp((held-f.Windup)/f.ChargeTime,0,1)
+ return f.MinRange+(f.MaxRange-f.MinRange)*t
+end
+Items.Maul={Windup=1.05,Cooldown=1.75,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
+function Items.maulDamage(distance) return if distance<=Items.Maul.DirectRadius then Items.Maul.DirectDamage elseif distance<=Items.Maul.Radius then Items.Maul.WaveDamage else 0 end
+function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
+local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
+local descriptions={
+ wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
+ stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha.",charcoal="Combustível produzido a partir de madeira.",
+ iron_ore="Minério que pode ser fundido na fornalha.",iron_bar="Ferro refinado para equipamentos e fabricação.",
+ abissalite="Cristal luminoso encontrado nas cavernas profundas.",abissalite_lantern="Ilumina o caminho enquanto equipada.",
+ leather="Couro animal utilizado na fabricação.",fur="Pelos de animais utilizados em tecidos.",bone="Osso obtido de esqueletos.",slime_gel="Material viscoso obtido de slimes.",
+ glass="Usado para envidraçar janelas.",tree_seed="Plante para cultivar uma nova árvore.",
+ bench="Permite fabricar ferramentas e construções.",furnace="Funde minérios e processa materiais.",anvil="Permite fabricar equipamentos de ferro.",
+ loom="Permite fabricar itens de tecido e decoração.",chest="Armazena até 27 pilhas de itens.",campfire="Permite cozinhar alimentos.",
+ torch="Ilumina e reduz o surgimento de inimigos próximos.",colored_torch="Tocha com cor ajustável.",
+ painting_landscape="Quadro com uma paisagem do seu mundo.",painting_sunset="Quadro decorativo de um pôr do sol."
+}
+function Items.info(id)
+ local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
+ local lines={types[d.kind] or d.kind}
+ if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
+ if d.slam then table.insert(lines,"Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
+ if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" else "Mana: 5 por disparo") end
+ if d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
+ if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
+ if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
+ if d.kind=="tool" then
+  if d.tier then table.insert(lines,"Força de picareta: "..tostring((d.power or 1)*10).."%")
+  elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")
+  elseif d.model:find("hammer",1,true) then table.insert(lines,"Força de martelo: desmonta em 1 ação") end
+ end
+ if d.defense then table.insert(lines,"Defesa: "..math.floor(d.defense*100+.5).."%") end
+ if d.hunger then table.insert(lines,"Fome restaurada: "..d.hunger) end
+ if d.max>1 then table.insert(lines,"Pilha máxima: "..d.max) end
+ local description=d.description or descriptions[id]
+ if not description then
+  if d.kind=="food" then description=if d.cooksTo then "Pode ser cozido na fogueira antes de comer." else "Alimento consumível para restaurar a fome."
+  elseif d.kind=="tool" then description=if d.tier then "Extrai minérios e pedras." elseif d.model:find("hammer",1,true) then "Desmonta peças de construção e remove tocos." else "Derruba árvores e coleta madeira."
+  elseif d.kind=="weapon" then description="Arma de combate corpo a corpo."
+  elseif d.kind=="armor" then description="Reduz o dano recebido enquanto equipado."
+  elseif d.kind=="placeable" then description="Peça de construção que pode ser posicionada no mundo."
+  else description="Item utilizado na sobrevivência e fabricação." end
+ end
+ return {name=d.name,lines=lines,description=description}
+end
+Items.GearSlots={"head","chest","legs","accessory1","accessory2","accessory3","accessory4"}
+Items.RewardOrder={"warrior","tank","ranged","assassin","mage","summoner"}
+Items.RewardWeapons={warrior="ancestral_sword",tank="ancestral_fists",ranged="tree_launcher",assassin="wooden_stakes",mage="rooter",summoner="autoseeder"}
+function Items.weaponClass(id)
+ local d=Items.Definitions[id]
+ if not d or d.kind~="weapon" then return nil end
+ if d.slam or d.flail then return "tank" elseif d.ranged then return "ranged" elseif d.dual then return "assassin" elseif d.magic then return "mage" elseif d.summon then return "summoner" end
+ return "warrior"
+end
+function Items.rewardWeapon(damage)
+ local best,amount="warrior",0
+ for _,k in ipairs(Items.RewardOrder) do local n=tonumber((damage or {})[k]) or 0; if n>amount then best,amount=k,n end end
+ return Items.RewardWeapons[best]
+end
+function Items.canEquip(id,key)
+ local d=Items.Definitions[id]; if not d then return false end
+ return (d.kind=="armor" and d.slot==key) or (d.kind=="accessory" and (key=="accessory1" or key=="accessory2" or key=="accessory3" or key=="accessory4"))
+end
+function Items.recipeCategory(id)
+ local d=Items.Definitions[id]
+ if not d then return "utility" end
+ if d.kind=="tool" then return "tools" end
+ if d.kind=="weapon" or d.kind=="ammo" then return "weapons" end
+ if d.kind=="armor" then return "armor" end
+ if d.kind=="accessory" then return "accessories" end
+ if d.kind=="placeable" and (id:sub(1,5)=="wood_" or id:sub(1,6)=="stone_") and id~="wood_table" and id~="wood_chair" then return "construction" end
+ if d.kind=="material" then return "materials" end
+ if d.kind=="food" then return "food" end
+ return "utility"
+end
+Items.Slots=18
+function Items.validIndex(i) return type(i)=="number" and i%1==0 and i>=1 and i<=Items.Slots end
+return Items

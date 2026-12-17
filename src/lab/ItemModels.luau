@@ -1,0 +1,573 @@
+local Models={}
+local RS=game:GetService("ReplicatedStorage")
+local BuildModels=require(RS:WaitForChild("BuildModels"))
+local ArmorModels=require(RS:WaitForChild("ArmorModels"))
+local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
+function Models.asset(kind)
+ local folder=RS:FindFirstChild("WildsAssetModels")
+ return folder and folder:FindFirstChild(kind)
+end
+local function part(m,name,size,cf,color,mat,shape)
+ local p=Instance.new("Part"); p.Name=name; p.Size=size; p.CFrame=cf
+ p.Color=color; p.Material=mat; p.Shape=shape or Enum.PartType.Block
+ p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
+ p.Massless=true; p.CastShadow=false; p.Parent=m
+ return p
+end
+local wood=Color3.fromRGB(112,77,49)
+local steel=Color3.fromRGB(111,106,91)
+local dark=Color3.fromRGB(75,66,53)
+local rust=Color3.fromRGB(130,84,53)
+local edge=Color3.fromRGB(155,151,131)
+local function wedge(m,name,size,cf,color,mat)
+ local p=Instance.new("WedgePart"); p.Name=name; p.Size=size; p.CFrame=cf; p.Color=color; p.Material=mat
+ p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Massless=true; p.CastShadow=false; p.Parent=m
+ return p
+end
+local ancestralKinds={ancestral_sword=true,ancestral_fists=true,tree_launcher=true,wooden_stakes=true,rooter=true,autoseeder=true,sacred_fruit=true,forest_heart=true}
+local function ancestral(kind,icon)
+ local m=Instance.new("Model"); m.Name=kind
+ local V=Vector3.new; local C=Color3.fromRGB
+ local bark=C(111,72,40); local honey=C(166,113,66); local deep=C(73,47,31); local moss=C(95,113,43); local leaf=C(129,153,53); local sap=C(161,255,69)
+ local W=Enum.Material.Wood; local N=Enum.Material.Neon; local L=Enum.Material.LeafyGrass
+ local function box(n,x,y,z,sx,sy,sz,col,mat,rx,ry,rz)
+  return part(m,n,V(sx,sy,sz),CFrame.new(x,y,z)*CFrame.Angles(rx or 0,ry or 0,rz or 0),col,mat or W)
+ end
+ local function line(n,a,b,width,depth,col,mat)
+  local d=b-a
+  return part(m,n,V(width,depth,d.Magnitude+.035),CFrame.lookAt((a+b)/2,b),col,mat or W)
+ end
+ local function poly(n,at,size,col,mat)
+  box(n,at.X,at.Y,at.Z,size.X*.76,size.Y*.68,size.Z*.76,col,mat,0,math.pi/4,0)
+  for i=0,3 do
+   local angle=i*math.pi/2
+   wedge(m,n.."Facet",V(size.X*.72,size.Y*.28,size.Z*.44),CFrame.new(at)*CFrame.Angles(0,angle,0)*CFrame.new(0,size.Y*.30,-size.Z*.22),col:Lerp(honey,.07*(i%3)),mat)
+   wedge(m,n.."Facet",V(size.X*.72,size.Y*.28,size.Z*.44),CFrame.new(at)*CFrame.Angles(0,angle,math.pi)*CFrame.new(0,size.Y*.30,-size.Z*.22),col:Lerp(deep,.10*(i%3)),mat)
+  end
+ end
+ local function sprig(x,y,z,side)
+  local a=V(x,y,z); local b=a+V(side*.36,.38,.02)
+  line("Twig",a,b,.10,.10,bark)
+  box("Leaf",b.X,b.Y,b.Z,.30,.13,.44,leaf,L,0,.36,side*.45)
+  box("Leaf",b.X-side*.16,b.Y+.20,b.Z,.27,.13,.39,moss,L,0,-.35,-side*.48)
+ end
+ local function grip(x,y,z,len)
+  box("Handle",x,y,z,.29,len,.31,deep)
+  for i=0,4 do box("MossWrap",x,y+(i-2)*len/5,z,.33,len/6,.35,moss,L,0,0,.14) end
+  box("Pommel",x,y-len*.54,z,.43,.24,.43,bark,W,0,math.pi/4,0)
+ end
+ local function blade(x,y,z,len,width)
+  -- Central spine, lighter beveled cutting edges and pointed chisel tip.
+  box("WoodSpine",x,y+len*.42,z,width*.64,len*.84,.23,bark)
+  for _,s in ipairs({-1,1}) do
+   wedge(m,"BladeBevel",V(.23,len*.84,width*.25),CFrame.new(x+s*width*.39,y+len*.42,z)*CFrame.Angles(0,s*math.pi/2,0),honey,W)
+   line("Edge",V(x+s*width*.40,y+.04,z),V(x+s*width*.40,y+len*.83,z),.095,.18,honey)
+   line("PointEdge",V(x+s*width*.40,y+len*.83,z),V(x,y+len,z),.095,.15,honey)
+  end
+  wedge(m,"Point",V(.22,len*.27,width*.68),CFrame.new(x,y+len*.84,z)*CFrame.Angles(0,math.pi/2,0),honey,W)
+  for _,s in ipairs({-1,1}) do
+   local prev=V(x,y+.08,z+s*.13)
+   for j=1,4 do local pt=V(x+(if j%2==0 then -.13 else .13)*width,y+len*j/5,z+s*.13); line("GlowingSap",prev,pt,.045,.055,sap,N); prev=pt end
+  end
+ end
+ local function guard(x,y,z,width)
+  for _,s in ipairs({-1,1}) do
+   local a=V(x,y,z); local b=V(x+s*width*.64,y+.06,z); local c=V(x+s*width*.88,y+.45,z+.02)
+   line("RootGuard",a,b,.24,.26,bark); line("RootGuard",b,c,.19,.21,honey)
+   sprig(c.X,c.Y,c.Z,s)
+  end
+  box("HeartGem",x,y,z+.15,.32,.32,.22,sap,N,0,0,math.pi/4)
+ end
+ local function stake(x,y,z)
+  grip(x,y,z,.65); guard(x,y+.39,z,.41); blade(x,y+.42,z,1.68,.49)
+  for j=1,3 do local s=if j%2==0 then -1 else 1; line("Thorn",V(x+s*.19,y+.6+j*.29,z),V(x+s*.36,y+.75+j*.29,z),.14,.15,honey) end
+ end
+ local function fist(x,y,z)
+  box("Palm",x,y,z,.96,1.13,.87,bark)
+  for j=0,3 do
+   box("Knuckle",x+(j-1.5)*.26,y+.46,z-.20,.24,.46,.70,honey,W,0,0,(j-1.5)*.04)
+   box("BarkPlate",x+(j-1.5)*.26,y+.18,z-.46,.23,.37,.20,deep,W,.18,0,0)
+  end
+  box("Thumb",x+.52,y+.13,z-.1,.32,.66,.45,honey,W,0,0,-.22)
+  box("Cuff",x,y-.52,z,1.13,.39,1.05,deep)
+  box("MossCap",x,y-.73,z,1.04,.25,.95,moss,L)
+  for j=0,2 do line("RootWrap",V(x-.49,y-.5+j*.27,z-.47),V(x+.49,y-.35+j*.25,z-.47),.15,.16,honey) end
+  line("SapCrack",V(x-.18,y-.64,z-.54),V(x+.08,y+.16,z-.54),.07,.06,sap,N)
+ end
+ local root=box("GripRoot",0,0,0,.1,.1,.1,deep); root.Transparency=1
+ if kind=="ancestral_sword" then grip(0,0,0,.85); guard(0,.56,0,.78); blade(0,.72,0,3.26,.96)
+ elseif kind=="wooden_stakes" then
+  stake(if icon then -.64 else 0,0,0); if icon then stake(.64,-.18,0) end
+ elseif kind=="ancestral_fists" then
+  fist(if icon then -.67 else 0,0,0); if icon then fist(.67,0,0) end
+ elseif kind=="tree_launcher" then
+  box("Stock",0,.25,.82,.65,.66,1.14,deep,W,-.15,0,0)
+  box("Receiver",0,.44,-.25,.94,.87,1.30,bark)
+  box("Grip",0,-.15,.33,.38,.73,.44,deep,W,-.20,0,0)
+  -- Hollow octagonal log barrel made from eight longitudinal slats.
+  for j=0,7 do local a=j*math.pi/4
+   box("BarrelStave",math.cos(a)*.48,.47+math.sin(a)*.48,-1.10,.39,.22,1.45,honey,W,0,0,a+math.pi/2)
+   box("MuzzleRim",math.cos(a)*.54,.47+math.sin(a)*.54,-1.88,.43,.22,.24,bark,W,0,0,a+math.pi/2)
+  end
+  for _,s in ipairs({-1,1}) do
+   line("BowArm",V(0,.90,.04),V(s*.94,1.06,-.50),.22,.23,bark)
+   line("BowTip",V(s*.94,1.06,-.50),V(s*1.15,.95,-.91),.16,.18,honey)
+   line("TensionCord",V(s*1.15,.95,-.91),V(0,1.02,.39),.045,.045,C(200,177,117))
+   sprig(s*.46,.82,-1.10,s)
+  end
+  box("RunePlate",.48,.43,-.18,.11,.63,.76,moss,L)
+  line("TreeRune",V(.55,.17,-.18),V(.55,.68,-.18),.045,.045,sap,N)
+  for _,s in ipairs({-1,1}) do line("RuneBranch",V(.55,.40,-.18),V(.55,.62,-.18+s*.21),.045,.045,sap,N) end
+ elseif kind=="rooter" then
+  grip(0,-.20,0,1.18)
+  line("Staff",V(0,-1.15,0),V(.12,2.10,0),.36,.34,bark)
+  local old=V(0,-1.12,0)
+  for j=1,11 do local a=j*.93; local pt=V(math.cos(a)*.24,-1.12+j*.29,math.sin(a)*.24); line("TwistedRoot",old,pt,.14,.17,honey); old=pt end
+  poly("ForestCrystal",V(.12,2.60,0),V(.72,.91,.72),sap,N)
+  for _,s in ipairs({-1,1}) do
+   local a,b,c,d=V(.12,1.96,0),V(.12+s*.58,2.35,0),V(.12+s*.63,2.94,0),V(.12+s*.29,3.28,.03)
+   line("RootClaw",a,b,.25,.26,bark); line("RootClaw",b,c,.23,.24,honey); line("RootClaw",c,d,.17,.18,bark); sprig(c.X,c.Y,c.Z,s)
+  end
+ elseif kind=="autoseeder" then
+  box("Pages",0,0,0,1.42,1.92,.34,C(202,177,120))
+  box("FrontCover",0,0,-.27,1.62,2.08,.18,bark)
+  box("BackCover",0,0,.27,1.62,2.08,.18,deep)
+  box("MossInset",0,0,-.38,1.28,1.72,.06,moss,L)
+  for _,s in ipairs({-1,1}) do
+   for _,k in ipairs({-1,1}) do box("BarkCorner",s*.70,k*.90,-.40,.29,.34,.18,honey,W,0,0,s*k*.14) end
+   line("BindingRoot",V(s*.76,-.84,-.44),V(s*.49,.12,-.44),.12,.15,honey)
+   line("BindingRoot",V(s*.49,.12,-.44),V(s*.74,.84,-.44),.14,.15,bark)
+  end
+  line("TreeRune",V(0,-.52,-.45),V(0,.57,-.45),.075,.055,sap,N)
+  for _,s in ipairs({-1,1}) do
+   line("RuneLimb",V(0,.05,-.45),V(s*.42,.44,-.45),.07,.05,sap,N)
+   line("RuneTwig",V(s*.24,.28,-.45),V(s*.24,.61,-.45),.05,.05,sap,N)
+  end
+  box("Clasp",.57,-.18,-.48,.38,.37,.15,honey,W,0,0,math.pi/4)
+  box("SeedGem",.57,-.18,-.58,.20,.27,.10,sap,N,0,0,math.pi/4)
+  sprig(-.59,.83,-.38,-1)
+ elseif kind=="forest_heart" then
+  poly("Heart",V(0,0,0),V(.82,1.18,.77),sap,N)
+  for j=0,3 do local a=j*math.pi/2; line("BarkCage",V(math.cos(a)*.37,-.46,math.sin(a)*.37),V(math.cos(a)*.45,.46,math.sin(a)*.45),.16,.20,bark) end
+ else
+  poly("Meat",V(0,0,0),V(.91,1.04,.91),C(236,215,104),Enum.Material.SmoothPlastic)
+  box("Stem",0,.60,0,.12,.26,.12,bark); sprig(.05,.51,0,1)
+  box("SacredMark",0,.06,-.39,.17,.27,.06,sap,N,0,0,math.pi/4)
+ end
+ m.PrimaryPart=root; return m
+end
+function Models.make(kind,icon)
+ if kind=="iron_flail" then
+  local m=Instance.new("Model"); m.Name=kind
+  local iron=Color3.fromRGB(120,134,140); local edge=Color3.fromRGB(188,199,199); local darkIron=Color3.fromRGB(63,72,78)
+  local function p(n,size,cf,col,mat,shape) return part(m,n,size,cf,col,mat,shape) end
+  local root=p("FlailGrip",Vector3.new(.28,1.46,.28),CFrame.new(0,.22,0),wood,Enum.Material.Wood)
+  p("GripWrap",Vector3.new(.34,.74,.34),CFrame.new(0,-.1,0),dark,Enum.Material.Fabric)
+  for i=0,4 do p("WrapRib",Vector3.new(.35,.07,.35),CFrame.new(0,-.42+i*.15,0),Color3.fromRGB(132,103,75),Enum.Material.Fabric) end
+  for _,y in ipairs({-.57,.82}) do p("IronCollar",Vector3.new(.43,.19,.43),CFrame.new(0,y,0),darkIron,Enum.Material.Metal) end
+  p("ChainSocket",Vector3.new(.26,.32,.26),CFrame.new(0,1.03,0),edge,Enum.Material.Metal)
+  local a=Instance.new("Attachment"); a.Name="FlailSocket"; a.Position=Vector3.new(0,.98,0); a.Parent=root
+  if icon then
+   for i=1,7 do
+    local y=1.05+i*.24; local rot=CFrame.new(0,y,0)*CFrame.Angles(0,i%2*math.pi/2,0)
+    for _,x in ipairs({-.095,.095}) do p("LinkSide",Vector3.new(.055,.26,.055),rot*CFrame.new(x,0,0),iron,Enum.Material.Metal) end
+    for _,z in ipairs({-.105,.105}) do p("LinkEnd",Vector3.new(.24,.055,.055),rot*CFrame.new(0,z,0),edge,Enum.Material.Metal) end
+   end
+   local head=Models.flailHead(); head:PivotTo(CFrame.new(0,3.35,0)); head.Parent=m
+  end
+  m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
+ end
+ if ancestralKinds[kind] then return ancestral(kind,icon) end
+ if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
+ if kind=="iron_helmet" or kind=="iron_chestplate" or kind=="iron_leggings" then return ArmorModels.icon(kind) end
+ local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")
+ if upgraded and (upgraded=="sword" or upgraded=="axe" or upgraded=="pickaxe" or upgraded=="hammer") then
+  local iron=kind:sub(1,5)=="iron_"
+  local m=Instance.new("Model"); m.Name=kind
+  local metal=if iron then Color3.fromRGB(151,165,169) else Color3.fromRGB(112,121,115)
+  local light=if iron then Color3.fromRGB(209,218,216) else Color3.fromRGB(174,181,166)
+  local darkMetal=if iron then Color3.fromRGB(81,95,102) else Color3.fromRGB(75,83,77)
+  local mat=if iron then Enum.Material.Metal else Enum.Material.Slate
+  local function p(name,x,y,z,w,h,d,col,material,rot)
+   return part(m,name,Vector3.new(w,h,d),CFrame.new(x,y,z)*CFrame.Angles(0,0,math.rad(rot or 0)),col,material)
+  end
+  local root=p("Handle",0,if upgraded=="sword" then .10 else .75,0,.23,if upgraded=="sword" then 1.0 else 2.65,.23,wood,Enum.Material.Wood,0)
+  p("Grip",0,-.20,0,.29,.67,.29,dark,Enum.Material.Fabric)
+  for i=0,3 do p("LeatherWrap",0,-.48+i*.15,0,.32,.065,.32,Color3.fromRGB(134,108,76),Enum.Material.Fabric) end
+  if upgraded=="sword" then
+   p("Guard",0,.67,0,1.10,.18,.32,darkMetal,mat)
+   p("GuardTrim",0,.75,0,.91,.08,.36,light,mat)
+   p("Blade",0,1.87,0,.52,2.16,.19,metal,mat)
+   p("Fuller",0,1.86,-.11,.13,1.91,.04,darkMetal,mat)
+   for _,side in ipairs({-1,1}) do
+    p("Bevel",side*.23,1.86,0,.12,2.12,.15,light,mat,0)
+    wedge(m,"Point",Vector3.new(.18,.56,.29),CFrame.new(side*.13,3.20,0)*CFrame.Angles(0,side*math.pi/2,0),light,mat)
+   end
+   p("Pommel",0,-.59,0,.39,.22,.36,darkMetal,mat)
+  elseif upgraded=="axe" then
+   p("Eye",0,1.85,0,.45,.51,.43,darkMetal,mat)
+   p("Cheek",.48,1.84,0,.76,.70,.31,metal,mat)
+   p("Blade",.91,1.84,0,.30,1.18,.23,light,mat)
+   for _,side in ipairs({-1,1}) do p("Flare",.73,1.84+side*.35,0,.51,.22,.26,metal,mat,side*29) end
+   p("Counterweight",-.31,1.84,0,.28,.42,.33,darkMetal,mat)
+  elseif upgraded=="pickaxe" then
+   p("Eye",0,1.85,0,.43,.52,.43,darkMetal,mat)
+   p("Head",0,2.04,0,1.34,.28,.29,metal,mat)
+   for _,side in ipairs({-1,1}) do
+    p("CurvedArm",side*.87,1.90,0,.62,.27,.27,metal,mat,-side*22)
+    p("Tip",side*1.19,1.64,0,.45,.19,.22,light,mat,-side*48)
+   end
+  else
+   p("Eye",0,1.85,0,.46,.59,.44,darkMetal,mat)
+   p("Head",0,1.96,0,1.37,.61,.59,metal,mat)
+   for _,side in ipairs({-1,1}) do p("StrikingFace",side*.69,1.96,0,.16,.69,.68,light,mat) end
+  end
+  if not iron and upgraded~="sword" then
+   for j=1,3 do p("Binding",0,1.52+j*.12,0,.47,.08,.47,Color3.fromRGB(139,110,78),Enum.Material.Fabric,0) end
+  end
+
+  m:SetAttribute("AttachmentMode","forged")
+  m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
+ end
+ if BuildModels.isPiece(kind) or BuildModels.isHammer(kind) or kind=="loom" then return BuildModels.make(kind,icon) end
+ -- Icons use a canonical, broad-sided silhouette so imported grip rotations do not affect legibility.
+ local template=if icon and (kind=="sword" or kind=="axe" or kind=="pickaxe") then nil else Models.asset(kind)
+ if template then return template:Clone() end
+ local m=Instance.new("Model"); m.Name=kind
+ local function p(name,size,x,y,z,color,mat,shape)
+  return part(m,name,size,CFrame.new(x,y,z),color,mat,shape)
+ end
+ local root
+ local stoneTool=kind:sub(1,6)=="stone_"
+ if stoneTool then kind=kind:sub(7) end
+ local steel=if stoneTool then Color3.fromRGB(132,137,130) else steel
+ local edge=if stoneTool then Color3.fromRGB(174,178,165) else edge
+ local dark=if stoneTool then Color3.fromRGB(85,91,84) else dark
+ if kind=="vine" then
+  root=p("Vine",Vector3.new(.18,1.1,.18),0,0,0,Color3.fromRGB(66,128,55),Enum.Material.Grass)
+  for i=1,6 do local a=i*1.05; local s=p("Twist",Vector3.new(.19,.33,.19),math.sin(a)*.22,i*.12-.4,math.cos(a)*.22,Color3.fromRGB(102,156,56),Enum.Material.Grass); s.CFrame*=CFrame.Angles(.25,a,.4) end
+ elseif kind=="bee_stinger" then
+  root=p("StingerBase",Vector3.new(.36,.30,.36),0,.15,0,Color3.fromRGB(80,55,29),Enum.Material.SmoothPlastic)
+  wedge(m,"Point",Vector3.new(.24,.72,.24),CFrame.new(0,-.35,0)*CFrame.Angles(0,0,math.pi),Color3.fromRGB(50,35,24),Enum.Material.SmoothPlastic)
+ elseif kind=="honey" then
+  root=p("Honeycomb",Vector3.new(.85,.62,.36),0,0,0,Color3.fromRGB(230,153,36),Enum.Material.SmoothPlastic)
+  for i=1,4 do p("HoneyCell",Vector3.new(.25,.25,.12),((i-1)%2-.5)*.35,(math.floor((i-1)/2)-.5)*.28,-.20,Color3.fromRGB(255,207,63),Enum.Material.SmoothPlastic) end
+ elseif kind=="bee_scroll" then
+  root=p("Binding",Vector3.new(.30,1.18,.30),0,0,0,Color3.fromRGB(70,104,45),Enum.Material.Wood)
+  for _,side in ipairs({-1,1}) do
+   local cover=p("Cover",Vector3.new(.89,1.17,.10),side*.42,0,0,Color3.fromRGB(94,126,49),Enum.Material.Wood); cover.CFrame*=CFrame.Angles(0,side*.42,0)
+   local pages=p("Pages",Vector3.new(.81,1.04,.18),side*.40,0,-.12,Color3.fromRGB(239,218,157),Enum.Material.SmoothPlastic); pages.CFrame*=CFrame.Angles(0,side*.42,0)
+   for k=1,3 do local line=p("Rune",Vector3.new(.46,.035,.035),side*.40,.3-k*.19,-.24,Color3.fromRGB(174,115,32),Enum.Material.Neon); line.CFrame*=CFrame.Angles(0,side*.42,0) end
+  end
+  p("AmberSeal",Vector3.new(.29,.29,.14),0,0,-.28,Color3.fromRGB(255,174,41),Enum.Material.Neon,Enum.PartType.Ball)
+ elseif kind=="abissalite_sword" then
+  local blue=Color3.fromRGB(74,214,255); local pink=Color3.fromRGB(245,91,213); local dark=Color3.fromRGB(31,43,62)
+  root=p("Grip",Vector3.new(.28,.86,.28),0,0,0,dark,Enum.Material.Fabric)
+  p("Pommel",Vector3.new(.42,.26,.42),0,-.56,0,pink,Enum.Material.Neon)
+  p("Guard",Vector3.new(1.28,.22,.38),0,.51,0,dark,Enum.Material.Metal)
+  p("GuardLight",Vector3.new(.92,.12,.41),0,.65,0,blue,Enum.Material.Neon)
+  p("Blade",Vector3.new(.54,3.25,.22),0,2.23,0,blue,Enum.Material.Neon)
+  p("BladeSpine",Vector3.new(.13,3.18,.28),0,2.23,0,Color3.fromRGB(218,248,255),Enum.Material.Neon)
+  for _,side in ipairs({-1,1}) do
+   local facet=p("BladeEdge",Vector3.new(.16,3.08,.20),side*.32,2.23,0,Color3.fromRGB(139,229,255),Enum.Material.Glass); facet.CFrame*=CFrame.Angles(0,.4*side,0)
+   local crystal=p("TCrystal",Vector3.new(.26,1.1,.33),side*.61,3.88,0,if side==1 then pink else blue,Enum.Material.Neon); crystal.CFrame*=CFrame.Angles(0,0,side*math.pi/2)
+   local endcap=p("TFacet",Vector3.new(.24,.34,.30),side*1.1,3.88,0,Color3.fromRGB(215,235,255),Enum.Material.Neon); endcap.CFrame*=CFrame.Angles(0,0,math.pi/4)
+  end
+  p("Tip",Vector3.new(.38,.49,.21),0,4.07,0,blue,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,math.pi/4)
+ elseif kind=="iron_daggers" then
+  local function dagger(x,z,angle)
+   local function piece(n,size,y,col,mat)
+    local a=p(n,size,x,y,z,col,mat); a.CFrame=CFrame.new(x,0,z)*CFrame.Angles(0,0,angle)*CFrame.new(0,y,0); return a
+   end
+   local grip=piece("DaggerGrip",Vector3.new(.23,.58,.23),0,dark,Enum.Material.Wood)
+   piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,Enum.Material.Metal)
+   piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,Enum.Material.Metal)
+   piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,Enum.Material.Metal)
+   piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,Enum.Material.Metal).CFrame*=CFrame.Angles(0,0,.45)
+   piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,Enum.Material.Metal)
+   return grip
+  end
+  root=dagger(0,0,if icon then -.24 else 0)
+  if icon then dagger(.9,.15,.24) end
+ elseif kind=="ruby" then
+  root=p("Ruby",Vector3.new(.73,1.05,.72),0,0,0,Color3.fromRGB(206,32,68),Enum.Material.Glass); root.CFrame*=CFrame.Angles(.22,.6,.35)
+  for i=1,4 do local a=i*math.pi/2; local v=p("Facet",Vector3.new(.32,.50,.29),math.cos(a)*.37,0,math.sin(a)*.37,Color3.fromRGB(255,75,109),Enum.Material.Neon); v.CFrame*=CFrame.Angles(0,a,.35) end
+ elseif kind=="ruby_staff" then
+  local red=Color3.fromRGB(226,35,80); local pale=Color3.fromRGB(255,166,191); local violet=Color3.fromRGB(126,75,150)
+  root=p("StaffGrip",Vector3.new(.29,.85,.29),0,0,0,dark,Enum.Material.Fabric)
+  p("RubyShaft",Vector3.new(.27,3.9,.27),0,1.55,0,red,Enum.Material.Glass)
+  p("EnergySpine",Vector3.new(.12,3.85,.12),0,1.55,-.12,pale,Enum.Material.Neon)
+  for i=1,5 do local y=.52+i*.49; local collar=p("CrystalCollar",Vector3.new(.43,.12,.43),0,y,0,violet,Enum.Material.Metal); collar.CFrame*=CFrame.Angles(0,i*.4,0) end
+  p("RubyCore",Vector3.new(.85,1.05,.85),0,4.0,0,pale,Enum.Material.Neon,Enum.PartType.Ball)
+  for i=1,4 do local a=i*math.pi/2; local claw=p("RubyCrown",Vector3.new(.28,1.42,.33),math.cos(a)*.63,4.03,math.sin(a)*.63,red,Enum.Material.Neon); claw.CFrame*=CFrame.Angles(math.sin(a)*.35,a,math.cos(a)*.35) end
+  p("StaffPommel",Vector3.new(.43,.31,.43),0,-.53,0,red,Enum.Material.Neon)
+ elseif kind=="wood_crossbow" then
+  local wood=Color3.fromRGB(139,94,54); local metal=Color3.fromRGB(112,129,141)
+  root=p("StockGrip",Vector3.new(.35,.72,.38),0,0,0,dark,Enum.Material.Wood)
+  p("Stock",Vector3.new(.43,.35,2.65),0,.50,-.68,wood,Enum.Material.Wood)
+  p("Rail",Vector3.new(.23,.12,2.38),0,.74,-.74,metal,Enum.Material.Metal)
+  for _,s in ipairs({-1,1}) do
+   local limb=p("CrossbowLimb",Vector3.new(1.55,.24,.28),s*.80,.52,-1.61,wood,Enum.Material.Wood); limb.CFrame*=CFrame.Angles(0,s*.30,0)
+   local endp=p("LimbTip",Vector3.new(.32,.29,.29),s*1.59,.52,-1.39,metal,Enum.Material.Metal)
+   local a=Instance.new("Attachment"); a.Name="CrossbowEnd"; a.Position=Vector3.new(0,0,.09); a.Parent=endp
+   local point=Instance.new("Attachment"); point.Name="CrossbowStringPoint"; point.Position=Vector3.new(0,.52,-1.39); point.Parent=root
+   if not icon then local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=point; beam.Width0=.045; beam.Width1=.045; beam.FaceCamera=true; beam.Color=ColorSequence.new(Color3.fromRGB(230,220,192)); beam.Parent=root end
+  end
+  local support=Instance.new("Attachment"); support.Name="CrossbowSupport"; support.Position=Vector3.new(0,.28,-.85); support.Parent=root
+  local bolt=p("LoadedBolt",Vector3.new(.075,.075,1.85),0,.81,-.65,wood,Enum.Material.Wood); bolt.Transparency=if icon then 0 else 1
+  local tip=p("LoadedTip",Vector3.new(.18,.18,.28),0,.81,-1.69,metal,Enum.Material.Metal); tip.Transparency=if icon then 0 else 1
+ elseif kind=="wood_bow" then
+  local tan=Color3.fromRGB(174,126,76)
+  root=p("BowGrip",Vector3.new(.22,.60,.24),0,0,0,dark,Enum.Material.Fabric)
+  local function segment(a,b,n)
+   local d=b-a; return part(m,n,Vector3.new(.19,d.Magnitude+.045,.19),CFrame.lookAt((a+b)*.5,b)*CFrame.Angles(math.pi/2,0,0),tan,Enum.Material.Wood)
+  end
+  local ends={}
+  for _,side in ipairs({-1,1}) do
+   local pts={Vector3.new(0,side*.26,0),Vector3.new(0,side*.82,-.21),Vector3.new(0,side*1.33,-.13),Vector3.new(0,side*1.68,.27)}
+   for i=1,#pts-1 do segment(pts[i],pts[i+1],"BowLimb") end
+   local a=Instance.new("Attachment"); a.Name=if side==1 then "StringTop" else "StringBottom"; a.Position=pts[#pts]; a.Parent=root; table.insert(ends,a)
+   p("ReinforcedTip",Vector3.new(.24,.21,.24),0,side*1.65,.25,dark,Enum.Material.Fabric)
+  end
+  local draw=Instance.new("Attachment"); draw.Name="DrawPoint"; draw.Position=Vector3.new(0,0,.27); draw.Parent=root
+  if icon then
+   p("String",Vector3.new(.035,3.30,.035),0,0,.27,Color3.fromRGB(220,217,188),Enum.Material.Fabric)
+  else
+   for _,a in ipairs(ends) do local beam=Instance.new("Beam"); beam.Attachment0=a; beam.Attachment1=draw; beam.Width0=.035; beam.Width1=.035; beam.FaceCamera=true; beam.Color=ColorSequence.new(Color3.fromRGB(234,227,197)); beam.Parent=root end
+   local shaft=p("NockedShaft",Vector3.new(.065,.065,2.25),0,0,-.78,tan,Enum.Material.Wood); shaft.Transparency=1
+   local tip=p("NockedTip",Vector3.new(.17,.17,.28),0,0,-1.97,Color3.fromRGB(170,174,167),Enum.Material.Slate); tip.Transparency=1
+   local fletch=p("NockedFeather",Vector3.new(.20,.19,.30),0,0,.18,Color3.fromRGB(225,223,206),Enum.Material.Fabric); fletch.Transparency=1
+  end
+ elseif kind=="abissalite_maul" then
+  local blue=Color3.fromRGB(66,204,255); local pink=Color3.fromRGB(242,91,220); local rock=Color3.fromRGB(38,45,65)
+  root=p("Grip",Vector3.new(.31,.82,.31),0,0,0,Color3.fromRGB(39,54,76),Enum.Material.Fabric)
+  local shaft=p("CrystalShaft",Vector3.new(.34,3.0,.34),0,1.30,0,blue,Enum.Material.Neon); shaft.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  local gripTarget=Instance.new("Attachment"); gripTarget.Name="MaulSupportGrip"; gripTarget.Position=Vector3.new(0,.62,0); gripTarget.Parent=root
+  for j=0,4 do local b=p("CrystalSpine",Vector3.new(.10,.48,.10),0,.25+j*.52,-.20,if j%2==0 then pink else blue,Enum.Material.Neon); b.CFrame*=CFrame.Angles(0,.7,.12) end
+  for _,y in ipairs({-.43,.46,2.62}) do p("GripCollar",Vector3.new(.47,.16,.47),0,y,0,rock,Enum.Material.Metal) end
+  p("Pommel",Vector3.new(.40,.30,.40),0,-.58,0,pink,Enum.Material.Neon)
+  p("PressureCore",Vector3.new(1.12,1.26,1.12),0,3.12,0,pink,Enum.Material.Neon,Enum.PartType.Ball)
+  for _,side in ipairs({-1,1}) do
+   p("HeadShoulder",Vector3.new(.62,1.48,1.34),side*.82,3.12,0,rock,Enum.Material.Slate)
+   p("StrikeFace",Vector3.new(.28,1.65,1.54),side*1.24,3.12,0,Color3.fromRGB(81,105,135),Enum.Material.Metal)
+   p("PressureLine",Vector3.new(.10,1.20,1.16),side*1.40,3.12,0,blue,Enum.Material.Neon)
+   for _,z in ipairs({-.54,.54}) do
+    local claw=p("CoreClaw",Vector3.new(.56,.33,.36),side*.47,3.63,z,rock,Enum.Material.Slate); claw.CFrame*=CFrame.Angles(0,0,-side*.55)
+    local shard=p("HeadCrystal",Vector3.new(.26,.85,.26),side*.66,3.72,z,if z<0 then blue else pink,Enum.Material.Neon); shard.CFrame*=CFrame.Angles(.24,0,-side*.4)
+   end
+  end
+  for _,z in ipairs({-.70,.70}) do
+   p("CoreRim",Vector3.new(.48,.10,.12),0,2.52,z,blue,Enum.Material.Neon)
+   p("CoreRim",Vector3.new(.48,.10,.12),0,3.73,z,pink,Enum.Material.Neon)
+  end
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Brightness=1.2; light.Range=12; light.Parent=shaft end
+ elseif kind=="arrow_abissalite" then
+  local blue=Color3.fromRGB(96,224,255); local pink=Color3.fromRGB(248,122,235)
+  root=p("Shaft",Vector3.new(.085,.085,2.2),0,0,0,blue,Enum.Material.Neon)
+  local tip=p("CrystalTip",Vector3.new(.20,.20,.48),0,0,-1.24,blue,Enum.Material.Neon); tip.CFrame*=CFrame.Angles(0,0,math.pi/4)
+  wedge(m,"TipFacet",Vector3.new(.18,.35,.18),CFrame.new(0,0,-1.48)*CFrame.Angles(-math.pi/2,0,0),pink,Enum.Material.Neon)
+  for _,side in ipairs({-1,1}) do p("CrystalFin",Vector3.new(.19,.045,.43),side*.10,0,.76,pink,Enum.Material.Neon) end
+ elseif kind=="arrow_stone" or kind=="arrow_iron" or kind=="arrow_tusk" then
+  local tipColor=if kind=="arrow_iron" then Color3.fromRGB(175,191,198) elseif kind=="arrow_tusk" then Color3.fromRGB(226,211,168) else Color3.fromRGB(135,144,138)
+  root=p("Shaft",Vector3.new(.075,.075,2.2),0,0,0,Color3.fromRGB(164,112,61),Enum.Material.Wood)
+  local tip=wedge(m,"Arrowhead",Vector3.new(.22,.34,.18),CFrame.new(0,0,-1.23)*CFrame.Angles(-math.pi/2,0,0),tipColor,if kind=="arrow_iron" then Enum.Material.Metal else Enum.Material.Slate)
+  for _,side in ipairs({-1,1}) do p("Feather",Vector3.new(.20,.045,.45),side*.10,0,.77,Color3.fromRGB(223,219,200),Enum.Material.Fabric) end
+ elseif kind=="boar_tusk" then
+  root=p("TuskBase",Vector3.new(.32,.34,.44),0,0,0,Color3.fromRGB(214,201,167),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  for j=1,3 do local t=p("Curve",Vector3.new(.32-j*.052,.34-j*.055,.40-j*.05),j*.15,j*j*.045,0,Color3.fromRGB(232,219,179),Enum.Material.SmoothPlastic,Enum.PartType.Ball); t.CFrame*=CFrame.Angles(0,0,j*.27) end
+ elseif kind=="abyss_gel" then
+  root=p("DenseGel",Vector3.new(.9,.72,.86),0,0,0,Color3.fromRGB(36,67,90),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  for j=1,4 do local a=j*math.pi/2; p("CrystalGrain",Vector3.new(.13,.26,.13),math.cos(a)*.37,.15,math.sin(a)*.37,Color3.fromRGB(66,211,255),Enum.Material.Neon) end
+ elseif kind=="strange_miniature" then
+  root=p("MiniatureTrunk",Vector3.new(.78,1.0,.68),0,0,0,Color3.fromRGB(101,75,49),Enum.Material.Wood)
+  for _,s in ipairs({-1,1}) do
+   p("MiniatureArm",Vector3.new(.42,.75,.50),s*.62,-.02,0,Color3.fromRGB(91,68,45),Enum.Material.Wood)
+   p("MiniatureFist",Vector3.new(.49,.42,.64),s*.47,-.36,-.24,wood,Enum.Material.Wood)
+  end
+  p("Core",Vector3.new(.29,.34,.22),0,.04,-.41,Color3.fromRGB(61,255,115),Enum.Material.Neon)
+  for i=0,2 do local w=Vector3.new(.8,.48,.73); p("Crown",w,(i-1)*.36,.66+i%2*.19,0,Color3.fromRGB(54,94,49),Enum.Material.LeafyGrass) end
+ elseif kind=="forest_core" then
+  root=p("ForestCore",Vector3.new(.64,.88,.64),0,0,0,Color3.fromRGB(61,255,115),Enum.Material.Neon); root.CFrame*=CFrame.Angles(0,math.pi/4,.2)
+  for j=1,4 do local a=j*math.pi/2; local shell=p("WoodShell",Vector3.new(.20,.76,.25),math.cos(a)*.39,0,math.sin(a)*.39,wood,Enum.Material.Wood); shell.CFrame*=CFrame.Angles(0,-a,0) end
+ elseif kind=="pressure_core" then
+  root=p("Core",Vector3.new(.58,.72,.58),0,0,0,Color3.fromRGB(64,215,255),Enum.Material.Neon,Enum.PartType.Ball)
+  for j=1,4 do local a=j*math.pi/2; local shell=p("RockShell",Vector3.new(.24,.75,.32),math.cos(a)*.39,0,math.sin(a)*.39,Color3.fromRGB(44,58,76),Enum.Material.Slate); shell.CFrame*=CFrame.Angles(0,-a,0) end
+ elseif kind=="red_berry" then
+  root=p("Meat",Vector3.new(.48,.50,.45),0,0,0,Color3.fromRGB(207,37,49),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  p("Stem",Vector3.new(.07,.18,.07),0,.28,0,Color3.fromRGB(78,103,46),Enum.Material.Wood)
+ elseif kind=="abissalite" then
+  local blue=Color3.fromRGB(76,198,255); root=p("Crystal",Vector3.new(.52,1.05,.52),0,0,0,blue,Enum.Material.Neon)
+  root.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  for j=0,3 do local a=math.pi/4+j*math.pi/2; wedge(m,"Facet",Vector3.new(.52,.36,.26),CFrame.new(0,.70,0)*CFrame.Angles(0,a,0)*CFrame.new(0,0,-.13),blue:Lerp(Color3.new(1,1,1),j*.09),Enum.Material.Neon) end
+  local shard=p("SideCrystal",Vector3.new(.27,.66,.27),.36,-.13,0,Color3.fromRGB(137,118,255),Enum.Material.Neon); shard.CFrame*=CFrame.Angles(0,.4,-.35)
+ elseif kind=="old_cloak" then
+  local blue=Color3.fromRGB(30,53,94)
+  root=p("Mantle",Vector3.new(1.6,2.45,.14),0,-.35,0,blue,Enum.Material.Fabric)
+  for i=-2,2 do
+   local fold=p("Fold",Vector3.new(.36,2.25-math.abs(i)*.12,.13),i*.35,-.4,.055*math.abs(i),blue:Lerp(Color3.fromRGB(59,83,125),math.abs(i)*.12),Enum.Material.Fabric)
+   fold.CFrame*=CFrame.Angles(0,i*.10,i*.04)
+  end
+  p("Collar",Vector3.new(1.75,.26,.36),0,.94,-.03,Color3.fromRGB(43,67,110),Enum.Material.Fabric)
+ elseif kind=="glass" then
+  root=p("Pane",Vector3.new(.95,.95,.09),0,0,0,Color3.fromRGB(170,224,238),Enum.Material.Glass); root.Transparency=.32
+  for _,x in ipairs({-.44,.44}) do p("Edge",Vector3.new(.045,.95,.11),x,0,0,Color3.fromRGB(125,198,222),Enum.Material.Glass) end
+ elseif kind=="abissalite_lantern" then
+  local metal=Color3.fromRGB(100,111,123); local blue=Color3.fromRGB(89,212,255)
+  root=p("Base",Vector3.new(.84,.16,.75),0,-.45,0,metal,Enum.Material.Metal)
+  local gem=p("Core",Vector3.new(.42,.72,.42),0,0,0,blue,Enum.Material.Neon); gem.CFrame*=CFrame.Angles(0,math.pi/4,0)
+  p("Cap",Vector3.new(.84,.15,.75),0,.45,0,metal,Enum.Material.Metal)
+  for _,x in ipairs({-.34,.34}) do for _,z in ipairs({-.3,.3}) do p("Frame",Vector3.new(.09,.84,.09),x,0,z,metal,Enum.Material.Metal) end end
+  p("Loop",Vector3.new(.34,.11,.14),0,.62,0,metal,Enum.Material.Metal)
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Brightness=1.8; light.Range=45; light.Shadows=false; light.Parent=gem end
+ elseif kind=="tree_seed" then
+  root=p("Seed",Vector3.new(.52,.38,.77),0,0,0,Color3.fromRGB(124,83,46),Enum.Material.Wood,Enum.PartType.Ball)
+  p("Leaf",Vector3.new(.37,.095,.49),.14,.24,-.13,Color3.fromRGB(110,151,64),Enum.Material.SmoothPlastic)
+  p("Stem",Vector3.new(.085,.25,.085),0,.19,0,Color3.fromRGB(83,119,50),Enum.Material.Wood)
+ elseif kind=="hare_raw" or kind=="hare_cooked" or (kind=="boar_raw" or kind=="penguin_raw") or (kind=="boar_cooked" or kind=="penguin_cooked") then
+  local col=if kind=="hare_raw" or (kind=="boar_raw" or kind=="penguin_raw") then Color3.fromRGB(184,82,77) else Color3.fromRGB(121,66,35)
+  local boar=(kind=="boar_raw" or kind=="penguin_raw") or (kind=="boar_cooked" or kind=="penguin_cooked")
+  root=p("Meat",if boar then Vector3.new(1.05,.6,1.22) else Vector3.new(.7,.54,1.05),0,0,0,col,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  p("Bone",Vector3.new(.24,.25,.76),0,0,.53,Color3.fromRGB(225,207,169),Enum.Material.SmoothPlastic)
+  p("Joint",Vector3.new(.38,.29,.27),0,0,.85,Color3.fromRGB(225,207,169),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+ elseif kind=="bone" then
+  local white=Color3.fromRGB(223,213,189)
+  root=p("Bone",Vector3.new(.23,.25,1.05),0,0,0,white,Enum.Material.SmoothPlastic)
+  for _,z in ipairs({-.47,.47}) do for _,x in ipairs({-.11,.11}) do p("Joint",Vector3.new(.27,.29,.29),x,0,z,white,Enum.Material.SmoothPlastic,Enum.PartType.Ball) end end
+ elseif kind=="slime_gel" then
+  root=p("Gel",Vector3.new(.87,.55,.87),0,0,0,Color3.fromRGB(115,174,66),Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+  root.Transparency=.13
+ elseif kind=="leather" or kind=="fur" then
+  local col=if kind=="leather" then Color3.fromRGB(146,100,63) else Color3.fromRGB(192,173,139)
+  root=p("Hide",Vector3.new(.95,.17,1.1),0,0,0,col,Enum.Material.Fabric)
+  for _,x in ipairs({-.46,.46}) do for _,z in ipairs({-.46,.46}) do p("Edge",Vector3.new(.30,.14,.33),x,0,z,col,Enum.Material.Fabric) end end
+ elseif kind=="anvil" then
+  root=p("Base",Vector3.new(3.6,.5,2.7),0,.25,0,Color3.fromRGB(91,79,63),Enum.Material.WoodPlanks)
+  p("Foot",Vector3.new(2.65,.42,1.75),0,.72,0,Color3.fromRGB(74,87,94),Enum.Material.Metal)
+  p("Waist",Vector3.new(1.65,1.05,1.25),0,1.35,0,Color3.fromRGB(99,112,119),Enum.Material.Metal)
+  p("Face",Vector3.new(3.35,.53,1.72),0,2.12,0,Color3.fromRGB(166,177,181),Enum.Material.Metal)
+  wedge(m,"Horn",Vector3.new(1.7,.52,1.33),CFrame.new(-2.26,2.12,0)*CFrame.Angles(0,math.pi/2,0),Color3.fromRGB(145,158,161),Enum.Material.Metal)
+  p("Heel",Vector3.new(.61,.42,1.45),1.74,2.04,0,Color3.fromRGB(121,135,139),Enum.Material.Metal)
+ elseif kind=="furnace" then
+  local rock=Color3.fromRGB(112,110,103)
+  root=p("Base",Vector3.new(4.7,.48,3.1),0,.24,0,rock,Enum.Material.Slate)
+  p("Back",Vector3.new(4.55,3.3,.7),0,1.91,.94,rock,Enum.Material.Rock)
+  for _,x in ipairs({-1.87,1.87}) do
+   p("Side",Vector3.new(.92,3.25,2.8),x,1.87,0,rock,Enum.Material.Rock)
+   for j=1,3 do p("StoneCourse",Vector3.new(1.0,.24,2.88),x,j*.83,0,Color3.fromRGB(140,136,123),Enum.Material.Slate) end
+  end
+  p("Lintel",Vector3.new(4.55,.85,2.85),0,3.1,0,rock,Enum.Material.Rock)
+  p("Cap",Vector3.new(4.8,.45,3.05),0,3.65,0,Color3.fromRGB(144,139,125),Enum.Material.Slate)
+  p("Hearth",Vector3.new(2.85,.18,2.15),0,.59,-.13,Color3.fromRGB(39,34,30),Enum.Material.Slate)
+  p("Interior",Vector3.new(2.9,2.15,.12),0,1.68,.52,Color3.fromRGB(26,23,20),Enum.Material.SmoothPlastic)
+ elseif kind=="iron_bar" then
+  root=p("Ingot",Vector3.new(1.75,.48,.88),0,0,0,Color3.fromRGB(169,175,172),Enum.Material.Metal)
+  p("Top",Vector3.new(1.42,.16,.67),0,.27,0,Color3.fromRGB(208,213,205),Enum.Material.Metal)
+ elseif kind=="charcoal" then
+  root=p("Coal",Vector3.new(1.4,.65,.72),0,0,0,Color3.fromRGB(38,35,32),Enum.Material.Slate,Enum.PartType.Cylinder)
+ elseif kind=="bench" then
+  root=p("Top",Vector3.new(5,0.55,3),0,3.35,0,Color3.fromRGB(158,113,65),Enum.Material.WoodPlanks)
+  for _,x in ipairs({-2,2}) do for _,z in ipairs({-1.15,1.15}) do p("Leg",Vector3.new(.48,3.1,.48),x,1.55,z,wood,Enum.Material.Wood) end end
+  p("Brace",Vector3.new(4,.4,.4),0,1.15,-1.1,wood,Enum.Material.Wood)
+  p("Shelf",Vector3.new(4.4,.28,2.5),0,.9,0,wood,Enum.Material.WoodPlanks)
+  p("Vise",Vector3.new(.7,.55,1.3),2,3.85,.65,dark,Enum.Material.Metal)
+  p("ViseHandle",Vector3.new(.2,.2,1.5),2.4,3.75,.65,steel,Enum.Material.Metal)
+ elseif kind=="stone" or kind=="coal" or kind=="iron_ore" then
+  local col=if kind=="stone" then Color3.fromRGB(123,128,119) elseif kind=="coal" then Color3.fromRGB(35,37,38) else Color3.fromRGB(148,85,52)
+  root=p("Rock",Vector3.new(1.2,.9,1.1),0,0,0,col,Enum.Material.Slate)
+  wedge(m,"Facet",Vector3.new(1,.5,1.1),CFrame.new(.05,.65,0)*CFrame.Angles(0,.8,0),col,Enum.Material.Slate)
+ elseif kind=="wood" or kind=="ancestral_wood" then
+  root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,if kind=="ancestral_wood" then Color3.fromRGB(72,62,35) else wood,Enum.Material.Wood,Enum.PartType.Cylinder)
+  if kind=="ancestral_wood" then p("GreenVein",Vector3.new(1.7,.09,.12),0,.31,0,Color3.fromRGB(82,225,111),Enum.Material.Neon) end
+  for _,x in ipairs({-1.06,1.06}) do p("End",Vector3.new(.04,.55,.55),x,0,0,Color3.fromRGB(192,155,99),Enum.Material.Wood,Enum.PartType.Cylinder) end
+ elseif kind=="backpack" then
+  root=p("Bag",Vector3.new(1.75,2.15,.82),0,0,0,Color3.fromRGB(92,106,72),Enum.Material.Fabric)
+  p("Flap",Vector3.new(1.83,.68,.93),0,.78,.03,Color3.fromRGB(118,126,83),Enum.Material.Fabric)
+  p("Pocket",Vector3.new(1.24,.74,.25),0,-.42,.52,Color3.fromRGB(114,87,60),Enum.Material.Fabric)
+  for _,x in ipairs({-.57,.57}) do
+   p("Strap",Vector3.new(.17,2.05,.12),x,0,.51,wood,Enum.Material.Fabric)
+   p("Buckle",Vector3.new(.22,.24,.14),x,.32,.6,steel,Enum.Material.Metal)
+  end
+ else
+  local h=if kind=="sword" then 1.1 else 2.75
+  root=p("Grip",Vector3.new(.24,h,.24),0,h*.30,0,wood,Enum.Material.Wood)
+  p("Binding",Vector3.new(.30,.73,.30),0,-.14,0,Color3.fromRGB(66,53,41),Enum.Material.Fabric)
+  for i=1,4 do p("Wrap",Vector3.new(.32,.065,.32),0,-.42+i*.15,0,Color3.fromRGB(110,90,67),Enum.Material.Fabric) end
+  if kind=="axe" then
+   p("Socket",Vector3.new(.40,.52,.40),0,1.77,0,dark,Enum.Material.Metal)
+   p("Head",Vector3.new(.8,.72,.26),.48,1.78,0,steel,Enum.Material.CorrodedMetal)
+   p("Oxidized cheek",Vector3.new(.23,.36,.022),.43,1.72,.141,rust,Enum.Material.CorrodedMetal)
+   wedge(m,"Edge",Vector3.new(.24,.52,1.05),CFrame.new(.94,1.79,0)*CFrame.Angles(0,math.pi/2,math.pi/2),edge,Enum.Material.CorrodedMetal)
+  elseif kind=="pickaxe" then
+   p("Head",Vector3.new(1.65,.32,.28),0,1.83,0,steel,Enum.Material.CorrodedMetal)
+   p("Socket",Vector3.new(.41,.46,.41),0,1.69,0,dark,Enum.Material.CorrodedMetal)
+   for _,x in ipairs({-.92,.92}) do
+    wedge(m,"Tip",Vector3.new(.28,.55,.68),CFrame.new(x,1.65,0)*CFrame.Angles(0,if x<0 then -math.pi/2 else math.pi/2,0),steel,Enum.Material.Metal)
+   end
+  else
+   p("Guard",Vector3.new(1.1,.19,.33),0,.91,0,dark,Enum.Material.Metal)
+   p("Blade",Vector3.new(.51,2.1,.17),0,2.03,0,steel,Enum.Material.CorrodedMetal)
+   p("Blade ridge",Vector3.new(.14,1.98,.03),0,2.03,.095,edge,Enum.Material.CorrodedMetal)
+   p("Oxidized edge",Vector3.new(.12,.43,.023),-.18,1.46,.098,rust,Enum.Material.CorrodedMetal)
+   wedge(m,"Tip",Vector3.new(.17,.48,.51),CFrame.new(0,3.31,0)*CFrame.Angles(0,math.pi/2,0),steel,Enum.Material.Metal)
+   p("Pommel",Vector3.new(.37,.22,.37),0,-.40,0,dark,Enum.Material.Metal)
+  end
+ end
+ if stoneTool then for _,v in ipairs(m:GetChildren()) do if v:IsA("BasePart") and (v.Material==Enum.Material.Metal or v.Material==Enum.Material.CorrodedMetal) then v.Material=Enum.Material.Slate; v.Color=steel end end end
+ m.PrimaryPart=root
+ root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new())
+ return m
+end
+function Models.flailHead()
+ local m=Instance.new("Model"); m.Name="FlailHead"
+ local iron=Color3.fromRGB(113,124,132); local edge=Color3.fromRGB(173,184,189); local darkIron=Color3.fromRGB(62,72,80)
+ local core=part(m,"Core",Vector3.new(.91,.91,.91),CFrame.identity,iron,Enum.Material.Metal,Enum.PartType.Ball)
+ for _,axis in ipairs({Vector3.xAxis,Vector3.yAxis,Vector3.zAxis,-Vector3.xAxis,-Vector3.yAxis,-Vector3.zAxis}) do
+  local cf=CFrame.lookAt(axis*.50,axis)
+  part(m,"Rivet",Vector3.new(.35,.35,.17),cf,darkIron,Enum.Material.Metal)
+  for _,side in ipairs({-1,1}) do wedge(m,"Spike",Vector3.new(.24,.36,.44),cf*CFrame.new(side*.105,0,-.19)*CFrame.Angles(0,side*math.pi/2,0),edge,Enum.Material.Metal) end
+ end
+ m.PrimaryPart=core; return m
+end
+function Models.attach(kind,limb,offset,name)
+ local m=Models.make(kind); m.Name=name
+ local mode=m:GetAttribute("AttachmentMode")
+ if mode=="grip" then
+  local a=limb:FindFirstChild("RightGripAttachment")
+  offset=if a and a:IsA("Attachment") then a.CFrame else CFrame.new(0,-limb.Size.Y*.45,0)
+
+ elseif mode=="forged" then
+  local a=limb:FindFirstChild("RightGripAttachment")
+  local pos=if a and a:IsA("Attachment") then a.Position else Vector3.new(0,-limb.Size.Y*.44,0)
+  local tool=kind:match("^[^_]+_(.+)$")
+  local pitch=if tool=="axe" then -58 elseif tool=="pickaxe" then -65 elseif tool=="hammer" then -62 else -78
+  local yaw=if tool=="sword" then 0 else math.pi/2
+  offset=CFrame.new(pos)*CFrame.Angles(math.rad(pitch),0,0)*CFrame.Angles(0,yaw,0)*CFrame.new(0,.20,0)
+ elseif mode=="back" then
+  local a=limb:FindFirstChild("BodyBackAttachment")
+  if a and a:IsA("Attachment") then offset=a.CFrame end
+ end
+ if kind=="abissalite_lantern" and name=="WildsLantern" then
+  offset=offset*CFrame.new(0,-.62,0)
+ end
+ m:PivotTo(limb.CFrame*offset)
+ -- Parent to the character, not to a replaceable body-part container.
+ local character=limb:FindFirstAncestorOfClass("Model")
+ m.Parent=character or limb.Parent
+ for _,p in ipairs(m:GetDescendants()) do
+  if p:IsA("BasePart") then
+   local weld=Instance.new("Weld"); weld.Part0=limb; weld.Part1=p
+   weld.C0=limb.CFrame:ToObjectSpace(p.CFrame); weld.C1=CFrame.identity; weld.Parent=p
+   p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
+  end
+ end
+ m:SetAttribute("AttachedPart",limb.Name)
+ return m
+end
+function Models.healthy(m,limb,kind)
+ if not m or not m.Parent or not limb or not limb.Parent or not m.PrimaryPart then return false end
+ local p=m.PrimaryPart
+ local w=p:FindFirstChildWhichIsA("Weld")
+ return w~=nil and w.Part0==limb and w.Part1==p and p:IsDescendantOf(workspace)
+  and (kind:sub(1,6)=="stone_" or kind:sub(1,5)=="iron_" or (m:GetAttribute("Official")==true)==(Models.asset(kind)~=nil))
+end
+return Models

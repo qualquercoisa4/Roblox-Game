@@ -110,6 +110,9 @@
       },
       "AncestralCombat": {
         "$path": "src/world/AncestralCombat.luau"
+      },
+      "IronFlail": {
+        "$path": "src/lab/IronFlail.luau"
       }
     },
     "StarterPlayer": {
@@ -156,11 +159,14 @@
         "CharacterMotion": {
           "$path": "src/shared/CharacterMotion.client.luau",
           "Actions": {
-            "$path": "src/world/CharacterActions.luau"
+            "$path": "src/lab/CharacterActions.luau"
           }
         },
         "LabPanel": {
           "$path": "src/lab/Lab.client.luau"
+        },
+        "FlailVisual": {
+          "$path": "src/lab/FlailVisual.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -206,7 +212,7 @@
         "$path": "src/shared/WorldScale.luau"
       },
       "Items": {
-        "$path": "src/shared/Items.luau"
+        "$path": "src/lab/Items.luau"
       },
       "CharacterGait": {
         "$path": "src/shared/CharacterGait.luau"
@@ -218,7 +224,7 @@
         "$path": "src/shared/Inventory.luau"
       },
       "ItemModels": {
-        "$path": "src/shared/ItemModels.luau"
+        "$path": "src/lab/ItemModels.luau"
       },
       "WaterSurface": {
         "$path": "src/shared/WaterSurface.luau"

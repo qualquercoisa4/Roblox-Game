@@ -706,6 +706,7 @@ end
 ammoButton.Activated:Connect(cycleAmmo)
 Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then if s.id=="tree_launcher" then ammoButton.Text="Madeira ×"..ammoCount("wood"); return end; local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
 local function attack(target,screen)
+ if slots[selected] and slots[selected].id=="iron_flail" then return end
  if not ready() or open then return end
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
@@ -931,7 +932,41 @@ local function useWorld(screen)
   if model then request("demolish",clicked.Position,model) end
  else attack(targetAt(screen),screen) end
 end
+local flailInput,flailAim,flailStarted
+local function flailSelected() return slots[selected] and slots[selected].id=="iron_flail" end
+local function flailDirection(screen)
+ local cam=workspace.CurrentCamera; local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not cam or not hr then return Vector3.zAxis end
+ local ray=cam:ViewportPointToRay(screen.X,screen.Y)
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
+ local hit=workspace:Raycast(ray.Origin,ray.Direction*150,q)
+ local at=if hit then hit.Position else ray.Origin+ray.Direction*150
+ local d=at-(hr.Position+Vector3.new(0,.65,0))
+ if d.Magnitude<.2 then d=hr.CFrame.LookVector end
+ return d.Unit
+end
+local function endFlail(cancel)
+ if not flailInput then return end
+ local screen=if flailInput.UserInputType==Enum.UserInputType.MouseButton1 then UIS:GetMouseLocation() else flailAim
+ flailInput=nil; flailStarted=nil
+ if cancel then remote:FireServer("flailCancel") else remote:FireServer("flailRelease",flailDirection(screen)) end
+end
+UIS.InputEnded:Connect(function(input)
+ if flailInput and (input==flailInput or (input.UserInputType==Enum.UserInputType.MouseButton1 and flailInput.UserInputType==input.UserInputType)) then endFlail(not ready() or open or not flailSelected()) end
+end)
+UIS.WindowFocusReleased:Connect(function() endFlail(true) end)
+local flailMeter=label(gui,"",UDim2.new(.5,-110,1,-142),UDim2.fromOffset(220,26),13,C.text)
+flailMeter.Visible=false; flailMeter.BackgroundColor3=Color3.fromRGB(28,36,32); flailMeter.BackgroundTransparency=.15
+Run.RenderStepped:Connect(function()
+ if flailInput and (not ready() or open or not flailSelected()) then endFlail(true) end
+ flailMeter.Visible=ready() and not open and flailSelected() and flailStarted~=nil or false
+ if flailMeter.Visible then
+  local range=Items.flailRange(os.clock()-flailStarted)
+  flailMeter.Text=string.format("Alcance  %d / %d studs",math.floor(range+.5),Items.Flail.MaxRange)
+ end
+end)
 UIS.TouchTapInWorld:Connect(function(pos,processed)
+ if flailSelected() then return end
  if not processed and not open and not inCell(pos) then useWorld(pos) end
 end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
@@ -948,6 +983,10 @@ UIS.InputBegan:Connect(function(input,processed)
  if input.KeyCode==Enum.KeyCode.X and placing() then inverted=not inverted; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
+ if flailSelected() and not open and not inCell(point(input)) and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then
+  if not flailInput then flailInput=input; flailAim=point(input); flailStarted=os.clock(); remote:FireServer("flailStart") end
+  return
+ end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
 end)
 remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)

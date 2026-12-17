@@ -50,11 +50,11 @@ jobs:
           chmod +x /tmp/rojo-bin/rojo
           /tmp/rojo-bin/rojo build weapons-lab.project.json -o WeaponsLab.rbxl
       - name: Publish dedicated private lab only
-        if: (github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[create-weapons-lab-once]')) || (github.event_name == 'workflow_dispatch' && inputs.lab_place_id != '')
+        if: github.ref == 'refs/heads/weapons-lab'
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          LAB_PLACE_ID: ${{ inputs.lab_place_id }}
-          CREATE_LAB: ${{ github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[create-weapons-lab-once]') }}
+          LAB_PLACE_ID: "134721982178757"
+          CREATE_LAB: "false"
         run: python3 deploy/publish_lab.py
       - uses: actions/upload-artifact@v4
         if: always()

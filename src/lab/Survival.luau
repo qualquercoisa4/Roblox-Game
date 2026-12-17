@@ -26,6 +26,7 @@ local Food=require(RS:WaitForChild("FoodRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local King=require(script.Parent:WaitForChild("ForestKing"))
+local Flail=require(script.Parent:WaitForChild("IronFlail"))
 local Progress=require(script.Parent:WaitForChild("ForestProgress"))
 local SacredRewards=require(RS:WaitForChild("SacredRewards"))
 local Rewards=require(script.Parent:WaitForChild("AncestralCombat"))
@@ -790,7 +791,7 @@ end
 local function attack(target,aim,ammo)
  if target and target:IsA("Model") and target:GetAttribute("SacredTree") then sacredAction(target); return end
  local def,slot=selected()
- if not def or not slot or os.clock()<(contexts[player].heavyUntil or 0) then return end
+ if not def or not slot or def.flail or Flail.busy(player) or os.clock()<(contexts[player].heavyUntil or 0) then return end
  if slot.id=="tree_launcher" or slot.id=="rooter" or slot.id=="autoseeder" or slot.id=="ancestral_fists" then
   if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
   local ctx=contexts[player]; local dir=aim.Unit
@@ -965,7 +966,7 @@ local function tickHunger(p)
  local velocity=hr.AssemblyLinearVelocity; local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1
  local char=p.Character; local cfg=Items.Accessory
  local crouch=c.crouch==true and not swimming and not p:GetAttribute("WildsFlying") and not p:GetAttribute("WildsTransition")
- local sprinting=not crouch and c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
+ local sprinting=not Flail.charging(p) and not crouch and c.sprint==true and Food.canSprint(c.hunger) and not swimming and not eating[p] and not cooking[p]
  local walking=moving and not swimming and not crouch and not p:GetAttribute("WildsFlying")
  if char:GetAttribute("WildsTrailBoots") and walking then
   if hum.FloorMaterial~=Enum.Material.Air then c.trailTime=(c.trailTime or 0)+dt; c.lastGroundedTrail=now
@@ -981,7 +982,7 @@ local function tickHunger(p)
  if boost then Achievements.record(p,"boots_run") end
  if stealth then Achievements.record(p,"cloak_hide") end
  local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()
- local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)
+ local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
  local state=hum:GetState()
@@ -1118,6 +1119,18 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   return
  end
  if not started or not allowed or not allowed(p) then send(ack); return end
+ if action=="flailStart" or action=="flailRelease" or action=="flailCancel" then
+  if action=="flailCancel" then Flail.cancelCharge(p); return end
+  local d,slot=selected()
+  if not usable() or not d or not d.flail or cooking[p] or eating[p] then Flail.cancelCharge(p); return end
+  if action=="flailStart" then
+   if os.clock()<(contexts[p].heavyUntil or 0) or os.clock()-lastAttack<.25 then return end
+   Flail.begin(p)
+  else
+   if Flail.release(p,a) then lastAttack=os.clock(); flush() end
+  end
+  return
+ end
  if action=="sprint" then
   local c=contexts[p]; c.sprint=a==true
   if a==true then c.crouch=false; c.cloakTime=0; if p.Character then p.Character:SetAttribute("WildsCrouching",false); clearStealth(p.Character) end end
@@ -1383,6 +1396,7 @@ function Survival.add(p,saved,savedHunger)
  selectPlayer(p); send()
 end
 function Survival.remove(p)
+ Flail.clear(p)
  flush()
  local c=contexts[p]; if not c then return nil end
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
@@ -1394,8 +1408,9 @@ function Survival.prepareBuildings(position,layer)
 end
 function Survival.start()
  started=true
+ Flail.init(function(p) local ctx=contexts[p]; local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]; return started and allowed and allowed(p) and slot and slot.id=="iron_flail" end,function(p,at,amount,dead,kind) remote:FireAllClients("combatHits",{{at=at,amount=amount,dead=dead,kind=kind}},p.UserId) end,function(key,at) remote:FireAllClients("sfx",key,at) end)
  local accumulated=0
- Run.Heartbeat:Connect(function(dt) if not started then return end; accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts); Rewards.tick(math.min(elapsed,.12),contexts) end end)
+ Run.Heartbeat:Connect(function(dt) if not started then return end; Flail.tick(); accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts); Rewards.tick(math.min(elapsed,.12),contexts) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18
@@ -1437,6 +1452,7 @@ end
 function Survival.labEquip(p,id)
  local d=Items.Definitions[id]
  if not d or (d.kind~="weapon" and d.kind~="tool" and d.kind~="ammo") or not selectPlayer(p) or not usable() then return false end
+ Flail.cancelCharge(p)
  if d.kind=="ammo" then
   inventory.slots[2]={id=id,n=d.max}
  else

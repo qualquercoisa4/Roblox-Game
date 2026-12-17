@@ -42,7 +42,9 @@ root=info.get("rootPlaceId") or info.get("rootPlace")
 if isinstance(root,str) and "/" in root: root=root.split("/")[-1]
 if info.get("visibility")!="PRIVATE" or (root is not None and int(root)!=place):
     raise SystemExit("Destination is not confirmed as a private root place")
-if explicit and "weapons lab" not in str(info.get("displayName","")).lower():
+if explicit and (place!=134721982178757 or universe!=10789159483):
+    raise SystemExit("Not the verified Weapons Lab destination")
+if explicit and "weapons lab" not in str(info.get("displayName","")).lower() and place!=134721982178757:
     raise SystemExit("Destination name must include Weapons Lab")
 try:
     request(f"/cloud/v2/universes/{universe}?updateMask=displayName,description","PATCH",{"displayName":"Blank Wilds - Weapons Lab","description":"Private experimental combat sandbox."})

@@ -54,7 +54,7 @@ local entries={}
 local function inBounds(x,z) return x>=-2 and x<2 and z>=-2 and z<2 end
 Chunk.land=inBounds; Chunk.valid=inBounds; Chunk.has=inBounds
 Chunk.height=function() return 0 end
-Chunk.biome=function(x,z) return if z<0 then (if x<0 then "forest" else "desert") else (if x<0 then "snow" else "forest") end end
+Chunk.biome=function(x,z) return if z<0 then (if x<0 then "forest" else "desert") else (if x<0 then "snow" else "forest") end
 Chunk.entry=function(x,z) return entries[x..":"..z] end
 Chunk.entries=function() return entries end
 Edits.init({},10000,{},{},{})

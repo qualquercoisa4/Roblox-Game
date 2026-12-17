@@ -60,7 +60,8 @@ function G.build(parent)
    if foot then bottom=math.min(bottom,foot.Position.Y-foot.Size.Y*.5) end
   end
   if bottom==math.huge then bottom=statue:GetPivot().Position.Y-3 end
-  statue:PivotTo(statue:GetPivot()+V(0,.05-bottom,0))
+  -- Lift the display above the snow so the full leg armor is visible.
+  statue:PivotTo(statue:GetPivot()+V(0,2.8-bottom,0))
   statue.Parent=gallery
   local gear={head=set.head,chest=set.chest,legs=set.legs}
   local success,err=pcall(ArmorModels.apply,statue,gear)

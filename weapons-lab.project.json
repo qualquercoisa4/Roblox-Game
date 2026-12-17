@@ -177,6 +177,9 @@
         },
         "PrototypeFX": {
           "$path": "src/lab/PrototypeFX.client.luau"
+        },
+        "Grapple": {
+          "$path": "src/lab/Grapple.client.luau"
         }
       },
       "StarterCharacterScripts": {

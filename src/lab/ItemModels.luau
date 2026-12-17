@@ -381,10 +381,32 @@ function Models.make(kind,icon)
   for i=0,3 do local a=i*math.pi/2; local shard=p("CrystalClaw",Vector3.new(.25,.95,.25),math.cos(a)*.43,2.60,math.sin(a)*.43,accent,Enum.Material.Glass); shard.CFrame*=CFrame.Angles(math.sin(a)*.35,a,-math.cos(a)*.35) end
   p("Pommel",Vector3.new(.40,.26,.40),0,-.46,0,accent,Enum.Material.Metal)
  elseif kind=="climbing_hook" or kind=="iron_hook" then
-  root=p("HookGrip",Vector3.new(.32,1.08,.32),0,0,0,steel,Enum.Material.Metal)
-  for i=0,2 do local a=i*2*math.pi/3; local q=p("Prong",Vector3.new(.23,.90,.23),math.cos(a)*.42,.73,math.sin(a)*.42,steel,Enum.Material.Metal); q.CFrame*=CFrame.Angles(math.sin(a)*.9,a,-math.cos(a)*.9)
-   local tip=p("Barb",Vector3.new(.18,.48,.18),math.cos(a)*.73,1.0,math.sin(a)*.73,edge,Enum.Material.Metal); tip.CFrame*=CFrame.Angles(math.sin(a)*-.45,a,math.cos(a)*.45) end
-  if kind=="climbing_hook" then p("ChainSocket",Vector3.new(.48,.29,.48),0,-.61,0,dark,Enum.Material.Metal) end
+  local gunmetal=Color3.fromRGB(66,76,87); local polished=Color3.fromRGB(184,196,204); local mid=Color3.fromRGB(112,128,139)
+  root=p("HookGrip",Vector3.new(.32,.64,.32),0,0,0,gunmetal,Enum.Material.Metal)
+  p("GripBand",Vector3.new(.40,.11,.40),0,-.25,0,mid,Enum.Material.Metal)
+  p("HookShank",Vector3.new(.22,.71,.22),0,.57,0,polished,Enum.Material.Metal)
+  p("HookCollar",Vector3.new(.43,.19,.43),0,.65,0,gunmetal,Enum.Material.Metal)
+  local function rod(name,a,b,width,depth,color)
+   local v=p(name,Vector3.new(width,(b-a).Magnitude,depth),0,0,0,color,Enum.Material.Metal)
+   local dir=(b-a).Unit
+   local right=dir:Cross(Vector3.zAxis)
+   if right.Magnitude<.01 then right=dir:Cross(Vector3.xAxis) end
+   v.CFrame=CFrame.fromMatrix((a+b)*.5,right.Unit,dir); return v
+  end
+  for i=0,2 do
+   local a=i*math.pi*2/3; local radial=Vector3.new(math.cos(a),0,math.sin(a))
+   local bend=radial*.56+Vector3.new(0,.35,0); local tip=radial*.70+Vector3.new(0,1.08,0)
+   rod("ForgedHookArm",Vector3.new(0,.46,0),bend,.23,.25,mid)
+   rod("CurvedHook",bend,tip,.18,.21,polished)
+   rod("SharpBarb",tip,radial*.44+Vector3.new(0,.87,0),.11,.16,polished)
+  end
+  if kind=="climbing_hook" then
+   p("ChainSocket",Vector3.new(.50,.28,.48),0,-.43,0,gunmetal,Enum.Material.Metal)
+   for i=0,3 do
+    local a=i*math.pi/2
+    local link=p("SocketRing",Vector3.new(.15,.10,.28),math.cos(a)*.22,-.55,math.sin(a)*.22,polished,Enum.Material.Metal); link.CFrame*=CFrame.Angles(0,-a,0)
+   end
+  end
  elseif kind=="iron_chain" or kind=="thread" then
   local color=if kind=="thread" then Color3.fromRGB(188,164,117) else steel; local mat=if kind=="thread" then Enum.Material.Fabric else Enum.Material.Metal
   root=p("Spool",Vector3.new(.13,.13,.13),0,0,0,color,mat); root.Transparency=1

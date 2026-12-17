@@ -23,6 +23,10 @@ local bank={
  pickup={"76905474546464",.36,1,.06,0},
  drop={"140562468516526",.40,1,.05,0},
  bow={"9113166206",.27,1,.06,65}, -- Arrow Out Whooshing Pass By 1
+ hookLaunch={"9113166206",.42,1.25,.03,90},
+ hookLatch={"866697902",.39,1.40,.03,80},
+ hookRelease={"9120804993",.27,1.45,.04,65},
+ hookPull={"9113166206",.18,.75,.02,70},
  magic={"905731845",.42,1,.06,70},
  summon={"9125644410",.25,.95,.04,65},
  hit={"139520673393967",.40,1,.08,60},
@@ -90,7 +94,7 @@ function S.play(key,at)
   if spatial then parent:Destroy() else sound:Destroy() end
  end
  sound.Ended:Once(cleanup); task.delay(20,cleanup); sound:Play()
- local duration=if key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 elseif key=="eat" then 1.1 elseif key=="treeSplinter" then .95 elseif key=="crystalHit" then .55 elseif key=="crystalBreak" then 1.25 elseif key=="crystalShot" then .42 else nil
+ local duration=if key=="hookLaunch" or key=="hookLatch" or key=="hookRelease" then .40 elseif key=="hookPull" then .65 elseif key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 elseif key=="eat" then 1.1 elseif key=="treeSplinter" then .95 elseif key=="crystalHit" then .55 elseif key=="crystalBreak" then 1.25 elseif key=="crystalShot" then .42 else nil
  if duration then
   local fade=if key=="treeFall" then 1.3 elseif key=="crystalHit" or key=="crystalShot" then .16 elseif key=="crystalBreak" then .30 else .35
   task.delay(duration-fade,function()
@@ -101,7 +105,7 @@ function S.play(key,at)
 end
 task.spawn(function()
  local ids={}
- for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","crystalHit","crystalBreak","crystalShot","hit","eat","treeLaunch","treeSplinter","rootCast","rootBurst","bootBoost","seagull"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
+ for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","crystalHit","crystalBreak","crystalShot","hit","eat","treeLaunch","treeSplinter","rootCast","rootBurst","bootBoost","seagull","hookLaunch","hookLatch","hookRelease","hookPull"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
  pcall(function() Content:PreloadAsync(ids,function(id,status) if status~=Enum.AssetFetchStatus.Success then warn("Wilds SFX unavailable:",id,status) end end) end)
 end)
 return S

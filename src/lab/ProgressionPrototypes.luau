@@ -67,43 +67,66 @@ function P.summon(p)
  if #e.units>=capacity(c) then return false end
  table.insert(e.units,{model=sphere(r.Position+Vector3.new(3,1.5,0)),nextAt=os.clock()+.2}); return true
 end
+-- Only the server chooses the actual surface and allowed pull destination.
+-- The owning client drives the avatar and renders the chain at simulation rate.
+local grappleSerial=0
 local function clearGrapple(p)
  local e=grapples[p]; if not e then return end; grapples[p]=nil
- -- The rope never changes network ownership or zeros AssemblyLinearVelocity.
- -- Detaching consequently preserves the player's current swing momentum.
- e.rope:Destroy(); e.attachment:Destroy(); e.anchor:Destroy()
  if e.char.Parent then e.char:SetAttribute("WildsGrappled",false) end
 end
+function P.releaseGrapple(p,serial)
+ local e=grapples[p]
+ if e and (serial==nil or serial==e.serial) then clearGrapple(p); return true end
+ return false
+end
 function P.grapple(p,aim)
- if grapples[p] then clearGrapple(p); return true end
- local c,r=get(p); if not r or r.Anchored or p:GetAttribute("WildsFlying") then return false end
+ if grapples[p] then return P.releaseGrapple(p) end
+ local c,r,h=get(p)
+ if not r or r.Anchored or p:GetAttribute("WildsFlying") or c:GetAttribute("WildsKingGrabbed") then return false end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return false end
- local hit=workspace:Raycast(r.Position,aim.Unit*Items.Grapple.Range,query(c))
- -- Ground, walls and ceilings are all valid. Reject only non-static targets.
- if not hit or (hit.Position-r.Position).Magnitude<3 then return false end
- if hit.Instance:IsA("BasePart") and not hit.Instance.Anchored then return false end
- local target=hit.Position+hit.Normal*.20
- local obstruction=workspace:Raycast(r.Position,target-r.Position,query(c))
- if obstruction and obstruction.Distance<(target-r.Position).Magnitude-.20 then return false end
- local marker=part(workspace,"ClimbingHookAnchor",Vector3.new(.34,.34,.65),Color3.fromRGB(174,188,194),Enum.Material.Metal)
- marker.CFrame=CFrame.lookAt(target,target-hit.Normal)
- local a=Instance.new("Attachment"); a.Name="ClimbingRope"; a.Parent=r
- local b=Instance.new("Attachment"); b.Parent=marker
- local rope=Instance.new("RopeConstraint"); rope.Name="ClimbingHookRope"; rope.Attachment0=a; rope.Attachment1=b
- rope.Visible=true; rope.Thickness=.10; rope.Color=BrickColor.new("Medium stone grey")
- rope.Length=(r.Position-target).Magnitude; rope.WinchEnabled=true
- rope.WinchTarget=Items.Grapple.HoldLength; rope.WinchSpeed=Items.Grapple.Speed
- rope.WinchForce=math.max(4500,r.AssemblyMass*310); rope.WinchResponsiveness=30
- rope.Parent=r
- -- Rope physics simulates on the owner's client, unlike a server-owned
- -- AlignPosition. It allows pendulum movement and a velocity-preserving release.
- grapples[p]={char=c,root=r,anchor=marker,attachment=a,rope=rope,hit=hit.Instance,layer=p:GetAttribute("WildsLayer"),target=target,started=os.clock()}
- c:SetAttribute("WildsGrappled",true); return true
+ local cfg=Items.Grapple
+ local q=query(c)
+ local hit=workspace:Raycast(r.Position,aim.Unit*cfg.Range,q)
+ if hit and hit.Instance:IsA("BasePart") and not hit.Instance.Anchored then hit=nil end
+ local start=r.Position
+ local anchor=if hit then hit.Position+hit.Normal*.12 else start+aim.Unit*cfg.Range
+ local normal=if hit then hit.Normal else -aim.Unit
+ local goal=nil
+ if hit then
+  local clearance=if normal.Y>.45 then (h.HipHeight+r.Size.Y*.5+.15)/math.max(normal.Y,.45)
+    elseif normal.Y<-.45 then 3.0 else 2.1
+  goal=hit.Position+normal*clearance
+  local obstruct=workspace:Raycast(start,goal-start,q)
+  if obstruct and obstruct.Distance<(goal-start).Magnitude-.25 then goal=nil end
+ end
+ local launch=workspace:GetServerTimeNow()
+ local duration=math.max(.045,(anchor-start).Magnitude/cfg.ShotSpeed)
+ grappleSerial+=1
+ local serial=grappleSerial
+ grapples[p]={char=c,root=r,serial=serial,hit=hit and hit.Instance,layer=p:GetAttribute("WildsLayer"),goal=goal,anchor=anchor,finish=launch+duration}
+ c:SetAttribute("WildsHookStart",start)
+ c:SetAttribute("WildsHookAnchor",anchor)
+ c:SetAttribute("WildsHookNormal",normal)
+ c:SetAttribute("WildsHookGoal",goal)
+ c:SetAttribute("WildsHookShotAt",launch)
+ c:SetAttribute("WildsHookHitAt",launch+duration)
+ c:SetAttribute("WildsHookSerial",serial)
+ c:SetAttribute("WildsGrappled",true)
+ return true
 end
 function P.tickGrapples(contexts)
+ local now=workspace:GetServerTimeNow()
  for p,e in pairs(grapples) do
   local c,r=get(p)
-  if not r or c~=e.char or selection(contexts[p])~="climbing_hook" or p:GetAttribute("WildsLayer")~=e.layer or not e.hit.Parent or p:GetAttribute("WildsFlying") or (r.Position-e.target).Magnitude>Items.Grapple.Range+8 then clearGrapple(p) end
+  if not r or c~=e.char or r.Anchored or selection(contexts[p])~="climbing_hook"
+    or p:GetAttribute("WildsLayer")~=e.layer or p:GetAttribute("WildsFlying")
+    or c:GetAttribute("WildsKingGrabbed") or (e.hit and not e.hit.Parent)
+    or (r.Position-e.anchor).Magnitude>Items.Grapple.Range+18
+    or (not e.goal and now>e.finish+.16) then clearGrapple(p)
+  elseif e.goal and now>e.finish+1.8 and (r.Position-e.goal).Magnitude>8 then
+   -- Release if blocked by intervening geometry, rather than pulling through it.
+   clearGrapple(p)
+  end
  end
 end
 function P.rubyFactor(ctx,c)

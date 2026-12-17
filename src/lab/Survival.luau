@@ -870,7 +870,7 @@ local function attack(target,aim,ammo)
   if ok then lastAttack=os.clock(); flush() end
   return
  end
- if slot.id=="climbing_hook" then if os.clock()-lastAttack>=.3 and Proto.grapple(player,aim) then lastAttack=os.clock(); flush() end; return end
+ if slot.id=="climbing_hook" then if os.clock()-lastAttack>=.18 and Proto.grapple(player,aim) then lastAttack=os.clock(); flush() end; return end
  if slot.id=="abyss_staff" then if os.clock()-lastAttack>=.45 and Proto.summon(player) then lastAttack=os.clock(); flush() end; return end
  if def.ranged then fireBow(target,aim,ammo); return end
  if def.magic then castMagic(aim); return end
@@ -1207,6 +1207,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then return end
  if action=="sacred" then if usable() and typeof(a)=="Instance" and a:IsA("Model") then sacredAction(a) end; return end
+ if action=="grappleRelease" then if type(a)=="number" then Proto.releaseGrapple(p,a) end; return end
  if action=="attack" then if cooking[p] or eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b,c); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  if action=="furnaceClose" then if a==nil or contexts[p].furnaceSession==a then contexts[p].furnaceSession=nil end; return end

@@ -1,5 +1,9 @@
 # Blank Wilds 0.1.49 — production hotfix
 
+### Weapons Lab only — grapple and armor display revision
+- Six complete R15 sets in a tight row directly on snow; no backdrop, nameplates, platforms or individual lights.
+- Server-validated hook flight and static anchors, client-owned high-force direct pull and wall hold, jump/re-click release, brief planar momentum carry, locally animated iron chain/claw and launch/latch/release SFX. In-game tuning and audio permission checks still required; production untouched.
+
 ### Production hotfix (main only)
 - Replaced campfire audio with a long natural fire loop at normal playback speed.
 - Bounded asynchronous pursuit paths and persistent obstacle detours; maul impacts follow avatar facing.

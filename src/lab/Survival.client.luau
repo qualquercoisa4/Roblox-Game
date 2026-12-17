@@ -714,12 +714,22 @@ local function attack(target,screen)
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
+ if d.grapple then
+  local ch=player.Character
+  if ch and ch:GetAttribute("WildsGrappled") then
+   local serial=ch:GetAttribute("WildsHookSerial")
+   if type(serial)=="number" and ch:GetAttribute("LocalHookReleased")~=serial then
+    ch:SetAttribute("LocalHookReleased",serial); remote:FireServer("grappleRelease",serial)
+   end
+   return
+  end
+ end
  if d.ranged or d.magic or d.summon or d.grapple then
   local factor=player:GetAttribute("WildsAttackFactor") or 1
   local launcher=slots[selected].id=="tree_launcher"
   local ammo=if launcher then (if ammoCount("wood")>0 then "wood" else nil) elseif d.ranged then chosenAmmo() else nil
   if d.ranged and not ammo then showNotice(if launcher then "Sem madeira." else "Sem flechas."); return end
-  local cooldown=if d.grapple then .3 else d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
+  local cooldown=if d.grapple then .18 else d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
   if os.clock()-lastSwing<(if d.magic and slots[selected].id=="frost_staff" then cooldown-.015 else cooldown/factor) then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
@@ -729,7 +739,7 @@ local function attack(target,screen)
   if ray and hr then
    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
    local hit=workspace:Raycast(ray.Origin,ray.Direction*180,q); local at=if hit then hit.Position else ray.Origin+ray.Direction*180
-   local delta=at-(hr.Position+Vector3.new(0,1.1,0)); if delta.Magnitude>.1 then dir=delta.Unit end
+   local delta=at-(hr.Position+Vector3.new(0,if d.grapple then 0 else 1.1,0)); if delta.Magnitude>.1 then dir=delta.Unit end
   end
   lastSwing=os.clock(); local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",nil) end
   remote:FireServer("attack",target,dir,ammo); return

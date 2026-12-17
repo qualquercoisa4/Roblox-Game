@@ -487,7 +487,7 @@ local function mine(m,def)
  local miner=root()
  local crystal=kind=="abissalite" or kind=="ruby" or kind=="manekita"
  local metal=kind=="iron_ore"
- remote:FireAllClients("sfx",if crystal then "crystalHit" elseif metal then "oreHit" else "stoneHit",soundAt,kind,miner and miner.Position)
+ if left>0 or not crystal then remote:FireAllClients("sfx",if crystal then "crystalHit" elseif metal then "oreHit" else "stoneHit",soundAt,kind,miner and miner.Position) end
  if left==0 then remote:FireAllClients("sfx",if crystal then "crystalBreak" elseif metal then "oreBreak" else "stoneBreak",soundAt,kind,miner and miner.Position) end
  if left>0 then
   motion(m,"ore",m:GetPivot(),Vector3.xAxis,.18)

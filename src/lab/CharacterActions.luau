@@ -600,7 +600,8 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local recover=ease((elapsed-recoverStart)/math.max(.035,duration-recoverStart))
   local w=(1-recover)*ease(elapsed/math.max(.042,impact*.43))
   if weapon.dual then
-   -- Alternating compact dagger strikes: free arm guards, shoulders stay relaxed.
+   -- Mirrored sword-like cross-body cuts, one hand at a time.
+   -- Preserve the separate ancestral stakes pose.
    local right=side==1
    local shoulder=if right then joints.arm else joints.ls
    local elbow=if right then joints.elbow else joints.le
@@ -608,13 +609,23 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
    local off=if right then joints.ls else joints.arm
    local offElbow=if right then joints.le else joints.elbow
    local sign=if right then 1 else -1
-   local roll=sign*(12+prep*13-swing*22)
-   poseJoint(shoulder,24+prep*34+swing*21,sign*(-21*prep+29*swing),roll,w)
-   poseJoint(elbow,29+prep*46-swing*53,0,0,w)
-   poseJoint(wrist,0,sign*(prep*8-swing*12),0,w*.55)
-   poseJoint(off,22,0,-sign*13,w*.72); poseJoint(offElbow,48,0,0,w*.76)
-   poseJoint(joints.waist,3*swing,sign*(-11*prep+21*swing),-sign*3*swing,w*.86)
-   poseJoint(joints.neck,-2*swing,sign*(5*prep-7*swing),0,w*.5)
+   if heldKind=="wooden_stakes" then
+    local roll=sign*(12+prep*13-swing*22)
+    poseJoint(shoulder,24+prep*34+swing*21,sign*(-21*prep+29*swing),roll,w)
+    poseJoint(elbow,29+prep*46-swing*53,0,0,w)
+    poseJoint(wrist,0,sign*(prep*8-swing*12),0,w*.55)
+    poseJoint(off,22,0,-sign*13,w*.72); poseJoint(offElbow,48,0,0,w*.76)
+    poseJoint(joints.waist,3*swing,sign*(-11*prep+21*swing),-sign*3*swing,w*.86)
+    poseJoint(joints.neck,-2*swing,sign*(5*prep-7*swing),0,w*.5)
+   else
+    local pitch,yaw,roll,bend,twist=Gait.daggerCut(prep,swing,recover)
+    poseJoint(shoulder,pitch,sign*yaw,sign*roll,w)
+    poseJoint(elbow,bend,0,0,w)
+    poseJoint(wrist,-8+18*swing,sign*(8*prep-12*swing),0,w*.75)
+    poseJoint(off,24,0,-sign*12,w*.78); poseJoint(offElbow,55,0,0,w*.82)
+    poseJoint(joints.waist,-4*prep-7*swing,sign*twist,-sign*3*swing,w*.9)
+    poseJoint(joints.neck,2*prep-3*swing,sign*(10*prep-13*swing),0,w*.55)
+   end
   else
    local back=Vector3.new(side*.62,.70,-.12)
    local forward=Vector3.new(-side*.62,.42,-.86)

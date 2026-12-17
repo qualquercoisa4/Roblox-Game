@@ -10,3 +10,6 @@ Replace unstable dual hand IK with symmetric anatomical joint curves. Latch desc
 
 ### Manekita and Cajado de Gambiarra
 Lab-only starter mage prototype; 8 damage, 4 mana, .8 s cooldown, short unstable curved projectile. Two mineable Manekita samples near (19,22). Cave ore selection opt-in prepared in lab Minerals, not activated in natural saved worlds; future promotion requires generation history revision and compatibility checks. No production changes.
+
+### Dagger and crystal audio polish
+Bone daggers register the same visual palette and swish as iron. Both use mirrored single-arm sword-like cuts, retaining damage, impact time and attack interval; ancestral stakes remain unchanged. Crystal mining uses distinct Creator Store recordings (9114588782 Glass Boom 2, 9114890176 Juice Glass Smashes 2), short fades, preloading and no duplicated hit on final fracture. Audio playback and animation require live verification.

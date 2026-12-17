@@ -133,7 +133,7 @@
           "$path": "src/world/ResourceEffects.client.luau"
         },
         "SwordEffects": {
-          "$path": "src/world/SwordEffects.client.luau"
+          "$path": "src/lab/SwordEffects.client.luau"
         },
         "CreatureArt": {
           "$path": "src/lab/CreatureArt.client.luau"
@@ -323,7 +323,7 @@
         "$path": "src/shared/ForestKingMotion.luau"
       },
       "WildsSFX": {
-        "$path": "src/shared/WildsSFX.luau"
+        "$path": "src/lab/WildsSFX.luau"
       },
       "CharacterRig": {
         "$path": "src/shared/CharacterRig.luau"

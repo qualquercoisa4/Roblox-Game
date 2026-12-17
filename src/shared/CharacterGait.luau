@@ -89,4 +89,9 @@ function G.cut(t,impact,duration)
  local x=math.clamp((t-start)/(finish-start),0,1)
  return G.smooth(x)
 end
+-- One arm sweeps from the outer shoulder across the chest.
+function G.daggerCut(prep,strike,recover)
+ local load=prep*(1-strike); local cut=strike*(1-recover)
+ return 26+37*load+27*cut, -64*load+67*cut, 12+29*load-24*cut, 48+23*load-32*cut, -22*load+39*cut
+end
 return G

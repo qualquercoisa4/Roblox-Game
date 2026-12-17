@@ -166,6 +166,15 @@ function Chunk.paintSample(x,z)
  return biome,wet or h,wet~=nil
 end
 function Chunk.has(cx,cz) return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
+local ruinSites={}
+local campSites={}
+local function keepDecorationParts(cx,cz)
+ -- Existing structure clearances operate on each individual decoration.
+ -- Keep their source parts in those chunks to preserve exact footprints.
+ for _,s in ipairs(campSites) do if s.cx==cx and s.cz==cz then return true end end
+ for _,s in ipairs(ruinSites) do if s.cx==cx and (s.cz==cz or (s.design==2 and s.cz+1==cz)) then return true end end
+ return false
+end
 local function profile(cx,cz)
  local old=oldProfile(cx,cz)
  if not natural or natural.protect(cx*64+32,cz*64+32)==0 then return old end
@@ -203,7 +212,7 @@ local function profile(cx,cz)
     end
    end
    if History.versionAt(layout,"surface",x,z)>=4 then
-    Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) if natural.protect(px,pz)<.55 or natural.biome(px,pz)~="jungle" then return false end; local d,w=natural.river(px,pz); return d>=w+10 end,function(px,pz) return jungleProtected[math.floor(px/64)..":"..math.floor(pz/64)]==true end)
+    Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) if natural.protect(px,pz)<.55 or natural.biome(px,pz)~="jungle" then return false end; local d,w=natural.river(px,pz); return d>=w+10 end,function(px,pz) return jungleProtected[math.floor(px/64)..":"..math.floor(pz/64)]==true end,keepDecorationParts(x,z))
    end
    waterStrips(parent,x,z,height)
   end
@@ -243,8 +252,6 @@ local function decorateAncestral(cx,cz,entry)
  -- No ordinary vegetation removal: old tree IDs and saved constructions stay intact.
  tree.Parent=entry.folder
 end
-local ruinSites={}
-local campSites={}
 function Chunk.setCamps(sites) campSites=sites or {} end
 function Chunk.setRuins(sites) ruinSites=sites or {} end
 function Chunk.generate(cx,cz)

@@ -388,3 +388,6 @@ Additive deterministic dry-forest camp sites in previously unprotected chunks, p
 
 ### Private 0.1.63 — Expedition readability and charcoal parity
 Coal/charcoal interchangeable in all crafting costs via shared recipe accounting (mixed stacks accepted; charcoal consumed first); duplicate campfire recipe removed, both fuel types now provide equal furnace energy. Recipe guide and crafting ingredient display use combined quantities. Camps stream up to 320 studs when the chunk is loaded, use lighter canvas, slightly wider vegetation clearing within their own chunk, and a small amber lantern on a weathered signal mast above ordinary foliage; actual lamp brightness .55 and no text waypoint. Treasure marker is X only, including saved markers. Natural snowy tree candidates reduced to one third deterministically without changing RNG draws, surviving IDs, terrain, forest/jungle density, or planted trees. Existing worlds see new vegetation on chunk regeneration. Private test only; live visibility and art fit still require playtesting.
+
+### Combat hotfix — private validation
+Ancestral fists send avatar-forward aim. Preserve maul server-authoritative facing and all damage values. Regression tests validate attack dispatch; live gameplay remains to be checked.

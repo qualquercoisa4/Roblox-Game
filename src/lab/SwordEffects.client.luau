@@ -104,7 +104,7 @@ local function rubySparks(hr,direction,side)
   spark.CFrame=CFrame.lookAt(position,position+dir)*CFrame.Angles(0,0,i*.45)
   spark.Color=if i%2==0 then C(255,92,139) else C(255,190,218)
   spark.Size=V(.12,.19,.39); spark.Transparency=.12
-  local goal=spark.CFrame+CFrame.new(0,0,-.65).Position-spark.CFrame.Position+across*((i-3)*.20)+V(0,.12,0)
+  local goal=spark.CFrame+dir*.65+across*((i-3)*.20)+V(0,.12,0)
   Tween:Create(spark,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{CFrame=goal,Size=V(.04,.06,.09),Transparency=1}):Play()
   Debris:AddItem(spark,.27)
  end

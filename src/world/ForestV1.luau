@@ -105,7 +105,7 @@ local function fuse(model,parts,name)
  local ok,err=pcall(function()
   result=main:UnionAsync(others,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Automatic)
   assert(result and result:IsA("UnionOperation"),"No union")
-  result.Name=name; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
+  result.Name=name; result.Material=main.Material; result.UsePartColor=false
   result.Anchored=true; result.CanCollide=false; result.CanTouch=false; result.CanQuery=false
   result.CastShadow=true; result.Reflectance=0; result.Parent=model
  end)
@@ -123,6 +123,17 @@ local function fuseCanopy(model)
   if part.Name=="Crown" or part.Name=="CanopySlope" then table.insert(leaves,part) end
  end
  fuse(model,leaves,"Canopy")
+end
+local function fuseDecorativeWood(model)
+ local wood={}
+ for _,part in ipairs(model:GetChildren()) do
+  if part:IsA("BasePart") and part.Name=="Wood" and not part.CanCollide and not part.CanQuery and not part.CanTouch then
+   table.insert(wood,part)
+  end
+ end
+ -- Preserve both original solid trunk cylinders and the primary pivot.
+ -- Root flare and lateral branches never participate in collision.
+ fuse(model,wood,"Wood")
 end
 local function berryPalette(i)
  return {leaf=berryColors[i],dark=berryColors[3],light=berryColors[2]}
@@ -168,6 +179,7 @@ function Forest.init()
  for i=1,#palettes do
   local model=treeTemplate(i)
   fuseCanopy(model)
+  fuseDecorativeWood(model)
   templates[i]=model
  end
  -- Prewarm small decorative prototypes once, outside chunk generation.
@@ -291,6 +303,11 @@ function Forest.decorative(variant,position,scale,yaw,distant)
  local key=tostring(variant)..(if distant then ":far" else ":near")
  if not decorativeTemplates[key] then
   local m=treeTemplate(variant,false)
+  -- Keep the original far silhouette, then consolidate what remains.
+  if distant then
+   for _,p in ipairs(m:GetChildren()) do if p.Name=="CanopySlope" then p:Destroy() end end
+  end
+  fuseCanopy(m); fuseDecorativeWood(m)
   for _,p in ipairs(m:GetDescendants()) do
    if p:IsA("BasePart") then
     if distant and p.Name=="CanopySlope" then p:Destroy()

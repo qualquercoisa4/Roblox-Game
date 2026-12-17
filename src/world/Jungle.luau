@@ -17,12 +17,68 @@ local function wedge(m,n,size,cf,col,mat,shadow)
  w.Anchored=true; w.CanCollide=false; w.CanTouch=false; w.CanQuery=false; w.CastShadow=shadow==true; w.Parent=m; return w
 end
 -- Same angular overlapping crown language as ForestV1, but substantially wider.
-local function crown(m,cf,sx,sy,sz,col)
+local function crownParts(m,cf,sx,sy,sz,col)
  piece(m,"Canopy",Vector3.new(sx*.68,sy*.55,sz*.68),cf,col,Enum.Material.LeafyGrass,false,false)
  for j=0,3 do
   local a=j*math.pi/2; local x,z=if j%2==0 then sx else sz,if j%2==0 then sz else sx
   wedge(m,"CanopySlope",Vector3.new(x*.94,sy*.78,z*.50),cf*CFrame.Angles(0,a,0)*CFrame.new(0,sy*.07,-z*.25),col:Lerp(greens[j%4+1],.28),Enum.Material.LeafyGrass,true)
  end
+end
+-- Bake only three reusable, color-preserving crown shapes. The source
+-- wedges are axis-aligned in crown space, so scaling a baked union on
+-- each local axis reproduces the original procedural proportions.
+-- Do not union the trunk, branches, vines, hive, or any queryable part.
+local crownTemplates={}
+local function crownTemplate(col)
+ local cached=crownTemplates[col]
+ if cached~=nil then return cached end
+ -- Cache failures too: no repeated CSG work in generated chunks.
+ crownTemplates[col]=false
+ local source=Instance.new("Model")
+ crownParts(source,CFrame.identity,10,10,10,col)
+ local pieces=source:GetChildren()
+ local main=source:FindFirstChild("Canopy")
+ local others={}
+ for _,p in ipairs(pieces) do if p~=main then table.insert(others,p) end end
+ local result
+ local ok,err=pcall(function()
+  result=main:UnionAsync(others,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Precise)
+  assert(result and result:IsA("UnionOperation"),"No union")
+  -- Reject any unexpected orientation: anisotropic scaling assumes
+  -- the original crown axes, rather than rotating or shearing the tree.
+  assert(result.CFrame.RightVector:Dot(Vector3.xAxis)>.9999 and result.CFrame.UpVector:Dot(Vector3.yAxis)>.9999,"Unexpected crown axes")
+  result.Name="Canopy"; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
+  result.Anchored=true; result.CanCollide=false; result.CanQuery=false; result.CanTouch=false
+  result.CastShadow=true; result.Reflectance=0
+ end)
+ source:Destroy()
+ if not ok then
+  if result then result:Destroy() end
+  warn("Jungle crown union unavailable; preserving source parts:",err)
+  return false
+ end
+ crownTemplates[col]=result
+ return result
+end
+local function crown(m,cf,sx,sy,sz,col)
+ local template=crownTemplate(col)
+ if template then
+  local part
+  local ok=pcall(function()
+   part=template:Clone()
+   local stretch=Vector3.new(sx,sy,sz)/10
+   local wanted=template.Size*stretch
+   part.Size=wanted
+   assert((part.Size-wanted).Magnitude<.01,"Unexpected crown size")
+   part.CFrame=cf*CFrame.new(template.Position*stretch)*template.CFrame.Rotation
+   part.Parent=m
+  end)
+  if ok then return end
+  if part then part:Destroy() end
+  -- If this client/server geometry cannot be resized, stop trying.
+  crownTemplates[col]=false; template:Destroy()
+ end
+ crownParts(m,cf,sx,sy,sz,col)
 end
 local function fern(parent,at,yaw,s)
  for j=0,4 do

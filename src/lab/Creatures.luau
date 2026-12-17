@@ -317,8 +317,7 @@ local function tickPlant(m,e,players,now)
   if now>=e.untilAt then plantState(m,e,"idle",now,plantCfg.Recovery) end
  end
 end
-local function if workspace:GetAttribute("WeaponsLab") then return end
- scanPlants(players,now)
+local function scanPlants(players,now)
  if now<nextPlantScan then return end
  nextPlantScan=now+1.25
  local count=0
@@ -881,6 +880,7 @@ function M.tick(contexts)
   if m:GetAttribute("Motion")~=motion then m:SetAttribute("Motion",motion) end
 
  end
+ if workspace:GetAttribute("WeaponsLab") then return end
  scanPlants(players,now)
  local worldAge=workspace:GetAttribute("WildsElapsed") or 0
  local function onboarding(p)

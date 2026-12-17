@@ -1,5 +1,13 @@
 local Items={}
 Items.Definitions={
+ ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Golpes seguidos no mesmo alvo aumentam a cadência em 5%, até 50%. Expira após 2 segundos."},
+ frost_staff={name="Cajado de Geada",kind="weapon",max=1,model="frost_staff",magic=true,damage=2,interval=1/6,description="Segure o ataque para disparar seis bolas de neve por segundo. 5 mana/s; lentidão de 20%, não cumulativa."},
+ abyss_staff={name="Cajado Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=12,interval=.45,description="Invoca uma esfera orbital por uso, limitada aos espaços de invocação. Cada esfera dispara esporos independentemente."},
+ climbing_hook={name="Gancho de escalada",kind="tool",max=1,model="climbing_hook",grapple=true,description="Mire numa parede ou teto e use para se puxar. Use novamente ou troque de item para soltar."},
+ thread={name="Linha",kind="material",max=99,model="thread"},
+ iron_chain={name="Corrente de ferro",kind="material",max=99,model="iron_chain"},
+ iron_hook={name="Gancho de ferro",kind="material",max=99,model="iron_hook"},
+ snowball={name="Bola de neve",kind="material",max=99,model="snowball",description="Material obtido de esqueletos congelados."},
  heavy_helmet={name="Elmo de ferro pesado",kind="armor",max=1,model="heavy_helmet",slot="head",defense=0.06},
  heavy_chestplate={name="Peitoral de ferro pesado",kind="armor",max=1,model="heavy_chestplate",slot="chest",defense=0.08},
  heavy_leggings={name="Perneiras de ferro pesado",kind="armor",max=1,model="heavy_leggings",slot="legs",defense=0.06},
@@ -135,7 +143,11 @@ Items.Crossbow={Draw=.75,Cooldown=.25,Speed=140,Gravity=24,Life=3.2}
 Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
 Items.Magic={Max=50,Cost=5,Interval=.55,Speed=105,Range=90,Pierce=2,Regen=6,RegenDelay=1.2}
 Items.ImprovisedMagic={Cost=4,Interval=.80,Speed=46,Range=48,Pierce=1,Radius=.46,Search=24,Cone=.65,Turn=1.9,Wobble=.22}
-function Items.magicConfig(id) return if id=="improvised_staff" then Items.ImprovisedMagic else Items.Magic end
+Items.FrostMagic={Cost=5/6,Interval=1/6,Speed=74,Range=48,Pierce=1,Radius=.32,Slow=.20,SlowTime=.5}
+Items.AbyssSpore={Speed=88,Range=48,Pierce=1,Radius=.30,Damage=12,Interval=.8}
+Items.Grapple={Range=60,Speed=55}
+function Items.magicConfig(id) return if id=="improvised_staff" then Items.ImprovisedMagic elseif id=="frost_staff" then Items.FrostMagic elseif id=="abyss_staff" then Items.AbyssSpore else Items.Magic end
+function Items.rubyFactor(stacks) return 1+.05*math.clamp(stacks or 0,0,10) end
 Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
@@ -230,9 +242,9 @@ function Items.info(id)
  local lines={types[d.kind] or d.kind}
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
  if d.slam then table.insert(lines,if id=="stone_maul" then "Onda de choque: repulsão sem dano" else "Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
- if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" elseif id=="improvised_staff" then "Mana: 4 por disparo" else "Mana: 5 por disparo") end
- if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
- if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
+ if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" elseif id=="frost_staff" then "Mana: 5 por segundo" elseif id=="improvised_staff" then "Mana: 4 por disparo" else "Mana: 5 por disparo") end
+ if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif id=="abyss_staff" then table.insert(lines,"1 esfera por espaço · 12 dano por esporo") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
+ if id=="frost_staff" then table.insert(lines,"6 disparos/s") elseif d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then
   if d.tier then table.insert(lines,"Força de picareta: "..tostring((d.power or 1)*10).."%")

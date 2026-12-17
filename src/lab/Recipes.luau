@@ -1,4 +1,12 @@
 return {
+ {id="thread",output="thread",count=3,station="loom",cost={fur=2}},
+ {id="iron_chain",output="iron_chain",count=2,station="anvil",cost={iron_bar=2}},
+ {id="iron_hook",output="iron_hook",station="anvil",cost={iron_bar=3}},
+ {id="iron_flail",output="iron_flail",station="anvil",cost={iron_bar=6,iron_chain=2}},
+ {id="climbing_hook",output="climbing_hook",station="anvil",cost={iron_hook=1,iron_chain=4}},
+ {id="ruby_daggers",output="ruby_daggers",station="anvil",cost={ruby=6,iron_daggers=1,pressure_core=1}},
+ {id="frost_staff",output="frost_staff",station="bench",cost={wood=6,manekita=3,snowball=12,thread=2}},
+ {id="abyss_staff",output="abyss_staff",station="anvil",cost={abissalite=8,abyss_gel=4,pressure_core=1}},
  {id="heavy_helmet",output="heavy_helmet",station="anvil",cost={iron_bar=12,leather=2}},
  {id="heavy_chestplate",output="heavy_chestplate",station="anvil",cost={iron_bar=20,leather=3}},
  {id="heavy_leggings",output="heavy_leggings",station="anvil",cost={iron_bar=16,leather=2}},

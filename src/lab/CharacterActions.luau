@@ -192,12 +192,12 @@ local function normalTool(kind)
  if not kind then return false end
  return kind=="sword" or kind=="stone_sword" or kind=="iron_sword" or kind=="ancestral_sword" or kind=="abissalite_sword"
   or kind=="axe" or kind=="stone_axe" or kind=="iron_axe" or kind=="pickaxe" or kind=="stone_pickaxe" or kind=="iron_pickaxe"
-  or kind=="wood_hammer" or kind=="stone_hammer" or kind=="iron_hammer" or (kind=="iron_daggers" or kind=="bone_daggers") or kind=="wooden_stakes"
+  or kind=="wood_hammer" or kind=="stone_hammer" or kind=="iron_hammer" or (kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers") or kind=="wooden_stakes"
 end
 local function carrySupport(c,joints,held,kind)
  local w=joints.ready
  if w<.015 or not held then clearSupport(joints,"carryIK"); return end
- if (kind=="iron_daggers" or kind=="bone_daggers") or kind=="wooden_stakes" then
+ if (kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers") or kind=="wooden_stakes" then
   clearSupport(joints,"carryIK"); poseJoint(joints.arm,13,0,9,w*.84); poseJoint(joints.ls,13,0,-9,w*.84); poseJoint(joints.elbow,33,0,0,w*.86); poseJoint(joints.le,33,0,0,w*.86); return
  end
  -- Quiet relaxed ready stance: upper arm near torso, forearm forward.
@@ -438,7 +438,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   poseJoint(joints.neck,-3*charge+5*send,6*charge-9*send,0,.65*cast)
   return
  end
- if bow and (heldKind=="ruby_staff" or heldKind=="improvised_staff" or heldKind=="rooter") then
+ if bow and (heldKind=="ruby_staff" or heldKind=="improvised_staff" or heldKind=="frost_staff" or heldKind=="rooter") then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local prep=if t>=0 and t<.5 then ease(t/.09)*(1-ease((t-.12)/.10)) else 0
   local push=if t>=0 and t<.5 then ease(t/.10)*(1-ease((t-.18)/.32)) else 0
@@ -581,7 +581,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  local elapsed=if type(start)=="number" then now-start else math.huge
  local validSword=kind=="sword" and weapon and weapon.kind=="weapon" and not weapon.ranged and not weapon.magic and not weapon.summon and not weapon.slam and weapon.model==heldKind
  local toolFactor=c:GetAttribute("WildsToolFactor") or 1
- local validTool=kind=="tool" and not (heldKind=="sword" or heldKind:find("sword",1,true) or (heldKind=="iron_daggers" or heldKind=="bone_daggers") or heldKind=="wooden_stakes")
+ local validTool=kind=="tool" and not (heldKind=="sword" or heldKind:find("sword",1,true) or (heldKind=="iron_daggers" or heldKind=="bone_daggers" or heldKind=="ruby_daggers") or heldKind=="wooden_stakes")
  local duration=if validSword then math.max((weapon.impact or .12)+.06,(weapon.interval or .58)*.92) else .68/toolFactor
  local attacking=(validSword or validTool) and elapsed>=0 and elapsed<duration
  if not attacking then

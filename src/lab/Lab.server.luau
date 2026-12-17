@@ -94,7 +94,7 @@ for _,p in ipairs(Players:GetPlayers()) do task.spawn(add,p) end
 worldEvent.OnServerEvent:Connect(function(p,action) if action=="save" or action=="nativeSave" or action=="return" then worldEvent:FireClient(p,"Laboratório: nenhum mundo é salvo.") end end)
 local hostTrees={}
 local function clear()
- King.labClear(); Creatures.labClear(); Bees.labClear(); Dead.clearArena()
+ King.labClear(); Creatures.labClear(); Bees.labClear(); Dead.clearArena(); Survival.labClearPrototypes()
  for _,m in ipairs(hostTrees) do m:Destroy() end; table.clear(hostTrees)
 end
 local function respond(p,msg) remote:FireClient(p,msg) end

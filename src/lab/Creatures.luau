@@ -154,7 +154,7 @@ local function move(e,dt,desired,players)
  local feet=e.feet; local half=e.root.Size.Y*.5
  local excluded={folder}; for _,p in ipairs(players) do table.insert(excluded,p.char) end
  moveQuery.FilterDescendantsInstances=excluded
- local delta=planar(desired)*dt; local nextFeet=feet+delta
+ local delta=planar(desired)*dt*(if (e.frostUntil or 0)>os.clock() then .8 else 1); local nextFeet=feet+delta
  local terrain=surface(nextFeet,false,e.kind)
  if not terrain or (e.grounded and terrain.Y-feet.Y>2.2) then
   if delta.Magnitude>.001 then e.blocked=math.min(3,e.blocked+1) end
@@ -364,10 +364,11 @@ function M.hit(m,amount,origin,attacker,weapon)
  end
  local firstHit=e.hp==(m:GetAttribute("MaxHealth") or e.hp)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
- e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; if e.kind~="abyss_slime" then e.timer=0 end
- if e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end
+ e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; local frost=weapon=="frost_staff"; if frost then e.frostUntil=os.clock()+.5 elseif e.kind~="abyss_slime" then e.timer=0 end
+ if not frost and e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end
  local away=unit(planar(e.root.Position-origin))
  local timid=e.kind=="hare" or e.kind=="penguin"
+ if not frost then
  e.recoil=if timid then (if firstHit then .7 else .15) else .35
  if timid then
   e.fleeStart=os.clock()+e.recoil
@@ -377,6 +378,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  else e.dir=away end
  if e.kind=="abyss_slime" then e.recoil=0 else
   e.velocity=away*(if timid then 10.8 else 27)+Vector3.new(0,if timid then 4.8 else 12,0); e.grounded=false; e.hit=true
+ end
  end
  if rank>=3 and (e.kind=="hare" or e.kind=="penguin" or e.kind=="cave_slime") then
   for _,ally in pairs(live) do if ally~=e and ally.kind==e.kind and ally.hp>0 and (ally.root.Position-e.root.Position).Magnitude<24 then
@@ -395,7 +397,7 @@ function M.hit(m,amount,origin,attacker,weapon)
   elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<rules.coreChance then loot("pressure_core",1,at-Vector3.new(1,0,0)) end
   elseif e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
   elseif e.kind=="boar" then loot("boar_tusk",rng:NextInteger(1,2),at+Vector3.new(.4,0,0)); loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
-  elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then loot("bone",rng:NextInteger(1,3),at)
+  elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then loot("bone",rng:NextInteger(1,3),at); if e.kind=="frozen_skeleton" then loot("snowball",rng:NextInteger(3,6),at+Vector3.new(.6,0,0)) end
   elseif e.kind=="penguin" then loot("penguin_raw",1,at); loot("leather",1,at)
   else loot("hare_raw",1,at); if rng:NextNumber()<.65 then loot("leather",1,at) end; if rng:NextNumber()<.8 then loot("fur",rng:NextInteger(1,2),at) end end
   if e.kind=="boar" or e.kind=="skeleton" or e.kind=="frozen_skeleton" or e.kind=="penguin" then e.deadAt=os.clock(); m:SetAttribute("Motion","death"); e.root.CanQuery=false else remove(m) end

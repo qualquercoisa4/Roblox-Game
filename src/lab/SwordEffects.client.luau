@@ -56,7 +56,7 @@ local iron={C(119,178,218),C(234,252,255)}
 local crystal={C(234,93,218),C(113,228,255)}
 local sap={C(107,200,111),C(255,226,137)}
 local palettes={
- sword=ivory, stone_sword={C(175,188,168),C(255,229,192)}, iron_sword=iron, iron_daggers=iron, bone_daggers=iron,
+ sword=ivory, stone_sword={C(175,188,168),C(255,229,192)}, iron_sword=iron, iron_daggers=iron, bone_daggers=iron, ruby_daggers={C(255,78,116),C(255,190,206)},
  abissalite_sword=crystal, ancestral_sword=sap, wooden_stakes=sap,
 }
 
@@ -104,7 +104,7 @@ local function slash(c,hr,held,def,start,aim,side,distance)
  e.side=side or 1
  e.first=own and distance<5.5
  e.dual=def.dual
- e.dagger=def.model=="iron_daggers" or def.model=="bone_daggers"
+ e.dagger=def.model=="iron_daggers" or def.model=="bone_daggers" or def.model=="ruby_daggers"
  e.impact=def.impact or .12
  e.duration=math.max(e.impact+.06,Items.meleeInterval(def)*.92)
  e.contact=start+e.impact

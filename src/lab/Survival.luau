@@ -27,6 +27,7 @@ local Combat=require(RS:WaitForChild("CombatRules"))
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local King=require(script.Parent:WaitForChild("ForestKing"))
 local Flail=require(script.Parent:WaitForChild("IronFlail"))
+local Proto=require(script.Parent:WaitForChild("ProgressionPrototypes"))
 local Dead=require(script.Parent:WaitForChild("Necromancy"))
 local Progress=require(script.Parent:WaitForChild("ForestProgress"))
 local SacredRewards=require(RS:WaitForChild("SacredRewards"))
@@ -90,7 +91,7 @@ local function equipUnsafe()
  if ctx.crossbow and (kind~="wood_crossbow" or ctx.crossbow.char~=c or ctx.crossbow.layer~=(player:GetAttribute("WildsLayer") or "surface")) then ctx.crossbow=nil; if c then c:SetAttribute("WildsCrossbowReadyAt",nil); c:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local left=c and (c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm"))
  local secondary=c and c:FindFirstChild("WildsHeldLeft")
- local dual=kind=="bone_daggers" or kind=="iron_daggers" or kind=="wooden_stakes" or kind=="ancestral_fists"
+ local dual=kind=="bone_daggers" or kind=="ruby_daggers" or kind=="iron_daggers" or kind=="wooden_stakes" or kind=="ancestral_fists"
  if secondary and (not dual or secondary:GetAttribute("Kind")~=kind or not Models.healthy(secondary,left,kind)) then secondary:Destroy(); secondary=nil end
  if dual and left and not secondary then
   secondary=Models.attach(kind,left,if kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-left.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(8)),"WildsHeldLeft")
@@ -650,7 +651,7 @@ local function tickOrbs(dt)
    end
    pos=hit.Position
    if amount>0 then
-    a.hits+=1; if not crystal then Achievements.record(a.p,"magic_hit"); if a.hits>=2 then Achievements.record(a.p,"magic_pierce") end end
+    a.hits+=1; if not crystal and a.weapon~="abyss_staff" then Achievements.record(a.p,"magic_hit"); if a.hits>=2 then Achievements.record(a.p,"magic_pierce") end end
     remote:FireAllClients("combatHits",{{at=hit.Position,amount=amount,dead=dead,kind=kind}},a.p.UserId)
     if a.hits>=cfg.Pierce then finish=true; break end
    end
@@ -660,7 +661,7 @@ local function tickOrbs(dt)
   a.remaining-=step; a.pos=pos
   if crystal then a.model:PivotTo(CFrame.lookAt(pos,pos+a.dir)*CFrame.Angles(0,0,a.tilt)) else a.model:PivotTo(CFrame.new(pos)) end
   if finish or a.remaining<=.001 then
-   if not crystal or a.hits>0 then magicBurst(pos,crystal,unstable) end
+   if a.weapon~="frost_staff" and a.weapon~="abyss_staff" and (not crystal or a.hits>0) then magicBurst(pos,crystal,unstable) end
    a.model:Destroy(); table.remove(orbs,i)
   end
  end
@@ -698,11 +699,14 @@ local function castMagic(aim)
  if not hr or not c or not def or not def.magic or #orbs>=60 then return end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
  local weapon=slot.id; local unstable=weapon=="improvised_staff"; local cfg=Items.magicConfig(weapon)
- if os.clock()-lastAttack<cfg.Interval/Food.attackFactor(ctx.hunger) then return end
+ if os.clock()-lastAttack<(if weapon=="frost_staff" then cfg.Interval-.025 else cfg.Interval/Food.attackFactor(ctx.hunger)) then return end
  ctx.mana=ctx.mana or Items.Magic.Max; ctx.manaUnlocked=true
  if ctx.mana<cfg.Cost then message("Mana insuficiente."); return end
  ctx.mana-=cfg.Cost; ctx.manaSpent=os.clock(); lastAttack=os.clock(); manaUpdate(p,ctx)
  local dir=aim.Unit; local pos=hr.Position+Vector3.new(0,1.1,0)
+ if weapon=="frost_staff" then
+  Proto.projectile(orbs,p,c,pos,dir,weapon,def.damage); c:SetAttribute("WildsMagicAim",dir); c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow()); return
+ end
  remote:FireAllClients("sfx","magic",pos)
  local m=Instance.new("Model"); m.Name=if unstable then "UnstableMana" else "RubyOrb"
  local core=Instance.new("Part"); core.Name="Core"; core.Shape=Enum.PartType.Ball; core.Size=Vector3.one*(if unstable then .54 else 1); core.Color=if unstable then Color3.fromRGB(179,225,247) else Color3.fromRGB(255,178,219); core.Material=Enum.Material.Neon; core.Anchored=true; core.CanCollide=false; core.CanTouch=false; core.CanQuery=false; core.CastShadow=false; core.Parent=m; m.PrimaryPart=core
@@ -866,6 +870,8 @@ local function attack(target,aim,ammo)
   if ok then lastAttack=os.clock(); flush() end
   return
  end
+ if slot.id=="climbing_hook" then if os.clock()-lastAttack>=.3 and Proto.grapple(player,aim) then lastAttack=os.clock(); flush() end; return end
+ if slot.id=="abyss_staff" then if os.clock()-lastAttack>=.45 and Proto.summon(player) then lastAttack=os.clock(); flush() end; return end
  if def.ranged then fireBow(target,aim,ammo); return end
  if def.magic then castMagic(aim); return end
  if slot.id=="dead_grimoire" then
@@ -881,7 +887,7 @@ local function attack(target,aim,ammo)
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
  local toolFactor=if not isSword and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
- if os.clock()-lastAttack<(if isSword then Items.meleeInterval(def) else .75)/Food.attackFactor(contexts[player].hunger)/toolFactor then return end
+ if os.clock()-lastAttack<(if isSword then Items.meleeInterval(def) else .75)/Food.attackFactor(contexts[player].hunger)/toolFactor/(if slot.id=="ruby_daggers" then Proto.rubyFactor(contexts[player],player.Character) else 1) then return end
  local bush=target and target:IsA("Model") and target:GetAttribute("BerryBush")==true
  local hive=target and target:IsA("Model") and target:GetAttribute("BeeHive")==true
  if hive then
@@ -959,20 +965,22 @@ local function attack(target,aim,ammo)
    end
    local share=Food.share(d.damage or 5,#targets)
    local hits={}
+   local rubyTarget=nil
    if item=="ancestral_sword" then Rewards.sword(attacker,origin+Vector3.new(0,1,0),swingDir)
    elseif item=="abissalite_sword" then castCrystalSlash(attacker,c,origin+Vector3.new(0,.15,0),flatForward,c:GetAttribute("WildsSwingSide")) end
    for _,t in ipairs(targets) do
     if t.hum then
      local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)))
-     if t.hum.Health<before then table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
+     if t.hum.Health<before then if item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end; table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
      if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker,item) then
-       if item=="wooden_stakes" then Rewards.stakes(attacker,at,t.model) end
+       if item=="wooden_stakes" then Rewards.stakes(attacker,at,t.model) elseif item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end
        table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}) end end
     end
    end
+   if rubyTarget then Proto.rubyHit(contexts[attacker],c,rubyTarget) end
    if #hits>0 then remote:FireAllClients("combatHits",hits,attacker.UserId) end
    return
   end
@@ -1007,7 +1015,7 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
- if not c.manaUnlocked and (Inv.amount(inventory,"improvised_staff")>0 or Inv.amount(inventory,"ruby_staff")>0 or Inv.amount(inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
+ if not c.manaUnlocked and (Inv.amount(inventory,"frost_staff")>0 or Inv.amount(inventory,"improvised_staff")>0 or Inv.amount(inventory,"ruby_staff")>0 or Inv.amount(inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
  if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
@@ -1453,7 +1461,7 @@ function Survival.add(p,saved,savedHunger)
  selectPlayer(p); send()
 end
 function Survival.remove(p)
- Flail.clear(p); Dead.remove(p)
+ Flail.clear(p); Dead.remove(p); Proto.remove(p)
  flush()
  local c=contexts[p]; if not c then return nil end
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
@@ -1467,7 +1475,7 @@ function Survival.start()
  started=true
  Flail.init(function(p) local ctx=contexts[p]; local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]; return started and allowed and allowed(p) and slot and slot.id=="iron_flail" end,function(p,at,amount,dead,kind) remote:FireAllClients("combatHits",{{at=at,amount=amount,dead=dead,kind=kind}},p.UserId) end,function(key,at) remote:FireAllClients("sfx",key,at) end)
  local accumulated=0
- Run.Heartbeat:Connect(function(dt) if not started then return end; Flail.tick(); accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Dead.tick(math.min(elapsed,.12),contexts); Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts); Rewards.tick(math.min(elapsed,.12),contexts) end end)
+ Run.Heartbeat:Connect(function(dt) if not started then return end; Flail.tick(); Proto.tickGrapples(contexts); accumulated+=dt; if accumulated>=.05 then local elapsed=accumulated; accumulated=0; Dead.tick(math.min(elapsed,.12),contexts); Creatures.tick(contexts); King.tick(contexts,math.min(elapsed,.12)); tickArrows(math.min(elapsed,.12)); tickWaves(math.min(elapsed,.12)); tickOrbs(math.min(elapsed,.12)); Proto.tick(contexts,orbs,math.min(elapsed,.12)); Bees.tick(math.min(elapsed,.12),contexts); Rewards.tick(math.min(elapsed,.12),contexts) end end)
  task.spawn(function()
   while started do
    local stationTick=os.clock()-lastStation>=.18
@@ -1526,6 +1534,9 @@ function Survival.labEquip(p,id)
   elseif id=="tree_launcher" then inventory.slots[2]={id="wood",n=99} end
  end
  inventory.revision+=1; equip(); send(); flush(); return true
+end
+function Survival.labClearPrototypes()
+ Proto.clear(); for i=#orbs,1,-1 do if orbs[i].weapon=="abyss_staff" or orbs[i].weapon=="frost_staff" then orbs[i].model:Destroy(); table.remove(orbs,i) end end
 end
 function Survival.labRefill(p)
  if not selectPlayer(p) or not usable() then return end

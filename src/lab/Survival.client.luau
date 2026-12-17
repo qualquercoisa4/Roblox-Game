@@ -714,13 +714,13 @@ local function attack(target,screen)
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
- if d.ranged or d.magic or d.summon then
+ if d.ranged or d.magic or d.summon or d.grapple then
   local factor=player:GetAttribute("WildsAttackFactor") or 1
   local launcher=slots[selected].id=="tree_launcher"
   local ammo=if launcher then (if ammoCount("wood")>0 then "wood" else nil) elseif d.ranged then chosenAmmo() else nil
   if d.ranged and not ammo then showNotice(if launcher then "Sem madeira." else "Sem flechas."); return end
-  local cooldown=d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
-  if os.clock()-lastSwing<cooldown/factor then return end
+  local cooldown=if d.grapple then .3 else d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
+  if os.clock()-lastSwing<(if d.magic and slots[selected].id=="frost_staff" then cooldown-.015 else cooldown/factor) then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
   local ray=if screen then cam:ViewportPointToRay(screen.X,screen.Y) else nil
@@ -748,7 +748,7 @@ local function attack(target,screen)
   return
  end
  local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
- if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end
+ if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor/(if slots[selected].id=="ruby_daggers" and player.Character and (player.Character:GetAttribute("WildsRubyUntil") or 0)>workspace:GetServerTimeNow() then Items.rubyFactor(player.Character:GetAttribute("WildsRubyStacks")) else 1) then return end
  if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" and not (target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and d.kind=="tool") then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
@@ -909,7 +909,7 @@ local function useWorld(screen)
   end
  end
  if target and target:GetAttribute("SacredTree") then remote:FireServer("sacred",target); return end
- if def and (def.ranged or def.slam or def.magic or def.summon) then attack(target,screen); return end
+ if def and (def.ranged or def.slam or def.magic or def.summon or def.grapple) then attack(target,screen); return end
  if target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
  if slots[selected] and slots[selected].id=="glass" then
   if clicked then local m=BuildRules.owner(clicked.Instance); if m and m:GetAttribute("BuildKind")=="wood_window" then request("glaze",clicked.Position,m) else showNotice("Selecione uma parede com janela.") end end
@@ -948,6 +948,9 @@ end
 -- and the thumbstick are never interpreted as attacks.
 local flailInput,flailStarted,flailCharacter,flailMobile
 local flailPendingUntil=0
+local frostInput,frostNext
+local function frostSelected() return slots[selected] and slots[selected].id=="frost_staff" end
+local function startFrost(input) if not ready() or open or confirmToken or frostInput then return end; frostInput=input; frostNext=0 end
 local function flailSelected() return slots[selected] and slots[selected].id=="iron_flail" end
 local function flailDirection(mobile)
  local cam=workspace.CurrentCamera; local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -989,25 +992,29 @@ local function endFlail(cancel)
  end
 end
 flailButton.InputBegan:Connect(function(input)
- if input.UserInputType==Enum.UserInputType.Touch then beginFlail(input,true) end
+ if input.UserInputType==Enum.UserInputType.Touch then if frostSelected() then startFrost(input) else beginFlail(input,true) end end
 end)
 UIS.InputEnded:Connect(function(input)
+ if frostInput and (input==frostInput or input.UserInputType==Enum.UserInputType.MouseButton1 and frostInput.UserInputType==input.UserInputType) then frostInput=nil end
  if flailInput and (input==flailInput or (input.UserInputType==Enum.UserInputType.MouseButton1 and flailInput.UserInputType==input.UserInputType)) then
   endFlail(not ready() or open or not flailSelected() or input.UserInputState==Enum.UserInputState.Cancel)
  end
 end)
-UIS.WindowFocusReleased:Connect(function() endFlail(true) end)
-player.CharacterRemoving:Connect(function() endFlail(true) end)
+UIS.WindowFocusReleased:Connect(function() frostInput=nil; endFlail(true) end)
+player.CharacterRemoving:Connect(function() frostInput=nil; endFlail(true) end)
 Run.RenderStepped:Connect(function()
  if flailInput and (not ready() or open or not flailSelected() or player.Character~=flailCharacter) then endFlail(true) end
- flailButton.Visible=UIS.TouchEnabled and ready() and not open and flailSelected() or false
+ if frostInput then
+  if not ready() or open or not frostSelected() or confirmToken then frostInput=nil elseif os.clock()>=(frostNext or 0) then frostNext=os.clock()+1/6; attack(nil,aimedScreen()) end
+ end
+ flailButton.Visible=UIS.TouchEnabled and ready() and not open and (flailSelected() or frostSelected()) or false
  if flailButton.Visible then
   local ch=player.Character; local phase=ch and ch:GetAttribute("WildsFlailPhase")
   flailButton.BackgroundColor3=if phase=="charge" or flailInput then Color3.fromRGB(79,110,73) elseif phase or os.clock()<flailPendingUntil then Color3.fromRGB(48,51,48) else C.slot
  end
 end)
 UIS.TouchTapInWorld:Connect(function(pos,processed)
- if flailSelected() then return end
+ if flailSelected() or frostSelected() then return end
  if not processed and not open and not inCell(pos) then useWorld(pos) end
 end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
@@ -1024,6 +1031,9 @@ UIS.InputBegan:Connect(function(input,processed)
  if input.KeyCode==Enum.KeyCode.X and placing() then inverted=not inverted; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
+ if frostSelected() and not open then
+  if input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then startFrost(input) end; return
+ end
  if flailSelected() and not open then
   if input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then beginFlail(input,false) end
   return

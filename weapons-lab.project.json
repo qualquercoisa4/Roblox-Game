@@ -111,6 +111,7 @@
       "AncestralCombat": {
         "$path": "src/lab/AncestralCombat.luau"
       },
+      "ProgressionPrototypes": {"$path": "src/lab/ProgressionPrototypes.luau"},
       "IronFlail": {
         "$path": "src/lab/IronFlail.luau"
       },

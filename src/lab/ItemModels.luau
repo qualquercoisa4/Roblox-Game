@@ -307,8 +307,8 @@ function Models.make(kind,icon)
    local endcap=p("TFacet",Vector3.new(.24,.34,.30),side*1.1,3.88,0,Color3.fromRGB(215,235,255),Enum.Material.Neon); endcap.CFrame*=CFrame.Angles(0,0,math.pi/4)
   end
   p("Tip",Vector3.new(.38,.49,.21),0,4.07,0,blue,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,math.pi/4)
- elseif kind=="iron_daggers" or kind=="bone_daggers" then
-  local bone=kind=="bone_daggers"; local steel=if bone then Color3.fromRGB(199,190,165) else steel; local edge=if bone then Color3.fromRGB(235,226,204) else edge; local material=if bone then Enum.Material.SmoothPlastic else Enum.Material.Metal
+ elseif kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers" then
+  local bone=kind=="bone_daggers"; local ruby=kind=="ruby_daggers"; local steel=if bone then Color3.fromRGB(199,190,165) elseif ruby then Color3.fromRGB(153,23,55) else steel; local edge=if bone then Color3.fromRGB(235,226,204) elseif ruby then Color3.fromRGB(255,91,125) else edge; local material=if bone then Enum.Material.SmoothPlastic elseif ruby then Enum.Material.Glass else Enum.Material.Metal
   local function dagger(x,z,angle)
    local function piece(n,size,y,col,mat)
     local a=p(n,size,x,y,z,col,mat); a.CFrame=CFrame.new(x,0,z)*CFrame.Angles(0,0,angle)*CFrame.new(0,y,0); return a
@@ -316,7 +316,8 @@ function Models.make(kind,icon)
    local grip=piece("DaggerGrip",Vector3.new(.23,.58,.23),0,dark,Enum.Material.Wood)
    piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,material)
    piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,material)
-   piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,material)
+   local bladeEdge=piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,if ruby then Enum.Material.Neon else material)
+   if ruby and not icon then local glow=Instance.new("PointLight"); glow.Name="RubyFrenzyGlow"; glow.Color=edge; glow.Range=5; glow.Brightness=.2; glow.Shadows=false; glow.Parent=bladeEdge end
    piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,material).CFrame*=CFrame.Angles(0,0,.45)
    piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,material)
    return grip
@@ -342,6 +343,29 @@ function Models.make(kind,icon)
  elseif kind=="ruby" then
   root=p("Ruby",Vector3.new(.73,1.05,.72),0,0,0,Color3.fromRGB(206,32,68),Enum.Material.Glass); root.CFrame*=CFrame.Angles(.22,.6,.35)
   for i=1,4 do local a=i*math.pi/2; local v=p("Facet",Vector3.new(.32,.50,.29),math.cos(a)*.37,0,math.sin(a)*.37,Color3.fromRGB(255,75,109),Enum.Material.Neon); v.CFrame*=CFrame.Angles(0,a,.35) end
+ elseif kind=="frost_staff" or kind=="abyss_staff" then
+  local frost=kind=="frost_staff"; local pale=if frost then Color3.fromRGB(220,245,255) else Color3.fromRGB(117,226,255)
+  local accent=if frost then Color3.fromRGB(94,158,184) else Color3.fromRGB(56,76,143)
+  root=p("Grip",Vector3.new(.30,.85,.30),0,0,0,dark,Enum.Material.Fabric)
+  p("Shaft",Vector3.new(.27,2.65,.27),0,1.04,0,if frost then wood else accent,if frost then Enum.Material.Wood else Enum.Material.Metal)
+  for i=1,4 do p("Binding",Vector3.new(.42,.10,.42),0,.42+i*.35,0,accent,Enum.Material.Metal) end
+  p("Core",Vector3.new(.78,.78,.78),0,2.65,0,pale,if frost then Enum.Material.Ice else Enum.Material.Neon,Enum.PartType.Ball)
+  for i=0,3 do local a=i*math.pi/2; local shard=p("CrystalClaw",Vector3.new(.25,.95,.25),math.cos(a)*.43,2.60,math.sin(a)*.43,accent,Enum.Material.Glass); shard.CFrame*=CFrame.Angles(math.sin(a)*.35,a,-math.cos(a)*.35) end
+  p("Pommel",Vector3.new(.40,.26,.40),0,-.46,0,accent,Enum.Material.Metal)
+ elseif kind=="climbing_hook" or kind=="iron_hook" then
+  root=p("HookGrip",Vector3.new(.32,1.08,.32),0,0,0,steel,Enum.Material.Metal)
+  for i=0,2 do local a=i*2*math.pi/3; local q=p("Prong",Vector3.new(.23,.90,.23),math.cos(a)*.42,.73,math.sin(a)*.42,steel,Enum.Material.Metal); q.CFrame*=CFrame.Angles(math.sin(a)*.9,a,-math.cos(a)*.9)
+   local tip=p("Barb",Vector3.new(.18,.48,.18),math.cos(a)*.73,1.0,math.sin(a)*.73,edge,Enum.Material.Metal); tip.CFrame*=CFrame.Angles(math.sin(a)*-.45,a,math.cos(a)*.45) end
+  if kind=="climbing_hook" then p("ChainSocket",Vector3.new(.48,.29,.48),0,-.61,0,dark,Enum.Material.Metal) end
+ elseif kind=="iron_chain" or kind=="thread" then
+  local color=if kind=="thread" then Color3.fromRGB(188,164,117) else steel; local mat=if kind=="thread" then Enum.Material.Fabric else Enum.Material.Metal
+  root=p("Spool",Vector3.new(.13,.13,.13),0,0,0,color,mat); root.Transparency=1
+  for i=0,3 do local cf=CFrame.new(0,i*.27,0)*CFrame.Angles(0,i%2*math.pi/2,0)
+   for _,x in ipairs({-.13,.13}) do local v=p("Link",Vector3.new(.075,.36,.075),0,0,0,color,mat); v.CFrame=cf*CFrame.new(x,0,0) end
+   for _,y in ipairs({-.16,.16}) do local v=p("LinkEnd",Vector3.new(.31,.075,.075),0,0,0,color,mat); v.CFrame=cf*CFrame.new(0,y,0) end
+  end
+ elseif kind=="snowball" then
+  root=p("Snow",Vector3.one*.74,0,0,0,Color3.fromRGB(229,242,246),Enum.Material.Snow,Enum.PartType.Ball)
  elseif kind=="ruby_staff" then
   local red=Color3.fromRGB(226,35,80); local pale=Color3.fromRGB(255,166,191); local violet=Color3.fromRGB(126,75,150)
   root=p("StaffGrip",Vector3.new(.29,.85,.29),0,0,0,dark,Enum.Material.Fabric)

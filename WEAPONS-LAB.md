@@ -22,3 +22,6 @@ Five individually authored low-poly sets: forged heavy plate, asymmetric stitche
 
 ### Early-tier mage, bone mask and companion spacing
 Mage clothing is deliberately patched, muted, short and handmade. Bone set names change without changing IDs; mask uses a recessed leather backing, faceted ivory brow/cheek/nasal panels, teeth and leather lashings. Necromancy has independent slots and radius-aware spawn and post-movement separation; bee and tree pairs use opposite approaches and soft separation. Existing stats and recipes unchanged. Runtime visual/AI playtest pending.
+
+### Deep and intermediate progression prototypes (lab only)
+Ruby daggers: 10 base damage; +5% attack speed per consecutive hit on one target, up to +50%, expires after 2 s. Frost staff: 2 damage, nominal 6/s, 5 mana/s, non-stacking 20% horizontal slow on ordinary creatures, hold PC/mobile attack. Abyss staff: one orbit per use up to equipment capacity; 12 damage per spore, .8 s interval per orb, follows selected-weapon summon convention. Climbing hook: 60 stud reach, server raycast and AlignPosition, toggle or change selected item to release. Added snowball drop and provisional recipes for all three weapons, thread, iron chain, iron hook, grapple and flail. No jungle changes. Runtime validation and numerical balance pending.

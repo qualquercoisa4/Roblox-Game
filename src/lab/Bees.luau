@@ -242,18 +242,21 @@ function B.tick(dt,contexts)
   end
   if not target or not v then
    e.charge=nil
-   local goal=origin+Vector3.new(math.cos(e.age*1.9)*4,3.4+math.sin(e.age*3)*.65,math.sin(e.age*1.9)*4)
+   local phase=if e.bonus then math.pi else 0
+   local goal=origin+Vector3.new(math.cos(e.age*1.9+phase)*4,3.4+math.sin(e.age*3+phase)*.65+(if e.bonus then 1.4 else 0),math.sin(e.age*1.9+phase)*4)
    fly(e,goal,25,dt,q); return
   end
   local at=v.root.Position; local distance=(at-e.pos).Magnitude
   if e.charge and e.charge~=target then e.charge=nil end
   if e.charge then
-   fly(e,at,50,dt,q)
+   local approach=at+Vector3.new(0,if e.bonus then 1.4 else 0,0)
+   fly(e,approach,50,dt,q)
    if (e.pos-at).Magnitude<=math.max(2.3,v.root.Size.Magnitude*.32) and clear(e.pos,at,q) then
     damageMob(p,e,target,cfg.ChargeDamage,e.pos); e.charge=nil; e.nextAttack=now+cfg.AttackInterval
    elseif now>e.chargeUntil then e.charge=nil; e.nextAttack=now+.25 end
   else
-   local orbit=at+Vector3.new(math.cos(e.age*2)*8,2.5+math.sin(e.age*3)*1.1,math.sin(e.age*2)*8)
+   local phase=if e.bonus then math.pi else 0
+   local orbit=at+Vector3.new(math.cos(e.age*2+phase)*8,2.5+math.sin(e.age*3+phase)*1.1+(if e.bonus then 1.4 else 0),math.sin(e.age*2+phase)*8)
    fly(e,orbit,28,dt,q)
    if now>=e.nextAttack and distance<30 and clear(e.pos,at,q) then
     e.serial+=1
@@ -266,10 +269,18 @@ function B.tick(dt,contexts)
   local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
   if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
-   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=1.7,serial=1,bonus=true} end
+   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
    tickBee(p,e.extra,c,hr)
   else dismissExtra(e) end
   tickBee(p,e,c,hr)
+  if e.extra then
+   local offset=e.extra.pos-e.pos; local gap=3.2
+   if offset.Magnitude<gap then
+    local dir=if offset.Magnitude>.05 then offset.Unit else hr.CFrame.RightVector
+    local push=math.min((gap-offset.Magnitude)*.5,dt*12)
+    local q=params(c); fly(e,e.pos-dir*push,12,dt,q); fly(e.extra,e.extra.pos+dir*push,12,dt,q)
+   end
+  end
  end
  for i=#shots,1,-1 do
   local s=shots[i]; s.life-=dt

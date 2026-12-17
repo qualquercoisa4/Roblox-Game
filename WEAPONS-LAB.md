@@ -19,3 +19,6 @@ Iron 10% base +3 percentage points 3/3, heavy 20% +10% Smasher damage, rogue 10%
 
 ### Class armor art pass
 Five individually authored low-poly sets: forged heavy plate, asymmetric stitched rogue outfit, faceted bent witch hat and robe, scout vest and foliage hood, sculpted skull and tattered necromancer mantle. Wedge panels and limb-relative fits; no imported assets. Original iron geometry and all recipes/stat values unchanged. Visual validation in Roblox still required.
+
+### Early-tier mage, bone mask and companion spacing
+Mage clothing is deliberately patched, muted, short and handmade. Bone set names change without changing IDs; mask uses a recessed leather backing, faceted ivory brow/cheek/nasal panels, teeth and leather lashings. Necromancy has independent slots and radius-aware spawn and post-movement separation; bee and tree pairs use opposite approaches and soft separation. Existing stats and recipes unchanged. Runtime visual/AI playtest pending.

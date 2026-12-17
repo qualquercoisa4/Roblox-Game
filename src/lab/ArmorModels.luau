@@ -86,9 +86,9 @@ local matte=Enum.Material.SmoothPlastic
 local palettes={
  heavy={C(54,61,67),C(104,116,122),C(172,182,179),C(111,82,53)},
  rogue={C(42,39,36),C(77,70,61),C(139,116,84),C(84,48,37)},
- mage={C(40,45,67),C(64,78,106),C(157,137,94),C(117,181,201)},
+ mage={C(66,62,57),C(101,96,85),C(143,125,99),C(111,167,188)},
  hunter={C(51,67,43),C(91,106,59),C(151,125,80),C(65,43,30)},
- necro={C(37,32,39),C(69,58,70),C(193,180,151),C(96,144,160)},
+ necro={C(56,47,39),C(91,76,60),C(204,190,158),C(111,158,172)},
 }
 -- Build small solid facets in the limb's local coordinates. Wedge pairs form
 -- a triangular panel without meshes, external asset permissions or collisions.
@@ -220,29 +220,63 @@ local function customShell(parent,limb,size,style,set)
  -- Close-fitting cloth foundations leave the face and joints readable.
  if style=="head" then
   if set=="mage" then
-   local brim=ring(.46,.94,.87,0,0,10); local inner=ring(.50,.52,.52,0,0,10)
-   band("CurvedBrim",brim,inner,dark,fabric)
-   local underside=ring(.42,.91,.85,0,0,10); band("BrimEdge",underside,brim,base,fabric)
-   local lower=ring(.50,.53,.53,0,0,8); local middle=ring(.94,.35,.34,-.06,.03,8); local high=ring(1.29,.17,.16,-.20,.08,8)
-   band("HatBody",lower,middle,base,fabric); band("BentCrown",middle,high,dark,fabric); cap("BentTip",high,V(-.39,1.49,.18),dark,fabric)
-   local b0=ring(.53,.55,.55,0,0,8); local b1=ring(.68,.51,.51,-.02,0,8); band("LeatherHatband",b0,b1,accent,fabric)
-   plate("HatBuckle",0,.60,-.56,.25,.17,.08,trim)
-   p("ManaInset",0,.60,-.61,.10,.10,.06,accent,Enum.Material.Glass,0,0,45)
-  elseif set=="necro" then
-   -- Sculpted skull: actual open eye sockets, separate jaw and angular cheeks.
-   o("Cowl",0,.07,.11,1.12,1.07,1.0,dark,fabric)
-   local top=ring(.43,.43,.41,0,-.13,8); local brow=ring(.13,.48,.43,0,-.14,8)
-   band("SkullCap",brow,top,trim,matte); cap("Cranium",top,V(0,.56,-.12),trim,matte)
-   for _,q in ipairs({-1,1}) do
-    p("SocketShadow",q*.23,.02,-.57,.32,.27,.08,dark,matte,0,0,q*12)
-    p("BrowBone",q*.23,.19,-.60,.43,.14,.16,trim,matte,0,0,-q*10)
-    quad("ZygomaticBone",V(q*.45,.15,-.51),V(q*.47,-.23,-.46),V(q*.27,-.30,-.64),V(q*.16,-.13,-.62),trim,matte)
-    rod("SocketRim",V(q*.43,.12,-.61),V(q*.35,-.13,-.64),.08,trim,matte)
-    p("JawHinge",q*.34,-.33,-.44,.17,.24,.20,trim,matte,0,0,q*18)
+   -- A small scrap-fabric hat, not a ceremonial wizard's hat.
+   local brim=ring(.44,.74,.70,0,0,8); local inner=ring(.48,.49,.48,0,0,8)
+   for j=1,#brim do
+    local v=brim[j]; brim[j]=V(v.X,v.Y+.055*math.sin(j*2.3),v.Z)
    end
-   tri("NoseBone",V(-.11,.08,-.65),V(.11,.08,-.65),V(0,-.18,-.70),trim,matte)
-   p("Jaw",0,-.40,-.56,.64,.15,.19,trim,matte)
-   for j=0,5 do p("Tooth",-.25+j*.10,-.28,-.65,.075,.12,.10,trim,matte,0,0,(j%2-.5)*7) end
+   band("UnevenBrim",brim,inner,dark,fabric)
+   local low=ring(.48,.50,.49,0,0,8); local mid=ring(.76,.35,.34,-.045,.03,8)
+   local tip=ring(.96,.17,.15,-.16,.075,8)
+   band("FeltHat",low,mid,base,fabric); band("FoldedFelt",mid,tip,dark,fabric); cap("SlouchedTip",tip,V(-.29,1.06,.13),base,fabric)
+   local cordLow=ring(.51,.51,.50,0,0,8); local cordHigh=ring(.575,.48,.48,-.012,.005,8); band("TwineHatband",cordLow,cordHigh,trim,fabric)
+   cloth("SewnPatch",-.25,.73,-.33,.25,.22,.055,trim,13,0,-14)
+   for j=1,3 do rod("PatchStitch",V(-.34+j*.057,.79,-.367),V(-.32+j*.057,.74,-.373),.023,dark,fabric) end
+   p("RawManekita",.35,.55,-.36,.12,.18,.13,accent,Enum.Material.Glass,15,25,-18,"WedgePart")
+   rod("CrystalBinding",V(.27,.51,-.41),V(.40,.59,-.41),.035,trim,fabric)
+  elseif set=="necro" then
+   -- Hand-built half mask. A dark backing is recessed behind actual open
+   -- sockets; brow, cheeks, nasal bone and teeth form separate ivory facets.
+   -- No full spherical skull or large solid block over the player's face.
+   local ivory=trim; local shade=C(165,149,118); local pale=C(222,209,180); local cord=C(105,79,52)
+   local function face(x,y,z) return V(x,y,z) end
+   local function boneQuad(n,a,b,c,d,col) quad(n,a,b,c,d,col,matte) end
+   local function boneTri(n,a,b,c,col) tri(n,a,b,c,col,matte) end
+   -- Close-to-head leather backing and fastening straps.
+   cloth("MaskLiner",0,.04,-.525,.92,.83,.07,dark)
+   for _,q in ipairs({-1,1}) do
+    cloth("TempleStrap",q*.53,.07,.03,.09,.18,.98,cord)
+    cloth("LowerStrap",q*.52,-.24,-.04,.085,.10,.82,cord,0,0,q*8)
+   end
+   cloth("RearTie",0,.07,.53,.96,.18,.09,cord)
+   cloth("Knot",.31,.07,.59,.18,.20,.13,cord,0,0,-17)
+   -- Split forehead, with a raised central keel and sloping outer facets.
+   boneQuad("ForeheadCenter",face(-.16,.43,-.55),face(.16,.43,-.55),face(.22,.21,-.70),face(-.22,.21,-.70),ivory)
+   for _,q in ipairs({-1,1}) do
+    boneQuad("ForeheadWing",face(q*.16,.43,-.55),face(q*.39,.33,-.52),face(q*.48,.14,-.57),face(q*.22,.21,-.70),pale)
+    boneQuad("BrowArch",face(q*.045,.20,-.69),face(q*.25,.24,-.71),face(q*.44,.12,-.62),face(q*.34,.075,-.71),ivory)
+    boneTri("BrowInner",face(q*.045,.20,-.69),face(q*.34,.075,-.71),face(q*.13,.085,-.76),pale)
+    -- The socket itself is dark fabric; the bone edges are raised around it.
+    boneQuad("OuterSocketRim",face(q*.44,.12,-.62),face(q*.49,-.10,-.54),face(q*.38,-.18,-.67),face(q*.34,.075,-.71),shade)
+    boneQuad("Cheekbone",face(q*.38,-.18,-.67),face(q*.49,-.10,-.54),face(q*.39,-.32,-.61),face(q*.19,-.29,-.73),ivory)
+    boneTri("CheekFacet",face(q*.19,-.29,-.73),face(q*.39,-.32,-.61),face(q*.27,-.39,-.64),shade)
+    rod("Lashing",face(q*.43,.20,-.57),face(q*.52,.13,-.44),.045,cord,fabric)
+    rod("Lashing",face(q*.42,-.23,-.61),face(q*.52,-.18,-.43),.04,cord,fabric)
+    o("Peg",q*.42,.21,-.605,.065,.067,.045,shade,matte)
+   end
+   -- Nasal bridge protrudes but the lower triangular nasal opening remains dark.
+   boneTri("NasalLeft",face(0,.19,-.76),face(-.135,-.16,-.72),face(0,-.045,-.86),pale)
+   boneTri("NasalRight",face(0,.19,-.76),face(.135,-.16,-.72),face(0,-.045,-.86),ivory)
+   boneQuad("UpperMaxilla",face(-.14,-.19,-.72),face(.14,-.19,-.72),face(.25,-.31,-.70),face(-.25,-.31,-.70),shade)
+   for j=0,5 do
+    local x=-.205+j*.082
+    p("CarvedTooth",x,-.345-(if j==0 or j==5 then .015 else 0),-.735,.070,if j==0 or j==5 then .13 else .10,.115,ivory,matte,7,0,(j-2.5)*3)
+   end
+   -- Short separate pointed fragments at the outer lower edge, no oversized jaw.
+   for _,q in ipairs({-1,1}) do
+    boneTri("LowerBoneShard",face(q*.30,-.30,-.66),face(q*.41,-.31,-.57),face(q*.34,-.46,-.60),pale)
+    rod("LowerBinding",face(q*.31,-.35,-.65),face(q*.46,-.27,-.48),.035,cord,fabric)
+   end
   else
    -- Hood with recessed face opening, swept back crown and triangular drape.
    local rim=ring(-.24,.59,.56,0,.06,8); local brow=ring(.37,.56,.59,0,.035,8); local crown=ring(.54,.34,.39,0,.12,8)
@@ -275,16 +309,18 @@ local function customShell(parent,limb,size,style,set)
    quad("ShortAsymmetricMantle",V(-.52,.42,.54),V(.29,.39,.55),V(.15,-.68,.70),V(-.59,-.44,.69),dark,fabric)
    rod("MantleHem",V(-.59,-.44,.69),V(.15,-.68,.70),.05,base,fabric)
   elseif set=="mage" then
-   for _,q in ipairs({-1,1}) do
-    quad("RobedLapel",V(q*.45,.48,-.55),V(q*.12,.30,-.67),V(q*.32,-.42,-.57),V(q*.48,-.31,-.55),base,fabric)
-    rod("LapelTrim",V(q*.12,.30,-.67),V(q*.32,-.42,-.60),.045,trim,fabric)
-    quad("MantleWing",V(q*.12,.45,.53),V(q*.53,.30,.55),V(q*.58,-.58,.69),V(q*.03,-.69,.67),base,fabric)
-    rod("MantleEdge",V(q*.58,-.58,.69),V(q*.03,-.69,.67),.055,trim,fabric)
-   end
-   cloth("HighCollar",0,.44,.07,.81,.23,1.06,dark)
-   plate("ClaspSetting",0,.27,-.68,.24,.23,.08,trim,0,0,45)
-   p("ManekitaClasp",0,.27,-.74,.14,.14,.09,accent,Enum.Material.Glass,0,0,45)
-   cloth("Sash",0,-.30,0,1.12,.23,1.13,base)
+   -- Plain wool vest, rough short shoulder mantle and a knotted string.
+   cloth("WornFront",0,.02,-.55,.91,.86,.09,base)
+   quad("ScrapCape",V(-.50,.43,.54),V(.49,.40,.54),V(.38,-.45,.64),V(-.43,-.55,.63),dark,fabric)
+   rod("RoughHem",V(-.43,-.55,.63),V(.38,-.45,.64),.035,trim,fabric)
+   cloth("ClothCollar",0,.41,0,1.06,.15,1.09,base)
+   rod("TiedString",V(-.27,.38,-.59),V(.02,.15,-.63),.045,trim,fabric)
+   rod("TiedString",V(.24,.36,-.59),V(.02,.15,-.63),.045,trim,fabric)
+   p("RawCrystalPendant",.02,.08,-.66,.13,.20,.11,accent,Enum.Material.Glass,11,18,-13,"WedgePart")
+   cloth("Patch",-.29,-.17,-.61,.25,.24,.05,trim,0,0,12)
+   for j=1,3 do rod("Stitch",V(-.39+j*.06,-.065,-.65),V(-.37+j*.06,-.12,-.65),.025,dark,fabric) end
+   cloth("RopeBelt",0,-.33,0,1.08,.10,1.10,trim)
+   cloth("BeltKnot",.25,-.34,-.62,.16,.12,.10,trim,0,0,22)
   elseif set=="hunter" then
    for _,q in ipairs({-1,1}) do
     cloth("LeatherVest",q*.25,.03,-.57,.49,.92,.14,accent)
@@ -316,8 +352,8 @@ local function customShell(parent,limb,size,style,set)
    cloth("LeatherShoulder",side*.06,.30,0,1.15,.29,1.14,accent,0,0,-side*14)
    for j=1,3 do tri("LeafPatch",V(-.35+j*.16,.29,-.57),V(-.23+j*.16,.11,-.59),V(-.12+j*.16,.33,-.59),base,Enum.Material.LeafyGrass) end
   elseif set=="mage" then
-   cloth("MantleShoulder",side*.07,.35,0,1.23,.26,1.18,base,0,0,-side*16)
-   cloth("MantleTrim",side*.07,.24,0,1.16,.08,1.14,trim,0,0,-side*16)
+   cloth("ScrapShoulder",side*.025,.34,0,1.09,.19,1.09,base,0,0,-side*9)
+   rod("ShoulderStitch",V(-.32,.25,-.56),V(.32,.25,-.56),.032,trim,fabric)
   elseif set=="necro" then
    cloth("CowlShoulder",0,.34,0,1.17,.25,1.15,base)
    rod("BoneShoulder",V(-.41,.41,-.55),V(.39,.34,-.55),.12,trim,matte)
@@ -336,7 +372,7 @@ local function customShell(parent,limb,size,style,set)
   cloth("FingerlessGlove",0,.15,0,1.06,.69,1.06,if set=="hunter" then accent else dark)
  elseif style=="waist" then
   cloth("Waist",0,0,0,1.07,1.06,1.08,dark)
-  if set=="mage" or set=="necro" then
+  if set=="necro" then
    for _,q in ipairs({-1,1}) do quad("SplitTabard",V(q*.04,.29,-.56),V(q*.48,.29,-.56),V(q*.43,-.46,-.66),V(q*.09,-.46,-.65),base,fabric) end
   else cloth("UtilityBelt",0,.22,0,1.13,.20,1.14,if set=="hunter" then accent else base) end
  elseif style=="leg" then
@@ -349,7 +385,7 @@ local function customShell(parent,limb,size,style,set)
    else for j=1,3 do rod("Lacing",V(-.23,.12-j*.15,-.60),V(.23,.04-j*.15,-.60),.042,trim,fabric) end end
   elseif set=="rogue" then cloth("ThighPatch",side*.22,-.04,-.55,.42,.55,.10,base,0,0,side*10)
   elseif set=="hunter" then cloth("ThighPouch",side*.42,-.02,-.36,.23,.41,.31,accent)
-  elseif set=="mage" then cloth("RobePanel",0,.06,-.55,.92,.80,.10,base)
+  elseif set=="mage" then cloth("KneePatch",0,-.12,-.55,.47,.34,.08,base,0,0,side*7)
   else cloth("TatteredPanel",0,.03,-.55,.81,.74,.11,base) end
  elseif style=="boot" then
   cloth("BootLeather",0,0,0,1.10,1.07,1.11,if set=="hunter" then accent else dark)
@@ -476,7 +512,7 @@ function A.apply(character,gear)
  -- Run even on cached armor fits: avatar appearance can finish loading after equipment.
  syncCosmetics(character,gear)
  local old=character:FindFirstChild("WildsArmor")
- local signature={"wrap-v3"}
+ local signature={"wrap-v4"}
  for _,key in ipairs({"head","chest","legs"}) do
   table.insert(signature,tostring(gear[key]))
   if gear[key] then for _,entry in ipairs(groups[key]) do local limb=character:FindFirstChild(entry[1]); if limb and limb:IsA("BasePart") then table.insert(signature,limb.Name..tostring(limb.Size)) end end end

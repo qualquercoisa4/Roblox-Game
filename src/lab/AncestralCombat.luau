@@ -215,7 +215,7 @@ end
 local function tickMinions(dt,contexts)
  local now=os.clock()
  local function tickOne(p,e,c,hr)
-  if (e.pos-hr.Position).Magnitude>65 then e.pos=hr.Position-V(0,2.5,0) end
+  if (e.pos-hr.Position).Magnitude>65 then e.pos=hr.Position+hr.CFrame.RightVector*(if e.bonus then -4 else 4)-V(0,2.5,0) end
   for i=#e.marks,1,-1 do local v=valid(e.marks[i].target,e.l); if not v or (v.root.Position-hr.Position).Magnitude>90 then unmark(e,i) end end
   if now>=e.seek then
    e.seek=now+.20; local best,bestScore=nil,math.huge
@@ -230,8 +230,15 @@ local function tickMinions(dt,contexts)
   local v=valid(e.target,e.l)
   local target=if v then Creatures.aimPoint(v,e.pos+V(0,1,0)) else hr.Position+hr.CFrame.RightVector*(if e.bonus then -3 else 3)
   local delta=flat(target-e.pos); local direction=unit(delta)
-  if delta.Magnitude>(if v then 3.0 else 3.5) then
-   local nextAt=e.pos+direction*math.min(delta.Magnitude,17*dt)
+  local goal=target
+  if v then
+   local front=unit(flat(hr.Position-target)); local angle=if e.bonus then -.75 else .75
+   local approach=V(front.X*math.cos(angle)-front.Z*math.sin(angle),0,front.X*math.sin(angle)+front.Z*math.cos(angle))
+   goal=target+approach*3.5
+  end
+  local travel=flat(goal-e.pos)
+  if travel.Magnitude>(if v then .75 else 3.5) then
+   local nextAt=e.pos+unit(travel)*math.min(travel.Magnitude,17*dt)
    local q=ray(c); q.RespectCanCollide=true
    local wall=workspace:Raycast(e.pos+V(0,1.3,0),nextAt-e.pos,q)
    local floor=workspace:Raycast(nextAt+V(0,5,0),V(0,-12,0),q)
@@ -260,6 +267,18 @@ local function tickMinions(dt,contexts)
    tickOne(p,e.extra,c,hr)
   else dismissExtra(e) end
   tickOne(p,e,c,hr)
+  if e.extra then
+   local diff=flat(e.extra.pos-e.pos); local gap=3.4
+   if diff.Magnitude<gap then
+    local dir=if diff.Magnitude>.05 then diff.Unit else -hr.CFrame.RightVector
+    local push=math.min((gap-diff.Magnitude)*.5,dt*9); local q=ray(c); q.RespectCanCollide=true
+    for _,entry in ipairs({{e,-dir},{e.extra,dir}}) do
+     local unit,d=entry[1],entry[2]; local step=d*push; local nextAt=unit.pos+step
+     local wall=workspace:Raycast(unit.pos+V(0,1.3,0),step,q); local ground=workspace:Raycast(nextAt+V(0,5,0),V(0,-12,0),q)
+     if not wall and ground and ground.Normal.Y>.48 then unit.pos=ground.Position; unit.model:PivotTo(CFrame.lookAt(unit.pos,unit.pos+unit.model:GetPivot().LookVector)) end
+    end
+   end
+  end
  end
 end
 function R.init(allowed,report,wave,sound)

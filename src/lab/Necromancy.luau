@@ -39,21 +39,39 @@ local function kill(a,amount)
  if a.hp<=0 or not a.model.Parent or amount<=0 then return end
  a.hp=math.max(0,a.hp-amount); a.model:SetAttribute("Health",a.hp); a.model:SetAttribute("HitAt",workspace:GetServerTimeNow())
 end
-local function create(p,kind,spectral,r,savedHP)
+local function radius(a) return math.max(a.root.Size.X,a.root.Size.Z)*.5 end
+local function formation(r,slot,space)
+ local side=if slot==1 then 1 elseif slot==2 then -1 else 0
+ return r.Position+r.CFrame.RightVector*(side*space)-r.CFrame.LookVector*(if slot==3 then space+2 else 2)
+end
+local function spawnPoint(p,r,slot,newRadius)
+ local s=states[p]
+ for _,dist in ipairs({4,7,10,13,16}) do
+  local candidate=floor(formation(r,slot,dist+math.max(0,newRadius-1.2)))
+  local free=clear(r.Position,candidate+V(0,2,0))
+  if s then for _,other in pairs({s.skeleton,s.soul,s.extra}) do
+   if other.hp>0 and other.root.Parent and (flat(candidate-other.feet)).Magnitude<newRadius+radius(other)+.6 then free=false; break end
+  end end
+  if free then return candidate end
+ end
+ return floor(formation(r,slot,18+newRadius))
+end
+local function create(p,kind,spectral,r,savedHP,slot)
  local scale=if spectral then cfg.SoulScale else cfg.SkeletonScale
  local hp,damage=Items.soulStats(kind)
  if not spectral then hp,damage=cfg.SkeletonHP,cfg.SkeletonDamage end
  local max=hp; hp=math.clamp(savedHP or hp,1,max)
  local m=Instance.new("Model"); m.Name=if spectral then "CapturedSoul" else "UndeadCompanion"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=sizes[kind]*scale; root.Transparency=1; root.Anchored=true; root.CanCollide=false; root.CanTouch=false; root.CanQuery=false; root.Parent=m
- local at=floor(r.Position+r.CFrame.RightVector*(if spectral then -4 else 4)); local dir=unit(flat(r.CFrame.LookVector))
+ slot=slot or (if spectral then 2 else 1)
+ local at=spawnPoint(p,r,slot,math.max(root.Size.X,root.Size.Z)*.5); local dir=unit(flat(r.CFrame.LookVector))
  root.CFrame=CFrame.lookAt(at+V(0,root.Size.Y*.5,0),at+V(0,root.Size.Y*.5,0)+dir)
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("CreatureLayer",p:GetAttribute("WildsLayer") or "surface"); m:SetAttribute("SummonedAlly",true); m:SetAttribute("SoulAlly",spectral); m:SetAttribute("AllyScale",scale); m:SetAttribute("OwnerUserId",p.UserId); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",max); m:SetAttribute("Motion","idle")
  if kind=="bee" then
   local fx=Instance.new("ParticleEmitter"); fx.Texture="rbxasset://textures/particles/sparkles_main.dds"; fx.Color=ColorSequence.new(Color3.fromRGB(73,148,216),Color3.fromRGB(187,240,255)); fx.LightEmission=.6; fx.Rate=28; fx.Lifetime=NumberRange.new(.2,.4); fx.Speed=NumberRange.new(1,4); fx.SpreadAngle=Vector2.new(180,180); fx.Size=NumberSequence.new(.22,0); fx.Parent=root
  end
  m.Parent=workspace:WaitForChild("WildsCreatures")
- local a={model=m,root=root,kind=kind,layer=m:GetAttribute("CreatureLayer"),hp=hp,max=max,damage=damage,spectral=spectral,feet=at,dir=dir,velocity=V(0,0,0),grounded=true,blocked=0,next=0,attackEnd=0}
+ local a={model=m,root=root,kind=kind,layer=m:GetAttribute("CreatureLayer"),hp=hp,max=max,damage=damage,spectral=spectral,slot=slot,feet=at,dir=dir,velocity=V(0,0,0),grounded=true,blocked=0,next=0,attackEnd=0}
  a.hum={Health=hp,HipHeight=0,RigType=Enum.HumanoidRigType.R15,TakeDamage=function(_,n) kill(a,n); a.hum.Health=a.hp end}
  return a
 end
@@ -149,7 +167,7 @@ local function tickAlly(p,a,r,dt,now,players)
  for m,e in pairs(Creatures.targets()) do consider(m,e) end
  if beeTargets then for m,e in pairs(beeTargets()) do consider(m,e) end end
  if (from-r.Position).Magnitude>cfg.Leash+12 then
-  a.feet=floor(r.Position+r.CFrame.RightVector*(if a.spectral then -4 else 4)); a.root.CFrame=CFrame.new(a.feet+V(0,a.root.Size.Y*.5,0)); a.velocity=V(0,0,0); a.grounded=true; a.pending=nil; a.navPoints=nil; motion(a,"idle"); return
+  a.feet=spawnPoint(p,r,a.slot,radius(a)); a.root.CFrame=CFrame.new(a.feet+V(0,a.root.Size.Y*.5,0)); a.velocity=V(0,0,0); a.grounded=true; a.pending=nil; a.navPoints=nil; motion(a,"idle"); return
  end
  if a.pending then
   local pending=a.pending
@@ -178,11 +196,23 @@ local function tickAlly(p,a,r,dt,now,players)
   if a.pending then return end
  end
  if now<a.attackEnd then return end
- local goal=if target then point else r.Position+r.CFrame.RightVector*(if a.spectral then -4 else 4)
- local delta=flat(goal-from); local ranged=a.kind=="frozen_skeleton" or (a.kind=="abyss_slime" and (a.serial or 0)%2==0)
+ local ranged=a.kind=="frozen_skeleton" or (a.kind=="abyss_slime" and (a.serial or 0)%2==0)
  local reach=if ranged then (if a.kind=="abyss_slime" then 22 else spec.reach) elseif a.spectral then spec.reach else 5
+ local goal=formation(r,a.slot,math.max(4,radius(a)+2))
+ if target then
+  local enemy=hostile(target)
+  local center=enemy and enemy.root.Position or point
+  local front=unit(flat(r.Position-center)); local angle=if a.slot==1 then .62 elseif a.slot==2 then -.75 else 1.85
+  local approach=V(front.X*math.cos(angle)-front.Z*math.sin(angle),0,front.X*math.sin(angle)+front.Z*math.cos(angle))
+  local stand=math.max(1.6,math.min(reach*.72,reach-1))
+  if enemy then stand=math.max(stand,math.min(reach*.83,math.min(enemy.root.Size.X,enemy.root.Size.Z)*.4+radius(a)*.4)) end
+  goal=center+approach*stand
+  -- Keep the attack check pointed at the real enemy, not the formation slot.
+  if not clear(from,goal+V(0,.5,0)) then goal=point end
+ end
+ local delta=flat(goal-from)
  if target and best<=reach and clear(from,point) then
-  a.dir=unit(delta); a.root.CFrame=CFrame.lookAt(from,from+a.dir)
+  a.dir=unit(flat(point-from)); a.root.CFrame=CFrame.lookAt(from,from+a.dir)
   if now>=a.next then
    a.next=now+(if a.spectral then spec.period else 1.1)
    local duration=if a.kind=="frozen_skeleton" then .8 elseif a.kind=="abyss_slime" then .85 else .78
@@ -200,6 +230,31 @@ local function tickAlly(p,a,r,dt,now,players)
   Creatures.moveAlly(a,dt,goal,spec.speed,players,now,jump)
   motion(a,if hopping then (if a.grounded then "crouch" else "jump") else "walk")
  else motion(a,"idle") end
+end
+-- Resolve overlaps after the independent AI updates, without physical
+-- collisions or changes to the damage/attack timers. Ground units retain
+-- their feet and facing; the existing terrain-aware mover checks walls.
+local function separate(s,r,dt,players,now)
+ local allies={}
+ for _,a in pairs({s.skeleton,s.soul,s.extra}) do if a.hp>0 and a.root.Parent then table.insert(allies,a) end end
+ table.sort(allies,function(a,b) return a.slot<b.slot end)
+ for i=1,#allies do
+  for j=i+1,#allies do
+   local a,b=allies[i],allies[j]; local diff=flat(b.feet-a.feet)
+   local min=radius(a)+radius(b)+.38
+   if diff.Magnitude<min and math.abs(a.feet.Y-b.feet.Y)<math.max(a.root.Size.Y,b.root.Size.Y) then
+    local dir=if diff.Magnitude>.05 then diff.Unit else unit(flat(formation(r,b.slot,4)-formation(r,a.slot,4)))
+    local push=math.min((min-diff.Magnitude)*.5,dt*10)
+    for _,entry in ipairs({{a,-dir},{b,dir}}) do
+     local e,d=entry[1],entry[2]
+     if e.grounded and push>.002 then
+      local facing=e.dir; Creatures.moveAlly(e,dt,e.feet+d*push,10,players,now)
+      e.dir=facing; local at=e.root.Position; e.root.CFrame=CFrame.lookAt(at,at+facing)
+     end
+    end
+   end
+  end
+ end
 end
 function N.tick(dt,contexts)
  local now=os.clock(); tickBolts(dt); local players={}
@@ -222,9 +277,10 @@ function N.tick(dt,contexts)
   if s.soul then tickAlly(p,s.soul,r,dt,now,players) end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
    if s.extra and s.extra.hp<=0 then dismiss(s.extra,true); s.extra=nil; s.extraReady=now+cfg.Respawn end
-   if not s.extra and now>=(s.extraReady or 0) then s.extra=create(p,"skeleton",false,r); effect("soulSpawn",s.extra.root.Position,false) end
+   if not s.extra and now>=(s.extraReady or 0) then s.extra=create(p,"skeleton",false,r,nil,3); effect("soulSpawn",s.extra.root.Position,false) end
    if s.extra then tickAlly(p,s.extra,r,dt,now,players) end
   elseif s.extra then dismiss(s.extra,false); s.extra=nil end
+  separate(s,r,dt,players,now)
  end
 end
 function N.remove(p)

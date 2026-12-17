@@ -132,9 +132,12 @@ local function unmark(e)
  if e.highlight then e.highlight:Destroy(); e.highlight=nil end
  e.mark=nil
 end
+local function dismissExtra(e)
+ if e and e.extra then e.extra.model:Destroy(); e.extra=nil end
+end
 local function dismiss(p)
  local e=summoned[p]; if not e then return end
- unmark(e); e.model:Destroy(); summoned[p]=nil
+ dismissExtra(e); unmark(e); e.model:Destroy(); summoned[p]=nil
 end
 local function hostile(e)
  return e.kind~="hare" and e.kind~="penguin"
@@ -226,9 +229,7 @@ function B.tick(dt,contexts)
    if state.char.Parent then state.char:SetAttribute("WildsPoisonUntil",nil) end; poison[p]=nil
   elseif now>=state.next then state.next+=1; h:TakeDamage(cfg.PoisonDamage) end
  end
- for p,e in pairs(summoned) do
-  local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
-  if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
+ local function tickBee(p,e,c,hr)
   e.age+=dt; local q=params(c); local origin=hr.Position
   local marked=e.mark and valid(e.mark,e.layer,origin,cfg.MarkRelease)
   if e.mark and (not marked or not e.a0 or not e.a0.Parent) then unmark(e); marked=nil end
@@ -242,7 +243,7 @@ function B.tick(dt,contexts)
   if not target or not v then
    e.charge=nil
    local goal=origin+Vector3.new(math.cos(e.age*1.9)*4,3.4+math.sin(e.age*3)*.65,math.sin(e.age*1.9)*4)
-   fly(e,goal,25,dt,q); continue
+   fly(e,goal,25,dt,q); return
   end
   local at=v.root.Position; local distance=(at-e.pos).Magnitude
   if e.charge and e.charge~=target then e.charge=nil end
@@ -261,9 +262,18 @@ function B.tick(dt,contexts)
    end
   end
  end
+ for p,e in pairs(summoned) do
+  local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
+  if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
+   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=1.7,serial=1,bonus=true} end
+   tickBee(p,e.extra,c,hr)
+  else dismissExtra(e) end
+  tickBee(p,e,c,hr)
+ end
  for i=#shots,1,-1 do
   local s=shots[i]; s.life-=dt
-  local c,hr=get(s.p); local v=Creatures.targets()[s.target]; local dead=not hr or summoned[s.p]~=s.e or s.life<=0
+  local c,hr=get(s.p); local v=Creatures.targets()[s.target]; local dead=not hr or (summoned[s.p]~=s.e and (not summoned[s.p] or summoned[s.p].extra~=s.e)) or s.life<=0
   if not dead then
    local q=params(c); local delta=s.dir*75*dt; local to=s.pos+delta
    if not clear(s.pos,to,q) then dead=true

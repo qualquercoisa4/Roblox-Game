@@ -82,6 +82,7 @@ local function beginOut(p,e,r,now)
  sound("mobSwing",e.origin)
 end
 local function damageMob(p,model,damage,origin,at)
+ damage=Items.smasherDamage(damage,"iron_flail",p.Character and p.Character:GetAttribute("WildsSmasherFactor"))
  local v=Creatures.targets()[model]
  if not v or v.hp<=0 or v.invulnerable or v.layer~=(p:GetAttribute("WildsLayer") or "surface") then return false end
  local before,kind=v.hp,v.kind

@@ -2,6 +2,7 @@ local Models={}
 local RS=game:GetService("ReplicatedStorage")
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
+local Items=require(RS:WaitForChild("Items"))
 local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
 function Models.asset(kind)
  local folder=RS:FindFirstChild("WildsAssetModels")
@@ -211,7 +212,7 @@ function Models.make(kind,icon)
  end
  if ancestralKinds[kind] then return ancestral(kind,icon) end
  if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
- if kind=="iron_helmet" or kind=="iron_chestplate" or kind=="iron_leggings" then return ArmorModels.icon(kind) end
+ if Items.Definitions[kind] and Items.Definitions[kind].kind=="armor" then return ArmorModels.icon(kind) end
  local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")
  if upgraded and (upgraded=="sword" or upgraded=="axe" or upgraded=="pickaxe" or upgraded=="hammer") then
   local iron=kind:sub(1,5)=="iron_"

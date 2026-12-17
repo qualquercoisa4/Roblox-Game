@@ -1,5 +1,20 @@
 local Items={}
 Items.Definitions={
+ heavy_helmet={name="Elmo de ferro pesado",kind="armor",max=1,model="heavy_helmet",slot="head",defense=0.06},
+ heavy_chestplate={name="Peitoral de ferro pesado",kind="armor",max=1,model="heavy_chestplate",slot="chest",defense=0.08},
+ heavy_leggings={name="Perneiras de ferro pesado",kind="armor",max=1,model="heavy_leggings",slot="legs",defense=0.06},
+ scrap_hood={name="Capuz de gambiarra",kind="armor",max=1,model="scrap_hood",slot="head",defense=0.03},
+ scrap_mantle={name="Manto de gambiarra",kind="armor",max=1,model="scrap_mantle",slot="chest",defense=0.04},
+ scrap_boots={name="Botas de gambiarra",kind="armor",max=1,model="scrap_boots",slot="legs",defense=0.03},
+ witch_hat={name="Chapéu de bruxo",kind="armor",max=1,model="witch_hat",slot="head",defense=0.02},
+ witch_mantle={name="Manto de bruxo",kind="armor",max=1,model="witch_mantle",slot="chest",defense=0.04},
+ witch_boots={name="Botas de bruxo",kind="armor",max=1,model="witch_boots",slot="legs",defense=0.02},
+ leaf_hood={name="Capuz de folhagens",kind="armor",max=1,model="leaf_hood",slot="head",defense=0.02},
+ scout_vest={name="Colete de batedor",kind="armor",max=1,model="scout_vest",slot="chest",defense=0.03},
+ light_boots={name="Botas leves",kind="armor",max=1,model="light_boots",slot="legs",defense=0.02},
+ bone_mask={name="Máscara de ossos",kind="armor",max=1,model="bone_mask",slot="head",defense=0.01},
+ necro_mantle={name="Manto dos mortos",kind="armor",max=1,model="necro_mantle",slot="chest",defense=0.02},
+ necro_boots={name="Botas dos mortos",kind="armor",max=1,model="necro_boots",slot="legs",defense=0.01},
  manekita={name="Manekita",kind="material",max=99,model="manekita",description="Mineral de brilho azulado fraco, encontrado nas cavernas comuns."},
  improvised_staff={name="Cajado de Gambiarra",kind="weapon",max=1,model="improvised_staff",magic=true,damage=8,interval=.80,description="Cajado rústico que libera pequenas descargas instáveis de mana. Consome 4 de mana."},
  bone_daggers={name="Adagas de Osso",kind="weapon",max=1,model="bone_daggers",damage=5,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Adagas primitivas de osso, rápidas e de curto alcance."},
@@ -66,9 +81,9 @@ Items.Definitions={
  iron_axe={name="Machado de ferro",kind="tool",max=1,model="iron_axe",power=3},
  iron_sword={name="Espada de ferro",kind="weapon",max=1,model="iron_sword",damage=12},
  iron_hammer={name="Martelo de ferro",kind="tool",max=1,model="iron_hammer"},
- iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=.04},
- iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=.06},
- iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=.05},
+ iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=.03},
+ iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=.04},
+ iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=.03},
  slime_gel={name="Gosma",kind="material",max=99,model="slime_gel"},
  leather={name="Couro",kind="material",max=99,model="leather"},
  fur={name="Pelos",kind="material",max=99,model="fur"},
@@ -170,6 +185,33 @@ function Items.soulStats(kind)
  return math.max(4,math.floor(d.hp*Items.Necromancy.SoulHealth+.5)),math.max(1,math.min(14,math.floor(d.damage*Items.Necromancy.SoulDamage+.5)))
 end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
+Items.ArmorSets={
+ iron={name="Armadura de ferro",bonus="+3 pontos percentuais de defesa",head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"},
+ heavy={name="Ferro pesado",bonus="+10% de dano Smasher",head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"},
+ rogue={name="Roupa de gambiarra",bonus="-25% de distância de detecção",head="scrap_hood",chest="scrap_mantle",legs="scrap_boots"},
+ mage={name="Traje de bruxo",bonus="+30% de regeneração de mana",head="witch_hat",chest="witch_mantle",legs="witch_boots"},
+ hunter={name="Roupa de caçador",bonus="10% de chance de poupar munição",head="leaf_hood",chest="scout_vest",legs="light_boots"},
+ necro={name="Traje dos mortos",bonus="+1 lacaio ativo",head="bone_mask",chest="necro_mantle",legs="necro_boots"},
+}
+Items.ArmorOrder={"iron","heavy","rogue","mage","hunter","necro"}
+local armorSetByItem={}
+for key,s in pairs(Items.ArmorSets) do for _,slot in ipairs({"head","chest","legs"}) do armorSetByItem[s[slot]]=key end end
+function Items.armorSet(id) return armorSetByItem[id] end
+function Items.setCount(gear,key)
+ local s=Items.ArmorSets[key]; if not s then return 0 end
+ local n=0; for _,slot in ipairs({"head","chest","legs"}) do if gear[slot]==s[slot] then n+=1 end end; return n
+end
+function Items.gearStats(gear)
+ local defense=0
+ for _,slot in ipairs({"head","chest","legs"}) do local d=Items.Definitions[gear[slot]]; if d and d.slot==slot then defense+=d.defense or 0 end end
+ local active=nil; for _,key in ipairs(Items.ArmorOrder) do if Items.setCount(gear,key)==3 then active=key; break end end
+ if active=="iron" then defense+=.03 end
+ return {defense=math.clamp(defense,0,.8),set=active,smasher=if active=="heavy" then 1.1 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.3 else 1,ammo=if active=="hunter" then .1 else 0,minions=if active=="necro" then 1 else 0}
+end
+function Items.smasherDamage(amount,weapon,factor)
+ return if Items.weaponClass(weapon)=="tank" then amount*(factor or 1) else amount
+end
+function Items.sparesAmmo(chance,roll) return chance>0 and roll<chance end
 local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
  wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
@@ -197,7 +239,7 @@ function Items.info(id)
   elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")
   elseif d.model:find("hammer",1,true) then table.insert(lines,"Força de martelo: desmonta em 1 ação") end
  end
- if d.defense then table.insert(lines,"Defesa: "..math.floor(d.defense*100+.5).."%") end
+ if d.defense then table.insert(lines,"Defesa: "..math.floor(d.defense*100+.5).."%"); local set=Items.armorSet(id); if set then table.insert(lines,Items.ArmorSets[set].name); table.insert(lines,"3/3: "..Items.ArmorSets[set].bonus) end end
  if d.hunger then table.insert(lines,"Fome restaurada: "..d.hunger) end
  if d.max>1 then table.insert(lines,"Pilha máxima: "..d.max) end
  local description=d.description or descriptions[id]

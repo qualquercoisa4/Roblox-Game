@@ -105,7 +105,7 @@ for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","
   gearCells[Items.GearSlots[i]]={cell=cell,mark=mark,view=view}
  end
 end
-local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,224),UDim2.fromOffset(210,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
+local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,192),UDim2.fromOffset(210,58),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left; gearHint.TextYAlignment=Enum.TextYAlignment.Top; gearHint.TextWrapped=true
 local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
 local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
 local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34))
@@ -235,8 +235,11 @@ local function refresh()
    g.mark.Text=if gearState.accessory4==nil then "Bloq." else "—"
   end
  end
- local defense=0; for _,id in pairs(gearState) do if id and Items.Definitions[id] then defense+=Items.Definitions[id].defense or 0 end end
- gearHint.Text=string.format("Defesa: %d%%",math.floor(defense*100+.5))
+ local stats=Items.gearStats(gearState)
+ local best,n=nil,0; for _,key in ipairs(Items.ArmorOrder) do local count=Items.setCount(gearState,key); if count>n then best,n=key,count end end
+ gearHint.Text=string.format("Defesa: %d%%",math.floor(stats.defense*100+.5))
+ if best then local set=Items.ArmorSets[best]; gearHint.Text..="\n"..set.name.." "..n.."/3\n"..(if stats.set then set.bonus else "Bônus inativo") end
+ gearHint.TextColor3=if stats.set then Color3.fromRGB(168,222,141) else C.muted
  local used=0
  for i,c in ipairs(cells) do
   local s=slots[i]

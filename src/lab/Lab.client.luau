@@ -19,9 +19,11 @@ local search=Instance.new("TextBox"); search.Position=UDim2.fromOffset(10,86); s
 local scroll=Instance.new("ScrollingFrame"); scroll.Position=UDim2.fromOffset(10,128); scroll.Size=UDim2.new(1,-20,1,-170); scroll.BackgroundTransparency=1; scroll.BorderSizePixel=0; scroll.ScrollBarThickness=5; scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.CanvasSize=UDim2.new(); scroll.Parent=panel
 local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.Parent=scroll
 local status=Instance.new("TextLabel"); status.Position=UDim2.new(0,10,1,-38); status.Size=UDim2.new(1,-20,0,32); status.BackgroundTransparency=1; status.TextColor3=Color3.fromRGB(180,210,168); status.TextSize=12; status.Font=Enum.Font.Gotham; status.TextWrapped=true; status.Text="Selecione uma opção."; status.Parent=panel
-local groups={Armas={},Mobs={{"Slime","slime"},{"Slime da caverna","cave_slime"},{"Esqueleto","skeleton"},{"Esqueleto congelado","frozen_skeleton"},{"Lebre","hare"},{"Pinguim","penguin"},{"Javali","boar"},{"Abelhas selvagens","bee"},{"Planta carnívora","carnivore"}},Bosses={{"Forest King","forest_king"},{"Slime Abissal (mini-boss)","abyss_slime"}},Ajustes={{"Limpar criaturas","clear"},{"Restaurar vida e munição","heal"},{"Alternar invulnerabilidade","immortal"},{"Voltar ao centro","home"}}}
+local groups={Armas={},Armaduras={},Mobs={{"Slime","slime"},{"Slime da caverna","cave_slime"},{"Esqueleto","skeleton"},{"Esqueleto congelado","frozen_skeleton"},{"Lebre","hare"},{"Pinguim","penguin"},{"Javali","boar"},{"Abelhas selvagens","bee"},{"Planta carnívora","carnivore"}},Bosses={{"Forest King","forest_king"},{"Slime Abissal (mini-boss)","abyss_slime"}},Ajustes={{"Limpar criaturas","clear"},{"Restaurar vida e munição","heal"},{"Alternar invulnerabilidade","immortal"},{"Voltar ao centro","home"}}}
 for id,d in pairs(Items.Definitions) do if d.kind=="weapon" or d.kind=="tool" or d.kind=="ammo" then table.insert(groups.Armas,{d.name,id}) end end
 table.sort(groups.Armas,function(a,b) return a[1]<b[1] end)
+for _,key in ipairs(Items.ArmorOrder) do local set=Items.ArmorSets[key]; table.insert(groups.Armaduras,{set.name.." (3/3)",key}) end
+table.insert(groups.Armaduras,{"Remover armadura","none"})
 local current="Armas"; local tabButtons={}
 local function render()
  for _,child in ipairs(scroll:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
@@ -31,12 +33,12 @@ local function render()
   if term~="" and not string.find(string.lower(entry[1]),term,1,true) then continue end
   local x=btn(scroll,entry[1]); x.Size=UDim2.new(1,-6,0,38)
   x.Activated:Connect(function()
-   if current=="Armas" then remote:FireServer("weapon",entry[2]) elseif current=="Ajustes" then remote:FireServer(entry[2]) else remote:FireServer("spawn",entry[2]) end
+   if current=="Armas" then remote:FireServer("weapon",entry[2]) elseif current=="Armaduras" then remote:FireServer("armor",entry[2]) elseif current=="Ajustes" then remote:FireServer(entry[2]) else remote:FireServer("spawn",entry[2]) end
   end)
  end
  scroll.CanvasPosition=Vector2.zero
 end
-for _,name in ipairs({"Armas","Mobs","Bosses","Ajustes"}) do local x=btn(tabs,name); x.Size=UDim2.new(.25,-3,1,0); x.TextSize=12; tabButtons[name]=x; x.Activated:Connect(function() current=name; search.Text=""; render() end) end
+for _,name in ipairs({"Armas","Armaduras","Mobs","Bosses","Ajustes"}) do local x=btn(tabs,name); x.Size=UDim2.new(.2,-4,1,0); x.TextSize=11; tabButtons[name]=x; x.Activated:Connect(function() current=name; search.Text=""; render() end) end
 local function show()
  panel.Visible=not panel.Visible; player:SetAttribute("WildsLabOpen",panel.Visible)
 end

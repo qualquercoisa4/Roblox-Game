@@ -109,7 +109,7 @@
         "$path": "src/lab/ForestKing.luau"
       },
       "AncestralCombat": {
-        "$path": "src/world/AncestralCombat.luau"
+        "$path": "src/lab/AncestralCombat.luau"
       },
       "IronFlail": {
         "$path": "src/lab/IronFlail.luau"
@@ -227,7 +227,7 @@
         "$path": "src/shared/SacredRewards.luau"
       },
       "Inventory": {
-        "$path": "src/shared/Inventory.luau"
+        "$path": "src/lab/Inventory.luau"
       },
       "ItemModels": {
         "$path": "src/lab/ItemModels.luau"
@@ -272,7 +272,7 @@
         "$path": "src/shared/CombatRules.luau"
       },
       "ArmorModels": {
-        "$path": "src/shared/ArmorModels.luau"
+        "$path": "src/lab/ArmorModels.luau"
       },
       "WorldCycle": {
         "$path": "src/shared/WorldCycle.luau"

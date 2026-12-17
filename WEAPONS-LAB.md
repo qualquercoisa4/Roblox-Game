@@ -13,3 +13,6 @@ Lab-only starter mage prototype; 8 damage, 4 mana, .8 s cooldown, short unstable
 
 ### Dagger and crystal audio polish
 Bone daggers register the same visual palette and swish as iron. Both use mirrored single-arm sword-like cuts, retaining damage, impact time and attack interval; ancestral stakes remain unchanged. Crystal mining uses distinct Creator Store recordings (9114588782 Glass Boom 2, 9114890176 Juice Glass Smashes 2), short fades, preloading and no duplicated hit on final fracture. Audio playback and animation require live verification.
+
+### Six class armor sets (lab only)
+Iron 10% base +3 percentage points 3/3, heavy 20% +10% Smasher damage, rogue 10% -25% detection, witch 8% +30% mana regen, hunter 7% 10% ammo conservation, necromancer 4% +1 minion. Distinct themed cloth pieces avoid ambiguous mixed sets. Lab Armaduras tab equips complete sets; inventory shows defense and set progress. No main changes.

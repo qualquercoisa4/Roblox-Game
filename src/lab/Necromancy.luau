@@ -69,7 +69,7 @@ end
 function N.targets()
  local out={}
  for p,s in pairs(states) do
-  if get(p) then for _,a in pairs({skeleton=s.skeleton,soul=s.soul}) do
+  if get(p) then for _,a in pairs({skeleton=s.skeleton,soul=s.soul,extra=s.extra}) do
    if a.hp>0 and a.root.Parent then table.insert(out,{p=a.model,char=a.model,root=a.root,hum=a.hum,layer=a.layer,ally=true}) end
   end end
  end
@@ -210,7 +210,7 @@ function N.tick(dt,contexts)
    if s then
     if s.skeleton then if s.skeleton.hp<=0 then s.skeletonReady=now+cfg.Respawn; s.skeletonHP=nil else s.skeletonHP=s.skeleton.hp end end
     if s.soul then if s.soul.hp<=0 then s.soulReady=now+cfg.SoulCooldown end end
-    dismiss(s.skeleton,false); dismiss(s.soul,false); s.skeleton=nil; s.soul=nil
+    dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false); s.skeleton=nil; s.soul=nil; s.extra=nil
    end
    continue
   end
@@ -220,13 +220,18 @@ function N.tick(dt,contexts)
   if not s.skeleton and now>=s.skeletonReady then s.skeleton=create(p,"skeleton",false,r,s.skeletonHP); s.skeletonHP=nil; effect("soulSpawn",s.skeleton.root.Position,false) end
   if s.skeleton then tickAlly(p,s.skeleton,r,dt,now,players) end
   if s.soul then tickAlly(p,s.soul,r,dt,now,players) end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
+   if s.extra and s.extra.hp<=0 then dismiss(s.extra,true); s.extra=nil; s.extraReady=now+cfg.Respawn end
+   if not s.extra and now>=(s.extraReady or 0) then s.extra=create(p,"skeleton",false,r); effect("soulSpawn",s.extra.root.Position,false) end
+   if s.extra then tickAlly(p,s.extra,r,dt,now,players) end
+  elseif s.extra then dismiss(s.extra,false); s.extra=nil end
  end
 end
 function N.remove(p)
- local s=states[p]; if not s then return end; dismiss(s.skeleton,false); dismiss(s.soul,false); states[p]=nil
+ local s=states[p]; if not s then return end; dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false); states[p]=nil
 end
 function N.clearArena()
  for _,b in ipairs(bolts) do b.part:Destroy() end; table.clear(bolts)
- for _,s in pairs(states) do dismiss(s.skeleton,false); dismiss(s.soul,false); s.skeleton=nil; s.soul=nil end
+ for _,s in pairs(states) do dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false); s.skeleton=nil; s.soul=nil; s.extra=nil end
 end
 return N

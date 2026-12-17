@@ -111,6 +111,8 @@ remote.OnServerEvent:Connect(function(p,action,id)
  last[p]=os.clock()
  if action=="weapon" and type(id)=="string" then
   respond(p,if Survival.labEquip(p,id) then "Equipado." else "Não foi possível equipar.")
+ elseif action=="armor" and type(id)=="string" then
+  respond(p,if Survival.labArmor(p,id) then "Conjunto equipado." else "Conjunto indisponível.")
  elseif action=="spawn" and type(id)=="string" then
   local count=0; for _ in pairs(Creatures.targets()) do count+=1 end
   if count>=40 then respond(p,"Limite de 40 criaturas atingido."); return end

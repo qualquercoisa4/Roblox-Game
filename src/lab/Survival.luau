@@ -125,7 +125,10 @@ local function clearStealth(c)
 end
 local function armor()
  local c=player.Character; if not c then return end
- c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
+ local stats=Items.gearStats(inventory.gear)
+ c:SetAttribute("WildsDefense",stats.defense); c:SetAttribute("WildsArmorSet",stats.set or "")
+ c:SetAttribute("WildsSmasherFactor",stats.smasher); c:SetAttribute("WildsDetectionFactor",stats.detection)
+ c:SetAttribute("WildsManaRegenFactor",stats.mana); c:SetAttribute("WildsAmmoSave",stats.ammo); c:SetAttribute("WildsExtraMinions",stats.minions)
  local boots,gloves,cloak=false,false,false
  for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
  if boots or gloves or cloak or inventory.gear.accessory1 or inventory.gear.accessory2 or inventory.gear.accessory3 or inventory.gear.accessory4 then Achievements.record(player,"accessory_wear") end
@@ -533,6 +536,12 @@ local function tickArrows(dt)
   if hit or a.life<=0 then a.model:Destroy(); table.remove(arrows,i) else a.pos+=delta; a.v+=Vector3.new(0,-a.gravity*dt,0); if a.v.Magnitude>.01 then a.model:PivotTo(CFrame.lookAt(a.pos,a.pos+a.v)) end end
  end
 end
+local function consumeAmmo(p,id)
+ if Inv.amount(inventory,id)<1 then return false end
+ local c=p.Character; local chance=c and c:GetAttribute("WildsAmmoSave") or 0
+ if Items.sparesAmmo(chance,math.random()) then return true end
+ return Inv.consume(inventory,id,1)
+end
 local function fireBow(target,aim,preferred)
  local p=player; local c=p.Character; local hr=root(); local def,slot=selected(); if not hr or not c or not def or not def.ranged or #arrows>=100 then return end
  local factor=Food.attackFactor(contexts[p].hunger)
@@ -559,7 +568,7 @@ local function fireBow(target,aim,preferred)
  lastAttack=os.clock()
  task.delay(delayTime,function()
   if not selectPlayer(p) or not usable() or p.Character~=c or p:GetAttribute("WildsTransition") or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
-  local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows>=100 or not Inv.consume(inventory,ammo,1) then return end
+  local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows>=100 or not consumeAmmo(p,ammo) then return end
   local start=now.Position+Vector3.new(0,1.1,0)
   remote:FireAllClients("sfx","bow",start)
   local part=typeof(target)=="Instance" and target:IsA("Model") and (target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart"))
@@ -726,13 +735,13 @@ local function tickWaves(dt)
    if w.hit[key] or math.abs(at.Y-w.center.Y)>9 then return nil end
    local dist=math.max(0,Vector3.new(at.X-w.center.X,0,at.Z-w.center.Z).Magnitude-(extent or 0))
    if dist>radius or not waveVisible(w,at,target) then return nil end
-   w.hit[key]=true; return Items.maulDamage(dist,cfg)
+   w.hit[key]=true; return Items.smasherDamage(Items.maulDamage(dist,cfg),w.weapon,w.factor)
   end
   if w.p.Parent then
    for m,e in pairs(Creatures.targets()) do
     if e.hp>0 and e.layer==w.layer then
      local at=Creatures.aimPoint(e,w.center); local damage=eligible(at,m,m,if e.kind=="forest_king" then 0 else math.min(e.root.Size.X,e.root.Size.Z)*.35)
-     if damage==0 and w.weapon=="stone_maul" then Creatures.repel(m,w.center) elseif damage and damage>0 then local before=e.hp; if Creatures.hit(m,damage,w.center,w.p,w.weapon or "abissalite_maul") then table.insert(hits,{at=at,amount=math.min(before,damage),dead=before<=damage,kind=e.kind}); if damage==Items.Maul.WaveDamage then Achievements.record(w.p,"maul_wave") end end end
+     if damage==0 and w.weapon=="stone_maul" then Creatures.repel(m,w.center) elseif damage and damage>0 then local before=e.hp; if Creatures.hit(m,damage,w.center,w.p,w.weapon or "abissalite_maul") then table.insert(hits,{at=at,amount=math.min(before,damage),dead=before<=damage,kind=e.kind}); if w.weapon=="abissalite_maul" and math.abs(damage-Items.Maul.WaveDamage*(w.factor or 1))<.001 then Achievements.record(w.p,"maul_wave") end end end
     end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
@@ -740,7 +749,7 @@ local function tickWaves(dt)
      local ch=other.Character; local hr=ch and ch:FindFirstChild("HumanoidRootPart"); local hum=ch and ch:FindFirstChildOfClass("Humanoid")
      if other~=w.p and hr and hum and hum.Health>0 and other:GetAttribute("WildsLayer")==w.layer and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") then
       local damage=eligible(hr.Position,other,ch,0)
-      if damage then local before=hum.Health; hum:TakeDamage(damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8))); if hum.Health<before then table.insert(hits,{at=hr.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}); if damage==Items.Maul.WaveDamage then Achievements.record(w.p,"maul_wave") end; if hum.Health<=0 then Achievements.record(w.p,"pvp") end end end
+      if damage then local before=hum.Health; hum:TakeDamage(damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8))); if hum.Health<before then table.insert(hits,{at=hr.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}); if w.weapon=="abissalite_maul" and math.abs(damage-Items.Maul.WaveDamage*(w.factor or 1))<.001 then Achievements.record(w.p,"maul_wave") end; if hum.Health<=0 then Achievements.record(w.p,"pvp") end end end
      end
     end
    end
@@ -768,7 +777,7 @@ local function slam(weapon)
   local hit=workspace:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-12,0),q)
   if not hit or hit.Normal.Y<.5 then return end
   local center=hit.Position+Vector3.new(0,.14,0)
-  if weapon=="stone_maul" then remote:FireAllClients("stoneMaulImpact",center); remote:FireAllClients("sfx","stoneHit",center) else groundEffect(center) end; table.insert(waves,{p=p,char=c,layer=layer,center=center,age=0,hit={},weapon=weapon})
+  if weapon=="stone_maul" then remote:FireAllClients("stoneMaulImpact",center); remote:FireAllClients("sfx","stoneHit",center) else groundEffect(center) end; table.insert(waves,{p=p,char=c,layer=layer,center=center,age=0,hit={},weapon=weapon,factor=c:GetAttribute("WildsSmasherFactor") or 1})
   tickWaves(0)
  end)
 end
@@ -841,7 +850,7 @@ local function attack(target,aim,ammo)
   if slot.id=="tree_launcher" then
    if Inv.amount(inventory,"wood")<1 then message("Sem madeira para munição."); return end
    ok=Rewards.launcher(player,dir)
-   if ok then Inv.consume(inventory,"wood",1); onDirty(); send() end
+   if ok then consumeAmmo(player,"wood"); onDirty(); send() end
   elseif slot.id=="rooter" then
    ctx.mana=ctx.mana or Items.Magic.Max; ctx.manaUnlocked=true
    if ctx.mana<10 then message("Mana insuficiente."); return end
@@ -999,7 +1008,7 @@ local function tickHunger(p)
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
  if not c.manaUnlocked and (Inv.amount(inventory,"improvised_staff")>0 or Inv.amount(inventory,"ruby_staff")>0 or Inv.amount(inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
- if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*dt) end; manaUpdate(p,c) end
+ if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
  if free then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth end
@@ -1496,6 +1505,12 @@ end
 function Survival.give(p,id,n,admin)
  if not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") or not Items.Definitions[id] or not contexts[p] or not selectPlayer(p) or not usable() then return 0 end
  local added=Inv.add(Items,inventory,id,math.clamp(math.floor(n),1,999)); onDirty(); equip(); send(); flush(); return added or 0
+end
+function Survival.labArmor(p,key)
+ if not selectPlayer(p) or not usable() then return false end
+ local set=Items.ArmorSets[key]; if not set and key~="none" then return false end
+ for _,slot in ipairs({"head","chest","legs"}) do inventory.gear[slot]=if set then set[slot] else false end
+ inventory.revision+=1; armor(); equip(); send(); flush(); return true
 end
 function Survival.labEquip(p,id)
  local d=Items.Definitions[id]

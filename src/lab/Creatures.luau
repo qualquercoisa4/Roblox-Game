@@ -258,7 +258,7 @@ local function plantTarget(e,players)
  local target,best=nil,math.huge
  for _,p in ipairs(players) do
   local pos=p.root.Position; local delta=pos-e.base; local dist=planar(delta).Magnitude
-  if dist<best and dist<=plantCfg.Range and Combat.plantEligible(dist,delta.Y,plantWet(p),p.p:GetAttribute("WildsGameMode")=="free") and sight(e.root.Position,pos,{e.root.Parent,e.host},p.char) then
+  if dist<best and dist<=plantCfg.Range*(p.char:GetAttribute("WildsDetectionFactor") or 1) and Combat.plantEligible(dist,delta.Y,plantWet(p),p.p:GetAttribute("WildsGameMode")=="free") and sight(e.root.Position,pos,{e.root.Parent,e.host},p.char) then
    target,best=p,dist
   end
  end
@@ -402,7 +402,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  end
  return true
 end
-local function detection(victim) return if victim.char:GetAttribute("WildsStealth") then .35 else 1 end
+local function detection(victim) return (if victim.char:GetAttribute("WildsStealth") then .35 else 1)*(victim.char:GetAttribute("WildsDetectionFactor") or 1) end
 local function nearest(at,players,layer)
  local best,dist=nil,math.huge
  for _,p in ipairs(players) do if not layer or p.layer==layer then local d=(p.root.Position-at).Magnitude; if d<dist then best,dist=p,d end end end
@@ -453,7 +453,7 @@ local function boar(e,m,victim,players,dt,now)
  local delta=planar(target.root.Position-pos); local dist=delta.Magnitude
  e.anger=math.max(0,(e.anger or 0)-dt)
  local afraid=(rank==1 or (e.hp<=6 and rank<4) or (rank<=2 and (target.char:GetAttribute("WildsDefense") or 0)>0 and dist<24)) and dist<32
- if rank>=3 and dist<(if rank==4 then 28 else 17) and sight(pos,target.root.Position,{m},target.char) then e.anger=math.max(e.anger,5) end
+ if rank>=3 and dist<(if rank==4 then 28 else 17)*detection(target) and sight(pos,target.root.Position,{m},target.char) then e.anger=math.max(e.anger,5) end
  if afraid then
   e.anger=0
   if e.state~="flee" or e.timer<=0 then e.state="flee"; e.timer=.65; e.goal=pos+rotated(unit(-delta),rng:NextNumber(-.6,.6))*28 end

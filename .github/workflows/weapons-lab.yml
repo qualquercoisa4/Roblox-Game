@@ -1,0 +1,65 @@
+name: Weapons Lab - isolated build
+on:
+  push:
+    branches: [weapons-lab]
+    paths:
+      - 'src/lab/**'
+      - 'weapons-lab.project.json'
+      - 'deploy/publish_lab.py'
+      - '.github/workflows/weapons-lab.yml'
+  workflow_dispatch:
+    inputs:
+      lab_place_id:
+        description: Existing private Weapons Lab root place ID
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: weapons-lab-exclusive
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/weapons-lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate lab Luau
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o /tmp/lune.zip
+          unzip -q /tmp/lune.zip -d /tmp/lune-bin
+          chmod +x /tmp/lune-bin/lune
+          cat >/tmp/lab-check.luau <<'LUA'
+          local fs=require("@lune/fs")
+          local luau=require("@lune/luau")
+          for _,name in ipairs(fs.readDir("src/lab")) do
+            luau.compile(fs.readFile("src/lab/"..name))
+            print("Luau OK: "..name)
+          end
+          LUA
+          /tmp/lune-bin/lune run /tmp/lab-check.luau
+      - name: Build standalone place
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
+          unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
+          chmod +x /tmp/rojo-bin/rojo
+          /tmp/rojo-bin/rojo build weapons-lab.project.json -o WeaponsLab.rbxl
+      - name: Publish dedicated private lab only
+        if: (github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[create-weapons-lab-once]')) || (github.event_name == 'workflow_dispatch' && inputs.lab_place_id != '')
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          LAB_PLACE_ID: ${{ inputs.lab_place_id }}
+          CREATE_LAB: ${{ github.event_name == 'push' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[create-weapons-lab-once]') }}
+        run: python3 deploy/publish_lab.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WeaponsLab
+          path: |
+            WeaponsLab.rbxl
+            weapons-lab-ids.json

@@ -393,3 +393,6 @@ Coal/charcoal interchangeable in all crafting costs via shared recipe accounting
 Ancestral fists send avatar-forward aim. Preserve maul server-authoritative facing and all damage values. Regression tests validate attack dispatch; live gameplay remains to be checked.
 
 Preserved the private branch’s pre-existing maul camera dispatch; no production-only maul behavior is promoted into the private branch.
+
+### Ancestral fists animation polish
+Replace unstable dual hand IK with symmetric anatomical joint curves. Latch descent on the server and blend through impact and recovery. No change to launch velocity, damage, range, cooldown, or other weapon animation. Live visual verification still required.

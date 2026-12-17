@@ -67,6 +67,8 @@ Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,f
      b=point:Lerp(a+Vector3.new(0,-1.8,0),u); active=u<1; sag=.12
     else
      b=origin+dir*math.min(range,t*f.OutSpeed); active=true; sag=.10
+    if e.release~=release then e.release=release; e.releaseFrom=e.lastHead or b end
+    if t<.075 then b=e.releaseFrom:Lerp(b,math.clamp(t/.075,0,1)) end
     end
     spin=t*18
    end
@@ -76,7 +78,7 @@ Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,f
    local orbit=r.CFrame.RightVector*math.cos(angle)*radius+r.CFrame.LookVector*math.sin(angle)*radius
    b=b:Lerp(a+orbit+Vector3.yAxis*(.35+math.sin(angle)*.33),u); sag=.12; spin=angle; active=u>.6
   end
-  e.trail.Enabled=active; draw(e,a,b,sag,spin)
+  e.lastHead=b; e.trail.Enabled=active; draw(e,a,b,sag,spin)
  end
  for c in pairs(cache) do if not seen[c] then forget(c) end end
 end)

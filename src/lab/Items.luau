@@ -118,7 +118,7 @@ Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end
-Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=1.15,Windup=.16,OutSpeed=74,ReturnSpeed=112,Recovery=.48,MoveFactor=.56,Radius=.68}
+Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=1.15,Windup=.16,OutSpeed=74,ReturnSpeed=112,Recovery=.75,MoveFactor=.56,Radius=.68}
 function Items.flailRange(held)
  local f=Items.Flail; local t=math.clamp((held-f.Windup)/f.ChargeTime,0,1)
  return f.MinRange+(f.MaxRange-f.MinRange)*t

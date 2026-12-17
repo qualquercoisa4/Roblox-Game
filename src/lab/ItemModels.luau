@@ -522,7 +522,7 @@ function Models.flailHead()
  local iron=Color3.fromRGB(113,124,132); local edge=Color3.fromRGB(173,184,189); local darkIron=Color3.fromRGB(62,72,80)
  local core=part(m,"Core",Vector3.new(.91,.91,.91),CFrame.identity,iron,Enum.Material.Metal,Enum.PartType.Ball)
  for _,axis in ipairs({Vector3.xAxis,Vector3.yAxis,Vector3.zAxis,-Vector3.xAxis,-Vector3.yAxis,-Vector3.zAxis}) do
-  local cf=CFrame.lookAt(axis*.50,axis)
+  local cf=CFrame.lookAt(axis*.50,axis,if math.abs(axis.Y)>.9 then Vector3.xAxis else Vector3.yAxis)
   part(m,"Rivet",Vector3.new(.35,.35,.17),cf,darkIron,Enum.Material.Metal)
   for _,side in ipairs({-1,1}) do wedge(m,"Spike",Vector3.new(.24,.36,.44),cf*CFrame.new(side*.105,0,-.19)*CFrame.Angles(0,side*math.pi/2,0),edge,Enum.Material.Metal) end
  end

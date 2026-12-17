@@ -945,6 +945,9 @@ local function flailDirection(screen)
  if d.Magnitude<.2 then d=hr.CFrame.LookVector end
  return d.Unit
 end
+UIS.InputChanged:Connect(function(input)
+ if flailInput and input==flailInput and input.UserInputType==Enum.UserInputType.Touch then flailAim=point(input) end
+end)
 local function endFlail(cancel)
  if not flailInput then return end
  local screen=if flailInput.UserInputType==Enum.UserInputType.MouseButton1 then UIS:GetMouseLocation() else flailAim

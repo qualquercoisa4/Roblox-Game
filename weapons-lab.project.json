@@ -1,0 +1,330 @@
+{
+  "name": "BlankWildsWeaponsLab",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false,
+        "StreamingMinRadius": 256,
+        "StreamingTargetRadius": 448,
+        "FallenPartsDestroyHeight": -800
+      }
+    },
+    "ServerScriptService": {
+      "World": {
+        "$path": "src/lab/Lab.server.luau"
+      },
+      "Chunks": {
+        "$path": "src/world/Chunks.luau"
+      },
+      "Edits": {
+        "$path": "src/world/Edits.luau"
+      },
+      "WorldStore": {
+        "$path": "src/shared/WorldStore.luau"
+      },
+      "ForestV1": {
+        "$path": "src/world/ForestV1.luau"
+      },
+      "GeneratorV1": {
+        "$path": "src/world/GeneratorV1.luau"
+      },
+      "GeneratorVersions": {
+        "$path": "src/shared/GeneratorVersions.luau"
+      },
+      "WorldLayout": {
+        "$path": "src/shared/WorldLayout.luau"
+      },
+      "BiomeCatalog": {
+        "$path": "src/world/BiomeCatalog.luau"
+      },
+      "Coast": {
+        "$path": "src/world/Coast.luau"
+      },
+      "Survival": {
+        "$path": "src/lab/Survival.luau"
+      },
+      "TreeBits": {
+        "$path": "src/shared/TreeBits.luau"
+      },
+      "CatalogAssets": {
+        "$path": "src/world/CatalogAssets.luau"
+      },
+      "Caves": {
+        "$path": "src/world/Caves.luau"
+      },
+      "CaveLayout": {
+        "$path": "src/world/CaveLayout.luau"
+      },
+      "Minerals": {
+        "$path": "src/world/Minerals.luau"
+      },
+      "Benches": {
+        "$path": "src/world/Benches.luau"
+      },
+      "Buildings": {
+        "$path": "src/world/Buildings.luau"
+      },
+      "WorldDirectory": {
+        "$path": "src/shared/WorldDirectory.luau"
+      },
+      "Achievements": {
+        "$path": "src/world/Achievements.luau"
+      },
+      "Creatures": {
+        "$path": "src/lab/Creatures.luau"
+      },
+      "Cartography": {
+        "$path": "src/world/Cartography.luau"
+      },
+      "FreeMode": {
+        "$path": "src/world/FreeMode.luau"
+      },
+      "DeepCaves": {
+        "$path": "src/world/DeepCaves.luau"
+      },
+      "GenerationHistory": {
+        "$path": "src/shared/GenerationHistory.luau"
+      },
+      "MixedCaveLayout": {
+        "$path": "src/world/MixedCaveLayout.luau"
+      },
+      "SnowRuins": {
+        "$path": "src/world/SnowRuins.luau"
+      },
+      "BossScaling": {
+        "$path": "src/world/BossScaling.luau"
+      },
+      "Jungle": {
+        "$path": "src/world/Jungle.luau"
+      },
+      "Bees": {
+        "$path": "src/lab/Bees.luau"
+      },
+      "ForestProgress": {
+        "$path": "src/world/ForestProgress.luau"
+      },
+      "ForestKing": {
+        "$path": "src/lab/ForestKing.luau"
+      },
+      "AncestralCombat": {
+        "$path": "src/world/AncestralCombat.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "WorldHUD": {
+          "$path": "src/world/World.client.luau"
+        },
+        "SurvivalUI": {
+          "$path": "src/lab/Survival.client.luau"
+        },
+        "SwimController": {
+          "$path": "src/world/Swim.client.luau"
+        },
+        "ResourceEffects": {
+          "$path": "src/world/ResourceEffects.client.luau"
+        },
+        "SwordEffects": {
+          "$path": "src/world/SwordEffects.client.luau"
+        },
+        "CreatureArt": {
+          "$path": "src/world/CreatureArt.client.luau"
+        },
+        "LightBudget": {
+          "$path": "src/world/LightBudget.client.luau"
+        },
+        "Sprint": {
+          "$path": "src/world/Sprint.client.luau"
+        },
+        "BeeArt": {
+          "$path": "src/world/BeeArt.client.luau"
+        },
+        "ForestKingArtClient": {
+          "$path": "src/world/ForestKing.client.luau"
+        },
+        "SacredTreeArtClient": {
+          "$path": "src/world/SacredTree.client.luau"
+        },
+        "SFXController": {
+          "$path": "src/shared/SFXController.client.luau"
+        },
+        "TreeCompanion": {
+          "$path": "src/world/TreeCompanion.client.luau"
+        },
+        "CharacterMotion": {
+          "$path": "src/shared/CharacterMotion.client.luau",
+          "Actions": {
+            "$path": "src/world/CharacterActions.luau"
+          }
+        },
+        "LabPanel": {
+          "$path": "src/lab/Lab.client.luau"
+        }
+      },
+      "StarterCharacterScripts": {
+        "Health": {
+          "$path": "src/world/Health.server.luau"
+        }
+      },
+      "$properties": {
+        "CameraMinZoomDistance": 0.5,
+        "CameraMaxZoomDistance": 32,
+        "EnableMouseLockOption": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 15,
+        "Brightness": 2,
+        "Ambient": [
+          0.39,
+          0.43,
+          0.37
+        ],
+        "OutdoorAmbient": [
+          0.57,
+          0.62,
+          0.55
+        ],
+        "ExposureCompensation": -0.1,
+        "EnvironmentDiffuseScale": 0.5,
+        "EnvironmentSpecularScale": 0,
+        "GlobalShadows": true,
+        "FogStart": 99999,
+        "FogEnd": 100000,
+        "FogColor": [
+          0.67,
+          0.72,
+          0.72
+        ]
+      }
+    },
+    "ReplicatedStorage": {
+      "WorldScale": {
+        "$path": "src/shared/WorldScale.luau"
+      },
+      "Items": {
+        "$path": "src/shared/Items.luau"
+      },
+      "CharacterGait": {
+        "$path": "src/shared/CharacterGait.luau"
+      },
+      "SacredRewards": {
+        "$path": "src/shared/SacredRewards.luau"
+      },
+      "Inventory": {
+        "$path": "src/shared/Inventory.luau"
+      },
+      "ItemModels": {
+        "$path": "src/shared/ItemModels.luau"
+      },
+      "WaterSurface": {
+        "$path": "src/shared/WaterSurface.luau"
+      },
+      "Recipes": {
+        "$path": "src/shared/Recipes.luau"
+      },
+      "OreRules": {
+        "$path": "src/shared/OreRules.luau"
+      },
+      "Placement": {
+        "$path": "src/shared/Placement.luau"
+      },
+      "FurnaceRules": {
+        "$path": "src/shared/FurnaceRules.luau"
+      },
+      "Language": {
+        "$path": "src/shared/Language.luau"
+      },
+      "BuildModels": {
+        "$path": "src/shared/BuildModels.luau"
+      },
+      "BuildRules": {
+        "$path": "src/shared/BuildRules.luau"
+      },
+      "ChestRules": {
+        "$path": "src/shared/ChestRules.luau"
+      },
+      "AchievementRules": {
+        "$path": "src/shared/AchievementRules.luau"
+      },
+      "FoodRules": {
+        "$path": "src/shared/FoodRules.luau"
+      },
+      "FacetedGeometry": {
+        "$path": "src/shared/FacetedGeometry.luau"
+      },
+      "CombatRules": {
+        "$path": "src/shared/CombatRules.luau"
+      },
+      "ArmorModels": {
+        "$path": "src/shared/ArmorModels.luau"
+      },
+      "WorldCycle": {
+        "$path": "src/shared/WorldCycle.luau"
+      },
+      "NaturalWorld": {
+        "$path": "src/shared/NaturalWorld.luau"
+      },
+      "VisibilityRules": {
+        "$path": "src/shared/VisibilityRules.luau"
+      },
+      "MapRules": {
+        "$path": "src/shared/MapRules.luau"
+      },
+      "HUDLayout": {
+        "$path": "src/shared/HUDLayout.luau"
+      },
+      "FreePass": {
+        "$path": "src/shared/FreePass.luau"
+      },
+      "CommandRules": {
+        "$path": "src/shared/CommandRules.luau"
+      },
+      "DeepLayout": {
+        "$path": "src/shared/DeepLayout.luau"
+      },
+      "LayerRules": {
+        "$path": "src/shared/LayerRules.luau"
+      },
+      "FenceRules": {
+        "$path": "src/shared/FenceRules.luau"
+      },
+      "PaintingArt": {
+        "$path": "src/shared/PaintingArt.luau"
+      },
+      "RuinRules": {
+        "$path": "src/shared/RuinRules.luau"
+      },
+      "AccessoryModels": {
+        "$path": "src/shared/AccessoryModels.luau"
+      },
+      "DifficultyRules": {
+        "$path": "src/shared/DifficultyRules.luau"
+      },
+      "ForestKingArt": {
+        "$path": "src/shared/ForestKingArt.luau"
+      },
+      "ForestKingMotion": {
+        "$path": "src/shared/ForestKingMotion.luau"
+      },
+      "WildsSFX": {
+        "$path": "src/shared/WildsSFX.luau"
+      },
+      "CharacterRig": {
+        "$path": "src/shared/CharacterRig.luau"
+      },
+      "CharacterEffects": {
+        "$path": "src/shared/CharacterEffects.luau"
+      },
+      "InterfaceMotion": {
+        "$path": "src/shared/InterfaceMotion.luau"
+      },
+      "LocalShards": {
+        "$path": "src/shared/LocalShards.luau"
+      }
+    }
+  }
+}

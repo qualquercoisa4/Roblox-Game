@@ -1,0 +1,135 @@
+-- Dedicated, ephemeral combat sandbox. Never connects to world saves or teleport destinations.
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local Run=game:GetService("RunService")
+local V=Vector3.new
+workspace:SetAttribute("WeaponsLab",true)
+workspace:SetAttribute("WorldReady",false)
+workspace:SetAttribute("WorldName","Weapons Lab")
+workspace:SetAttribute("WorldMode","PvE")
+workspace:SetAttribute("WildsDifficulty","Survivor")
+workspace:SetAttribute("WildsGameMode","survival")
+workspace:SetAttribute("WildsFreeWorld",true)
+workspace:SetAttribute("WildsElapsed",0)
+workspace:SetAttribute("WildsNight",false)
+workspace:SetAttribute("GenerationProgress",1)
+workspace:SetAttribute("SaveStatus","Laboratório — sem salvamento")
+Players.CharacterAutoLoads=false
+local function event(name)
+ local e=Instance.new("RemoteEvent"); e.Name=name; e.Parent=RS; return e
+end
+local remote=event("WeaponsLabEvent")
+event("FreeModeEvent")
+local worldEvent=event("WorldEvent")
+local Chunk=require(script.Parent.Chunks)
+local Forest=require(script.Parent.ForestV1)
+local Edits=require(script.Parent.Edits)
+local Survival=require(script.Parent.Survival)
+local Creatures=require(script.Parent.Creatures)
+local King=require(script.Parent.ForestKing)
+local Bees=require(script.Parent.Bees)
+local Difficulty=require(RS.DifficultyRules)
+workspace:SetAttribute("WildsDifficulty",Difficulty.Default)
+local terrain=workspace.Terrain
+terrain:Clear()
+local zones={
+ {V(-64,-4,-64),Enum.Material.Grass},
+ {V(64,-4,-64),Enum.Material.Sand},
+ {V(-64,-4,64),Enum.Material.Snow},
+ {V(64,-4,64),Enum.Material.Rock},
+}
+for _,zone in ipairs(zones) do terrain:FillBlock(CFrame.new(zone[1]),V(128,8,128),zone[2]) end
+local decor=Instance.new("Folder"); decor.Name="ArenaObstacles"; decor.Parent=workspace
+local function block(name,pos,size,mat,col)
+ local x=Instance.new("Part"); x.Name=name; x.Anchored=true; x.Size=size; x.Position=pos; x.Material=mat; x.Color=col; x.Parent=decor; return x
+end
+local function tree(at,scale)
+ local m=Forest.decorative(1,at,scale or 1,0,false); m.Parent=decor; return m
+end
+for _,pos in ipairs({V(-105,0,-80),V(-80,0,-105),V(-45,0,-70),V(-95,0,-35),V(-35,0,-105),V(-70,0,-35)}) do tree(pos,1) end
+for _,pos in ipairs({V(44,3,-76),V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V(-39,3,95)}) do block("Boulder",pos,V(9,6,8),Enum.Material.Rock,Color3.fromRGB(107,103,97)) end
+block("Wall",V(82,5,40),V(3,10,28),Enum.Material.Slate,Color3.fromRGB(102,104,104))
+block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,104))
+local entries={}
+local function inBounds(x,z) return x>=-2 and x<2 and z>=-2 and z<2 end
+Chunk.land=inBounds; Chunk.valid=inBounds; Chunk.has=inBounds
+Chunk.height=function() return 0 end
+Chunk.biome=function(x,z) return if z<0 then (if x<0 then "forest" else "desert") else (if x<0 then "snow" else "forest") end end
+Chunk.entry=function(x,z) return entries[x..":"..z] end
+Chunk.entries=function() return entries end
+Edits.init({},10000,{},{},{})
+local record={seed=12345,drops={},benches={},buildings={},edits={},forestKing={}}
+local ready,last={},{}
+local function allowed(p) return ready[p]==true and p:GetAttribute("WildsSpawnReady")==true end
+Survival.init(record,nil,allowed,function() end)
+Survival.start()
+workspace:SetAttribute("WorldReady",true)
+local spawn=V(0,4,0)
+local function add(p)
+ if ready[p] then return end
+ ready[p]=true
+ p:SetAttribute("WildsLayer","surface"); p:SetAttribute("WildsGameMode","survival")
+ p:SetAttribute("WildsSpawnReady",false)
+ Survival.add(p,nil)
+ p.CharacterAdded:Connect(function(c)
+  local h=c:WaitForChild("Humanoid",10); local root=c:WaitForChild("HumanoidRootPart",10)
+  if not h or not root then return end
+  h.MaxHealth=50; h.Health=50; c:PivotTo(CFrame.new(spawn)); p:SetAttribute("WildsSpawnReady",true)
+  local ff=c:FindFirstChildOfClass("ForceField"); if ff then ff:Destroy() end
+  h.Died:Connect(function() p:SetAttribute("WildsSpawnReady",false); task.delay(2,function() if p.Parent and p.Character==c then p:LoadCharacter() end end) end)
+ end)
+ p:LoadCharacter()
+end
+Players.PlayerAdded:Connect(add)
+Players.PlayerRemoving:Connect(function(p) ready[p]=nil; last[p]=nil; Survival.remove(p) end)
+for _,p in ipairs(Players:GetPlayers()) do task.spawn(add,p) end
+worldEvent.OnServerEvent:Connect(function(p,action) if action=="save" or action=="nativeSave" or action=="return" then worldEvent:FireClient(p,"Laboratório: nenhum mundo é salvo.") end end)
+local hostTrees={}
+local function clear()
+ King.labClear(); Creatures.labClear(); Bees.labClear()
+ for _,m in ipairs(hostTrees) do m:Destroy() end; table.clear(hostTrees)
+end
+local function respond(p,msg) remote:FireClient(p,msg) end
+local function spawnAt(p,kind)
+ local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart"); if not root then return nil end
+ local offset=Vector3.new(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z)
+ offset=if offset.Magnitude>.01 then offset.Unit else V(0,0,-1)
+ local d=if kind=="forest_king" then 38 elseif kind=="abyss_slime" then 22 else 16
+ local at=root.Position+offset*d
+ return V(math.clamp(at.X,-104,104),0,math.clamp(at.Z,-104,104))
+end
+remote.OnServerEvent:Connect(function(p,action,id)
+ if not allowed(p) or type(action)~="string" or os.clock()-(last[p] or -10)<.22 then return end
+ last[p]=os.clock()
+ if action=="weapon" and type(id)=="string" then
+  respond(p,if Survival.labEquip(p,id) then "Equipado." else "Não foi possível equipar.")
+ elseif action=="spawn" and type(id)=="string" then
+  local count=0; for _ in pairs(Creatures.targets()) do count+=1 end
+  if count>=40 then respond(p,"Limite de 40 criaturas atingido."); return end
+  local at=spawnAt(p,id); if not at then return end
+  local ok=false
+  if id=="forest_king" then ok=King.labSpawn(at)
+  elseif id=="bee" then
+   if #workspace.WildsBees:GetChildren()>=20 then respond(p,"Limite de enxames atingido."); return end
+   ok=Bees.swarm(p,at+V(0,4,0))
+  elseif id=="carnivore" then
+   local m=tree(at,1.7); m.Name="LabCarnivore_"..tostring(os.clock()); m:SetAttribute("CarnivoreAnchor",at+V(3,19,0)); table.insert(hostTrees,m); ok=Creatures.labSpawn(id,at,m)
+  else ok=Creatures.labSpawn(id,at) end
+  respond(p,if ok then "Invocado." else "Invocação indisponível.")
+ elseif action=="clear" then clear(); respond(p,"Arena limpa.")
+ elseif action=="heal" then local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid"); if h then h.Health=h.MaxHealth end; Survival.resetHunger(p); Survival.labRefill(p); respond(p,"Vida, fome, mana e munição restauradas.")
+ elseif action=="immortal" then
+  local mode=if p:GetAttribute("WildsGameMode")=="free" then "survival" else "free"; p:SetAttribute("WildsGameMode",mode)
+  respond(p,if mode=="free" then "Invulnerabilidade ativada." else "Invulnerabilidade desativada.")
+ elseif action=="home" and p.Character then p.Character:PivotTo(CFrame.new(spawn))
+ end
+end)
+task.spawn(function()
+ while true do
+  for p in pairs(ready) do
+   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+   if root and (root.Position.Y< -12 or math.abs(root.Position.X)>126 or math.abs(root.Position.Z)>126) then p.Character:PivotTo(CFrame.new(spawn)); root.AssemblyLinearVelocity=Vector3.zero end
+  end
+  task.wait(.5)
+ end
+end)

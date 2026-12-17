@@ -22,6 +22,8 @@ local rank=rules.rank
 local rng=Random.new()
 local live,timers={},{}
 local folder,loot,dirty
+local soulCapture,allyTargets
+function M.setSoulHooks(capture,targets) soulCapture,allyTargets=capture,targets end
 local plants={}
 local nextPlantScan=0
 local plantCfg=Combat.Plant
@@ -193,6 +195,16 @@ function M.init(fn,onDirty)
  loot=function(id,n,at) fn(id,if id=="pressure_core" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
 end
 function M.targets() return live end
+function M.moveAlly(e,dt,goal,speed,players,now,jump)
+ local delta=planar(goal-e.feet); local dir=unit(delta)
+ if delta.Magnitude>.3 then dir=pursue(e,goal,dir,players,now); e.dir=dir end
+ local velocity=dir*math.min(speed,delta.Magnitude/math.max(dt,.001))+Vector3.new(0,if jump and e.grounded then jump else e.velocity.Y,0)
+ move(e,dt,velocity,players)
+end
+function M.repel(m,origin)
+ local e=live[m]; if not e or e.hp<=0 or e.kind=="forest_king" or e.kind=="abyss_slime" or e.kind=="carnivore" then return end
+ e.recoil=math.max(e.recoil or 0,.26); e.velocity=unit(planar(e.root.Position-origin))*18+Vector3.new(0,7,0); e.grounded=false; e.hit=true
+end
 function M.aimPoint(e,origin)
  if e.kind~="forest_king" then return e.root.Position end
  local cf=e.root.CFrame; local p=cf:PointToObjectSpace(origin); local half=e.root.Size*.5-Vector3.new(.25,.25,.25)
@@ -235,7 +247,7 @@ end
 function M.hostFelled(tree,cx,cz,attacker)
  if not tree:GetAttribute("CarnivoreAnchor") then return end
  local m=plants[tree] or spawnPlant(tree,cx,cz)
- if m and live[m] then killPlant(m,live[m]) end
+ if m and live[m] then local e=live[m]; if e.hp>0 and attacker and soulCapture then soulCapture(attacker,e.kind,e.root.Position) end; killPlant(m,e) end
 end
 local function plantWet(p)
  local pos=p.root.Position
@@ -347,7 +359,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  if e.kind=="forest_king" then return King.hit(m,amount,attacker,weapon) end
  if e.kind=="carnivore" then
   e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp); m:SetAttribute("HitAt",workspace:GetServerTimeNow())
-  if e.hp<=0 then killPlant(m,e) end
+  if e.hp<=0 then if attacker and soulCapture then soulCapture(attacker,e.kind,e.root.Position) end; killPlant(m,e) end
   return true
  end
  local firstHit=e.hp==(m:GetAttribute("MaxHealth") or e.hp)
@@ -376,6 +388,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
   local at=e.root.Position
+  if attacker and soulCapture then soulCapture(attacker,e.kind,at) end
   if e.kind=="abyss_slime" then audio("abyssDeath",at) elseif e.kind=="slime" or e.kind=="cave_slime" then audio("slimeDeath",at) elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then audio("skeletonDeath",at) end
   if attacker then Achievements.record(attacker,e.kind) end
   if e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
@@ -600,6 +613,16 @@ local function updateShots(dt,players,now)
   local delta=s.v*dt+Vector3.new(0,-s.gravity*.5*dt*dt,0)
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={folder}; q.IgnoreWater=true
   local hit=workspace:Spherecast(s.p.Position,s.radius,delta,q)
+  -- Allies have non-queryable roots so player attacks do not collide with them.
+  local ally,allyDistance=nil,if hit then hit.Distance else delta.Magnitude
+  for _,v in ipairs(players) do if v.ally and v.layer==s.layer and v.hum.Health>0 and delta.Magnitude>.001 then
+   local offset=v.root.Position-s.p.Position; local along=math.clamp(offset:Dot(delta.Unit),0,delta.Magnitude)
+   if along<=allyDistance and (offset-delta.Unit*along).Magnitude<=math.min(v.root.Size.X,v.root.Size.Y)*.48+s.radius then ally,allyDistance=v,along end
+  end end
+  if ally then
+   if now>=(ally.p:GetAttribute("WildsMobHitUntil") or 0) then ally.p:SetAttribute("WildsMobHitUntil",now+.85); ally.hum:TakeDamage(s.damage*rules.damage) end
+   s.p:Destroy(); table.remove(shots,i); continue
+  end
   if hit then
    for _,victim in ipairs(players) do
     if victim.layer==s.layer and hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
@@ -755,7 +778,7 @@ local function tickLandingWaves(dt,players,now)
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
      v.hum:TakeDamage(w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
-     v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass)
+     if not v.ally then v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass) end
     end
    elseif dist<previous-2.5 then w.hit[v.p]=true end
   end
@@ -769,6 +792,7 @@ function M.tick(contexts)
   local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local root=c and c:FindFirstChild("HumanoidRootPart")
   if p.Parent and root and h and h.Health>0 and not p:GetAttribute("WildsTransition") then local layer=p:GetAttribute("WildsLayer") or "surface"; local info={p=p,char=c,root=root,hum=h,layer=layer}; table.insert(allPlayers,info); if layer=="surface" then table.insert(players,info) end end
  end
+ if allyTargets then for _,v in ipairs(allyTargets()) do table.insert(allPlayers,v); if v.layer=="surface" then table.insert(players,v) end end end
  updateShots(dt,allPlayers,now)
  tickLandingWaves(dt,allPlayers,now)
  local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0

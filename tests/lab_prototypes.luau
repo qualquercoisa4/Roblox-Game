@@ -1,0 +1,12 @@
+local I=require("../src/lab/Items")
+local recipes=require("../src/lab/Recipes")
+assert(I.Definitions.bone_daggers.dual and I.Definitions.bone_daggers.damage<I.Definitions.iron_daggers.damage)
+assert(I.Definitions.bone_daggers.interval==I.Definitions.iron_daggers.interval)
+local s=I.maulConfig("stone_maul")
+assert(s.DirectDamage<I.Maul.DirectDamage and s.Radius<I.Maul.Radius and I.maulDamage(5,s)==0 and I.maulDamage(2,s)==16)
+assert(I.Necromancy.SkeletonHP==20 and I.Necromancy.Respawn==8)
+local hp,damage=I.soulStats("abyss_slime"); assert(hp==56 and damage==8)
+assert(not I.soulStats("forest_king") and not I.soulStats("hare") and not I.soulStats("penguin"))
+local n=0; for _,r in ipairs(recipes) do if r.id=="dead_grimoire" or r.id=="stone_maul" or r.id=="bone_daggers" then n+=1; assert(r.station=="bench") end end
+assert(n==3)
+print("Prototype equipment, recipes, stone maul and soul balancing OK")

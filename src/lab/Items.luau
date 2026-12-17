@@ -1,5 +1,8 @@
 local Items={}
 Items.Definitions={
+ bone_daggers={name="Adagas de Osso",kind="weapon",max=1,model="bone_daggers",damage=5,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Adagas primitivas de osso, rápidas e de curto alcance."},
+ stone_maul={name="Marreta de Pedra",kind="weapon",max=1,model="stone_maul",damage=16,slam=true,interval=1.75,description="Esmaga o ponto de impacto; a pequena onda apenas repele inimigos."},
+ dead_grimoire={name="Grimório dos Mortos",kind="weapon",max=1,model="dead_grimoire",damage=5,summon=true,interval=.7,description="Esqueleto permanente enquanto equipado. Captura a última alma hostil derrotada; use para materializá-la."},
  iron_flail={name="Mangual de ferro",kind="weapon",max=1,model="iron_flail",damage=22,flail=true,interval=.78,description="Segure para girar e aumentar o alcance. Solte para arremessar. Impacto de ferro que repele inimigos próximos."},
  sacred_fruit={name="Fruta Sagrada",kind="food",max=1,model="sacred_fruit",eatTime=1.2,hunger=4,description="Libera um quarto espaço de acessório permanentemente, uma vez por jogador neste mundo."},
  forest_heart={name="Coração da Floresta",kind="material",max=99,model="forest_heart",description="Essência da Árvore Sagrada, obtida após vencer o Forest King."},
@@ -142,7 +145,26 @@ function Items.flailReturnTime(distance)
  local f=Items.Flail; return math.clamp(distance/f.ReturnSpeed,f.MinReturnTime,.34)
 end
 Items.Maul={Windup=1.05,Cooldown=1.75,Reach=5.5,DirectRadius=4,Radius=20,WaveTime=.52,DirectDamage=24,WaveDamage=12}
-function Items.maulDamage(distance) return if distance<=Items.Maul.DirectRadius then Items.Maul.DirectDamage elseif distance<=Items.Maul.Radius then Items.Maul.WaveDamage else 0 end
+Items.StoneMaul={Windup=1.05,Cooldown=1.75,Reach=4.5,DirectRadius=3.25,Radius=7,WaveTime=.30,DirectDamage=16,WaveDamage=0}
+function Items.maulConfig(id) return if id=="stone_maul" then Items.StoneMaul else Items.Maul end
+function Items.maulDamage(distance,cfg) cfg=cfg or Items.Maul; return if distance<=cfg.DirectRadius then cfg.DirectDamage elseif distance<=cfg.Radius then cfg.WaveDamage else 0 end
+Items.Necromancy={SkeletonHP=20,SkeletonDamage=5,SkeletonScale=.75,Respawn=8,SoulHealth=.4,SoulDamage=.3,SoulScale=.8,SoulCooldown=6,Range=38,Leash=55}
+-- Base species values, independent of difficulty scaling. Excludes passive animals and primary bosses.
+Items.SoulSpecies={
+ slime={name="Slime",hp=15,damage=4,reach=3.5,period=1.15,speed=12},
+ cave_slime={name="Slime da caverna",hp=8,damage=2,reach=3,period=.85,speed=15},
+ abyss_slime={name="Slime Abissal",hp=140,damage=26,reach=9,period=2.8,speed=8},
+ skeleton={name="Esqueleto",hp=24,damage=9,reach=5,period=1.1,speed=11},
+ frozen_skeleton={name="Esqueleto congelado",hp=20,damage=9,reach=22,period=1.6,speed=10},
+ boar={name="Javali",hp=16,damage=12,reach=5,period=1.5,speed=17},
+ carnivore={name="Planta carnívora",hp=48,damage=90,reach=6,period=2.8,speed=9},
+ bee={name="Enxame",hp=12,damage=3,reach=4,period=1.15,speed=19},
+}
+function Items.soulStats(kind)
+ local d=Items.SoulSpecies[kind]; if not d then return nil end
+ -- Carnivore has an exceptional ambush hit; cap the summoned variant.
+ return math.max(4,math.floor(d.hp*Items.Necromancy.SoulHealth+.5)),math.max(1,math.min(14,math.floor(d.damage*Items.Necromancy.SoulDamage+.5)))
+end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
 local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
@@ -161,9 +183,9 @@ function Items.info(id)
  local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
  local lines={types[d.kind] or d.kind}
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
- if d.slam then table.insert(lines,"Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
+ if d.slam then table.insert(lines,if id=="stone_maul" then "Onda de choque: repulsão sem dano" else "Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
  if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" else "Mana: 5 por disparo") end
- if d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
+ if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then

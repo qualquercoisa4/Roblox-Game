@@ -113,6 +113,9 @@
       },
       "IronFlail": {
         "$path": "src/lab/IronFlail.luau"
+      },
+      "Necromancy": {
+        "$path": "src/lab/Necromancy.luau"
       }
     },
     "StarterPlayer": {
@@ -133,7 +136,7 @@
           "$path": "src/world/SwordEffects.client.luau"
         },
         "CreatureArt": {
-          "$path": "src/world/CreatureArt.client.luau"
+          "$path": "src/lab/CreatureArt.client.luau"
         },
         "LightBudget": {
           "$path": "src/world/LightBudget.client.luau"
@@ -167,6 +170,9 @@
         },
         "FlailVisual": {
           "$path": "src/lab/FlailVisual.client.luau"
+        },
+        "PrototypeFX": {
+          "$path": "src/lab/PrototypeFX.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -230,7 +236,7 @@
         "$path": "src/shared/WaterSurface.luau"
       },
       "Recipes": {
-        "$path": "src/shared/Recipes.luau"
+        "$path": "src/lab/Recipes.luau"
       },
       "OreRules": {
         "$path": "src/shared/OreRules.luau"

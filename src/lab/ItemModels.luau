@@ -157,6 +157,38 @@ local function ancestral(kind,icon)
  m.PrimaryPart=root; return m
 end
 function Models.make(kind,icon)
+ if kind=="stone_maul" then
+  local m=Instance.new("Model"); m.Name=kind
+  local gray=Color3.fromRGB(111,116,108); local pale=Color3.fromRGB(157,160,148)
+  local function p(n,size,x,y,z,col,mat) return part(m,n,size,CFrame.new(x,y,z),col,mat) end
+  local root=p("Grip",Vector3.new(.35,.85,.35),0,0,0,dark,Enum.Material.Fabric)
+  p("OakShaft",Vector3.new(.31,3.0,.31),0,1.25,0,wood,Enum.Material.Wood)
+  for i=0,4 do p("Lash",Vector3.new(.44,.105,.44),0,.12+i*.15,0,Color3.fromRGB(148,118,78),Enum.Material.Fabric) end
+  p("StoneHead",Vector3.new(2.65,1.22,1.17),0,2.95,0,gray,Enum.Material.Slate)
+  for _,side in ipairs({-1,1}) do
+   p("StrikeFace",Vector3.new(.30,1.38,1.30),side*1.25,2.95,0,pale,Enum.Material.Slate)
+   p("HeadBinding",Vector3.new(.18,1.34,1.28),side*.38,2.95,0,Color3.fromRGB(124,94,61),Enum.Material.Fabric)
+   wedge(m,"ChiseledCorner",Vector3.new(.32,.28,1.12),CFrame.new(side*.96,3.56,0)*CFrame.Angles(0,0,side*.18),pale,Enum.Material.Slate)
+  end
+  local a=Instance.new("Attachment"); a.Name="MaulSupportGrip"; a.Position=Vector3.new(0,.62,0); a.Parent=root
+  m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
+ end
+ if kind=="dead_grimoire" then
+  local m=Instance.new("Model"); m.Name=kind
+  local function p(n,size,x,y,z,col,mat) return part(m,n,size,CFrame.new(x,y,z),col,mat) end
+  local cover=Color3.fromRGB(55,42,49); local bone=Color3.fromRGB(213,205,181); local blue=Color3.fromRGB(115,204,235)
+  local root=p("Spine",Vector3.new(.27,1.25,.34),0,0,0,cover,Enum.Material.Fabric)
+  for _,side in ipairs({-1,1}) do
+   p("LeatherCover",Vector3.new(.88,1.22,.13),side*.46,0,.04,cover,Enum.Material.Fabric)
+   p("OldPages",Vector3.new(.81,1.10,.16),side*.46,0,-.09,bone,Enum.Material.SmoothPlastic)
+   for i=1,5 do p("Ink",Vector3.new(.48,.025,.022),side*.46,.42-i*.14,-.19,Color3.fromRGB(89,74,67),Enum.Material.SmoothPlastic) end
+  end
+  p("Skull",Vector3.new(.39,.37,.13),-.46,.05,-.24,bone,Enum.Material.SmoothPlastic)
+  p("Jaw",Vector3.new(.24,.16,.12),-.46,-.20,-.24,bone,Enum.Material.SmoothPlastic)
+  for _,x in ipairs({-.56,-.36}) do p("SoulEye",Vector3.new(.08,.085,.035),x,.09,-.32,blue,Enum.Material.Neon) end
+  p("Rune",Vector3.new(.20,.20,.045),.46,.10,-.22,blue,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,math.pi/4)
+  m.PrimaryPart=root; return m
+ end
  if kind=="iron_flail" then
   local m=Instance.new("Model"); m.Name=kind
   local iron=Color3.fromRGB(120,134,140); local edge=Color3.fromRGB(188,199,199); local darkIron=Color3.fromRGB(63,72,78)
@@ -274,17 +306,18 @@ function Models.make(kind,icon)
    local endcap=p("TFacet",Vector3.new(.24,.34,.30),side*1.1,3.88,0,Color3.fromRGB(215,235,255),Enum.Material.Neon); endcap.CFrame*=CFrame.Angles(0,0,math.pi/4)
   end
   p("Tip",Vector3.new(.38,.49,.21),0,4.07,0,blue,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,math.pi/4)
- elseif kind=="iron_daggers" then
+ elseif kind=="iron_daggers" or kind=="bone_daggers" then
+  local bone=kind=="bone_daggers"; local steel=if bone then Color3.fromRGB(199,190,165) else steel; local edge=if bone then Color3.fromRGB(235,226,204) else edge; local material=if bone then Enum.Material.SmoothPlastic else Enum.Material.Metal
   local function dagger(x,z,angle)
    local function piece(n,size,y,col,mat)
     local a=p(n,size,x,y,z,col,mat); a.CFrame=CFrame.new(x,0,z)*CFrame.Angles(0,0,angle)*CFrame.new(0,y,0); return a
    end
    local grip=piece("DaggerGrip",Vector3.new(.23,.58,.23),0,dark,Enum.Material.Wood)
-   piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,Enum.Material.Metal)
-   piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,Enum.Material.Metal)
-   piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,Enum.Material.Metal)
-   piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,Enum.Material.Metal).CFrame*=CFrame.Angles(0,0,.45)
-   piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,Enum.Material.Metal)
+   piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,material)
+   piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,material)
+   piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,material)
+   piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,material).CFrame*=CFrame.Angles(0,0,.45)
+   piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,material)
    return grip
   end
   root=dagger(0,0,if icon then -.24 else 0)

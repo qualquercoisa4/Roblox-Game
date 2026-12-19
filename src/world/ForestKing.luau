@@ -58,10 +58,10 @@ local function setRoot()
  local pose=Motion.sample(e.clip,math.max(0,workspace:GetServerTimeNow()-e.started))
  local jump=pose.root.Y*SCALE
  local cf=CFrame.lookAt(e.pos+offset+V(0,jump,0),e.pos+offset+V(0,jump,0)+e.dir)
- e.root.CFrame=cf
+ if e.root.CFrame~=cf then e.root.CFrame=cf end
  e.feet=e.pos
- e.model:SetAttribute("GroundY",e.pos.Y)
- e.model:SetAttribute("KingHeading",e.dir)
+ if e.model:GetAttribute("GroundY")~=e.pos.Y then e.model:SetAttribute("GroundY",e.pos.Y) end
+ if e.model:GetAttribute("KingHeading")~=e.dir then e.model:SetAttribute("KingHeading",e.dir) end
 end
 local function clip(id)
  e.clip=id; e.started=workspace:GetServerTimeNow(); e.prev=-.001; e.hitPlayers={}; e.jumpIndex=-1; e.from=nil; e.goal=nil; e.treeCut=false
@@ -184,7 +184,7 @@ local function face(at,dt)
 end
 local function treeNear()
  local best,dist=nil,60
- for x=math.floor(e.pos.X/64)-1,math.floor(e.pos.X/64)+1 do for z=math.floor(e.pos.Z/64)-1,math.floor(e.pos.Z/64)+1 do
+ for x=math.floor((e.pos.X-15.6)/64),math.floor((e.pos.X+15.6)/64) do for z=math.floor((e.pos.Z-15.6)/64),math.floor((e.pos.Z+15.6)/64) do
   local entry=Chunk.entry(x,z)
   if entry then for _,m in ipairs(entry.folder:GetChildren()) do
    if m:IsA("Model") and m.Name:sub(1,5)=="Tree_" and not m:GetAttribute("AncestralTree") and not m:GetAttribute("JungleTree") and not m:GetAttribute("PlantedStage") and not m:GetAttribute("Falling") then
@@ -222,14 +222,16 @@ local function projectile(kind,at,heading,target)
  if kind=="spit" then velocity=unit(target-at)*speed end
  table.insert(shots,{kind=kind,model=m,pos=at,vel=velocity,dir=heading,age=0,hit={}})
 end
+local shotRay=RaycastParams.new(); shotRay.FilterType=Enum.RaycastFilterType.Exclude; shotRay.RespectCanCollide=true; shotRay.IgnoreWater=true
 local function tickShots(dt,list)
+ if #shots==0 then return end
+ local excluded={folder}; for _,v in ipairs(list) do table.insert(excluded,v.c) end; shotRay.FilterDescendantsInstances=excluded
  for i=#shots,1,-1 do
   local s=shots[i]; s.age+=dt; local before=s.pos; local nextAt=before+s.vel*dt; local dead=s.age>(if s.kind=="spit" then 2 else 3)
   if s.kind=="direct" then s.vel-=V(0,80*dt,0) end
   if s.kind=="roll" then local g=ground(nextAt); if g then nextAt=V(nextAt.X,g.Y+2.8,nextAt.Z) else dead=true end end
   local seg=nextAt-before
-  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; local excluded={folder}; for _,v in ipairs(list) do table.insert(excluded,v.c) end; q.FilterDescendantsInstances=excluded; q.RespectCanCollide=true; q.IgnoreWater=true
-  if seg.Magnitude>.01 and workspace:Raycast(before,seg,q) then dead=true end
+    if seg.Magnitude>.01 and workspace:Raycast(before,seg,shotRay) then dead=true end
   for _,v in ipairs(list) do
    local d=v.root.Position-before; local along=math.clamp(d:Dot(unit(seg)),0,seg.Magnitude)
    if not dead and not s.hit[v.p] and (d-unit(seg)*along).Magnitude<(if s.kind=="spit" then 2.5 else 7.5) then
@@ -406,3 +408,4 @@ function B.tick(contexts,dt)
  e.record.p=arr(e.pos); setRoot()
 end
 return B
+

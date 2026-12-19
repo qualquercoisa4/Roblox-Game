@@ -91,6 +91,7 @@ local function add(m,skip,id)
    local cf=p.CFrame
    table.insert(parts,p); table.insert(original,CFrame.new(cf.Position*scale)*cf.Rotation)
    table.insert(region,joint); table.insert(frames,p.CFrame); p.Size*=scale
+   p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
   end
  end
 end
@@ -229,7 +230,7 @@ end
  local function update(dt,now,distance)
   local targetBase=worldBase(model,root)
   base=base:Lerp(targetBase,1-math.exp(-dt*26))
-  if now-last<(if distance>105 then 1/18 else 1/30) then return end
+  if now-last<(if distance>160 then 1/12 elseif distance>105 then 1/18 else 1/30) then return end
   local id,start=parse(model); local t=math.max(0,now-start)
   local pose=Motion.sample(id,if id=="idle" then now%120 else t)
   local recent=now-last<.24
@@ -376,3 +377,4 @@ Run.RenderStepped:Connect(function(dt)
   fill.Size=UDim2.fromScale(ratio,1); health.Text=string.format("%d / %d",math.ceil(hp),max)
  else displayed=nil end
 end)
+

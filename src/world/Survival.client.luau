@@ -741,9 +741,7 @@ local function attack(target,screen)
    if not hr then return end
    lastSwing=os.clock(); remote:FireServer("attack",target,hr.CFrame.LookVector)
   else
-   local cam=workspace.CurrentCamera; if not cam then return end
-   local dir=if screen then cam:ViewportPointToRay(screen.X,screen.Y).Direction else cam.CFrame.LookVector
-   lastSwing=os.clock(); remote:FireServer("attack",target,dir)
+   lastSwing=os.clock(); remote:FireServer("attack",target)
   end
   return
  end
@@ -1122,3 +1120,4 @@ player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(function() if 
 player:GetPropertyChangedSignal("LocaleId"):Connect(function() if open and Language.choice()=="auto" then refresh() end end)
 -- Localize streamed cave prompts too; no translation of player-created names.
 game:GetService("ProximityPromptService").PromptShown:Connect(function(prompt) Language.bindPrompt(prompt) end)
+

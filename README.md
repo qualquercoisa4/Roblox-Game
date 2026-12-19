@@ -1,4 +1,12 @@
-# Blank Wilds 0.1.49
+# Blank Wilds 0.1.64 — integration candidate
+
+### Production hotfix (main only)
+- Replaced campfire audio with a long natural fire loop at normal playback speed.
+- Bounded asynchronous pursuit paths and persistent obstacle detours; maul impacts follow avatar facing.
+- River visuals use full-depth noncolliding strips without changing saved terrain or surface elevations.
+- Reduced Forest King charge scans, redundant replication, projectile query allocations and distant rig updates; disabled decorative rig shadow/collision updates and cleared stale sacred-tree fall transforms.
+- Private test branch unchanged by creator request. Live device performance, audio and old-world seams require in-game verification.
+
 
 ## 0.0.8
 Fix dry inner coast, continuous ocean ring and shore slope; keep custom water parts. Common cave layer ported from Blank Pixel Game 7 0.9.9.28 cave_layout.gd and forest.gd: 28–46 m seeded room spacing, irregular lobed chambers, parent-linked backbone with 27% extra links, curved variable corridors, variable floor/crown, hub selection and 6x6 chunk entrance candidates. Godot FastNoiseLite replaced by Luau noise, terrain mesh adapted to Roblox 4-stud voxels. Persist entrance candidate plan, protect known explored/edited chunks and nearby bases, no subbiomes. Real circular shafts and ladders with automatic descent or F/touch prompt; return via same passage, separate streamed layer and saved position. No mining yet. Older pre-exploration saves have unknown historical visits, but recorded edits are protected. Runtime geometry and performance require actual Roblox tests.
@@ -404,3 +412,17 @@ Replace unstable dual hand IK with symmetric anatomical joint curves. Latch desc
 - Remove full-depth visible liquid blocks (private branch already uses .12-stud surfaces); use a single water generation path even for protected historical river-valley chunks, shared with map samples. Existing terrain geometry remains intact; some historically disconnected channels cannot be reshaped without affecting saved terrain.
 - Devlog only; automated migration tests added to world_layout. Pending CI and live Roblox verification of old saves, walls-first/roof-first builds, meadow appearance and mobile performance. Production not approved.
 - Initial private CI compiled every Luau source and passed the new revision-9 world-layout test. Updated the separate cave-layout regression's expected current surface revision to 9 (cave/deep revisions remain 2). Re-run pending.
+
+
+### Production 0.1.61 — Approved full release
+Creator explicitly approved promotion on 2026-12-16. Promote the full tested private tree at `db52589eefb135e6a3da4fcc79a6f0d6e3f29fb6` (private workflow 49841594431 succeeded), including animation/UI/audio polish, post-iron weapon tuning, camera facing lock, cave collision, respawn, Forest King missed grab, cooking and independent furnace sessions. Production routes and Free Mode entitlement unchanged; private routing and perks remain build-time-only in the test publisher. No save copying. Production deployment pending workflow confirmation. Automated validation and private publication passed; live device and multiplayer validation not independently performed.
+
+### Production combat hotfix — Ancestral fists
+Fix confirmed attack-dispatch failure: ancestral fists transmit avatar-forward aim. Validated in private commit 6ca3141fb3b8bbec172c2ed8377b7e1c3808e674, workflow 49973227698. Existing maul behavior and damage preserved. Abyss wave layer fix is lab-only. Live gameplay not independently tested.
+
+### Production hotfix — Ancestral fists motion
+Creator requested animation repair for both production and lab. Apply only fist motion changes tested in private commit 113679eb220e68440b44c2141612fdac75e20785 (workflow 49978097439 succeeded), also published independently in Weapons Lab version 11. No launch physics, damage, range, cooldown, other weapon, or save changes. Live visual verification remains outstanding.
+
+
+### 0.1.64 — Reconciliation before production
+Preserve production-only campfire, bounded pathfinding, maul facing, Forest King and sacred-tree performance changes in private staging. Preserve camp slime ambush, expanded inventory, recipe guide, expedition content and optimized trees/tools from private. Deliberately retain thin river visuals and revision-9 world generation instead of the prior full-depth production water. Private publish and complete CI required before promoting; no test IDs or perks promoted.

@@ -31,7 +31,10 @@ local function build(e)
   if g:IsA("Model") then
    local at=g:GetPivot(); local parts={}
    for _,p in ipairs(g:GetDescendants()) do
-    if p:IsA("BasePart") then table.insert(parts,{part=p,cf=at:ToObjectSpace(p.CFrame),size=p.Size}) end
+    if p:IsA("BasePart") then
+     p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false
+     table.insert(parts,{part=p,cf=at:ToObjectSpace(p.CFrame),size=p.Size})
+    end
    end
    local group={name=g.Name,at=at,scale=-1,parts=parts,index=tonumber(g.Name:match("(%d+)$"))}
    table.insert(groups,group); byName[g.Name]=group
@@ -162,6 +165,7 @@ Run.Heartbeat:Connect(function()
    local angle=math.pi*.49*u*u-.034*strain
    local cf=e.at*CFrame.fromAxisAngle(axis,angle)
    e.light.Brightness=2*(1-smooth(.42,1,u)); e.motes.Rate=8*(1-smooth(.12,.90,u))
+   table.clear(e.frames)
    for i,frame in ipairs(e.fallFrames) do e.frames[i]=cf*frame end
    workspace:BulkMoveTo(e.fallParts,e.frames,Enum.BulkMoveMode.FireCFrameChanged)
    if u>.9 and not e.shed then
@@ -180,3 +184,4 @@ Run.Heartbeat:Connect(function()
   end
  end
 end)
+

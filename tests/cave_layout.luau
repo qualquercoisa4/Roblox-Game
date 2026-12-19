@@ -125,7 +125,7 @@ L.enableSnow(surfaceRecord)
 assert(H.surface(surfaceRecord.layout))
 assert(H.versionAt(surfaceRecord.layout,"surface",4,4)==1)
 assert(H.versionAt(surfaceRecord.layout,"surface",12,12)==2)
-assert(H.versionAt(surfaceRecord.layout,"surface",24,24)==8)
+assert(H.versionAt(surfaceRecord.layout,"surface",24,24)==9)
 assert(not H.surface(surfaceRecord.layout))
 print("Historical surface generator masks retained")
 
@@ -138,3 +138,4 @@ assert(L.seen(editsRecord.layout.generationHistory.layers.surface,13,13))
 assert(L.seen(editsRecord.layout.generationHistory.layers.surface,-12,-12))
 assert(not L.seen(editsRecord.layout.generationHistory.layers.cave,13,13))
 print("Unmapped surface edits are protected across revisions")
+

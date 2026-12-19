@@ -23,7 +23,7 @@ local function oldProfile(cx,cz)
  local p=Layout.patchAt(layout,cx,cz)
  if not p then return nil end
  local pr=profiles[p]
- if cx==p.minX or cx==p.maxX or cz==p.minZ or cz==p.maxZ then return {height=pr.height,surface=pr.surface} end
+ if cx==p.minX or cx==p.maxX or cz==p.minZ or cz==p.maxZ then return {height=pr.height,surface=pr.surface,mapWater=pr.mapWater} end
  return pr
 end
 local function oldHeight(x,z,base)

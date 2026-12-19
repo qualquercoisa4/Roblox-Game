@@ -49,7 +49,18 @@ local function intersects(p,k,a,o,ok,oa,eps)
  end
  return true
 end
+-- A floor can sit flush inside the upper edge of a wall. It must never
+-- intersect a wall at arbitrary heights or allow duplicate floors.
+local function flushFloor(p,k,a,o,ok,oa)
+ if not floor(k) or not wall(ok) or math.abs(p.Y+Shapes.sizes[k].Y-(o.Y+Shapes.sizes[ok].Y))>=.06 then return false end
+ local q=basis(a):VectorToObjectSpace(o-p)
+ local edge=M/2-D/2
+ -- Only permit the intentional rim join, never a wall cutting through a floor.
+ return (math.abs(math.abs(q.X)-edge)<.10 and math.abs(q.Z)<.10 and math.abs(math.cos(a-oa))<.01)
+     or (math.abs(math.abs(q.Z)-edge)<.10 and math.abs(q.X)<.10 and math.abs(math.sin(a-oa))<.01)
+end
 local function conflict(p,k,a,o,ok,oa,inv,oinv)
+ if flushFloor(p,k,a,o,ok,oa) or flushFloor(o,ok,oa,p,k,a) then return false end
  if k=="wood_triangle" and ok==k and inv~=oinv and (p-o).Magnitude<.06 and math.abs(math.sin((a-oa)/2))<.001 then return false end
  if panel(k) and panel(ok) then
   if p.Y+H<=o.Y+.1 or o.Y+H<=p.Y+.1 then return false end
@@ -112,7 +123,24 @@ function R.candidate(character,k,hit,step,inverted,layer)
  local hr=character and character:FindFirstChild("HumanoidRootPart")
  if not hr or (hr.Position-hit.Position).Magnitude>26 then return nil end
  local p,n=hit.Position,hit.Normal; local target=owner(hit.Instance); local tk=target and kind(target)
- local turn=step*math.pi/12; local a=turn; local support=target; local center; local mount="floor"
+ local turn=step*math.pi/12; local a=turn; local support=target; local center; local flushFallback; local mount="floor"
+ -- The module grid angle is not the individual wall's angle (perpendicular
+ -- walls belong to the same square). Reuse it for both floors and walls.
+ local function onWallFloor(m)
+  a=(m:GetAttribute("ModuleAngle") or yaw(m))+turn
+  p=y(module(m),top(m)-Shapes.sizes[k].Y); flushFallback=p
+  -- Respect a neighbouring legacy floor already placed on top of its wall.
+  -- New work is flush by default; existing construction is never moved.
+  local best=B+.1
+  for _,f in ipairs(nearby(p,24)) do if floor(kind(f)) then
+   local q=basis(a):VectorToObjectSpace(base(f)-p)
+   local delta=top(f)-top(m)
+   local adjacent=(math.abs(math.abs(q.X)-M)<.12 and math.abs(q.Z)<.12) or (math.abs(math.abs(q.Z)-M)<.12 and math.abs(q.X)<.12)
+   if adjacent and math.abs(delta)<best and delta>=-.06 then
+    best=math.abs(delta); p=y(p,top(f)-Shapes.sizes[k].Y)
+   end
+  end end
+ end
  local function onFloor(m)
   local o=base(m); local rot=basis(yaw(m)); local localP=rot:VectorToObjectSpace(p-o); local e=edge(localP)
   center=y(o,top(m)); a=yaw(m)+(if e%2==1 then math.pi/2 else 0)+turn
@@ -155,9 +183,10 @@ function R.candidate(character,k,hit,step,inverted,layer)
    else
     p=o+rot:VectorToWorldSpace(dirs[edge(q)]*M)
     if tk=="wood_roof" then p=y(p,top(target)-B)
+    elseif target:GetAttribute("BuildSupport") then p=y(p,top(target)-B)
     else p=terrain(character,p,k,a,layer,true); support=nil end
    end
-  elseif target and wall(tk) then p=y(module(target),top(target)); a=yaw(target)+turn
+  elseif target and wall(tk) then onWallFloor(target)
   elseif hit.Instance==workspace.Terrain then
    local best=5.4; local snap
    for _,m in ipairs(nearby(p,64)) do if kind(m)=="wood_foundation" then
@@ -173,6 +202,18 @@ function R.candidate(character,k,hit,step,inverted,layer)
   elseif target and wall(tk) then
    if n.Y>.65 or p.Y-base(target).Y>=H-1.68 or k=="wood_triangle" then
     p=base(target)+V(0,if k=="wood_triangle" and inverted and n.Y<-.65 then -H else H,0); a=yaw(target)+turn; center=y(module(target),p.Y)
+    if wall(k) then
+     -- A pre-existing raised (legacy) floor takes priority over the direct
+     -- wall stack. Match its walkable surface, regardless of click order.
+     local original=p; local best=B+.07
+     for _,f in ipairs(nearby(p,19)) do if floor(kind(f)) then
+      local q=basis(yaw(f)):VectorToObjectSpace(original-base(f))
+      local delta=top(f)-original.Y
+      if delta>.06 and delta<best and math.abs(q.X)<=M/2+.06 and math.abs(q.Z)<=M/2+.06 then
+       best=delta; p=y(original,top(f)); center=y(center,p.Y); support=f
+      end
+     end end
+    end
    else
     local f=target:GetAttribute("BuildSupport")
     local folder=workspace:FindFirstChild("PlacedBuildings"); local m=f and folder and folder:FindFirstChild(f)
@@ -194,8 +235,11 @@ function R.candidate(character,k,hit,step,inverted,layer)
   if not target then return nil end
   local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o); a=yaw(target)+turn
   if wall(tk) then
-   a=(target:GetAttribute("ModuleAngle") or yaw(target))+turn
-   p=y(module(target),if ramp(k) and n.Y<.65 and q.Y<H*.7 then o.Y else top(target))
+   if k=="wood_roof" then onWallFloor(target)
+   else
+    a=(target:GetAttribute("ModuleAngle") or yaw(target))+turn
+    p=y(module(target),if n.Y<.65 and q.Y<H*.7 then o.Y else top(target))
+   end
   elseif tk=="wood_roof" then p=if k=="wood_roof" then o+rot:VectorToWorldSpace(dirs[edge(q)]*M) else y(o,top(target))
   elseif tk=="wood_foundation" and ramp(k) then p=y(o,top(target))
   elseif ramp(tk) then
@@ -225,7 +269,9 @@ function R.candidate(character,k,hit,step,inverted,layer)
   elseif hit.Instance==workspace.Terrain and n.Y>.78 then p=terrain(character,p,k,a,layer,false); support=nil
   else return nil end
  end
- if not p or not clear(character,p,k,a,support,inverted) then return nil end
+ if not p or not clear(character,p,k,a,support,inverted) then
+  if flushFallback and clear(character,flushFallback,k,a,support,inverted) then p=flushFallback else return nil end
+ end
  return {p=p,angle=a,center=center or p,support=support, mount=mount,inverted=k=="wood_triangle" and inverted==true,moduleAngle=if center and support then (support:GetAttribute("ModuleAngle") or yaw(support)) else a}
 end
 function R.fencePreview(m,c,k)

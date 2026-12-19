@@ -530,4 +530,59 @@ function M.mixed8(seed,bounds,frozen,versionAt,baseRevision)
  local previous=if baseRevision then M.mixed(seed,bounds,frozen,version7,baseRevision) else M.new(seed,bounds,frozen,nil,nil,7)
  return M.mixed(seed,bounds,frozen,versionAt,7,8,previous)
 end
+-- Revision 9: forest meadow subregions, retaining the exact revision-8
+-- climate, river routes, and earlier mixed surface. Blend only new land.
+function M.plains(seed,bounds,old,versionAt)
+ local cache={}; local count=0
+ local shift=seed%8191*.137
+ local function weight(x,z)
+  local cx,cz=math.floor(x/64),math.floor(z/64)
+  if versionAt(cx,cz)<9 then return 0 end
+  local k=key(cx,cz); local near=cache[k]
+  if near==nil then
+   if count>=4096 then table.clear(cache); count=0 end
+   near={}
+   for dx=-3,3 do for dz=-3,3 do
+    if versionAt(cx+dx,cz+dz)<9 then near[#near+1]={cx+dx,cz+dz} end
+   end end
+   if #near==0 then near=false end
+   cache[k]=near; count+=1
+  end
+  if not near then return 1 end
+  local d=math.huge
+  for _,p in ipairs(near) do
+   local dx=math.max(p[1]*64-x,0,x-(p[1]+1)*64)
+   local dz=math.max(p[2]*64-z,0,z-(p[2]+1)*64)
+   d=math.min(d,dx*dx+dz*dz)
+  end
+  return smooth(0,192,math.sqrt(d))
+ end
+ local model=table.clone(old)
+ function model.plain(x,z)
+  local t=weight(x,z)
+  if t<=0 or old.biome(x,z)~="forest" then return 0 end
+  local coast=math.min(x-bounds.minX*64,(bounds.maxX+1)*64-x,z-bounds.minZ*64,(bounds.maxZ+1)*64-z)
+  if coast<180 or old.protect(x,z)<.95 then return 0 end
+  local d,w=old.river(x,z)
+  -- Stay outside river banks, including the widest possible bed blend.
+  local water=smooth(w+176,w+240,d)
+  if water<=0 then return 0 end
+  local field=math.noise(x/420+shift,z/420-shift,83)*.78+math.noise(x/190+shift,z/190,91)*.22
+  local meadow=smooth(-.18,.10,field)
+  if meadow<=0 then return 0 end
+  -- Fade near nonforest edges to avoid an abrupt plateau on biome boundaries.
+  local forest=0
+  for dx=-1,1 do for dz=-1,1 do if old.biome(x+dx*64,z+dz*64)=="forest" then forest+=1 end end end
+  return t*old.protect(x,z)*water*smooth(180,300,coast)*meadow*(forest/9)^3
+ end
+ function model.height(x,z,base,isCoast)
+  local h=old.height(x,z,base,isCoast)
+  if isCoast then return h end
+  local t=model.plain(x,z)
+  if t==0 then return h end
+  local gentle=42+math.noise(x/700+shift,z/700,99)*8
+  return mix(h,gentle,t*.96)
+ end
+ return model
+end
 return M

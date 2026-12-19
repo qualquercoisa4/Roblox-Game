@@ -238,7 +238,7 @@ for _,width in ipairs({4096,8192,16384}) do
 end
 local oldRecord={seed=12345,width=4096,layout=Layout.new(4096,false)}
 History.prepare(oldRecord); Layout.enableNatural(oldRecord); Layout.enableSnow(oldRecord); History.surface(oldRecord.layout)
-assert(History.versionAt(oldRecord.layout,"surface",24,24)==8 and not History.surface(oldRecord.layout))
+assert(History.versionAt(oldRecord.layout,"surface",24,24)==9 and not History.surface(oldRecord.layout))
 print("Balanced biome quotas, deterministic fields, river routes and legacy revision passed")
 
 -- Organic river revision: retain quota fields and old worlds, and validate the
@@ -288,7 +288,7 @@ for _,revision in ipairs({5,6}) do
  History.note(r.layout,"surface",20,20,0)
  assert(History.surface(r.layout))
  assert(History.versionAt(r.layout,"surface",20,20)==revision)
- assert(History.versionAt(r.layout,"surface",24,24)==8)
+ assert(History.versionAt(r.layout,"surface",24,24)==9)
  assert(not History.prepare(r) and not History.surface(r.layout))
 end
 print("Organic rivers: reproducibility, curvature, variable widths, water and old revisions passed")
@@ -342,7 +342,7 @@ History.note(migrated.layout,"surface",4,4,0)
 assert(History.surface(migrated.layout))
 assert(migrated.layout.surfaceBaseRevision==6)
 assert(History.versionAt(migrated.layout,"surface",4,4)==6 and History.versionAt(migrated.layout,"surface",-12,12)==6)
-assert(History.versionAt(migrated.layout,"surface",-24,-24)==8)
+assert(History.versionAt(migrated.layout,"surface",-24,-24)==9)
 local b=migrated.layout.bounds
 local frozen=function(x,z) return Layout.seen({explored=migrated.layout.natural.protected},x,z) end
 local old=Natural.new(migrated.seed,b,frozen,nil,nil,6)
@@ -362,7 +362,7 @@ assert(mixed.biome(-1500,-1500)==new.biome(-1500,-1500))
 assert(mixed.weight(320,288)==0 and mixed.weight(384,288)>0 and mixed.weight(384,288)<1)
 assert(math.abs(mixed.height(319.99,288,65,false)-mixed.height(320.01,288,65,false))<.2)
 History.note(migrated.layout,"surface",-24,-24,0)
-assert(not History.surface(migrated.layout) and History.versionAt(migrated.layout,"surface",-24,-24)==8)
+assert(not History.surface(migrated.layout) and History.versionAt(migrated.layout,"surface",-24,-24)==9)
 print("Connected regional biomes, legacy surface protection and new-side migration passed")
 
 -- Macro-provinces: broad main areas and repeated regions, no tiny noise mosaic.
@@ -432,3 +432,31 @@ newRecord.layout.biomeRevision=8
 History.prepare(newRecord); Layout.enableNatural(newRecord); Layout.enableSnow(newRecord)
 assert(History.surface(newRecord.layout) and not newRecord.layout.surfaceMigrated8 and not History.surface(newRecord.layout))
 print("Macro-climate provinces, main biome areas, retained rivers and nested surface migration passed")
+
+-- Revision 9 is additive: old terrain and rivers are exactly unchanged,
+-- while fresh forest clearings have a lower local relief and stay away from beds.
+local rec={width=4096,seed=7,layout=Layout.new(4096,false)}
+rec.layout.biomeRevision=8
+History.prepare(rec); Layout.enableNatural(rec); Layout.enableSnow(rec)
+History.upgrade(rec.layout,"surface",8,8)
+History.note(rec.layout,"surface",0,0,1)
+assert(History.surface(rec.layout) and History.versionAt(rec.layout,"surface",0,0)==8)
+local bounds=rec.layout.bounds
+local base=Natural.new(rec.seed,bounds,function() return false end,nil,nil,8)
+local meadow=Natural.plains(rec.seed,bounds,base,function(cx,cz) return History.versionAt(rec.layout,"surface",cx,cz) end)
+assert(meadow.height(32,32,53,false)==base.height(32,32,53,false))
+assert(not History.surface(rec.layout))
+local plains=0
+for x=-1800,1800,32 do for z=-1800,1800,32 do
+ local t=meadow.plain(x,z)
+ assert(t>=0 and t<=1)
+ if t>.75 then
+  plains+=1
+  assert(base.biome(x,z)=="forest")
+  assert(math.abs(meadow.height(x,z,65,false)-meadow.height(x,z,35,false))<9)
+ end
+ local d,w=base.river(x,z)
+ if d<w+176 then assert(t==0) end
+end end
+assert(plains>0,"No substantial flat clearings")
+print("Revision 9 meadow protection, hydrology and relief passed")

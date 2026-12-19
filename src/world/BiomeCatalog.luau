@@ -124,20 +124,7 @@ local function river(record,patch)
      if info(at.X,at.Z)<(if obj:IsA("Model") then 10 else 3) then obj:Destroy() end
     end
    end
-   -- Merge strips of four-stud cells; the voxel bank occludes their outside edges.
-   for iz=0,15 do
-    local z=cz*64+iz*4+2; local start=nil
-    for ix=0,16 do
-     local x=cx*64+ix*4+2
-     local wet=ix<16 and info(x,z)<5 and height(x,z)<level+1
-     if wet and not start then start=ix end
-     if not wet and start then
-      local length=(ix-start)*4
-      Water.create(parent,cx*64+start*4+length*.5,z,level,4,{width=length,length=4,depth=20,color=Color3.fromRGB(58,139,150),transparency=.23})
-      start=nil
-     end
-    end
-   end
+   -- Water is rendered centrally after terrain generation, including edge chunks.
   end
  }
 end

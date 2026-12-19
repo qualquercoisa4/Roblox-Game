@@ -396,3 +396,10 @@ Preserved the private branch’s pre-existing maul camera dispatch; no productio
 
 ### Ancestral fists animation polish
 Replace unstable dual hand IK with symmetric anatomical joint curves. Latch descent on the server and blend through impact and recovery. No change to launch velocity, damage, range, cooldown, or other weapon animation. Live visual verification still required.
+
+
+### Private 0.1.64 — Building levels, forest meadows, historical rivers
+- Roof/foundation on a wall uses its module orientation and a flush walkable top; direct stacked walls share that level. Intentional rim intersection is allowed, unrelated collisions remain rejected. Existing raised floors are respected when possible; no saved building positions are rewritten.
+- Surface revision 9 adds smooth broad grassy forest clearings with sparse existing tree candidates, only on previously unprotected land. It wraps the historical revision-8 model without changing climate, protected terrain, river routes, cave versions or resource IDs. Shared forest classification keeps encounters and maps consistent. River banks and coast are excluded and protected edges fade over 192 studs.
+- Remove full-depth visible liquid blocks (private branch already uses .12-stud surfaces); use a single water generation path even for protected historical river-valley chunks, shared with map samples. Existing terrain geometry remains intact; some historically disconnected channels cannot be reshaped without affecting saved terrain.
+- Devlog only; automated migration tests added to world_layout. Pending CI and live Roblox verification of old saves, walls-first/roof-first builds, meadow appearance and mobile performance. Production not approved.

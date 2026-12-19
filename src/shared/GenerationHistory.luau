@@ -1,7 +1,7 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=8,cave=2,deep=2}}
+local H={Current={surface=9,cave=2,deep=2}}
 -- Revision 7 migrates only unprotected surface chunks, unlike revisions 5/6.
 local function target(layout,which) return H.Current[which] end
 local names={"surface","cave","deep"}
@@ -113,7 +113,7 @@ function H.refresh(record)
  end
 end
 -- Seed the surface history from immutable historical natural and snow masks.
-function H.surface(layout)
+local function surface8(layout)
  local state=layout.generationHistory.layers.surface
  if state.current==8 then return false end
  if not state.current then
@@ -154,6 +154,13 @@ function H.surface(layout)
   end
  end
  return true
+end
+function H.surface(layout)
+ local state=layout.generationHistory.layers.surface
+ if state.current==9 then return false end
+ surface8(layout)
+ -- Snapshot all evidence before enabling forest clearings in new chunks.
+ return H.upgrade(layout,"surface",8,9)
 end
 function H.upgrade(layout,which,previous,current)
  local state=layout.generationHistory.layers[which]
@@ -204,3 +211,4 @@ function H.segment(x,z,ax,az,bx,bz)
  return math.sqrt((x-ax-t*dx)^2+(z-az-t*dz)^2)
 end
 return H
+

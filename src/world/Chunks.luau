@@ -43,12 +43,27 @@ local function landHeight(x,z,base)
  if factor<1 then local old=oldHeight(x,z,base); h=old+(h-old)*factor end
  return natural.height(x,z,h,false)
 end
+-- Render liquids as thin horizontal sheets, using the same bed and legacy
+-- profile for water generation and cartography. Never inject a deep visible block.
+local function wetLevel(x,z,h)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ local level=natural and natural.wet(x,z,h)
+ if not level and natural and natural.protect(x,z)>=.55 then
+  local d,w,l=natural.river(x,z)
+  if d<w+5 and h<l-.15 then level=math.floor(l*4+.5)/4 end
+ end
+ if not level and Chunk.land(cx,cz) and (not natural or natural.protect(x,z)<.90) then
+  local p=oldProfile(cx,cz)
+  if p and p.mapWater and p.mapWater(x,z,h) then level=34 end
+ end
+ return level
+end
 local function waterStrips(parent,cx,cz,height)
  -- Merge equal-height ice cells in both dimensions. Opaque slabs prevent visible internal
  -- faces and retain the exact liquid water elevation and full-depth solid collision.
  local grid,tints={},{}
  local function tint(x,z)
-  if not Chunk.land(math.floor(x/64),math.floor(z/64)) then return 0 end
+  if not natural or not Chunk.land(math.floor(x/64),math.floor(z/64)) then return 0 end
   local sum=0
   for dx=-1,1 do for dz=-1,1 do
    if natural.biome(x+dx*28,z+dz*28)=="jungle" then sum+=1 end
@@ -59,8 +74,8 @@ local function waterStrips(parent,cx,cz,height)
   grid[iz]={}; tints[iz]={}
   for ix=0,15 do
    local x,z=cx*64+ix*4+2,cz*64+iz*4+2
-   local level=natural.wet(x,z,height(x,z))
-   grid[iz][ix]=if level and Chunk.land(cx,cz) and natural.biome(x,z)=="snow" then -level else level
+   local level=wetLevel(x,z,height(x,z))
+   grid[iz][ix]=if level and Chunk.land(cx,cz) and natural and natural.protect(x,z)>=.55 and natural.biome(x,z)=="snow" then -level else level
    tints[iz][ix]=if level and grid[iz][ix]>0 then tint(x,z) else 0
   end
  end
@@ -115,13 +130,15 @@ function Chunk.init(seed,size,version,record)
  if layout.natural then
   local frozen={explored=layout.natural.protected}
   local isFrozen=function(x,z) return Layout.seen(frozen,x,z) end
+  local function version8(x,z) return math.min(8,History.versionAt(layout,"surface",x,z)) end
   if layout.surfaceMigrated8 then
-   natural=Natural.mixed8(seed,layout.bounds,isFrozen,function(x,z) return History.versionAt(layout,"surface",x,z) end,layout.surfaceBaseRevision)
+   natural=Natural.mixed8(seed,layout.bounds,isFrozen,version8,layout.surfaceBaseRevision)
   elseif layout.surfaceBaseRevision then
-   natural=Natural.mixed(seed,layout.bounds,isFrozen,function(x,z) return History.versionAt(layout,"surface",x,z) end,layout.surfaceBaseRevision)
+   natural=Natural.mixed(seed,layout.bounds,isFrozen,version8,layout.surfaceBaseRevision)
   else
-   natural=Natural.new(seed,layout.bounds,isFrozen,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=4 end,layout.generationHistory.layers.surface.current)
+   natural=Natural.new(seed,layout.bounds,isFrozen,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=3 end,function(x,z) return Layout.inside(layout.bounds,x,z) and History.versionAt(layout,"surface",x,z)>=4 end,math.min(8,layout.generationHistory.layers.surface.current))
   end
+  natural=Natural.plains(seed,layout.bounds,natural,function(x,z) return History.versionAt(layout,"surface",x,z) end)
  end
  active.init(seed,size,layout.bounds)
  Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)
@@ -141,8 +158,7 @@ function Chunk.mapSample(x,z)
  local h=Chunk.height(x,z)
  local land=Chunk.land(cx,cz)
  local biome=if land then Chunk.biome(x,z) else "beach"
- local wet=false
- if natural and natural.protect(x,z)>.90 then wet=natural.wet(x,z,h)~=nil end
+ local wet=wetLevel(x,z,h)~=nil
  if not wet and not land and h<12 then wet=true end
  if not wet and land and (not natural or natural.protect(x,z)==0) then
   local p=oldProfile(cx,cz); if p and p.mapWater then wet=p.mapWater(x,z,h) end
@@ -158,7 +174,7 @@ end
 function Chunk.paintSample(x,z)
  local h=Chunk.height(x,z); local cx,cz=math.floor(x/64),math.floor(z/64)
  local land=Chunk.land(cx,cz); local biome=if land then Chunk.biome(x,z) else "beach"
- local wet=if natural then natural.wet(x,z,h) else nil
+ local wet=wetLevel(x,z,h)
  if not wet and not land and h<12 then wet=12 end
  if not wet and land and (not natural or natural.protect(x,z)==0) then
   local p=oldProfile(cx,cz); if p and p.mapWater and p.mapWater(x,z,h) then wet=34 end
@@ -192,7 +208,13 @@ local function profile(cx,cz)
    Forest.populate(parent,x,z,sx,sz,height,function(px,pz)
     if natural.protect(px,pz)<=.55 then return true end
     local d,w=natural.river(px,pz)
-    local b=natural.biome(px,pz); return b~="desert" and b~="jungle" and d>=w+9
+    local b=natural.biome(px,pz)
+    if b=="forest" then
+     local meadow=natural.plain(px,pz)
+     local hash=math.noise(px*.73+sx,pz*.73+sz,109)*.5+.5
+     if meadow>.25 and hash<meadow*.78 then return false end
+    end
+    return b~="desert" and b~="jungle" and d>=w+9
    end,function(px,pz) return natural.biome(px,pz) end)
    for _,obj in ipairs(parent:GetChildren()) do
     if obj:IsA("Model") or obj:IsA("BasePart") then
@@ -214,7 +236,6 @@ local function profile(cx,cz)
    if History.versionAt(layout,"surface",x,z)>=4 then
     Jungle.populate(parent,x,z,sx,sz,height,function(px,pz) if natural.protect(px,pz)<.55 or natural.biome(px,pz)~="jungle" then return false end; local d,w=natural.river(px,pz); return d>=w+10 end,function(px,pz) return jungleProtected[math.floor(px/64)..":"..math.floor(pz/64)]==true end,keepDecorationParts(x,z))
    end
-   waterStrips(parent,x,z,height)
   end
  }
 end
@@ -260,6 +281,7 @@ function Chunk.generate(cx,cz)
   local already=active.has(cx,cz)
   active.generate(cx,cz,profile(cx,cz))
   if not already then
+   waterStrips(active.entries()[cx..":"..cz].folder,cx,cz,function(x,z) return landHeight(x,z,active.height) end)
    decorateAncestral(cx,cz,active.entries()[cx..":"..cz])
    Progress.decorate(cx,cz,active.entries()[cx..":"..cz])
    for _,s in ipairs(campSites) do if s.cx==cx and s.cz==cz then
@@ -298,3 +320,4 @@ function Chunk.remove(cx,cz)
  if Chunk.land(cx,cz) then active.remove(cx,cz) else Coast.remove(cx,cz) end
 end
 return Chunk
+

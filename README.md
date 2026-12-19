@@ -426,3 +426,6 @@ Creator requested animation repair for both production and lab. Apply only fist 
 
 ### 0.1.64 — Reconciliation before production
 Preserve production-only campfire, bounded pathfinding, maul facing, Forest King and sacred-tree performance changes in private staging. Preserve camp slime ambush, expanded inventory, recipe guide, expedition content and optimized trees/tools from private. Deliberately retain thin river visuals and revision-9 world generation instead of the prior full-depth production water. Private publish and complete CI required before promoting; no test IDs or perks promoted.
+
+### Production 0.1.64 — Creator-approved full release
+Approved on 2026-12-19. Promote validated private commit `141be614fff8da773cbbc68cb7054485f8492d31` (workflow 50482553627: successful CI and full private publication). The production tree is identical to that candidate except for this release note. Includes the complete expedition, inventory, construction, surface generation, river, combat and performance updates with previous production hotfixes preserved. Production lobby and survival publication requested; status pending deployment confirmation. Production routing and entitlements unchanged; no save copying. Visual/device and multiplayer playtest still not independently performed.

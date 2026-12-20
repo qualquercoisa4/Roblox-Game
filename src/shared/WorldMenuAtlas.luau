@@ -1,2 +1,2 @@
--- Original illustrated world selection art; asset ID filled by private publisher.
-return 0
+-- Original transparent world selection illustrations (Roblox Image asset).
+return 113803100266240

@@ -2,7 +2,7 @@
 
 - The illustrated Play shortcut opens a centered, responsive three-option world selector. Large original transparent world scenes, subtle dimming, entrance animation, pointer/controller hover and press feedback. Landscape three columns; portrait three rows. Close or outside tap dismisses. Back from a Play-launched submenu returns to selection; physical lobby portals retain their direct routes.
 - Removed rejected procedural achievement emblems and their catalog/test from both places. Lobby collection retains filtering and featured title with the existing general medal; individual lobby emblems and nameplate art are deferred. Survival restores the prior item-model thumbnails and completion notification. No achievement IDs, rewards or progress changed.
-- Existing creation options, saved worlds and joining behavior retained. No production release. Roblox image moderation and actual mobile visual/input testing remain pending.
+- Existing creation options, saved worlds and joining behavior retained. Private publication verified for both places. World selection illustration atlas uploaded as Roblox Image 113803100266240 (moderation Reviewing upon upload); existing shortcut images serve as fallback. No production release. Actual mobile visual/input testing remains pending.
 
 # 0.1.72 — Illustrated honors and quick world creation (private candidate)
 

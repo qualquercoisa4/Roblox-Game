@@ -395,42 +395,91 @@ local function customShell(parent,limb,size,style,set)
   if set=="necro" then p("BoneToePlate",0,-.04,-.58,.57,.23,.10,trim,matte) end
  end
 end
+-- Thin, rounded, faceted garment surfaces in the local coordinates of
+-- the animated avatar limbs. No bulky front/back slabs or rigid shoulder blocks.
+local contourPoints={{0,-1},{.62,-1},{1,-.58},{1,.58},{.62,1},{0,1},{-.62,1},{-1,.58},{-1,-.58},{-.62,-1}}
+local function contour(y,rx,rz,edge)
+ local out={}
+ for i,v in ipairs(contourPoints) do
+  local x,z=v[1]*rx,v[2]*rz
+  out[i]=V(x,if edge then edge(x,z) else y,z)
+ end
+ return out
+end
 local function desertShell(parent,limb,size,style,id)
- local p,_,rod,_,quad,ring,band=sculpt(parent,limb,size)
- local black=C(24,28,32); local lens=C(39,53,59); local blue=C(37,99,123); local trim=C(27,75,94)
+ local p,_,rod,_,quad,_,band=sculpt(parent,limb,size)
+ local black=C(24,28,32); local lens=C(39,53,59); local blue=C(45,101,125); local trim=C(30,75,97)
+ local function v(x,y,z) return V(x,y,z) end
  if id=="sunglasses" and style=="head" then
-  for _,s in ipairs({-1,1}) do
-   p("LensFrame",s*.263,.065,-.52,.50,.275,.13,black,matte,0,s*5,s*-3)
-   p("TintedLens",s*.263,.065,-.595,.405,.196,.035,lens,matte,0,s*5,s*-3)
-   p("TempleArm",s*.51,.095,-.13,.065,.075,.77,black,matte)
-   p("LensGlint",s*.263-.07,.12,-.62,.10,.022,.012,C(90,112,119),matte,0,0,18)
+  for _,side in ipairs({-1,1}) do
+   p("LensFrame",side*.263,.065,-.52,.50,.275,.13,black,matte,0,side*5,side*-3)
+   p("TintedLens",side*.263,.065,-.595,.405,.196,.035,lens,matte,0,side*5,side*-3)
+   p("TempleArm",side*.51,.095,-.13,.065,.075,.77,black,matte)
+   p("LensGlint",side*.263-.07,.12,-.62,.10,.022,.012,C(90,112,119),matte,0,0,18)
   end
   p("Bridge",0,.095,-.59,.12,.065,.065,black,matte)
  elseif id=="tank_top" and style=="chest" then
-  p("CottonFront",0,-.15,-.54,1.035,.66,.095,blue,fabric)
-  p("CottonBack",0,-.15,.54,1.035,.66,.095,blue,fabric)
-  for _,s in ipairs({-1,1}) do p("CottonSide",s*.515,-.15,0,.07,.66,1.03,blue,fabric) end
-  for _,s in ipairs({-1,1}) do
-   p("ShoulderStrap",s*.33,.35,-.43,.22,.34,.16,blue,fabric,0,0,s*-8)
-   p("BackStrap",s*.33,.35,.43,.22,.34,.16,blue,fabric,0,0,s*8)
-   p("ShoulderTop",s*.33,.49,0,.22,.09,.94,blue,fabric)
+  -- Rounded body profile, narrower waist, low front neckline, higher back.
+  local bottom=contour(-.53,.48,.515)
+  local mid=contour(-.12,.51,.527)
+  local upper=contour(0,.515,.527,function(x,z)
+   if math.abs(x)>.44 then return .07 end
+   if z<0 then return .13+.18*(math.abs(x)/.515)^2 end
+   return .28
+  end)
+  band("JerseyLower",bottom,mid,blue,matte,false)
+  band("JerseyChest",mid,upper,blue,matte,false)
+  -- Narrow shoulder straps follow the shoulder curve and leave the chest
+  -- neckline and armholes open. Four thin panels per strap, not solid boxes.
+  for _,side in ipairs({-1,1}) do
+   local function S(x,y,z) return v(x*side,y,z) end
+   local a,b=S(.23,.15,-.532),S(.395,.22,-.515)
+   local c,d=S(.37,.42,-.30),S(.23,.44,-.33)
+   local e,f=S(.35,.515,-.08),S(.22,.515,-.10)
+   local g,h=S(.35,.51,.15),S(.22,.51,.15)
+   local i,j=S(.375,.40,.34),S(.23,.42,.36)
+   local k,l=S(.395,.28,.525),S(.23,.28,.532)
+   quad("FrontStrap",a,b,c,d,blue,matte)
+   quad("StrapCurve",d,c,e,f,blue,matte)
+   quad("StrapTop",f,e,g,h,blue,matte)
+   quad("BackStrapCurve",h,g,i,j,blue,matte)
+   quad("BackStrap",j,i,k,l,blue,matte)
   end
-  for _,z in ipairs({-.59,.59}) do p("Hem",0,-.465,z,1.04,.075,.025,trim,fabric) end
-  p("Pocket",.24,-.035,-.54,.20,.20,.035,trim,fabric)
  elseif id=="tank_top" and style=="waist" then
-  for _,z in ipairs({-.54,.54}) do p("ShirtHem",0,.27,z,1.04,.42,.08,blue,fabric) end
-  for _,s in ipairs({-1,1}) do p("ShirtSide",s*.52,.27,0,.07,.42,1.04,blue,fabric) end
+  -- Fitted extension over the moving lower torso: maintain coverage
+  -- while running/crouching without blocking leg joints.
+  band("JerseyWaist",contour(-.18,.55,.57),contour(.51,.52,.54),blue,matte,false)
  elseif id=="flip_flops" and style=="boot" then
   local side=if limb and limb.Name:find("Left") then -1 else 1
-  p("RubberSole",0,-.61,-.035,1.12,.22,1.16,C(45,44,42),matte)
-  p("Footbed",0,-.49,-.035,1.10,.12,1.15,C(156,112,62),matte)
-  local toe=V(-side*.16,.13,-.46)
-  rod("ToePost",V(toe.X,-.43,toe.Z),toe,.09,trim,matte)
-  for _,s in ipairs({-1,1}) do rod("VStrap",toe,V(s*.52,-.30,.12),.12,blue,matte) end
+  local sole=C(45,44,42); local footbed=C(156,112,62)
+  -- Tapered segmented outsole to avoid the rectangular plank silhouette.
+  for _,row in ipairs({{0,.73,1.08},{-.47,.23,.91},{.43,.24,.86}}) do
+   p("RubberSole",0,-.585,row[1],row[3],.17,row[2],sole,matte)
+   p("Footbed",0,-.49,row[1],row[3],.07,row[2],footbed,matte)
+  end
+  local toe=V(-side*.17,.05,-.44)
+  rod("ToePost",V(toe.X,-.43,toe.Z),toe,.085,trim,matte)
+  for _,s in ipairs({-1,1}) do rod("VStrap",toe,V(s*.51,-.21,.10),.105,blue,matte) end
  elseif id=="flip_flops" and style=="leg" and limb and (limb.Name=="Left Leg" or limb.Name=="Right Leg") then
-  -- R6's foot is part of the full leg; keep the same thong silhouette at its base.
   p("RubberSole",0,-.54,-.07,1.1,.08,1.20,black,matte)
   for _,s in ipairs({-1,1}) do rod("VStrap",V(0,-.39,-.55),V(s*.52,-.47,.14),.10,blue,matte) end
+ end
+end
+-- The sandal slot does not replace the player's existing shorts/pants.
+-- Bare default avatars and the gallery mannequin receive lightweight
+-- sand-coloured shorts so the desert outfit is always a complete outfit.
+local function desertShorts(parent,limb)
+ local name=limb.Name
+ local _,_,_,_,_,_,band=sculpt(parent,limb,limb.Size)
+ local color=C(116,105,84); local seam=C(91,81,65)
+ if name=="LowerTorso" then
+  band("ShortsWaist",contour(-.51,.525,.545),contour(.20,.52,.54),color,matte,false)
+  band("Waistband",contour(.17,.53,.55),contour(.26,.53,.55),seam,matte,false)
+ elseif name=="LeftUpperLeg" or name=="RightUpperLeg" then
+  band("ShortsLeg",contour(-.41,.51,.515),contour(.51,.535,.535),color,matte,false)
+  band("ShortsHem",contour(-.45,.52,.525),contour(-.37,.52,.525),seam,matte,false)
+ elseif name=="Left Leg" or name=="Right Leg" then
+  band("ShortsLeg",contour(-.04,.515,.525),contour(.51,.52,.53),color,matte,false)
  end
 end
 local function bronze(parent,limb,size)
@@ -545,13 +594,48 @@ local function restore(item,character)
   end
  else item.Parent=character end
 end
+local function hidesCosmetic(item,character,gear,slot)
+ slot=slot or cosmeticSlot(item,character)
+ local id=slot and gear[slot]
+ if not id then return false end
+ if id=="tank_top" then
+  if item:IsA("Shirt") or item:IsA("ShirtGraphic") then return true end
+  if not item:IsA("Accessory") then return false end
+  local kind=item.AccessoryType.Name
+  return kind=="Shirt" or kind=="TShirt" or kind=="Jacket" or kind=="Sweater"
+ elseif id=="flip_flops" then
+  if not item:IsA("Accessory") then return false end
+  local kind=item.AccessoryType.Name
+  if kind=="LeftShoe" or kind=="RightShoe" then return true end
+  local handle=item:FindFirstChild("Handle")
+  return handle~=nil and (handle:FindFirstChild("LeftFootAttachment")~=nil or handle:FindFirstChild("RightFootAttachment")~=nil)
+ elseif id=="sunglasses" then
+  if not item:IsA("Accessory") then return false end
+  local kind=item.AccessoryType.Name
+  if kind=="Face" then return true end
+  if kind~="Unknown" then return false end
+  local handle=item:FindFirstChild("Handle")
+  return handle~=nil and (handle:FindFirstChild("FaceFrontAttachment")~=nil or handle:FindFirstChild("FaceCenterAttachment")~=nil)
+ end
+ return true
+end
+local function hasBottoms(character)
+ for _,item in ipairs(character:GetChildren()) do
+  if item:IsA("Pants") and item.PantsTemplate~="" and not item.PantsTemplate:match("://0$") then return true end
+  if item:IsA("Accessory") then
+   local kind=item.AccessoryType.Name
+   if kind=="Pants" or kind=="Shorts" or kind=="DressSkirt" then return true end
+  end
+ end
+ return false
+end
 local function syncCosmetics(character,gear)
  local state=cosmetics[character]
  -- Restore each newly uncovered region even if another armor slot remains occupied.
  if state then
   for _,item in ipairs(state.folder:GetChildren()) do
    local slot=state.slots[item] or cosmeticSlot(item,character)
-   if not slot or not gear[slot] then
+   if not hidesCosmetic(item,character,gear,slot) then
     restore(item,character); state.slots[item]=nil
    end
   end
@@ -559,7 +643,7 @@ local function syncCosmetics(character,gear)
  if not (gear.head or gear.chest or gear.legs) then return end
  for _,item in ipairs(character:GetChildren()) do
   local slot=cosmeticSlot(item,character)
-  if slot and gear[slot] then
+  if hidesCosmetic(item,character,gear,slot) then
    if not state then
     local folder=Instance.new("Folder"); folder.Name="WildsCosmeticsStash"
     state={folder=folder,slots={}}; cosmetics[character]=state
@@ -575,7 +659,14 @@ function A.apply(character,gear)
  -- Run even on cached armor fits: avatar appearance can finish loading after equipment.
  syncCosmetics(character,gear)
  local old=character:FindFirstChild("WildsArmor")
- local signature={"wrap-v4"}
+ local shorts=(gear.legs=="flip_flops" or (not gear.legs and gear.chest=="tank_top")) and not hasBottoms(character)
+ local signature={"wrap-v5",tostring(shorts)}
+ if shorts then
+  for _,name in ipairs({"LowerTorso","LeftUpperLeg","RightUpperLeg","Left Leg","Right Leg"}) do
+   local limb=character:FindFirstChild(name)
+   if limb and limb:IsA("BasePart") then table.insert(signature,name..tostring(limb.Size)) end
+  end
+ end
  for _,key in ipairs({"head","chest","legs"}) do
   table.insert(signature,tostring(gear[key]))
   if gear[key] then for _,entry in ipairs(groups[key]) do local limb=character:FindFirstChild(entry[1]); if limb and limb:IsA("BasePart") then table.insert(signature,limb.Name..tostring(limb.Size)) end end end
@@ -592,9 +683,15 @@ function A.apply(character,gear)
    end
   end
  end
- if gear.chest and (not gear.legs or gear.chest=="tank_top") then
+ if gear.chest and (not gear.legs or (gear.chest=="tank_top" and gear.legs=="flip_flops")) then
   local lower=character:FindFirstChild("LowerTorso")
   if lower and lower:IsA("BasePart") then shell(m,lower,lower.Size,"waist",gear.chest) end
+ end
+ if shorts then
+  for _,name in ipairs({"LowerTorso","LeftUpperLeg","RightUpperLeg","Left Leg","Right Leg"}) do
+   local limb=character:FindFirstChild(name)
+   if limb and limb:IsA("BasePart") then desertShorts(m,limb) end
+  end
  end
  m.Parent=character
 end

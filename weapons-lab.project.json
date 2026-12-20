@@ -15,6 +15,7 @@
       "World": {
         "$path": "src/lab/Lab.server.luau"
       },
+      "LabLayout": {"$path": "src/lab/LabLayout.luau"},
       "DesertPreview": {"$path": "src/lab/DesertPreview.luau"},
       "ArmorGallery": {
         "$path": "src/lab/ArmorGallery.luau"
@@ -170,6 +171,7 @@
             "$path": "src/lab/CharacterActions.luau"
           }
         },
+        "CartographyUI": {"$path": "src/lab/Cartography.client.luau"},
         "LabPanel": {
           "$path": "src/lab/Lab.client.luau"
         },

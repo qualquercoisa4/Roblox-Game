@@ -1233,7 +1233,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if p:GetAttribute("LabTreasurePosition") then message("O tesouro já está marcado."); return end
   p:SetAttribute("LabTreasurePosition",Desert.TreasurePosition)
   slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
-  inventory.revision+=1; send(); equip(); message("O X revela o baú escondido no deserto."); flush(); return
+  inventory.revision+=1; send(); equip(); message("Um X foi marcado no mapa do deserto."); flush(); return
  end
  if action=="useFood" then if usable() then startCook() end; return end
  if cooking[p] then stopCook(p) end

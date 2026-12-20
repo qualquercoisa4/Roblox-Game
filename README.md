@@ -405,3 +405,6 @@ Permanent surface spawn (0,0) independent of rejoin and recovery position. Death
 
 ### Production 0.1.61 — Approved full release
 Creator explicitly approved promotion on 2026-12-16. Promote the full tested private tree at `db52589eefb135e6a3da4fcc79a6f0d6e3f29fb6` (private workflow 49841594431 succeeded), including animation/UI/audio polish, post-iron weapon tuning, camera facing lock, cave collision, respawn, Forest King missed grab, cooking and independent furnace sessions. Production routes and Free Mode entitlement unchanged; private routing and perks remain build-time-only in the test publisher. No save copying. Production deployment pending workflow confirmation. Automated validation and private publication passed; live device and multiplayer validation not independently performed.
+
+### Weapons Lab — Desert preview refinement
+Lab-only: terrain-relative sandstone ruins and chest bases, fitted desert clothing with preserved trousers or fallback shorts, cartography-only treasure X, and four additional desert chunks east for the future catacomb. Existing desert equipment bonuses and loot unchanged. No main world generation or save changes. Device visual validation pending.

@@ -21,6 +21,9 @@ end
 local remote=event("WeaponsLabEvent")
 event("FreeModeEvent")
 local worldEvent=event("WorldEvent")
+local mapEvent=event("CartographyEvent")
+local Layout=require(script.Parent.LabLayout)
+local Rules=require(RS.MapRules)
 local Chunk=require(script.Parent.Chunks)
 local Forest=require(script.Parent.ForestV1)
 local Edits=require(script.Parent.Edits)
@@ -35,13 +38,16 @@ local Difficulty=require(RS.DifficultyRules)
 workspace:SetAttribute("WildsDifficulty",Difficulty.Default)
 local terrain=workspace.Terrain
 terrain:Clear()
-local zones={
- {V(-64,-4,-64),Enum.Material.Grass},
- {V(64,-4,-64),Enum.Material.Sand},
- {V(-64,-4,64),Enum.Material.Snow},
- {V(64,-4,64),Enum.Material.Rock},
-}
-for _,zone in ipairs(zones) do terrain:FillBlock(CFrame.new(zone[1]),V(128,8,128),zone[2]) end
+for _,r in ipairs(Layout.Regions) do
+ terrain:FillBlock(CFrame.new((r.minX+r.maxX)/2,-4,(r.minZ+r.maxZ)/2),V(r.maxX-r.minX,8,r.maxZ-r.minZ),Enum.Material[r.material])
+end
+local terrainRay=RaycastParams.new()
+terrainRay.FilterType=Enum.RaycastFilterType.Include
+terrainRay.FilterDescendantsInstances={terrain}; terrainRay.IgnoreWater=true
+local function groundAt(x,z)
+ local hit=workspace:Raycast(V(x,80,z),V(0,-120,0),terrainRay)
+ return if hit then hit.Position.Y else 0
+end
 local decor=Instance.new("Folder"); decor.Name="ArenaObstacles"; decor.Parent=workspace
 local function block(name,pos,size,mat,col)
  local x=Instance.new("Part"); x.Name=name; x.Anchored=true; x.Size=size; x.Position=pos; x.Material=mat; x.Color=col; x.Parent=decor; return x
@@ -53,7 +59,7 @@ for _,pos in ipairs({V(-105,0,-80),V(-80,0,-105),V(-45,0,-70),V(-95,0,-35),V(-35
 for _,pos in ipairs({V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V(-39,3,95)}) do block("Boulder",pos,V(9,6,8),Enum.Material.Rock,Color3.fromRGB(107,103,97)) end
 block("Wall",V(82,5,40),V(3,10,28),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,104))
-Desert.build(decor)
+Desert.build(decor,groundAt)
 ArmorGallery.build(decor)
 local entries={}
 local Minerals=require(script.Parent.Minerals)
@@ -63,23 +69,39 @@ local function specimen(x,z,site)
  local ore=Minerals.manekita(e.folder,V(x,.08,z),cx,cz,site,"surface"); ore:SetAttribute("LabManekita",true)
 end
 specimen(19,22,1); specimen(24,22,2)
-local function inBounds(x,z) return x>=-2 and x<2 and z>=-2 and z<2 end
+local inBounds=Layout.insideChunk
 Chunk.land=inBounds; Chunk.valid=inBounds; Chunk.has=inBounds
-Chunk.height=function() return 0 end
-Chunk.biome=function(x,z) return if z<0 then (if x<0 then "forest" else "desert") else (if x<0 then "snow" else "forest") end
+Chunk.height=groundAt
+Chunk.biome=function(x,z) local r=Layout.regionAt(x,z); return r and r.biome or "forest" end
 Chunk.entry=function(x,z) return entries[x..":"..z] end
 Chunk.entries=function() return entries end
 Edits.init({},10000,{},{},{})
 local record={seed=12345,drops={},benches={},buildings=Desert.chests(),edits={},forestKing={}}
 local ready,last={},{}
+local mapLast,mapSynced={},{}
+local mapTiles=Layout.tiles(Rules,4)
 local function allowed(p) return ready[p]==true and p:GetAttribute("WildsSpawnReady")==true end
 Survival.init(record,nil,allowed,function() end)
 Survival.start()
 workspace:SetAttribute("WorldReady",true)
-local spawn=V(0,4,0)
+local spawn=V(0,groundAt(0,0)+4,0)
+local function mapTreasure(p,focus)
+ local at=p:GetAttribute("LabTreasurePosition")
+ local marks={}
+ if typeof(at)=="Vector3" then marks.cache={at.X,at.Z} end
+ mapEvent:FireClient(p,"treasures",marks,if focus and marks.cache then marks.cache else nil)
+end
+mapEvent.OnServerEvent:Connect(function(p,action)
+ if action~="sync" or not allowed(p) or os.clock()-(mapLast[p] or -10)<2 then return end
+ mapLast[p]=os.clock(); mapSynced[p]=true
+ mapEvent:FireClient(p,"init",4,Layout.Bounds)
+ mapEvent:FireClient(p,"tiles","surface",mapTiles)
+ mapTreasure(p,false)
+end)
 local function add(p)
  if ready[p] then return end
  ready[p]=true
+ p:GetAttributeChangedSignal("LabTreasurePosition"):Connect(function() if mapSynced[p] then mapTreasure(p,true) end end)
  p:SetAttribute("WildsLayer","surface"); p:SetAttribute("WildsGameMode","survival")
  p:SetAttribute("WildsSpawnReady",false)
  Survival.add(p,nil)
@@ -93,7 +115,7 @@ local function add(p)
  p:LoadCharacter()
 end
 Players.PlayerAdded:Connect(add)
-Players.PlayerRemoving:Connect(function(p) ready[p]=nil; last[p]=nil; Survival.remove(p) end)
+Players.PlayerRemoving:Connect(function(p) ready[p]=nil; last[p]=nil; mapLast[p]=nil; mapSynced[p]=nil; Survival.remove(p) end)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(add,p) end
 worldEvent.OnServerEvent:Connect(function(p,action) if action=="save" or action=="nativeSave" or action=="return" then worldEvent:FireClient(p,"Laboratório: nenhum mundo é salvo.") end end)
 local hostTrees={}
@@ -108,7 +130,7 @@ local function spawnAt(p,kind)
  offset=if offset.Magnitude>.01 then offset.Unit else V(0,0,-1)
  local d=if kind=="forest_king" then 38 elseif kind=="abyss_slime" then 22 else 16
  local at=root.Position+offset*d
- return V(math.clamp(at.X,-104,104),0,math.clamp(at.Z,-104,104))
+ local x,z=Layout.safePosition(at.X,at.Z,12); return V(x,groundAt(x,z),z)
 end
 remote.OnServerEvent:Connect(function(p,action,id)
  if not allowed(p) or type(action)~="string" or os.clock()-(last[p] or -10)<.22 then return end
@@ -118,9 +140,13 @@ remote.OnServerEvent:Connect(function(p,action,id)
  elseif action=="armor" and type(id)=="string" then
   respond(p,if Survival.labArmor(p,id) then "Conjunto equipado." else "Conjunto indisponível.")
  elseif action=="desert" and p.Character then
-  p.Character:PivotTo(CFrame.new(Desert.Arrival,Vector3.new(66,4,-88)))
+  p.Character:PivotTo(CFrame.new(Desert.Arrival,Vector3.new(66,groundAt(66,-88)+4,-88)))
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
   respond(p,"Ruínas de Arenito.")
+ elseif action=="desertEast" and p.Character then
+  p.Character:PivotTo(CFrame.new(190,groundAt(190,-64)+4,-64))
+  local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
+  respond(p,"Área reservada para a futura Catacumba Perdida.")
  elseif action=="bracelet" then
   respond(p,if Survival.give(p,"bronze_bracelet",1,true)==1 then "Pulseira adicionada à mochila." else "Mochila cheia.")
  elseif action=="spawn" and type(id)=="string" then
@@ -148,8 +174,14 @@ task.spawn(function()
  while true do
   for p in pairs(ready) do
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   if root and (root.Position.Y< -12 or math.abs(root.Position.X)>126 or math.abs(root.Position.Z)>126) then p.Character:PivotTo(CFrame.new(spawn)); root.AssemblyLinearVelocity=Vector3.zero end
+   if root and (root.Position.Y< -12 or not Layout.within(root.Position.X,root.Position.Z,2)) then p.Character:PivotTo(CFrame.new(spawn)); root.AssemblyLinearVelocity=Vector3.zero end
   end
+  local markers={}
+  for p in pairs(mapSynced) do
+   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+   if root and allowed(p) then local at,look=root.Position,root.CFrame.LookVector; table.insert(markers,{id=p.UserId,name=p.DisplayName,x=at.X,z=at.Z,layer="surface",dx=look.X,dz=look.Z}) end
+  end
+  for p in pairs(mapSynced) do if p.Parent then mapEvent:FireClient(p,"players",markers) end end
   task.wait(.5)
  end
 end)

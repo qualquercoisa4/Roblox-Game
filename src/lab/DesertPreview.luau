@@ -1,9 +1,10 @@
--- Fixed, ephemeral four-chunk desert preview. Never included in saved world generators.
+-- Fixed, ephemeral desert preview with room for the next structure. Never included in saved world generators.
 local D={}
 local V,C=Vector3.new,Color3.fromRGB
 local stone={C(210,172,113),C(197,153,93),C(222,187,132),C(184,142,88),C(231,199,147)}
 D.TreasurePosition=V(105,.15,-103)
 D.Arrival=V(64,4,-29)
+local baseY=0
 local function chest(x,y,z,items)
  local slots=table.create(27,false)
  for i,p in ipairs(items) do slots[i]={id=p[1],n=p[2]} end
@@ -11,15 +12,25 @@ local function chest(x,y,z,items)
 end
 function D.chests()
  return {
-  lab_desert_ruin=chest(66,.15,-88,{{"bronze_bracelet",1},{"sunglasses",1},{"tank_top",1},{"flip_flops",1},{"patches",3},{"iron_bar",5},{"wood",16},{"treasure_map",1},{"coal",4},{"stone",8}}),
+  lab_desert_ruin=chest(66,baseY+.30,-88,{{"bronze_bracelet",1},{"sunglasses",1},{"tank_top",1},{"flip_flops",1},{"patches",3},{"iron_bar",5},{"wood",16},{"treasure_map",1},{"coal",4},{"stone",8}}),
   lab_desert_cache=chest(D.TreasurePosition.X,D.TreasurePosition.Y,D.TreasurePosition.Z,{{"patches",2},{"iron_ore",8},{"wood",10},{"leather",3}})
  }
 end
-function D.build(parent)
+function D.build(parent,ground)
+ -- Terrain voxels need not intersect y=0 at their rendered/collidable surface.
+ -- Sample the whole flat ruin footprint, not just the centre, before creating
+ -- any geometry; all connected masonry uses the same reference plane.
+ baseY=-math.huge
+ for x=46,84,6 do for z=-98,-58,6 do
+  baseY=math.max(baseY,ground(x,z))
+ end end
+ baseY=math.max(baseY,ground(66,-88),ground(105,-103))+.08
+ D.TreasurePosition=V(105,baseY+.30,-103)
+ D.Arrival=V(64,ground(64,-29)+4,-29)
  local model=Instance.new("Model"); model.Name="SandstoneRuins"; model.Parent=parent
  local rng=Random.new(1936)
  local function block(name,x,y,z,w,h,d,angle,col,material,collision)
-  local p=Instance.new("Part"); p.Name=name; p.Size=V(w,h,d); p.CFrame=CFrame.new(x,y,z)*CFrame.Angles(0,math.rad(angle or 0),0)
+  local p=Instance.new("Part"); p.Name=name; p.Size=V(w,h,d); p.CFrame=CFrame.new(x,baseY+y,z)*CFrame.Angles(0,math.rad(angle or 0),0)
   p.Color=col or stone[rng:NextInteger(1,#stone)]; p.Material=material or Enum.Material.Sandstone
   p.Anchored=true; p.CanCollide=collision~=false; p.CanTouch=false; p.CanQuery=collision~=false; p.CastShadow=true; p.Parent=model
   return p
@@ -56,7 +67,10 @@ function D.build(parent)
   if i%3~=1 then block("BackWallUpper",x,3.25,-96,4.75,2.06,2.8,0) end
  end
  for i=0,5 do for j=0,4 do
-  if rng:NextNumber()>.25 then block("BuriedPaving",53+i*4.7,.045,-65-j*5.7,4.55,.24,5.55,rng:NextNumber(-1,1),stone[3],nil,true) end
+  local x,z=53+i*4.7,-65-j*5.7
+  if rng:NextNumber()>.25 and (math.abs(x-66)>5 or math.abs(z+88)>5) then
+   block("WeatheredPaving",x,.14,z,4.55,.26,5.55,rng:NextNumber(-1,1),stone[3],nil,true)
+  end
  end end
  for i=1,18 do
   local x,z=65+rng:NextNumber(-23,23),-78+rng:NextNumber(-24,20)
@@ -77,6 +91,10 @@ function D.build(parent)
   ring(.48,.63,.63,C(168,94,59)); ring(1.09,.61,.77,C(186,111,69)); ring(1.57,.34,.56,C(170,97,59)); ring(1.83,.22,.39,C(112,67,46))
  end
  jar(54,-85,1.1); jar(77,-83,.85); jar(55,-69,.8)
+ -- A short visible sandstone platform ensures that both chest models have
+ -- their entire base and opening accessible above the ground.
+ block("RuinChestSlab",66,.14,-88,6,.28,5.3,0,stone[3])
+ block("CacheChestSlab",105,.14,-103,6,.28,5.3,0,stone[3])
  -- A second minor remnant conceals the destination of the lab treasure map.
  for i=0,3 do block("CacheWall",99+i*3.4,1.6,-107,3.35,3.2,2.6,0) end
  block("CachePillar",98,3,-104,2.8,6,2.8,8,stone[2])

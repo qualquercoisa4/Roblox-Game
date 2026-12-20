@@ -3,7 +3,7 @@
 - Approved 16-icon transparent atlas in lobby and survival, shared sprite rectangles, with a compact code-rendered fallback if Roblox Assets API access or moderation prevents loading. No external dependencies at runtime beyond the optional Roblox image. Wallet uses the emerald sprite.
 - 139 individual, semantically distinct achievement emblems built with neutral flat GUI geometry. Reuse the exact same renderer in the survival tree, detail, toast, lobby collection and featured player nameplate. Account list includes completed, available and all (hidden entries remain unknown); featured preview and display/remove preserve server validation.
 - Quick create: world name, size, direct green create button, and optional personalization for survival/free, difficulty, access/invites and multiplayer. Same remote arguments and default rules; existing saved worlds, configuration, deletion and joins unchanged.
-- Private Devlog only. CI validates icon catalog and full Luau/project build; in-game touch and device visual verification still required.
+- Private Devlog only. CI confirmed all 139 semantic designs, passed Luau validation and published both places. Atlas uploaded as Roblox Image 75696560069862 (moderation Reviewing at upload); keep fallback until it loads. In-game touch/device visual verification still required.
 
 # 0.1.71 — Illustrated expedition shortcuts (private candidate)
 

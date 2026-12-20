@@ -1,2 +1,2 @@
--- Image asset ID populated after uploading the approved sprite atlas.
-return 0
+-- Approved transparent shortcut sprite atlas (Roblox Image asset).
+return 75696560069862

@@ -364,6 +364,9 @@
       "CharacterEffects": {
         "$path": "src/shared/CharacterEffects.luau"
       },
+      "WildsUI": {
+        "$path": "src/shared/WildsUI.luau"
+      },
       "InterfaceMotion": {
         "$path": "src/shared/InterfaceMotion.luau"
       },

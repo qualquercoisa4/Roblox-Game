@@ -1,5 +1,6 @@
 -- BPG7-inspired north-up map. No asset permissions or EditableImage dependency.
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local Run=game:GetService("RunService")
@@ -9,7 +10,7 @@ local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local Rules=require(RS:WaitForChild("MapRules"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local Language=require(RS:WaitForChild("Language"))
-local C={bg=Color3.fromRGB(23,34,40),panel=Color3.fromRGB(19,39,34),edge=Color3.fromRGB(112,137,119),gold=Color3.fromRGB(255,243,169),text=Color3.fromRGB(239,234,219),other=Color3.fromRGB(113,212,240)}
+local C={bg=Color3.fromRGB(33,39,35),panel=UI.paper,edge=UI.edge,gold=UI.brass,text=UI.cream,other=Color3.fromRGB(113,212,240)}
 local palette={}
 for key,rgb in pairs(Rules.Palette) do palette[key]=Color3.fromRGB(table.unpack(rgb)) end
 local gui=Instance.new("ScreenGui"); gui.Name="CartographyHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=26; gui.Parent=p:WaitForChild("PlayerGui")
@@ -17,11 +18,11 @@ local function frame(parent,size,pos,color,z)
  local o=Instance.new("Frame"); o.Size=size; o.Position=pos; o.BackgroundColor3=color; o.BorderSizePixel=0; o.ZIndex=z or 1; o.Parent=parent; return o
 end
 local function button(parent,value,size,pos,z)
- local o=Instance.new("TextButton"); o.Size=size; o.Position=pos; o.Text=value; o.Font=Enum.Font.GothamBold; o.TextSize=12; o.TextColor3=C.text; o.BackgroundColor3=C.panel; o.BorderSizePixel=0; o.ZIndex=z or 3; o.Parent=parent
- local r=Instance.new("UICorner"); r.CornerRadius=UDim.new(0,5); r.Parent=o; Motion.button(o); return o
+ local o=Instance.new("TextButton"); o.Size=size; o.Position=pos; o.Text=value; o.Font=UI.action; o.TextSize=12; o.TextColor3=C.text; o.BackgroundColor3=C.panel; o.BorderSizePixel=0; o.ZIndex=z or 3; o.Parent=parent
+ UI.square(o); Motion.button(o); return o
 end
 local function label(parent,value,size,pos,z)
- local o=Instance.new("TextLabel"); o.Size=size; o.Position=pos; o.Text=value; o.Font=Enum.Font.GothamMedium; o.TextSize=11; o.TextColor3=C.text; o.BackgroundTransparency=1; o.ZIndex=z or 3; o.Parent=parent; return o
+ local o=Instance.new("TextLabel"); o.Size=size; o.Position=pos; o.Text=value; o.Font=UI.body; o.TextSize=11; o.TextColor3=C.text; o.BackgroundTransparency=1; o.ZIndex=z or 3; o.Parent=parent; return o
 end
 local function border(o)
  local b=Instance.new("UIStroke"); b.Color=C.edge; b.Thickness=1.5; b.Parent=o
@@ -31,8 +32,8 @@ local miniTitle=button(mini,if UIS.TouchEnabled then "Mapa" else "Mapa [M]",UDim
 local fold=button(mini,"−",UDim2.fromOffset(28,24),UDim2.new(1,-28,0,0),5); fold.TextSize=18
 local miniHost=frame(mini,UDim2.new(1,-8,1,-48),UDim2.fromOffset(4,24),C.bg,3)
 local miniLayer=button(mini,"S",UDim2.fromOffset(27,24),UDim2.fromOffset(4,0),22); miniLayer.TextSize=11; miniLayer.BackgroundTransparency=.12
-local rim=Instance.new("UICorner"); rim.CornerRadius=UDim.new(0,7); rim.Parent=mini; border(mini)
-local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(16,23,32),10); shade.Active=true; shade.Visible=false
+UI.rule(mini,UDim2.fromOffset(0,0),UDim2.new(1,0,0,2),UI.brass,5); border(mini)
+local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),UI.ink,10); shade.Active=true; shade.Visible=false
 local close=button(shade,"‹",UDim2.fromOffset(42,32),UDim2.fromOffset(8,5),14); close.TextSize=24
 local surface=button(shade,"Superfície",UDim2.fromOffset(100,32),UDim2.new(.5,-103,0,8),14)
 local cave=button(shade,"Cavernas",UDim2.fromOffset(100,32),UDim2.new(.5,3,0,8),14)
@@ -99,8 +100,8 @@ local function relayout()
 end
 local function layerText()
  miniLayer.Text=if selected=="deep" then "P" elseif selected=="cave" then "C" else "S"
- Motion.tween(surface,.16,{BackgroundColor3=if selected=="surface" then Color3.fromRGB(73,101,75) else C.panel})
- Motion.tween(cave,.16,{BackgroundColor3=if selected=="cave" then Color3.fromRGB(73,101,75) else C.panel})
+ Motion.tween(surface,.16,{BackgroundColor3=if selected=="surface" then UI.moss else C.panel})
+ Motion.tween(cave,.16,{BackgroundColor3=if selected=="cave" then UI.moss else C.panel})
  Motion.tween(deep,.16,{BackgroundColor3=if selected=="deep" then Color3.fromRGB(70,100,147) else C.panel})
 end
 local function setLayer(which,automatic)
@@ -236,7 +237,7 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  local o=markerPool[id]
  if not o then
   o=frame(markerLayer,UDim2.fromOffset(18,18),UDim2.fromScale(0,0),C.bg,15); o.AnchorPoint=Vector2.new(.5,.5); o.BackgroundTransparency=1
-  local glyph=label(o,"",UDim2.fromScale(1,1),UDim2.fromScale(0,0),16); glyph.Name="Glyph"; glyph.TextSize=17; glyph.Font=Enum.Font.GothamBold; glyph.TextStrokeTransparency=0
+  local glyph=label(o,"",UDim2.fromScale(1,1),UDim2.fromScale(0,0),16); glyph.Name="Glyph"; glyph.TextSize=17; glyph.Font=UI.action; glyph.TextStrokeTransparency=0
   local title=label(o,"",UDim2.fromOffset(100,15),UDim2.fromOffset(-41,17),16); title.Name="Title"; title.TextSize=10; title.TextStrokeTransparency=.15; title.TextTruncate=Enum.TextTruncate.AtEnd
   markerPool[id]=o
  end

@@ -1,4 +1,5 @@
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local Players=game:GetService("Players")
 local me=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("AchievementRules"))
@@ -7,11 +8,11 @@ local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local M={}
 local data,render
 local Shop=require(RS:WaitForChild("AtelierUI"))
-local ink=Color3.fromRGB(19,38,36)
-local tile=Color3.fromRGB(37,65,57)
-local gold=Color3.fromRGB(248,202,115)
-local mint=Color3.fromRGB(136,239,190)
-local cream=Color3.fromRGB(245,241,221)
+local ink=UI.ink
+local tile=UI.tile
+local gold=UI.brass
+local mint=Color3.fromRGB(166,203,162)
+local cream=UI.cream
 local function outline(obj,color)
  local edge=Instance.new("UIStroke")
  edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
@@ -31,7 +32,7 @@ local function watch(p)
    current.LightInfluence=0; current.Parent=head
    local label=Instance.new("TextLabel"); label.Name="Honor"
    label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1
-   label.Font=Enum.Font.GothamBold; label.TextSize=14
+   label.Font=UI.action; label.TextSize=14
    label.TextStrokeTransparency=.18; label.TextColor3=gold; label.TextWrapped=true; label.Parent=current
   end
   local node=Rules.byId[p:GetAttribute("WildsFeatured") or ""]
@@ -59,20 +60,22 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
  dock.Position=UDim2.fromOffset(14,60); dock.Size=UDim2.fromOffset(134,94); dock.Parent=gui
  local function shortcut(label,y,color)
   local b=text(dock,label,UDim2.fromOffset(134,39),UDim2.fromOffset(0,y),13,true)
-  b.BackgroundColor3=ink; b.TextColor3=color; outline(b,color)
+  b.BackgroundColor3=ink; b.TextColor3=cream; b.TextXAlignment=Enum.TextXAlignment.Left
+  local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,12); pad.Parent=b
+  UI.rule(b,UDim2.fromOffset(0,5),UDim2.new(0,2,1,-10),color)
   return b
  end
  local trophies=shortcut("Conquistas",0,gold)
  local items=shortcut("Cosméticos",47,mint)
  local storeButton=shortcut("Ateliê",94,gold)
  local modal=Instance.new("TextButton"); modal.Name="Collection"; modal.Text=""
- modal.AutoButtonColor=false; modal.Size=UDim2.fromScale(1,1); modal.BackgroundColor3=Color3.fromRGB(6,15,19)
+ modal.AutoButtonColor=false; modal.Size=UDim2.fromScale(1,1); modal.BackgroundColor3=UI.ink
  modal.BackgroundTransparency=.32; modal.Visible=false; modal.Parent=gui
  local box=Instance.new("Frame"); box.Active=true; box.AnchorPoint=Vector2.new(.5,.5); box.Position=UDim2.fromScale(.5,.5)
- box.Size=UDim2.fromScale(.92,.88); box.BackgroundColor3=ink; box.Parent=modal; round(box,15); outline(box,gold)
+ box.Size=UDim2.fromScale(.92,.88); box.BackgroundColor3=ink; box.Parent=modal; round(box,15); UI.rule(box,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),gold)
  local cap=Instance.new("UISizeConstraint"); cap.MaxSize=Vector2.new(530,468); cap.Parent=box
  local title=text(box,"",UDim2.new(1,-78,0,36),UDim2.fromOffset(18,6),19,false)
- title.TextColor3=gold; title.TextXAlignment=Enum.TextXAlignment.Left
+ title.TextColor3=gold; title.Font=UI.title; title.TextXAlignment=Enum.TextXAlignment.Left
  local close=text(box,"×",UDim2.fromOffset(36,34),UDim2.new(1,-46,0,8),22,true)
  close.BackgroundColor3=tile
  local hint=text(box,"",UDim2.new(1,-34,0,32),UDim2.fromOffset(18,41),13,false)

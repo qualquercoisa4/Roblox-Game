@@ -1,4 +1,5 @@
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local player=game:GetService("Players").LocalPlayer
 local guiService=game:GetService("GuiService")
 local Run=game:GetService("RunService")
@@ -13,21 +14,21 @@ gui.Name="GemWallet"
 gui.ResetOnSpawn=false
 gui.DisplayOrder=if lobby then 0 else 18
 gui.Parent=player:WaitForChild("PlayerGui")
-local mint=Color3.fromRGB(120,255,193)
+local mint=Color3.fromRGB(158,216,176)
 local function plaque(w,h,x,y)
  local f=Instance.new("TextLabel")
  f.AnchorPoint=Vector2.new(.5,0)
  f.Position=UDim2.new(x,0,y,if y==0 then 10 else 0)
  f.Size=UDim2.fromOffset(w,h)
- f.BackgroundColor3=Color3.fromRGB(18,40,36)
+ f.BackgroundColor3=UI.ink
  f.BackgroundTransparency=.06
  f.TextColor3=mint
  f.TextSize=16
- f.Font=Enum.Font.GothamBold
+ f.Font=UI.action
  f.Text=""
  f.Parent=gui
- local round=Instance.new("UICorner"); round.CornerRadius=UDim.new(0,10); round.Parent=f
- local rim=Instance.new("UIStroke"); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; rim.Color=Color3.fromRGB(67,141,111); rim.Parent=f
+ UI.square(f)
+ local rim=Instance.new("UIStroke"); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; rim.Color=UI.edge; rim.Parent=f
  return f
 end
 local function emerald(parent,size)
@@ -38,7 +39,7 @@ local function emerald(parent,size)
  gem.Rotation=45
  gem.BackgroundColor3=Color3.new(1,1,1)
  gem.Parent=parent
- local edge=Instance.new("UICorner"); edge.CornerRadius=UDim.new(.19,0); edge.Parent=gem
+ -- Diamond silhouette stays sharp, matching the faceted world.
  local shine=Instance.new("UIGradient")
  shine.Color=ColorSequence.new({
   ColorSequenceKeypoint.new(0,Color3.fromRGB(219,255,222)),
@@ -50,7 +51,7 @@ local function emerald(parent,size)
  shine.Rotation=40; shine.Parent=gem
  local cut=Instance.new("Frame"); cut.Size=UDim2.fromScale(.56,.56); cut.Position=UDim2.fromScale(.22,.22)
  cut.BackgroundColor3=Color3.fromRGB(70,255,162); cut.BorderSizePixel=0; cut.Parent=gem
- local glint=edge:Clone(); glint.Parent=cut
+ cut.Rotation=0
  return gem
 end
 local counter=plaque(108,34,.5,0)

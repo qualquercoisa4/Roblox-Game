@@ -1,3 +1,9 @@
+# 0.1.70 — Expedition interface (private candidate)
+
+- Original charcoal/canvas/moss/brass visual language, serif display type and legible functional sans; square surfaces and restrained state/rarity accents. New field-kit vital symbols replace emoji. Focus uses a small underline instead of glowing outlines.
+- Restyled lobby/world selection, inventory/hotbar, crafting/furnace/chest, pause/settings, cartography, achievements, recipe book, free-mode terminal, mobile buttons, loading, boss HUD, account wallet, collection and atelier. 3D item previews, rarity cues and existing input/translation logic retained.
+- No save, economy, gameplay, generation, or remote-contract changes. Private Devlog only; Roblox desktop/mobile visual review required before promotion.
+
 # 0.1.69 — Private atelier silhouettes
 
 Wood epic+, iron rare+, gold all. Shared skeleton template and grounded poses. Avatar copies in animated previews. Unchanged odds, collection IDs and account data. Survival cosmetic equipping still pending.

@@ -1,4 +1,5 @@
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local UIS=game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
@@ -9,8 +10,8 @@ local Language=require(RS:WaitForChild("Language"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local gui=Instance.new("ScreenGui"); gui.Name="FreeModeHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=28; gui.Parent=p:WaitForChild("PlayerGui")
 local function button(parent,txt,size,pos)
- local b=Instance.new("TextButton"); b.Text=txt; b.Size=size; b.Position=pos; b.TextColor3=Color3.fromRGB(246,236,213); b.BackgroundColor3=Color3.fromRGB(35,65,56); b.Font=Enum.Font.GothamBold; b.TextSize=12; b.BorderSizePixel=0; b.Parent=parent
- local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,6); c.Parent=b; Motion.button(b); return b
+ local b=Instance.new("TextButton"); b.Text=txt; b.Size=size; b.Position=pos; b.TextColor3=UI.cream; b.BackgroundColor3=UI.tile; b.Font=UI.action; b.TextSize=12; b.BorderSizePixel=0; b.Parent=parent
+ UI.square(b); Motion.button(b); return b
 end
 local terminal=button(gui,"Terminal [T]",UDim2.fromOffset(104,28),UDim2.new(.5,-52,0,64))
 local fly=button(gui,"Voar [V]",UDim2.fromOffset(64,42),UDim2.new(0,66,1,-116)); fly.AnchorPoint=Vector2.new(0,1)
@@ -26,10 +27,10 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFlightButton); layoutFlightButton()
 local up=button(gui,"Subir",UDim2.fromOffset(53,42),UDim2.new(1,-65,1,-151))
 local down=button(gui,"Descer",UDim2.fromOffset(53,42),UDim2.new(1,-124,1,-151))
-local panel=Instance.new("Frame"); panel.Size=UDim2.new(1,-24,1,-24); panel.Position=UDim2.fromOffset(12,12); panel.BackgroundColor3=Color3.fromRGB(16,36,31); panel.BorderSizePixel=0; panel.Active=true; panel.Visible=false; panel.Parent=gui
+local panel=Instance.new("Frame"); panel.Size=UDim2.new(1,-24,1,-24); panel.Position=UDim2.fromOffset(12,12); panel.BackgroundColor3=UI.ink; panel.BorderSizePixel=0; panel.Active=true; panel.Visible=false; panel.Parent=gui
 local title=button(panel,"TERMINAL · /help",UDim2.new(1,-96,0,34),UDim2.fromOffset(5,5)); title.Active=false
 local close=button(panel,"Fechar",UDim2.fromOffset(80,34),UDim2.new(1,-85,0,5))
-local entry=Instance.new("TextBox"); entry.Size=UDim2.new(1,-98,0,38); entry.Position=UDim2.fromOffset(5,44); entry.BackgroundColor3=Color3.fromRGB(31,53,45); entry.TextColor3=Color3.fromRGB(247,239,218); entry.TextSize=15; entry.TextXAlignment=Enum.TextXAlignment.Left; entry.Text=""; entry.PlaceholderText="/help"; entry.ClearTextOnFocus=false; entry.Parent=panel
+local entry=Instance.new("TextBox"); entry.Size=UDim2.new(1,-98,0,38); entry.Position=UDim2.fromOffset(5,44); entry.BackgroundColor3=UI.recess; entry.TextColor3=Color3.fromRGB(247,239,218); entry.TextSize=15; entry.Font=Enum.Font.Code; entry.BorderSizePixel=0; entry.TextXAlignment=Enum.TextXAlignment.Left; entry.Text=""; entry.PlaceholderText="/help"; entry.ClearTextOnFocus=false; entry.Parent=panel
 local send=button(panel,"Executar",UDim2.fromOffset(84,38),UDim2.new(1,-89,0,44))
 local scroll=Instance.new("ScrollingFrame"); scroll.Size=UDim2.new(1,-10,1,-92); scroll.Position=UDim2.fromOffset(5,87); scroll.BackgroundTransparency=1; scroll.ScrollBarThickness=5; scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.CanvasSize=UDim2.new(); scroll.Parent=panel
 local out=Instance.new("TextLabel"); out.Size=UDim2.new(1,-12,0,0); out.AutomaticSize=Enum.AutomaticSize.Y; out.TextWrapped=true; out.TextXAlignment=Enum.TextXAlignment.Left; out.TextYAlignment=Enum.TextYAlignment.Top; out.TextColor3=Color3.fromRGB(225,232,213); out.Font=Enum.Font.Code; out.TextSize=14; out.BackgroundTransparency=1; out.Text="Digite /help para consultar os comandos."; out.Parent=scroll

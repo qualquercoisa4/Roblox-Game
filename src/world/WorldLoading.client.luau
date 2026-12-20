@@ -2,24 +2,25 @@ local Players=game:GetService("Players")
 local GuiService=game:GetService("GuiService")
 local Tween=game:GetService("TweenService")
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local Language=require(RS:WaitForChild("Language"))
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local event=RS:WaitForChild("WorldEvent")
 local p=Players.LocalPlayer
 local gui=Instance.new("ScreenGui"); gui.Name="WorldLoadingCover"; gui.IgnoreGuiInset=true; gui.ScreenInsets=Enum.ScreenInsets.None; gui.ClipToDeviceSafeArea=false; gui.ResetOnSpawn=false; gui.DisplayOrder=1000; gui.Parent=p:WaitForChild("PlayerGui")
-local backdrop=Instance.new("Frame"); backdrop.Name="FullScreenShade"; backdrop.Size=UDim2.new(1,8,1,8); backdrop.Position=UDim2.fromOffset(-4,-4); backdrop.BackgroundColor3=Color3.fromRGB(12,23,20); backdrop.BorderSizePixel=0; backdrop.Active=true; backdrop.Parent=gui
+local backdrop=Instance.new("Frame"); backdrop.Name="FullScreenShade"; backdrop.Size=UDim2.new(1,8,1,8); backdrop.Position=UDim2.fromOffset(-4,-4); backdrop.BackgroundColor3=UI.ink; backdrop.BorderSizePixel=0; backdrop.Active=true; backdrop.Parent=gui
 local root=Instance.new("Frame"); root.Size=UDim2.fromScale(1,1); root.BackgroundTransparency=1; root.BorderSizePixel=0; root.Parent=gui
 local function label(text,y,height,font)
- local l=Instance.new("TextLabel"); l.Size=UDim2.new(.9,0,0,height); l.Position=UDim2.new(.05,0,.5,y); l.BackgroundTransparency=1; l.TextColor3=Color3.fromRGB(241,229,197); l.Font=Enum.Font.GothamMedium; l.TextSize=font; l.TextWrapped=true; l.Text=text; l.Parent=root; return l
+ local l=Instance.new("TextLabel"); l.Size=UDim2.new(.9,0,0,height); l.Position=UDim2.new(.05,0,.5,y); l.BackgroundTransparency=1; l.TextColor3=Color3.fromRGB(241,229,197); l.Font=UI.body; l.TextSize=font; l.TextWrapped=true; l.Text=text; l.Parent=root; return l
 end
-local title=label("BLANK WILDS",-130,28,22)
+local title=label("BLANK WILDS",-138,36,29); title.Font=UI.title; title.TextColor3=UI.brass
 local trail=Motion.trail(root,UDim2.fromScale(.5,.5))
 trail.Visible=false
-local map=Instance.new("Frame"); map.AnchorPoint=Vector2.new(.5,.5); map.Position=UDim2.fromScale(.5,.5); map.Size=UDim2.fromOffset(144,144); map.BackgroundColor3=Color3.fromRGB(24,45,39); map.BorderSizePixel=0; map.Parent=root
-local edge=Instance.new("UIStroke"); edge.Color=Color3.fromRGB(146,145,88); edge.Transparency=.32; edge.Parent=map
+local map=Instance.new("Frame"); map.AnchorPoint=Vector2.new(.5,.5); map.Position=UDim2.fromScale(.5,.5); map.Size=UDim2.fromOffset(144,144); map.BackgroundColor3=UI.paper; map.BorderSizePixel=0; map.Parent=root
+local edge=Instance.new("UIStroke"); edge.Color=UI.edge; edge.Transparency=.32; edge.Parent=map
 local cells={}
 for z=-5,5 do for x=-5,5 do
- local c=Instance.new("Frame"); c.Size=UDim2.fromOffset(11,11); c.Position=UDim2.fromOffset(6+(x+5)*12,6+(z+5)*12); c.BorderSizePixel=0; c.BackgroundColor3=Color3.fromRGB(33,51,43); c.Parent=map
+ local c=Instance.new("Frame"); c.Size=UDim2.fromOffset(11,11); c.Position=UDim2.fromOffset(6+(x+5)*12,6+(z+5)*12); c.BorderSizePixel=0; c.BackgroundColor3=UI.recess; c.Parent=map
  table.insert(cells,{frame=c,x=x,z=z,d=x*x+z*z})
 end end
 table.sort(cells,function(a,b) if a.d~=b.d then return a.d<b.d end; if a.z~=b.z then return a.z<b.z end; return a.x<b.x end)
@@ -41,7 +42,7 @@ local function paint(progress,cave)
   local c=cells[i]
   if c.tween then c.tween:Cancel(); c.tween=nil end
   local noise=math.noise(c.x*.22,c.z*.22,seed)
-  local color=if i>n then Color3.fromRGB(33,51,43) else low:Lerp(high,math.clamp(noise+.5,0,1))
+  local color=if i>n then UI.recess else low:Lerp(high,math.clamp(noise+.5,0,1))
   if i>painted and i>n-9 and not GuiService.ReducedMotionEnabled then
    c.frame.BackgroundColor3=glow
    local settle=Motion.tween(c.frame,.56,{BackgroundColor3=color})

@@ -1,4 +1,5 @@
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
@@ -12,29 +13,29 @@ local HUD=require(RS:WaitForChild("HUDLayout"))
 local Items=require(RS:WaitForChild("Items"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Language=require(RS:WaitForChild("Language"))
-local C={bg=Color3.fromRGB(19,39,34),panel=Color3.fromRGB(31,57,49),edge=Color3.fromRGB(89,120,105),gold=Color3.fromRGB(229,197,119),text=Color3.fromRGB(248,239,217),muted=Color3.fromRGB(183,198,185),locked=Color3.fromRGB(36,58,51),active=Color3.fromRGB(103,83,44),done=Color3.fromRGB(65,103,72)}
+local C={bg=UI.ink,panel=UI.paper,edge=UI.edge,gold=UI.brass,text=UI.cream,muted=UI.muted,locked=UI.recess,active=Color3.fromRGB(98,80,47),done=UI.moss}
 local gui=Instance.new("ScreenGui"); gui.Name="AchievementsHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=25; gui.Parent=player:WaitForChild("PlayerGui")
-local function round(o,r) local u=Instance.new("UICorner"); u.CornerRadius=UDim.new(0,r); u.Parent=o end
-local function stroke(o,col,width) local u=Instance.new("UIStroke"); u.Color=col; u.Thickness=width or 1; u.Parent=o; return u end
+local function round(o,r) UI.square(o) end
+local function stroke(o,col,width) local u=Instance.new("UIStroke"); u.Color=col; u.Thickness=width or 1; u.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; u.Parent=o; return u end
 local function frame(p,size,pos,color,z)
  local f=Instance.new("Frame"); f.Size=size; f.Position=pos; f.BackgroundColor3=color; f.BorderSizePixel=0; f.ZIndex=z or 1; f.Parent=p; return f
 end
 local function text(p,value,size,pos,font,z)
- local t=Instance.new("TextLabel"); t.Size=size; t.Position=pos; t.BackgroundTransparency=1; t.Text=value; t.TextSize=font; t.TextColor3=C.text; t.Font=Enum.Font.GothamMedium; t.TextWrapped=true; t.ZIndex=z or 2; t.Parent=p; return t
+ local t=Instance.new("TextLabel"); t.Size=size; t.Position=pos; t.BackgroundTransparency=1; t.Text=value; t.TextSize=font; t.TextColor3=C.text; t.Font=UI.body; t.TextWrapped=true; t.ZIndex=z or 2; t.Parent=p; return t
 end
 local function button(p,value,size,pos,z)
- local t=Instance.new("TextButton"); t.Size=size; t.Position=pos; t.Text=value; t.TextColor3=C.text; t.TextSize=13; t.Font=Enum.Font.GothamBold; t.TextWrapped=true; t.BackgroundColor3=C.panel; t.BorderSizePixel=0; t.ZIndex=z or 3; t.Parent=p; round(t,6); return t
+ local t=Instance.new("TextButton"); t.Size=size; t.Position=pos; t.Text=value; t.TextColor3=C.text; t.TextSize=13; t.Font=UI.action; t.TextWrapped=true; t.BackgroundColor3=C.panel; t.BorderSizePixel=0; t.ZIndex=z or 3; t.Parent=p; round(t,6); return t
 end
 -- The header always opens the achievement tree; a separate arrow folds the tracker.
 local expanded=not UIS.TouchEnabled
 local tracker=frame(gui,UDim2.fromOffset(if expanded then 190 else 112,if expanded then 76 else 30),UDim2.new(1,-13,0,58),C.bg,3)
-tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); stroke(tracker,C.edge)
+tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); UI.rule(tracker,UDim2.fromOffset(0,0),UDim2.new(1,0,0,2),UI.brass,4)
 local openTree=button(tracker,"Objetivos",UDim2.new(1,-34,0,30),UDim2.fromOffset(0,0),5)
 openTree.BackgroundTransparency=1; openTree.TextSize=11; openTree.TextColor3=C.gold; openTree.TextXAlignment=Enum.TextXAlignment.Center
 local toggleTracker=button(tracker,if expanded then "−" else "+",UDim2.fromOffset(30,30),UDim2.new(1,-30,0,0),6)
 toggleTracker.BackgroundTransparency=.5; toggleTracker.TextSize=18
 local body=button(tracker,"",UDim2.new(1,0,0,46),UDim2.fromOffset(0,30),4); body.BackgroundTransparency=1
-local objective=text(body,"Carregando conquistas...",UDim2.new(1,-14,0,14),UDim2.fromOffset(7,0),11,5); objective.Font=Enum.Font.GothamBold; objective.TextXAlignment=Enum.TextXAlignment.Left; objective.TextTruncate=Enum.TextTruncate.AtEnd; objective.TextWrapped=false
+local objective=text(body,"Carregando conquistas...",UDim2.new(1,-14,0,14),UDim2.fromOffset(7,0),11,5); objective.Font=UI.action; objective.TextXAlignment=Enum.TextXAlignment.Left; objective.TextTruncate=Enum.TextTruncate.AtEnd; objective.TextWrapped=false
 local goal=text(body,"",UDim2.new(1,-14,0,25),UDim2.fromOffset(7,14),10,5); goal.TextXAlignment=Enum.TextXAlignment.Left
 local bar=frame(body,UDim2.new(1,-14,0,3),UDim2.fromOffset(7,40),C.locked,5); round(bar,2)
 local fill=frame(bar,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,6); round(fill,2)
@@ -62,20 +63,20 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTracker)
 player:GetAttributeChangedSignal("WildsMapExpanded"):Connect(layoutTracker)
 setExpanded(expanded)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
-local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); stroke(panel,C.edge,1.5)
+local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass,12)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
-local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=Enum.Font.GothamBold
+local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=UI.title; heading.TextColor3=UI.brass; heading.TextSize=23
 local total=text(panel,"0 / "..#Rules.nodes,UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.gold
 local close=button(panel,"×",UDim2.fromOffset(35,30),UDim2.new(1,-42,0,4),14); close.TextSize=22
 local auto=button(panel,"Fixar próximo: Sim",UDim2.new(.48,-12,0,28),UDim2.fromOffset(12,36),14); auto.TextSize=11
 local minus=button(panel,"−",UDim2.fromOffset(32,28),UDim2.new(1,-78,0,36),14); minus.TextSize=19
 local plus=button(panel,"+",UDim2.fromOffset(32,28),UDim2.new(1,-42,0,36),14); plus.TextSize=19
-local scroll=Instance.new("ScrollingFrame"); scroll.Name="AchievementTree"; scroll.Size=UDim2.new(.60,-14,1,-78); scroll.Position=UDim2.fromOffset(10,69); scroll.BackgroundColor3=Color3.fromRGB(25,32,26); scroll.BorderSizePixel=0; scroll.ScrollBarThickness=5; scroll.ScrollingDirection=Enum.ScrollingDirection.XY; scroll.CanvasSize=UDim2.fromOffset(690,480); scroll.ZIndex=12; scroll.Parent=panel; round(scroll,6)
+local scroll=Instance.new("ScrollingFrame"); scroll.Name="AchievementTree"; scroll.Size=UDim2.new(.60,-14,1,-78); scroll.Position=UDim2.fromOffset(10,69); scroll.BackgroundColor3=UI.recess; scroll.BorderSizePixel=0; scroll.ScrollBarThickness=5; scroll.ScrollingDirection=Enum.ScrollingDirection.XY; scroll.CanvasSize=UDim2.fromOffset(690,480); scroll.ZIndex=12; scroll.Parent=panel; round(scroll,6)
 local detail=frame(panel,UDim2.new(.40,-16,1,-78),UDim2.new(.60,4,0,69),C.panel,12); round(detail,6)
-local detailName=text(detail,"Selecione uma conquista.",UDim2.new(1,-18,.22,0),UDim2.fromOffset(9,4),17,13); detailName.Font=Enum.Font.GothamBold
+local detailName=text(detail,"Selecione uma conquista.",UDim2.new(1,-18,.22,0),UDim2.fromOffset(9,4),17,13); detailName.Font=UI.title; detailName.TextXAlignment=Enum.TextXAlignment.Left; detailName.TextColor3=UI.brass
 local status=text(detail,"",UDim2.new(1,-18,.09,0),UDim2.new(0,9,.23,0),11,13); status.TextColor3=C.gold
 local desc=text(detail,"",UDim2.new(1,-18,.20,0),UDim2.new(0,9,.33,0),12,13)
-local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,13); requirement.Font=Enum.Font.GothamBold
+local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,13); requirement.Font=UI.action
 local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,13); round(progress,2)
 local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
 local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
@@ -85,12 +86,12 @@ local toastMax=Instance.new("UISizeConstraint"); toastMax.MinSize=Vector2.new(15
 toast.ClipsDescendants=true
 local toastRim=toast:FindFirstChildOfClass("UIStroke")
 local toastTitle=text(toast,"Conquista concluída!",UDim2.new(1,-12,0,13),UDim2.fromOffset(6,3),10,9); toastTitle.TextColor3=C.gold
-local toastName=text(toast,"",UDim2.new(1,-12,0,19),UDim2.fromOffset(6,16),11,9); toastName.Font=Enum.Font.GothamBold; toastName.TextTruncate=Enum.TextTruncate.AtEnd; toastName.TextWrapped=false
+local toastName=text(toast,"",UDim2.new(1,-12,0,19),UDim2.fromOffset(6,16),11,9); toastName.Font=UI.action; toastName.TextTruncate=Enum.TextTruncate.AtEnd; toastName.TextWrapped=false
 local sweep=frame(toast,UDim2.fromOffset(22,65),UDim2.fromOffset(-30,-12),C.gold,9); sweep.BackgroundTransparency=.73; sweep.Rotation=25
 local glint=Instance.new("UIGradient")
 glint.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,0),NumberSequenceKeypoint.new(1,1)})
 glint.Parent=sweep
-local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=Enum.Font.GothamBold
+local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=UI.action
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
 -- Ready-made Creator Store effects, unmodified pitch. No synthesized double beep.

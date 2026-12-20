@@ -1,4 +1,5 @@
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local TeleportService=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
 -- Lobby only: keep the camera close enough that the distant backdrop fills the view.
@@ -20,16 +21,16 @@ gui.Name="BlankWildsLobby"
 gui.ResetOnSpawn=false
 gui.Parent=player:WaitForChild("PlayerGui")
 local function round(o,r)
-	local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
+	UI.square(o)
 end
 local function text(parent,value,size,pos,fontSize,button,customBorder)
 	local o=Instance.new(if button then "TextButton" else "TextLabel")
 	o.Size=size; o.Position=pos
 	o.BackgroundTransparency=if button then 0 else 1
-	o.BackgroundColor3=Color3.fromRGB(48,92,76)
-	o.TextColor3=Color3.fromRGB(248,241,219)
-	o.Font=Enum.Font.GothamBold; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
-	o.Parent=parent
+	o.BackgroundColor3=UI.tile
+	o.TextColor3=UI.cream
+	o.Font=if button then UI.action elseif fontSize>=20 then UI.title else UI.body; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
+	o.BorderSizePixel=0; o.Parent=parent
 	if button then
 		round(o,8)
 		if not customBorder then Motion.button(o) end
@@ -39,26 +40,27 @@ end
 local panel=Instance.new("Frame")
 panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.88,.82)
-panel.BackgroundColor3=Color3.fromRGB(19,38,36); panel.Visible=false; panel.Parent=gui
+panel.BackgroundColor3=UI.ink; panel.Visible=false; panel.Parent=gui
 round(panel,8)
-local frameStroke=Instance.new("UIStroke"); frameStroke.Color=Color3.fromRGB(197,164,100); frameStroke.Thickness=2; frameStroke.Parent=panel
+UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass)
+local frameStroke=Instance.new("UIStroke"); frameStroke.Color=UI.edge; frameStroke.Thickness=2; frameStroke.Parent=panel
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(440,350); limit.Parent=panel
-local title=text(panel,"",UDim2.new(1,-52,.14,0),UDim2.fromOffset(10,0),22,false)
+local title=text(panel,"",UDim2.new(1,-60,.14,0),UDim2.fromOffset(14,0),24,false); title.TextXAlignment=Enum.TextXAlignment.Left
 local close=text(panel,"×",UDim2.fromOffset(34,34),UDim2.new(1,-42,0,6),24,true)
 local form=Instance.new("Frame")
 form.Size=UDim2.new(1,-28,.70,0); form.Position=UDim2.new(0,14,.15,0); form.BackgroundTransparency=1; form.Parent=panel
 text(form,"NOME DO MUNDO",UDim2.fromScale(1,.13),UDim2.fromScale(0,0),14,false)
 local name=Instance.new("TextBox")
 name.Size=UDim2.fromScale(1,.19); name.Position=UDim2.fromScale(0,.14)
-name.BackgroundColor3=Color3.fromRGB(47,64,51); name.TextColor3=Color3.fromRGB(248,241,219)
-name.PlaceholderText="Meu mundo"; name.PlaceholderColor3=Color3.fromRGB(181,192,174)
-name.Text=Language.text("Meu mundo"); name.ClearTextOnFocus=false; name.TextSize=18; name.Font=Enum.Font.GothamMedium; name.Parent=form; round(name,8)
+name.BackgroundColor3=UI.recess; name.TextColor3=UI.cream
+name.PlaceholderText="Meu mundo"; name.PlaceholderColor3=UI.muted
+name.Text=Language.text("Meu mundo"); name.ClearTextOnFocus=false; name.TextSize=18; name.Font=UI.body; name.Parent=form; round(name,8)
 text(form,"TAMANHO",UDim2.fromScale(1,.12),UDim2.fromScale(0,.32),14,false)
 local choices={{"Pequeno","Small"},{"Médio","Medium"},{"Grande","Large"}}
 local selected="Medium"
 local buttons={}
 local function markChoice(button,active)
- local color=if active then Color3.fromRGB(99,151,93) else Color3.fromRGB(47,64,51)
+ local color=if active then UI.moss else UI.recess
  Motion.tween(button,.16,{BackgroundColor3=color})
 end
 for i,choice in ipairs(choices) do
@@ -70,7 +72,7 @@ for i,choice in ipairs(choices) do
 	end)
 	markChoice(b,choice[2]==selected)
 end
-local launch=text(form,"CONTINUAR",UDim2.fromScale(1,.16),UDim2.fromScale(0,.84),15,true)
+local launch=text(form,"CONTINUAR",UDim2.fromScale(1,.16),UDim2.fromScale(0,.84),15,true); launch.BackgroundColor3=UI.moss
 local survivalChoice=text(form,"Sobrevivência",UDim2.fromScale(.49,.15),UDim2.fromScale(0,.62),12,true)
 local freeChoice=text(form,"Livre · Bloqueado",UDim2.fromScale(.49,.15),UDim2.fromScale(.51,.62),12,true)
 local warning=text(form,"Modo Livre não contabiliza conquistas.",UDim2.fromScale(1,.07),UDim2.fromScale(0,.77),10,false)
@@ -103,7 +105,7 @@ local settings=Instance.new("Frame"); settings.Size=form.Size; settings.Position
 local modes={"N/","PvE","PvP"}; local keys={"Invited","Friends","Public"}; local labelsAccess={Invited="Apenas convidados",Friends="Amigos",Public="Público"}
 local modeButton=text(settings,"",UDim2.fromScale(1,.20),UDim2.fromScale(0,0),15,true)
 local accessButton=text(settings,"",UDim2.fromScale(1,.20),UDim2.fromScale(0,.23),15,true)
-local names=Instance.new("TextBox"); names.Size=UDim2.fromScale(1,.20); names.Position=UDim2.fromScale(0,.46); names.BackgroundColor3=Color3.fromRGB(47,64,51); names.TextColor3=Color3.fromRGB(248,241,219); names.PlaceholderText="Usuários Roblox, separados por vírgula"; names.Text=""; names.TextSize=13; names.ClearTextOnFocus=false; names.Parent=settings; round(names,8)
+local names=Instance.new("TextBox"); names.Size=UDim2.fromScale(1,.20); names.Position=UDim2.fromScale(0,.46); names.BackgroundColor3=UI.recess; names.TextColor3=UI.cream; names.PlaceholderText="Usuários Roblox, separados por vírgula"; names.Text=""; names.TextSize=13; names.ClearTextOnFocus=false; names.Parent=settings; round(names,8)
 local keepButton=text(settings,"",UDim2.fromScale(1,.13),UDim2.fromScale(0,.67),12,true)
 local confirm=text(settings,"CONFIRMAR",UDim2.fromScale(1,.18),UDim2.fromScale(0,.82),15,true)
 local function sync()
@@ -126,7 +128,7 @@ local function glyph(parent,kind,color)
  local area=Instance.new("Frame"); area.BackgroundTransparency=1; area.Size=UDim2.fromOffset(27,27); area.Position=UDim2.new(0,7,.5,-13); area.Parent=parent
  local function shape(x,y,w,h,angle,r)
   local p=Instance.new("Frame"); p.BorderSizePixel=0; p.BackgroundColor3=color; p.Size=UDim2.fromOffset(w,h); p.Position=UDim2.fromOffset(x,y); p.Rotation=angle or 0; p.Parent=area
-  if r then round(p,r) end
+  if r then local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=p end
   return p
  end
  if kind=="leaf" then shape(6,4,15,18,36,9); shape(12,10,2,17,42,1)
@@ -171,7 +173,7 @@ local function renderWorlds(worlds,err)
  status.Text=err or (#worlds==0 and (if current=="join" then "Nenhum mundo disponível." else "Nenhum mundo salvo.") or "")
 	local labels={Small="Pequeno",Medium="Médio",Large="Grande"}
 	for _,w in ipairs(worlds) do
-		local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=Color3.fromRGB(43,57,46); row.Parent=saved; round(row,7)
+		local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,58); row.BackgroundColor3=UI.paper; row.Parent=saved; round(row,7)
 		local joining=current=="join"
   local detail=if joining then w.mode.." · "..w.count.."/5" else (labels[w.size] or w.size).." · "..(w.settings and w.settings.mode or "N/")..(if w.freeWorld then " · Livre" else "")
   local d=Difficulty.get(if joining then w.difficulty else w.settings and w.settings.difficulty)
@@ -181,7 +183,7 @@ local function renderWorlds(worlds,err)
 		if joining then continue end
   local edit=text(row,"Config.",UDim2.fromScale(.23,.72),UDim2.fromScale(.53,.14),12,true)
   edit.Activated:Connect(function() if not busy then if w.active then status.Text="Feche o mundo antes de alterar as configurações." else openSettings(w) end end end)
-  local del=text(row,"Excluir",UDim2.fromScale(.22,.72),UDim2.fromScale(.77,.14),12,true); del.BackgroundColor3=Color3.fromRGB(112,61,48)
+  local del=text(row,"Excluir",UDim2.fromScale(.22,.72),UDim2.fromScale(.77,.14),12,true); del.BackgroundColor3=UI.danger
 		local confirmed=false
 		del.Activated:Connect(function()
 			if busy then return end
@@ -202,7 +204,7 @@ end)
 local function loadingScreen(worldName)
 	local g=Instance.new("ScreenGui")
 	g.IgnoreGuiInset=true; g.DisplayOrder=100; g.ResetOnSpawn=false
-	local f=Instance.new("Frame"); f.Size=UDim2.fromScale(1,1); f.BackgroundColor3=Color3.fromRGB(12,23,20); f.Parent=g
+	local f=Instance.new("Frame"); f.Size=UDim2.fromScale(1,1); f.BackgroundColor3=UI.ink; f.Parent=g
 	Motion.trail(f,UDim2.fromScale(.5,.77))
 	text(f,"BLANK WILDS",UDim2.fromScale(.9,.10),UDim2.fromScale(.05,.27),24,false)
 	text(f,worldName,UDim2.fromScale(.9,.18),UDim2.fromScale(.05,.39),32,false):SetAttribute("WildsNoTranslate",true)
@@ -225,8 +227,8 @@ end
 local toggle=text(gui,"Jogar",UDim2.fromOffset(132,44),UDim2.new(1,-14,0,12),17,true)
 toggle.Name="CampMenuToggle"
 toggle.AnchorPoint=Vector2.new(1,0)
-toggle.BackgroundColor3=Color3.fromRGB(239,194,111)
-toggle.TextColor3=Color3.fromRGB(19,38,36)
+toggle.BackgroundColor3=UI.brass
+toggle.TextColor3=UI.ink
 toggle.TextXAlignment=Enum.TextXAlignment.Left
 local inset=Instance.new("UIPadding"); inset.PaddingLeft=UDim.new(0,14); inset.Parent=toggle
 local arrow=text(toggle,"+",UDim2.fromOffset(30,44),UDim2.new(1,-32,0,0),23,false)
@@ -234,13 +236,14 @@ arrow.TextColor3=toggle.TextColor3
 arrow:SetAttribute("WildsNoTranslate",true)
 local expanded=false
 local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(1,0)
-home.Size=UDim2.new(.76,0,.64,0); home.Position=UDim2.new(1,-14,0,64); home.BackgroundColor3=Color3.fromRGB(19,38,36); home.BackgroundTransparency=.08; home.Visible=false; home.Parent=gui; round(home,8)
-local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,300); clamp.Parent=home
-local rim=Instance.new("UIStroke"); rim.Color=Color3.fromRGB(126,115,81); rim.Thickness=1.4; rim.Parent=home
-local brand=text(home,"BLANK WILDS",UDim2.new(1,-16,.19,0),UDim2.new(0,8,.02,0),22,false); brand.TextColor3=Color3.fromRGB(232,197,124); brand.TextScaled=true
-local tagline=text(home,"Explore. Construa. Sobreviva.",UDim2.new(1,-14,.15,0),UDim2.new(0,7,.20,0),12,false)
+home.Size=UDim2.new(.76,0,.52,0); home.Position=UDim2.new(1,-14,0,64); home.BackgroundColor3=UI.ink; home.BackgroundTransparency=.08; home.Visible=false; home.Parent=gui; round(home,8)
+local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,248); clamp.Parent=home
+local rim=Instance.new("UIStroke"); rim.Color=UI.edge; rim.Thickness=1.4; rim.Parent=home
+local brand=text(home,"BLANK WILDS",UDim2.new(1,-16,.19,0),UDim2.new(0,8,.02,0),22,false); brand.TextColor3=UI.brass; brand.TextScaled=true; brand.Font=UI.title
+UI.rule(home,UDim2.new(0,12,.235,0),UDim2.new(1,-24,0,1),UI.edge)
 for i,v in ipairs({{"CRIAR MUNDO","create"},{"MEUS MUNDOS","saved"},{"ENTRAR EM MUNDO","join"}}) do
- local b=text(home,v[1],UDim2.new(1,-16,.16,0),UDim2.new(0,8,.37+(i-1)*.19,0),13,true)
+ local b=text(home,v[1],UDim2.new(1,-24,.20,0),UDim2.new(0,12,.29+(i-1)*.23,0),15,true)
+ b.TextXAlignment=Enum.TextXAlignment.Left; local p=Instance.new("UIPadding"); p.PaddingLeft=UDim.new(0,12); p.Parent=b
  b.Activated:Connect(function() openPanel(v[2]) end)
 end
 local function syncMenu()

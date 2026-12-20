@@ -1,5 +1,6 @@
 -- Client presentation only. The server has already committed the draw before reveal.
 local RS=game:GetService("ReplicatedStorage")
+local Style=require(RS:WaitForChild("WildsUI"))
 local Players=game:GetService("Players")
 local me=Players.LocalPlayer
 local A=require(RS:WaitForChild("Atelier"))
@@ -12,7 +13,7 @@ local Tween=game:GetService("TweenService")
 local reduced=game:GetService("GuiService").ReducedMotionEnabled
 local UI={}
 local H=Color3.fromHex
-local ink,tile,cream,mint,gold,muted=H("111E25"),H("233741"),H("FFF3DB"),H("84F4C5"),H("FFCA6C"),H("B3C9CE")
+local ink,tile,cream,mint,gold,muted=Style.ink,Style.tile,Style.cream,H("A6CBA2"),Style.brass,Style.muted
 local palette={H("C6D4DC"),H("6FFF98"),H("60BAFF"),H("CD8BFF"),H("FFCB43"),H("FF5178")}
 local trims={H("F2A55F"),H("D4E8F7"),gold}
 local U=UDim2.fromOffset
@@ -21,7 +22,7 @@ local function rect(parent,x,y,w,h,color,r,class)
  q.Position=U(x,y); q.Size=U(w,h); q.BorderSizePixel=0
  q.BackgroundTransparency=if color then 0 else 1
  q.BackgroundColor3=color or ink
- if r then local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,r); corner.Parent=q end
+ -- Flat silhouettes: reserve geometry for the actual 3D showcases.
  q.Parent=parent
  return q
 end
@@ -35,7 +36,7 @@ local function fade(obj,a,b,angle)
 end
 local function label(p,str,x,y,w,h,sz,col,left)
  local l=rect(p,x,y,w,h,nil,nil,"TextLabel")
- l.Text=str; l.Font=Enum.Font.GothamBold; l.TextColor3=col or cream; l.TextScaled=true
+ l.Text=str; l.Font=if sz>=22 then Style.title else Style.action; l.TextColor3=col or cream; l.TextScaled=true
  l.TextXAlignment=if left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
  local lim=Instance.new("UITextSizeConstraint"); lim.MaxTextSize=sz; lim.Parent=l
  return l
@@ -71,7 +72,7 @@ shade.Size=UDim2.fromScale(1,1); shade.BackgroundTransparency=.17; shade.Active=
 local paper=rect(shade,0,0,1,1,ink,18)
 paper.AnchorPoint=Vector2.new(.5,.5); paper.Position=UDim2.fromScale(.5,.5)
 local scale=Instance.new("UIScale"); scale.Parent=paper
-rim(paper,gold,.58)
+Style.rule(paper,U(0,0),UDim2.new(1,0,0,3),gold)
 local root=rect(paper,0,0,1,1)
 local data,onExit,pack
 local category,boxIndex,bag=1,nil,false
@@ -108,7 +109,7 @@ local function header()
  pack=button(root,if bag then "Loja" else "Inventário",W-181,8,116,40,tile,mint,function()
   bag=not bag; boxIndex=nil; render()
  end)
- rim(pack,mint)
+ 
  button(root,"×",W-56,8,40,40,tile,cream,close)
 end
 local function sky(parent,color)
@@ -342,9 +343,8 @@ local function cards()
   local card=button(root,"",14+(if portrait then 0 else (t-1)*(width+10)),115+(if portrait then (t-1)*(height+9) else 0),width,height,tile,cream,function()
    boxIndex=id; render()
   end)
-  rim(card,accent,.33)
-  local bg=rect(card,1,1,width-2,height-2,H("FFFFFF"),10)
-  fade(bg,accent:Lerp(ink,.65),ink)
+  local bg=rect(card,1,1,width-2,height-2,Style.paper)
+  rect(bg,0,0,width-2,3,accent)
   local side=if portrait then 150 else 182
   local x=if portrait then 151 else 0
   art(card,if portrait then 0 else (width-side)/2,if portrait then 0 else -3,side,box)

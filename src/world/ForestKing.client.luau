@@ -1,6 +1,7 @@
 -- Runtime Forest King art uses the approved 0.1.31 rig and choreography.
 -- Render one local rig only, with no decorative server physics or network transforms.
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local Run=game:GetService("RunService")
 local Players=game:GetService("Players")
 local Motion=require(RS:WaitForChild("ForestKingMotion"))
@@ -315,16 +316,16 @@ end
  return {update=update,dispose=dispose,model=model,root=root}
 end
 local gui=Instance.new("ScreenGui"); gui.Name="ForestKingHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=false; gui.DisplayOrder=14; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
-local bg=Instance.new("Frame"); bg.AnchorPoint=Vector2.new(.5,0); bg.Position=UDim2.new(.5,0,0,4); bg.Size=UDim2.new(.56,0,0,46); bg.BackgroundColor3=Color3.fromRGB(30,43,33); bg.BorderSizePixel=0; bg.Parent=gui
+local bg=Instance.new("Frame"); bg.AnchorPoint=Vector2.new(.5,0); bg.Position=UDim2.new(.5,0,0,4); bg.Size=UDim2.new(.56,0,0,46); bg.BackgroundColor3=UI.ink; bg.BorderSizePixel=0; bg.Parent=gui
 local size=Instance.new("UISizeConstraint"); size.MaxSize=Vector2.new(570,46); size.MinSize=Vector2.new(220,46); size.Parent=bg
-local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(111,139,76); stroke.Thickness=1.5; stroke.Parent=bg
+UI.rule(bg,UDim2.fromOffset(0,0),UDim2.new(1,0,0,2),UI.brass)
 local bar=Instance.new("Frame"); bar.Position=UDim2.fromOffset(5,22); bar.Size=UDim2.new(1,-10,0,18); bar.BackgroundColor3=Color3.fromRGB(54,26,23); bar.BorderSizePixel=0; bar.Parent=bg
 local lost=Instance.new("Frame"); lost.BackgroundColor3=C(218,145,68); lost.BorderSizePixel=0; lost.Parent=bar
 local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(1,1); fill.BackgroundColor3=Color3.fromRGB(174,48,42); fill.BorderSizePixel=0; fill.Parent=bar
 local function label(parent,text,pos,size,font)
- local l=Instance.new("TextLabel"); l.Text=text; l.Position=pos; l.Size=size; l.BackgroundTransparency=1; l.Font=Enum.Font.GothamBold; l.TextColor3=Color3.fromRGB(245,239,215); l.TextSize=font; l.Parent=parent; return l
+ local l=Instance.new("TextLabel"); l.Text=text; l.Position=pos; l.Size=size; l.BackgroundTransparency=1; l.Font=UI.action; l.TextColor3=Color3.fromRGB(245,239,215); l.TextSize=font; l.Parent=parent; return l
 end
-local bossTitle=label(bg,"FOREST KING",UDim2.fromOffset(0,1),UDim2.new(1,0,0,20),15)
+local bossTitle=label(bg,"FOREST KING",UDim2.fromOffset(0,1),UDim2.new(1,0,0,20),18); bossTitle.Font=UI.title; bossTitle.TextColor3=UI.brass
 local health=label(bar,"",UDim2.fromScale(0,0),UDim2.fromScale(1,1),13)
 if game:GetService("UserInputService").TouchEnabled then
  bg.Size=UDim2.new(.43,0,0,34); size.MinSize=Vector2.new(150,34); size.MaxSize=Vector2.new(400,34)

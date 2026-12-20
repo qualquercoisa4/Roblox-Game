@@ -3,15 +3,16 @@ local UIS=game:GetService("UserInputService")
 local Run=game:GetService("RunService")
 local p=game:GetService("Players").LocalPlayer
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local remote=RS:WaitForChild("SurvivalEvent")
 local Language=require(RS:WaitForChild("Language"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local held,crouch=false,false
 local keys={}
 local gui=Instance.new("ScreenGui"); gui.Name="SprintHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=13; gui.Parent=p:WaitForChild("PlayerGui")
-local b=Instance.new("TextButton"); b.Name="SprintButton"; b.Size=UDim2.fromOffset(46,42); b.AnchorPoint=Vector2.new(0,1); b.Font=Enum.Font.GothamBold; b.TextSize=11; b.TextColor3=Color3.fromRGB(246,236,213); b.BackgroundColor3=Color3.fromRGB(35,65,56); b.BackgroundTransparency=.12; b.TextWrapped=false; b.BorderSizePixel=0; b.Parent=gui
-local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,9); corner.Parent=b
-local stroke=Instance.new("UIStroke"); stroke.Color=Color3.fromRGB(89,120,105); stroke.Parent=b
+local b=Instance.new("TextButton"); b.Name="SprintButton"; b.Size=UDim2.fromOffset(46,42); b.AnchorPoint=Vector2.new(0,1); b.Font=UI.action; b.TextSize=11; b.TextColor3=UI.cream; b.BackgroundColor3=UI.tile; b.BackgroundTransparency=.12; b.TextWrapped=false; b.BorderSizePixel=0; b.Parent=gui
+UI.square(b)
+local stroke=Instance.new("UIStroke"); stroke.Color=UI.edge; stroke.Parent=b
 local duck=b:Clone(); duck.Name="CrouchButton"; duck.Size=UDim2.fromOffset(66,42); duck.Parent=gui
 local lock=b:Clone(); lock.Name="CameraFacingButton"; lock.Parent=gui
 local cameraLocked=false
@@ -26,7 +27,7 @@ end
 local function refreshLock()
  local name=Language.text(if cameraLocked then "Câmera: fixa" else "Câmera: livre")
  lock.Text=if UIS.TouchEnabled then Language.text(if cameraLocked then "Fixa" else "Livre") else name.." [L]"
- lock.BackgroundColor3=if cameraLocked then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
+ lock.BackgroundColor3=if cameraLocked then UI.moss else UI.tile
  lock.Visible=ready()
 end
 local function toggleLock()
@@ -62,13 +63,13 @@ Run:BindToRenderStep("WildsCameraFacing",Enum.RenderPriority.Camera.Value+2,func
 end)
 local function setCrouch(value)
  if value~=crouch then crouch=value; remote:FireServer("crouch",value) end
- if value and held then held=false; remote:FireServer("sprint",false); b.BackgroundColor3=Color3.fromRGB(35,65,56) end
- duck.BackgroundColor3=if crouch then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
+ if value and held then held=false; remote:FireServer("sprint",false); b.BackgroundColor3=UI.tile end
+ duck.BackgroundColor3=if crouch then UI.moss else UI.tile
 end
 local function change(value)
  if value and crouch then setCrouch(false) end
  if value~=held then held=value; remote:FireServer("sprint",value) end
- b.BackgroundColor3=if held then Color3.fromRGB(84,119,77) else Color3.fromRGB(35,65,56)
+ b.BackgroundColor3=if held then UI.moss else UI.tile
 end
 local function update()
  local bottom=math.max(160,HUD.controlBottom(gui.AbsoluteSize.Y)+44)

@@ -2,7 +2,8 @@
 local Tween = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
 local Motion = {}
-local gold = Color3.fromRGB(232, 197, 124)
+local Style = require(script.Parent:WaitForChild("WildsUI"))
+local gold = Style.brass
 
 function Motion.tween(object, seconds, goal)
 	-- TweenService supersedes any previous tween on the same properties.
@@ -23,24 +24,21 @@ function Motion.enter(panel)
 	t.Completed:Once(function() entering[panel] = nil end)
 end
 
--- A border leaves hit targets, text and selected/danger button colors intact.
+-- A short underline makes focus obvious without surrounding every button
+-- with a permanent colored outline. It follows the button, not the palette.
 function Motion.button(button)
-	local rim = Instance.new("UIStroke")
-	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	rim.Color = gold
-	rim.Thickness = 1.5
-	rim.Transparency = 1
-	rim.Parent = button
-	local function light()
-		local state = button.GuiState
-		local pressed = state == Enum.GuiState.Press
-		local focus = state == Enum.GuiState.Hover or GuiService.SelectedObject == button
-		local transparency = if pressed then .06 elseif focus then .4 else 1
-		Motion.tween(rim, if pressed then .06 else .15, {Transparency = transparency})
-	end
-	button:GetPropertyChangedSignal("GuiState"):Connect(light)
-	button.SelectionGained:Connect(light)
-	button.SelectionLost:Connect(light)
+ local cue=Style.rule(button,UDim2.new(0,3,1,-3),UDim2.new(1,-6,0,2),gold)
+ cue.Name="FocusRule"; cue.BackgroundTransparency=1
+ button:GetPropertyChangedSignal("ZIndex"):Connect(function() cue.ZIndex=button.ZIndex end)
+ local function light()
+  local state=button.GuiState
+  local pressed=state==Enum.GuiState.Press
+  local focused=state==Enum.GuiState.Hover or GuiService.SelectedObject==button
+  Motion.tween(cue,if pressed then .06 else .15,{BackgroundTransparency=if pressed then 0 elseif focused then .22 else 1})
+ end
+ button:GetPropertyChangedSignal("GuiState"):Connect(light)
+ button.SelectionGained:Connect(light)
+ button.SelectionLost:Connect(light)
 end
 
 -- Matching trail on the teleport card and underground passage cover.

@@ -5,11 +5,7 @@ local Rules=require(RS:WaitForChild("AchievementRules"))
 local L=require(RS:WaitForChild("Language"))
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local M={}
-local A=require(RS:WaitForChild("Atelier"))
-local C=Color3.fromRGB
-local palette={C(215,221,220),C(129,235,151),C(118,195,255),C(211,156,255),C(255,208,110),C(255,122,144)}
-local category,tier,waiting,result=1,1,false,nil
-local data,render
+local Shop=require(RS:WaitForChild("AtelierUI"))
 local ink=Color3.fromRGB(19,38,36)
 local tile=Color3.fromRGB(37,65,57)
 local gold=Color3.fromRGB(248,202,115)
@@ -52,10 +48,7 @@ end
 Players.PlayerAdded:Connect(watch)
 for _,p in ipairs(Players:GetPlayers()) do watch(p) end
 function M.update(view,kind,receipt)
- if kind=="box" then
-  waiting=false; result=receipt
-  require(RS.WildsSFX).play(if receipt.id then "discover" else "invalid")
- end
+ Shop.update(view,kind,receipt)
  data=view
  if render then render() end
 end
@@ -100,108 +93,6 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
   b.BackgroundColor3=if selected then gold else mint; b.TextColor3=ink
   return b
  end
- local function preview(parent,item)
-  local view=Instance.new("ViewportFrame")
-  view.BackgroundTransparency=1; view.Size=UDim2.fromOffset(38,32); view.Parent=parent
-  local camera=Instance.new("Camera"); camera.CFrame=CFrame.lookAt(Vector3.new(3,2,6),Vector3.zero)
-  camera.FieldOfView=34; camera.Parent=view; view.CurrentCamera=camera
-  view.Ambient=Color3.fromRGB(192,192,194)
-  local function piece(x,y,z,w,h,d,color,a)
-   local p=Instance.new("Part"); p.Anchored=true; p.Color=color
-   p.Size=Vector3.new(w,h,d); p.CFrame=CFrame.new(x,y,z)*CFrame.Angles(0,0,a or 0); p.Parent=view
-  end
-  local tint=palette[item.rank]
-  local base=Color3.fromHSV((item.category*.14+item.rank*.08+item.tier*.26)%1,.58,.64)
-  local c=item.category
-  if item.id=="atelier1_1_1" then
-   for i=1,12 do piece(math.sin(i*math.pi/6),math.cos(i*math.pi/6),0,.65,.65,.5,if i%3==0 then gold else C(47,143,76),i) end
-  elseif c==1 then
-   if item.name=="Conjunto de abissalita" then base=C(34,62,120); tint=C(255,93,202) end
-   if item.name=="Conjunto de ferro" then base=C(111,131,144) end
-   for i=-1,1 do piece(0,i*.91,0,3,.85,.4,base); piece(i*.94,0,.25,.14,2.8,.16,tint) end
-  elseif c==2 then
-   piece(0,0,0,2,2.6,1,base)
-   for i=-1,1,2 do piece(i*1.18,.78,0,1,.84,1.3,tint,i*-.24) end
-   piece(0,.28,.57,.7,.7,.2,gold,.785)
-  elseif c==3 then
-   piece(0,-.35,0,.22,2.8,.22,base); piece(0,.64,0,.55,2,.31,tint)
-   piece(0,-.48,0,1.62,.24,.38,gold)
-   if item.name:find("Machado") or item.name:find("Marreta") then piece(0,.94,0,2,.98,.7,tint) end
-   if item.name:find("Arco") then for i=-1,1,2 do piece(.58,i*.86,0,.24,1.65,.2,base,i*.72) end end
-  elseif c==4 then
-   piece(0,0,0,2.6,2,2,base)
-   for i=-1,1,2 do piece(i*.65,0,1,.4,.55,.22,tint); piece(i*.88,1.14,0,.38,.84,.4,tint,-i*.4) end
-  else
-   for i=1,10 do piece(math.sin(i*2)*1.2,i*.31-1.65,math.cos(i),.43,.43,.43,if i%2==0 then base else tint,.8) end
-  end
- end
- local function page()
-  local function strip(count,labels,selected,choose,colors)
-   local f=Instance.new("Frame")
-   f.Size=UDim2.new(1,-7,0,43); f.BackgroundTransparency=1; f.Parent=list
-   for i=1,count do
-    local b=text(f,labels[i],UDim2.new(1/count,-4,1,0),UDim2.fromScale((i-1)/count,0),13,true)
-    b.TextScaled=true
-    local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=14; limit.Parent=b
-    b.BackgroundColor3=if selected==i then (colors and colors[i] or mint) else tile
-    b.TextColor3=if selected==i then ink else cream
-    b.Activated:Connect(function() if not waiting then result=nil; choose(i); render() end end)
-   end
-  end
-  local function line(str,color,n)
-   local l=text(list,str,UDim2.new(1,-8,0,32),UDim2.new(),13,false)
-   l.TextScaled=true; local size=Instance.new("UITextSizeConstraint"); size.MaxTextSize=13; size.Parent=l
-   l.LayoutOrder=n or 0; l.TextColor3=color
-   return l
-  end
-  if tab=="cosmetics" then
-   hint.Text="Inventário da conta"
-   local total=0
-   for id,n in pairs(data.cosmetics) do
-    local item=A.items[id]
-    if item then
-     total+=1
-     local ownedRow=line(A.categories[item.category].."   •   "..item.name.."   ×"..n.."   ·   "..A.ranks[item.rank],palette[item.rank],item.category*10+item.rank)
-     preview(ownedRow,item)
-    end
-   end
-   if total==0 then line("Nenhum cosmético ainda.",mint) end
-   return
-  end
-  title.Text="Ateliê   ·   ♦ "..data.balance
-  hint.Text=if category==1 then "Projetos para fabricação. Materiais necessários no mundo." else "Coleção de teste • modelos provisórios"
-  strip(5,A.categories,category,function(i) category=i end)
-  local labels={}
-  for i,t in ipairs(A.tiers) do labels[i]=t.."\n♦ "..A.prices[i] end
-  strip(3,labels,tier,function(i) tier=i end,{C(215,158,103),C(180,202,215),gold})
-  local index=(category-1)*3+tier
-  local crate=A.boxes[index]
-  if result then
-   local item=A.items[result.id]
-   local reward=line(if item then "★  "..item.name.."   ·   "..A.ranks[item.rank] else "Compra indisponível. Tente novamente.",if item then palette[item.rank] else cream,1)
-   reward.BackgroundColor3=tile; reward.BackgroundTransparency=0; round(reward,7)
-   if item then preview(reward,item) end
-   Motion.enter(reward)
-  end
-  local enough=data.balance>=crate.cost
-  local buy=text(list,if waiting then "Abrindo…" elseif enough then "Abrir caixa  •  ♦ "..crate.cost else "Gemas insuficientes",UDim2.new(1,-8,0,40),UDim2.new(),15,true)
-  if waiting then
-   local pulse=Instance.new("UIScale"); pulse.Parent=buy
-   game:GetService("TweenService"):Create(pulse,TweenInfo.new(.25,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Scale=.94}):Play()
-  end
-  buy.LayoutOrder=2; buy.BackgroundColor3=if enough then gold else tile
-  buy.TextColor3=if enough then ink else cream
-  buy.Activated:Connect(function()
-   if waiting or not enough then return end
-   waiting=true; result=nil; list.CanvasPosition=Vector2.zero
-   render(); remote:FireServer("box",index)
-  end)
-  for i,item in ipairs(crate.drops) do
-   local l=line(A.ranks[i].."   ·   "..item.name.."    "..(item.weight/10).."%",palette[i],i+2)
-   preview(l,item)
-   l.BackgroundColor3=tile; l.BackgroundTransparency=.48; round(l,6)
-  end
- end
  render=function()
   if data then trophies.Text="★  "..L.text("Conquistas").."  "..#data.ids end
   if not modal.Visible then return end
@@ -226,18 +117,23 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
      end)
     end
    end
-  else
-   page()
   end
  end
+ local storeOpen=false
  local function sync()
   if worlds.Visible or home.Visible then modal.Visible=false end
-  dock.Visible=not (modal.Visible or worlds.Visible or home.Visible)
-  toggle.Visible=not (modal.Visible or worlds.Visible)
-  me:SetAttribute("WildsLobbyModal",modal.Visible or worlds.Visible)
+  dock.Visible=not (storeOpen or modal.Visible or worlds.Visible or home.Visible)
+  toggle.Visible=not (storeOpen or modal.Visible or worlds.Visible)
+  me:SetAttribute("WildsLobbyModal",storeOpen or modal.Visible or worlds.Visible)
  end
  local function show(key)
+  if storeOpen then return end
   collapse()
+  if key~="achievements" then
+   modal.Visible=false; storeOpen=true; sync()
+   Shop.show(key=="cosmetics",function() storeOpen=false; sync() end)
+   return
+  end
   tab=key; modal.Visible=true; list.CanvasPosition=Vector2.zero
   sync(); render(); Motion.enter(box)
  end

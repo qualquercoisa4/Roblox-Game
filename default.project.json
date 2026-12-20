@@ -56,6 +56,15 @@
       },
       "Atelier": {
         "$path": "src/shared/Atelier.luau"
+      },
+      "AtelierArt": {
+        "$path": "src/lobby/AtelierArt.luau"
+      },
+      "AtelierView": {
+        "$path": "src/lobby/AtelierView.luau"
+      },
+      "AtelierUI": {
+        "$path": "src/lobby/AtelierUI.luau"
       }
     },
     "ServerScriptService": {

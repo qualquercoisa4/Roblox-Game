@@ -464,8 +464,8 @@ do
  for index,box in ipairs(atelier.boxes) do
   assert(#box.drops==6)
   local counts={}
-  for n=1,1000 do local id=atelier.roll(box,n); counts[id]=(counts[id] or 0)+1 end
-  for rank,item in ipairs(box.drops) do assert(item.rank==rank and counts[item.id]==item.weight) end
+  for n=1,atelier.scale do local id=atelier.roll(box,n); counts[id]=(counts[id] or 0)+1 end
+  for rank,item in ipairs(box.drops) do assert(item.target and item.index and item.rank==rank and counts[item.id]==item.weight) end
   local data={gems=box.cost,cosmetics={}}
   local order={index=index,token="a",id=box.drops[1].id}
   atelier.purchase(data,order)
@@ -477,5 +477,36 @@ do
   atelier.purchase(data,order)
   assert(data.cosmetics[order.id]==2)
  end
- print("Atelier: all 15000 outcomes and purchases passed")
+ print("Atelier: all 150000 outcomes and purchases passed")
+end
+
+do
+ local catalog=require("../src/shared/Atelier")
+ local art=require("../src/lobby/AtelierArt")
+ local unique={}
+ local count=0
+ local function check(spec)
+  local solids,hinged=0,0
+  art.draw(spec,function(group,x,y,z,w,h,d,hex,a,n,lo,hi)
+   assert(w>0 and h>0 and d>0 and a==a and #hex==6 and hex:match("^%x+$"))
+   assert(math.max(math.abs(x),math.abs(y),math.abs(z))<10)
+   if group==1 then hinged+=1 end
+   solids+=1
+  end)
+  assert(solids>2 and solids<150)
+  assert((hinged>0)==(spec.rank==nil))
+  count+=1
+ end
+ for _,box in ipairs(catalog.boxes) do
+  check(box)
+  assert(box.drops[6].weight==({1,5,10})[box.tier])
+  for _,item in ipairs(box.drops) do
+   assert(not unique[item.id] and not unique[item.name])
+   unique[item.id]=true; unique[item.name]=true
+   check(item)
+  end
+ end
+ assert(count==105 and catalog.items.atelier1_1_1.legacy)
+ assert(catalog.items.atelier2_8_5.target=="Espada de abissalita")
+ print("Atelier: 105 model recipes and hinges passed")
 end

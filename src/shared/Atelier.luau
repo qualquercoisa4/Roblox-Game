@@ -3,10 +3,10 @@ local A={
  tiers={"Madeira","Ferro","Ouro"},
  ranks={"Comum","Incomum","Raro","Épico","Lendário","Mítico"},
  prices={50,100,200},
- weights={{500,270,140,65,23,2},{310,290,220,120,50,10},{150,220,280,210,110,30}},
+ scale=10000, weights={{6000,2500,1000,400,99,1},{3500,3500,2000,800,195,5},{1500,2500,3500,2000,490,10}},
  items={},boxes={}
 }
-local names={
+local legacy={
  "Guirlanda iluminada|Cabana de pinho|Baú de ferro|Casa de gengibre|Vila de Natal|Palácio de gelo",
  "Tijolo vermelho|Oficina de cobre|Conjunto de ferro|Fortaleza de arenito|Castelo de ossos|Cidadela solar",
  "Baú de pedra|Bambu imperial|Baú ancestral|Torre de rubi|Conjunto de abissalita|Santuário astral",
@@ -23,14 +23,54 @@ local names={
  "Cinzas|Faíscas|Limalha azul|Brasas|Rastro de lava|Tempestade elétrica",
  "Pó dourado|Bolhas|Flocos de neve|Estrelas cadentes|Chuva de cristais|Aurora boreal"
 }
+-- Keep previous private-test rewards readable without reassigning their IDs.
+for i,line in ipairs(legacy) do
+ for r,name in ipairs(string.split(line,"|")) do
+  local id="atelier1_"..i.."_"..r
+  A.items[id]={id=id,name=name,category=math.ceil(i/3),tier=(i-1)%3+1,rank=r,legacy=true,target="Coleção original"}
+ end
+end
+local names={
+ "Rústico|Bambu|Oriental|Cogumelos|Floresta encantada|Árvore viva",
+ "Tijolos|Arenito|Glacial|Ossos|Abissalita|Fortaleza do vazio",
+ "Mármore|Madeira negra|Dourado|Rubi|Ancestral|Palácio celestial",
+ "Ferro oxidado|Traje do viajante|Caçador do deserto|Mago glacial|Necromante|Ceifador de almas",
+ "Ferro escurecido|Cavaleiro de bronze|Assassino das sombras|Armadura vulcânica|Guardião ancestral|Devorador de mundos",
+ "Caçador ártico|Ferro ornamentado|Mago escarlate|Caçador espectral|Cavaleiro de rubi|Arquimago celestial",
+ "Espada enferrujada|Arco de bambu|Adagas congeladas|Cajado de ametista|Lâmina de jade|Lâmina devoradora",
+ "Espada de bronze|Besta industrial|Adagas escarlates|Marreta vulcânica|Espada de pressão|Punhos do cataclismo",
+ "Arco dourado|Espada de cerejeira|Lançador de espinhos|Punhos glaciais|Cajado celestial|Lâmina do eclipse",
+ "Lebre marrom|Slime de mel|Esqueleto musgoso|Abelha mecânica|Javali de diamante|Forest King de cerejeira",
+ "Lebre malhada|Slime de carvão|Esqueleto vulcânico|Carnívora bioluminescente|Slime abissal de rubi|Slime do vazio",
+ "Javali albino|Abelha esmeralda|Esqueleto cristalino|Companheiro espectral|Forest King espectral|Forest King celestial",
+ "Passos de poeira|Passos de folhas|Passos glaciais|Rastro de borboletas|Morte em flores|Renascimento da natureza",
+ "Faíscas metálicas|Passos de brasas|Impacto elétrico|Impacto vulcânico|Morte em cristais|Singularidade",
+ "Brilho dourado|Pétalas|Impacto de estrelas|Rastro de aurora|Ascensão celestial|Morte cósmica",
+}
+local targets={
+ [4]="Ferro|Gambiarra|Caçador|Mago|Ossos|Ossos",
+ [5]="Ferro|Ferro|Gambiarra|Ferro pesada|Ferro pesada|Ferro pesada",
+ [6]="Caçador|Ferro|Mago|Caçador|Ferro|Mago",
+ [7]="Espada de ferro|Arco de madeira|Adagas de ferro|Cajado de rubi|Espada de abissalita|Espada de abissalita",
+ [8]="Espada de ferro|Besta de madeira|Adagas de ferro|Marreta de abissalita|Espada de abissalita|Punhos ancestrais",
+ [9]="Arco de madeira|Espada de madeira ancestral|Lança Árvores|Punhos ancestrais|Cajado de rubi|Espada de madeira ancestral",
+ [10]="Lebre|Slime|Esqueleto|Abelha invocada|Javali|Forest King",
+ [11]="Lebre|Slime de caverna|Esqueleto|Planta carnívora|Slime abissal|Slime abissal",
+ [12]="Javali|Abelha|Esqueleto congelado|Guerreiro árvore invocado|Forest King|Forest King",
+ [13]="Passos|Passos|Passos|Corrida|Morte|Renascimento",
+ [14]="Impacto|Passos|Impacto|Impacto|Morte|Morte",
+ [15]="Corrida|Corrida|Impacto|Corrida|Renascimento|Morte"
+}
 for i,line in ipairs(names) do
  local c=math.ceil(i/3)
  local t=(i-1)%3+1
  local box={category=c,tier=t,cost=A.prices[t],drops={}}
  A.boxes[i]=box
  for r,name in ipairs(string.split(line,"|")) do
-  local id="atelier1_"..i.."_"..r
-  local item={id=id,name=name,category=c,tier=t,rank=r,weight=A.weights[t][r]}
+  local id="atelier2_"..i.."_"..r
+  local target=if targets[i] then string.split(targets[i],"|")[r] else "Projeto de construção"
+  if c==2 then target="Armadura • "..target..(if target=="Ferro" then "" else " (Lab)") end
+  local item={id=id,target=target,index=(t-1)*6+r,name=name,category=c,tier=t,rank=r,weight=A.weights[t][r]}
   A.items[id]=item
   table.insert(box.drops,item)
  end

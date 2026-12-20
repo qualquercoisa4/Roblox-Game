@@ -1,3 +1,7 @@
+# 0.1.67 — Private atelier reveal
+
+15 hinged cases, 90 new showcase models, odds per 10,000, masked sixth slot and persistent legacy IDs. Server grants before presentation. New skins are lobby collectibles pending survival integration.
+
 # 0.1.66 — Private atelier prototype
 
 Left shop and HUD share 15 cases. Private test balances only. Collection and item previews first, survival crafting and skin application pending.

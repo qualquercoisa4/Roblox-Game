@@ -120,7 +120,7 @@ remote.OnServerEvent:Connect(function(p,action,id)
    return
   end
   s.drawTime=os.clock()
-  s.order={index=id,id=Shop.roll(box,rng:NextInteger(1,1000)),token=game:GetService("HttpService"):GenerateGUID(false)}
+  s.order={index=id,id=Shop.roll(box,rng:NextInteger(1,Shop.scale)),token=game:GetService("HttpService"):GenerateGUID(false)}
   process(s)
   return
  end

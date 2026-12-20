@@ -1,6 +1,7 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local GuiService=game:GetService("GuiService")
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local player=Players.LocalPlayer
@@ -111,9 +112,9 @@ local function button(parent,txt,size,pos,color)
  b.BackgroundColor3=color or UI.tile; b.TextWrapped=true; b.BorderSizePixel=0; b.Parent=parent
  round(b,7); Motion.button(b); return b
 end
-local pause=button(gui,"Ⅱ",UDim2.fromOffset(42,38),UDim2.new(1,-55,0,13),UI.paper)
+local pause=button(gui,"Pausa",UDim2.fromOffset(46,44),UDim2.new(1,-57,0,10),UI.paper); Art.attach(pause,"gear","solo")
 local function positionPause()
- if UIS.TouchEnabled then pause.Size=UDim2.fromOffset(34,32); pause.Position=UDim2.new(1,-(player:GetAttribute("WildsMapHUDWidth") or 100)-48,0,6) end
+ if UIS.TouchEnabled then pause.Size=UDim2.fromOffset(38,38); pause.Position=UDim2.new(1,-(player:GetAttribute("WildsMapHUDWidth") or 100)-50,0,5) end
 end
 player:GetAttributeChangedSignal("WildsMapHUDWidth"):Connect(positionPause); positionPause()
 pause.TextSize=23; pause.ZIndex=12

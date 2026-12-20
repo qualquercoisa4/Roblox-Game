@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local Players=game:GetService("Players")
 local me=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("AchievementRules"))
@@ -57,17 +58,28 @@ end
 function M.mount(gui,text,round,worlds,home,toggle,collapse)
  local remote=RS:WaitForChild("WildsAccount")
  local dock=Instance.new("Frame"); dock.Name="CollectionDock"; dock.BackgroundTransparency=1
- dock.Position=UDim2.fromOffset(14,60); dock.Size=UDim2.fromOffset(134,94); dock.Parent=gui
- local function shortcut(label,y,color)
-  local b=text(dock,label,UDim2.fromOffset(134,39),UDim2.fromOffset(0,y),13,true)
-  b.BackgroundColor3=ink; b.TextColor3=cream; b.TextXAlignment=Enum.TextXAlignment.Left
-  local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,12); pad.Parent=b
-  UI.rule(b,UDim2.fromOffset(0,5),UDim2.new(0,2,1,-10),color)
-  return b
+ dock.Position=UDim2.fromOffset(6,58); dock.Size=UDim2.fromOffset(92,240); dock.Parent=gui
+ local function shortcut(label,kind)
+  local b=text(dock,label,UDim2.fromOffset(92,78),UDim2.fromOffset(0,0),15,true,true)
+  b.Name="Shortcut_"..kind
+  return Art.attach(b,kind,"tile",18,16)
  end
- local trophies=shortcut("Conquistas",0,gold)
- local items=shortcut("Cosméticos",47,mint)
- local storeButton=shortcut("Ateliê",94,gold)
+ local trophies=shortcut("Conquistas","medal")
+ local items=shortcut("Cosméticos","hat")
+ local storeButton=shortcut("Ateliê","chest")
+ local function layoutDock()
+  local h=gui.AbsoluteSize.Y
+  local compact=h<315
+  local w=if compact then 72 else 96
+  local row=if h>=480 then 94 elseif compact then 64 else 74
+  -- On very short landscape screens keep the joystick below the dock.
+  for i,b in ipairs({trophies,items,storeButton}) do
+   b.Size=UDim2.fromOffset(w,row)
+   b.Position=if compact then UDim2.fromOffset((i-1)*(w+4),0) else UDim2.fromOffset(0,(i-1)*(row+3))
+  end
+  dock.Size=if compact then UDim2.fromOffset(w*3+8,row) else UDim2.fromOffset(w,row*3+6)
+ end
+ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutDock); layoutDock()
  local modal=Instance.new("TextButton"); modal.Name="Collection"; modal.Text=""
  modal.AutoButtonColor=false; modal.Size=UDim2.fromScale(1,1); modal.BackgroundColor3=UI.ink
  modal.BackgroundTransparency=.32; modal.Visible=false; modal.Parent=gui
@@ -98,7 +110,7 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
   return b
  end
  render=function()
-  if data then trophies.Text="★  "..L.text("Conquistas").."  "..#data.ids end
+  if data then trophies.Text=L.text("Conquistas").." "..#data.ids end
   if not modal.Visible then return end
   for _,r in ipairs(list:GetChildren()) do if r:IsA("GuiObject") then r:Destroy() end end
   local achievements=tab=="achievements"

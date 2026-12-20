@@ -1,6 +1,7 @@
 -- BPG7-inspired north-up map. No asset permissions or EditableImage dependency.
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local Run=game:GetService("RunService")
@@ -29,6 +30,7 @@ local function border(o)
 end
 local mini=frame(gui,UDim2.fromOffset(148,172),UDim2.new(1,-13,0,58),C.panel,2); mini.AnchorPoint=Vector2.new(1,0)
 local miniTitle=button(mini,if UIS.TouchEnabled then "Mapa" else "Mapa [M]",UDim2.new(1,-29,0,24),UDim2.fromOffset(0,0),4)
+Art.attach(miniTitle,"map","inline",0,13)
 local fold=button(mini,"−",UDim2.fromOffset(28,24),UDim2.new(1,-28,0,0),5); fold.TextSize=18
 local miniHost=frame(mini,UDim2.new(1,-8,1,-48),UDim2.fromOffset(4,24),C.bg,3)
 local miniLayer=button(mini,"S",UDim2.fromOffset(27,24),UDim2.fromOffset(4,0),22); miniLayer.TextSize=11; miniLayer.BackgroundTransparency=.12

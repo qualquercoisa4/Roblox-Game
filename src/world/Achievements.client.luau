@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
@@ -32,6 +33,7 @@ local tracker=frame(gui,UDim2.fromOffset(if expanded then 190 else 112,if expand
 tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); UI.rule(tracker,UDim2.fromOffset(0,0),UDim2.new(1,0,0,2),UI.brass,4)
 local openTree=button(tracker,"Objetivos",UDim2.new(1,-34,0,30),UDim2.fromOffset(0,0),5)
 openTree.BackgroundTransparency=1; openTree.TextSize=11; openTree.TextColor3=C.gold; openTree.TextXAlignment=Enum.TextXAlignment.Center
+Art.attach(openTree,"medal","inline",0,13)
 local toggleTracker=button(tracker,if expanded then "−" else "+",UDim2.fromOffset(30,30),UDim2.new(1,-30,0,0),6)
 toggleTracker.BackgroundTransparency=.5; toggleTracker.TextSize=18
 local body=button(tracker,"",UDim2.new(1,0,0,46),UDim2.fromOffset(0,30),4); body.BackgroundTransparency=1

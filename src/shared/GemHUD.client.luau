@@ -56,6 +56,11 @@ local function emerald(parent,size)
 end
 local counter=plaque(108,34,.5,0)
 counter.Text="…"
+if lobby then
+ counter.BackgroundTransparency=1; counter.TextStrokeColor3=UI.ink; counter.TextStrokeTransparency=.08
+ counter.Font=Enum.Font.SourceSansBold; counter.TextSize=20
+ local rim=counter:FindFirstChildOfClass("UIStroke"); if rim then rim.Enabled=false end
+end
 local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,26); pad.Parent=counter
 local icon=emerald(counter,16); icon.Position=UDim2.new(0,-7,.5,0)
 local scale=Instance.new("UIScale"); scale.Parent=counter

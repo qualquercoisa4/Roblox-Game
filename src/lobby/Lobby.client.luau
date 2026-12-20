@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local TeleportService=game:GetService("TeleportService")
 local player=game:GetService("Players").LocalPlayer
 -- Lobby only: keep the camera close enough that the distant backdrop fills the view.
@@ -224,40 +225,37 @@ local function openPanel(value)
  else title.Text="Entrar em mundo"; requestList() end
 end
 -- Compact entry point, initially collapsed on every lobby entry.
-local toggle=text(gui,"Jogar",UDim2.fromOffset(132,44),UDim2.new(1,-14,0,12),17,true)
-toggle.Name="CampMenuToggle"
-toggle.AnchorPoint=Vector2.new(1,0)
-toggle.BackgroundColor3=UI.brass
-toggle.TextColor3=UI.ink
-toggle.TextXAlignment=Enum.TextXAlignment.Left
-local inset=Instance.new("UIPadding"); inset.PaddingLeft=UDim.new(0,14); inset.Parent=toggle
-local arrow=text(toggle,"+",UDim2.fromOffset(30,44),UDim2.new(1,-32,0,0),23,false)
-arrow.TextColor3=toggle.TextColor3
-arrow:SetAttribute("WildsNoTranslate",true)
+local toggle=text(gui,"Jogar",UDim2.fromOffset(100,86),UDim2.new(1,-12,0,10),18,true,true)
+toggle.Name="CampMenuToggle"; toggle.AnchorPoint=Vector2.new(1,0)
+Art.attach(toggle,"play","tile",20,18)
 local expanded=false
 local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(1,0)
-home.Size=UDim2.new(.76,0,.52,0); home.Position=UDim2.new(1,-14,0,64); home.BackgroundColor3=UI.ink; home.BackgroundTransparency=.08; home.Visible=false; home.Parent=gui; round(home,8)
-local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,248); clamp.Parent=home
-local rim=Instance.new("UIStroke"); rim.Color=UI.edge; rim.Thickness=1.4; rim.Parent=home
-local brand=text(home,"BLANK WILDS",UDim2.new(1,-16,.19,0),UDim2.new(0,8,.02,0),22,false); brand.TextColor3=UI.brass; brand.TextScaled=true; brand.Font=UI.title
-UI.rule(home,UDim2.new(0,12,.235,0),UDim2.new(1,-24,0,1),UI.edge)
-for i,v in ipairs({{"CRIAR MUNDO","create"},{"MEUS MUNDOS","saved"},{"ENTRAR EM MUNDO","join"}}) do
- local b=text(home,v[1],UDim2.new(1,-24,.20,0),UDim2.new(0,12,.29+(i-1)*.23,0),15,true)
- b.TextXAlignment=Enum.TextXAlignment.Left; local p=Instance.new("UIPadding"); p.PaddingLeft=UDim.new(0,12); p.Parent=b
+home.Size=UDim2.fromOffset(270,86); home.Position=UDim2.new(1,-10,0,100)
+home.BackgroundTransparency=1; home.Visible=false; home.Parent=gui
+for i,v in ipairs({{"Criar mundo","create"},{"Meus mundos","saved"},{"Entrar em mundo","join"}}) do
+ local b=text(home,v[1],UDim2.new(1/3,-4,1,0),UDim2.fromScale((i-1)/3,0),15,true,true)
+ Art.attach(b,v[2],"tile",20,15)
  b.Activated:Connect(function() openPanel(v[2]) end)
 end
+local function layoutPlay()
+ local compact=gui.AbsoluteSize.Y<315
+ local w,h=if compact then 78 else 100,if compact then 65 else 86
+ toggle.Size=UDim2.fromOffset(w,h)
+ home.Size=UDim2.fromOffset(math.min(288,math.max(180,gui.AbsoluteSize.X-20)),h)
+ home.Position=UDim2.new(1,-10,0,15+h)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPlay); layoutPlay()
 local function syncMenu()
  toggle.Visible=not panel.Visible
  home.Visible=expanded and not panel.Visible
- arrow.Text=if expanded then "−" else "+"
+ toggle.Text=if expanded then "Fechar" else "Jogar"
+ toggle:SetAttribute("WildsIconSelected",expanded)
 end
 toggle.Activated:Connect(function()
  if panel.Visible or busy then return end
  expanded=not expanded
  syncMenu()
  if expanded then Motion.enter(home) end
- arrow.Rotation=if expanded then -90 else 90
- Motion.tween(arrow,.18,{Rotation=0})
 end)
 panel:GetPropertyChangedSignal("Visible"):Connect(function()
  if panel.Visible then expanded=false end

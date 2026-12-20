@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local UIS=game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
@@ -14,6 +15,7 @@ local function button(parent,txt,size,pos)
  UI.square(b); Motion.button(b); return b
 end
 local terminal=button(gui,"Terminal [T]",UDim2.fromOffset(104,28),UDim2.new(.5,-52,0,64))
+Art.attach(terminal,"terminal","inline",0,13)
 local fly=button(gui,"Voar [V]",UDim2.fromOffset(64,42),UDim2.new(0,66,1,-116)); fly.AnchorPoint=Vector2.new(0,1)
 local function layoutFlightButton()
  if UIS.TouchEnabled then

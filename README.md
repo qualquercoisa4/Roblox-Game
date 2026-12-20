@@ -1,3 +1,9 @@
+# 0.1.71 — Illustrated expedition shortcuts (private candidate)
+
+- Transparent, original low-poly viewport icons for Achievements, Cosmetics, Atelier, Play, create/saved/join worlds, backpack, pause, map, objective tracker, sprint, crouch, camera and Free terminal. Short captions with dark stroke replace large rectangular name buttons; compact layout on short landscape screens. Wallet balance floats beside its gem.
+- Existing input events, keyboard bindings, click sounds, expanded minimap, cave distance text, objective tracking, contextual actions and translated captions remain intact. No external image IDs or server objects; fixed client-side art with no per-frame spins. Menus with forms and consequential controls keep readable text.
+- Private Devlog only; actual device visual/input review required before promotion.
+
 # 0.1.70 — Expedition interface (private candidate)
 
 - Original charcoal/canvas/moss/brass visual language, serif display type and legible functional sans; square surfaces and restrained state/rarity accents. New field-kit vital symbols replace emoji. Focus uses a small underline instead of glowing outlines.

@@ -1,3 +1,9 @@
+# Blank Wilds 0.1.65 — Account rewards
+
+- 139 objectives, including twelve new milestones. Keep the old IDs, edges and main path. Recover provable progress on load. Other milestones start tracking on the next action.
+- WildsAccountRewards_v1 uses one account key per user in the current universe. Credit each objective once per immutable difficulty, excluding Free worlds. Levels 1–10 pay 5/10/20/35/50/75/110/160/250/400 gems × 0.5/1/1.5/2, rounded half up. Forest King is level 5. First visit to each old world reconciles its saved ledger.
+- Lobby shows unique completions and one optional saved title, plus an empty cosmetic collection. No purchases or trades yet. Verify an old world twice, a second difficulty, a Free world, lobby respawn and mobile screen in Roblox.
+
 # Blank Wilds 0.1.64 — integration candidate
 
 ### Production hotfix (main only)

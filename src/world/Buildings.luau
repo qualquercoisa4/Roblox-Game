@@ -12,6 +12,14 @@ local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layers=require(RS:WaitForChild("LayerRules"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
+local function chestMilestones(p,e)
+ if e.camp then Achievements.record(p,"camp_visit"); Achievements.record(p,"camp_chest") end
+ if e.ruin then
+  Achievements.record(p,"snow_ruin")
+  Achievements.record(p,"ruin_chest")
+  if require(script.Parent.Cartography).marked(p,e.ruin) then Achievements.record(p,"marked_treasure") end
+ end
+end
 local B={}
 local records,folder,player,allowed,dirty,notify
 local worldSeed,landscapePixels
@@ -134,7 +142,7 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; if e.ruin then Achievements.record(player,"snow_ruin"); Achievements.record(player,"ruin_chest") end; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
+   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
   end)
  end
 end
@@ -221,7 +229,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- if openChests[player]~=id then openChests[player]=id; if e.ruin then Achievements.record(player,"snow_ruin"); Achievements.record(player,"ruin_chest") end; notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
+ if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]

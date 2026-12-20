@@ -44,6 +44,15 @@
       },
       "InterfaceMotion": {
         "$path": "src/shared/InterfaceMotion.luau"
+      },
+      "GemRules": {
+        "$path": "src/shared/GemRules.luau"
+      },
+      "AchievementRules": {
+        "$path": "src/shared/AchievementRules.luau"
+      },
+      "LobbyCollection": {
+        "$path": "src/lobby/LobbyCollection.luau"
       }
     },
     "ServerScriptService": {
@@ -70,6 +79,9 @@
       },
       "ForestV1": {
         "$path": "src/world/ForestV1.luau"
+      },
+      "AccountRewards": {
+        "$path": "src/shared/AccountRewards.luau"
       }
     },
     "StarterPlayer": {
@@ -82,6 +94,9 @@
         },
         "CharacterMotion": {
           "$path": "src/shared/CharacterMotion.client.luau"
+        },
+        "GemHUD": {
+          "$path": "src/shared/GemHUD.client.luau"
         }
       }
     },

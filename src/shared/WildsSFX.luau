@@ -4,6 +4,11 @@ local Content=game:GetService("ContentProvider")
 local S={}
 -- {Creator Store asset ID, volume, playback speed, pitch variation, audible radius}
 local bank={
+ gem1={"9125644410",.17,1,0,0},
+ gem2={"9125644410",.16,1.125,0,0},
+ gem3={"9125644410",.16,1.25,0,0},
+ gem4={"9125644410",.16,1.5,0,0},
+ gem5={"9125644410",.20,2,0,0},
  click={"139719503904449",.24,1,0,0},
  bagOpen={"3834500350",.36,1,0,0},
  bagClose={"79760769367225",.15,1,0,0}, -- separate zipper clip; reverse playback unsupported

@@ -26,7 +26,7 @@ local function text(parent,value,size,pos,fontSize,button,customBorder)
 	local o=Instance.new(if button then "TextButton" else "TextLabel")
 	o.Size=size; o.Position=pos
 	o.BackgroundTransparency=if button then 0 else 1
-	o.BackgroundColor3=Color3.fromRGB(70,91,57)
+	o.BackgroundColor3=Color3.fromRGB(48,92,76)
 	o.TextColor3=Color3.fromRGB(248,241,219)
 	o.Font=Enum.Font.GothamBold; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
 	o.Parent=parent
@@ -39,9 +39,9 @@ end
 local panel=Instance.new("Frame")
 panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.88,.82)
-panel.BackgroundColor3=Color3.fromRGB(36,35,29); panel.Visible=false; panel.Parent=gui
+panel.BackgroundColor3=Color3.fromRGB(19,38,36); panel.Visible=false; panel.Parent=gui
 round(panel,8)
-local frameStroke=Instance.new("UIStroke"); frameStroke.Color=Color3.fromRGB(135,119,82); frameStroke.Thickness=2; frameStroke.Parent=panel
+local frameStroke=Instance.new("UIStroke"); frameStroke.Color=Color3.fromRGB(197,164,100); frameStroke.Thickness=2; frameStroke.Parent=panel
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(440,350); limit.Parent=panel
 local title=text(panel,"",UDim2.new(1,-52,.14,0),UDim2.fromOffset(10,0),22,false)
 local close=text(panel,"×",UDim2.fromOffset(34,34),UDim2.new(1,-42,0,6),24,true)
@@ -225,15 +225,16 @@ end
 local toggle=text(gui,"Jogar",UDim2.fromOffset(132,44),UDim2.new(1,-14,0,12),17,true)
 toggle.Name="CampMenuToggle"
 toggle.AnchorPoint=Vector2.new(1,0)
-toggle.BackgroundColor3=Color3.fromRGB(39,52,43)
+toggle.BackgroundColor3=Color3.fromRGB(239,194,111)
+toggle.TextColor3=Color3.fromRGB(19,38,36)
 toggle.TextXAlignment=Enum.TextXAlignment.Left
 local inset=Instance.new("UIPadding"); inset.PaddingLeft=UDim.new(0,14); inset.Parent=toggle
 local arrow=text(toggle,"+",UDim2.fromOffset(30,44),UDim2.new(1,-32,0,0),23,false)
-arrow.TextColor3=Color3.fromRGB(232,197,124)
+arrow.TextColor3=toggle.TextColor3
 arrow:SetAttribute("WildsNoTranslate",true)
 local expanded=false
 local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(1,0)
-home.Size=UDim2.new(.76,0,.64,0); home.Position=UDim2.new(1,-14,0,64); home.BackgroundColor3=Color3.fromRGB(27,31,24); home.BackgroundTransparency=.08; home.Visible=false; home.Parent=gui; round(home,8)
+home.Size=UDim2.new(.76,0,.64,0); home.Position=UDim2.new(1,-14,0,64); home.BackgroundColor3=Color3.fromRGB(19,38,36); home.BackgroundTransparency=.08; home.Visible=false; home.Parent=gui; round(home,8)
 local clamp=Instance.new("UISizeConstraint"); clamp.MaxSize=Vector2.new(275,300); clamp.Parent=home
 local rim=Instance.new("UIStroke"); rim.Color=Color3.fromRGB(126,115,81); rim.Thickness=1.4; rim.Parent=home
 local brand=text(home,"BLANK WILDS",UDim2.new(1,-16,.19,0),UDim2.new(0,8,.02,0),22,false); brand.TextColor3=Color3.fromRGB(232,197,124); brand.TextScaled=true
@@ -280,6 +281,10 @@ event.OnClientEvent:Connect(function(kind,value,token)
 end)
 
 Language.bind(gui)
+require(RS:WaitForChild("LobbyCollection")).mount(gui,text,round,panel,home,toggle,function()
+ expanded=false
+ syncMenu()
+end)
 task.spawn(function() while gui.Parent do if not accessChecked then event:FireServer("freeAccess") end; task.wait(3) end end)
 task.spawn(function() while gui.Parent do task.wait(10); if current=="join" and panel.Visible and not busy then requestList() end end end)
 

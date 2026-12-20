@@ -2,15 +2,20 @@
 local RS=game:GetService("ReplicatedStorage")
 local Rules=require(RS:WaitForChild("AchievementRules"))
 local event=Instance.new("RemoteEvent"); event.Name="AchievementEvent"; event.Parent=RS
+local Account=require(script.Parent:WaitForChild("AccountRewards"))
+local nights={}
 local A={}
 local states,lastRequest={},{}
 local function send(p,new)
  local state=states[p]
+ if new then Account.award(p,new) end
  if state and p.Parent then event:FireClient(p,{progress=state.progress,earned=state.earned,pinned=state.pinned,auto=state.auto},new or {}) end
 end
-function A.add(p,saved)
+function A.add(p,saved,inventory,cartography)
  local state=Rules.new(saved)
  states[p]=state
+ if not workspace:GetAttribute("WildsFreeWorld") then Rules.restoreExtras(state,inventory,cartography) end
+ Account.enter(p,state.earned)
  local done={}
  if not workspace:GetAttribute("WildsFreeWorld") then local _,new=Rules.add(state,"journey",1); done=new end
  send(p,done)
@@ -19,13 +24,46 @@ end
 function A.snapshot()
  local out={}; for p,state in pairs(states) do out[tostring(p.UserId)]=state end; return out
 end
-function A.remove(p) local state=states[p]; states[p]=nil; lastRequest[p]=nil; return state end
+function A.remove(p) nights[p]=nil; local state=states[p]; states[p]=nil; lastRequest[p]=nil; return state end
 function A.hasProgress(p,id) local state=states[p]; return state~=nil and ((state.progress[id] or 0)>0 or state.earned[id]==true) end
 function A.record(p,id,amount)
  if workspace:GetAttribute("WildsFreeWorld") then return end
  local state=states[p]; if not state then return end
  local changed,new=Rules.add(state,id,amount or 1)
+ if #new>0 then
+  for _,key in ipairs({"all_biomes","ancestral_collection"}) do
+   local _,extra=Rules.aggregate(state,key)
+   for _,earned in ipairs(extra) do table.insert(new,earned) end
+  end
+ end
  if changed then send(p,new) end
+end
+function A.outfit(p,gear)
+ if states[p] and not workspace:GetAttribute("WildsFreeWorld") then
+  Rules.outfit(states[p],gear,function(id) A.record(p,id) end)
+ end
+end
+function A.explore(p,biome,night)
+ local state=states[p]
+ if not state or workspace:GetAttribute("WildsFreeWorld") then return end
+ if biome=="beach" or biome=="forest" then
+  local key="seen_"..biome
+  if not state.progress[key] then
+   state.progress[key]=1
+   local changed,new=Rules.aggregate(state,"all_biomes")
+   if changed then send(p,new) end
+  end
+ end
+ if state.earned.first_night then return end
+ local char=p.Character
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ if not hum or hum.Health<=0 then nights[p]=nil; return end
+ if night then
+  if nights[p] and nights[p].hum==hum then nights[p].dusk=true else nights[p]=nil end
+ else
+  if nights[p] and nights[p].hum==hum and nights[p].dusk then A.record(p,"first_night") end
+  if not nights[p] or nights[p].hum~=hum then nights[p]={hum=hum} end
+ end
 end
 function A.visit(p,x,z)
  if workspace:GetAttribute("WildsFreeWorld") then return end

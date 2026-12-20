@@ -427,3 +427,33 @@ for i,r in ipairs(coalRecipes) do assert(r.id==charcoalRecipes[i].id) end
 local double=Inv.new(Items,nil); Inv.add(Items,double,"coal",1)
 assert(not Inv.craft(Items,double,{output="torch",cost={coal=1,charcoal=1}}))
 assert(Inv.amount(double,"coal")==1)
+
+-- Replay old worlds with independent difficulty claims and one account title.
+do
+ local G=require("../src/shared/GemRules")
+ local profile=G.profile(nil)
+ assert(#Ach.nodes==139)
+ for _,node in ipairs(Ach.nodes) do assert(node.level>=1 and node.level<=10 and G.value(node,"explorer")>0) end
+ local old=Ach.new({version=10,earned={forest_king=true,retired=true,plant_tree=true},progress={wood=10}})
+ Ach.restoreExtras(old,{upgraded=true,gear={head="iron_helmet",chest="iron_chestplate",legs="iron_leggings",accessory1="a",accessory2="b",accessory4="c"}},{treasures={ruin={1,2}}})
+ assert(old.earned.full_iron and old.earned.three_accessories and old.earned.map_used and old.earned.bag_upgrade)
+ assert(old.progress.plant_ten==1 and old.earned.wood and not old.earned.marked_treasure)
+ local pending,fresh=G.apply(profile,Ach.byId,"survivor",{forest_king="pending",retired="pending",journey=true},nil)
+ assert(pending==50 and fresh==5 and profile.gems==55)
+ G.apply(profile,Ach.byId,"survivor",{forest_king=true,journey=true},"forest_king")
+ assert(profile.gems==55 and profile.featured=="forest_king")
+ G.apply(profile,Ach.byId,"free",{tree=true},"tree")
+ assert(profile.gems==55 and profile.featured=="forest_king")
+ for _,mode in ipairs({"explorer","relentless","cataclysm"}) do
+  G.apply(profile,Ach.byId,mode,{forest_king=true},nil)
+ end
+ assert(profile.gems==255 and #G.summary(profile,Ach.byId).ids==2)
+ G.apply(profile,Ach.byId,nil,{},"")
+ assert(profile.featured=="")
+ for _,key in ipairs({"ancestral_sword","ancestral_fists","tree_launcher","wooden_stakes","rooter","autoseeder","deep_enter","jungle_visit","snow_visit","desert_visit","cave","ocean"}) do old.earned[key]=true end
+ old.progress.seen_forest=1
+ local restored=Ach.new(old)
+ Ach.restoreExtras(restored)
+ assert(restored.earned.all_biomes and restored.earned.ancestral_collection and restored.progress.plant_ten==1)
+ print("Account rewards and achievement backfill passed")
+end

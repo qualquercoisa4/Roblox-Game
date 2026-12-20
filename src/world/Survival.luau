@@ -124,6 +124,8 @@ local function clearStealth(c)
 end
 local function armor()
  local c=player.Character; if not c then return end
+ Achievements.outfit(player,inventory.gear)
+ if inventory.upgraded then Achievements.record(player,"bag_upgrade") end
  c:SetAttribute("WildsDefense",Inv.defense(Items,inventory))
  local boots,gloves,cloak=false,false,false
  for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
@@ -1146,16 +1148,16 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not usable() or cooking[p] or eating[p] then return end
   local d,slot=selected()
   if not slot or not d or d.kind~="usable" then return end
-  if slot.id=="recipe_book" then remote:FireClient(p,"recipeGuide",inventory.slots); return end
+  if slot.id=="recipe_book" then Achievements.record(p,"read_book"); remote:FireClient(p,"recipeGuide",inventory.slots); return end
   if slot.id=="improved_backpack" then
    if not Inv.upgradeBackpack(Items,inventory,inventory.selected) then message("Mochila já reforçada."); return end
-   onDirty(); repairBackpack(p.Character); equip(); send(); message("Mochila reforçada: +4 espaços!"); return
+   Achievements.record(p,"bag_upgrade"); onDirty(); repairBackpack(p.Character); equip(); send(); message("Mochila reforçada: +4 espaços!"); return
   end
   if slot.id=="treasure_map" then
    local map=require(script.Parent:WaitForChild("Cartography"))
    if not map.treasure(p) then message("Nenhuma nova Ruína Nevada disponível."); return end
    slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
-   inventory.revision+=1; onDirty(); equip(); send(); message("Uma Ruína Nevada foi marcada no mapa."); return
+   Achievements.record(p,"map_used"); inventory.revision+=1; onDirty(); equip(); send(); message("Uma Ruína Nevada foi marcada no mapa."); return
   end
   return
  end
@@ -1232,7 +1234,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if Edits.plant(cx,cz,"Tree_P_"..Http:GenerateGUID(false),{pos.X,pos.Y-.1,pos.Z},entry.folder,rng:NextInteger(1,4),rng:NextNumber(0,2*math.pi)) then
    slot.n-=1; if slot.n<=0 then inventory.slots[inventory.selected]=false end
    remote:FireAllClients("plant",nil,pos,slot.id,player.UserId)
-   inventory.revision+=1; Achievements.record(player,"plant_tree"); onDirty(); equip(); message("Semente plantada.")
+   inventory.revision+=1; Achievements.record(player,"plant_tree"); Achievements.record(player,"plant_ten"); onDirty(); equip(); message("Semente plantada.")
   else message("Limite de árvores plantadas atingido.") end
   send(ack)
  elseif action=="clearStump" then

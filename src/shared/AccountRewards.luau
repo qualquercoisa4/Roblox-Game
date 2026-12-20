@@ -1,0 +1,126 @@
+-- One serialized writer per session. Merge the current ledger in UpdateAsync,
+-- never write a cached balance over an award made by another server.
+local RS=game:GetService("ReplicatedStorage")
+local Players=game:GetService("Players")
+local Rules=require(RS:WaitForChild("AchievementRules"))
+local Gems=require(RS:WaitForChild("GemRules"))
+local store=game:GetService("DataStoreService"):GetDataStore("WildsAccountRewards_v1")
+local remote=Instance.new("RemoteEvent")
+remote.Name="WildsAccount"
+remote.Parent=RS
+local Account={}
+local sessions={}
+local lobby=false
+local busy=0
+local closing=false
+local function notify(s)
+ if not s.ready or not s.data or not s.player.Parent then return end
+ local view=Gems.summary(s.data,Rules.byId)
+ view.pending=s.pending
+ view.fresh=s.fresh
+ s.pending,s.fresh=0,0
+ if lobby then
+  s.player:SetAttribute("WildsUnique",#view.ids)
+  s.player:SetAttribute("WildsFeatured",view.featured)
+ end
+ remote:FireClient(s.player,view)
+end
+local function process(s)
+ if s.running then return end
+ s.running=true
+ busy+=1
+ task.spawn(function()
+  local failures=0
+  repeat
+   if not s.data and not next(s.batch) and not s.featured and s.left then break end
+   local batch,choice=s.batch,s.featured
+   s.batch,s.featured={},nil
+   local key="user:"..s.player.UserId
+   local pending,fresh=0,0
+   local ok,result=pcall(function()
+    if not next(batch) and not choice then
+     return Gems.profile(store:GetAsync(key))
+    end
+    return store:UpdateAsync(key,function(old)
+     local data=Gems.profile(old)
+     pending,fresh=Gems.apply(data,Rules.byId,s.difficulty,batch,choice)
+     return data
+    end)
+   end)
+   if ok then
+    failures=0
+    s.data=result
+    s.pending+=pending
+    s.fresh+=fresh
+    notify(s)
+   else
+    failures+=1
+    warn("Account rewards sync",result)
+    for id,kind in pairs(batch) do s.batch[id]=kind end
+    s.featured=s.featured or choice
+    if (closing or s.left) and failures>=4 then break end
+    task.wait(if closing then 1 else math.min(12,2^failures))
+   end
+   if next(s.batch) and not closing and not s.left then task.wait(1) end
+  until s.data and not next(s.batch) and not s.featured
+  busy-=1
+  s.running=false
+ end)
+end
+local function session(p)
+ if not sessions[p] then sessions[p]={player=p,batch={},pending=0,fresh=0,last=-1} end
+ return sessions[p]
+end
+function Account.startLobby()
+ lobby=true
+ Players.PlayerAdded:Connect(function(p) process(session(p)) end)
+ for _,p in ipairs(Players:GetPlayers()) do process(session(p)) end
+end
+function Account.enter(p,earned)
+ local s=session(p)
+ if not workspace:GetAttribute("WildsFreeWorld") then
+  s.difficulty=workspace:GetAttribute("WildsDifficulty") or "survivor"
+  for id in pairs(earned) do if Rules.byId[id] then s.batch[id]="pending" end end
+ end
+ process(s)
+end
+function Account.award(p,ids)
+ local s=sessions[p]
+ if not s or not s.difficulty or #ids==0 or workspace:GetAttribute("WildsFreeWorld") then return end
+ for _,id in ipairs(ids) do s.batch[id]=s.batch[id] or "fresh" end
+ if not s.running and not s.scheduled then
+  s.scheduled=true
+  task.delay(.65,function()
+   s.scheduled=false
+   if next(s.batch) then process(s) end
+  end)
+ end
+end
+remote.OnServerEvent:Connect(function(p,action,id)
+ if action=="ready" then
+  local s=session(p)
+  if not s.ready then s.ready=true; notify(s) end
+  return
+ end
+ local s=sessions[p]
+ if not lobby or not s or not s.data or action~="feature" or type(id)~="string" or #id>80 then return end
+ if id~="" and not (Rules.byId[id] and s.data.claims[id]) then return end
+ if os.clock()-s.last<.8 then return end
+ s.last=os.clock()
+ s.featured=id
+ process(s)
+end)
+Players.PlayerRemoving:Connect(function(p)
+ local s=sessions[p]
+ if not s then return end
+ s.left=true
+ sessions[p]=nil
+ if next(s.batch) or s.featured then process(s) end
+end)
+game:BindToClose(function()
+ closing=true
+ for _,s in pairs(sessions) do if next(s.batch) or s.featured then process(s) end end
+ local untilTime=os.clock()+25
+ while busy>0 and os.clock()<untilTime do task.wait(.1) end
+end)
+return Account

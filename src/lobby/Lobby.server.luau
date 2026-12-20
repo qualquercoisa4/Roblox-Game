@@ -1,3 +1,4 @@
+require(script.Parent:WaitForChild("AccountRewards")).startLobby()
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")

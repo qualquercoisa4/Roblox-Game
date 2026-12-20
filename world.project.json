@@ -113,6 +113,9 @@
       },
       "Camps": {
         "$path": "src/world/Camps.luau"
+      },
+      "AccountRewards": {
+        "$path": "src/shared/AccountRewards.luau"
       }
     },
     "StarterPlayer": {
@@ -188,6 +191,9 @@
         },
         "RecipeGuide": {
           "$path": "src/world/RecipeGuide.client.luau"
+        },
+        "GemHUD": {
+          "$path": "src/shared/GemHUD.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -354,6 +360,9 @@
       },
       "RecipeGuideRules": {
         "$path": "src/shared/RecipeGuideRules.luau"
+      },
+      "GemRules": {
+        "$path": "src/shared/GemRules.luau"
       }
     }
   }

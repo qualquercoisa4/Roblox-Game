@@ -148,13 +148,20 @@ local function inspect(item,paid)
  local color=palette[item.rank]
  local reveal=sky(root,color)
  backdrop(reveal,color,item.rank)
- local size=math.floor(math.min(W*.81,B*.51))
- local center=Vector2.new(W/2,B*.433)
+ local modelTop=if portrait then 92 else 63
+ local modelBottom=B-135
+ local size=math.floor(math.min(W*.87,modelBottom-modelTop))
+ local center=Vector2.new(W/2,(modelTop+modelBottom)/2)
  local holder,pose=art(reveal,center.X,center.Y,size,item)
  holder.AnchorPoint=Vector2.new(.5,.5)
  local caption=if paid then (if data.cosmetics[item.id]>1 then "REPETIDO   ×"..data.cosmetics[item.id] else "NOVO") else "PRÉVIA"
  label(reveal,caption,14,10,100,20,13,cream,true)
- label(reveal,string.upper(A.ranks[item.rank]),40,44,W-80,28,26,color)
+ local rankY=if portrait then 52 else 19
+ label(reveal,string.upper(A.ranks[item.rank]),W/2-135,rankY,270,32,27,color)
+ for j=1,item.rank do
+  local gem=rect(reveal,W/2+(j-(item.rank+1)/2)*14-3,rankY+36,6,6,color)
+  gem.Rotation=45
+ end
  label(reveal,item.name,14,B-130,W-28,35,28,cream)
  label(reveal,item.target,12,B-95,W-24,23,16,color)
  local slot=rect(reveal,W-181,8,116,40,ink,10)
@@ -195,8 +202,15 @@ local function inspect(item,paid)
    S.play("bow")
    if not reduced then
     holder.ZIndex=10
+    local nextSpark=0
     timing(.56,function(t)
      local pos=center:Lerp(Vector2.new(W-123,28),t*t)+Vector2.new(36,-86)*math.sin(t*math.pi)
+     if t>=nextSpark then
+      nextSpark=t+.055
+      local spark=rect(reveal,pos.X,pos.Y,8,8,color,1)
+      spark.Rotation=45
+      anim(spark,.16,{BackgroundTransparency=1,Size=U(2,2)})
+     end
      holder.Position=U(pos.X,pos.Y)
      local side=size*(1-.87*t*t)
      holder.Size=U(side,side); pose(yaw+2*t,1)
@@ -220,7 +234,7 @@ local function openLid(item)
   veil.BackgroundTransparency=1
   if not reduced then anim(veil,.38,{BackgroundTransparency=.08}); task.wait(.52) end
   if not reduced then
-   veil:Destroy()
+   veil.Visible=false
    for j=-2,2 do
     for k=1,3 do
      local dx=j*17*k
@@ -291,7 +305,8 @@ local function offer()
  local y=if portrait then 205 else 59
  local width=W-x-15
  local step=if portrait then 60 else 51
- label(root,A.categories[category].."   /   Conteúdo",x+4,y,width,23,15,muted,true)
+ label(root,A.categories[category],x+4,y,width*.46,23,15,muted,true)
+ label(root,"Toque para ver em 3D",x+width*.46,y,width*.54,23,13,mint)
  for j,item in ipairs(box.drops) do
   local col=if j==6 then muted else palette[j]
   local row=button(root,"",x,y+28+(j-1)*step,width,step-5,tile,col,function()
@@ -299,7 +314,7 @@ local function offer()
   end)
   rect(row,1,7,4,step-19,col,2)
   if j<6 then
-   label(row,item.name,13,3,width-115,(step-9)*.51,16,cream,true)
+   label(row,item.name.."   ›",13,3,width-115,(step-9)*.51,16,cream,true)
    label(row,item.target,13,(step-6)*.51,width-110,(step-9)*.46,13,muted,true)
    label(row,A.ranks[j],width-95,4,88,17,13,col)
   else

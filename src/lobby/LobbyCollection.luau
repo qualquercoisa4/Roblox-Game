@@ -5,6 +5,7 @@ local Rules=require(RS:WaitForChild("AchievementRules"))
 local L=require(RS:WaitForChild("Language"))
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local M={}
+local data,render
 local Shop=require(RS:WaitForChild("AtelierUI"))
 local ink=Color3.fromRGB(19,38,36)
 local tile=Color3.fromRGB(37,65,57)

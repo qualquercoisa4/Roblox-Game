@@ -162,6 +162,16 @@ function Art.draw(item,emit)
    block(.95,-1,0,.44,1.18,.42,dark,.31)
   else
    sword(0,3.6,(i==11 and 1.22 or .64+r*.07),0)
+   if i==6 then
+    pair(function(s)
+     for k=1,4 do
+      jewel(s*(.44-k*.055),.23+k*.47,.04,.23,.76,b,-s*.57)
+     end
+    end)
+    block(0,.31,.3,.68,.43,.14,dark,.785)
+    jewel(0,.32,.41,.54,.39,e)
+    jewel(0,.32,.54,.09,.34,dark)
+   end
    if i==18 then ring(0,1.51,-.28,1.18,.115,b,16); jewel(0,1.51,.21,.52,.68,dark) end
    if i==11 then
     pair(function(s) block(s*.59,.49,0,.13,2.39,.32,b); jewel(s*.59,1.76,0,.23,1.28,e) end)
@@ -209,6 +219,18 @@ function Art.draw(item,emit)
    block(0,1.94,0,.35,.31,3.65,b)
    if i==3 then block(0,2.11,0,2.61,.24,2.51,dark); cut(0,2.55,0,3.55,.88,3.39,b,0,1,0,4) end
    if i==11 or i==9 or i==16 then for j=-2,2 do jewel(j*.62,1.68-math.abs(j)*.32,1.72,.32,.9,e) end end
+  end
+  if i==12 or i==18 then
+   pair(function(s)
+    for k=1,3 do
+     jewel(s*(1.51+k*.25),1.95-k*.37,1.23,.39,1.65-k*.22,b,-s*.49)
+     jewel(s*(1.76+k*.25),2.25-k*.37,1.28,.16,.47,e,-s*.49)
+    end
+   end)
+   if i==12 then
+    ring(0,1.76,0,.69,.11,e,10)
+    jewel(0,1.76,0,.55,1.21,b)
+   end
   end
   if i==2 then
    for j=-3,3 do
@@ -259,6 +281,20 @@ function Art.draw(item,emit)
    cut(0,2.78,0,2.42,1.4,2.23,a,.14,1,0,6)
    if i==4 or i==15 or i==18 then cut(0,2.32,0,3.07,.25,2.85,b,0,1,1,8) end
   else block(0,2.03,.91,.18,1.16,.19,b) end
+  if i==12 then
+   pair(function(s)
+    for k=1,3 do
+     jewel((1.1+k*.42)*s,1.48-k*.22,.35,.48,1.76,b,-s*.46)
+     jewel((1.06+k*.42)*s,1.41-k*.22,.51,.23,1.56,e,-s*.46)
+    end
+   end)
+   ring(0,1.6,-1.18,2.07,.135,e,14)
+  elseif i==6 then
+   block(1.71,.21,.79,.12,5.18,.14,dark,-.06)
+   for j=0,5 do
+    jewel(1.88-j*.48,2.95+sin(j*.76)*.34,.83,.76,.4,b,-.1+j*.08)
+   end
+  elseif i==18 then ring(0,2.57,-.78,1.69,.1,gold,16) end
   if i==5 or i==6 then
    block(0,1.41,.91,.77,.48,.34,white)
    for j=-1,1 do block(j*.21,1.26,1.1,.062,.24,.04,dark) end

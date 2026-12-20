@@ -1,5 +1,9 @@
 # Blank Wilds 0.1.49 — production hotfix
 
+### Weapons Lab only — publication reliability
+
+The isolated publisher retries transient Roblox API errors on read-only destination and privacy checks with bounded backoff; writes are not replayed. Production and Devlog guards remain unchanged. Desert build and automated tests passed; publication pending Roblox API recovery.
+
 ### Weapons Lab only — desert ruins preview
 
 Four-chunk desert showcase and functional loot chests, desert outfit (sunglasses, tank top, flip-flops), bronze bracelet and sand-only 3/3 bonus; lab-only, no saved-world generator changes. See WEAPONS-LAB.md. Live validation pending.

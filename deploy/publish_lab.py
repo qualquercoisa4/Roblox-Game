@@ -1,5 +1,5 @@
 """One-time private universe provisioning, never modifies Blank Wilds or Devlog."""
-import json, os, pathlib, urllib.request, urllib.error
+import json, os, pathlib, time, urllib.request, urllib.error
 if os.environ.get("GITHUB_REF") != "refs/heads/weapons-lab":
     raise SystemExit("Wrong branch")
 key=os.environ.get("ROBLOX_API_KEY","").strip()
@@ -14,11 +14,26 @@ def request(path, method="GET", obj=None, raw=None, auth=True):
     elif raw is not None:
         headers["Content-Type"]="application/octet-stream"
     req=urllib.request.Request("https://apis.roblox.com"+path,data=raw,method=method,headers=headers)
-    try:
-        with urllib.request.urlopen(req,timeout=60) as res:
-            return json.loads(res.read())
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Roblox HTTP {exc.code}: {method} {path}") from None
+    # Only retry safe reads. Never bypass the destination/privacy checks and
+    # never replay creation or publication writes with an ambiguous outcome.
+    delays=(2,4,8,16,30) if method=="GET" else ()
+    for attempt in range(len(delays)+1):
+        try:
+            with urllib.request.urlopen(req,timeout=30 if method=="GET" else 60) as res:
+                return json.loads(res.read())
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429,500,502,503,504) or attempt>=len(delays):
+                raise RuntimeError(f"Roblox HTTP {exc.code}: {method} {path}") from None
+            wait=delays[attempt]
+            try: wait=max(wait,min(30,int(exc.headers.get("Retry-After","0"))))
+            except (ValueError,TypeError,AttributeError): pass
+            print(f"Roblox HTTP {exc.code}: retrying {method} {path} in {wait}s ({attempt+1}/{len(delays)})",flush=True)
+        except (urllib.error.URLError,TimeoutError) as exc:
+            if attempt>=len(delays):
+                raise RuntimeError(f"Roblox connection unavailable: {method} {path} ({type(exc).__name__})") from None
+            wait=delays[attempt]
+            print(f"Roblox connection unavailable: retrying {method} {path} in {wait}s ({attempt+1}/{len(delays)})",flush=True)
+        time.sleep(wait)
 def mapped(p):
     return int(request(f"/universes/v1/places/{p}/universe",auth=False)["universeId"])
 protected_places={106517157314333,130653778869946,132722897772613}

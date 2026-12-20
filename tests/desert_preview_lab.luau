@@ -34,8 +34,27 @@ for _,p in ipairs({{300,-40},{200,45},{126,2},{-200,60},{200,-150}}) do
  assert(L.within(x,z,12))
 end
 local tiles=L.tiles(Rules,4)
-assert(Rules.get(tiles,50,-16)=="e")
+assert(Rules.get(tiles,50,-16)=="k" and Rules.get(tiles,50,-8)=="e")
 assert(Rules.get(tiles,50,16)==Rules.Unknown)
 assert(Rules.get(tiles,-16,-16)=="a")
 assert(Rules.get(tiles,-16,16)=="u")
 print("Extended desert bounds, continuous arena and lab cartography OK")
+local R=require("../src/lab/CryptRules")
+assert(R.cryptWeight==R.ruinWeight)
+assert(R.underground(210,-17,-64) and R.underground(100,-66,-64) and R.underground(-47,-36,-10))
+assert(not R.underground(100,-90,-64) and not R.underground(150,-36,-10))
+assert(#R.rows==3 and R.height(.5,1)==3.5 and R.height(2,1)==0)
+for i=2,#R.columns do
+ local a,b=R.columns[i-1],R.columns[i]
+ assert(math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2)<13)
+end
+local s={}
+assert(R.steps(s,0,0,true)==40 and R.steps(s,0,0,true)==0 and R.steps(s,3,0,true)==1)
+assert(R.steps(s,3,0,false)==0 and R.steps(s,3,0,true)==40)
+local relics={head="ancient_skull",accessory1="torn_grimoire",accessory2="cursed_necklace",accessory3="thorn_crown"}
+local bonus=I.gearStats(relics)
+assert(bonus.crown and bonus.curse and bonus.minions==1 and bonus.defense==.05)
+for key,id in pairs(relics) do assert(I.canEquip(id,key)) end
+local set=I.ArmorSets.necro
+assert(I.gearStats({head=set.head,chest=set.chest,legs=set.legs,accessory1="torn_grimoire"}).minions==2)
+print("Crypt route, traps, relic slots and summon stacking OK")

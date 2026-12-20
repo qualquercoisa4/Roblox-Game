@@ -22,6 +22,8 @@ local remote=event("WeaponsLabEvent")
 event("FreeModeEvent")
 local worldEvent=event("WorldEvent")
 local mapEvent=event("CartographyEvent")
+local Crypt=require(script.Parent.Crypt)
+local CryptRules=require(script.Parent.CryptRules)
 local Layout=require(script.Parent.LabLayout)
 local Rules=require(RS.MapRules)
 local Chunk=require(script.Parent.Chunks)
@@ -60,6 +62,7 @@ for _,pos in ipairs({V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V(-39,3,95)})
 block("Wall",V(82,5,40),V(3,10,28),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 Desert.build(decor,groundAt)
+Crypt.build(decor,Desert.BaseY)
 ArmorGallery.build(decor)
 local entries={}
 local Minerals=require(script.Parent.Minerals)
@@ -83,6 +86,7 @@ local mapTiles=Layout.tiles(Rules,4)
 local function allowed(p) return ready[p]==true and p:GetAttribute("WildsSpawnReady")==true end
 Survival.init(record,nil,allowed,function() end)
 Survival.start()
+Crypt.start()
 workspace:SetAttribute("WorldReady",true)
 local spawn=V(0,groundAt(0,0)+4,0)
 local function mapTreasure(p,focus)
@@ -144,9 +148,9 @@ remote.OnServerEvent:Connect(function(p,action,id)
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
   respond(p,"Ruínas de Arenito.")
  elseif action=="desertEast" and p.Character then
-  p.Character:PivotTo(CFrame.new(190,groundAt(190,-64)+4,-64))
+  p.Character:PivotTo(CFrame.lookAt(V(246,groundAt(246,-64)+4,-64),V(200,4,-64)))
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
-  respond(p,"Área reservada para a futura Catacumba Perdida.")
+  respond(p,"Entrada da Catacumba Perdida.")
  elseif action=="bracelet" then
   respond(p,if Survival.give(p,"bronze_bracelet",1,true)==1 then "Pulseira adicionada à mochila." else "Mochila cheia.")
  elseif action=="spawn" and type(id)=="string" then
@@ -174,7 +178,7 @@ task.spawn(function()
  while true do
   for p in pairs(ready) do
    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-   if root and (root.Position.Y< -12 or not Layout.within(root.Position.X,root.Position.Z,2)) then p.Character:PivotTo(CFrame.new(spawn)); root.AssemblyLinearVelocity=Vector3.zero end
+   if root and ((root.Position.Y< -12 and not CryptRules.underground(root.Position.X,root.Position.Y,root.Position.Z)) or not Layout.within(root.Position.X,root.Position.Z,2)) then p.Character:PivotTo(CFrame.new(spawn)); root.AssemblyLinearVelocity=Vector3.zero end
   end
   local markers={}
   for p in pairs(mapSynced) do

@@ -211,6 +211,7 @@ function Models.make(kind,icon)
   m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
  end
  if ancestralKinds[kind] then return ancestral(kind,icon) end
+ if kind=="torn_grimoire" or kind=="cursed_necklace" or kind=="thorn_crown" then return ArmorModels.relicIcon(kind) end
  if kind=="bronze_bracelet" then return ArmorModels.braceletIcon() end
  if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
  if Items.Definitions[kind] and Items.Definitions[kind].kind=="armor" then return ArmorModels.icon(kind) end

@@ -133,6 +133,8 @@ local function unmark(e)
  e.mark=nil
 end
 local function dismissExtra(e)
+ if e and e.second then e.second.model:Destroy();e.second=nil end
+
  if e and e.extra then e.extra.model:Destroy(); e.extra=nil end
 end
 local function dismiss(p)
@@ -242,7 +244,7 @@ function B.tick(dt,contexts)
   end
   if not target or not v then
    e.charge=nil
-   local phase=if e.bonus then math.pi else 0
+   local phase=if e.third then math.pi*.5 elseif e.bonus then math.pi else 0
    local goal=origin+Vector3.new(math.cos(e.age*1.9+phase)*4,3.4+math.sin(e.age*3+phase)*.65+(if e.bonus then 1.4 else 0),math.sin(e.age*1.9+phase)*4)
    fly(e,goal,25,dt,q); return
   end
@@ -255,7 +257,7 @@ function B.tick(dt,contexts)
     damageMob(p,e,target,cfg.ChargeDamage,e.pos); e.charge=nil; e.nextAttack=now+cfg.AttackInterval
    elseif now>e.chargeUntil then e.charge=nil; e.nextAttack=now+.25 end
   else
-   local phase=if e.bonus then math.pi else 0
+   local phase=if e.third then math.pi*.5 elseif e.bonus then math.pi else 0
    local orbit=at+Vector3.new(math.cos(e.age*2+phase)*8,2.5+math.sin(e.age*3+phase)*1.1+(if e.bonus then 1.4 else 0),math.sin(e.age*2+phase)*8)
    fly(e,orbit,28,dt,q)
    if now>=e.nextAttack and distance<30 and clear(e.pos,at,q) then
@@ -268,6 +270,10 @@ function B.tick(dt,contexts)
  for p,e in pairs(summoned) do
   local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
   if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
+   if not e.second then local pos=hr.Position-hr.CFrame.LookVector*5+Vector3.new(0,3,0); e.second={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true,third=true} end
+   tickBee(p,e.second,c,hr)
+  elseif e.second then e.second.model:Destroy();e.second=nil end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
    if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
    tickBee(p,e.extra,c,hr)
@@ -284,7 +290,7 @@ function B.tick(dt,contexts)
  end
  for i=#shots,1,-1 do
   local s=shots[i]; s.life-=dt
-  local c,hr=get(s.p); local v=Creatures.targets()[s.target]; local dead=not hr or (summoned[s.p]~=s.e and (not summoned[s.p] or summoned[s.p].extra~=s.e)) or s.life<=0
+  local c,hr=get(s.p); local v=Creatures.targets()[s.target]; local dead=not hr or (summoned[s.p]~=s.e and (not summoned[s.p] or summoned[s.p].extra~=s.e and summoned[s.p].second~=s.e)) or s.life<=0
   if not dead then
    local q=params(c); local delta=s.dir*75*dt; local to=s.pos+delta
    if not clear(s.pos,to,q) then dead=true

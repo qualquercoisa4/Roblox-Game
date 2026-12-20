@@ -143,8 +143,12 @@ local function armor()
  local boots,gloves,cloak=false,false,false
  for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
  if boots or gloves or cloak or inventory.gear.accessory1 or inventory.gear.accessory2 or inventory.gear.accessory3 or inventory.gear.accessory4 then Achievements.record(player,"accessory_wear") end
- c:SetAttribute("WildsTrailBoots",boots); c:SetAttribute("WildsExcavationGloves",gloves); c:SetAttribute("WildsOldCloak",cloak)
+ c:SetAttribute("AncientSkull",inventory.gear.head=="ancient_skull")
+ c:SetAttribute("CursedNecklace",stats.curse)
+ c:SetAttribute("ThornCrown",stats.crown)
+ c:SetAttribute("WildsTrailBoots",boots or stats.crown); c:SetAttribute("WildsExcavationGloves",gloves); c:SetAttribute("WildsOldCloak",cloak)
  AccessoryModels.apply(c,boots,gloves,cloak)
+ ArmorModels.relics(c,stats.crown,stats.curse)
  if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
  local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
@@ -1049,7 +1053,12 @@ local function tickHunger(p)
  local boost=c.trailTime>=cfg.BootDelay; local stealth=c.cloakTime>=cfg.CloakDelay
  local bootFactor=1+(cfg.BootMultiplier-1)*bootProgress*bootProgress*(3-2*bootProgress)
  char:SetAttribute("WildsCrouching",crouch); char:SetAttribute("WildsStealth",stealth); char:SetAttribute("WildsBootBoost",boost)
- AccessoryModels.effects(char,boost,stealth)
+ AccessoryModels.effects(char,boost and not char:GetAttribute("ThornCrown"),stealth)
+ local crown=char:FindFirstChild("CryptRelics")
+ if crown and crown:GetAttribute("Boost")~=boost then
+  crown:SetAttribute("Boost",boost)
+  for _,t in ipairs(crown:GetDescendants()) do if t:IsA("Trail") then t.Enabled=boost end end
+ end
  if boost then Achievements.record(p,"boots_run") end
  if stealth then Achievements.record(p,"cloak_hide") end
  local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()

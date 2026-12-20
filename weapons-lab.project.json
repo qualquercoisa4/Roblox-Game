@@ -15,6 +15,8 @@
       "World": {
         "$path": "src/lab/Lab.server.luau"
       },
+      "Crypt": {"$path":"src/lab/Crypt.luau"},
+      "CryptRules": {"$path":"src/lab/CryptRules.luau"},
       "LabLayout": {"$path": "src/lab/LabLayout.luau"},
       "DesertPreview": {"$path": "src/lab/DesertPreview.luau"},
       "ArmorGallery": {
@@ -172,6 +174,7 @@
           }
         },
         "CartographyUI": {"$path": "src/lab/Cartography.client.luau"},
+        "MummyArt": {"$path":"src/lab/MummyArt.client.luau"},
         "LabPanel": {
           "$path": "src/lab/Lab.client.luau"
         },

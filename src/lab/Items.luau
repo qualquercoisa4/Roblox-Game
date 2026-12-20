@@ -1,5 +1,9 @@
 local Items={}
 Items.Definitions={
+ ancient_skull={name="Crânio antigo",kind="armor",slot="head",defense=.05,max=1,model="ancient_skull",description="5% de defesa. Um esqueleto aliado protege você e retorna 5 s após morrer."},
+ cursed_necklace={name="Colar amaldiçoado",kind="accessory",max=1,model="cursed_necklace",description="Mãos esqueléticas golpeiam um inimigo próximo a cada 2 a 5 s."},
+ thorn_crown={name="Coroa espinhosa",kind="accessory",max=1,model="thorn_crown",description="Após 2 s em movimento, acelera até +30% e deixa um rastro dourado. Não acumula com Botas de trilha."},
+ torn_grimoire={name="Grimório rasgado",kind="accessory",max=1,model="torn_grimoire",description="+1 invocação."},
  bronze_bracelet={name="Pulseira de bronze",kind="accessory",max=1,model="bronze_bracelet",description="+10% de velocidade de movimento enquanto equipada."},
  sunglasses={name="Óculos escuros",kind="armor",max=1,model="sunglasses",slot="head",defense=0,description="Protege o estilo, não a vida."},
  tank_top={name="Regata",kind="armor",max=1,model="tank_top",slot="chest",defense=0,description="+5% de velocidade de uso de armas e ferramentas."},
@@ -222,11 +226,16 @@ function Items.setCount(gear,key)
 end
 function Items.gearStats(gear)
  local defense=0
+ local extra,crown,curse=0,false,false
+ for i=1,4 do
+  local id=gear["accessory"..i]
+  if id=="torn_grimoire" then extra=1 elseif id=="thorn_crown" then crown=true elseif id=="cursed_necklace" then curse=true end
+ end
  local bracelet=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if gear[key]=="bronze_bracelet" then bracelet=true; break end end
  for _,slot in ipairs({"head","chest","legs"}) do local d=Items.Definitions[gear[slot]]; if d and d.slot==slot then defense+=d.defense or 0 end end
  local active=nil; for _,key in ipairs(Items.ArmorOrder) do if Items.setCount(gear,key)==3 then active=key; break end end
  if active=="iron" then defense+=.03 end
- return {defense=math.clamp(defense,0,.8),set=active,move=1+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.1 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.3 else 1,ammo=if active=="hunter" then .1 else 0,minions=if active=="necro" then 1 else 0}
+ return {defense=math.clamp(defense,0,.8),set=active,move=1+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.1 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.3 else 1,ammo=if active=="hunter" then .1 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
 end
 function Items.moveSpeed(stats,onSand) return stats.move+(if onSand then stats.sand else 0) end
 function Items.smasherDamage(amount,weapon,factor)

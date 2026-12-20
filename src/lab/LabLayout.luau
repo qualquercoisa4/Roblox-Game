@@ -35,6 +35,7 @@ function L.mapColor(x,z)
  local region=L.regionAt(x,z)
  if not region then return nil end
  -- Mark only the visible sandstone walls/portico, not the hidden cache.
+ if x>=180 and x<240 and math.abs(z+64)<=12 then return "k" end
  if ((math.abs(x-49)<3 or math.abs(x-81)<3) and z>=-94 and z<=-59) or
     (x>=47 and x<=83 and math.abs(z+91)<3) or
     (x>=51 and x<=79 and math.abs(z+96)<2) then return "m" end

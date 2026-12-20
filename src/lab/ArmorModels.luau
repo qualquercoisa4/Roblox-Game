@@ -501,9 +501,65 @@ function A.applyBracelet(c,worn)
  if old then old:Destroy() end
  local m=Instance.new("Model"); m.Name="WildsBronzeBracelet"; m:SetAttribute("Fit",fit); bronze(m,limb,limb.Size); m.Parent=c
 end
+local function relic(m,limb,size,id)
+ local p,_,rod,_,_,ring,band=sculpt(m,limb,size)
+ local gold,bone,coal,jade=C(229,163,45),C(225,205,163),C(41,32,28),C(31,128,125)
+ if id=="ancient_skull" then
+  local a,b,c=ring(-.28,.58,.59,0,0,10),ring(.32,.59,.61,0,0,10),ring(.57,.38,.41,0,0,10)
+  band("Cranium",a,b,bone,matte);band("Dome",b,c,bone,matte)
+  band("Seal",c,ring(.62,.02,.02,0,0,10),gold,metal)
+  for _,s in ipairs({-1,1}) do
+   p("Orbit",s*.225,0,-.543,.36,.32,.16,coal,matte,0,-s*14,s*9)
+   p("Ember",s*.225,0,-.64,.14,.07,.04,jade,Enum.Material.Neon)
+   p("Brow",s*.24,.21,-.54,.47,.13,.21,bone,matte,0,-s*14,s*12)
+  end
+  for i=-2,2 do p("Tooth",i*.132,-.36,-.51,.115,.23,.16,bone,matte) end
+  p("Scarab",0,.39,-.56,.2,.2,.13,gold,metal,0,0,45)
+ elseif id=="thorn_crown" then
+  band("Diadem",ring(.23,.59,.62,0,0,10),ring(.38,.59,.62,0,0,10),gold,metal)
+  for i=0,9 do
+   local t=i*math.pi/5
+   p("Thorn",math.sin(t)*.59,.51,math.cos(t)*.62,.15,if i%2==0 then .43 else .29,.18,gold,metal,0,math.deg(t),0,"WedgePart")
+  end
+ elseif id=="cursed_necklace" then
+  for _,s in ipairs({-1,1}) do rod("Chain",V(s*.33,.48,-.38),V(0,-.08,-.64),.07,gold,metal) end
+  p("Pendant",0,-.1,-.67,.23,.29,.1,coal,metal,0,0,45)
+  p("Jewel",0,-.1,-.74,.14,.18,.07,jade,Enum.Material.Neon,0,0,45)
+ else
+  p("Leaves",0,0,0,.84,1.05,.25,bone,matte)
+  for _,s in ipairs({-1,1}) do p("Cover",0,0,s*.16,.94,1.1,.07,C(87,52,58),fabric) end
+  p("Spine",-.42,0,0,.16,1.13,.42,coal,matte)
+  p("Sigil",0,0,-.22,.3,.3,.06,gold,metal,0,0,45)
+  for i=0,3 do p("Tear",.12+i*.085,-.55,-.08,.07,.12+i%2*.16,.12,bone,matte,0,0,-12) end
+ end
+end
+function A.relicIcon(id)
+ local m=Instance.new("Model");m.Name=id;relic(m,nil,V(1.8,1.8,1.45),id)
+ m.PrimaryPart=m:FindFirstChildWhichIsA("BasePart",true);m.PrimaryPart.PivotOffset=m.PrimaryPart.CFrame:Inverse();return m
+end
+function A.relics(c,crown,curse)
+ local old=c:FindFirstChild("CryptRelics")
+ local head=c:FindFirstChild("Head");local torso=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso")
+ local fit=tostring(crown)..tostring(curse)..tostring(head and head.Size)..tostring(torso and torso.Size)
+ if old and old:GetAttribute("Fit")==fit then return end
+ if old then old:Destroy() end
+ if not crown and not curse then return end
+ local m=Instance.new("Model");m.Name="CryptRelics";m:SetAttribute("Fit",fit)
+ if crown and head then
+  relic(m,head,head.Size,"thorn_crown")
+  local peak=m:FindFirstChild("Thorn")
+  local a,b=Instance.new("Attachment"),Instance.new("Attachment")
+  a.Position=V(-.52,0,0);b.Position=V(.52,0,0);a.Parent=peak;b.Parent=peak
+  local trail=Instance.new("Trail");trail.Attachment0=a;trail.Attachment1=b;trail.Enabled=false;trail.Lifetime=.23;trail.LightEmission=.9;trail.FaceCamera=true
+  trail.Color=ColorSequence.new(C(255,249,127),C(255,181,22));trail.Transparency=NumberSequence.new(.12,1);trail.Parent=peak
+ end
+ if curse and torso then relic(m,torso,torso.Size,"cursed_necklace") end
+ m.Parent=c
+end
 local function shell(parent,limb,size,style,id)
  local set=Items.armorSet(id)
- if set=="desert" then desertShell(parent,limb,size,style,id)
+ if id=="ancient_skull" then relic(parent,limb,size,id)
+ elseif set=="desert" then desertShell(parent,limb,size,style,id)
  elseif set=="iron" then ironShell(parent,limb,size,style,false)
  elseif palettes[set] then customShell(parent,limb,size,style,set) end
 end

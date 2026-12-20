@@ -24,17 +24,25 @@ function D.build(parent,ground)
  for x=46,84,6 do for z=-98,-58,6 do
   baseY=math.max(baseY,ground(x,z))
  end end
- baseY=math.max(baseY,ground(66,-88),ground(105,-103))+.08
+ baseY=math.max(baseY,ground(66,-88),ground(105,-103))+4.5
+ D.BaseY=baseY
  D.TreasurePosition=V(105,baseY+.30,-103)
  D.Arrival=V(64,ground(64,-29)+4,-29)
  local model=Instance.new("Model"); model.Name="SandstoneRuins"; model.Parent=parent
  local rng=Random.new(1936)
  local function block(name,x,y,z,w,h,d,angle,col,material,collision)
-  local p=Instance.new("Part"); p.Name=name; p.Size=V(w,h,d); p.CFrame=CFrame.new(x,baseY+y,z)*CFrame.Angles(0,math.rad(angle or 0),0)
+  local p=Instance.new("Part"); p.Name=name; p.Size=V(w,h,d); p.CFrame=CFrame.new(x,(if name:find("Cactus") then ground(x,z) else baseY)+y,z)*CFrame.Angles(0,math.rad(angle or 0),0)
   p.Color=col or stone[rng:NextInteger(1,#stone)]; p.Material=material or Enum.Material.Sandstone
   p.Anchored=true; p.CanCollide=collision~=false; p.CanTouch=false; p.CanQuery=collision~=false; p.CastShadow=true; p.Parent=model
   return p
  end
+ block("RaisedCourt",65,-3,-79,49,6,48,0,stone[2])
+ block("StoneCoping",65,-.25,-79,50,.5,49,0,stone[3])
+ for i=1,5 do
+  block("Approach",65,-.9*i,-55.5+i*2,24,1.8,2.1,0,stone[3])
+ end
+ block("CacheFooting",104,-3,-105,16,6,11,0,stone[2])
+ for i=1,5 do block("CacheStep",105,-.9*i,-100.5+i*2,9,1.8,2.1,0,stone[3]) end
  local function pillar(x,z,courses)
   block("WeatheredPlinth",x,.65,z,5.6,1.3,5.6,0,stone[2])
   for n=1,courses do
@@ -74,9 +82,9 @@ function D.build(parent,ground)
  end end
  for i=1,18 do
   local x,z=65+rng:NextNumber(-23,23),-78+rng:NextNumber(-24,20)
-  if math.abs(x-66)>5 and (math.abs(x-65)>12 or z<-96 or z>-60) then
+  if z<=-55 and math.abs(x-66)>5 and (math.abs(x-65)>12 or z<-96 or z>-60) then
    local h=rng:NextNumber(.55,1.5)
-   block("FallenFragment",x,h*.42,z,rng:NextNumber(1.4,3.7),h,rng:NextNumber(1.4,3.1),rng:NextNumber(-35,35))
+   block("FallenFragment",x,if z> -54.5 then h*.42-4.5 else h*.42,z,rng:NextNumber(1.4,3.7),h,rng:NextNumber(1.4,3.1),rng:NextNumber(-35,35))
   end
  end
  -- Low-poly, terracotta storage jars, assembled from straight faceted rings.

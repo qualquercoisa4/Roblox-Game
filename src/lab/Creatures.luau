@@ -33,7 +33,13 @@ local function unit(v) return if v.Magnitude>.01 then v.Unit else Vector3.zAxis 
 local function rotated(v,a) return CFrame.Angles(0,a,0):VectorToWorldSpace(v) end
 local surfaceRay=RaycastParams.new(); surfaceRay.FilterType=Enum.RaycastFilterType.Include; surfaceRay.FilterDescendantsInstances={workspace.Terrain}; surfaceRay.IgnoreWater=true
 local function surface(at,strict,kind)
- if math.abs(at.X)>124 or math.abs(at.Z)>124 then return nil end
+ if at.Y< -10 then
+  local q=RaycastParams.new();q.FilterType=Enum.RaycastFilterType.Include;q.RespectCanCollide=true
+  q.FilterDescendantsInstances={workspace.ArenaObstacles.LostCatacomb}
+  local h=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,-48,0),q)
+  return h and h.Position
+ end
+ if at.X< -124 or at.X>(if at.Z< -3 then 252 else 124) or math.abs(at.Z)>124 then return nil end
  local hit=workspace:Raycast(Vector3.new(at.X,25,at.Z),Vector3.new(0,-50,0),surfaceRay)
  return if hit and hit.Normal.Y>.4 then hit.Position else nil
 end
@@ -192,7 +198,7 @@ end
 function M.init(fn,onDirty)
  dirty=onDirty
  mode=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty")); rules=Difficulty.get(mode); rank=rules.rank
- loot=function(id,n,at) fn(id,if id=="pressure_core" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
+ loot=function(id,n,at) fn(id,if id=="pressure_core" or id=="ancient_skull" then n else Difficulty.lootCount(mode,n,rng:NextNumber()),at) end; folder=Instance.new("Folder"); folder.Name="WildsCreatures"; folder.Parent=workspace
 end
 function M.targets() return live end
 function M.moveAlly(e,dt,goal,speed,players,now,jump)
@@ -356,6 +362,13 @@ local function scanPlants(players,now)
 end
 function M.hit(m,amount,origin,attacker,weapon)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
+ if e.kind=="mummy" then
+  e.hp=math.max(0,e.hp-amount);m:SetAttribute("Health",e.hp);m:SetAttribute("HitAt",workspace:GetServerTimeNow())
+  if e.hp==0 then
+   loot("ancient_skull",1,e.feet+Vector3.new(0,1.5,0));e.defeat();remove(m)
+  end
+  return true
+ end
  if e.kind=="forest_king" then return King.hit(m,amount,attacker,weapon) end
  if e.kind=="carnivore" then
   e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp); m:SetAttribute("HitAt",workspace:GetServerTimeNow())
@@ -800,15 +813,20 @@ function M.tick(contexts)
  local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
-  if e.kind=="forest_king" then continue end
+  if e.kind=="forest_king" or e.kind=="mummy" then continue end
   if e.kind=="carnivore" then tickPlant(m,e,players,now); continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
+  if e.crypt then
+   local below={}
+   for _,v in ipairs(allPlayers) do if v.root.Position.Y< -15 then table.insert(below,v) end end
+   victim,distance=nearest(pos,below,e.layer)
+  end
   local g=surface(pos,false,e.kind)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
   -- while airborne over an already loaded chunk so the next landing can resolve.
   if not g and e.kind=="slime" and not e.grounded and Chunk.has(math.floor(pos.X/64),math.floor(pos.Z/64)) then g=e.feet end
-  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
+  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -72) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
   if cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   if (e.rootedUntil or 0)>now then
    e.velocity=Vector3.zero; e.hit=true
@@ -992,6 +1010,9 @@ function M.tick(contexts)
   end
  end
  for p in pairs(timers) do if not contexts[p] then timers[p]=nil end end
+end
+function M.cryptSkeleton(at,target)
+ local e=spawn("skeleton",at);e.alert=30;e.provoked=true;e.investigate=target;e.investigateTime=25;e.crypt=true;return e.root.Parent
 end
 function M.labSpawn(kind,at,tree)
  if kind=="carnivore" then return spawnPlant(tree,math.floor(at.X/64),math.floor(at.Z/64))~=nil end

@@ -408,3 +408,6 @@ Creator explicitly approved promotion on 2026-12-16. Promote the full tested pri
 
 ### Weapons Lab — Desert preview refinement
 Lab-only: terrain-relative sandstone ruins and chest bases, fitted desert clothing with preserved trousers or fallback shorts, cartography-only treasure X, and four additional desert chunks east for the future catacomb. Existing desert equipment bonuses and loot unchanged. No main world generation or save changes. Device visual validation pending.
+
+### Weapons Lab — Lost Catacomb playtest
+Raised the ruin and cache by 4.5 studs above the sampled sand and added approach steps. Fixed lab layout with one ruin and one catacomb per server, no procedural changes. Use LAB > Ajustes > Visitar Catacumba Perdida. Three timed spike rows (30), five jump pillars over a 30-stud pit (40 landing, 1 per 3 studs walked), wall ladder, 120 x 120 burial chamber. Mummy: 210 HP, 12 melee before defense, summons at most four active skeletons. Guaranteed skull (5% defense, independent skeleton with five-second revival) and all three test accessories in the rising chest. Necklace hits for 8 at random intervals of 2–5 s, crown shares the trail speed cap, book adds one summon. Live visual, collision, balance and device performance checks pending. No changes to production or saved worlds.

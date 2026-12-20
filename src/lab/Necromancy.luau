@@ -11,11 +11,19 @@ function N.setBeeHooks(targets,hit) beeTargets,beeHit=targets,hit end
 local sizes={skeleton=V(3.2,6.2,2.5),frozen_skeleton=V(3.2,6.2,2.5),slime=V(3.08,2.68,3.08),cave_slime=V(1.9,1.65,1.9),abyss_slime=V(12,8.6,12),boar=V(2.9,4.2,4.9),carnivore=V(5.2,4.8,5.2),bee=V(2.5,2.5,2.5)}
 local function flat(v) return V(v.X,0,v.Z) end
 local function unit(v) return if v.Magnitude>.01 then v.Unit else V(0,0,-1) end
-local function get(p)
+local function alive(p)
  local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local r=c and c:FindFirstChild("HumanoidRootPart")
- if p.Parent and h and h.Health>0 and r and equipped(p) then return c,r end
+ if p.Parent and h and h.Health>0 and r then return c,r end
+end
+local function get(p)
+ if equipped(p) then return alive(p) end
 end
 local function floor(at)
+ if at.Y< -10 then
+  local q=RaycastParams.new();q.FilterType=Enum.RaycastFilterType.Include;q.RespectCanCollide=true;q.FilterDescendantsInstances={workspace.ArenaObstacles.LostCatacomb}
+  local h=workspace:Raycast(at+V(0,2,0),V(0,-50,0),q)
+  if h then return h.Position end
+ end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace.Terrain}; q.IgnoreWater=true
  local hit=workspace:Raycast(at+V(0,20,0),V(0,-60,0),q)
  return hit and hit.Position or V(at.X,0,at.Z)
@@ -42,6 +50,7 @@ end
 local function radius(a) return math.max(a.root.Size.X,a.root.Size.Z)*.5 end
 local function formation(r,slot,space)
  local side=if slot==1 then 1 elseif slot==2 then -1 else 0
+ if slot>=4 then return r.Position+r.CFrame.RightVector*(if slot==4 then space else -space)+r.CFrame.LookVector*3 end
  return r.Position+r.CFrame.RightVector*(side*space)-r.CFrame.LookVector*(if slot==3 then space+2 else 2)
 end
 local function spawnPoint(p,r,slot,newRadius)
@@ -49,7 +58,7 @@ local function spawnPoint(p,r,slot,newRadius)
  for _,dist in ipairs({4,7,10,13,16}) do
   local candidate=floor(formation(r,slot,dist+math.max(0,newRadius-1.2)))
   local free=clear(r.Position,candidate+V(0,2,0))
-  if s then for _,other in pairs({s.skeleton,s.soul,s.extra}) do
+  if s then for _,other in pairs({s.skeleton,s.soul,s.extra,s.guard,s.second}) do
    if other.hp>0 and other.root.Parent and (flat(candidate-other.feet)).Magnitude<newRadius+radius(other)+.6 then free=false; break end
   end end
   if free then return candidate end
@@ -87,7 +96,7 @@ end
 function N.targets()
  local out={}
  for p,s in pairs(states) do
-  if get(p) then for _,a in pairs({skeleton=s.skeleton,soul=s.soul,extra=s.extra}) do
+  if alive(p) then for _,a in pairs({skeleton=s.skeleton,soul=s.soul,extra=s.extra,guard=s.guard,second=s.second}) do
    if a.hp>0 and a.root.Parent then table.insert(out,{p=a.model,char=a.model,root=a.root,hum=a.hum,layer=a.layer,ally=true}) end
   end end
  end
@@ -236,7 +245,7 @@ end
 -- their feet and facing; the existing terrain-aware mover checks walls.
 local function separate(s,r,dt,players,now)
  local allies={}
- for _,a in pairs({s.skeleton,s.soul,s.extra}) do if a.hp>0 and a.root.Parent then table.insert(allies,a) end end
+ for _,a in pairs({s.skeleton,s.soul,s.extra,s.guard,s.second}) do if a.hp>0 and a.root.Parent then table.insert(allies,a) end end
  table.sort(allies,function(a,b) return a.slot<b.slot end)
  for i=1,#allies do
   for j=i+1,#allies do
@@ -260,7 +269,26 @@ function N.tick(dt,contexts)
  local now=os.clock(); tickBolts(dt); local players={}
  for p in pairs(contexts) do local c=p.Character; if c then table.insert(players,{char=c}) end end
  for p in pairs(contexts) do
-  local c,r=get(p); local s=states[p]
+  local body,root=alive(p)
+  local s=states[p]
+  if body and body:GetAttribute("AncientSkull") then
+   s=s or state(p)
+   if s.guard and s.guard.hp<=0 then dismiss(s.guard,true);s.guard=nil;s.guardReady=now+5 end
+   if not s.guard and now>=(s.guardReady or 0) then
+    s.guard=create(p,"skeleton",false,root,nil,4);s.guard.damage=9;effect("soulSpawn",s.guard.root.Position,false)
+   end
+   if s.guard then tickAlly(p,s.guard,root,dt,now,players) end
+  elseif s and s.guard then
+   if s.guard.hp<=0 then s.guardReady=now+5 end
+   dismiss(s.guard,false);s.guard=nil
+  end
+  local c,r=get(p)
+  if c and (c:GetAttribute("WildsExtraMinions") or 0)>=2 then
+   s=s or state(p)
+   if s.second and s.second.hp<=0 then dismiss(s.second,true);s.second=nil;s.secondReady=now+cfg.Respawn end
+   if not s.second and now>=(s.secondReady or 0) then s.second=create(p,"skeleton",false,r,nil,5) end
+   if s.second then tickAlly(p,s.second,r,dt,now,players) end
+  elseif s and s.second then dismiss(s.second,false);s.second=nil end
   if not c then
    if s then
     if s.skeleton then if s.skeleton.hp<=0 then s.skeletonReady=now+cfg.Respawn; s.skeletonHP=nil else s.skeletonHP=s.skeleton.hp end end
@@ -284,10 +312,10 @@ function N.tick(dt,contexts)
  end
 end
 function N.remove(p)
- local s=states[p]; if not s then return end; dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false); states[p]=nil
+ local s=states[p]; if not s then return end; dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false);dismiss(s.guard,false);dismiss(s.second,false); states[p]=nil
 end
 function N.clearArena()
  for _,b in ipairs(bolts) do b.part:Destroy() end; table.clear(bolts)
- for _,s in pairs(states) do dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false); s.skeleton=nil; s.soul=nil; s.extra=nil end
+ for _,s in pairs(states) do dismiss(s.guard,false);dismiss(s.second,false);s.guard=nil;s.second=nil;dismiss(s.skeleton,false); dismiss(s.soul,false); dismiss(s.extra,false); s.skeleton=nil; s.soul=nil; s.extra=nil end
 end
 return N

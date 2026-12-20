@@ -172,7 +172,9 @@ end
 local function unmark(e,i)
  local mark=table.remove(e.marks,i); if mark and mark.highlight then mark.highlight:Destroy() end
 end
-local function dismissExtra(e) if e and e.extra then e.extra.model:Destroy(); e.extra=nil end end
+local function dismissExtra(e)
+ if e and e.second then e.second.model:Destroy();e.second=nil end
+ if e and e.extra then e.extra.model:Destroy(); e.extra=nil end end
 local function dismiss(p)
  local e=summons[p]; if not e then return end
  dismissExtra(e)
@@ -228,11 +230,11 @@ local function tickMinions(dt,contexts)
    e.target=best
   end
   local v=valid(e.target,e.l)
-  local target=if v then Creatures.aimPoint(v,e.pos+V(0,1,0)) else hr.Position+hr.CFrame.RightVector*(if e.bonus then -3 else 3)
+  local target=if v then Creatures.aimPoint(v,e.pos+V(0,1,0)) elseif e.third then hr.Position-hr.CFrame.LookVector*5 else hr.Position+hr.CFrame.RightVector*(if e.bonus then -3 else 3)
   local delta=flat(target-e.pos); local direction=unit(delta)
   local goal=target
   if v then
-   local front=unit(flat(hr.Position-target)); local angle=if e.bonus then -.75 else .75
+   local front=unit(flat(hr.Position-target)); local angle=if e.third then 0 elseif e.bonus then -.75 else .75
    local approach=V(front.X*math.cos(angle)-front.Z*math.sin(angle),0,front.X*math.sin(angle)+front.Z*math.cos(angle))
    goal=target+approach*3.5
   end
@@ -262,6 +264,10 @@ local function tickMinions(dt,contexts)
  for p,e in pairs(summons) do
   local ctx=contexts[p]; local c,hr=char(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
   if not hr or c~=e.c or e.l~=layer(p) or not slot or slot.id~="autoseeder" then dismiss(p); continue end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
+   if not e.second then local at=hr.Position-hr.CFrame.LookVector*5-V(0,2.5,0); e.second={c=c,l=e.l,model=makeMinion(at),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true,third=true} end
+   tickOne(p,e.second,c,hr)
+  elseif e.second then e.second.model:Destroy();e.second=nil end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
    if not e.extra then local at=hr.Position-hr.CFrame.RightVector*3-V(0,2.5,0); e.extra={c=c,l=e.l,model=makeMinion(at),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true} end
    tickOne(p,e.extra,c,hr)

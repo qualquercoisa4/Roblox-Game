@@ -1,5 +1,11 @@
 local Items={}
 Items.Definitions={
+ bronze_bracelet={name="Pulseira de bronze",kind="accessory",max=1,model="bronze_bracelet",description="+10% de velocidade de movimento enquanto equipada."},
+ sunglasses={name="Óculos escuros",kind="armor",max=1,model="sunglasses",slot="head",defense=0,description="Protege o estilo, não a vida."},
+ tank_top={name="Regata",kind="armor",max=1,model="tank_top",slot="chest",defense=0,description="+5% de velocidade de uso de armas e ferramentas."},
+ flip_flops={name="Chinelos de dedo",kind="armor",max=1,model="flip_flops",slot="legs",defense=0,description="+15% de velocidade de movimento."},
+ treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="No laboratório, revela um baú escondido no deserto."},
+ patches={name="Remendos",kind="material",max=99,model="patches",description="Retalhos resistentes usados para reforçar mochilas no jogo principal."},
  ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.22,impact=.05,reach=7.4,vertical=5.5,dual=true,description="Golpes rápidos, com faíscas mesmo sem atingir alvos. Acertos consecutivos no mesmo inimigo aumentam a cadência em 5%, até 50%."},
  frost_staff={name="Cajado de Geada",kind="weapon",max=1,model="frost_staff",magic=true,damage=2,interval=1/6,description="Segure o ataque para disparar seis bolas de neve por segundo. 5 mana/s; lentidão de 20%, não cumulativa."},
  abyss_staff={name="Orbe Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=12,interval=.45,description="Um foco cristalino de invocação. Cria esferas luminosas que orbitam o jogador e disparam esporos; uma esfera por espaço de lacaio."},
@@ -198,6 +204,7 @@ function Items.soulStats(kind)
 end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
 Items.ArmorSets={
+ desert={name="Conjunto do deserto",bonus="+20% de velocidade na areia",head="sunglasses",chest="tank_top",legs="flip_flops"},
  iron={name="Armadura de ferro",bonus="+3 pontos percentuais de defesa",head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"},
  heavy={name="Ferro pesado",bonus="+10% de dano Smasher",head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"},
  rogue={name="Roupa de gambiarra",bonus="-25% de distância de detecção",head="scrap_hood",chest="scrap_mantle",legs="scrap_boots"},
@@ -205,7 +212,7 @@ Items.ArmorSets={
  hunter={name="Roupa de caçador",bonus="10% de chance de poupar munição",head="leaf_hood",chest="scout_vest",legs="light_boots"},
  necro={name="Conjunto de ossos",bonus="+1 lacaio ativo",head="bone_mask",chest="necro_mantle",legs="necro_boots"},
 }
-Items.ArmorOrder={"iron","heavy","rogue","mage","hunter","necro"}
+Items.ArmorOrder={"iron","heavy","rogue","mage","hunter","necro","desert"}
 local armorSetByItem={}
 for key,s in pairs(Items.ArmorSets) do for _,slot in ipairs({"head","chest","legs"}) do armorSetByItem[s[slot]]=key end end
 function Items.armorSet(id) return armorSetByItem[id] end
@@ -215,16 +222,18 @@ function Items.setCount(gear,key)
 end
 function Items.gearStats(gear)
  local defense=0
+ local bracelet=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if gear[key]=="bronze_bracelet" then bracelet=true; break end end
  for _,slot in ipairs({"head","chest","legs"}) do local d=Items.Definitions[gear[slot]]; if d and d.slot==slot then defense+=d.defense or 0 end end
  local active=nil; for _,key in ipairs(Items.ArmorOrder) do if Items.setCount(gear,key)==3 then active=key; break end end
  if active=="iron" then defense+=.03 end
- return {defense=math.clamp(defense,0,.8),set=active,smasher=if active=="heavy" then 1.1 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.3 else 1,ammo=if active=="hunter" then .1 else 0,minions=if active=="necro" then 1 else 0}
+ return {defense=math.clamp(defense,0,.8),set=active,move=1+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.1 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.3 else 1,ammo=if active=="hunter" then .1 else 0,minions=if active=="necro" then 1 else 0}
 end
+function Items.moveSpeed(stats,onSand) return stats.move+(if onSand then stats.sand else 0) end
 function Items.smasherDamage(amount,weapon,factor)
  return if Items.weaponClass(weapon)=="tank" then amount*(factor or 1) else amount
 end
 function Items.sparesAmmo(chance,roll) return chance>0 and roll<chance end
-local types={ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
+local types={usable="Utilizável",ammo="Munição",material="Material",weapon="Arma",tool="Ferramenta",food="Alimento",armor="Armadura",accessory="Acessório",seed="Semente",placeable="Construção / objeto"}
 local descriptions={
  wood="Madeira obtida de árvores. Usada em ferramentas, estações e construções.",
  stone="Rocha comum usada em construções e ferramentas.",coal="Combustível para a fornalha.",charcoal="Combustível produzido a partir de madeira.",

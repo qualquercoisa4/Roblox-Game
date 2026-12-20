@@ -1,5 +1,9 @@
 # Blank Wilds 0.1.49 — production hotfix
 
+### Weapons Lab only — desert ruins preview
+
+Four-chunk desert showcase and functional loot chests, desert outfit (sunglasses, tank top, flip-flops), bronze bracelet and sand-only 3/3 bonus; lab-only, no saved-world generator changes. See WEAPONS-LAB.md. Live validation pending.
+
 ### Weapons Lab only — grapple and armor display revision
 - Six complete R15 sets in a tight row directly on snow; no backdrop, nameplates, platforms or individual lights.
 - Server-validated hook flight and static anchors, client-owned high-force direct pull and wall hold, jump/re-click release, brief planar momentum carry, locally animated iron chain/claw and launch/latch/release SFX. In-game tuning and audio permission checks still required; production untouched.

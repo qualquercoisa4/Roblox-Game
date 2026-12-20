@@ -99,6 +99,8 @@ Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,f
   local range=c:GetAttribute("WildsFlailRange")
   local b=idle; local sag=.15; local spin=0; local active=false
   local heldTime=if type(start)=="number" then math.max(0,(if type(release)=="number" then release else now)-start) else 0
+  local useFactor=c:GetAttribute("WildsFlailUseFactor") or 1
+  heldTime*=useFactor
   if phase=="charge" then
    local target,angle=orbit(r,a,heldTime)
    local u=smooth(heldTime/.24)
@@ -106,7 +108,7 @@ Run:BindToRenderStep("WildsFlailVisuals",Enum.RenderPriority.Character.Value+2,f
   elseif phase=="cast" then
    local target,angle=orbit(r,a,heldTime)
    local t=if type(release)=="number" then now-release else 0
-   local u=smooth(t/f.CastTime)
+   local u=smooth(t*useFactor/f.CastTime)
    local aim=if typeof(dir)=="Vector3" then dir else r.CFrame.LookVector
    local launch=r.Position+Vector3.new(0,-.35,0)
    b=target:Lerp(launch,u)+aim*(math.sin(u*math.pi)*.7)

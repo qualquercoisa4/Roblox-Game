@@ -1,0 +1,17 @@
+local I=require("../src/lab/Items")
+local Inv=require("../src/lab/Inventory")
+local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
+local gear={head="sunglasses",chest="tank_top",legs="flip_flops",accessory1="bronze_bracelet"}
+local stats=I.gearStats(gear)
+assert(stats.set=="desert" and stats.bracelet)
+near(stats.defense,0); near(stats.use,1.05)
+near(I.moveSpeed(stats,false),1.25); near(I.moveSpeed(stats,true),1.45)
+gear.accessory2="bronze_bracelet"; near(I.gearStats(gear).move,1.25)
+gear.head=false; stats=I.gearStats(gear)
+assert(stats.set==nil); near(I.moveSpeed(stats,true),1.25)
+gear.chest=false; near(I.gearStats(gear).use,1)
+gear.legs=false; near(I.gearStats(gear).move,1.10)
+assert(I.canEquip("bronze_bracelet","accessory1") and not I.canEquip("bronze_bracelet","head"))
+assert(I.canEquip("sunglasses","head") and I.canEquip("tank_top","chest") and I.canEquip("flip_flops","legs"))
+local inv=Inv.new(I); assert(Inv.add(I,inv,"treasure_map",1)==1); assert(Inv.add(I,inv,"patches",3)==3)
+print("Desert equipment bonuses, nonstacking bracelet, set and loot IDs OK")

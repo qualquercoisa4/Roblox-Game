@@ -1,4 +1,4 @@
--- Weapons Lab only: six static R15 armor showcases using the actual equipment meshes.
+-- Weapons Lab only: six snow displays plus the desert outfit showcase.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
@@ -43,7 +43,7 @@ function G.build(parent)
  for n,key in ipairs(Items.ArmorOrder) do
   local set=Items.ArmorSets[key]
   -- All six models sit directly on snow, facing the centre of the arena.
-  local x=-43+(n-3.5)*4.7
+  local x=if key=="desert" then 22 else -43+(n-3.5)*4.7
   local statue=template:Clone(); statue.Name="R15_"..key
   for _,obj in ipairs(statue:GetDescendants()) do
    if obj:IsA("BasePart") then
@@ -53,7 +53,7 @@ function G.build(parent)
   end
   local hum=statue:FindFirstChildOfClass("Humanoid")
   if hum then hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None; hum.HealthDisplayType=Enum.HumanoidHealthDisplayType.AlwaysOff; hum.AutoRotate=false end
-  statue:PivotTo(CFrame.new(x,5,30))
+  statue:PivotTo(CFrame.new(x,5,if key=="desert" then -21 else 30))
   local bottom=math.huge
   for _,footName in ipairs({"LeftFoot","RightFoot"}) do
    local foot=statue:FindFirstChild(footName)
@@ -65,6 +65,7 @@ function G.build(parent)
   statue.Parent=gallery
   local gear={head=set.head,chest=set.chest,legs=set.legs}
   local success,err=pcall(ArmorModels.apply,statue,gear)
+  if key=="desert" then ArmorModels.applyBracelet(statue,true) end
   if not success then warn("Weapons Lab armor mannequin "..key..": "..tostring(err)) end
   -- Freeze the fitted shells too; no moving welds or collision work.
   for _,obj in ipairs(statue:GetDescendants()) do

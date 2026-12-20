@@ -730,7 +730,7 @@ local function attack(target,screen)
   local ammo=if launcher then (if ammoCount("wood")>0 then "wood" else nil) elseif d.ranged then chosenAmmo() else nil
   if d.ranged and not ammo then showNotice(if launcher then "Sem madeira." else "Sem flechas."); return end
   local cooldown=if d.grapple then .18 else d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
-  if os.clock()-lastSwing<(if d.magic and slots[selected].id=="frost_staff" then cooldown-.015 else cooldown/factor) then return end
+  if os.clock()-lastSwing<(if d.magic and slots[selected].id=="frost_staff" then cooldown/(player.Character and player.Character:GetAttribute("WildsUseFactor") or 1)-.015 else cooldown/factor) then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
   local ray=if screen then cam:ViewportPointToRay(screen.X,screen.Y) else nil
@@ -857,7 +857,9 @@ local endUse
 local function beginUse(input)
  if heldUse then endUse(); return end
  if not ready() or open or pending then return end
- local slot=slots[selected]; if not slot or Items.Definitions[slot.id].kind~="food" then return end
+ local slot=slots[selected]; if not slot then return end
+ if Items.Definitions[slot.id].kind=="usable" then remote:FireServer("useItem"); return end
+ if Items.Definitions[slot.id].kind~="food" then return end
  if Items.Definitions[slot.id].hunger then remote:FireServer("useFood"); return end
  heldUse=true; useInput=input; useSerial+=1; local serial=useSerial; remote:FireServer("useFood")
  task.delay(2,function() if heldUse and useSerial==serial and not cookStart then endUse() end end)
@@ -873,7 +875,7 @@ UIS.InputEnded:Connect(function(input) if useInput and (input==useInput or (useI
 UIS.WindowFocusReleased:Connect(function() if heldUse then endUse() end end)
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
- foodButton.Visible=ready() and not open and (food or heldUse)
+ foodButton.Visible=ready() and not open and (food or heldUse or (slot and Items.Definitions[slot.id].kind=="usable") == true)
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
  foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
@@ -992,7 +994,7 @@ end
 local function endFlail(cancel)
  if not flailInput then return end
  local elapsed=os.clock()-flailStarted; local mobile=flailMobile
- cancel=cancel or elapsed<Items.Flail.MinHold or player.Character~=flailCharacter
+ cancel=cancel or elapsed<Items.Flail.MinHold/(flailCharacter and flailCharacter:GetAttribute("WildsUseFactor") or 1) or player.Character~=flailCharacter
  flailInput=nil; flailStarted=nil; flailCharacter=nil; flailMobile=nil
  if cancel then
   flailPendingUntil=os.clock()+.10; remote:FireServer("flailCancel")
@@ -1015,7 +1017,7 @@ player.CharacterRemoving:Connect(function() frostInput=nil; endFlail(true) end)
 Run.RenderStepped:Connect(function()
  if flailInput and (not ready() or open or not flailSelected() or player.Character~=flailCharacter) then endFlail(true) end
  if frostInput then
-  if not ready() or open or not frostSelected() or confirmToken then frostInput=nil elseif os.clock()>=(frostNext or 0) then frostNext=os.clock()+1/6; attack(nil,aimedScreen()) end
+  if not ready() or open or not frostSelected() or confirmToken then frostInput=nil elseif os.clock()>=(frostNext or 0) then frostNext=os.clock()+1/6/(player.Character and player.Character:GetAttribute("WildsUseFactor") or 1); attack(nil,aimedScreen()) end
  end
  flailButton.Visible=UIS.TouchEnabled and ready() and not open and (flailSelected() or frostSelected()) or false
  if flailButton.Visible then

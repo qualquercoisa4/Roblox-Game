@@ -211,6 +211,7 @@ function Models.make(kind,icon)
   m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
  end
  if ancestralKinds[kind] then return ancestral(kind,icon) end
+ if kind=="bronze_bracelet" then return ArmorModels.braceletIcon() end
  if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
  if Items.Definitions[kind] and Items.Definitions[kind].kind=="armor" then return ArmorModels.icon(kind) end
  local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")
@@ -603,6 +604,15 @@ function Models.make(kind,icon)
   root=p("Log",Vector3.new(2.1,.62,.62),0,0,0,if kind=="ancestral_wood" then Color3.fromRGB(72,62,35) else wood,Enum.Material.Wood,Enum.PartType.Cylinder)
   if kind=="ancestral_wood" then p("GreenVein",Vector3.new(1.7,.09,.12),0,.31,0,Color3.fromRGB(82,225,111),Enum.Material.Neon) end
   for _,x in ipairs({-1.06,1.06}) do p("End",Vector3.new(.04,.55,.55),x,0,0,Color3.fromRGB(192,155,99),Enum.Material.Wood,Enum.PartType.Cylinder) end
+ elseif kind=="treasure_map" then
+  root=p("Parchment",Vector3.new(1.4,.08,1.0),0,0,0,Color3.fromRGB(216,191,139),Enum.Material.Fabric)
+  for _,x in ipairs({-.66,.66}) do p("Roll",Vector3.new(.13,.13,1.06),x,0,0,Color3.fromRGB(163,131,84),Enum.Material.Wood) end
+  for i=1,4 do local line=p("Trail",Vector3.new(.10,.018,.045),-.43+i*.16,.055,-.24+math.sin(i)*.16,Color3.fromRGB(107,94,66),Enum.Material.SmoothPlastic); line.CFrame*=CFrame.Angles(0,i*.5,0) end
+  for _,a in ipairs({-.75,.75}) do local mark=p("TreasureX",Vector3.new(.30,.025,.07),.34,.057,.19,Color3.fromRGB(171,45,38),Enum.Material.SmoothPlastic); mark.CFrame*=CFrame.Angles(0,a,0) end
+ elseif kind=="patches" then
+  root=p("Cloth",Vector3.new(.82,.09,.75),0,0,0,Color3.fromRGB(138,112,79),Enum.Material.Fabric)
+  local cloth=p("Patch",Vector3.new(.67,.08,.62),.12,.07,.09,Color3.fromRGB(104,118,81),Enum.Material.Fabric); cloth.CFrame*=CFrame.Angles(0,.39,0)
+  for i=1,4 do p("Stitch",Vector3.new(.08,.02,.03),-.30+i*.12,.13,.30,Color3.fromRGB(211,192,153),Enum.Material.Fabric) end
  elseif kind=="backpack" then
   root=p("Bag",Vector3.new(1.75,2.15,.82),0,0,0,Color3.fromRGB(92,106,72),Enum.Material.Fabric)
   p("Flap",Vector3.new(1.83,.68,.93),0,.78,.03,Color3.fromRGB(118,126,83),Enum.Material.Fabric)

@@ -15,6 +15,7 @@
       "World": {
         "$path": "src/lab/Lab.server.luau"
       },
+      "DesertPreview": {"$path": "src/lab/DesertPreview.luau"},
       "ArmorGallery": {
         "$path": "src/lab/ArmorGallery.luau"
       },

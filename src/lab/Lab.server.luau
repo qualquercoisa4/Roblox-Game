@@ -30,6 +30,7 @@ local King=require(script.Parent.ForestKing)
 local Bees=require(script.Parent.Bees)
 local Dead=require(script.Parent.Necromancy)
 local ArmorGallery=require(script.Parent.ArmorGallery)
+local Desert=require(script.Parent.DesertPreview)
 local Difficulty=require(RS.DifficultyRules)
 workspace:SetAttribute("WildsDifficulty",Difficulty.Default)
 local terrain=workspace.Terrain
@@ -49,9 +50,10 @@ local function tree(at,scale)
  local m=Forest.decorative(1,at,scale or 1,0,false); m.Parent=decor; return m
 end
 for _,pos in ipairs({V(-105,0,-80),V(-80,0,-105),V(-45,0,-70),V(-95,0,-35),V(-35,0,-105),V(-70,0,-35)}) do tree(pos,1) end
-for _,pos in ipairs({V(44,3,-76),V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V(-39,3,95)}) do block("Boulder",pos,V(9,6,8),Enum.Material.Rock,Color3.fromRGB(107,103,97)) end
+for _,pos in ipairs({V(96,4,-35),V(46,3,65),V(99,4,96),V(-83,3,72),V(-39,3,95)}) do block("Boulder",pos,V(9,6,8),Enum.Material.Rock,Color3.fromRGB(107,103,97)) end
 block("Wall",V(82,5,40),V(3,10,28),Enum.Material.Slate,Color3.fromRGB(102,104,104))
 block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,104))
+Desert.build(decor)
 ArmorGallery.build(decor)
 local entries={}
 local Minerals=require(script.Parent.Minerals)
@@ -68,7 +70,7 @@ Chunk.biome=function(x,z) return if z<0 then (if x<0 then "forest" else "desert"
 Chunk.entry=function(x,z) return entries[x..":"..z] end
 Chunk.entries=function() return entries end
 Edits.init({},10000,{},{},{})
-local record={seed=12345,drops={},benches={},buildings={},edits={},forestKing={}}
+local record={seed=12345,drops={},benches={},buildings=Desert.chests(),edits={},forestKing={}}
 local ready,last={},{}
 local function allowed(p) return ready[p]==true and p:GetAttribute("WildsSpawnReady")==true end
 Survival.init(record,nil,allowed,function() end)
@@ -115,6 +117,12 @@ remote.OnServerEvent:Connect(function(p,action,id)
   respond(p,if Survival.labEquip(p,id) then "Equipado." else "Não foi possível equipar.")
  elseif action=="armor" and type(id)=="string" then
   respond(p,if Survival.labArmor(p,id) then "Conjunto equipado." else "Conjunto indisponível.")
+ elseif action=="desert" and p.Character then
+  p.Character:PivotTo(CFrame.new(Desert.Arrival,Vector3.new(66,4,-88)))
+  local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
+  respond(p,"Ruínas de Arenito.")
+ elseif action=="bracelet" then
+  respond(p,if Survival.give(p,"bronze_bracelet",1,true)==1 then "Pulseira adicionada à mochila." else "Mochila cheia.")
  elseif action=="spawn" and type(id)=="string" then
   local count=0; for _ in pairs(Creatures.targets()) do count+=1 end
   if count>=40 then respond(p,"Limite de 40 criaturas atingido."); return end

@@ -4,6 +4,7 @@ local Recipes=require("../src/lab/Recipes")
 local expected={iron=.13,heavy=.20,rogue=.10,mage=.08,hunter=.07,necro=.04}
 local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
 for _,key in ipairs(I.ArmorOrder) do
+ if key=="desert" then continue end
  local s=I.ArmorSets[key]; local gear={head=s.head,chest=s.chest,legs=s.legs}
  local stats=I.gearStats(gear); assert(stats.set==key); near(stats.defense,expected[key]); near(Inv.defense(I,{gear=gear}),expected[key])
  assert(I.setCount(gear,key)==3); gear.legs=false; assert(I.gearStats(gear).set==nil); assert(I.setCount(gear,key)==2)

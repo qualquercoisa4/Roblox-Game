@@ -11,7 +11,7 @@ local function stamp() return workspace:GetServerTimeNow() end
 local function attr(c,k,v) if c and c.Parent then c:SetAttribute("WildsFlail"..k,v) end end
 local function reset(c)
  attr(c,"Phase",nil)
- for _,k in ipairs({"ChargeAt","ReleaseAt","OutAt","OutDuration","Origin","Direction","Range","ImpactAt","ImpactPoint","ReturnDuration","ReturnAt","ReadyAt","SplashAt","SplashPoint"}) do attr(c,k,nil) end
+ for _,k in ipairs({"UseFactor","ChargeAt","ReleaseAt","OutAt","OutDuration","Origin","Direction","Range","ImpactAt","ImpactPoint","ReturnDuration","ReturnAt","ReadyAt","SplashAt","SplashPoint"}) do attr(c,k,nil) end
 end
 local function root(p)
  local c=p.Character; local r=c and c:FindFirstChild("HumanoidRootPart"); local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -23,7 +23,7 @@ function F.busy(p) return states[p]~=nil end
 function F.charging(p) local e=states[p]; return e~=nil and (e.phase=="charge" or e.phase=="cast") end
 function F.clear(p)
  local e=states[p]; if not e then return end
- if e.phase=="cast" or e.phase=="out" or e.phase=="return" then cooldowns[p]=math.max(cooldowns[p] or 0,stamp()+cfg.Recovery) end
+ if e.phase=="cast" or e.phase=="out" or e.phase=="return" then cooldowns[p]=math.max(cooldowns[p] or 0,stamp()+cfg.Recovery/e.useFactor) end
  reset(e.char); states[p]=nil
 end
 function F.cancelCharge(p) local e=states[p]; if e and e.phase=="charge" then F.clear(p) end end
@@ -31,14 +31,14 @@ function F.begin(p)
  if not valid(p) or states[p] or stamp()<(cooldowns[p] or 0) then return false end
  local r,c=root(p); if not r then return false end
  reset(c); local t=stamp()
- local e={char=c,start=t}; states[p]=e; attr(c,"ChargeAt",t); phase(e,"charge")
+ local e={char=c,start=t,useFactor=c:GetAttribute("WildsUseFactor") or 1}; states[p]=e; attr(c,"UseFactor",e.useFactor); attr(c,"ChargeAt",t); phase(e,"charge")
  return true
 end
 function F.release(p,direction)
  local e=states[p]; if not e or e.phase~="charge" or not valid(p) then return false end
  local r,c=root(p); if not r or c~=e.char then F.clear(p); return false end
  local t=stamp()
- if t-e.start<cfg.MinHold then F.clear(p); return false end
+ if t-e.start<cfg.MinHold/e.useFactor then F.clear(p); return false end
  if typeof(direction)~="Vector3" or direction.X~=direction.X or direction.Y~=direction.Y or direction.Z~=direction.Z or direction.Magnitude<.1 or direction.Magnitude>2 then F.clear(p); return false end
  local dir=direction.Unit
  local flat=Vector3.new(dir.X,0,dir.Z)
@@ -46,7 +46,7 @@ function F.release(p,direction)
  if flat.Magnitude<.05 then flat=Vector3.new(0,0,-1) end
  -- The head travels at combat height, not straight into the floor when the camera looks down.
  dir=(flat.Unit+Vector3.yAxis*math.clamp(dir.Y/math.max(flat.Magnitude,.1),-.025,.65)).Unit
- e.release=t; e.outAt=t+cfg.CastTime; e.dir=dir; e.range=Items.flailRange(t-e.start); e.outDuration=Items.flailOutTime(e.range); e.distance=0
+ e.release=t; e.outAt=t+cfg.CastTime/e.useFactor; e.dir=dir; e.range=Items.flailRange((t-e.start)*e.useFactor); e.outDuration=Items.flailOutTime(e.range); e.distance=0
  attr(c,"Direction",dir); attr(c,"Range",e.range); attr(c,"ReleaseAt",t); attr(c,"OutAt",e.outAt); attr(c,"OutDuration",e.outDuration)
  phase(e,"cast")
  return true
@@ -156,7 +156,7 @@ function F.tick()
    else e.distance=distance end
   elseif e.phase=="return" then
    if now-e.impactAt>=e.returnDuration then
-    e.finish=now; cooldowns[p]=now+cfg.Recovery
+    e.finish=now; cooldowns[p]=now+cfg.Recovery/e.useFactor
     attr(c,"ReturnAt",now); attr(c,"ReadyAt",cooldowns[p]); phase(e,"recover")
    end
   elseif e.phase=="recover" and now>=cooldowns[p] then F.clear(p) end

@@ -8,6 +8,7 @@ local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
+local Desert=require(script.Parent.DesertPreview)
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
 local Caves=require(script.Parent:WaitForChild("Caves"))
@@ -124,9 +125,18 @@ local function clearStealth(c)
  if not c then return end
  c:SetAttribute("WildsStealth",false); AccessoryModels.clear(c)
 end
+local function useFactor(p)
+ local c=p.Character
+ return if c then c:GetAttribute("WildsUseFactor") or 1 else 1
+end
+local function attackFactor(p)
+ return Food.attackFactor(contexts[p].hunger)*useFactor(p)
+end
 local function armor()
  local c=player.Character; if not c then return end
  local stats=Items.gearStats(inventory.gear)
+ c:SetAttribute("WildsUseFactor",stats.use); c:SetAttribute("WildsGearMove",stats.move); c:SetAttribute("WildsSandMove",stats.sand)
+ player:SetAttribute("WildsAttackFactor",attackFactor(player)); ArmorModels.applyBracelet(c,stats.bracelet)
  c:SetAttribute("WildsDefense",stats.defense); c:SetAttribute("WildsArmorSet",stats.set or "")
  c:SetAttribute("WildsSmasherFactor",stats.smasher); c:SetAttribute("WildsDetectionFactor",stats.detection)
  c:SetAttribute("WildsManaRegenFactor",stats.mana); c:SetAttribute("WildsAmmoSave",stats.ammo); c:SetAttribute("WildsExtraMinions",stats.minions)
@@ -545,7 +555,7 @@ local function consumeAmmo(p,id)
 end
 local function fireBow(target,aim,preferred)
  local p=player; local c=p.Character; local hr=root(); local def,slot=selected(); if not hr or not c or not def or not def.ranged or #arrows>=100 then return end
- local factor=Food.attackFactor(contexts[p].hunger)
+ local factor=attackFactor(p)
  local ammo=if type(preferred)=="string" and Items.bowDamage(slot.id,preferred) and Inv.amount(inventory,preferred)>0 then preferred else nil
  if not ammo then for _,id in ipairs(Items.Arrows) do if Inv.amount(inventory,id)>0 then ammo=id; break end end end
  if not ammo then message("Sem flechas."); return end
@@ -699,7 +709,7 @@ local function castMagic(aim)
  if not hr or not c or not def or not def.magic or #orbs>=60 then return end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
  local weapon=slot.id; local unstable=weapon=="improvised_staff"; local cfg=Items.magicConfig(weapon)
- if os.clock()-lastAttack<(if weapon=="frost_staff" then cfg.Interval-.025 else cfg.Interval/Food.attackFactor(ctx.hunger)) then return end
+ if os.clock()-lastAttack<(if weapon=="frost_staff" then cfg.Interval/useFactor(p)-.025 else cfg.Interval/attackFactor(player)) then return end
  ctx.mana=ctx.mana or Items.Magic.Max; ctx.manaUnlocked=true
  if ctx.mana<cfg.Cost then message("Mana insuficiente."); return end
  ctx.mana-=cfg.Cost; ctx.manaSpent=os.clock(); lastAttack=os.clock(); manaUpdate(p,ctx)
@@ -764,7 +774,7 @@ local function tickWaves(dt)
 end
 local function slam(weapon)
  local p=player; local c=p.Character; local hr=root(); if not c or not hr or #waves>=20 then return end
- local cfg=Items.maulConfig(weapon); local factor=Food.attackFactor(contexts[p].hunger)
+ local cfg=Items.maulConfig(weapon); local factor=attackFactor(p)
  if os.clock()-lastAttack<cfg.Cooldown/factor then return end
  local dir=hr.CFrame.LookVector
  dir=Vector3.new(dir.X,0,dir.Z); if dir.Magnitude<.1 then return end; dir=dir.Unit
@@ -787,7 +797,7 @@ local function slam(weapon)
 end
 local function sacredAction(target)
  local rec,id=Progress.lookup(target); local hr=root()
- if not rec or not hr or player:GetAttribute("WildsLayer")~="surface" or os.clock()-lastAttack<.65 then return end
+ if not rec or not hr or player:GetAttribute("WildsLayer")~="surface" or os.clock()-lastAttack<.65/useFactor(player) then return end
  local at=target:GetPivot().Position
  if (hr.Position-(at+Vector3.new(0,3,0))).Magnitude>13 or workspace:GetServerTimeNow()<(rec.born or 0)+7 then return end
  local entry=Chunk.entry(math.floor(at.X/64),math.floor(at.Z/64)); if not entry or target.Parent~=entry.folder then return end
@@ -848,7 +858,7 @@ local function attack(target,aim,ammo)
  if slot.id=="tree_launcher" or slot.id=="rooter" or slot.id=="autoseeder" or slot.id=="ancestral_fists" then
   if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
   local ctx=contexts[player]; local dir=aim.Unit
-  local delay=(def.interval or .8)/Food.attackFactor(ctx.hunger)
+  local delay=(def.interval or .8)/attackFactor(player)
   if os.clock()-lastAttack<delay then return end
   local ok=false
   if slot.id=="tree_launcher" then
@@ -870,16 +880,16 @@ local function attack(target,aim,ammo)
   if ok then lastAttack=os.clock(); flush() end
   return
  end
- if slot.id=="climbing_hook" then if os.clock()-lastAttack>=.18 and Proto.grapple(player,aim) then lastAttack=os.clock(); flush() end; return end
- if slot.id=="abyss_staff" then if os.clock()-lastAttack>=.45 and Proto.summon(player) then lastAttack=os.clock(); flush() end; return end
+ if slot.id=="climbing_hook" then if os.clock()-lastAttack>=.18/useFactor(player) and Proto.grapple(player,aim) then lastAttack=os.clock(); flush() end; return end
+ if slot.id=="abyss_staff" then if os.clock()-lastAttack>=.45/useFactor(player) and Proto.summon(player) then lastAttack=os.clock(); flush() end; return end
  if def.ranged then fireBow(target,aim,ammo); return end
  if def.magic then castMagic(aim); return end
  if slot.id=="dead_grimoire" then
-  if os.clock()-lastAttack<.7 then return end
+  if os.clock()-lastAttack<.7/useFactor(player) then return end
   if Dead.cast(player) then lastAttack=os.clock(); flush() end; return
  end
  if def.summon then
-  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 or os.clock()-lastAttack<Items.Bee.Interval then return end
+  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 or os.clock()-lastAttack<Items.Bee.Interval/useFactor(player) then return end
   if Bees.cast(player,target,aim.Unit) then lastAttack=os.clock(); remote:FireAllClients("sfx","summon",root().Position) end; return
  end
  if def.slam then slam(slot.id); return end
@@ -887,7 +897,7 @@ local function attack(target,aim,ammo)
  local isAxe=def.model=="axe" or def.model=="stone_axe" or def.model=="iron_axe"
  local isSword=def.kind=="weapon"
  local toolFactor=if not isSword and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
- if os.clock()-lastAttack<(if isSword then Items.meleeInterval(def) else .75)/Food.attackFactor(contexts[player].hunger)/toolFactor/(if slot.id=="ruby_daggers" then Proto.rubyFactor(contexts[player],player.Character) else 1) then return end
+ if os.clock()-lastAttack<(if isSword then Items.meleeInterval(def) else .75)/attackFactor(player)/toolFactor/(if slot.id=="ruby_daggers" then Proto.rubyFactor(contexts[player],player.Character) else 1) then return end
  local bush=target and target:IsA("Model") and target:GetAttribute("BerryBush")==true
  local hive=target and target:IsA("Model") and target:GetAttribute("BeeHive")==true
  if hive then
@@ -925,9 +935,9 @@ local function attack(target,aim,ammo)
   c:SetAttribute("WildsSwingAim",swingDir)
   c:SetAttribute("WildsSwingSide",if c:GetAttribute("WildsSwingSide")==1 then -1 else 1)
  end
- c:SetAttribute("WildsSwingItem",item); c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool"); c:SetAttribute("WildsToolFactor",toolFactor)
+ c:SetAttribute("WildsSwingItem",item); c:SetAttribute("WildsSwingKind",if isSword then "sword" else "tool"); c:SetAttribute("WildsToolFactor",toolFactor*useFactor(player))
  c:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
- task.delay(if isSword then (def.impact or .12) else .30/toolFactor,function()
+ task.delay((if isSword then (def.impact or .12) else .30/toolFactor)/useFactor(player),function()
   if not selectPlayer(attacker) then return end
   if not usable() or player.Character~=c or player:GetAttribute("WildsLayer")~=layer then return end
   local d,current=selected()
@@ -1005,7 +1015,7 @@ end
 local function hungerChanged(p,c)
  local h=math.floor(c.hunger*10+.00001)/10
  if p:GetAttribute("WildsHunger")~=h then p:SetAttribute("WildsHunger",h) end
- local factor=Food.attackFactor(c.hunger)
+ local factor=attackFactor(p)
  if p:GetAttribute("WildsAttackFactor")~=factor then p:SetAttribute("WildsAttackFactor",factor) end
  local move=Food.moveFactor(c.hunger)
  if p:GetAttribute("WildsMoveFactor")~=move then p:SetAttribute("WildsMoveFactor",move) end
@@ -1043,7 +1053,9 @@ local function tickHunger(p)
  if boost then Achievements.record(p,"boots_run") end
  if stealth then Achievements.record(p,"cloak_hide") end
  local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()
- local speed=(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
+ local sand=hum.FloorMaterial==Enum.Material.Sand and not swimming and not p:GetAttribute("WildsFlying")
+ local gearSpeed=Items.moveSpeed({move=char:GetAttribute("WildsGearMove") or 1,sand=char:GetAttribute("WildsSandMove") or 0},sand)
+ local speed=gearSpeed*(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
  local state=hum:GetState()
@@ -1215,6 +1227,14 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  actionTokens=math.min(24,actionTokens+(now-lastAction)*24); lastAction=now
  if actionTokens<1 then send(ack); return end
  actionTokens-=1
+ if action=="useItem" then
+  if not usable() or cooking[p] or eating[p] then return end
+  local _,slot=selected(); if not slot or slot.id~="treasure_map" then return end
+  if p:GetAttribute("LabTreasurePosition") then message("O tesouro já está marcado."); return end
+  p:SetAttribute("LabTreasurePosition",Desert.TreasurePosition)
+  slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
+  inventory.revision+=1; send(); equip(); message("O X revela o baú escondido no deserto."); flush(); return
+ end
  if action=="useFood" then if usable() then startCook() end; return end
  if cooking[p] then stopCook(p) end
  if eating[p] then stopEat(p) end

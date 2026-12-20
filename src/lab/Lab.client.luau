@@ -19,7 +19,7 @@ local search=Instance.new("TextBox"); search.Position=UDim2.fromOffset(10,86); s
 local scroll=Instance.new("ScrollingFrame"); scroll.Position=UDim2.fromOffset(10,128); scroll.Size=UDim2.new(1,-20,1,-170); scroll.BackgroundTransparency=1; scroll.BorderSizePixel=0; scroll.ScrollBarThickness=5; scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.CanvasSize=UDim2.new(); scroll.Parent=panel
 local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.Parent=scroll
 local status=Instance.new("TextLabel"); status.Position=UDim2.new(0,10,1,-38); status.Size=UDim2.new(1,-20,0,32); status.BackgroundTransparency=1; status.TextColor3=Color3.fromRGB(180,210,168); status.TextSize=12; status.Font=Enum.Font.Gotham; status.TextWrapped=true; status.Text="Selecione uma opção."; status.Parent=panel
-local groups={Armas={},Armaduras={},Mobs={{"Slime","slime"},{"Slime da caverna","cave_slime"},{"Esqueleto","skeleton"},{"Esqueleto congelado","frozen_skeleton"},{"Lebre","hare"},{"Pinguim","penguin"},{"Javali","boar"},{"Abelhas selvagens","bee"},{"Planta carnívora","carnivore"}},Bosses={{"Forest King","forest_king"},{"Slime Abissal (mini-boss)","abyss_slime"}},Ajustes={{"Limpar criaturas","clear"},{"Restaurar vida e munição","heal"},{"Alternar invulnerabilidade","immortal"},{"Voltar ao centro","home"}}}
+local groups={Armas={},Armaduras={},Mobs={{"Slime","slime"},{"Slime da caverna","cave_slime"},{"Esqueleto","skeleton"},{"Esqueleto congelado","frozen_skeleton"},{"Lebre","hare"},{"Pinguim","penguin"},{"Javali","boar"},{"Abelhas selvagens","bee"},{"Planta carnívora","carnivore"}},Bosses={{"Forest King","forest_king"},{"Slime Abissal (mini-boss)","abyss_slime"}},Ajustes={{"Limpar criaturas","clear"},{"Restaurar vida e munição","heal"},{"Alternar invulnerabilidade","immortal"},{"Visitar ruínas de arenito","desert"},{"Receber pulseira de bronze","bracelet"},{"Voltar ao centro","home"}}}
 for id,d in pairs(Items.Definitions) do if d.kind=="weapon" or d.kind=="tool" or d.kind=="ammo" then table.insert(groups.Armas,{d.name,id}) end end
 table.sort(groups.Armas,function(a,b) return a[1]<b[1] end)
 for _,key in ipairs(Items.ArmorOrder) do local set=Items.ArmorSets[key]; table.insert(groups.Armaduras,{set.name.." (3/3)",key}) end
@@ -47,3 +47,16 @@ UIS.InputBegan:Connect(function(input,processed) if not processed and input.KeyC
 search:GetPropertyChangedSignal("Text"):Connect(render)
 remote.OnClientEvent:Connect(function(msg) status.Text=tostring(msg) end)
 render()
+
+-- The lab has no persisted world cartography; show the preview treasure X only
+-- for the player who used a map, using a client-only noninteractive marker.
+local marker
+local function treasureMarker()
+ local at=player:GetAttribute("LabTreasurePosition")
+ if typeof(at)~="Vector3" then if marker then marker:Destroy(); marker=nil end; return end
+ if marker then return end
+ marker=Instance.new("Part"); marker.Name="LabTreasureX"; marker.Size=Vector3.one; marker.Anchored=true; marker.Transparency=1; marker.CanCollide=false; marker.CanTouch=false; marker.CanQuery=false; marker.Position=at+Vector3.new(0,5,0); marker.Parent=workspace
+ local b=Instance.new("BillboardGui"); b.Size=UDim2.fromOffset(48,48); b.AlwaysOnTop=true; b.MaxDistance=220; b.Parent=marker
+ local x=Instance.new("TextLabel"); x.Size=UDim2.fromScale(1,1); x.BackgroundTransparency=1; x.Text="X"; x.TextColor3=Color3.fromRGB(225,53,42); x.TextStrokeTransparency=.1; x.Font=Enum.Font.GothamBlack; x.TextScaled=true; x.Parent=b
+end
+player:GetAttributeChangedSignal("LabTreasurePosition"):Connect(treasureMarker); treasureMarker()

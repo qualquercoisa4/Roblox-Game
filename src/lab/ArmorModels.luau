@@ -395,9 +395,67 @@ local function customShell(parent,limb,size,style,set)
   if set=="necro" then p("BoneToePlate",0,-.04,-.58,.57,.23,.10,trim,matte) end
  end
 end
+local function desertShell(parent,limb,size,style,id)
+ local p,_,rod,_,quad,ring,band=sculpt(parent,limb,size)
+ local black=C(24,28,32); local lens=C(39,53,59); local blue=C(37,99,123); local trim=C(27,75,94)
+ if id=="sunglasses" and style=="head" then
+  for _,s in ipairs({-1,1}) do
+   p("LensFrame",s*.263,.065,-.52,.50,.275,.13,black,matte,0,s*5,s*-3)
+   p("TintedLens",s*.263,.065,-.595,.405,.196,.035,lens,matte,0,s*5,s*-3)
+   p("TempleArm",s*.51,.095,-.13,.065,.075,.77,black,matte)
+   p("LensGlint",s*.263-.07,.12,-.62,.10,.022,.012,C(90,112,119),matte,0,0,18)
+  end
+  p("Bridge",0,.095,-.59,.12,.065,.065,black,matte)
+ elseif id=="tank_top" and style=="chest" then
+  p("CottonFront",0,-.15,-.54,1.035,.66,.095,blue,fabric)
+  p("CottonBack",0,-.15,.54,1.035,.66,.095,blue,fabric)
+  for _,s in ipairs({-1,1}) do p("CottonSide",s*.515,-.15,0,.07,.66,1.03,blue,fabric) end
+  for _,s in ipairs({-1,1}) do
+   p("ShoulderStrap",s*.33,.35,-.43,.22,.34,.16,blue,fabric,0,0,s*-8)
+   p("BackStrap",s*.33,.35,.43,.22,.34,.16,blue,fabric,0,0,s*8)
+   p("ShoulderTop",s*.33,.49,0,.22,.09,.94,blue,fabric)
+  end
+  for _,z in ipairs({-.59,.59}) do p("Hem",0,-.465,z,1.04,.075,.025,trim,fabric) end
+  p("Pocket",.24,-.035,-.54,.20,.20,.035,trim,fabric)
+ elseif id=="tank_top" and style=="waist" then
+  for _,z in ipairs({-.54,.54}) do p("ShirtHem",0,.27,z,1.04,.42,.08,blue,fabric) end
+  for _,s in ipairs({-1,1}) do p("ShirtSide",s*.52,.27,0,.07,.42,1.04,blue,fabric) end
+ elseif id=="flip_flops" and style=="boot" then
+  local side=if limb and limb.Name:find("Left") then -1 else 1
+  p("RubberSole",0,-.61,-.035,1.12,.22,1.16,C(45,44,42),matte)
+  p("Footbed",0,-.49,-.035,1.10,.12,1.15,C(156,112,62),matte)
+  local toe=V(-side*.16,.13,-.46)
+  rod("ToePost",V(toe.X,-.43,toe.Z),toe,.09,trim,matte)
+  for _,s in ipairs({-1,1}) do rod("VStrap",toe,V(s*.52,-.30,.12),.12,blue,matte) end
+ elseif id=="flip_flops" and style=="leg" and limb and (limb.Name=="Left Leg" or limb.Name=="Right Leg") then
+  -- R6's foot is part of the full leg; keep the same thong silhouette at its base.
+  p("RubberSole",0,-.54,-.07,1.1,.08,1.20,black,matte)
+  for _,s in ipairs({-1,1}) do rod("VStrap",V(0,-.39,-.55),V(s*.52,-.47,.14),.10,blue,matte) end
+ end
+end
+local function bronze(parent,limb,size)
+ local p,_,_,_,_,ring,band=sculpt(parent,limb,size)
+ local copper=C(166,101,54); local gold=C(216,155,84)
+ band("BronzeBand",ring(-.43,.57,.57,0,0,8),ring(-.19,.57,.57,0,0,8),copper,metal,false)
+ for _,y in ipairs({-.43,-.20}) do band("Rim",ring(y,.59,.59,0,0,8),ring(y+.045,.59,.59,0,0,8),gold,metal,false) end
+ p("Clasp",0,-.31,-.61,.24,.22,.10,gold,metal)
+end
+function A.braceletIcon()
+ local m=Instance.new("Model"); m.Name="bronze_bracelet"
+ bronze(m,nil,V(1.1,1.4,1.1))
+ m.PrimaryPart=m:FindFirstChildWhichIsA("BasePart",true); m.PrimaryPart.PivotOffset=m.PrimaryPart.CFrame:ToObjectSpace(CFrame.identity); return m
+end
+function A.applyBracelet(c,worn)
+ local old=c:FindFirstChild("WildsBronzeBracelet"); local limb=c:FindFirstChild("LeftLowerArm") or c:FindFirstChild("Left Arm")
+ if not worn or not limb then if old then old:Destroy() end; return end
+ local fit=tostring(limb.Size); if old and old:GetAttribute("Fit")==fit then return end
+ if old then old:Destroy() end
+ local m=Instance.new("Model"); m.Name="WildsBronzeBracelet"; m:SetAttribute("Fit",fit); bronze(m,limb,limb.Size); m.Parent=c
+end
 local function shell(parent,limb,size,style,id)
  local set=Items.armorSet(id)
- if set=="iron" then ironShell(parent,limb,size,style,false)
+ if set=="desert" then desertShell(parent,limb,size,style,id)
+ elseif set=="iron" then ironShell(parent,limb,size,style,false)
  elseif palettes[set] then customShell(parent,limb,size,style,set) end
 end
 function A.icon(kind)
@@ -405,6 +463,11 @@ function A.icon(kind)
  local d=Items.Definitions[kind]; if not d or d.kind~="armor" then return m end
  if d.slot=="head" then shell(m,nil,Vector3.new(1.7,1.65,1.45),"head",kind)
  elseif d.slot=="chest" then shell(m,nil,Vector3.new(2.0,2.1,.85),"chest",kind)
+ elseif kind=="flip_flops" then
+  for _,x in ipairs({-.48,.48}) do
+   local temp=Instance.new("Model"); temp.Parent=m; shell(temp,nil,V(.83,.70,1.18),"boot",kind)
+   for _,part in ipairs(temp:GetDescendants()) do if part:IsA("BasePart") then part.CFrame+=V(x,.38,0) end end
+  end
  else
   for _,x in ipairs({-.46,.46}) do
    local temp=Instance.new("Model"); temp.Parent=m
@@ -529,7 +592,7 @@ function A.apply(character,gear)
    end
   end
  end
- if gear.chest and not gear.legs then
+ if gear.chest and (not gear.legs or gear.chest=="tank_top") then
   local lower=character:FindFirstChild("LowerTorso")
   if lower and lower:IsA("BasePart") then shell(m,lower,lower.Size,"waist",gear.chest) end
  end

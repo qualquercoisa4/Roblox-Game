@@ -318,13 +318,14 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local finish=c:GetAttribute("WildsFlailReturnAt")
   local t=if type(start)=="number" then math.max(0,now-start) else 0
   local held=if type(release)=="number" and type(start)=="number" then math.max(0,release-start) else t
-  local a=Items.flailAngle(held)
+  local useFactor=c:GetAttribute("WildsFlailUseFactor") or 1
+  local a=Items.flailAngle(held*useFactor)
   local blend=if phase=="charge" then ease(t/.24) elseif phase then 1 else 0
   joints.flailBlend=Gait.follow(joints.flailBlend or 0,blend,20,dt)
   local w=math.max(draw*.8,joints.flailBlend)
   local swing=math.sin(a)
   local lift=if phase=="charge" then ease(t/.24) elseif phase then 1 else 0
-  local snap=if type(release)=="number" then ease((now-release)/Items.Flail.CastTime) else 0
+  local snap=if type(release)=="number" then ease((now-release)*useFactor/Items.Flail.CastTime) else 0
   local recall=if type(impact)=="number" then ease((now-impact)/returnDuration) else 0
   local rest=if type(finish)=="number" then ease((now-finish)/.30) else 0
   local upper=24+(90+7*swing)*lift-76*snap+18*recall
@@ -579,6 +580,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  local held=maul
  local weapon=item and Items.Definitions[item]
  local elapsed=if type(start)=="number" then now-start else math.huge
+ if kind=="sword" then elapsed*=c:GetAttribute("WildsUseFactor") or 1 end
  local validSword=kind=="sword" and weapon and weapon.kind=="weapon" and not weapon.ranged and not weapon.magic and not weapon.summon and not weapon.slam and weapon.model==heldKind
  local toolFactor=c:GetAttribute("WildsToolFactor") or 1
  local validTool=kind=="tool" and not (heldKind=="sword" or heldKind:find("sword",1,true) or (heldKind=="iron_daggers" or heldKind=="bone_daggers" or heldKind=="ruby_daggers") or heldKind=="wooden_stakes")

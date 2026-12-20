@@ -289,6 +289,12 @@
       "CreatureModels": {
         "$path": "src/shared/CreatureModels.luau"
       },
+      "SkeletonTemplate": {
+        "$path": "src/shared/SkeletonTemplate.luau"
+      },
+      "GroundPose": {
+        "$path": "src/shared/GroundPose.luau"
+      },
       "FacetedGeometry": {
         "$path": "src/shared/FacetedGeometry.luau"
       },

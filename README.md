@@ -1,3 +1,7 @@
+# 0.1.69 — Private atelier silhouettes
+
+Wood epic+, iron rare+, gold all. Shared skeleton template and grounded poses. Avatar copies in animated previews. Unchanged odds, collection IDs and account data. Survival cosmetic equipping still pending.
+
 # 0.1.68 — Private atelier models
 
 Shared survival creature builders, construction and equipment previews, Weapon Lab class shells, animated effect previews. Private account test grant on join. Cosmetic application in survival remains pending.

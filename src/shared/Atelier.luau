@@ -80,6 +80,7 @@ for i,line in ipairs(names) do
   if c==2 then target="Armadura • "..target..(if target=="Ferro" then "" else " (Lab)") end
   local item={id=id,target=target,index=(t-1)*6+r,name=name,category=c,tier=t,rank=r,weight=A.weights[t][r]}
   item.base=string.split(bases[c]," ")[item.index]
+  item.remodel=r>=({4,3,1})[t]
   A.items[id]=item
   table.insert(box.drops,item)
  end

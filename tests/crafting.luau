@@ -504,6 +504,7 @@ do
    assert(not unique[item.id] and not unique[item.name])
    unique[item.id]=true; unique[item.name]=true
    assert(item.base and #item.base>0)
+   assert(item.remodel==(box.tier==3 or (box.tier==2 and item.rank>=3) or item.rank>=4))
    if item.category==3 then assert(Items.Definitions[item.base].model==item.base) end
    local base,trim,accent=art.palette(item)
    for _,hex in ipairs({base,trim,accent}) do assert(#hex==6 and hex:match("^%x+$")) end

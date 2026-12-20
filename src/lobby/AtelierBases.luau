@@ -10,6 +10,8 @@ local FX=require(RS:WaitForChild("AtelierFX"))
 local V,F,R=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local Bases={}
+local sculpt=require(RS:WaitForChild("AtelierSculpt"))
+local skeleton=require(RS:WaitForChild("SkeletonTemplate"))()
 
 local function house(m,prefix,i,accent)
  local function piece(kind,x,y,z,yaw)
@@ -26,7 +28,7 @@ local function house(m,prefix,i,accent)
   local p=Instance.new("Part"); p.Name="Inlay"; p.Anchored=true
   p.Size=size; p.CFrame=cf; p.Color=accent; p.Material=Enum.Material.Neon; p.Parent=m
  end
- if i%6>=3 or i%6==0 then
+ if (i>=4 and i<=6) or i>=9 then
   for j=-1,1 do inlay(F(j*1.16,10,6.48)*R(0,0,pi/4),V(.62,.62,.18)) end
  end
  if i==11 or i==12 or i>=16 then
@@ -61,9 +63,7 @@ local function creature(m,id)
   for _,g in ipairs(r.legs) do bake(g,body) end
   if r.tail then bake(r.tail,body) end
  elseif id=="skeleton" or id=="frozen_skeleton" then
-  local assets=RS:FindFirstChild("WildsAssetModels")
-  local template=assets and assets:FindFirstChild("skeleton")
-  local r=C.makeSkeleton(m,id=="frozen_skeleton",if template and template:GetAttribute("OfficialMeshes") then template else nil)
+  local r=C.makeSkeleton(m,id=="frozen_skeleton",skeleton)
   for _,g in ipairs({r.torso,r.head,r.la,r.rl,r.ll}) do bake(g) end
   local arm=bake(r.ra)
   if r.sword then bake(r.sword,arm) end
@@ -94,12 +94,23 @@ function Bases.mount(m,item)
   skin=Armor.fit(rig,id)
  elseif c==3 then Items.make(id,true).Parent=m
  elseif c==4 then creature(m,id)
- else return FX.preview(m,Armor.mannequin(),item,accent) end
+ else return FX.preview(m,item,accent) end
  for _,p in ipairs(skin:GetDescendants()) do
   if p:IsA("Weld") then p:Destroy()
   elseif p:IsA("BasePart") then
    p.Anchored=true
    if p.Transparency==1 then continue end
+   if c==1 and i==7 then
+    if p.Name=="Masonry" then
+     p.Material=Enum.Material.Brick
+     p.Color=base:Lerp(Color3.fromRGB(224,120,80),.18+.16*math.sin(p.Position.X*3+p.Position.Y*5+p.Position.Z))
+     p.Size-=V(.045,.055,0)
+     continue
+    elseif p.Name=="MortarBacking" then
+     p.Color=Color3.fromRGB(213,193,164); p.Material=Enum.Material.Concrete
+     continue
+    end
+   end
    local old=p.Color
    local _,_,v=old:ToHSV()
    local n=p.Name
@@ -120,6 +131,13 @@ function Bases.mount(m,item)
    p.Color=col:Lerp(Color3.new(),if luminous then 0 else .56*(1-v)):Lerp(old,.06)
   end
  end
- if c==2 or c==4 then m:PivotTo(m:GetPivot()*R(0,pi,0)) end
+ if item.remodel then sculpt(m,item,base,trim,accent) end
+ -- Rotate about world up, independent of the first facet or an imported pivot.
+ if c==2 or c==4 then
+  local turn=R(0,pi,0)
+  for _,p in ipairs(m:GetDescendants()) do
+   if p:IsA("BasePart") then p.CFrame=turn*p.CFrame end
+  end
+ end
 end
 return Bases

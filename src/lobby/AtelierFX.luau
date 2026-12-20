@@ -14,22 +14,14 @@ local function chip(m,color)
  p.Size=V(.1,.1,.1); p.Transparency=1; p.Parent=m
  return p
 end
-function FX.preview(m,rig,item,color)
+local avatar=require(RS:WaitForChild("AtelierAvatar"))
+function FX.preview(m,item,color)
+ local animate=avatar(m)
  local i,kind=item.index,item.base
  local walk,run=kind=="step",kind=="run"
  local hit,spawn=kind=="hit",kind=="spawn"
  local reduced=game:GetService("GuiService").ReducedMotionEnabled
  local start=os.clock()
- rig.Parent=m
- local body={}
- for _,p in ipairs(rig:GetChildren()) do
-  if p~=rig.PrimaryPart then
-   local arm=p.Name:find("Arm") or p.Name:find("Hand")
-   local leg=p.Name:find("Leg") or p.Name:find("Foot")
-   p.Color=if p.Name=="Head" then Color3.fromRGB(181,195,210) else Color3.fromRGB(61,79,103)
-   table.insert(body,{part=p,rest=p.CFrame,sign=if p.Name:find("Left") then -1 else 1,arm=arm,leg=leg})
-  end
- end
  local count=if walk then 18 elseif reduced then 12 else 30
  local pool={}
  for j=1,count do
@@ -37,43 +29,70 @@ function FX.preview(m,rig,item,color)
   if walk and i<3 then p.Material=Enum.Material.SmoothPlastic end
   pool[j]={part=p}
  end
+ -- Each themed burst owns a fixed number of pieces, released with the viewport.
+ local shapes={}
+ if item.remodel then
+  for k=1,36 do shapes[k]=chip(m,if k%2==0 then color else color:Lerp(white,.5)) end
+ end
  local step=-1
  local cursor=0
  local function contact(_,_,_,col,alpha,life,cf,size,goal,finish,height)
   cursor=cursor%count+1
   local e=pool[cursor]
   e.start,e.goal,e.size,e.finish,e.height=cf,goal,size,finish,height
-  e.alpha,e.life,e.birth=alpha,life*1.45,step*.31
+  e.alpha,e.life,e.birth=alpha,life*1.45,step
   e.part.Color=col
  end
  return function()
   local time=(os.clock()-start)*(if reduced then .55 else 1)
   local phase=time%(if hit then 1.55 else 2.55)
   local u=math.clamp((phase-.45)/1.32,0,1)
-  local stride=time*pi/(if run then .225 else .31)
   local face=R(0,if run then 2.03 elseif walk then 2.58 else pi,0)
   local fade,lift,lean=0,0,0
-  if walk or run then
-   lift=.16*math.abs(sin(stride))
-   if run then lean=-.17 end
-  elseif hit then lean=.28*sin(pi*math.min(1,u*4))
+  if hit then lean=if phase<.45 then 0 else math.exp(-12*(phase-.45))*(if reduced then .3 else 1)
   elseif spawn then fade=1-math.min(1,u*2); lift=fade*1.25
-  else fade=math.min(1,u*3)*(1-math.clamp((phase-2)*3,0,1)); lift=-fade*.75 end
-  for _,b in ipairs(body) do
-   local joint=CFrame.identity
-   if (walk or run) and (b.leg or b.arm) then
-    local h=if b.arm then 1 else -.94
-    local swing=cos(stride)*b.sign*(if run then .77 else .48)*(if b.arm then -1 else 1)
-    joint=F(0,h,0)*R(swing,0,0)*F(0,-h,0)
-   end
-   b.part.CFrame=face*F(0,lift,0)*R(lean,0,0)*joint*b.rest
-   b.part.Transparency=fade
-  end
-  if walk and math.floor(time/.31)~=step then
-   step=math.floor(time/.31)
-   local side=if step%2==0 then 1 else -1
+  elseif kind=="death" then fade=math.min(1,u*3)*(1-math.clamp((phase-2)*3,0,1)); lift=-fade*.75 end
+  local foot=animate(time,face,walk,run,fade,lift,lean,reduced)
+  if walk and foot then
+   step=time
    local mat=if i==2 then Enum.Material.Grass elseif i==3 then Enum.Material.Ice else Enum.Material.Sand
-   contacts.previewContact(face*F(side*.5,-3.37,-1),mat,color,contact)
+   contacts.previewContact(foot,mat,color,contact)
+  end
+  for k,p in ipairs(shapes) do
+   local a=k*pi/18
+   local q=math.clamp((phase-.45)/(if hit then .69 else 1.32),0,1)
+   p.Transparency=1-math.sin(pi*q)
+   if i==9 then
+    local branch=math.floor((k-1)/6)
+    local function node(n)
+     return R(0,0,branch*pi/3)*V(if n==0 then 0 else .24*(-1)^n,n*(.37+q*.28),0)+V(0,.42,1)
+    end
+    local u1,u2=node((k-1)%6),node((k-1)%6+1)
+    p.CFrame=CFrame.lookAt((u1+u2)/2,u2)
+    p.Size=V(.1,.12,(u2-u1).Magnitude+.09)
+   elseif i==15 or i==5 then
+    local j=math.floor((k-1)/6)
+    local angle=j*pi/3+q
+    local r=.32+3.44*q
+    p.CFrame=F(r*cos(angle),r*sin(angle),1)*R(0,0,k*pi/3+q*4)*F(0,.21,0)
+    p.Size=if i==15 then V(.18,.51,.11) else V(.28,.36,.2)
+   elseif i==4 or i==13 or i==14 or i==16 then
+    local t=(time*.79+k/36)%1
+    p.Transparency=t*t
+    local y=sin(a*3+time*2)
+    if i==16 then
+     p.CFrame=face*F(-.76,y-.42,t*4.1)
+     p.Size=V(.09,1.36,.3); p.Color=color:Lerp(Color3.fromRGB(133,94,255),t)
+    else
+     p.CFrame=face*F(cos(k*5),y+t-1,t*4)*R(time*3,a,time)
+     p.Size=if i==14 then V(.24,.1,.29) else V(.08,.09,.21)
+    end
+   else
+    local r=if i==12 then 3.9*(1-q) elseif spawn then 1.92 else .24+3.68*q
+    local y=if spawn then 6.8*q-3.35 elseif i==10 then -2.7 else sin(a*2+q*5)
+    p.CFrame=F(r*cos(a),y,r*sin(a))*R(0,-a,0)
+    p.Size=if i==17 then V(.09,2.07,.12) elseif i==11 then V(.24,.92,.25) else V(.12,.16,.19*r+.05)
+   end
   end
   for j,e in ipairs(pool) do
    local p=e.part

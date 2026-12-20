@@ -36,7 +36,7 @@ function View.new(parent,spec)
  frame.Size=UDim2.fromScale(1,1); frame.BackgroundTransparency=1; frame.Parent=parent
  frame.LightDirection=V(.55,-.86,-.75)
  frame.LightColor=Color3.fromRGB(255,240,218); frame.Ambient=Color3.fromRGB(162,169,192)
- local model=Instance.new("Model"); model.Parent=frame
+ local model=Instance.new(if spec.rank and spec.category==5 then "WorldModel" else "Model"); model.Parent=frame
  local lid=Instance.new("Model"); lid.Parent=model
  local animate
  if spec.rank then animate=Bases.mount(model,spec) else
@@ -53,6 +53,7 @@ function View.new(parent,spec)
  end)
  end
  local camera=Instance.new("Camera"); camera.FieldOfView=27; camera.Parent=frame; frame.CurrentCamera=camera
+ if animate then animate() end
  local center,size=model:GetBoundingBox()
  local focus=center.Position
  local radius=math.max(size.Y*1.1,size.X,size.Z)
@@ -78,7 +79,7 @@ function View.new(parent,spec)
    end
   end
  end
- if animate then focus=V(0,-.25,0); orbit=22 end
+ if animate then focus=V(0,-.25,0); orbit=math.max(22,orbit) end
  local base=lid:GetPivot()
  local hinge=F(0,.32,-1.26)
  local initial=if spec.category==3 and spec.rank then .22 else .44

@@ -51,6 +51,18 @@
       "AtelierFX": {
         "$path": "src/lobby/AtelierFX.luau"
       },
+      "SkeletonTemplate": {
+        "$path": "src/shared/SkeletonTemplate.luau"
+      },
+      "GroundPose": {
+        "$path": "src/shared/GroundPose.luau"
+      },
+      "AtelierSculpt": {
+        "$path": "src/lobby/AtelierSculpt.luau"
+      },
+      "AtelierAvatar": {
+        "$path": "src/lobby/AtelierAvatar.luau"
+      },
       "FacetedGeometry": {
         "$path": "src/shared/FacetedGeometry.luau"
       },

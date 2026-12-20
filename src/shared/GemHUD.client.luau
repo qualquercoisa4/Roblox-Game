@@ -59,19 +59,22 @@ local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,26); pad.Parent=
 local icon=emerald(counter,16); icon.Position=UDim2.new(0,-7,.5,0)
 local scale=Instance.new("UIScale"); scale.Parent=counter
 local banner=plaque(246,60,.5,.31); banner.Visible=false
+local rewardVisible=false
 local function layout()
  if lobby then
   counter.AnchorPoint=Vector2.new(0,0)
   counter.Position=UDim2.fromOffset(14,16)
   counter.Visible=not player:GetAttribute("WildsLobbyModal")
  else
-  counter.Visible=workspace:GetAttribute("WildsFreeWorld")~=true
+  counter.Visible=rewardVisible and workspace:GetAttribute("WildsFreeWorld")~=true
  end
 end
 player:GetAttributeChangedSignal("WildsLobbyModal"):Connect(layout)
 workspace:GetAttributeChangedSignal("WildsFreeWorld"):Connect(layout)
 layout()
 local function flight(amount,total,pending)
+ rewardVisible=true
+ layout()
  local reduced=guiService.ReducedMotionEnabled
  local count=if reduced then 1 else math.clamp(math.ceil(math.sqrt(amount)*1.6),3,24)
  counter.Text=tostring(total-amount)
@@ -126,6 +129,17 @@ remote.OnClientEvent:Connect(function(view)
   if v.fresh>0 then flight(v.fresh,v.balance,false) end
   counter.Text=tostring(v.balance)
  end
+ if not lobby and rewardVisible then
+  task.wait(1.5)
+  while #queue>0 do
+   local v=table.remove(queue,1)
+   if v.pending>0 then flight(v.pending,v.balance-v.fresh,true) end
+   if v.fresh>0 then flight(v.fresh,v.balance,false) end
+   counter.Text=tostring(v.balance)
+  end
+ end
+ rewardVisible=false
+ layout()
  playing=false
 end)
 if not lobby then

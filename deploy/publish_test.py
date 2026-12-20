@@ -95,7 +95,43 @@ def publish(place,file):
         raise RuntimeError(f"Publication not confirmed for {place}")
     summary(f"Published private place {place}; version {result['versionNumber']}")
 
+# This function runs only for the explicitly marked private test commit.
+def upload_shortcut_atlas():
+    import time, uuid
+    module=pathlib.Path("src/shared/ShortcutAtlas.luau")
+    if int(module.read_text().strip().split()[-1])>0: return
+    event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[upload-shortcut-atlas]" not in (event.get("head_commit") or {}).get("message",""): return
+    try:
+        privacy()
+        games=request(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}",auth=False)
+        entry=next(g for g in games["data"] if int(g["id"])==UNIVERSE)
+        creator=entry["creator"]
+        field="groupId" if creator["type"].lower()=="group" else "userId"
+        metadata={"assetType":"Image","displayName":"Blank Wilds - Menu Icon Atlas","description":"Original Blank Wilds transparent interface sprites","creationContext":{"creator":{field:str(creator["id"])}}}
+        boundary="Wilds"+uuid.uuid4().hex
+        parts=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"request\"\r\nContent-Type: application/json\r\n\r\n"+json.dumps(metadata)+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"shortcut-atlas.png\"\r\nContent-Type: image/png\r\n\r\n").encode()+pathlib.Path("assets/shortcut-atlas.png").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
+        req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
+        with urllib.request.urlopen(req,timeout=30) as res: op=json.load(res)
+        path=op["path"]
+        if not path.startswith("operations/"): raise RuntimeError("Unexpected operation path")
+        for _ in range(20):
+            result=api("/assets/v1/"+path)
+            if result.get("done"):
+                obj=result.get("response") or {}
+                if not obj.get("assetId"): raise RuntimeError("Asset operation did not return an ID")
+                asset=int(obj["assetId"])
+                if obj.get("assetType")!="Image" or asset<=0: raise RuntimeError("Invalid uploaded asset")
+                module.write_text(f"-- Approved transparent shortcut sprite atlas.\nreturn {asset}\n")
+                summary(f"Shortcut atlas uploaded; asset ID {asset}; moderation {obj.get('moderationResult',{}).get('moderationState','unknown')}")
+                return
+            time.sleep(2)
+        raise RuntimeError("Asset upload operation is pending")
+    except Exception as ex:
+        summary(f"Shortcut atlas upload not confirmed ({type(ex).__name__}: {ex}); using bundled 2D sprite fallback")
+
 world=provision()
+upload_shortcut_atlas()
 # Inject only into temporary Actions checkout. The branch gameplay source is
 # identical to production and will promote cleanly without test IDs or perks.
 replace_exact("src/world/World.server.luau",f"local LOBBY={PROD_ROOT}",f"local LOBBY={ROOT}")

@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local player=game:GetService("Players").LocalPlayer
 local guiService=game:GetService("GuiService")
 local Run=game:GetService("RunService")
@@ -62,7 +63,7 @@ if lobby then
  local rim=counter:FindFirstChildOfClass("UIStroke"); if rim then rim.Enabled=false end
 end
 local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,26); pad.Parent=counter
-local icon=emerald(counter,16); icon.Position=UDim2.new(0,-7,.5,0)
+local icon=Art.icon(counter,"gem",counter.ZIndex+1); icon.Size=UDim2.fromOffset(28,28); icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.new(0,-7,.5,0)
 local scale=Instance.new("UIScale"); scale.Parent=counter
 local banner=plaque(246,60,.5,.31); banner.Visible=false
 local rewardVisible=false

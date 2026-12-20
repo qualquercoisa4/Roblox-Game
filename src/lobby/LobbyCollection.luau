@@ -1,6 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
 local Art=require(RS:WaitForChild("ShortcutArt"))
+local Honors=require(RS:WaitForChild("AchievementArt"))
 local Players=game:GetService("Players")
 local me=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("AchievementRules"))
@@ -20,7 +21,7 @@ local function outline(obj,color)
  edge.Color=color; edge.Transparency=.32; edge.Parent=obj
 end
 local function watch(p)
- local current
+ local current,featuredId
  local function update()
   local head=p.Character and p.Character:FindFirstChild("Head")
   local total=p:GetAttribute("WildsUnique")
@@ -28,16 +29,27 @@ local function watch(p)
   if not current or current.Parent~=head then
    current=Instance.new("BillboardGui")
    current.Name="WildsHonors"; current.MaxDistance=55
-   current.Size=UDim2.fromOffset(218,50)
+   current.Size=UDim2.fromOffset(220,56)
    current.StudsOffsetWorldSpace=Vector3.new(0,3.55,0)
    current.LightInfluence=0; current.Parent=head
    local label=Instance.new("TextLabel"); label.Name="Honor"
    label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1
    label.Font=UI.action; label.TextSize=14
-   label.TextStrokeTransparency=.18; label.TextColor3=gold; label.TextWrapped=true; label.Parent=current
+   label.TextStrokeTransparency=.05; label.TextColor3=Color3.new(1,1,1); label.TextWrapped=true; label.Parent=current
+   local holder=Instance.new("Frame"); holder.Name="Badge"; holder.Size=UDim2.fromOffset(48,48); holder.Position=UDim2.fromOffset(4,4); holder.BackgroundTransparency=1; holder.Parent=current
+   featuredId=nil
   end
   local node=Rules.byId[p:GetAttribute("WildsFeatured") or ""]
-  current.Honor.Text="★ "..total.." "..L.text("conquistas")..(if node then "\n"..L.text(node.name) else "")
+  local id=node and node.id or ""
+  if featuredId~=id then
+   current.Badge:ClearAllChildren()
+   if node then Honors.mount(current.Badge,node,2) end
+   featuredId=id
+  end
+  current.Badge.Visible=node~=nil
+  current.Honor.Position=UDim2.fromOffset(if node then 53 else 0,0)
+  current.Honor.Size=UDim2.new(1,if node then -53 else 0,1,0)
+  current.Honor.Text=tostring(total).." "..L.text("conquistas")..(if node then "\n"..L.text(node.name) else "")
  end
  local function attached(char)
   char:WaitForChild("Head",10)
@@ -84,55 +96,81 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
  modal.AutoButtonColor=false; modal.Size=UDim2.fromScale(1,1); modal.BackgroundColor3=UI.ink
  modal.BackgroundTransparency=.32; modal.Visible=false; modal.Parent=gui
  local box=Instance.new("Frame"); box.Active=true; box.AnchorPoint=Vector2.new(.5,.5); box.Position=UDim2.fromScale(.5,.5)
- box.Size=UDim2.fromScale(.92,.88); box.BackgroundColor3=ink; box.Parent=modal; round(box,15); UI.rule(box,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),gold)
- local cap=Instance.new("UISizeConstraint"); cap.MaxSize=Vector2.new(530,468); cap.Parent=box
- local title=text(box,"",UDim2.new(1,-78,0,36),UDim2.fromOffset(18,6),19,false)
- title.TextColor3=gold; title.Font=UI.title; title.TextXAlignment=Enum.TextXAlignment.Left
- local close=text(box,"×",UDim2.fromOffset(36,34),UDim2.new(1,-46,0,8),22,true)
- close.BackgroundColor3=tile
- local hint=text(box,"",UDim2.new(1,-34,0,32),UDim2.fromOffset(18,41),13,false)
- hint.TextXAlignment=Enum.TextXAlignment.Left; hint.TextColor3=mint
- local list=Instance.new("ScrollingFrame"); list.BackgroundTransparency=1; list.BorderSizePixel=0
- list.ScrollBarThickness=4; list.ScrollBarImageColor3=mint
- list.Position=UDim2.fromOffset(14,79); list.Size=UDim2.new(1,-28,1,-91)
- list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=box
- local layout=Instance.new("UIListLayout"); layout.Padding=UDim.new(0,6); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=list
- local tab="achievements"
- local last=-1
- local function row(name,action,selected,index)
-  local r=Instance.new("Frame"); r.LayoutOrder=index; r.Size=UDim2.new(1,-8,0,51)
-  r.BackgroundColor3=if selected then Color3.fromRGB(76,74,46) else tile
-  r.Parent=list; round(r,8)
-  local label=text(r,name,UDim2.new(1,-128,1,0),UDim2.fromOffset(12,0),14,false)
-  label.TextXAlignment=Enum.TextXAlignment.Left; label.TextColor3=if selected then gold else cream
-  local b=text(r,action,UDim2.fromOffset(101,35),UDim2.new(1,-109,.5,-17),12,true)
-  b.BackgroundColor3=if selected then gold else mint; b.TextColor3=ink
-  return b
+ box.Size=UDim2.fromScale(.94,.91); box.BackgroundColor3=Color3.fromRGB(26,29,32); box.Parent=modal; round(box,15)
+ local cap=Instance.new("UISizeConstraint"); cap.MaxSize=Vector2.new(720,560); cap.Parent=box
+ local title=text(box,"Conquistas",UDim2.new(1,-78,0,34),UDim2.fromOffset(15,5),23,false)
+ title.TextColor3=Color3.new(1,1,1); title.Font=Enum.Font.SourceSansBold; title.TextXAlignment=Enum.TextXAlignment.Left
+ local close=text(box,"×",UDim2.fromOffset(38,35),UDim2.new(1,-46,0,5),25,true)
+ close.BackgroundColor3=Color3.fromRGB(170,47,47); close.TextColor3=Color3.new(1,1,1)
+ local feature=Instance.new("Frame"); feature.BackgroundColor3=Color3.fromRGB(42,49,54); feature.BorderSizePixel=0; feature.Position=UDim2.fromOffset(12,43); feature.Size=UDim2.new(1,-24,0,55); feature.Parent=box
+ local badge=Instance.new("Frame"); badge.BackgroundTransparency=1; badge.Size=UDim2.fromOffset(49,49); badge.Position=UDim2.fromOffset(4,3); badge.Parent=feature
+ local hint=text(feature,"",UDim2.new(1,-67,1,0),UDim2.fromOffset(61,0),15,false)
+ hint.TextXAlignment=Enum.TextXAlignment.Left; hint.Font=UI.action; hint.TextColor3=Color3.new(1,1,1)
+ local filters={}
+ local filter="owned"
+ local labels={{"Concluídas","owned"},{"Disponíveis","available"},{"Todas","all"}}
+ for i,entry in ipairs(labels) do
+  local b=text(box,entry[1],UDim2.new(1/3,-10,0,29),UDim2.new((i-1)/3,12,0,104),14,true)
+  filters[entry[2]]=b
+  b.Activated:Connect(function() filter=entry[2]; render() end)
  end
+ local list=Instance.new("ScrollingFrame"); list.BackgroundTransparency=1; list.BorderSizePixel=0
+ list.ScrollBarThickness=5; list.ScrollBarImageColor3=mint
+ list.Position=UDim2.fromOffset(12,140); list.Size=UDim2.new(1,-24,1,-150)
+ list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=box
+ local layout=Instance.new("UIGridLayout"); layout.CellPadding=UDim2.fromOffset(6,6); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=list
+ local function layoutCards()
+  local wide=list.AbsoluteSize.X>=560
+  layout.CellSize=UDim2.new(if wide then .5 else 1,if wide then -7 else -7,0,65)
+ end
+ list:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutCards); layoutCards()
+ local last=-1
+ local tab="achievements"
  render=function()
   if data then trophies.Text=L.text("Conquistas").." "..#data.ids end
   if not modal.Visible then return end
   for _,r in ipairs(list:GetChildren()) do if r:IsA("GuiObject") then r:Destroy() end end
-  local achievements=tab=="achievements"
-  title.Text=if achievements then "Conquistas" else "Cosméticos"
+  for k,b in pairs(filters) do b.BackgroundColor3=if k==filter then Color3.fromRGB(66,119,81) else Color3.fromRGB(56,60,65) end
+  badge:ClearAllChildren()
   if not data then hint.Text="Carregando..."; return end
-  if achievements then
-   title.Text=L.text("Conquistas").."   "..#data.ids.." / "..#Rules.nodes
+  title.Text=L.text("Conquistas").."   "..#data.ids.." / "..#Rules.nodes
+  local marked=Rules.byId[data.featured or ""]
+  if marked then
+   Honors.mount(badge,marked,2); hint.Text=L.text("Em destaque").."\n"..L.text(marked.name)
+  else
+   local icon=Art.icon(badge,"medal",2); icon.Size=UDim2.fromScale(1,1)
    hint.Text="Escolha uma conquista para exibir acima do seu nome."
-   local owned={}
-   for _,id in ipairs(data.ids) do owned[id]=true end
-   if #data.ids==0 then hint.Text="Entre em um mundo para desbloquear conquistas." end
-   for i,n in ipairs(Rules.nodes) do
-    if owned[n.id] then
-     local active=data.featured==n.id
-     local b=row(n.name,if active then "Remover" else "Exibir",active,i)
-     b.Activated:Connect(function()
-      if os.clock()-last<.85 then return end
-      last=os.clock()
-      remote:FireServer("feature",if active then "" else n.id)
-     end)
-    end
+  end
+  local owned={}
+  for _,id in ipairs(data.ids) do owned[id]=true end
+  local visible=0
+  for i,n in ipairs(Rules.nodes) do
+   local earned=owned[n.id]==true
+   local revealed=Rules.revealed(n,owned)
+   if (filter=="owned" and not earned) or (filter=="available" and (earned or not revealed)) then continue end
+   visible+=1
+   local active=data.featured==n.id
+   local r=Instance.new("Frame"); r.LayoutOrder=i; r.BackgroundColor3=if active then Color3.fromRGB(49,79,61) else Color3.fromRGB(42,46,51); r.BorderSizePixel=0; r.Parent=list
+   local iconHolder=Instance.new("Frame"); iconHolder.BackgroundTransparency=1; iconHolder.Size=UDim2.fromOffset(53,53); iconHolder.Position=UDim2.fromOffset(5,6); iconHolder.Parent=r
+   if revealed then Honors.mount(iconHolder,n,2) else
+    local lock=text(iconHolder,"?",UDim2.fromScale(1,1),UDim2.fromScale(0,0),29,false); lock.TextColor3=Color3.fromRGB(115,125,137)
    end
+   local name=text(r,if revealed then n.name else "Conquista oculta",UDim2.new(1,if earned then -143 else -67,0,26),UDim2.fromOffset(63,3),15,false)
+   name.Font=Enum.Font.SourceSansBold; name.TextColor3=Color3.new(1,1,1); name.TextXAlignment=Enum.TextXAlignment.Left
+   local goal=text(r,if revealed then n.goal else "Bloqueada",UDim2.new(1,if earned then -143 else -67,0,32),UDim2.fromOffset(63,29),12,false)
+   goal.TextXAlignment=Enum.TextXAlignment.Left; goal.TextColor3=if earned then mint else Color3.fromRGB(189,197,205)
+   if earned then
+    local b=text(r,if active then "Remover" else "Exibir",UDim2.fromOffset(72,34),UDim2.new(1,-77,.5,-17),13,true)
+    b.BackgroundColor3=if active then Color3.fromRGB(83,91,101) else Color3.fromRGB(67,123,84); b.TextColor3=Color3.new(1,1,1)
+    b.Activated:Connect(function()
+     if os.clock()-last<.85 then return end
+     last=os.clock(); remote:FireServer("feature",if active then "" else n.id)
+    end)
+   end
+  end
+  if visible==0 then
+   local empty=text(list,if filter=="owned" then "Entre em um mundo para desbloquear conquistas." else "Nenhuma conquista disponível.",UDim2.fromScale(1,1),UDim2.fromOffset(0,0),15,false)
+   empty.TextColor3=Color3.fromRGB(190,200,205)
   end
  end
  local storeOpen=false
@@ -150,7 +188,7 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
    Shop.show(key=="cosmetics",function() storeOpen=false; sync() end)
    return
   end
-  tab=key; modal.Visible=true; list.CanvasPosition=Vector2.zero
+  tab=key; filter="owned"; modal.Visible=true; list.CanvasPosition=Vector2.zero
   sync(); render(); Motion.enter(box)
  end
  local function openStore()

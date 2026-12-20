@@ -364,6 +364,15 @@
       "CharacterEffects": {
         "$path": "src/shared/CharacterEffects.luau"
       },
+      "ShortcutAtlas": {
+        "$path": "src/shared/ShortcutAtlas.luau"
+      },
+      "ShortcutPixels": {
+        "$path": "src/shared/ShortcutPixels.luau"
+      },
+      "AchievementArt": {
+        "$path": "src/shared/AchievementArt.luau"
+      },
       "ShortcutArt": {
         "$path": "src/shared/ShortcutArt.luau"
       },

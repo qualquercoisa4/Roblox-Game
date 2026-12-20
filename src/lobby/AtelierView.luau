@@ -52,6 +52,28 @@ function View.new(parent,spec)
  local center,size=model:GetBoundingBox()
  local focus=center.Position
  local radius=math.max(size.Y*1.1,size.X,size.Z)
+ -- Conservative perspective fit over a full orbit. Reserve headroom for
+ -- the maximum reveal zoom and vertical hover without shrinking flat items.
+ local pitch=if spec.rank then .18 else .29
+ local unit=math.sqrt(1+pitch*pitch)
+ local sn,cs=pitch/unit,1/unit
+ local cot=1/math.tan(math.rad(camera.FieldOfView/2))
+ local orbit=radius*2.85
+ if spec.rank then
+  for _,part in ipairs(model:GetDescendants()) do
+   if part:IsA("BasePart") then
+    local half=part.Size*.5
+    local cf=part.CFrame
+    for sx=-1,1,2 do for sy=-1,1,2 do for sz=-1,1,2 do
+     local v=cf*V(sx*half.X,sy*half.Y,sz*half.Z)-focus
+     local radial=math.sqrt(v.X*v.X+v.Z*v.Z)
+     local vertical=radial*cs+v.Y*sn+(math.abs(v.Y)*cs+radial*sn)*cot
+     local horizontal=v.Y*sn+radial*math.sqrt(cs*cs+cot*cot)
+     orbit=math.max(orbit,math.max(vertical,horizontal)*1.18/unit)
+    end end end
+   end
+  end
+ end
  local base=lid:GetPivot()
  local hinge=F(0,.32,-1.26)
  local initial=if spec.category==3 and spec.rank then .22 else .44
@@ -59,8 +81,7 @@ function View.new(parent,spec)
   if open then lid:PivotTo(hinge*R(-open*1.88,0,0)*hinge:Inverse()*base) end
   local angle=initial+(yaw or 0)
   local look=focus+V(0,(open or 0)*.58,0)
-  local pitch=if spec.rank then .18 else .29
-  local distance=radius*2.85/(zoom or 1)
+  local distance=orbit/(zoom or 1)
   camera.CFrame=CFrame.lookAt(look+V(math.sin(angle),pitch,math.cos(angle))*distance,look)
  end
  pose()

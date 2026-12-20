@@ -11,6 +11,8 @@ remote.Parent=RS
 local Account={}
 local sessions={}
 local lobby=false
+local Shop
+local rng=Random.new()
 local busy=0
 local closing=false
 local function notify(s)
@@ -32,18 +34,20 @@ local function process(s)
  task.spawn(function()
   local failures=0
   repeat
-   if not s.data and not next(s.batch) and not s.featured and s.left then break end
-   local batch,choice=s.batch,s.featured
+   if not s.data and not next(s.batch) and not s.featured and not s.order and s.left then break end
+   local batch,choice,order=s.batch,s.featured,s.order
+   local receipt
    s.batch,s.featured={},nil
    local key="user:"..s.player.UserId
    local pending,fresh=0,0
    local ok,result=pcall(function()
-    if not next(batch) and not choice then
+    if not next(batch) and not choice and not order then
      return Gems.profile(store:GetAsync(key))
     end
     return store:UpdateAsync(key,function(old)
      local data=Gems.profile(old)
      pending,fresh=Gems.apply(data,Rules.byId,s.difficulty,batch,choice)
+     if order then receipt=Shop.purchase(data,order) end
      return data
     end)
    end)
@@ -52,6 +56,10 @@ local function process(s)
     s.data=result
     s.pending+=pending
     s.fresh+=fresh
+    if order then
+     s.order=nil
+     if not s.left then remote:FireClient(s.player,Gems.summary(result,Rules.byId),"box",receipt) end
+    end
     notify(s)
    else
     failures+=1
@@ -62,7 +70,7 @@ local function process(s)
     task.wait(if closing then 1 else math.min(12,2^failures))
    end
    if next(s.batch) and not closing and not s.left then task.wait(1) end
-  until s.data and not next(s.batch) and not s.featured
+  until s.data and not next(s.batch) and not s.featured and not s.order
   busy-=1
   s.running=false
  end)
@@ -72,6 +80,7 @@ local function session(p)
  return sessions[p]
 end
 function Account.startLobby()
+ Shop=require(RS:WaitForChild("Atelier"))
  lobby=true
  Players.PlayerAdded:Connect(function(p) process(session(p)) end)
  for _,p in ipairs(Players:GetPlayers()) do process(session(p)) end
@@ -103,6 +112,18 @@ remote.OnServerEvent:Connect(function(p,action,id)
   return
  end
  local s=sessions[p]
+ if lobby and action=="box" and s and s.data and not s.order then
+  local box=type(id)=="number" and Shop.boxes[id]
+  if not box then return end
+  if os.clock()-(s.drawTime or -5)<1 or s.running or s.data.gems<box.cost then
+   remote:FireClient(p,Gems.summary(s.data,Rules.byId),"box",{error=true})
+   return
+  end
+  s.drawTime=os.clock()
+  s.order={index=id,id=Shop.roll(box,rng:NextInteger(1,1000)),token=game:GetService("HttpService"):GenerateGUID(false)}
+  process(s)
+  return
+ end
  if not lobby or not s or not s.data or action~="feature" or type(id)~="string" or #id>80 then return end
  if id~="" and not (Rules.byId[id] and s.data.claims[id]) then return end
  if os.clock()-s.last<.8 then return end
@@ -115,11 +136,11 @@ Players.PlayerRemoving:Connect(function(p)
  if not s then return end
  s.left=true
  sessions[p]=nil
- if next(s.batch) or s.featured then process(s) end
+ if next(s.batch) or s.featured or s.order then process(s) end
 end)
 game:BindToClose(function()
  closing=true
- for _,s in pairs(sessions) do if next(s.batch) or s.featured then process(s) end end
+ for _,s in pairs(sessions) do if next(s.batch) or s.featured or s.order then process(s) end end
  local untilTime=os.clock()+25
  while busy>0 and os.clock()<untilTime do task.wait(.1) end
 end)

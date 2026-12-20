@@ -457,3 +457,25 @@ do
  assert(restored.earned.all_biomes and restored.earned.ancestral_collection and restored.progress.plant_ten==1)
  print("Account rewards and achievement backfill passed")
 end
+
+do
+ local atelier=require("../src/shared/Atelier")
+ assert(#atelier.boxes==15)
+ for index,box in ipairs(atelier.boxes) do
+  assert(#box.drops==6)
+  local counts={}
+  for n=1,1000 do local id=atelier.roll(box,n); counts[id]=(counts[id] or 0)+1 end
+  for rank,item in ipairs(box.drops) do assert(item.rank==rank and counts[item.id]==item.weight) end
+  local data={gems=box.cost,cosmetics={}}
+  local order={index=index,token="a",id=box.drops[1].id}
+  atelier.purchase(data,order)
+  atelier.purchase(data,order)
+  assert(data.gems==0 and data.cosmetics[order.id]==1)
+  order.token="b"
+  assert(atelier.purchase(data,order).error)
+  data.gems=box.cost
+  atelier.purchase(data,order)
+  assert(data.cosmetics[order.id]==2)
+ end
+ print("Atelier: all 15000 outcomes and purchases passed")
+end

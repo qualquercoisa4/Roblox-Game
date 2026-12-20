@@ -1,3 +1,7 @@
+# 0.1.66 — Private atelier prototype
+
+Left shop and HUD share 15 cases. Private test balances only. Collection and item previews first, survival crafting and skin application pending.
+
 # Blank Wilds 0.1.65 — Account rewards
 
 - 139 objectives, including twelve new milestones. Keep the old IDs, edges and main path. Recover provable progress on load. Other milestones start tracking on the next action.

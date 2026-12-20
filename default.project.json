@@ -53,6 +53,9 @@
       },
       "LobbyCollection": {
         "$path": "src/lobby/LobbyCollection.luau"
+      },
+      "Atelier": {
+        "$path": "src/shared/Atelier.luau"
       }
     },
     "ServerScriptService": {

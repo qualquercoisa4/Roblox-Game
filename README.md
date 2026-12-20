@@ -1,3 +1,9 @@
+# 0.1.73 — Central world selector (private candidate)
+
+- The illustrated Play shortcut opens a centered, responsive three-option world selector. Large original transparent world scenes, subtle dimming, entrance animation, pointer/controller hover and press feedback. Landscape three columns; portrait three rows. Close or outside tap dismisses. Back from a Play-launched submenu returns to selection; physical lobby portals retain their direct routes.
+- Removed rejected procedural achievement emblems and their catalog/test from both places. Lobby collection retains filtering and featured title with the existing general medal; individual lobby emblems and nameplate art are deferred. Survival restores the prior item-model thumbnails and completion notification. No achievement IDs, rewards or progress changed.
+- Existing creation options, saved worlds and joining behavior retained. No production release. Roblox image moderation and actual mobile visual/input testing remain pending.
+
 # 0.1.72 — Illustrated honors and quick world creation (private candidate)
 
 - Approved 16-icon transparent atlas in lobby and survival, shared sprite rectangles, with a compact code-rendered fallback if Roblox Assets API access or moderation prevents loading. No external dependencies at runtime beyond the optional Roblox image. Wallet uses the emerald sprite.

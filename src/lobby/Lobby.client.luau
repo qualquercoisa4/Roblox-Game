@@ -103,6 +103,7 @@ local refreshButton=text(panel,"ATUALIZAR LISTA",UDim2.new(1,-28,.12,0),UDim2.ne
 refreshButton.Visible=false
 local listLayout=Instance.new("UIListLayout"); listLayout.Padding=UDim.new(0,5); listLayout.Parent=saved
 local busy=false
+local fromPlay=false
 local current="create"
 local loading
 local editing,mode,access,keep=nil,"N/","Invited",true
@@ -244,8 +245,9 @@ local function loadingScreen(worldName)
 	text(f,"Preparando o mundo...",UDim2.fromScale(.9,.12),UDim2.fromScale(.05,.60),18,false)
 	return g
 end
-local function openPanel(value)
+local function openPanel(value,viaPlay)
  if busy then return end
+ fromPlay=viaPlay==true
  panel.Visible=true; status.Text=""; current=value
  Motion.enter(panel)
  settings.Visible=false; difficultyForm.Visible=false; form.Visible=value=="create"; other.Visible=false
@@ -257,38 +259,39 @@ local function openPanel(value)
  elseif value=="saved" then title.Text="Meus mundos"; requestList()
  else title.Text="Entrar em mundo"; requestList() end
 end
--- Compact entry point, initially collapsed on every lobby entry.
+-- The large Play shortcut is the only entry to the three-choice menu.
 local toggle=text(gui,"Jogar",UDim2.fromOffset(100,86),UDim2.new(1,-12,0,10),18,true,true)
 toggle.Name="CampMenuToggle"; toggle.AnchorPoint=Vector2.new(1,0)
 Art.attach(toggle,"play","tile",20,18)
 local expanded=false
-local home=Instance.new("Frame"); home.Name="CampMenu"; home.AnchorPoint=Vector2.new(1,0)
-home.Size=UDim2.fromOffset(270,86); home.Position=UDim2.new(1,-10,0,100)
-home.BackgroundTransparency=1; home.Visible=false; home.Parent=gui
-for i,v in ipairs({{"Criar mundo","create"},{"Meus mundos","saved"},{"Entrar em mundo","join"}}) do
- local b=text(home,v[1],UDim2.new(1/3,-4,1,0),UDim2.fromScale((i-1)/3,0),15,true,true)
- Art.attach(b,v[2],"tile",20,15)
- b.Activated:Connect(function() openPanel(v[2]) end)
-end
+local syncMenu
+local home=require(RS:WaitForChild("WorldMenu")).mount(gui,function(key)
+ if expanded and not busy then openPanel(key,true) end
+end,function()
+ expanded=false; syncMenu()
+end)
+local backToPlay=text(panel,"‹",UDim2.fromOffset(36,34),UDim2.fromOffset(7,6),26,true)
+backToPlay.Name="BackToPlay"; backToPlay.BackgroundColor3=Color3.fromRGB(62,75,85); backToPlay.Visible=false
+backToPlay.Activated:Connect(function()
+ if busy or not fromPlay then return end
+ panel.Visible=false; expanded=true; fromPlay=false; syncMenu()
+end)
 local function layoutPlay()
  local compact=gui.AbsoluteSize.Y<315
  local w,h=if compact then 78 else 100,if compact then 65 else 86
  toggle.Size=UDim2.fromOffset(w,h)
- home.Size=UDim2.fromOffset(math.min(288,math.max(180,gui.AbsoluteSize.X-20)),h)
- home.Position=UDim2.new(1,-10,0,15+h)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutPlay); layoutPlay()
-local function syncMenu()
- toggle.Visible=not panel.Visible
+syncMenu=function()
+ toggle.Visible=not panel.Visible and not expanded
  home.Visible=expanded and not panel.Visible
- toggle.Text=if expanded then "Fechar" else "Jogar"
- toggle:SetAttribute("WildsIconSelected",expanded)
+ backToPlay.Visible=panel.Visible and fromPlay
+ title.Size=if fromPlay then UDim2.new(1,-96,.14,0) else UDim2.new(1,-60,.14,0)
+ title.Position=if fromPlay then UDim2.fromOffset(48,0) else UDim2.fromOffset(14,0)
 end
 toggle.Activated:Connect(function()
  if panel.Visible or busy then return end
- expanded=not expanded
- syncMenu()
- if expanded then Motion.enter(home) end
+ expanded=true; syncMenu()
 end)
 panel:GetPropertyChangedSignal("Visible"):Connect(function()
  if panel.Visible then expanded=false end
@@ -297,9 +300,9 @@ end)
 syncMenu()
 event.OnClientEvent:Connect(function(kind,value,token)
  if kind=="freeAccess" then owns=value==true; accessChecked=true; modeUI()
-	elseif kind=="open" then openPanel(value)
-	elseif kind=="worlds" and current=="saved" then busy=false; renderWorlds(value,token)
- elseif kind=="discover" and current=="join" then busy=false; renderWorlds(value,token)
+	elseif kind=="open" then if not home.Visible and (not player:GetAttribute("WildsLobbyModal") or panel.Visible) then openPanel(value,false) end
+	elseif kind=="worlds" and current=="saved" and panel.Visible then busy=false; renderWorlds(value,token)
+ elseif kind=="discover" and current=="join" and panel.Visible then busy=false; renderWorlds(value,token)
 	elseif kind=="busy" then status.Text=value
 	elseif kind=="prepare" then
 		if loading then loading:Destroy() end

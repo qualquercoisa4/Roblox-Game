@@ -87,14 +87,17 @@
       "CharacterEffects": {
         "$path": "src/shared/CharacterEffects.luau"
       },
+      "WorldMenu": {
+        "$path": "src/lobby/WorldMenu.luau"
+      },
+      "WorldMenuAtlas": {
+        "$path": "src/shared/WorldMenuAtlas.luau"
+      },
       "ShortcutAtlas": {
         "$path": "src/shared/ShortcutAtlas.luau"
       },
       "ShortcutPixels": {
         "$path": "src/shared/ShortcutPixels.luau"
-      },
-      "AchievementArt": {
-        "$path": "src/shared/AchievementArt.luau"
       },
       "ShortcutArt": {
         "$path": "src/shared/ShortcutArt.luau"

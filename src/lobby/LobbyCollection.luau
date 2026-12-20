@@ -1,7 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
 local Art=require(RS:WaitForChild("ShortcutArt"))
-local Honors=require(RS:WaitForChild("AchievementArt"))
 local Players=game:GetService("Players")
 local me=Players.LocalPlayer
 local Rules=require(RS:WaitForChild("AchievementRules"))
@@ -21,7 +20,7 @@ local function outline(obj,color)
  edge.Color=color; edge.Transparency=.32; edge.Parent=obj
 end
 local function watch(p)
- local current,featuredId
+ local current
  local function update()
   local head=p.Character and p.Character:FindFirstChild("Head")
   local total=p:GetAttribute("WildsUnique")
@@ -29,26 +28,15 @@ local function watch(p)
   if not current or current.Parent~=head then
    current=Instance.new("BillboardGui")
    current.Name="WildsHonors"; current.MaxDistance=55
-   current.Size=UDim2.fromOffset(220,56)
+   current.Size=UDim2.fromOffset(218,50)
    current.StudsOffsetWorldSpace=Vector3.new(0,3.55,0)
    current.LightInfluence=0; current.Parent=head
    local label=Instance.new("TextLabel"); label.Name="Honor"
    label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1
    label.Font=UI.action; label.TextSize=14
    label.TextStrokeTransparency=.05; label.TextColor3=Color3.new(1,1,1); label.TextWrapped=true; label.Parent=current
-   local holder=Instance.new("Frame"); holder.Name="Badge"; holder.Size=UDim2.fromOffset(48,48); holder.Position=UDim2.fromOffset(4,4); holder.BackgroundTransparency=1; holder.Parent=current
-   featuredId=nil
   end
   local node=Rules.byId[p:GetAttribute("WildsFeatured") or ""]
-  local id=node and node.id or ""
-  if featuredId~=id then
-   current.Badge:ClearAllChildren()
-   if node then Honors.mount(current.Badge,node,2) end
-   featuredId=id
-  end
-  current.Badge.Visible=node~=nil
-  current.Honor.Position=UDim2.fromOffset(if node then 53 else 0,0)
-  current.Honor.Size=UDim2.new(1,if node then -53 else 0,1,0)
   current.Honor.Text=tostring(total).." "..L.text("conquistas")..(if node then "\n"..L.text(node.name) else "")
  end
  local function attached(char)
@@ -136,7 +124,8 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
   title.Text=L.text("Conquistas").."   "..#data.ids.." / "..#Rules.nodes
   local marked=Rules.byId[data.featured or ""]
   if marked then
-   Honors.mount(badge,marked,2); hint.Text=L.text("Em destaque").."\n"..L.text(marked.name)
+   local icon=Art.icon(badge,"medal",2); icon.Size=UDim2.fromScale(1,1)
+   hint.Text=L.text("Em destaque").."\n"..L.text(marked.name)
   else
    local icon=Art.icon(badge,"medal",2); icon.Size=UDim2.fromScale(1,1)
    hint.Text="Escolha uma conquista para exibir acima do seu nome."
@@ -151,13 +140,9 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
    visible+=1
    local active=data.featured==n.id
    local r=Instance.new("Frame"); r.LayoutOrder=i; r.BackgroundColor3=if active then Color3.fromRGB(49,79,61) else Color3.fromRGB(42,46,51); r.BorderSizePixel=0; r.Parent=list
-   local iconHolder=Instance.new("Frame"); iconHolder.BackgroundTransparency=1; iconHolder.Size=UDim2.fromOffset(53,53); iconHolder.Position=UDim2.fromOffset(5,6); iconHolder.Parent=r
-   if revealed then Honors.mount(iconHolder,n,2) else
-    local lock=text(iconHolder,"?",UDim2.fromScale(1,1),UDim2.fromScale(0,0),29,false); lock.TextColor3=Color3.fromRGB(115,125,137)
-   end
-   local name=text(r,if revealed then n.name else "Conquista oculta",UDim2.new(1,if earned then -143 else -67,0,26),UDim2.fromOffset(63,3),15,false)
+   local name=text(r,if revealed then n.name else "Conquista oculta",UDim2.new(1,if earned then -93 else -18,0,26),UDim2.fromOffset(12,3),15,false)
    name.Font=Enum.Font.SourceSansBold; name.TextColor3=Color3.new(1,1,1); name.TextXAlignment=Enum.TextXAlignment.Left
-   local goal=text(r,if revealed then n.goal else "Bloqueada",UDim2.new(1,if earned then -143 else -67,0,32),UDim2.fromOffset(63,29),12,false)
+   local goal=text(r,if revealed then n.goal else "Bloqueada",UDim2.new(1,if earned then -93 else -18,0,32),UDim2.fromOffset(12,29),12,false)
    goal.TextXAlignment=Enum.TextXAlignment.Left; goal.TextColor3=if earned then mint else Color3.fromRGB(189,197,205)
    if earned then
     local b=text(r,if active then "Remover" else "Exibir",UDim2.fromOffset(72,34),UDim2.new(1,-77,.5,-17),13,true)
@@ -177,8 +162,8 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
  local function sync()
   if worlds.Visible or home.Visible then modal.Visible=false end
   dock.Visible=not (storeOpen or modal.Visible or worlds.Visible or home.Visible)
-  toggle.Visible=not (storeOpen or modal.Visible or worlds.Visible)
-  me:SetAttribute("WildsLobbyModal",storeOpen or modal.Visible or worlds.Visible)
+  toggle.Visible=not (storeOpen or modal.Visible or worlds.Visible or home.Visible)
+  me:SetAttribute("WildsLobbyModal",storeOpen or modal.Visible or worlds.Visible or home.Visible)
  end
  local function show(key)
   if storeOpen then return end
@@ -192,7 +177,7 @@ function M.mount(gui,text,round,worlds,home,toggle,collapse)
   sync(); render(); Motion.enter(box)
  end
  local function openStore()
-  if not worlds.Visible then show("store") end
+  if not worlds.Visible and not home.Visible then show("store") end
  end
  storeButton.Activated:Connect(openStore)
  game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)

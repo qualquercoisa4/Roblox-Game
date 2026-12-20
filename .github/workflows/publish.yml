@@ -69,7 +69,6 @@ jobs:
           /tmp/lune-bin/lune run tests/sacred_rewards.luau
           /tmp/lune-bin/lune run tests/ancestral_dispatch.luau
           /tmp/lune-bin/lune run tests/fists_motion.luau
-          /tmp/lune-bin/lune run tests/achievement_art.luau
       - name: Install Rojo
         run: |
           set -euo pipefail

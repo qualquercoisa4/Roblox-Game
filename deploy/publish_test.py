@@ -131,8 +131,44 @@ def upload_shortcut_atlas():
     except Exception as ex:
         summary(f"Shortcut atlas upload not confirmed ({type(ex).__name__}: {ex}); using bundled 2D sprite fallback")
 
+def upload_world_menu_atlas():
+    import time, uuid
+    module=pathlib.Path("src/shared/WorldMenuAtlas.luau")
+    if int(module.read_text().strip().split()[-1])>0: return
+    event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[upload-world-menu-atlas]" not in (event.get("head_commit") or {}).get("message",""): return
+    try:
+        info=privacy()
+        owner=info.get("group") or info.get("user")
+        if not owner: raise RuntimeError("Private universe owner missing")
+        field="groupId" if info.get("group") else "userId"
+        creator_id=str(owner).rstrip("/").split("/")[-1]
+        if not creator_id.isdecimal(): raise RuntimeError("Unexpected owner resource")
+        metadata={"assetType":"Image","displayName":"Blank Wilds - World Selection Art","description":"Original Blank Wilds world selection illustrations","creationContext":{"creator":{field:creator_id}}}
+        boundary="Wilds"+uuid.uuid4().hex
+        parts=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"request\"\r\nContent-Type: application/json\r\n\r\n"+json.dumps(metadata)+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"world-menu-atlas.png\"\r\nContent-Type: image/png\r\n\r\n").encode()+pathlib.Path("assets/world-menu-atlas.png").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
+        req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
+        with urllib.request.urlopen(req,timeout=30) as res: op=json.load(res)
+        path=op["path"]
+        if not path.startswith("operations/"): raise RuntimeError("Unexpected operation path")
+        for _ in range(20):
+            result=api("/assets/v1/"+path)
+            if result.get("done"):
+                obj=result.get("response") or {}
+                if not obj.get("assetId"): raise RuntimeError("Asset operation did not return an ID")
+                asset=int(obj["assetId"])
+                if obj.get("assetType")!="Image" or asset<=0: raise RuntimeError("Invalid uploaded asset")
+                module.write_text(f"-- Original transparent world selection illustrations.\nreturn {asset}\n")
+                summary(f"World menu atlas uploaded; asset ID {asset}; moderation {obj.get('moderationResult',{}).get('moderationState','unknown')}")
+                return
+            time.sleep(2)
+        raise RuntimeError("Asset upload operation is pending")
+    except Exception as ex:
+        summary(f"World menu atlas upload not confirmed ({type(ex).__name__}: {ex}); using existing shortcut image fallback")
+
 world=provision()
 upload_shortcut_atlas()
+upload_world_menu_atlas()
 # Inject only into temporary Actions checkout. The branch gameplay source is
 # identical to production and will promote cleanly without test IDs or perks.
 replace_exact("src/world/World.server.luau",f"local LOBBY={PROD_ROOT}",f"local LOBBY={ROOT}")

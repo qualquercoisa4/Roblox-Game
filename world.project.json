@@ -370,9 +370,6 @@
       "ShortcutPixels": {
         "$path": "src/shared/ShortcutPixels.luau"
       },
-      "AchievementArt": {
-        "$path": "src/shared/AchievementArt.luau"
-      },
       "ShortcutArt": {
         "$path": "src/shared/ShortcutArt.luau"
       },

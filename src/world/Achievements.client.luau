@@ -1,7 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local UI=require(RS:WaitForChild("WildsUI"))
 local Art=require(RS:WaitForChild("ShortcutArt"))
-local Honors=require(RS:WaitForChild("AchievementArt"))
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
@@ -76,8 +75,7 @@ local minus=button(panel,"−",UDim2.fromOffset(32,28),UDim2.new(1,-78,0,36),14)
 local plus=button(panel,"+",UDim2.fromOffset(32,28),UDim2.new(1,-42,0,36),14); plus.TextSize=19
 local scroll=Instance.new("ScrollingFrame"); scroll.Name="AchievementTree"; scroll.Size=UDim2.new(.60,-14,1,-78); scroll.Position=UDim2.fromOffset(10,69); scroll.BackgroundColor3=UI.recess; scroll.BorderSizePixel=0; scroll.ScrollBarThickness=5; scroll.ScrollingDirection=Enum.ScrollingDirection.XY; scroll.CanvasSize=UDim2.fromOffset(690,480); scroll.ZIndex=12; scroll.Parent=panel; round(scroll,6)
 local detail=frame(panel,UDim2.new(.40,-16,1,-78),UDim2.new(.60,4,0,69),C.panel,12); round(detail,6)
-local detailBadge=frame(detail,UDim2.new(.23,0,.22,0),UDim2.fromOffset(4,4),C.panel,13); detailBadge.BackgroundTransparency=1
-local detailName=text(detail,"Selecione uma conquista.",UDim2.new(.75,-12,.22,0),UDim2.new(.24,0,0,4),17,13); detailName.Font=UI.title; detailName.TextXAlignment=Enum.TextXAlignment.Left; detailName.TextColor3=UI.brass
+local detailName=text(detail,"Selecione uma conquista.",UDim2.new(1,-18,.22,0),UDim2.fromOffset(9,4),17,13); detailName.Font=UI.title; detailName.TextXAlignment=Enum.TextXAlignment.Left; detailName.TextColor3=UI.brass
 local status=text(detail,"",UDim2.new(1,-18,.09,0),UDim2.new(0,9,.23,0),11,13); status.TextColor3=C.gold
 local desc=text(detail,"",UDim2.new(1,-18,.20,0),UDim2.new(0,9,.33,0),12,13)
 local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,13); requirement.Font=UI.action
@@ -95,7 +93,7 @@ local sweep=frame(toast,UDim2.fromOffset(22,65),UDim2.fromOffset(-30,-12),C.gold
 local glint=Instance.new("UIGradient")
 glint.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,0),NumberSequenceKeypoint.new(1,1)})
 glint.Parent=sweep
-local badge=frame(toast,UDim2.fromOffset(28,32),UDim2.fromOffset(2,3),C.bg,10); badge.BackgroundTransparency=1
+local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=UI.action
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
 -- Ready-made Creator Store effects, unmodified pitch. No synthesized double beep.
@@ -151,11 +149,11 @@ local function toastNext()
  local y=if UIS.TouchEnabled then 112 else 81
  toastName.Text=Rules.byId[reward.id].name
  toast.Position=UDim2.fromOffset(-192,y); toast.BackgroundTransparency=.05
- badge:ClearAllChildren(); Honors.mount(badge,Rules.byId[reward.id],11); badge.Rotation=-24
+ badge.Rotation=-24; badge.TextTransparency=.6
  sweep.Visible=not GuiService.ReducedMotionEnabled; sweep.Position=UDim2.fromOffset(-36,-12)
  toast.Visible=true
  Motion.tween(toast,.29,{Position=UDim2.fromOffset(12,y)})
- Motion.tween(badge,.43,{Rotation=0})
+ Motion.tween(badge,.43,{Rotation=0,TextTransparency=0})
  if sweep.Visible then
   Tween:Create(sweep,TweenInfo.new(.58,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,0,false,.12),{Position=UDim2.fromOffset(212,-12)}):Play()
  end
@@ -198,13 +196,15 @@ local function updateTracker()
  tracker.Visible=not workspace:GetAttribute("WildsFreeWorld") and not player:GetAttribute("WildsTerminalOpen") and workspace:GetAttribute("WorldReady")==true and player:GetAttribute("WildsSpawnReady")==true and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsInventoryOpen") and not shade.Visible and not player:GetAttribute("WildsMapOpen")
 end
 local function icon(parent,n)
- local holder=Instance.new("Frame"); holder.Size=UDim2.new(1,-10,1,-10); holder.Position=UDim2.fromOffset(5,5); holder.BackgroundTransparency=1; holder.ZIndex=parent.ZIndex+1; holder.Parent=parent
- Honors.mount(holder,n,parent.ZIndex+1)
+ local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-10,1,-10); view.Position=UDim2.fromOffset(5,5); view.BackgroundTransparency=1; view.ZIndex=parent.ZIndex+1; view.Active=false; view.Ambient=Color3.fromRGB(207,207,194); view.LightColor=Color3.fromRGB(255,241,210); view.LightDirection=Vector3.new(-1,-1,-1); view.Parent=parent
+ local def=Items.Definitions[n.icon]; if not def then return end
+ local ok,model=pcall(Models.make,def.model,true)
+ if not ok or not model then return end
+ model:PivotTo(CFrame.Angles(math.rad(-12),math.rad(24),math.rad(-19))); model.Parent=view
+ local cf,size=model:GetBoundingBox(); local cam=Instance.new("Camera"); cam.FieldOfView=35; cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,0,math.max(size.X,size.Y,size.Z)*2.05+.15),cf.Position); cam.Parent=view; view.CurrentCamera=cam
 end
-local lastDetailId
 local function drawDetail()
- local n=Rules.byId[selected]; if not n or not state or not Rules.revealed(n,done) then detailBadge:ClearAllChildren(); lastDetailId=nil; detailName.Text="Selecione uma conquista."; desc.Text=""; status.Text=""; requirement.Text=""; detailProgress(nil); pin.Active=false; pin.Visible=false; return end
- if lastDetailId~=n.id then detailBadge:ClearAllChildren(); Honors.mount(detailBadge,n,14); lastDetailId=n.id end
+ local n=Rules.byId[selected]; if not n or not state or not Rules.revealed(n,done) then detailName.Text="Selecione uma conquista."; desc.Text=""; status.Text=""; requirement.Text=""; detailProgress(nil); pin.Active=false; pin.Visible=false; return end
  pin.Visible=true
  local unlocked=Rules.unlocked(n,done); local completed=done[n.id]==true
  detailName.Text=n.name; desc.Text=n.description
@@ -261,7 +261,7 @@ local function build()
  for _,n in ipairs(Rules.nodes) do
   local b=button(scroll,"",UDim2.fromOffset(57,57),UDim2.fromOffset(0,0),14)
   local rim=stroke(b,C.edge,1); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; b.Visible=false
-  local mark=text(b,"",UDim2.fromOffset(18,18),UDim2.new(1,-20,0,0),13,18); mark.TextColor3=C.gold
+  local mark=text(b,"",UDim2.fromOffset(18,18),UDim2.new(1,-20,0,0),13,16); mark.TextColor3=C.gold
   nodes[n.id]={button=b,outline=rim,mark=mark,chosen=false}
   b.Activated:Connect(function() if Rules.revealed(n,done) then selected=n.id; refresh() end end)
  end

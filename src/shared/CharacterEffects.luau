@@ -27,6 +27,17 @@ end
 
 -- Each piece follows a ballistic arc, spreads along the surface, or stays
 -- planted. Recycle unparented parts and stop the clock when nothing is visible.
+-- Identical trajectory, shrink and fade in the world and ViewportFrame.
+function Effects.sample(e,t)
+ local p=e.part
+ if e.goal then
+    local u=if e.height then t else t*(2-t)
+    local cf=e.start:Lerp(e.goal,u)
+    p.CFrame=if e.height then cf+up*(4*e.height*t*(1-t)) else cf
+    p.Size=e.size:Lerp(e.finish,u)
+   end
+   p.Transparency=e.alpha+(1-e.alpha)*t*t
+end
 local function animate(dt)
  for i=#live,1,-1 do
   local e=live[i]
@@ -39,13 +50,7 @@ local function animate(dt)
    live[i]=live[#live]
    live[#live]=nil
   else
-   if e.goal then
-    local u=if e.height then t else t*(2-t)
-    local cf=e.start:Lerp(e.goal,u)
-    p.CFrame=if e.height then cf+up*(4*e.height*t*(1-t)) else cf
-    p.Size=e.size:Lerp(e.finish,u)
-   end
-   p.Transparency=e.alpha+(1-e.alpha)*t*t
+   Effects.sample(e,t)
   end
  end
  if #live==0 then connection:Disconnect(); connection=nil end
@@ -103,7 +108,8 @@ local surfaces={
 }
 local white=C(252,253,240)
 
-local function scatter(cap,cf,surface,amount,power,drift)
+local function scatter(cap,cf,surface,amount,power,drift,output)
+ local send=output or emit
  local phase=rng:NextNumber(0,math.pi*2)
  for i=1,amount do
   local a=phase+math.pi*2*i/amount
@@ -114,10 +120,17 @@ local function scatter(cap,cf,surface,amount,power,drift)
   local endpoint=start+direction*(power*rng:NextNumber(.4,1.16))+drift
   local color=surface.color:Lerp(white,rng:NextNumber(0,.32))
   local life=math.sqrt(h)*.50+(if surface.leaf then .10 else 0)
-  emit(cap,"FootContact",Enum.PartType.CornerWedge,color,if surface.hard then .42 else .12,life,
+  send(cap,"FootContact",Enum.PartType.CornerWedge,color,if surface.hard then .42 else .12,life,
    CFrame.new(start)*CFrame.Angles(.18,a,.4),size,
    CFrame.new(endpoint)*CFrame.Angles(2,a+1.7,-.9),size*.48,h)
  end
+end
+
+function Effects.previewContact(cf,material,color,send)
+ local s=table.clone(surfaces[material] or rock)
+ s.color=color
+ s.size*=1.8
+ scatter(6,cf,s,6,1.35,cf.LookVector*-.58,send)
 end
 
 function Effects.step(c,hr,side,speed,run)

@@ -144,27 +144,11 @@ function R.fists(p,dir)
  hr.AssemblyLinearVelocity=flatDir*25+V(0,47,0)
  return true
 end
+local CreatureModels=require(RS:WaitForChild("CreatureModels"))
 local function makeMinion(at)
- local m=Instance.new("Model"); m.Name="AncestralTreeWarrior"
- -- Deliver the complete rest pose together for the decorative client rig.
+ local m=CreatureModels.warrior(at)
  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  m:SetAttribute("SproutAt",workspace:GetServerTimeNow())
- local root=part(m,"Pivot",V(.1,.1,.1),CFrame.new(at),bark); root.Transparency=1; m.PrimaryPart=root
- local function box(n,x,y,z,sx,sy,sz,col,mat,rz)
-  return part(m,n,V(sx,sy,sz),CFrame.new(at+V(x,y,z))*CFrame.Angles(0,0,rz or 0),col,mat)
- end
- box("Trunk",0,1.16,0,1.14,1.66,.90,wood)
- box("Heart",0,1.39,-.48,.36,.44,.12,glow,Enum.Material.Neon)
- box("Head",0,2.30,0,1.08,.83,.92,bark)
- for _,s in ipairs({-1,1}) do
-  box("Eye",s*.24,2.33,-.49,.15,.16,.08,glow,Enum.Material.Neon)
-  box("Bough",s*.82,1.51,0,.55,.95,.56,wood,nil,s*.23)
-  box("Fist",s*1.03,1.06,-.09,.69,.66,.74,bark)
-  box("Leg",s*.38,.38,0,.47,.76,.51,bark,nil,s*.06)
-  box("RootFoot",s*.43,.12,-.18,.61,.30,.83,wood)
-  box("Leaf",s*.39,2.77,0,.90,.55,.97,moss,Enum.Material.LeafyGrass,s*.21)
- end
- box("Crown",0,3.05,.09,1.15,.52,1.06,Color3.fromRGB(113,143,55),Enum.Material.LeafyGrass)
  m.Parent=folder; return m
 end
 local function unmark(e,i)

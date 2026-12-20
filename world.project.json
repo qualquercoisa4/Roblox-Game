@@ -286,6 +286,9 @@
       "FoodRules": {
         "$path": "src/shared/FoodRules.luau"
       },
+      "CreatureModels": {
+        "$path": "src/shared/CreatureModels.luau"
+      },
       "FacetedGeometry": {
         "$path": "src/shared/FacetedGeometry.luau"
       },
@@ -348,6 +351,9 @@
       },
       "CharacterRig": {
         "$path": "src/shared/CharacterRig.luau"
+      },
+      "ShardMotion": {
+        "$path": "src/shared/ShardMotion.luau"
       },
       "CharacterEffects": {
         "$path": "src/shared/CharacterEffects.luau"

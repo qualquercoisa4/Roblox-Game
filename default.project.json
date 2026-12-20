@@ -21,6 +21,36 @@
       "DifficultyRules": {
         "$path": "src/shared/DifficultyRules.luau"
       },
+      "CreatureModels": {
+        "$path": "src/shared/CreatureModels.luau"
+      },
+      "ItemModels": {
+        "$path": "src/shared/ItemModels.luau"
+      },
+      "Items": {
+        "$path": "src/shared/Items.luau"
+      },
+      "AccessoryModels": {
+        "$path": "src/shared/AccessoryModels.luau"
+      },
+      "ArmorModels": {
+        "$path": "src/shared/ArmorModels.luau"
+      },
+      "BuildModels": {
+        "$path": "src/shared/BuildModels.luau"
+      },
+      "FenceRules": {
+        "$path": "src/shared/FenceRules.luau"
+      },
+      "AtelierBases": {
+        "$path": "src/lobby/AtelierBases.luau"
+      },
+      "AtelierArmor": {
+        "$path": "src/lobby/AtelierArmor.luau"
+      },
+      "AtelierFX": {
+        "$path": "src/lobby/AtelierFX.luau"
+      },
       "FacetedGeometry": {
         "$path": "src/shared/FacetedGeometry.luau"
       },
@@ -38,6 +68,9 @@
       },
       "CharacterRig": {
         "$path": "src/shared/CharacterRig.luau"
+      },
+      "ShardMotion": {
+        "$path": "src/shared/ShardMotion.luau"
       },
       "CharacterEffects": {
         "$path": "src/shared/CharacterEffects.luau"

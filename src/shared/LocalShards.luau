@@ -28,6 +28,7 @@ export type Style = {
  gravity: number?, neon: boolean?, rays: boolean?,
 }
 local Shards = {}
+local sample=require(script.Parent:WaitForChild("ShardMotion"))
 
 -- Rays radiate in the camera plane for a legible, brief hit accent. Loose
 -- material tumbles in world space, with bias in studs/s toward the contact.
@@ -84,13 +85,8 @@ Run.RenderStepped:Connect(function()
    active[#active] = nil
    continue
   end
-  local position = e.at + e.velocity * (age * (1 - .36*t)) - Vector3.yAxis * (.5 * e.gravity * age * age)
-  local spin = age * e.spin
-  local rotation = if spin == 0 then e.rotation else e.rotation * CFrame.Angles(spin, spin*.7, 0)
-  p.Size = e.size * (1 - .85*t*t)
-  p.Transparency = math.max(0, (t-.52)/.48)
   table.insert(parts, p)
-  table.insert(frames, CFrame.new(position) * rotation)
+  table.insert(frames, sample(e,age,t))
  end
  if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
 end)

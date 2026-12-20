@@ -61,6 +61,14 @@ local targets={
  [14]="Impacto|Passos|Impacto|Impacto|Morte|Morte",
  [15]="Corrida|Corrida|Impacto|Corrida|Renascimento|Morte"
 }
+-- Stable source IDs independent of translated labels.
+local bases={
+ "wood wood wood wood wood wood stone stone stone stone stone stone stone wood stone stone wood stone",
+ "iron rogue hunter mage necro necro iron iron rogue heavy heavy heavy hunter iron mage hunter iron mage",
+ "iron_sword wood_bow iron_daggers ruby_staff abissalite_sword abissalite_sword iron_sword wood_crossbow iron_daggers abissalite_maul abissalite_sword ancestral_fists wood_bow ancestral_sword tree_launcher ancestral_fists ruby_staff ancestral_sword",
+ "hare slime skeleton bee boar king hare cave_slime skeleton carnivore abyss_slime abyss_slime boar bee frozen_skeleton warrior king king",
+ "step step step run death spawn hit step hit hit death death run run hit run spawn death",
+}
 for i,line in ipairs(names) do
  local c=math.ceil(i/3)
  local t=(i-1)%3+1
@@ -71,6 +79,7 @@ for i,line in ipairs(names) do
   local target=if targets[i] then string.split(targets[i],"|")[r] else "Projeto de construção"
   if c==2 then target="Armadura • "..target..(if target=="Ferro" then "" else " (Lab)") end
   local item={id=id,target=target,index=(t-1)*6+r,name=name,category=c,tier=t,rank=r,weight=A.weights[t][r]}
+  item.base=string.split(bases[c]," ")[item.index]
   A.items[id]=item
   table.insert(box.drops,item)
  end

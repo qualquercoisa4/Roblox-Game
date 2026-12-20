@@ -1,3 +1,7 @@
+# 0.1.68 — Private atelier models
+
+Shared survival creature builders, construction and equipment previews, Weapon Lab class shells, animated effect previews. Private account test grant on join. Cosmetic application in survival remains pending.
+
 # 0.1.67 — Private atelier reveal
 
 15 hinged cases, 90 new showcase models, odds per 10,000, masked sixth slot and persistent legacy IDs. Server grants before presentation. New skins are lobby collectibles pending survival integration.

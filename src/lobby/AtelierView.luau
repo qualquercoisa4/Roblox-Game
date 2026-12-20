@@ -1,6 +1,7 @@
 local RS=game:GetService("ReplicatedStorage")
 local Geo=require(RS:WaitForChild("FacetedGeometry"))
 local Art=require(RS:WaitForChild("AtelierArt"))
+local Bases=require(RS:WaitForChild("AtelierBases"))
 local View={}
 local V,F,R=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
@@ -37,6 +38,8 @@ function View.new(parent,spec)
  frame.LightColor=Color3.fromRGB(255,240,218); frame.Ambient=Color3.fromRGB(162,169,192)
  local model=Instance.new("Model"); model.Parent=frame
  local lid=Instance.new("Model"); lid.Parent=model
+ local animate
+ if spec.rank then animate=Bases.mount(model,spec) else
  Art.draw(spec,function(group,x,y,z,w,h,d,hex,a,n,lo,hi)
   local container=if group==1 then lid else model
   local cf=F(x,y,z)*R(0,0,a)
@@ -48,6 +51,7 @@ function View.new(parent,spec)
    p.Material=Enum.Material.SmoothPlastic; p.CFrame=cf; p.Parent=container
   else poly(container,cf,w,h,d,color,n,lo,hi) end
  end)
+ end
  local camera=Instance.new("Camera"); camera.FieldOfView=27; camera.Parent=frame; frame.CurrentCamera=camera
  local center,size=model:GetBoundingBox()
  local focus=center.Position
@@ -74,10 +78,12 @@ function View.new(parent,spec)
    end
   end
  end
+ if animate then focus=V(0,-.25,0); orbit=22 end
  local base=lid:GetPivot()
  local hinge=F(0,.32,-1.26)
  local initial=if spec.category==3 and spec.rank then .22 else .44
  local function pose(yaw,zoom,open)
+  if animate then animate() end
   if open then lid:PivotTo(hinge*R(-open*1.88,0,0)*hinge:Inverse()*base) end
   local angle=initial+(yaw or 0)
   local look=focus+V(0,(open or 0)*.58,0)

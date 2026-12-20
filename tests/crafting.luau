@@ -503,10 +503,28 @@ do
   for _,item in ipairs(box.drops) do
    assert(not unique[item.id] and not unique[item.name])
    unique[item.id]=true; unique[item.name]=true
-   check(item)
+   assert(item.base and #item.base>0)
+   if item.category==3 then assert(Items.Definitions[item.base].model==item.base) end
+   local base,trim,accent=art.palette(item)
+   for _,hex in ipairs({base,trim,accent}) do assert(#hex==6 and hex:match("^%x+$")) end
+   count+=1
   end
  end
  assert(count==105 and catalog.items.atelier1_1_1.legacy)
  assert(catalog.items.atelier2_8_5.target=="Espada de abissalita")
- print("Atelier: 105 model recipes and hinges passed")
+ assert(catalog.items.atelier2_11_5.base=="abyss_slime")
+ assert(catalog.items.atelier2_11_6.base=="abyss_slime")
+ assert(catalog.items.atelier2_8_5.base=="abissalite_sword")
+ print("Atelier: 15 hinged boxes, 90 base mappings and palettes passed")
+end
+do
+ local gems=require("../src/shared/GemRules")
+ local d=gems.profile({gems=17,claims={x=true},cosmetics={test=3}})
+ local user="TheLegendFoxy157"
+ assert(gems.testCredit(d,1,user)==0 and gems.testCredit(d,10787517308,user.."1")==0)
+ assert(gems.testCredit(d,10787517308,user)==9999)
+ d.gems-=50
+ assert(gems.testCredit(gems.profile(table.clone(d)),10787517308,user:lower())==0)
+ assert(d.gems==9966 and d.claims.x and d.cosmetics.test==3)
+ print("Atelier: isolated one-time credit passed")
 end

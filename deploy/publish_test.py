@@ -103,12 +103,13 @@ def upload_shortcut_atlas():
     event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     if "[upload-shortcut-atlas]" not in (event.get("head_commit") or {}).get("message",""): return
     try:
-        privacy()
-        games=request(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}",auth=False)
-        entry=next(g for g in games["data"] if int(g["id"])==UNIVERSE)
-        creator=entry["creator"]
-        field="groupId" if creator["type"].lower()=="group" else "userId"
-        metadata={"assetType":"Image","displayName":"Blank Wilds - Menu Icon Atlas","description":"Original Blank Wilds transparent interface sprites","creationContext":{"creator":{field:str(creator["id"])}}}
+        info=privacy()
+        owner=info.get("group") or info.get("user")
+        if not owner: raise RuntimeError("Private universe owner missing")
+        field="groupId" if info.get("group") else "userId"
+        creator_id=str(owner).rstrip("/").split("/")[-1]
+        if not creator_id.isdecimal(): raise RuntimeError("Unexpected owner resource")
+        metadata={"assetType":"Image","displayName":"Blank Wilds - Menu Icon Atlas","description":"Original Blank Wilds transparent interface sprites","creationContext":{"creator":{field:creator_id}}}
         boundary="Wilds"+uuid.uuid4().hex
         parts=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"request\"\r\nContent-Type: application/json\r\n\r\n"+json.dumps(metadata)+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"shortcut-atlas.png\"\r\nContent-Type: image/png\r\n\r\n").encode()+pathlib.Path("assets/shortcut-atlas.png").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
         req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")

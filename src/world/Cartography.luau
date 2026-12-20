@@ -123,6 +123,10 @@ function Map.reveal(p,admin)
  end)
  return true
 end
+function Map.marked(p,id)
+ local s=states[p]
+ return s and s.data.treasures[id]~=nil
+end
 function Map.treasure(p)
  local s=states[p]; if not s or not ready(p) then return false end
  local choices={}

@@ -1,4 +1,5 @@
 -- Additive, persistent expedition sites; never migrate existing terrain or player edits.
+local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local History=require(script.Parent:WaitForChild("GenerationHistory"))
@@ -141,7 +142,7 @@ function M.tick(players)
    if root and p:GetAttribute("WildsSpawnReady") and p:GetAttribute("WildsLayer")=="surface" and not p:GetAttribute("WildsTransition") then
     local d=(root.Position-at).Magnitude
     if d<320 then near=true end
-    if d<25 then trigger=true end
+    if d<25 then Achievements.record(p,"camp_visit"); trigger=true end
    end
   end
   if near and Chunk.has(s.cx,s.cz) then

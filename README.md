@@ -1,3 +1,9 @@
+# Blank Wilds 0.1.65 — Account rewards
+
+- 139 objectives, including twelve new milestones. Keep the old IDs, edges and main path. Recover provable progress on load. Other milestones start tracking on the next action.
+- WildsAccountRewards_v1 uses one account key per user in the current universe. Credit each objective once per immutable difficulty, excluding Free worlds. Levels 1–10 pay 5/10/20/35/50/75/110/160/250/400 gems × 0.5/1/1.5/2, rounded half up. Forest King is level 5. First visit to each old world reconciles its saved ledger.
+- Lobby shows unique completions and one optional saved title, plus an empty cosmetic collection. No purchases or trades yet. Verify an old world twice, a second difficulty, a Free world, lobby respawn and mobile screen in Roblox.
+
 # Blank Wilds 0.1.64 — integration candidate
 
 ### Production hotfix (main only)
@@ -426,3 +432,6 @@ Creator requested animation repair for both production and lab. Apply only fist 
 
 ### 0.1.64 — Reconciliation before production
 Preserve production-only campfire, bounded pathfinding, maul facing, Forest King and sacred-tree performance changes in private staging. Preserve camp slime ambush, expanded inventory, recipe guide, expedition content and optimized trees/tools from private. Deliberately retain thin river visuals and revision-9 world generation instead of the prior full-depth production water. Private publish and complete CI required before promoting; no test IDs or perks promoted.
+
+### Production 0.1.64 — Creator-approved full release
+Approved on 2026-12-19. Promote validated private commit `141be614fff8da773cbbc68cb7054485f8492d31` (workflow 50482553627: successful CI and full private publication). The production tree is identical to that candidate except for this release note. Includes the complete expedition, inventory, construction, surface generation, river, combat and performance updates with previous production hotfixes preserved. Production publication confirmed: workflow 50482766980 succeeded (release commit d8550df51b098950f285065555b499ddddb0ff0f). Survival place 130653778869946 revision 113 and lobby place 106517157314333 revision 103 published. Production routing and entitlements unchanged; no save copying. Visual/device and multiplayer playtest still not independently performed.

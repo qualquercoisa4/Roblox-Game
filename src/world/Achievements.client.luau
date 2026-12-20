@@ -6,6 +6,7 @@ local GuiService=game:GetService("GuiService")
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local player=Players.LocalPlayer
 local event=RS:WaitForChild("AchievementEvent")
+local Gems=require(RS:WaitForChild("GemRules"))
 local Rules=require(RS:WaitForChild("AchievementRules"))
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local Items=require(RS:WaitForChild("Items"))
@@ -204,7 +205,8 @@ local function drawDetail()
  pin.Visible=true
  local unlocked=Rules.unlocked(n,done); local completed=done[n.id]==true
  detailName.Text=n.name; desc.Text=n.description
- status.Text=if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada"
+ status.Text=Language.text(if completed then "Concluída" elseif unlocked then "Em andamento" else "Bloqueada").."  ·  "..n.level.."/10  ·  "..Gems.value(n,workspace:GetAttribute("WildsDifficulty")).." "..Language.text("gemas")
+ status.TextScaled=true
  status.TextColor3=if completed then Color3.fromRGB(174,218,132) elseif unlocked then C.gold else C.muted
  local missing={}; if not unlocked and not completed then for _,id in ipairs(n.parents) do if not done[id] then table.insert(missing,Language.text(Rules.byId[id].name)) end end end
  requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else "")

@@ -210,6 +210,18 @@ def upload_vegetation_review():
 
 # Run mesh audit before any Roblox write, including on commits without upload marker.
 subprocess.run(["python3","tests/check_vegetation_bank.py"],check=True)
+# Capture-only run, after the normal Luau regressions. No Roblox calls or writes.
+if os.environ.get("GITHUB_EVENT_PATH"):
+    event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[capture-construction]" in (event.get("head_commit") or {}).get("message",""):
+        import gzip,base64
+        subprocess.run(["/tmp/lune-bin/lune","run","deploy/capture_construction_catalog.luau"],check=True)
+        raw=pathlib.Path("mesh-capture/construction.json").read_bytes()
+        encoded=base64.b64encode(gzip.compress(raw)).decode()
+        for i in range(0,len(encoded),12000):
+            print("BW_CAPTURE_PART",i//12000,encoded[i:i+12000],flush=True)
+        print("BW_CAPTURE_END",len(encoded),flush=True)
+        raise SystemExit(0)
 world=provision()
 upload_vegetation_review()
 upload_shortcut_atlas()
@@ -228,4 +240,5 @@ publish(world,"Survival.rbxl")
 publish(ROOT,"Lobby.rbxl")
 privacy()
 summary(f"Complete private test experience: https://www.roblox.com/games/{ROOT}")
+
 

@@ -4,6 +4,7 @@ local Style=require(RS:WaitForChild("WildsUI"))
 local Players=game:GetService("Players")
 local me=Players.LocalPlayer
 local A=require(RS:WaitForChild("Atelier"))
+local Skins=require(RS:WaitForChild("CosmeticVisuals"))
 local View=require(RS:WaitForChild("AtelierView"))
 local S=require(RS:WaitForChild("WildsSFX"))
 local remote=RS:WaitForChild("WildsAccount")
@@ -80,6 +81,10 @@ local W,B,portrait
 local phase="idle"
 local pending
 local render
+local wearPending
+local function active(item)
+ return data and data.equipped and data.equipped[A.slot(item)]==item.id
+end
 local function resize()
  local size=gui.AbsoluteSize
  if size.X<1 or size.Y<1 then return end
@@ -144,7 +149,44 @@ local function backdrop(stage,color,rank)
   spin:Play()
  end
 end
+local pieceNames={foundation="Fundação",wall="Parede",window="Janela",door="Porta",roof="Piso / teto",ramp="Rampa",stairs="Escada",triangle="Parede triangular",pillar="Pilar",doorframe="Batente",fence="Cerca",gate="Portão"}
+local function inspectBuild(item,paid)
+ phase="inspect"
+ local color=palette[item.rank]
+ local panel=rect(root,0,0,W,B,ink)
+ local owned=data.cosmetics[item.id]~=nil
+ label(panel,item.name,18,10,W-90,36,26,color,true)
+ label(panel, A.ranks[item.rank].." · "..(if owned then "Na coleção" else "Prévia do conjunto"),19,48,W-38,22,15,muted,true)
+ button(panel,"×",W-56,10,40,40,tile,cream,function() phase="idle"; resize(); render() end)
+ rect(panel,18,76,W-36,2,color)
+ local scroll=rect(panel,14,86,W-28,B-158,nil,nil,"ScrollingFrame")
+ scroll.ScrollBarThickness=5; scroll.ScrollBarImageColor3=color; scroll.CanvasSize=UDim2.new()
+ local pieces=Skins.pieces(item)
+ local cols=if portrait then 3 else 4
+ local cellW=math.floor((W-42)/cols)
+ local cellH=if portrait then 108 else 119
+ for j,kind in ipairs(pieces) do
+  local x=(j-1)%cols*cellW; local y=math.floor((j-1)/cols)*cellH
+  local card=rect(scroll,x,y,cellW-6,cellH-6,tile)
+  local spec=table.clone(item); spec.piece=kind
+  local side=math.min(cellW-14,cellH-28)
+  local holder,pose=art(card,(cellW-6-side)/2,2,side,spec)
+  local angle=0
+  local tap=rect(card,0,0,cellW-6,cellH-6,nil,nil,"TextButton"); tap.Text=""
+  tap.Activated:Connect(function()
+   S.play("click"); angle+=math.pi/2; pose(angle,1)
+  end)
+  label(card,pieceNames[kind:match("^[^_]+_(.+)$")] or kind,3,cellH-27,cellW-12,20,13,cream)
+ end
+ scroll.CanvasSize=U(0,math.ceil(#pieces/cols)*cellH)
+ label(panel,"Peças reais · toque para girar",12,B-67,W-24,20,13,muted)
+ button(panel,if paid then "Guardar" else "Voltar",W/2-100,B-42,200,34,color,ink,function()
+  phase="idle"; if paid then S.play("pickup") end; resize(); render()
+ end)
+ if paid then S.play("discover"); S.play("gem"..math.min(5,item.rank)) end
+end
 local function inspect(item,paid)
+ if item.category==1 then inspectBuild(item,paid); return end
  phase="inspect"
  local color=palette[item.rank]
  local reveal=sky(root,color)
@@ -371,9 +413,21 @@ local function inventory()
   end)
   row.Active=not item.legacy; row.AutoButtonColor=row.Active
   local col=palette[item.rank]
-  label(row,item.name,14,4,W-164,25,17,col,true)
-  label(row,item.target,14,29,W-164,21,14,muted,true)
-  label(row,A.ranks[item.rank].."  ×"..data.cosmetics[item.id],W-154,6,110,42,14,col)
+  local supported=A.supported(item)
+  local isActive=supported and active(item)
+  local target=if item.category==1 then "Conjunto de construção" else item.target
+  label(row,item.name,14,4,W-183,25,17,col,true)
+  label(row,target.."  ×"..data.cosmetics[item.id],14,29,W-183,21,13,muted,true)
+  if supported then
+   local btn=button(scroll,if wearPending==item.id then "Salvando…" elseif isActive then "Desativar" else "Ativar",W-153,(j-1)*64+8,108,42,if isActive then mint else Style.paper,if isActive then ink else cream,function()
+    if wearPending then return end
+    wearPending=item.id; remote:FireServer("wear",item.id,not isActive); render()
+    task.delay(10,function() if wearPending==item.id then wearPending=nil; if gui.Enabled and phase=="idle" then render() end end end)
+   end)
+   btn.Active=wearPending==nil
+  else
+   label(row,if item.legacy then "Original" else "Prévia",W-154,6,110,42,14,muted)
+  end
  end
  scroll.CanvasSize=U(0,#items*64)
 end
@@ -395,6 +449,7 @@ function UI.show(collection,callback)
 end
 function UI.update(view,kind,receipt)
  data=view
+ if kind=="wear" then wearPending=nil; if receipt and receipt.error then S.play("invalid") else S.play("equip") end end
  if not gui.Enabled then return end
  if kind=="box" and pending and phase=="wait" then
   local item=A.items[receipt.id]

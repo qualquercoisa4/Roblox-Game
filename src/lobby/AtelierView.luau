@@ -35,7 +35,7 @@ function View.new(parent,spec)
  local frame=Instance.new("ViewportFrame")
  frame.Size=UDim2.fromScale(1,1); frame.BackgroundTransparency=1; frame.Parent=parent
  frame.LightDirection=V(.55,-.86,-.75)
- frame.LightColor=Color3.fromRGB(255,240,218); frame.Ambient=Color3.fromRGB(162,169,192)
+ frame.LightColor=Color3.fromRGB(244,248,255); frame.Ambient=Color3.fromRGB(177,185,198)
  local model=Instance.new(if spec.rank and spec.category==5 then "WorldModel" else "Model"); model.Parent=frame
  local lid=Instance.new("Model"); lid.Parent=model
  local animate
@@ -59,7 +59,7 @@ function View.new(parent,spec)
  local radius=math.max(size.Y*1.1,size.X,size.Z)
  -- Conservative perspective fit over a full orbit. Reserve headroom for
  -- the maximum reveal zoom and vertical hover without shrinking flat items.
- local pitch=if spec.rank then .18 else .29
+ local pitch=if spec.piece then .38 elseif spec.rank then .18 else .29
  local unit=math.sqrt(1+pitch*pitch)
  local sn,cs=pitch/unit,1/unit
  local cot=1/math.tan(math.rad(camera.FieldOfView/2))

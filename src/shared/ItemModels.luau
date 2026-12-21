@@ -562,10 +562,11 @@ if game:GetService("RunService"):IsServer() then
   end
  end)
 end
-function Models.attach(kind,limb,offset,name)
- local template=forgedTemplates[kind]
+function Models.attach(kind,limb,offset,name,skin)
+ local template=not skin and forgedTemplates[kind]
  local m=if template then template:Clone() else Models.make(kind)
  m.Name=name
+ if skin then require(RS:WaitForChild("CosmeticVisuals")).weapon(m,skin) end
  local mode=m:GetAttribute("AttachmentMode")
  if mode=="grip" then
   local a=limb:FindFirstChild("RightGripAttachment")

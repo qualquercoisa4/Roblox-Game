@@ -6,6 +6,7 @@ local Tags=game:GetService("CollectionService")
 local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
+local Account=require(script.Parent:WaitForChild("AccountRewards"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
@@ -89,16 +90,18 @@ local function equipUnsafe()
  local left=c and (c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm"))
  local secondary=c and c:FindFirstChild("WildsHeldLeft")
  local dual=kind=="iron_daggers" or kind=="wooden_stakes" or kind=="ancestral_fists"
- if secondary and (not dual or secondary:GetAttribute("Kind")~=kind or not Models.healthy(secondary,left,kind)) then secondary:Destroy(); secondary=nil end
+ local skin=kind and Account.selected(player,3,kind)
+ local skinId=skin and skin.id or nil
+ if secondary and (not dual or secondary:GetAttribute("Kind")~=kind or secondary:GetAttribute("AtelierSkin")~=skinId or not Models.healthy(secondary,left,kind)) then secondary:Destroy(); secondary=nil end
  if dual and left and not secondary then
-  secondary=Models.attach(kind,left,if kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-left.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(8)),"WildsHeldLeft")
+  secondary=Models.attach(kind,left,if kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-left.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(8)),"WildsHeldLeft",skin)
   secondary:SetAttribute("Kind",kind)
  end
  local hand=c and (if kind=="wood_bow" then c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm") else c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
- if kind and equipped and equipped:GetAttribute("Kind")==kind and rig==c and Models.healthy(equipped,hand,kind) then return end
+ if kind and equipped and equipped:GetAttribute("Kind")==kind and equipped:GetAttribute("AtelierSkin")==skinId and rig==c and Models.healthy(equipped,hand,kind) then return end
  if equipped then equipped:Destroy(); equipped=nil end
  if not kind or not hand then return end
- equipped=Models.attach(kind,hand,if kind=="wood_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) elseif kind=="wood_crossbow" or kind=="tree_launcher" then CFrame.new(0,-hand.Size.Y*.32,-.12) elseif kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld")
+ equipped=Models.attach(kind,hand,if kind=="wood_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) elseif kind=="wood_crossbow" or kind=="tree_launcher" then CFrame.new(0,-hand.Size.Y*.32,-.12) elseif kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld",skin)
  equipped:SetAttribute("Kind",kind); rig=c
 end
 local function equip()
@@ -133,7 +136,7 @@ local function armor()
  c:SetAttribute("WildsTrailBoots",boots); c:SetAttribute("WildsExcavationGloves",gloves); c:SetAttribute("WildsOldCloak",cloak)
  AccessoryModels.apply(c,boots,gloves,cloak)
  if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
- local ok,err=pcall(ArmorModels.apply,c,inventory.gear); if not ok then warn("Armor fit:",err) end
+ local ok,err=pcall(ArmorModels.apply,c,inventory.gear,Account.selected(player,2,"iron")); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
 
  local waist=c:FindFirstChild("LowerTorso") or c:FindFirstChild("Torso")

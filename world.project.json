@@ -387,6 +387,18 @@
       },
       "GemRules": {
         "$path": "src/shared/GemRules.luau"
+      },
+      "Atelier": {
+        "$path": "src/shared/Atelier.luau"
+      },
+      "AtelierArt": {
+        "$path": "src/lobby/AtelierArt.luau"
+      },
+      "AtelierSculpt": {
+        "$path": "src/lobby/AtelierSculpt.luau"
+      },
+      "CosmeticVisuals": {
+        "$path": "src/shared/CosmeticVisuals.luau"
       }
     }
   }

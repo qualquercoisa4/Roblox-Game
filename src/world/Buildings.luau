@@ -2,6 +2,9 @@ local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local Tween=game:GetService("TweenService")
 local Shapes=require(RS:WaitForChild("BuildModels"))
+local Skins=require(RS:WaitForChild("CosmeticVisuals"))
+local Atelier=require(RS:WaitForChild("Atelier"))
+local Account=require(script.Parent:WaitForChild("AccountRewards"))
 local Fence=require(RS:WaitForChild("FenceRules"))
 local Painting=require(RS:WaitForChild("PaintingArt"))
 local Rules=require(RS:WaitForChild("BuildRules"))
@@ -87,6 +90,7 @@ local function rebuildFence(id,e)
     local start=Vector3.new(a.x,a.y+height,a.z); local finish=Vector3.new((a.x+b.x)/2,(a.y+b.y)/2+height,(a.z+b.z)/2)
     local length=(finish-start).Magnitude
     local rail=Instance.new("Part"); rail.Name="FenceRail"; rail.Size=Vector3.new(.40,.48,length+.03); rail.CFrame=CFrame.lookAt((start+finish)/2,finish); rail.Color=Color3.fromRGB(158,113,65); rail.Material=Enum.Material.WoodPlanks; rail.Anchored=true; rail.CanCollide=true; rail.CanQuery=true; rail.CanTouch=false; rail.Parent=links
+    Skins.paintBuildPart(rail,Atelier.items[e.skin])
    end
   end
  end
@@ -98,6 +102,8 @@ end
 local function spawn(id,e)
  if live[id] then return end
  local m=Shapes.make(e.kind); m.Name=id
+ local skin=Skins.buildKind(e.kind) and Atelier.items[e.skin]
+ if skin then Skins.build(m,skin) end
  local center=e.center and Vector3.new(table.unpack(e.center)) or pos(e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}
  Rules.apply(m,c)
@@ -105,8 +111,9 @@ local function spawn(id,e)
  m:SetAttribute("BuildKind",e.kind); if e.ruin then m:SetAttribute("WildsRuin",e.ruin) end; m:SetAttribute("BuildOrigin",pos(e)); m:SetAttribute("BuildAngle",e.angle)
  m:SetAttribute("BuildInverted",e.inverted==true); m:SetAttribute("ModuleCenter",center); m:SetAttribute("ModuleAngle",e.moduleAngle or e.angle)
  if e.support and records[e.support] then m:SetAttribute("BuildSupport",e.support) end
+ if skin then for _,part in ipairs(m:GetChildren()) do if part.Name=="FoundationExtension" then Skins.paintBuildPart(part,skin) end end end
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then
-  p.CanCollide=not p:GetAttribute("Decor") and not p:IsA("Seat"); p.CanQuery=true; p.CastShadow=not p:GetAttribute("Invisible")
+  p.CanCollide=not p:GetAttribute("Decor") and not p:IsA("Seat"); p.CanQuery=not p:GetAttribute("AtelierInlay"); p.CastShadow=not p:GetAttribute("Invisible")
   if p:IsA("Seat") then p.CanTouch=true; p.Disabled=false end
  end end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
@@ -264,6 +271,7 @@ function B.place(k,point,options)
  end end
  local id=Http:GenerateGUID(false)
  local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
+ if Skins.buildKind(k) then local skin=Account.selected(player,1); e.skin=skin and skin.id end
  if k=="chest" then e.slots=table.create(27,false) end
  if k=="painting_landscape" then
   if not landscapePixels then local ok,pixels=pcall(Painting.capture,Chunk.paintSample,worldSeed); if ok then landscapePixels=pixels else warn("Landscape render:",pixels) end end

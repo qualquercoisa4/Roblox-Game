@@ -172,12 +172,12 @@ local function syncCosmetics(character,gear)
   end
  end
 end
-function A.apply(character,gear)
+function A.apply(character,gear,skin)
  if not character then return end
  -- Run even on cached armor fits: avatar appearance can finish loading after equipment.
  syncCosmetics(character,gear)
  local old=character:FindFirstChild("WildsArmor")
- local signature={"wrap-v2"}
+ local signature={"wrap-v2",skin and skin.id or ""}
  for _,key in ipairs({"head","chest","legs"}) do
   table.insert(signature,tostring(gear[key]))
   if gear[key] then for _,entry in ipairs(groups[key]) do local limb=character:FindFirstChild(entry[1]); if limb and limb:IsA("BasePart") then table.insert(signature,limb.Name..tostring(limb.Size)) end end end
@@ -198,6 +198,7 @@ function A.apply(character,gear)
   local lower=character:FindFirstChild("LowerTorso")
   if lower and lower:IsA("BasePart") then shell(m,lower,lower.Size,"waist") end
  end
+ if skin then require(game:GetService("ReplicatedStorage"):WaitForChild("CosmeticVisuals")).armor(m,skin) end
  m.Parent=character
 end
 return A

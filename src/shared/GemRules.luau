@@ -10,6 +10,7 @@ function G.profile(data)
  data.gems=data.gems or 0
  data.claims=data.claims or {}
  data.cosmetics=data.cosmetics or {}
+ data.equipped=if type(data.equipped)=="table" then data.equipped else {}
  data.featured=data.featured or ""
  return data
 end
@@ -26,7 +27,7 @@ function G.summary(data,catalog)
   if catalog[id] then table.insert(ids,id) end
  end
  table.sort(ids)
- return {balance=data.gems,ids=ids,featured=data.featured,cosmetics=data.cosmetics}
+ return {balance=data.gems,ids=ids,featured=data.featured,cosmetics=data.cosmetics,equipped=data.equipped}
 end
 function G.apply(data,catalog,difficulty,earned,featured)
  local pending,fresh=0,0

@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Art=require(RS:WaitForChild("AtelierArt"))
 local Items=require(RS:WaitForChild("ItemModels"))
 local Kit=require(RS:WaitForChild("BuildModels"))
+local Skins=require(RS:WaitForChild("CosmeticVisuals"))
 local Armor=require(RS:WaitForChild("AtelierArmor"))
 local C=require(RS:WaitForChild("CreatureModels"))
 local King=require(RS:WaitForChild("ForestKingArt"))
@@ -12,32 +13,6 @@ local pi=math.pi
 local Bases={}
 local sculpt=require(RS:WaitForChild("AtelierSculpt"))
 local skeleton=require(RS:WaitForChild("SkeletonTemplate"))()
-
-local function house(m,prefix,i,accent)
- local function piece(kind,x,y,z,yaw)
-  local p=Kit.make(prefix.."_"..kind,true)
-  p:PivotTo(F(x,y,z)*R(0,yaw or 0,0)); p.Parent=m
- end
- piece("foundation",0,-2.8,0)
- piece("wall",0,0,-6)
- piece("door",0,0,6)
- for _,s in ipairs({-1,1}) do piece("window",6*s,0,0,s*pi/2) end
- piece("roof",0,11.2,0)
- -- Inlays stay on the lintel and corner posts, away from the door opening.
- local function inlay(cf,size)
-  local p=Instance.new("Part"); p.Name="Inlay"; p.Anchored=true
-  p.Size=size; p.CFrame=cf; p.Color=accent; p.Material=Enum.Material.Neon; p.Parent=m
- end
- if (i>=4 and i<=6) or i>=9 then
-  for j=-1,1 do inlay(F(j*1.16,10,6.48)*R(0,0,pi/4),V(.62,.62,.18)) end
- end
- if i==11 or i==12 or i>=16 then
-  for _,s in ipairs({-1,1}) do
-   for j=0,3 do inlay(F(6.06*s,1.65+j*2.55,6.45),V(.16,2.17,.18)) end
-   inlay(F(s*4.94,11.23,6.43),V(2.85,.15,.21))
-  end
- end
-end
 
 -- Viewports do not simulate welds. Bake each articulated group in its rest pose.
 local function bake(g,parent)
@@ -88,11 +63,20 @@ function Bases.mount(m,item)
  local a,b,e=Art.palette(item)
  local base,trim,accent=Color3.fromHex(a),Color3.fromHex(b),Color3.fromHex(e)
  local skin=m
- if c==1 then house(m,id,i,accent)
+ if c==1 then
+  local piece=Kit.make(item.piece or id.."_wall",true); Skins.build(piece,item); piece.Parent=m; return
+ elseif c==3 then
+  local weapon=Items.make(id,false); Skins.weapon(weapon,item); weapon.Parent=m; return
  elseif c==2 then
   local rig=Armor.mannequin(); rig.Parent=m
   skin=Armor.fit(rig,id)
- elseif c==3 then Items.make(id,true).Parent=m
+  if id=="iron" then
+   Skins.armor(skin,item)
+   for _,p in ipairs(m:GetDescendants()) do
+    if p:IsA("Weld") then p:Destroy() elseif p:IsA("BasePart") then p.Anchored=true; p.CFrame=R(0,pi,0)*p.CFrame end
+   end
+   return
+  end
  elseif c==4 then creature(m,id)
  else return FX.preview(m,item,accent) end
  for _,p in ipairs(skin:GetDescendants()) do

@@ -85,6 +85,42 @@ for i,line in ipairs(names) do
   table.insert(box.drops,item)
  end
 end
+-- Construction kits are one active finish across both building materials.
+-- Other cosmetic slots are independent by their actual target.
+function A.slot(item)
+ if not item or item.legacy then return nil end
+ return if item.category==1 then "construction" else tostring(item.category)..":"..item.base
+end
+function A.supported(item)
+ return item and not item.legacy and (item.category==1 or item.category==3 or (item.category==2 and item.base=="iron"))
+end
+function A.normalize(data)
+ local equipped={}
+ if type(data.equipped)=="table" then
+  for slot,id in pairs(data.equipped) do
+   local item=A.items[id]
+   if A.supported(item) and A.slot(item)==slot and (data.cosmetics[id] or 0)>0 then equipped[slot]=id end
+  end
+ end
+ data.equipped=equipped
+ return equipped
+end
+function A.equip(data,id,enabled)
+ local item=A.items[id]
+ if not A.supported(item) or (data.cosmetics[id] or 0)<=0 or type(enabled)~="boolean" then return false end
+ local slot=A.slot(item)
+ local current=A.normalize(data)
+ if enabled then current[slot]=id
+ elseif current[slot]==id then current[slot]=nil end
+ return true
+end
+function A.selected(data,category,base)
+ if not data or type(data.equipped)~="table" then return nil end
+ local slot=if category==1 then "construction" else tostring(category)..":"..base
+ local id=data.equipped[slot]
+ local item=A.items[id]
+ if A.supported(item) and A.slot(item)==slot and (data.cosmetics[id] or 0)>0 then return item end
+end
 function A.roll(box,n)
  for _,item in ipairs(box.drops) do
   n-=item.weight

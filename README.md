@@ -1,3 +1,9 @@
+# 0.1.74 — Atelier equipment and modular finishes (private candidate)
+
+- Account-owned construction, weapon and iron armor finishes may be activated or deactivated individually, with server-side ownership validation and persistent selections. Construction is one shared finish across wood and stone pieces; weapon choices are independent by underlying weapon. Legacy rewards and cosmetics for unsupported lab-only armor, creatures and effects remain visible but cannot yet be activated.
+- The construction inspection now shows the actual separate foundation, wall, window, door, floor/roof, ramp, stairs, triangle, pillar, fence and gate (stone kits also show the stone doorframe). Each piece can be rotated independently. Shared material/trim/inlay recipes render both showroom and placed geometry; Abissalite features dark and medium blue with pink accents. Placed finishes are stored in the building record; existing buildings remain unchanged.
+- Held weapons and iron armor use the same supported finish recipes as the preview. Stats, recipes, item IDs, collision and snap rules are unchanged. Live Studio/mobile verification pending. No production release.
+
 # 0.1.73 — Central world selector (private candidate)
 
 - The illustrated Play shortcut opens a centered, responsive three-option world selector. Large original transparent world scenes, subtle dimming, entrance animation, pointer/controller hover and press feedback. Landscape three columns; portrait three rows. Close or outside tap dismisses. Back from a Play-launched submenu returns to selection; physical lobby portals retain their direct routes.

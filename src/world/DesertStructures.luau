@@ -43,7 +43,9 @@ local function ruin(cx,cz)
   if b~="desert" or wet then return end
   lo=math.min(lo,y); hi=math.max(hi,y)
  end end
- if hi-lo>4.5 then return end
+ -- Sandstone courtyards span dunes. Check the footprint average and reject
+ -- only extreme slopes, so a single dune crest does not erase a candidate.
+ if hi-lo>12 then return end
  return {id="sandstone:"..key(cx,cz),cx=cx,cz=cz,x=x,z=z,y=hi+1.45}
 end
 local function crypt(cx,cz)

@@ -571,3 +571,5 @@ canvases. Clients add 207 visuals from 62 templates after preload.
 Inverted placements, extra repaints and placements before calibration keep
 their source models. Check streaming, hinges, steps, atlas appearance, saved
 worlds and performance on hardware in Dev before considering promotion.
+
+- Private Dev release 2026-12-21, tested commit `4c4b9659d1bac5650ec65345b142eb9916b9e821`, [Actions 50917577638](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/50917577638) succeeded. Universe 10787517308, Survival 90904272748479 v54 and Lobby 132722897772613 v49. Live visual, movement and mobile FPS checks remain pending.

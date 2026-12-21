@@ -1,3 +1,6 @@
+local RS=game:GetService("ReplicatedStorage")
+local Selection=require(RS:WaitForChild("CosmeticSelection"))
+local Cosmetics=require(RS:WaitForChild("CreatureCosmetics"))
 -- The server places the tree warrior and confirms each action. Articulate
 -- only its anchored, non-queryable scenery, leaving the pivot untouched.
 local Run=game:GetService("RunService")
@@ -89,6 +92,8 @@ Run.RenderStepped:Connect(function(dt)
  local now=workspace:GetServerTimeNow()
  for m,r in pairs(rigs) do
   if not r.root.Parent or m.Parent~=folder then rigs[m]=nil; continue end
+  local skin=Selection.creature(m,"warrior"); local id=skin and skin.id
+  if r.skin~=id then Cosmetics.paint(m,skin); r.skin=id end
   local base=r.root.CFrame
   if (camera.CFrame.Position-base.Position).Magnitude<100 then
    pose(m,r,now,math.min(.1,dt),base)
@@ -99,3 +104,4 @@ Run.RenderStepped:Connect(function(dt)
   end
  end
 end)
+

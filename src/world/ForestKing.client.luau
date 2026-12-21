@@ -1,6 +1,8 @@
 -- Runtime Forest King art uses the approved 0.1.31 rig and choreography.
 -- Render one local rig only, with no decorative server physics or network transforms.
 local RS=game:GetService("ReplicatedStorage")
+local Selection=require(RS:WaitForChild("CosmeticSelection"))
+local Cosmetics=require(RS:WaitForChild("CreatureCosmetics"))
 local UI=require(RS:WaitForChild("WildsUI"))
 local Run=game:GetService("RunService")
 local Players=game:GetService("Players")
@@ -73,6 +75,8 @@ end
 local function create(model,root)
  local scale=model:GetAttribute("KingScale") or (30.25/19.25)
  local king=Art.forestKing(CFrame.identity)
+ local item=Selection.creature(model,"king")
+ if item then Cosmetics.paint(king,item); Cosmetics.decorate(king,item) end
  local crown=king:WaitForChild("Torso"):WaitForChild("Crown")
  local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=crown
  local base=worldBase(model,root)
@@ -313,7 +317,7 @@ end
   king:Destroy(); tree:Destroy(); groundMini:Destroy(); marker:Destroy(); dustRoot:Destroy()
   table.clear(parts); table.clear(original); table.clear(region); table.clear(frames); table.clear(arms)
  end
- return {update=update,dispose=dispose,model=model,root=root}
+ return {update=update,dispose=dispose,model=model,root=root,skin=item and item.id}
 end
 local gui=Instance.new("ScreenGui"); gui.Name="ForestKingHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=false; gui.DisplayOrder=14; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
 local bg=Instance.new("Frame"); bg.AnchorPoint=Vector2.new(.5,0); bg.Position=UDim2.new(.5,0,0,4); bg.Size=UDim2.new(.56,0,0,46); bg.BackgroundColor3=UI.ink; bg.BorderSizePixel=0; bg.Parent=gui
@@ -360,7 +364,8 @@ Run.RenderStepped:Connect(function(dt)
  local camera=workspace.CurrentCamera; local root=tracked and tracked:FindFirstChild("CreatureRoot")
  local same=player:GetAttribute("WildsLayer")=="surface"
  local distance=if root and camera then (root.Position-camera.CFrame.Position).Magnitude else math.huge
- if state and (not same or state.model~=tracked or state.root~=root or distance>260) then state.dispose(); state=nil end
+ local item=tracked and Selection.creature(tracked,"king")
+ if state and (state.skin~=(item and item.id) or not same or state.model~=tracked or state.root~=root or distance>260) then state.dispose(); state=nil end
  if same and root and (state or distance<240) then
   if not state then state=create(tracked,root) end
   state.update(dt,workspace:GetServerTimeNow(),distance)
@@ -378,4 +383,5 @@ Run.RenderStepped:Connect(function(dt)
   fill.Size=UDim2.fromScale(ratio,1); health.Text=string.format("%d / %d",math.ceil(hp),max)
  else displayed=nil end
 end)
+
 

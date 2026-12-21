@@ -6,6 +6,8 @@ local Shards=require(RS:WaitForChild("LocalShards"))
 local folder=workspace:WaitForChild("WildsCreatures")
 local localFolder=Instance.new("Folder"); localFolder.Name="LocalCreatureArt"; localFolder.Parent=workspace
 local states={}
+local Selection=require(RS:WaitForChild("CosmeticSelection"))
+local Cosmetics=require(RS:WaitForChild("CreatureCosmetics"))
 local Models=require(RS:WaitForChild("CreatureModels"))
 local part=Models.part
 local makeHare=Models.makeHare
@@ -349,6 +351,8 @@ local function build(state,high)
  state.art=m
  state.detail=high; state.step=0; state.fresh=true
  state.rig=if state.kind=="carnivore" then makeCarnivore(m,high) elseif state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton",skeletonTemplate) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
+ local item=Selection.creature(state.model,state.kind); state.skin=item and item.id
+ if item then Cosmetics.paint(m,item); Cosmetics.decorate(m,item,state.rig) end
  local ally=state.model:GetAttribute("SummonedAlly")==true; local spectral=state.model:GetAttribute("SoulAlly")==true; state.visualScale=state.model:GetAttribute("AllyScale") or 1
  if ally and state.kind~="slime" and state.kind~="cave_slime" and state.kind~="abyss_slime" then m:ScaleTo(state.visualScale) end
  if spectral then for _,p in ipairs(m:GetDescendants()) do
@@ -420,7 +424,7 @@ Run.RenderStepped:Connect(function(dt)
    end
    local upgrade=(r.e.kind=="skeleton" or r.e.kind=="frozen_skeleton") and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
    if r.d>145 then if r.e.art then destroy(r.e) end
-   elseif made<2 and (not r.e.art or upgrade or changeLOD) then build(r.e,high); made+=1 end
+   elseif made<2 and (not r.e.art or upgrade or changeLOD or (function() local item=Selection.creature(r.e.model,r.e.kind); return r.e.skin~=(item and item.id) end)()) then build(r.e,high); made+=1 end
   end
  end
  for m,e in pairs(states) do
@@ -487,4 +491,5 @@ Run.RenderStepped:Connect(function(dt)
   end
  end
 end)
+
 

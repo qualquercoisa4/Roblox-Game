@@ -496,3 +496,9 @@ Approved on 2026-12-19. Promote validated private commit `141be614fff8da773cbbc6
 - Sandstone ruins: independent 1-in-20 candidate sampling of eligible dry, safe desert chunks, with chest loot and a nearby cache when available.
 - Lost Catacombs: same quota as snow ruins (1/2/4 for S/M/L), not sandstone frequency. Adapt the LAB trap corridor, mummy and relics to independently streamed world sites; defeated bosses and generated chest contents persist. Old explored/modified chunks are excluded. Returning players inside a catacomb are restored at its entrance.
 - Test-only publication; no production release.
+
+
+### 0.1.78 — Private test: living cosmetics and modular kit rebuild
+- Creature and effect rewards equip and unequip in the lobby; server-authoritative, ownership-checked independent slots replicate to the test world. Wild creatures use the viewer's finish, summoned allies use the summoner's finish. Summoned and wild bees have separate slots.
+- Creature appearance changes share palettes and lightweight articulated ornaments with the Ateliê. Effects follow actual foot contacts/running, server-confirmed hits, character deaths and spawn readiness; cosmetic only, with distance and mobile budgets.
+- All 18 construction kits have independent architectural finishes and matching individual-piece previews, retaining the existing crafting IDs, foundations, hinges, collision and saves. Client detail streams near the player; the server keeps the base finish. No production release.

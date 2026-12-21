@@ -147,9 +147,10 @@ function R.fists(p,dir)
  return true
 end
 local CreatureModels=require(RS:WaitForChild("CreatureModels"))
-local function makeMinion(at)
+local function makeMinion(at,p)
  local m=CreatureModels.warrior(at)
  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ m:SetAttribute("OwnerUserId",p.UserId)
  m:SetAttribute("SproutAt",workspace:GetServerTimeNow())
  m.Parent=folder; return m
 end
@@ -172,7 +173,7 @@ function R.summon(p,target,dir)
   local count=0; for _ in pairs(summons) do count+=1 end; if count>=20 then return false end
   local at=hr.Position+hr.CFrame.RightVector*3-V(0,2.6,0)
   local g=workspace:Raycast(at+V(0,4,0),V(0,-10,0),ray(c)); if g then at=g.Position end
-  e={c=c,l=layer(p),model=makeMinion(at),pos=at,marks={},next=0,seek=0,serial=0}; summons[p]=e
+  e={c=c,l=layer(p),model=makeMinion(at,p),pos=at,marks={},next=0,seek=0,serial=0}; summons[p]=e
  end
  local origin=hr.Position+V(0,1,0); local choice,score=nil,math.huge
  for m,v in pairs(Creatures.targets()) do
@@ -249,11 +250,11 @@ local function tickMinions(dt,contexts)
   local ctx=contexts[p]; local c,hr=char(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
   if not hr or c~=e.c or e.l~=layer(p) or not slot or slot.id~="autoseeder" then dismiss(p); continue end
   if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
-   if not e.second then local at=hr.Position-hr.CFrame.LookVector*5-V(0,2.5,0); e.second={c=c,l=e.l,model=makeMinion(at),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true,third=true} end
+   if not e.second then local at=hr.Position-hr.CFrame.LookVector*5-V(0,2.5,0); e.second={c=c,l=e.l,model=makeMinion(at,p),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true,third=true} end
    tickOne(p,e.second,c,hr)
   elseif e.second then e.second.model:Destroy();e.second=nil end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
-   if not e.extra then local at=hr.Position-hr.CFrame.RightVector*3-V(0,2.5,0); e.extra={c=c,l=e.l,model=makeMinion(at),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true} end
+   if not e.extra then local at=hr.Position-hr.CFrame.RightVector*3-V(0,2.5,0); e.extra={c=c,l=e.l,model=makeMinion(at,p),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true} end
    tickOne(p,e.extra,c,hr)
   else dismissExtra(e) end
   tickOne(p,e,c,hr)
@@ -319,4 +320,5 @@ function R.tick(dt,contexts)
  tickMinions(dt,contexts)
 end
 return R
+
 

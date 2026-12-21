@@ -33,6 +33,11 @@ function V.paintBuildPart(p,item)
  if n=="DoorBoard" or n=="GateRail" or n=="FenceRail" or n=="Rail" then col=base:Lerp(trim,.12) end
  if accentNames[n] and item.remodel then col=accent end
  if n=="MortarBacking" then col=base:Lerp(dark,.33) end
+ if n=="FenceRail" or n=="GateRail" or n=="Rail" then
+  if item.index==2 or item.index==6 then col=base:Lerp(trim,.35)
+  elseif item.index==3 or item.index==10 or item.index==13 then col=trim
+  elseif item.index==11 or item.index==12 or item.index==16 then col=base end
+ end
  -- Keep the main field dominant, with characteristic alternating masonry or
  -- planks instead of a single uniform tint over the entire kit.
  if n=="Masonry" or n=="Board" or n=="FoundationStone" or n=="RoofStone" then
@@ -51,47 +56,21 @@ function V.paintBuildPart(p,item)
  p.Color=col
  p.Material=mats[item.index] or Enum.Material.WoodPlanks
  if trimNames[n] and item.index>=9 then p.Material=Enum.Material.SmoothPlastic end
+ if item.index==7 and n=="MortarBacking" then p.Color=Color3.fromHex("d5bda7"); p.Material=Enum.Material.Concrete end
+ if item.index==10 and trimNames[n] then p.Material=Enum.Material.SmoothPlastic end
+ if item.index==15 and trimNames[n] then p.Material=Enum.Material.Metal end
  if accentNames[n] and item.index==11 then p.Material=Enum.Material.Neon end
 end
--- Details follow the real modular surfaces; they never replace the collision
--- geometry, extend the snap grid, bridge the door opening or modify the hinge.
-local function inlay(part,item,cf,size,col)
- local p=Instance.new("Part")
- p.Name="AtelierInlay"; p.Size=size; p.CFrame=part.CFrame*cf; p.Color=col
- p.Material=if item.index==11 or item.index==12 or item.index==18 then Enum.Material.Neon else Enum.Material.SmoothPlastic
- p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false
- p:SetAttribute("Decor",true); p:SetAttribute("AtelierInlay",true); p.Parent=part.Parent
-end
-function V.build(model,item)
+-- Apply a lightweight finish on the server; nearby visual architecture is
+-- generated locally, using exactly the same recipe as the inventory preview.
+function V.build(model,item,kind)
  if not item or item.category~=1 or model:GetAttribute("AtelierSkin")==item.id then return end
  model:SetAttribute("AtelierSkin",item.id)
- local _,_,e=Art.palette(item); local accent=H(e)
- local parts=model:GetDescendants()
- for _,p in ipairs(parts) do
-  if not p:IsA("BasePart") then continue end
-  V.paintBuildPart(p,item)
-  if not item.remodel then continue end
-  local n=p.Name; local size=p.Size
-  if n=="Lintel" or n=="Base trim" or n=="Brace" then
-   -- Flat inset band, mirrored on the two actual faces.
-   local width=math.min(size.X*.68,8)
-   for _,side in ipairs({-1,1}) do
-    inlay(p,item,CFrame.new(0,0,side*(size.Z*.5+.012)),Vector3.new(width,math.min(.12,size.Y*.28),.025),accent)
-   end
-  elseif n=="Frame" or n=="Post" then
-   for _,side in ipairs({-1,1}) do
-    inlay(p,item,CFrame.new(0,0,side*(size.Z*.5+.012)),Vector3.new(math.min(.13,size.X*.26),size.Y*.72,.025),accent)
-   end
-  elseif n=="RampSurface" or n=="StoneCap" then
-   for _,side in ipairs({-1,1}) do
-    inlay(p,item,CFrame.new(side*size.X*.40,size.Y*.5+.012,0),Vector3.new(.15,.025,size.Z*.79),accent)
-   end
-  elseif n=="Step" and math.floor(size.Y*10)%3==0 then
-   inlay(p,item,CFrame.new(0,size.Y*.5+.012,0),Vector3.new(size.X*.74,.025,.11),accent)
-  elseif n=="Triangle" then
-   -- The wedge's original silhouette is retained.
-   p.Color=p.Color:Lerp(accent,.13)
-  end
+ model:SetAttribute("AtelierBaseKind",kind or model.Name)
+ for _,p in ipairs(model:GetDescendants()) do V.paintBuildPart(p,item) end
+ local detail=RS:FindFirstChild("ConstructionArt")
+ if detail and game:GetService("RunService"):IsClient() then
+  require(detail).decorate(model,item,false)
  end
 end
 function V.weapon(model,item)
@@ -140,4 +119,5 @@ function V.armor(model,item,ironOnly)
  model:SetAttribute("AtelierSkin",item.id)
 end
 return V
+
 

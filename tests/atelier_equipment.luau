@@ -47,3 +47,23 @@ A.normalize(data)
 assert(A.selected(data,3,"iron_sword")==nil)
 assert(G.summary(data,{}).equipped==data.equipped)
 print("Atelier ownership, slot switching, removal and legacy compatibility OK")
+
+
+local summoned,wild,step,otherStep,hit="atelier2_10_4","atelier2_12_2","atelier2_13_1","atelier2_13_2","atelier2_14_3"
+assert(not A.equip(data,summoned,true))
+for _,id in ipairs({summoned,wild,step,otherStep,hit}) do data.cosmetics[id]=1 end
+assert(A.equip(data,summoned,true) and A.equip(data,wild,true))
+assert(A.selected(data,4,"bee_summon").id==summoned)
+assert(A.selected(data,4,"bee").id==wild)
+assert(A.equip(data,step,true) and A.equip(data,otherStep,true))
+assert(A.equip(data,step,false) and A.selected(data,5,"step").id==otherStep)
+assert(A.equip(data,hit,true))
+local slots=A.visualSlots(A.visualToken(data))
+assert(slots["4:bee_summon"].id==summoned and slots["4:bee"].id==wild)
+assert(slots["5:step"].id==otherStep and slots["5:hit"].id==hit)
+data.cosmetics[summoned]=0
+assert(A.visualSlots(A.visualToken(data))["4:bee_summon"]==nil)
+assert(A.equip(data,otherStep,false) and A.selected(data,5,"step")==nil)
+for index=1,3 do for _,item in ipairs(A.boxes[index].drops) do assert(item.remodel) end end
+for index=10,15 do for _,item in ipairs(A.boxes[index].drops) do assert(A.supported(item) and A.slot(item)) end end
+print("Creature and cosmetic FX independent slots, entitlement, replacement and revocation OK")

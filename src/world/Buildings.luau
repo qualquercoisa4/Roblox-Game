@@ -103,7 +103,7 @@ local function spawn(id,e)
  if live[id] then return end
  local m=Shapes.make(e.kind); m.Name=id
  local skin=Skins.buildKind(e.kind) and Atelier.items[e.skin]
- if skin then Skins.build(m,skin) end
+ if skin then m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; Skins.build(m,skin,e.kind) end
  local center=e.center and Vector3.new(table.unpack(e.center)) or pos(e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}
  Rules.apply(m,c)
@@ -352,5 +352,6 @@ function B.lit(at)
  return false
 end
 return B
+
 
 

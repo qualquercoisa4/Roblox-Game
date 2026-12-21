@@ -59,7 +59,7 @@ local function process(s)
    if ok then
     failures=0
     s.data=result
-    if not s.left then s.player:SetAttribute("WildsBuildKits",Kit.token(result.cosmetics)) end
+    if not s.left then s.player:SetAttribute("WildsBuildKits",Kit.token(result.cosmetics)); s.player:SetAttribute("WildsCosmetics",Shop.visualToken(result)) end
     s.pending+=pending
     s.fresh+=fresh
     if order then
@@ -165,3 +165,4 @@ game:BindToClose(function()
  while busy>0 and os.clock()<untilTime do task.wait(.1) end
 end)
 return Account
+

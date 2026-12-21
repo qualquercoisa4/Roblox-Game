@@ -28,8 +28,8 @@ end
 local function buzz(root,volume)
  local s=Instance.new("Sound"); s.Name="WildsBeeSFX"; s.SoundId="rbxassetid://9113414508"; s.Volume=volume; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=4; s.RollOffMaxDistance=35; s.Parent=root; s:Play()
 end
-local function makeBee(at,large)
- local m=Instance.new("Model"); m.Name="SummonedBee"
+local function makeBee(at,large,owner)
+ local m=Instance.new("Model"); m.Name="SummonedBee"; m:SetAttribute("OwnerUserId",owner.UserId)
  local core=part(m,"BeeBody",Vector3.new(2,1.7,2.6),CFrame.identity,Color3.fromRGB(205,149,43),Enum.Material.SmoothPlastic,nil,1)
  m.PrimaryPart=core; m:SetAttribute("BeeScale",1.6); m:PivotTo(CFrame.new(at)); m.Parent=folder; buzz(core,.16); return m
 end
@@ -154,7 +154,7 @@ function B.cast(p,target,aim)
  if e and (e.char~=c or e.layer~=ownerLayer) then dismiss(p); e=nil end
  if not e then
   local pos=origin+hr.CFrame.RightVector*2+Vector3.new(0,1,0); if not clear(origin,pos,q) then pos=origin end
-  e={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=ownerLayer,nextAttack=0,age=0,serial=0}; summoned[p]=e
+  e={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=ownerLayer,nextAttack=0,age=0,serial=0}; summoned[p]=e
  end
  local chosen=nil; local direct=valid(target,ownerLayer,origin,cfg.Range)
  if direct and (direct.root.Position-origin).Magnitude>.01 and unit(direct.root.Position-origin):Dot(aim)>.82 and clear(origin,direct.root.Position,q) then chosen=target end
@@ -271,11 +271,11 @@ function B.tick(dt,contexts)
   local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
   if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
   if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
-   if not e.second then local pos=hr.Position-hr.CFrame.LookVector*5+Vector3.new(0,3,0); e.second={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true,third=true} end
+   if not e.second then local pos=hr.Position-hr.CFrame.LookVector*5+Vector3.new(0,3,0); e.second={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true,third=true} end
    tickBee(p,e.second,c,hr)
   elseif e.second then e.second.model:Destroy();e.second=nil end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
-   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
+   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
    tickBee(p,e.extra,c,hr)
   else dismissExtra(e) end
   tickBee(p,e,c,hr)
@@ -313,4 +313,5 @@ function B.labClear()
  for p,state in pairs(poison) do if state.char.Parent then state.char:SetAttribute("WildsPoisonUntil",nil) end; poison[p]=nil end
 end
 return B
+
 

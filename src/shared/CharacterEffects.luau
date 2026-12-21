@@ -3,6 +3,11 @@
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local touch=game:GetService("UserInputService").TouchEnabled
+local RS=game:GetService("ReplicatedStorage")
+local selectionModule=RS:FindFirstChild("CosmeticSelection")
+local effectsModule=RS:FindFirstChild("CosmeticEffects")
+local Selection=selectionModule and require(selectionModule)
+local Cosmetics=effectsModule and require(effectsModule)
 local Effects={}
 local V=Vector3.new
 local C=Color3.fromRGB
@@ -139,6 +144,12 @@ function Effects.step(c,hr,side,speed,run)
  if not cap then return end
  local cf,material=contact(c,hr,side)
  if not cf then return end
+ local player=Players:GetPlayerFromCharacter(c)
+ if player and Selection and Cosmetics then
+  local vel=hr.AssemblyLinearVelocity; local planar=Vector3.new(vel.X,0,vel.Z)
+  local back=if planar.Magnitude>.1 then -planar.Unit else -cf.LookVector
+  Cosmetics.contact(player,Selection.selected(player,5,"step"),Selection.selected(player,5,"run"),cf.Position,back,run>.55)
+ end
  local surface=surfaces[material] or rock
  if surface.hard and run<.4 then return end
  local sign=if side=="Left" then -1 else 1
@@ -220,3 +231,4 @@ function Effects.water(c,hr,surfaceY,kind)
  end
 end
 return Effects
+

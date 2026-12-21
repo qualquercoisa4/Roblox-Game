@@ -227,6 +227,12 @@
         },
         "MummyArt": {
           "$path": "src/world/MummyArt.client.luau"
+        },
+        "CosmeticEffects": {
+          "$path": "src/shared/CosmeticEffects.client.luau"
+        },
+        "ConstructionArt": {
+          "$path": "src/world/ConstructionArt.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -438,6 +444,18 @@
       },
       "DesertRules": {
         "$path": "src/shared/DesertRules.luau"
+      },
+      "ConstructionArt": {
+        "$path": "src/shared/ConstructionArt.luau"
+      },
+      "CosmeticSelection": {
+        "$path": "src/shared/CosmeticSelection.luau"
+      },
+      "CreatureCosmetics": {
+        "$path": "src/shared/CreatureCosmetics.luau"
+      },
+      "CosmeticEffects": {
+        "$path": "src/shared/CosmeticEffects.luau"
       }
     }
   }

@@ -66,7 +66,7 @@ local bases={
  "wood wood wood wood wood wood stone stone stone stone stone stone stone wood stone stone wood stone",
  "iron rogue hunter mage necro necro iron iron rogue heavy heavy heavy hunter iron mage hunter iron mage",
  "iron_sword wood_bow iron_daggers ruby_staff abissalite_sword abissalite_sword iron_sword wood_crossbow iron_daggers abissalite_maul abissalite_sword ancestral_fists wood_bow ancestral_sword tree_launcher ancestral_fists ruby_staff ancestral_sword",
- "hare slime skeleton bee boar king hare cave_slime skeleton carnivore abyss_slime abyss_slime boar bee frozen_skeleton warrior king king",
+ "hare slime skeleton bee_summon boar king hare cave_slime skeleton carnivore abyss_slime abyss_slime boar bee frozen_skeleton warrior king king",
  "step step step run death spawn hit step hit hit death death run run hit run spawn death",
 }
 for i,line in ipairs(names) do
@@ -80,7 +80,7 @@ for i,line in ipairs(names) do
   if c==2 then target="Armadura • "..target..(if target=="Ferro" then "" else " (Lab)") end
   local item={id=id,target=target,index=(t-1)*6+r,name=name,category=c,tier=t,rank=r,weight=A.weights[t][r]}
   item.base=string.split(bases[c]," ")[item.index]
-  item.remodel=r>=({4,3,1})[t]
+  item.remodel=c==1 or r>=({4,3,1})[t]
   A.items[id]=item
   table.insert(box.drops,item)
  end
@@ -92,7 +92,7 @@ function A.slot(item)
  return if item.category==1 then nil else tostring(item.category)..":"..item.base
 end
 function A.supported(item)
- return item and not item.legacy and (item.category==3 or (item.category==2 and item.base=="iron"))
+ return item and not item.legacy and (item.category==3 or item.category==4 or item.category==5 or (item.category==2 and item.base=="iron"))
 end
 function A.normalize(data)
  local equipped={}
@@ -121,6 +121,25 @@ function A.selected(data,category,base)
  local item=A.items[id]
  if A.supported(item) and A.slot(item)==slot and (data.cosmetics[id] or 0)>0 then return item end
 end
+-- Replicate only server-verified equipped IDs, never client-proposed cosmetics.
+function A.visualToken(data)
+ local ids={}
+ for _,id in pairs(A.normalize(data)) do
+  local item=A.items[id]
+  if item.category==4 or item.category==5 then table.insert(ids,id) end
+ end
+ table.sort(ids)
+ return table.concat(ids,"|")
+end
+function A.visualSlots(token)
+ local slots={}
+ if type(token)~="string" then return slots end
+ for id in token:gmatch("[^|]+") do
+  local item=A.items[id]
+  if A.supported(item) and (item.category==4 or item.category==5) then slots[A.slot(item)]=item end
+ end
+ return slots
+end
 function A.roll(box,n)
  for _,item in ipairs(box.drops) do
   n-=item.weight
@@ -139,3 +158,4 @@ function A.purchase(data,order)
  return data.lastBox
 end
 return A
+

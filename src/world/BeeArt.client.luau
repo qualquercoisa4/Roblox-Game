@@ -1,3 +1,7 @@
+local RS=game:GetService("ReplicatedStorage")
+local Selection=require(RS:WaitForChild("CosmeticSelection"))
+local Cosmetics=require(RS:WaitForChild("CreatureCosmetics"))
+local Palette=require(RS:WaitForChild("AtelierArt"))
 local Run=game:GetService("RunService")
 local G=require(game:GetService("ReplicatedStorage"):WaitForChild("FacetedGeometry"))
 local folder=workspace:WaitForChild("WildsBees")
@@ -56,6 +60,8 @@ Run.RenderStepped:Connect(function()
   for m,swarm in pairs(swarms) do
    if not swarm.Parent or not swarm.Enabled then swarms[m]=nil; continue end
    local close=(cam.CFrame.Position-swarm.Parent.Position).Magnitude<55
+   local item=Selection.creature(m,"bee")
+   if item then local a,b=Palette.palette(item); swarm.Color=ColorSequence.new(Color3.fromHex(a),Color3.fromHex(b)) else swarm.Color=ColorSequence.new(Color3.fromRGB(21,17,12),Color3.fromRGB(201,135,35)) end
    swarm.Rate=if close then 86+math.sin(now*9)*12 else 38
    swarm.Speed=NumberRange.new(3,7+math.sin(now*6)*1.7)
   end
@@ -68,8 +74,12 @@ Run.RenderStepped:Connect(function()
    if e.art then e.art:Destroy(); e.art=nil; e.wings=nil; e.pollen=nil end
    continue
   end
+  local skin=Selection.creature(m,"bee_summon")
+  if e.art and e.skin~=(skin and skin.id) then e.art:Destroy(); e.art=nil end
   if not e.art then
    e.art,e.wings,e.pollen=rig(); e.pose=target; e.last=now-.1
+   e.skin=skin and skin.id
+   if skin then Cosmetics.paint(e.art,skin); Cosmetics.decorate(e.art,skin) end
    e.art:PivotTo(target); e.art.Parent=workspace
   end
   local dt=now-e.last
@@ -105,3 +115,4 @@ Run.RenderStepped:Connect(function()
   end
  end
 end)
+

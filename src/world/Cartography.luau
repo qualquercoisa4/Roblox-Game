@@ -131,8 +131,7 @@ function Map.treasure(p)
  local s=states[p]; if not s or not ready(p) then return false end
  local choices={}
  local candidates=table.clone((record.layout.snowRuins or {}).sites or {})
- for _,site in ipairs((record.layout.desertStructures or {}).ruins or {}) do table.insert(candidates,site) end
- for _,site in ipairs((record.layout.desertStructures or {}).caches or {}) do table.insert(candidates,site) end
+ for _,site in ipairs((record.layout.desertStructures or {}).crypts or {}) do table.insert(candidates,site) end
  local available={}
  for _,entry in pairs(record.buildings or {}) do
   if entry.ruin and entry.kind=="chest" then for _,slot in ipairs(entry.slots or {}) do if slot then available[entry.ruin]=true;break end end end
@@ -140,7 +139,14 @@ function Map.treasure(p)
  for _,site in ipairs(candidates) do if not s.data.treasures[site.id] and available[site.id] then table.insert(choices,site) end end
  if #choices==0 then return false end
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
- if root then table.sort(choices,function(a,b) return (a.x-root.Position.X)^2+(a.z-root.Position.Z)^2<(b.x-root.Position.X)^2+(b.z-root.Position.Z)^2 end) end
+ if root then
+  local here=root.Position
+  table.sort(choices,function(a,b)
+   local da=(a.x-here.X)^2+(a.z-here.Z)^2
+   local db=(b.x-here.X)^2+(b.z-here.Z)^2
+   return da>db
+  end)
+ end
  local site=choices[1]
  s.data.treasures[site.id]={site.x,site.z}
  event:FireClient(p,"treasures",s.data.treasures,{site.x,site.z})

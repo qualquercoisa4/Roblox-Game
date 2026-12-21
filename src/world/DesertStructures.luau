@@ -26,7 +26,6 @@ local function createChest(site,rng)
  local slots=table.create(27,false)
  local accessories={"bronze_bracelet","sunglasses","tank_top","flip_flops"}
  local first=rng:NextInteger(1,#accessories); slots[1]={id=table.remove(accessories,first),n=1}
- if rng:NextNumber()<.30 then slots[2]={id=accessories[rng:NextInteger(1,#accessories)],n=1} end
  slots[3]={id="patches",n=rng:NextInteger(1,3)}
  slots[4]={id="iron_bar",n=rng:NextInteger(2,5)}
  slots[5]={id="wood",n=rng:NextInteger(8,16)}
@@ -122,8 +121,8 @@ function D.init(r,onDirty)
   end
   -- The LAB's small cache is separate from each larger courtyard. It is
   -- available only when neighbouring pristine desert has a safe footprint.
-  for _,site in ipairs(sites) do
-   for _,offset in ipairs({{1,0},{0,1},{-1,0},{0,-1},{2,0},{-2,0},{0,2},{0,-2}}) do
+ for _,site in ipairs(sites) do
+   for _,offset in ipairs({{3,0},{0,3},{-3,0},{0,-3},{4,0},{0,4},{-4,0},{0,-4}}) do
     local target=cache(site.cx+offset[1],site.cz+offset[2])
     if target then table.insert(caches,target);reserve(target,false);cacheChest(target,rng);break end
    end

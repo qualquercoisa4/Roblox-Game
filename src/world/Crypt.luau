@@ -30,10 +30,15 @@ local function light(p,range,color)
  local l=Instance.new("PointLight"); l.Color=color or C(255,189,104);l.Range=range;l.Brightness=1.8;l.Parent=p;return l
 end
 local function torch(anchor,normal)
- local center=anchor+normal*.55
- part("WallBracket",center,V(.45, .42,1.6),ink,false)
- part("Sconce",center+normal*.58,V(.34,2,.34),dark,false)
- local fire=part("Ember",center+normal*.58+V(0,1,0),V(.62,.55,.62),gold,false)
+ -- anchor is the wall face. Keep the bracket flush and place the torch
+ -- center half its depth into the room from that face.
+ local center=anchor+normal*.9
+ local bracket=part("WallBracket",anchor+normal*.12,V(.45,.42,1.6),ink,false)
+ bracket.CFrame=CFrame.lookAt(bracket.Position,bracket.Position+normal)
+ local post=center+normal*.48
+ local sconce=part("Sconce",post,V(.34,2,.34),dark,false)
+ sconce.CFrame=CFrame.lookAt(sconce.Position,sconce.Position+normal)
+ local fire=part("Ember",post+normal*.2+V(0,1,0),V(.62,.55,.62),gold,false)
  fire.Material=Enum.Material.Neon;light(fire,28)
  local f=Instance.new("Fire");f.Size=2.4;f.Heat=3;f.Parent=fire
 end

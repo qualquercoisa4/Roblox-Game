@@ -306,7 +306,8 @@ end
 -- BPG7 boar.gd / NatureArt.part: same original flat-shaded ellipsoid construction
 -- as makeHare. Keep the original silhouette, colors, joints and local dimensions.
 -- Small features and distant models use fewer facets to bound mobile cost.
-local function makeBoar(model,variant,high)
+local function makeBoar(model,variant,high,meshOnly)
+ local emit=if meshOnly then function() end else attach
  local fur=Color3.fromHex("#956747"):Lerp(Color3.fromHex("#b18a62"),variant)
  local black=Color3.new(0,0,0)
  local mane=fur:Lerp(black,.35); local nose=Color3.fromHex("#b68d76")
@@ -315,38 +316,38 @@ local function makeBoar(model,variant,high)
  local small=if high then {6,3} else {5,3}
  local tiny={4,2}
  local body=group(model,"Body")
- attach(body,v(0,.62,.11),v(.78,.80,1.19),fur,detail)
- attach(body,v(0,.67,-.30),v(.74,.85,.62),fur:Lerp(black,.08),detail)
- attach(body,v(0,.49,.16),v(.59,.37,.88),fur:Lerp(Color3.new(1,1,1),.16),small)
+ emit(body,v(0,.62,.11),v(.78,.80,1.19),fur,detail)
+ emit(body,v(0,.67,-.30),v(.74,.85,.62),fur:Lerp(black,.08),detail)
+ emit(body,v(0,.49,.16),v(.59,.37,.88),fur:Lerp(Color3.new(1,1,1),.16),small)
  for i=0,4 do
-  attach(body,v(0,1.01-.035*i,-.28+i*.16),v(.18,.19-.017*i,.23),mane,small,-18)
+  emit(body,v(0,1.01-.035*i,-.28+i*.16),v(.18,.19-.017*i,.23),mane,small,-18)
  end
  local head=group(model,"Head",cf(0,.69,-.46))
- attach(head,v(0,-.045,-.13),v(.58,.52,.66),fur,detail,-13)
- attach(head,v(0,-.14,-.44),v(.34,.25,.37),nose,small,-8)
- attach(head,v(0,-.13,-.59),v(.34,.22,.09),nose:Lerp(black,.16),small)
+ emit(head,v(0,-.045,-.13),v(.58,.52,.66),fur,detail,-13)
+ emit(head,v(0,-.14,-.44),v(.34,.25,.37),nose,small,-8)
+ emit(head,v(0,-.13,-.59),v(.34,.22,.09),nose:Lerp(black,.16),small)
  local legs,ears={},{}
  for _,side in ipairs({-1,1}) do
-  attach(head,v(side*.087,-.12,-.637),v(.052,.052,.023),Color3.fromHex("#493327"),tiny)
-  attach(head,v(side*.236,.042,-.20),v(.086,.09,.08),Color3.fromHex("#211e19"),small)
-  if high then attach(head,v(side*.263,.067,-.22),v(.025,.025,.025),Color3.fromHex("#fff4dc"),tiny) end
+  emit(head,v(side*.087,-.12,-.637),v(.052,.052,.023),Color3.fromHex("#493327"),tiny)
+  emit(head,v(side*.236,.042,-.20),v(.086,.09,.08),Color3.fromHex("#211e19"),small)
+  if high then emit(head,v(side*.263,.067,-.22),v(.025,.025,.025),Color3.fromHex("#fff4dc"),tiny) end
   local ear=group(model,"Ear",cf(side*.19,.23,.025,-17,0,-side*22))
-  attach(ear,Vector3.zero,v(.15,.28,.15),fur:Lerp(black,.15),small)
-  attach(ear,v(0,.012,-.062),v(.09,.17,.035),nose,tiny)
+  emit(ear,Vector3.zero,v(.15,.28,.15),fur:Lerp(black,.15),small)
+  emit(ear,v(0,.012,-.062),v(.09,.17,.035),nose,tiny)
   table.insert(ears,ear)
-  attach(head,v(side*.18,-.225,-.35),v(.10,.14,.24),Color3.fromHex("#eee0ba"),small,32,side*-12,side*12)
-  attach(head,v(side*.20,-.15,-.43),v(.085,.19,.09),ivory,small,-16,0,side*-14)
+  emit(head,v(side*.18,-.225,-.35),v(.10,.14,.24),Color3.fromHex("#eee0ba"),small,32,side*-12,side*12)
+  emit(head,v(side*.20,-.15,-.43),v(.085,.19,.09),ivory,small,-16,0,side*-14)
   for _,z in ipairs({-.34,.43}) do
    local leg=group(model,"Leg",cf(side*.245,.46,z))
-   attach(leg,v(0,-.12,0),v(.20,.35,.23),fur:Lerp(black,.07),small)
-   attach(leg,v(0,-.32,-.02),v(.13,.24,.14),mane,small)
-   attach(leg,v(0,-.42,-.055),v(.17,.12,.21),Color3.fromHex("#48372e"),small)
+   emit(leg,v(0,-.12,0),v(.20,.35,.23),fur:Lerp(black,.07),small)
+   emit(leg,v(0,-.32,-.02),v(.13,.24,.14),mane,small)
+   emit(leg,v(0,-.42,-.055),v(.17,.12,.21),Color3.fromHex("#48372e"),small)
    table.insert(legs,leg)
   end
  end
  local tail=group(model,"Tail",cf(0,.73,.67))
- attach(tail,v(0,.10,.11),v(.09,.27,.10),fur,small,45)
- attach(tail,v(0,.18,.22),v(.12,.13,.13),mane,tiny)
+ emit(tail,v(0,.10,.11),v(.09,.27,.10),fur,small,45)
+ emit(tail,v(0,.18,.22),v(.12,.13,.13),mane,tiny)
  return {body=body,head=head,legs=legs,ears=ears,tail=tail}
 end
 -- Do not show plain R6 blocks while skeletal meshes are downloading or inaccessible.
@@ -759,3 +760,7 @@ Run.RenderStepped:Connect(function(dt)
   end
  end
 end)
+
+
+-- Synchronized comparison: this calls the original animator, not a copy.
+task.spawn(function() require(RS:WaitForChild("MeshGalleryClient")).start(makeBoar,animateBoar) end)

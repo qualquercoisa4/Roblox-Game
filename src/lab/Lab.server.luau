@@ -64,6 +64,7 @@ block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,1
 Desert.build(decor,groundAt)
 Crypt.build(decor,Desert.BaseY)
 ArmorGallery.build(decor)
+require(script.Parent.MeshGalleryServer).build(decor,Forest,groundAt)
 local entries={}
 local Minerals=require(script.Parent.Minerals)
 local function specimen(x,z,site)
@@ -143,6 +144,10 @@ remote.OnServerEvent:Connect(function(p,action,id)
   respond(p,if Survival.labEquip(p,id) then "Equipado." else "Não foi possível equipar.")
  elseif action=="armor" and type(id)=="string" then
   respond(p,if Survival.labArmor(p,id) then "Conjunto equipado." else "Conjunto indisponível.")
+ elseif action=="meshGallery" and p.Character then
+  p.Character:PivotTo(CFrame.lookAt(V(-92,groundAt(-92,-11)+4,-11),V(-92,4,19)))
+  local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=V.zero end
+  respond(p,"Comparação de malhas: javali e árvore.")
  elseif action=="desert" and p.Character then
   p.Character:PivotTo(CFrame.new(Desert.Arrival,Vector3.new(66,groundAt(66,-88)+4,-88)))
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
@@ -189,3 +194,4 @@ task.spawn(function()
   task.wait(.5)
  end
 end)
+

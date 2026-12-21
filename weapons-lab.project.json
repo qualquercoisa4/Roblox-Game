@@ -15,10 +15,18 @@
       "World": {
         "$path": "src/lab/Lab.server.luau"
       },
-      "Crypt": {"$path":"src/lab/Crypt.luau"},
-      "CryptRules": {"$path":"src/lab/CryptRules.luau"},
-      "LabLayout": {"$path": "src/lab/LabLayout.luau"},
-      "DesertPreview": {"$path": "src/lab/DesertPreview.luau"},
+      "Crypt": {
+        "$path": "src/lab/Crypt.luau"
+      },
+      "CryptRules": {
+        "$path": "src/lab/CryptRules.luau"
+      },
+      "LabLayout": {
+        "$path": "src/lab/LabLayout.luau"
+      },
+      "DesertPreview": {
+        "$path": "src/lab/DesertPreview.luau"
+      },
       "ArmorGallery": {
         "$path": "src/lab/ArmorGallery.luau"
       },
@@ -118,12 +126,17 @@
       "AncestralCombat": {
         "$path": "src/lab/AncestralCombat.luau"
       },
-      "ProgressionPrototypes": {"$path": "src/lab/ProgressionPrototypes.luau"},
+      "ProgressionPrototypes": {
+        "$path": "src/lab/ProgressionPrototypes.luau"
+      },
       "IronFlail": {
         "$path": "src/lab/IronFlail.luau"
       },
       "Necromancy": {
         "$path": "src/lab/Necromancy.luau"
+      },
+      "MeshGalleryServer": {
+        "$path": "src/lab/MeshGalleryServer.luau"
       }
     },
     "StarterPlayer": {
@@ -173,8 +186,12 @@
             "$path": "src/lab/CharacterActions.luau"
           }
         },
-        "CartographyUI": {"$path": "src/lab/Cartography.client.luau"},
-        "MummyArt": {"$path":"src/lab/MummyArt.client.luau"},
+        "CartographyUI": {
+          "$path": "src/lab/Cartography.client.luau"
+        },
+        "MummyArt": {
+          "$path": "src/lab/MummyArt.client.luau"
+        },
         "LabPanel": {
           "$path": "src/lab/Lab.client.luau"
         },
@@ -349,6 +366,15 @@
       },
       "LocalShards": {
         "$path": "src/shared/LocalShards.luau"
+      },
+      "MeshLabData": {
+        "$path": "src/lab/MeshLabData.luau"
+      },
+      "MeshLabAsset": {
+        "$path": "src/lab/MeshLabAsset.luau"
+      },
+      "MeshGalleryClient": {
+        "$path": "src/lab/MeshGalleryClient.luau"
       }
     }
   }

@@ -6,6 +6,8 @@ on:
       - 'src/lab/**'
       - 'weapons-lab.project.json'
       - 'deploy/publish_lab.py'
+      - 'deploy/upload_mesh_lab.py'
+      - 'assets/mesh-lab/**'
       - '.github/workflows/weapons-lab.yml'
   workflow_dispatch:
     inputs:
@@ -52,6 +54,10 @@ jobs:
           /tmp/lune-bin/lune run tests/companion_formation_lab.luau
           /tmp/lune-bin/lune run tests/lab_polish.luau
           /tmp/lune-bin/lune run tests/desert_preview_lab.luau
+      - name: Import original pilot mesh asset (one time)
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 deploy/upload_mesh_lab.py
       - name: Build standalone place
         run: |
           set -euo pipefail
@@ -73,3 +79,6 @@ jobs:
           path: |
             WeaponsLab.rbxl
             weapons-lab-ids.json
+            mesh-lab-asset.json
+            assets/mesh-lab/
+

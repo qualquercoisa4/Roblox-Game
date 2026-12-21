@@ -2,6 +2,7 @@
 -- Wood and LeafyGrass match the live ForestV1 palette; actual planar facets, not Ball parts.
 local G=require(script.Parent:WaitForChild("FacetedGeometry"))
 local Art={}
+local Bank=require(script.Parent:WaitForChild("MeshBank"))
 local V=Vector3.new
 local C=Color3.fromRGB
 local wood=C(101,75,49)
@@ -21,6 +22,45 @@ local function group(parent,name,pivot)
  local p=part(m,"Pivot",V(.1,.1,.1),CFrame.new(pivot),wood,Enum.Material.SmoothPlastic,false)
  p.Transparency=1; m.PrimaryPart=p
  if parent then m.Parent=parent end
+ return m
+end
+-- All mesh positions are calibrated from the source constructor at the
+-- original assembled rest pose. Keep each original art/animation group pivot.
+local function meshRegion(variant,name,parent,shadow)
+ local pieces=Bank.parts("boss",variant)
+ if not pieces then return false end
+ local built={}
+ for key in pairs(pieces) do
+  if key:sub(1,#name+1)==name.."_" then
+   local p=Bank.clone("boss",variant,key,CFrame.identity,parent,shadow)
+   if not p then for _,q in ipairs(built) do q:Destroy() end; return false end
+   table.insert(built,p)
+  end
+ end
+ return #built>0
+end
+function Art.bakedKing(at,height)
+ if not Bank.available("boss","forestKing") then return nil end
+ local m=group(nil,"ForestKing",Vector3.zero)
+ m:SetAttribute("ArtOnly",true); m:SetAttribute("NominalHeight",height or Art.KingHeight)
+ local torso=group(m,"Torso",V(0,8.1,0))
+ local face=group(torso,"Face",V(0,8.65,-3.3))
+ local jaw=group(face,"JawHinge",V(0,8.12,-3.12))
+ local crown=group(torso,"Crown",V(0,13.1,0))
+ local regions={Torso=torso,JawHinge=jaw,Crown=crown}
+ for _,side in ipairs({-1,1}) do
+  local label=if side<0 then "Left" else "Right"
+  local shoulder=group(m,"Shoulder"..label,V(side*3.9,10.2,.25))
+  local elbow=group(shoulder,"Elbow"..label,V(side*10.9,6.25,-.05))
+  local wrist=group(elbow,"Wrist"..label,V(side*7,2.8,-3))
+  regions["Shoulder"..label]=shoulder; regions["Elbow"..label]=elbow; regions["Wrist"..label]=wrist
+ end
+ for key,parent in pairs(regions) do
+  if not meshRegion("forestKing",key,parent,false) then m:Destroy(); return nil end
+ end
+ local size=(height or Art.KingHeight)/Art.KingHeight
+ if size~=1 then m:ScaleTo(size) end
+ m:PivotTo(at or CFrame.identity)
  return m
 end
 local function triangle(parent,a,b,c,color,material,shadow)
@@ -134,27 +174,30 @@ function Art.ancestralTree(at,height)
  local m=group(nil,"AncestralTree",Vector3.zero)
  m:SetAttribute("ArtOnly",true)
  local trunk=group(m,"Trunk",Vector3.zero)
- loft(trunk,{{V(0,-.5,0),5.6,5.8},{V(.2,4,.1),4.8,4.9},{V(-.5,11,.3),3.9,4.0},{V(1.25,19,-.1),3.05,3.4},{V(.4,29,.5),2.65,2.8},{V(-.55,36,.3),1.75,1.8}},10,bark,Enum.Material.Wood,true)
+ local bakedTrunk=meshRegion("ancestralTree","Trunk",trunk,true)
+ if not bakedTrunk then loft(trunk,{{V(0,-.5,0),5.6,5.8},{V(.2,4,.1),4.8,4.9},{V(-.5,11,.3),3.9,4.0},{V(1.25,19,-.1),3.05,3.4},{V(.4,29,.5),2.65,2.8},{V(-.55,36,.3),1.75,1.8}},10,bark,Enum.Material.Wood,true) end
  local roots=group(m,"Roots",Vector3.zero)
+ local bakedRoots=meshRegion("ancestralTree","Roots",roots,false)
  for i=0,5 do
   local angle=i*math.pi/3+.18; local d=V(math.cos(angle),0,math.sin(angle))
   local r=group(roots,"Root"..i,d*2)
-  loft(r,{{d*2+V(0,5.8,0),2.15,2.6},{d*5.8+V(0,2.5,0),1.65,1.65},{d*9.2+V(0,.65,0),1.0,.95},{d*12.4+V(0,.13,0),.20,.27}},6,wood,Enum.Material.Wood,false,Vector3.yAxis)
+ if not bakedRoots then loft(r,{{d*2+V(0,5.8,0),2.15,2.6},{d*5.8+V(0,2.5,0),1.65,1.65},{d*9.2+V(0,.65,0),1.0,.95},{d*12.4+V(0,.13,0),.20,.27}},6,wood,Enum.Material.Wood,false,Vector3.yAxis) end
  end
  local crown=group(m,"Crown",V(0,29,0))
+ local bakedCrown=meshRegion("ancestralTree","Crown",crown,true)
  for i=0,4 do
   local angle=i*math.pi*2/5+.32; local d=V(math.cos(angle),0,math.sin(angle)); local sideways=V(-d.Z,0,d.X)
   local start=V(.55,18+((i%3)*2),0)
   local fork=d*8+V(0,29+i%2*2,0)
   local endAt=d*(15+i%2*2)+V(0,35+i%3*1.5,0)
   local b=group(trunk,"Bough"..i,start)
-  loft(b,{{start,2.7,2.8},{fork,1.8,2.05},{endAt,1.0,1.2}},7,wood,Enum.Material.Wood,false)
-  loft(b,{{fork,1.35,1.5},{fork+sideways*5+V(0,4,0),.95,1.05},{fork+sideways*9+V(0,7,0),.38,.5}},6,bark,Enum.Material.Wood,false)
-  angularLeaf(crown,endAt+V(0,2.1,0),V(20,11.5,18),if i%2==0 then leaf else leafLight,angle)
-  angularLeaf(crown,fork+sideways*7+V(0,7.5,0),V(15.5,10.0,14.5),leafDark,angle+.5)
+  if not bakedTrunk then loft(b,{{start,2.7,2.8},{fork,1.8,2.05},{endAt,1.0,1.2}},7,wood,Enum.Material.Wood,false) end
+  if not bakedTrunk then loft(b,{{fork,1.35,1.5},{fork+sideways*5+V(0,4,0),.95,1.05},{fork+sideways*9+V(0,7,0),.38,.5}},6,bark,Enum.Material.Wood,false) end
+  if not bakedCrown then angularLeaf(crown,endAt+V(0,2.1,0),V(20,11.5,18),if i%2==0 then leaf else leafLight,angle) end
+  if not bakedCrown then angularLeaf(crown,fork+sideways*7+V(0,7.5,0),V(15.5,10.0,14.5),leafDark,angle+.5) end
  end
- angularLeaf(crown,V(-.55,39.5,.2),V(24,19,22),leafLight,.3)
- angularLeaf(crown,V(3.5,34.5,-5.5),V(19,12,17.5),leaf,.8)
+  if not bakedCrown then angularLeaf(crown,V(-.55,39.5,.2),V(24,19,22),leafLight,.3) end
+  if not bakedCrown then angularLeaf(crown,V(3.5,34.5,-5.5),V(19,12,17.5),leaf,.8) end
  -- An exposed forest heart embedded in the bark, visible from the front.
  local heart=group(m,"ForestHeart",V(0,5.8,-4.8))
  local gem=part(heart,"GreenCore",V(2.25,3.15,1.65),CFrame.new(0,5.8,-4.8)*CFrame.Angles(0,math.pi/4,.16),C(64,255,112),Enum.Material.Neon,false)
@@ -194,16 +237,19 @@ function Art.sacredTree(at)
  local m=group(nil,"SacredArt",Vector3.zero)
  local trunk=group(m,"SacredTrunk",Vector3.zero)
  local gold=C(197,161,108); local rootGold=C(194,161,118); local branchGold=C(219,189,131)
- loft(trunk,{{V(0,0,0),2.8,2.9},{V(-1,4.2,0),2.3,2.4},{V(-1.5,9.1,.4),1.75,1.8},{V(.8,15.5,-.5),1.35,1.5},{V(.7,22.8,0),.30,.36}},8,gold,Enum.Material.Wood,false)
+ local bakedTrunk=meshRegion("sacredTree","SacredTrunk",trunk,false)
+ if not bakedTrunk then loft(trunk,{{V(0,0,0),2.8,2.9},{V(-1,4.2,0),2.3,2.4},{V(-1.5,9.1,.4),1.75,1.8},{V(.8,15.5,-.5),1.35,1.5},{V(.7,22.8,0),.30,.36}},8,gold,Enum.Material.Wood,false) end
  local roots=group(m,"SacredRoots",Vector3.zero)
+ local bakedRoots=meshRegion("sacredTree","SacredRoots",roots,false)
  for i=0,5 do
   local a=i*math.pi/3; local d=V(math.cos(a),0,math.sin(a))
-  loft(roots,{{V(0,1.3,0),1.2,1.3},{d*2.5+V(0,1,0),.95,.85},{d*5.4+V(0,.3,0),.5,.5},{d*7.6,.07,.08}},6,rootGold,Enum.Material.Wood,false,Vector3.yAxis)
+ if not bakedRoots then loft(roots,{{V(0,1.3,0),1.2,1.3},{d*2.5+V(0,1,0),.95,.85},{d*5.4+V(0,.3,0),.5,.5},{d*7.6,.07,.08}},6,rootGold,Enum.Material.Wood,false,Vector3.yAxis) end
  end
  for i=0,4 do
   local a=i*math.pi*2/5+.4; local d=V(math.cos(a),0,math.sin(a)); local base=V(.6,14.8+(i%2)*.7,0); local tip=base+d*8.4+V(0,5.7,0)
   local b=group(m,"SacredBranch"..i,base)
-  loft(b,{{base,1.35,1.3},{base+d*2.4+V(0,2.5,0),.95,.9},{tip-d*1.5-V(0,1.3,0),.52,.55},{tip,.08,.09}},6,branchGold,Enum.Material.Wood,false)
+  local bakedBranch=meshRegion("sacredTree","SacredBranch"..i,b,false)
+ if not bakedBranch then loft(b,{{base,1.35,1.3},{base+d*2.4+V(0,2.5,0),.95,.9},{tip-d*1.5-V(0,1.3,0),.52,.55},{tip,.08,.09}},6,branchGold,Enum.Material.Wood,false) end
   local crown=group(m,"SacredCrown"..i,tip)
   for j=0,5 do local q=j*math.pi/3; sacredLeaf(crown,tip+V(math.cos(q)*2.25,.6+(j%3)*.6,math.sin(q)*2.25),V(5.8,5.0,5.8),if j%2==0 then C(146,213,160) else C(220,240,163),q) end
   sacredLeaf(crown,tip+V(0,2.6,0),V(7.4,6.1,7),C(241,239,186),.2)
@@ -224,3 +270,4 @@ function Art.sacredTree(at)
  return m
 end
 return Art
+

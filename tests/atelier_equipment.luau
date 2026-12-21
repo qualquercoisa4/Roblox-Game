@@ -22,7 +22,7 @@ end
 assert(found[woodPiece].unlock==wood and found[woodPiece].cost.wood==15)
 assert(found[stonePiece].unlock==stone and found[stonePiece].cost.stone==12)
 local Inv=require("../src/shared/Inventory")
-local bag=Inv.new(Items,{})
+local bag=Inv.new(Items,{slots={}})
 Inv.add(Items,bag,"wood",30)
 Inv.add(Items,bag,"stone",24)
 assert(Inv.craft(Items,bag,found[woodPiece]))

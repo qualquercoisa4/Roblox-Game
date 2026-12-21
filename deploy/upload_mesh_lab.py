@@ -33,10 +33,50 @@ def main():
     info = get(f"{root}/cloud/v2/universes/{UNIVERSE}", True)
     if info.get("visibility") != "PRIVATE":
         raise RuntimeError("LAB privacy not confirmed")
-    game = next(i for i in get(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}")["data"] if int(i["id"]) == UNIVERSE)
-    creator = game["creator"]
-    field = "groupId" if creator["type"].lower() == "group" else "userId"
-    meta = {"assetType":"Model","displayName":"Blank Wilds - LAB Mesh Pilot","description":"Original rigid boar joints and forest tree mesh comparison","creationContext":{"creator":{field:str(creator["id"])}}}
+    # Private universes may be omitted from the unauthenticated games list.
+    # Only use creator metadata explicitly tied to this exact LAB or root place.
+    candidates = [info.get("creator"), info.get("owner"), info.get("creationContext",{}).get("creator")]
+    lookups = [
+        (f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}", False, "games"),
+        (f"https://economy.roblox.com/v2/assets/{PLACE}/details", False, "place"),
+        (f"{root}/assets/v1/assets/{PLACE}", True, "asset"),
+        (f"{root}/legacy-develop/v1/universes/{UNIVERSE}", True, "universe"),
+    ]
+    for url, auth, kind in lookups:
+        try:
+            obj = get(url, auth)
+            if kind == "games":
+                hit = next((i for i in obj["data"] if int(i["id"]) == UNIVERSE), {})
+                candidates.append(hit.get("creator"))
+            elif kind == "place":
+                if int(obj.get("AssetId",0)) == PLACE:
+                    candidates.append(obj.get("Creator"))
+            elif kind == "asset":
+                if int(obj.get("assetId",0)) == PLACE:
+                    candidates.extend([obj.get("creator"),obj.get("creationContext",{}).get("creator")])
+            elif int(obj.get("id",obj.get("universeId",0))) == UNIVERSE:
+                candidates.extend([obj.get("creator"), {"type":obj.get("creatorType"),"id":obj.get("creatorId")}])
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError):
+            continue
+    owner = None
+    for creator in candidates:
+        if isinstance(creator,str):
+            bits=creator.split("/")
+            if len(bits)==2 and bits[0] in ("users","groups") and bits[1].isdigit():
+                owner=("groupId" if bits[0]=="groups" else "userId",int(bits[1])); break
+        elif isinstance(creator,dict):
+            uid,gid=creator.get("userId"),creator.get("groupId")
+            if uid or gid:
+                owner=("groupId",int(gid)) if gid else ("userId",int(uid)); break
+            typ=str(creator.get("type",creator.get("CreatorType",""))).lower()
+            cid=creator.get("id",creator.get("Id",creator.get("CreatorTargetId")))
+            if typ in ("user","group") and cid:
+                owner=("groupId" if typ=="group" else "userId",int(cid)); break
+    if not owner or owner[1]<=0:
+        note("No verified creator metadata returned for the private LAB. Upload not attempted.")
+        return
+    field,creator_id=owner
+    meta = {"assetType":"Model","displayName":"Blank Wilds - LAB Mesh Pilot","description":"Original rigid boar joints and forest tree mesh comparison","creationContext":{"creator":{field:str(creator_id)}}}
     boundary = "BW"+uuid.uuid4().hex
     content = (f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(meta)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="mesh_lab.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+pathlib.Path("assets/mesh-lab/mesh_lab.glb").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
     request = urllib.request.Request(root+"/assets/v1/assets", data=content, method="POST", headers={"x-api-key":key,"Content-Type":f"multipart/form-data; boundary={boundary}"})

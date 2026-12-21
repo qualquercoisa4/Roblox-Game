@@ -104,9 +104,12 @@ function A.decorate(model,item,live)
    local rows=if style=="brick" then n else 3
    local cols=if style=="brick" and not compact then 3 else 2
    for y=1,rows do
-    for x=1,cols do
-     local cw=w/cols; local ch=h/rows
-     rect(-w/2+(x-.5)*cw,-h/2+(y-.5)*ch,cw-.085,ch-.085,base:Lerp(trim,((x+y)%3)*.13),mat,nil,.10)
+    local cw=w/cols; local ch=h/rows
+    local shift=if style=="brick" and y%2==0 then cw*.5 else 0
+    for x=0,cols do
+     local lo=math.max(-w/2,-w/2+(x-1)*cw+shift)
+     local hi=math.min(w/2,-w/2+x*cw+shift)
+     if hi-lo>.14 then rect((lo+hi)/2,-h/2+(y-.5)*ch,hi-lo-.085,ch-.085,base:Lerp(trim,((x+y)%3)*.13),mat,nil,.10) end
     end
    end
    if style=="sandstone" then

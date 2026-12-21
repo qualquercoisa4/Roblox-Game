@@ -28,7 +28,11 @@ function C.paint(model,item)
     col=if n=="CrystalFacet" or n=="CrystalTip" or n=="CoreInner" then accent elseif luminous then trim else base:Lerp(black,.50)
    elseif luminous then col=accent
    elseif v<.20 then col=old.color
-   elseif item.index==7 and p.Position.X>0 and math.sin(p.Position.Z*3+p.Position.Y*2)>.2 then col=trim
+   elseif item.index==3 then
+    -- Moss grows over the rib cage and upper limbs; bones remain readable.
+    local group=p.Parent and p.Parent.Name or ""
+    if group=="Torso" or group=="Left Arm" or n=="Rib" or n=="Spine" then col=base else col=trim end
+   elseif item.index==7 and math.abs(p.Position.X)>.28 and math.sin(p.Position.Z*1.6+p.Position.Y*.6)>.12 then col=trim
    end
    p.Color=col:Lerp(black,if luminous then 0 else .41*(1-v)):Lerp(old.color,.06)
    if item.index==4 and v>.25 and p.Transparency<.1 then p.Material=M.Metal

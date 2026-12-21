@@ -249,6 +249,11 @@ subprocess.run(["python3","tests/check_vegetation_bank.py"],check=True)
 # Capture-only run, after the normal Luau regressions. No Roblox calls or writes.
 if os.environ.get("GITHUB_EVENT_PATH"):
     event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[recover-king-review]" in (event.get("head_commit") or {}).get("message",""):
+        privacy()
+        result=api("/assets/v1/operations/fab0d33c-1d62-4ba6-a274-f2f0431fcf4a")
+        summary("King cosmetic spectral operation recovery: "+json.dumps(result))
+        raise SystemExit(0)
     if "[upload-king-review]" in (event.get("head_commit") or {}).get("message",""):
         upload_king_cosmetic_review()
         raise SystemExit(0)

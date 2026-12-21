@@ -85,6 +85,12 @@ def primitive(g,p,colors):
     else: raise RuntimeError("Unsupported primitive "+p["class"]+"/"+p["shape"])
 def assemble(model):
     data=catalog[model]; grouped={}; colors={}
+    if model=="build_anvil":
+        # Source foot sits 0.01 stud above the wooden base (near-coplanar).
+        # Extend its hidden underside by 0.012 to close the seam without
+        # changing the visible upper face or collision geometry.
+        for p in data["parts"]:
+            if p["name"]=="Foot": p["cf"][1]-=.006; p["size"][1]+=.012
     def get(k): return grouped.setdefault(k,Group(k))
     tri=collections.defaultdict(list)
     for t in data["triangles"]:
@@ -101,6 +107,8 @@ def assemble(model):
         primitive(get(region),p,colors)
     return grouped,colors
 models=sorted(k for k in catalog if k.startswith("skin_") and (not os.environ.get("BW_ONLY") or k==os.environ["BW_ONLY"]))
+if os.environ.get("BW_ONLY") in ("build_anvil","build_campfire"):
+    models=[os.environ["BW_ONLY"]]; family="construction_special"
 variants={}; material_lookup={}
 for m in models:
     try:

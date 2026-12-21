@@ -12,6 +12,8 @@ local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Water=require(RS:WaitForChild("WaterSurface"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local B={}
+local allyTargets
+function B.setAllyTargets(fn) allyTargets=fn end
 local function audio(key,at)
  local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx",key,at) end
 end
@@ -153,6 +155,13 @@ function B.hit(model,amount,attacker,weapon)
  return true
 end
 local function hurt(v,kind,at,knock)
+ if v and v.ally then
+  if not v.root.Parent or v.h.Health<=0 or os.clock()<(v.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
+  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.RespectCanCollide=true; q.IgnoreWater=true
+  local origin=at+V(0,2,0); local d=v.root.Position-origin
+  if d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
+  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65); v.h:TakeDamage(math.floor(DM[kind]*DM_SCALE[e.rank]+.5)); return true
+ end
  if not v or not v.root.Parent or v.p.Character~=v.c or v.h.Health<=0 or not allowed(v.p) or v.p:GetAttribute("WildsGameMode")=="free" then return false end
  if os.clock()<(v.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.IgnoreWater=true
@@ -254,7 +263,9 @@ function B.tick(contexts,dt)
   if data and data.active then local at=vec(data.active.p); local target=nearest(at,list,160); local g=target and ground(at); if g then spawn(data.active,g) end end
   return
  end
- tickShots(dt,list)
+ local combatList=table.clone(list)
+ if allyTargets then for _,v in ipairs(allyTargets()) do if v.layer=="surface" then table.insert(combatList,{p=v.p,c=v.char,root=v.root,h=v.hum,ally=true}) end end end
+ tickShots(dt,combatList)
  local now=workspace:GetServerTimeNow(); local t=now-e.started; local id=e.clip
  local target,distance=nearest(e.pos,list,220)
  local rooted=(e.rootedUntil or 0)>os.clock() and (id=="idle" or id=="walk" or id=="charge")
@@ -314,7 +325,7 @@ function B.tick(contexts,dt)
     e.pos=e.from:Lerp(e.goal,math.clamp((phase-start)/(finish-start),0,1))
    end
    local hitTime=(if high then 0 else index*1.81)+finish
-   if crossed(t,hitTime) then e.pos=e.goal; audio("heavy",e.pos); area(list,if high then "pursuit" else "slam",e.goal,if high then 8.8 else 13.2,26) end
+   if crossed(t,hitTime) then e.pos=e.goal; audio("heavy",e.pos); area(combatList,if high then "pursuit" else "slam",e.goal,if high then 8.8 else 13.2,26) end
   end
   if t>=Motion.ById[id].duration then e.model:SetAttribute("LandingGoal",nil); clip("idle") end
  elseif id=="walk" then
@@ -371,7 +382,7 @@ function B.tick(contexts,dt)
      end
     end end
    end
-   for _,v in ipairs(list) do if not e.hitPlayers[v.p] and flat(v.root.Position-e.pos).Magnitude<16 and math.abs(v.root.Position.Y-e.pos.Y)<10 then e.hitPlayers[v.p]=hurt(v,"charge",e.pos,36) end end
+   for _,v in ipairs(combatList) do if not e.hitPlayers[v.p] and flat(v.root.Position-e.pos).Magnitude<16 and math.abs(v.root.Position.Y-e.pos.Y)<10 then e.hitPlayers[v.p]=hurt(v,"charge",e.pos,36) end end
   end
   if t>=4.7 then clip("idle") end
  elseif id=="grab" then
@@ -408,4 +419,3 @@ function B.tick(contexts,dt)
  e.record.p=arr(e.pos); setRoot()
 end
 return B
-

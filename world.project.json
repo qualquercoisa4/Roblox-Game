@@ -116,6 +116,15 @@
       },
       "AccountRewards": {
         "$path": "src/shared/AccountRewards.luau"
+      },
+      "IronFlail": {
+        "$path": "src/world/IronFlail.luau"
+      },
+      "ProgressionPrototypes": {
+        "$path": "src/world/ProgressionPrototypes.luau"
+      },
+      "Necromancy": {
+        "$path": "src/world/Necromancy.luau"
       }
     },
     "StarterPlayer": {
@@ -194,6 +203,15 @@
         },
         "GemHUD": {
           "$path": "src/shared/GemHUD.client.luau"
+        },
+        "FlailVisual": {
+          "$path": "src/world/FlailVisual.client.luau"
+        },
+        "Grapple": {
+          "$path": "src/world/Grapple.client.luau"
+        },
+        "PrototypeFX": {
+          "$path": "src/world/PrototypeFX.client.luau"
         }
       },
       "StarterCharacterScripts": {

@@ -487,3 +487,7 @@ Preserve production-only campfire, bounded pathfinding, maul facing, Forest King
 
 ### Production 0.1.64 — Creator-approved full release
 Approved on 2026-12-19. Promote validated private commit `141be614fff8da773cbbc68cb7054485f8492d31` (workflow 50482553627: successful CI and full private publication). The production tree is identical to that candidate except for this release note. Includes the complete expedition, inventory, construction, surface generation, river, combat and performance updates with previous production hotfixes preserved. Production publication confirmed: workflow 50482766980 succeeded (release commit d8550df51b098950f285065555b499ddddb0ff0f). Survival place 130653778869946 revision 113 and lobby place 106517157314333 revision 103 published. Production routing and entitlements unchanged; no save copying. Visual/device and multiplayer playtest still not independently performed.
+
+### 0.1.76 — Private test: LAB combat and cave progression
+- Integrate weapons, armor sets, summon effects, grapple and flail with the survival inventory and stations. Preserve production release and independent building kit recipes.
+- Manekita uses cave generation revision 3; older explored mineral sites keep their previous rolls. Desert structures are a separate generation update.

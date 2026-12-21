@@ -100,7 +100,7 @@ assert(Inv.defense(Items,armorInv)==0)
 assert(Inv.add(Items,armorInv,"iron_helmet",1)==1)
 assert(not Inv.equip(Items,armorInv,4,"chest"))
 assert(Inv.equip(Items,armorInv,4,"head") and armorInv.gear.head=="iron_helmet" and not armorInv.slots[4])
-assert(math.abs(Inv.defense(Items,armorInv)-.04)<.0001)
+assert(math.abs(Inv.defense(Items,armorInv)-.03)<.0001)
 local reload=Inv.new(Items,armorInv)
 assert(reload.gear.head=="iron_helmet" and Inv.unequip(Items,reload,"head",4))
 assert(reload.slots[4].id=="iron_helmet" and not reload.gear.head)
@@ -528,4 +528,81 @@ do
  assert(gems.testCredit(gems.profile(table.clone(d)),10787517308,user:lower())==0)
  assert(d.gems==9966 and d.claims.x and d.cosmetics.test==3)
  print("Atelier: isolated one-time credit passed")
+end
+
+
+do
+local I=require("../src/shared/Items")
+local Inv=require("../src/shared/Inventory")
+local Recipes=require("../src/shared/Recipes")
+local expected={iron=.13,heavy=.20,rogue=.10,mage=.08,hunter=.07,necro=.04}
+local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
+for _,key in ipairs(I.ArmorOrder) do
+ if key=="desert" then continue end
+ local s=I.ArmorSets[key]; local gear={head=s.head,chest=s.chest,legs=s.legs}
+ local stats=I.gearStats(gear); assert(stats.set==key); near(stats.defense,expected[key]); near(Inv.defense(I,{gear=gear}),expected[key])
+ assert(I.setCount(gear,key)==3); gear.legs=false; assert(I.gearStats(gear).set==nil); assert(I.setCount(gear,key)==2)
+ for _,slot in ipairs({"head","chest","legs"}) do assert(I.canEquip(s[slot],slot)); local found=false; for _,r in ipairs(Recipes) do if r.output==s[slot] then found=true; for id in pairs(r.cost) do assert(I.Definitions[id],id) end end end; assert(found,s[slot]) end
+end
+local function stats(k) local s=I.ArmorSets[k]; return I.gearStats({head=s.head,chest=s.chest,legs=s.legs}) end
+near(stats("heavy").smasher,1.1); near(I.smasherDamage(22,"iron_flail",1.1),24.2); near(I.smasherDamage(40,"ancestral_fists",1.1),44); near(I.smasherDamage(12,"iron_sword",1.1),12)
+near(stats("rogue").detection,.75); near(stats("mage").mana,1.3); near(stats("hunter").ammo,.1); assert(stats("necro").minions==1)
+assert(I.sparesAmmo(.1,.099) and not I.sparesAmmo(.1,.1) and not I.sparesAmmo(0,0))
+assert(I.gearStats({head="witch_hat",chest="necro_mantle",legs="scrap_boots"}).set==nil)
+print("Six armor sets, recipes, mixed pieces and 3/3 bonuses OK")
+
+end
+
+do
+local I=require("../src/shared/Items")
+local O=require("../src/shared/OreRules")
+local R=require("../src/shared/Recipes")
+assert(I.weaponClass("improvised_staff")=="mage")
+assert(I.Definitions.improvised_staff.damage<I.Definitions.ruby_staff.damage)
+assert(I.magicConfig("improvised_staff").Pierce==1 and I.magicConfig("ruby_staff")==I.Magic)
+assert(O.Defs.manekita.tier==2 and O.Defs.manekita.min==2)
+assert(O.manekitaKind("stone",13)=="manekita" and O.manekitaKind("stone",14)=="stone")
+assert(O.manekitaKind("iron_ore",0)=="iron_ore")
+for _,r in ipairs(R) do if r.id=="improvised_staff" then assert(r.cost.manekita==2 and r.cost.wood==4 and r.cost.slime_gel==3 and r.cost.fur==2); print("Manekita prototype recipe and magic configuration OK"); return end end
+error("Missing recipe")
+
+end
+
+do
+local I=require("../src/shared/Items")
+local recipes=require("../src/shared/Recipes")
+assert(I.Definitions.bone_daggers.dual and I.Definitions.bone_daggers.damage<I.Definitions.iron_daggers.damage)
+assert(I.Definitions.bone_daggers.interval==I.Definitions.iron_daggers.interval)
+local s=I.maulConfig("stone_maul")
+assert(s.DirectDamage<I.Maul.DirectDamage and s.Radius<I.Maul.Radius and I.maulDamage(5,s)==0 and I.maulDamage(2,s)==16)
+assert(I.Necromancy.SkeletonHP==20 and I.Necromancy.Respawn==8)
+local hp,damage=I.soulStats("abyss_slime"); assert(hp==56 and damage==8)
+assert(not I.soulStats("forest_king") and not I.soulStats("hare") and not I.soulStats("penguin"))
+local n=0; for _,r in ipairs(recipes) do if r.id=="dead_grimoire" or r.id=="stone_maul" or r.id=="bone_daggers" then n+=1; assert(r.station=="bench") end end
+assert(n==3)
+print("Prototype equipment, recipes, stone maul and soul balancing OK")
+
+end
+
+do
+local Items=require("../src/shared/Items")
+local f=Items.Flail
+assert(f.ChargeTime==3 and f.Recovery==.5 and f.Damage==22)
+assert(Items.flailRange(0)==6)
+assert(Items.flailRange(1.5)==15)
+assert(Items.flailRange(3)==24 and Items.flailRange(12)==24)
+assert(Items.flailAngle(2)-Items.flailAngle(1)>Items.flailAngle(1)-Items.flailAngle(0))
+assert(math.abs((Items.flailAngle(4)-Items.flailAngle(3))-f.SpinMax)<.00001)
+assert(Items.flailOutTime(6)>=.2 and Items.flailOutTime(24)>Items.flailOutTime(6))
+assert(Items.flailReturnTime(24)<Items.flailOutTime(24))
+assert(Items.flailReturnTime(0)>=.16)
+assert(f.SplashRadius==3.25 and f.SplashDamage==10 and f.SplashTargets==3)
+assert(f.SplashDamage<f.Damage and f.HitRadius>f.Radius)
+assert(Items.flailAimScore(1,10,15)~=nil)
+assert(Items.flailAimScore(math.cos(math.rad(15)),10,15)~=nil)
+assert(Items.flailAimScore(math.cos(math.rad(20)),10,15)==nil)
+assert(Items.flailAimScore(1,20,15)==nil)
+assert(Items.flailAimScore(1,8,15)<Items.flailAimScore(math.cos(math.rad(12)),8,15))
+print("Flail charge, acceleration, range, travel, recovery, aim assistance and reduced splash rules OK")
+
 end

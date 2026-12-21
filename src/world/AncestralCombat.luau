@@ -4,6 +4,7 @@ local Debris=game:GetService("Debris")
 local Tween=game:GetService("TweenService")
 local Creatures=require(script.Parent:WaitForChild("Creatures"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
+local Items=require(RS:WaitForChild("Items"))
 local R={}
 local V=Vector3.new
 local wood=Color3.fromRGB(137,91,52)
@@ -39,6 +40,7 @@ local function clear(c,from,to,target)
 end
 local function hit(p,m,amount,origin,weapon,rootTime)
  local c=char(p); local e=c and valid(m,layer(p)); if not e then return false end
+ amount=Items.smasherDamage(amount,weapon,c:GetAttribute("WildsSmasherFactor"))
  local at=Creatures.aimPoint(e,origin); local hp=e.hp; local kind=e.kind
  if Creatures.hit(m,amount,origin,p,weapon) then
   local achievement=({ancestral_sword="ancestral_sword_hit",ancestral_fists="ancestral_fists_hit",tree_launcher="tree_launcher_hit",wooden_stakes="wooden_stakes_hit",rooter="rooter_hit",autoseeder="autoseeder_hit"})[weapon]
@@ -154,8 +156,12 @@ end
 local function unmark(e,i)
  local mark=table.remove(e.marks,i); if mark and mark.highlight then mark.highlight:Destroy() end
 end
+local function dismissExtra(e)
+ if e and e.second then e.second.model:Destroy();e.second=nil end
+ if e and e.extra then e.extra.model:Destroy(); e.extra=nil end end
 local function dismiss(p)
  local e=summons[p]; if not e then return end
+ dismissExtra(e)
  for i=#e.marks,1,-1 do unmark(e,i) end
  e.model:Destroy(); summons[p]=nil
 end
@@ -194,10 +200,8 @@ local function marked(e,m)
 end
 local function tickMinions(dt,contexts)
  local now=os.clock()
- for p,e in pairs(summons) do
-  local ctx=contexts[p]; local c,hr=char(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
-  if not hr or c~=e.c or e.l~=layer(p) or not slot or slot.id~="autoseeder" then dismiss(p); continue end
-  if (e.pos-hr.Position).Magnitude>65 then e.pos=hr.Position-V(0,2.5,0) end
+ local function tickOne(p,e,c,hr)
+  if (e.pos-hr.Position).Magnitude>65 then e.pos=hr.Position+hr.CFrame.RightVector*(if e.bonus then -4 else 4)-V(0,2.5,0) end
   for i=#e.marks,1,-1 do local v=valid(e.marks[i].target,e.l); if not v or (v.root.Position-hr.Position).Magnitude>90 then unmark(e,i) end end
   if now>=e.seek then
    e.seek=now+.20; local best,bestScore=nil,math.huge
@@ -210,10 +214,17 @@ local function tickMinions(dt,contexts)
    e.target=best
   end
   local v=valid(e.target,e.l)
-  local target=if v then Creatures.aimPoint(v,e.pos+V(0,1,0)) else hr.Position+hr.CFrame.RightVector*3
+  local target=if v then Creatures.aimPoint(v,e.pos+V(0,1,0)) elseif e.third then hr.Position-hr.CFrame.LookVector*5 else hr.Position+hr.CFrame.RightVector*(if e.bonus then -3 else 3)
   local delta=flat(target-e.pos); local direction=unit(delta)
-  if delta.Magnitude>(if v then 3.0 else 3.5) then
-   local nextAt=e.pos+direction*math.min(delta.Magnitude,17*dt)
+  local goal=target
+  if v then
+   local front=unit(flat(hr.Position-target)); local angle=if e.third then 0 elseif e.bonus then -.75 else .75
+   local approach=V(front.X*math.cos(angle)-front.Z*math.sin(angle),0,front.X*math.sin(angle)+front.Z*math.cos(angle))
+   goal=target+approach*3.5
+  end
+  local travel=flat(goal-e.pos)
+  if travel.Magnitude>(if v then .75 else 3.5) then
+   local nextAt=e.pos+unit(travel)*math.min(travel.Magnitude,17*dt)
    local q=ray(c); q.RespectCanCollide=true
    local wall=workspace:Raycast(e.pos+V(0,1.3,0),nextAt-e.pos,q)
    local floor=workspace:Raycast(nextAt+V(0,5,0),V(0,-12,0),q)
@@ -231,6 +242,31 @@ local function tickMinions(dt,contexts)
     e.model:SetAttribute("SporeAt",workspace:GetServerTimeNow())
     local at=e.pos+V(0,2.1,0)
     projectile(p,at,unit(target-at),"spore",13*boosted,"autoseeder"); emitSound("sporeShot",at)
+   end
+  end
+ end
+ for p,e in pairs(summons) do
+  local ctx=contexts[p]; local c,hr=char(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
+  if not hr or c~=e.c or e.l~=layer(p) or not slot or slot.id~="autoseeder" then dismiss(p); continue end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
+   if not e.second then local at=hr.Position-hr.CFrame.LookVector*5-V(0,2.5,0); e.second={c=c,l=e.l,model=makeMinion(at),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true,third=true} end
+   tickOne(p,e.second,c,hr)
+  elseif e.second then e.second.model:Destroy();e.second=nil end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
+   if not e.extra then local at=hr.Position-hr.CFrame.RightVector*3-V(0,2.5,0); e.extra={c=c,l=e.l,model=makeMinion(at),pos=at,marks={},next=now+.42,seek=0,serial=1,bonus=true} end
+   tickOne(p,e.extra,c,hr)
+  else dismissExtra(e) end
+  tickOne(p,e,c,hr)
+  if e.extra then
+   local diff=flat(e.extra.pos-e.pos); local gap=3.4
+   if diff.Magnitude<gap then
+    local dir=if diff.Magnitude>.05 then diff.Unit else -hr.CFrame.RightVector
+    local push=math.min((gap-diff.Magnitude)*.5,dt*9); local q=ray(c); q.RespectCanCollide=true
+    for _,entry in ipairs({{e,-dir},{e.extra,dir}}) do
+     local unit,d=entry[1],entry[2]; local step=d*push; local nextAt=unit.pos+step
+     local wall=workspace:Raycast(unit.pos+V(0,1.3,0),step,q); local ground=workspace:Raycast(nextAt+V(0,5,0),V(0,-12,0),q)
+     if not wall and ground and ground.Normal.Y>.48 then unit.pos=ground.Position; unit.model:PivotTo(CFrame.lookAt(unit.pos,unit.pos+unit.model:GetPivot().LookVector)) end
+    end
    end
   end
  end
@@ -283,3 +319,4 @@ function R.tick(dt,contexts)
  tickMinions(dt,contexts)
 end
 return R
+

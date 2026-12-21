@@ -23,11 +23,15 @@ local bank={
  stoneBreak={"7158347304",.22,1,.04,50},
  oreHit={"9113132124",.39,1,.08,55},
  oreBreak={"7158347304",.20,.86,.04,50},
- crystalHit={"158050602",.25,1.35,.08,55},
- crystalBreak={"158050602",.40,.88,.04,65},
+ crystalHit={"9114588782",.28,1.15,.06,55}, -- Glass Boom 2: short brittle impact
+ crystalBreak={"9114890176",.38,1.12,.05,65}, -- Juice Glass Smashes 2: separate fracture and debris
  pickup={"76905474546464",.36,1,.06,0},
  drop={"140562468516526",.40,1,.05,0},
  bow={"9113166206",.27,1,.06,65}, -- Arrow Out Whooshing Pass By 1
+ hookLaunch={"9113166206",.42,1.25,.03,90},
+ hookLatch={"866697902",.39,1.40,.03,80},
+ hookRelease={"9120804993",.27,1.45,.04,65},
+ hookPull={"9113166206",.18,.75,.02,70},
  magic={"905731845",.42,1,.06,70},
  summon={"9125644410",.25,.95,.04,65},
  hit={"139520673393967",.40,1,.08,60},
@@ -55,7 +59,7 @@ local bank={
  skeletonMove={"9125869504",.11,1.42,.10,25}, -- provisional dry click
  skeletonDeath={"9120804993",.30,1.25,.06,45}, -- provisional crack
  mobSwing={"7118966167",.25,1,.08,45},
- crystalShot={"158050602",.40,1.18,.06,80},
+ crystalShot={"9114588782",.22,1.38,.05,80},
  crystalSlash={"7118966167",.24,1.35,.08,55},
  beeSting={"139520673393967",.18,1.32,.04,30},
  chestOpen={"9120880880",.27,1,.04,0},
@@ -95,9 +99,9 @@ function S.play(key,at)
   if spatial then parent:Destroy() else sound:Destroy() end
  end
  sound.Ended:Once(cleanup); task.delay(20,cleanup); sound:Play()
- local duration=if key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 elseif key=="eat" then 1.1 elseif key=="treeSplinter" then .95 else nil
+ local duration=if key=="hookLaunch" or key=="hookLatch" or key=="hookRelease" then .40 elseif key=="hookPull" then .65 elseif key=="treeFall" then 4.15 elseif key=="woodBreak" then .85 elseif key=="door" or key=="gate" then 1.05 elseif key=="eat" then 1.1 elseif key=="treeSplinter" then .95 elseif key=="crystalHit" then .55 elseif key=="crystalBreak" then 1.25 elseif key=="crystalShot" then .42 else nil
  if duration then
-  local fade=if key=="treeFall" then 1.3 else .35
+  local fade=if key=="treeFall" then 1.3 elseif key=="crystalHit" or key=="crystalShot" then .16 elseif key=="crystalBreak" then .30 else .35
   task.delay(duration-fade,function()
    if not finished and sound.Parent then Tween:Create(sound,TweenInfo.new(fade,Enum.EasingStyle.Linear),{Volume=0}):Play() end
   end)
@@ -106,7 +110,8 @@ function S.play(key,at)
 end
 task.spawn(function()
  local ids={}
- for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","hit","eat","treeLaunch","treeSplinter","rootCast","rootBurst","bootBoost","seagull"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
+ for _,key in ipairs({"click","bagOpen","bagClose","select","pickup","woodHit","stoneHit","crystalHit","crystalBreak","crystalShot","hit","eat","treeLaunch","treeSplinter","rootCast","rootBurst","bootBoost","seagull","hookLaunch","hookLatch","hookRelease","hookPull"}) do table.insert(ids,"rbxassetid://"..bank[key][1]) end
  pcall(function() Content:PreloadAsync(ids,function(id,status) if status~=Enum.AssetFetchStatus.Success then warn("Wilds SFX unavailable:",id,status) end end) end)
 end)
 return S
+

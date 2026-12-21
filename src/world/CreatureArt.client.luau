@@ -150,7 +150,7 @@ local function gelScale(e,base,motion,dt,now)
  return Vector3.new(spread,e.squash,spread)
 end
 local function animateUnderground(e,rig,base,motion,dt,now)
- local scale=gelScale(e,base,motion,dt,now)
+ local scale=gelScale(e,base,motion,dt,now)*(e.visualScale or 1)
  if rig.lights then
   local charged=motion=="heavy_crouch" or motion=="slam"
   local intensity=(if charged then 4.5 elseif motion=="crouch" then 3.6 else 2.1)+math.sin(now*(if charged then 10 else 4))*.45
@@ -298,12 +298,12 @@ local function animateSkeleton(e,r,base,motion,dt,now)
    spray(e,r.ra.root.CFrame*CFrame.new(0,-2.84,-.16),3)
   end
   r.snow.Transparency=if holding then 0 else 1
-  if holding then r.snow.Size=Vector3.one*(if throwing then .92 else .19+.73*smooth(e.motionAge/.77)) end
+  if holding then r.snow.Size=Vector3.one*(if throwing then .92 else .19+.73*smooth(e.motionAge/.77))*(e.visualScale or 1) end
  end
 end
 local function animateCarnivore(e,rig,motion,dt,now)
  local pos=e.pose.Position; local dir=e.pose.LookVector
- local anchor=e.model:GetAttribute("PlantAnchor") or pos+Vector3.new(0,8,0)
+ local anchor=if e.model:GetAttribute("SoulAlly") then pos-Vector3.new(0,2.5,0)-dir*2 else e.model:GetAttribute("PlantAnchor") or pos+Vector3.new(0,8,0)
  local dead=motion=="death"
  local clock=now+e.seed
  local winding=motion=="windup"
@@ -349,11 +349,17 @@ local function build(state,high)
  state.art=m
  state.detail=high; state.step=0; state.fresh=true
  state.rig=if state.kind=="carnivore" then makeCarnivore(m,high) elseif state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton",skeletonTemplate) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
+ local ally=state.model:GetAttribute("SummonedAlly")==true; local spectral=state.model:GetAttribute("SoulAlly")==true; state.visualScale=state.model:GetAttribute("AllyScale") or 1
+ if ally and state.kind~="slime" and state.kind~="cave_slime" and state.kind~="abyss_slime" then m:ScaleTo(state.visualScale) end
+ if spectral then for _,p in ipairs(m:GetDescendants()) do
+  if p:IsA("BasePart") and p.Transparency<.95 then p.Color=p.Color:Lerp(Color3.fromRGB(77,183,230),.72); p.Transparency=math.max(p.Transparency,.22); if p:IsA("MeshPart") then p.TextureID="" end; for _,c in ipairs(p:GetChildren()) do if c:IsA("SurfaceAppearance") or c:IsA("Decal") or c:IsA("Texture") then c:Destroy() elseif c:IsA("SpecialMesh") then c.TextureId="" end end
+  elseif p:IsA("PointLight") then p.Color=Color3.fromRGB(114,209,255); p.Range=10 elseif p:IsA("ParticleEmitter") then p.Color=ColorSequence.new(Color3.fromRGB(101,204,255)); p.Rate=5 end
+ end end
  local flash=Instance.new("Highlight"); flash.Name="HitFlash"; flash.Adornee=m; flash.DepthMode=Enum.HighlightDepthMode.Occluded; flash.FillColor=Color3.fromHex("#ffba93"); flash.FillTransparency=.27; flash.OutlineTransparency=1; flash.Enabled=false; flash.Parent=m; state.flash=flash
  m.Parent=localFolder
  local bar=Instance.new("BillboardGui"); bar.Name="CreatureHealth"; bar.Adornee=state.root; bar.Size=UDim2.fromOffset(68,15); bar.StudsOffsetWorldSpace=Vector3.new(0,if state.kind=="hare" then 3.1 elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then 4.3 elseif state.kind=="boar" then 3.2 elseif state.kind=="abyss_slime" then 7.8 else 2.2,0); bar.MaxDistance=55; bar.AlwaysOnTop=false; bar.Enabled=false; bar.Parent=m
  local bg=Instance.new("Frame"); bg.Size=UDim2.fromScale(1,.42); bg.BackgroundColor3=Color3.fromRGB(39,29,25); bg.BorderSizePixel=0; bg.Parent=bar
- local fill=Instance.new("Frame"); fill.BackgroundColor3=Color3.fromRGB(184,70,55); fill.BorderSizePixel=0; fill.Size=UDim2.fromScale(1,1); fill.Parent=bg
+ local fill=Instance.new("Frame"); fill.BackgroundColor3=if ally then Color3.fromRGB(82,178,192) else Color3.fromRGB(184,70,55); fill.BorderSizePixel=0; fill.Size=UDim2.fromScale(1,1); fill.Parent=bg
  local label=Instance.new("TextLabel"); label.Size=UDim2.fromScale(1,.58); label.Position=UDim2.fromScale(0,.42); label.BackgroundTransparency=1; label.TextColor3=Color3.fromRGB(250,240,220); label.TextStrokeTransparency=.3; label.Font=Enum.Font.GothamBold; label.TextSize=10; label.Parent=bar
  state.bar=bar; state.fill=fill; state.label=label
 end
@@ -455,7 +461,7 @@ Run.RenderStepped:Connect(function(dt)
   if e.kind=="carnivore" then animateCarnivore(e,rig,motion,dt,now)
   elseif e.kind=="cave_slime" or e.kind=="abyss_slime" then animateUnderground(e,rig,base,motion,dt,now)
   elseif e.kind=="slime" then
-   local scale=gelScale(e,base,motion,dt,now)
+   local scale=gelScale(e,base,motion,dt,now)*(e.visualScale or 1)
    -- Each original triangle is transformed relative to the ground, never the hitbox.
    -- Recompute wedge geometry only when the shape actually changes. Rigid transforms use BulkMoveTo.
    local changed=not rig.cachedScale or math.abs(rig.cachedScale-e.squash)>.018
@@ -475,5 +481,10 @@ Run.RenderStepped:Connect(function(dt)
   elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then animateSkeleton(e,rig,base,motion,dt,now)
   elseif e.kind=="penguin" then animatePenguin(e,rig,base,motion,dt,now)
   else animateHare(e,rig,base,motion,dt,now) end
+  if e.visualScale and e.visualScale~=1 and e.kind~="slime" and e.kind~="cave_slime" and e.kind~="abyss_slime" then
+   -- Group roots use the original animation poses; the model scale handles welded geometry.
+   for _,part in ipairs(e.art:GetDescendants()) do if part:IsA("BasePart") and part.Anchored then local localPose=base:ToObjectSpace(part.CFrame); part.CFrame=base*CFrame.new(localPose.Position*e.visualScale)*localPose.Rotation end end
+  end
  end
 end)
+

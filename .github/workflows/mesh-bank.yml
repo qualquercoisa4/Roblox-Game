@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [boss]
+        family: [minor]
     steps:
       - uses: actions/checkout@v4
         with:

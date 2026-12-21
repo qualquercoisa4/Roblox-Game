@@ -424,3 +424,6 @@ Approved calibrated Model asset 126896862016487; first successful LAB publish v3
 
 ### LAB — galeria dos bancos de malhas (2026-12-21)
 - Comparação sob demanda das 27 variantes nos seis bancos importados da versão privada (javali, lebre, pinguim, árvores, slime, planta carnívora, abelha e Forest King/árvores especiais). Dois exemplares locais, sem interface sobre os modelos; comandos físicos próximos à entrada. Contagem no painel físico, triângulos das malhas importadas, não das partes auxiliares. Movimento sincronizado, sem combate ou efeitos. O LAB continua isolado da versão principal.
+
+### LAB — slime exterior correction (2026-12-21)
+The imported slime high/low meshes now use outward-facing triangles and normals, still 80/24 triangles. All other minor-bank geometry and the LAB catacomb entrance are unchanged. New approved bank: 81908745906442.

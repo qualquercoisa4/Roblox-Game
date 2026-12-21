@@ -4,6 +4,7 @@ on:
     branches: [weapons-lab]
     paths:
       - 'src/lab/**'
+      - 'src/shared/MeshBankAssets.luau'
       - 'weapons-lab.project.json'
       - 'deploy/publish_lab.py'
       - 'deploy/upload_mesh_lab.py'

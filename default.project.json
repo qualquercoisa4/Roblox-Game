@@ -149,6 +149,18 @@
       },
       "LocalShards": {
         "$path": "src/shared/LocalShards.luau"
+      },
+      "MeshBank": {
+        "$path": "src/shared/MeshBank.luau"
+      },
+      "MeshBankAssets": {
+        "$path": "src/shared/MeshBankAssets.luau"
+      },
+      "MeshBankManifest": {
+        "$path": "src/shared/MeshBankManifest.luau"
+      },
+      "BakedCreatureRig": {
+        "$path": "src/shared/BakedCreatureRig.luau"
       }
     },
     "ServerScriptService": {

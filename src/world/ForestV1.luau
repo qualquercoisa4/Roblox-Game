@@ -1,6 +1,8 @@
 -- Frozen vegetation algorithm v1. Do not change RNG sequence or tree IDs.
 -- Shared low-poly forest prototypes. No uploaded assets or per-tree scripts.
 local Forest={}
+-- Render-only optional mesh path; generator placement and collision unchanged.
+local Bank=require(game:GetService("ReplicatedStorage"):WaitForChild("MeshBank"))
 local SIZE=64
 local palettes={
 	{bark=Color3.fromRGB(91,68,45),leaf=Color3.fromRGB(67,103,44),light=Color3.fromRGB(91,130,54),dark=Color3.fromRGB(49,82,39)},
@@ -189,6 +191,7 @@ function Forest.planted(id,position,variant,yaw,stage)
  local template=templates[variant] or templates[1]
  if not template then return nil end
  local m=template:Clone(); m.Name=id
+ Bank.tree(m,"tree"..tostring(variant or 1),true)
  m:ScaleTo(.06+.94*(stage/20)^1.25)
  m:PivotTo(CFrame.new(position)*CFrame.Angles(0,yaw,0))
  m:SetAttribute("PlantedStage",stage)
@@ -245,6 +248,7 @@ function Forest.populate(parent,cx,cz,seedX,seedZ,height,allowTree,biomeAt)
    if snowKeep and (not allowTree or allowTree(x,z)) then
 				local m=(if snow then snowyPine else templates[variant]):Clone()
 				m.Name=string.format("Tree_%d_%d_%d_%d",cx,cz,ix,iz)
+                Bank.tree(m,"tree"..tostring(if snow then 5 else variant),true)
 				m:ScaleTo(scale)
 				m:PivotTo(CFrame.new(x,ground(x,z)-.65,z)*CFrame.Angles(0,yaw,0))
 				m.Parent=parent
@@ -318,7 +322,9 @@ function Forest.decorative(variant,position,scale,yaw,distant)
  end
  local m=decorativeTemplates[key]:Clone()
  m.Name="LobbyForestTree"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ if not distant then Bank.tree(m,"tree"..tostring(variant or 1),true) end
  m:ScaleTo(scale); m:PivotTo(CFrame.new(position)*CFrame.Angles(0,yaw,0))
  return m
 end
 return Forest
+

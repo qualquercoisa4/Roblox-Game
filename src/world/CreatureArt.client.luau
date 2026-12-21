@@ -9,6 +9,7 @@ local states={}
 local Selection=require(RS:WaitForChild("CosmeticSelection"))
 local Cosmetics=require(RS:WaitForChild("CreatureCosmetics"))
 local Models=require(RS:WaitForChild("CreatureModels"))
+local Baked=require(RS:WaitForChild("BakedCreatureRig"))
 local part=Models.part
 local makeHare=Models.makeHare
 local makePenguin=Models.makePenguin
@@ -350,8 +351,12 @@ local function build(state,high)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  state.art=m
  state.detail=high; state.step=0; state.fresh=true
- state.rig=if state.kind=="carnivore" then makeCarnivore(m,high) elseif state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton",skeletonTemplate) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  local item=Selection.creature(state.model,state.kind); state.skin=item and item.id
+ local useMesh=not item and not state.model:GetAttribute("SoulAlly") and (state.model:GetAttribute("AllyScale") or 1)==1
+ state.rig=if useMesh then Baked.make(m,state.kind,state.variant,high,part) else nil
+ if not state.rig then
+ state.rig=if state.kind=="carnivore" then makeCarnivore(m,high) elseif state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton",skeletonTemplate) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
+ end
  if item then Cosmetics.paint(m,item); Cosmetics.decorate(m,item,state.rig) end
  local ally=state.model:GetAttribute("SummonedAlly")==true; local spectral=state.model:GetAttribute("SoulAlly")==true; state.visualScale=state.model:GetAttribute("AllyScale") or 1
  if ally and state.kind~="slime" and state.kind~="cave_slime" and state.kind~="abyss_slime" then m:ScaleTo(state.visualScale) end
@@ -422,7 +427,8 @@ Run.RenderStepped:Connect(function(dt)
    else
     changeLOD=r.e.detail~=high and (r.d<45 or r.d>65 or i>6)
    end
-   local upgrade=(r.e.kind=="skeleton" or r.e.kind=="frozen_skeleton") and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
+   local bakedUpgrade=r.e.rig and not r.e.rig.baked and not r.e.skin and not r.e.model:GetAttribute("SoulAlly") and (r.e.model:GetAttribute("AllyScale") or 1)==1 and Baked.available(r.e.kind,r.e.variant,high)
+   local upgrade=bakedUpgrade or (r.e.kind=="skeleton" or r.e.kind=="frozen_skeleton") and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
    if r.d>145 then if r.e.art then destroy(r.e) end
    elseif made<2 and (not r.e.art or upgrade or changeLOD or (function() local item=Selection.creature(r.e.model,r.e.kind); return r.e.skin~=(item and item.id) end)()) then build(r.e,high); made+=1 end
   end
@@ -481,9 +487,9 @@ Run.RenderStepped:Connect(function(dt)
     for i,pose in ipairs(rig.poses) do rig.frames[i]=base*pose end
     workspace:BulkMoveTo(rig.parts,rig.frames,Enum.BulkMoveMode.FireCFrameChanged); rig.lastBase=base
    end
-  elseif e.kind=="boar" then animateBoar(e,rig,base,motion,dt,now)
+  elseif e.kind=="boar" then animateBoar(e,rig,base,motion,dt,now); if rig.baked then Baked.pose(rig) end
   elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then animateSkeleton(e,rig,base,motion,dt,now)
-  elseif e.kind=="penguin" then animatePenguin(e,rig,base,motion,dt,now)
+  elseif e.kind=="penguin" then animatePenguin(e,rig,base,motion,dt,now); if rig.baked then Baked.pose(rig) end
   else animateHare(e,rig,base,motion,dt,now) end
   if e.visualScale and e.visualScale~=1 and e.kind~="slime" and e.kind~="cave_slime" and e.kind~="abyss_slime" then
    -- Group roots use the original animation poses; the model scale handles welded geometry.
@@ -491,5 +497,6 @@ Run.RenderStepped:Connect(function(dt)
   end
  end
 end)
+
 
 

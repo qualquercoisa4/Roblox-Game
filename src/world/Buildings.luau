@@ -99,6 +99,33 @@ local function refreshFences(id,e)
  rebuildFence(id,e)
  for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end
 end
+-- Flat walls use one invisible broad-phase collider. Preserve the visual
+-- boards/masonry and all saved identifiers; openings, slopes and moving
+-- structures deliberately retain their original collision shapes.
+local function wallCollider(m)
+ local root=m:GetPivot()
+ local lo=Vector3.new(math.huge,math.huge,math.huge)
+ local hi=-lo; local solids={}
+ for _,p in ipairs(m:GetDescendants()) do
+  if p:IsA("BasePart") and p.CanCollide and not p:GetAttribute("Decor") then
+   -- Restrict to solid parts; visual decoration must not expand the hitbox.
+   local rel=root:ToObjectSpace(p.CFrame)
+   local h=p.Size/2
+   for x=-1,1,2 do for y=-1,1,2 do for z=-1,1,2 do
+    local v=rel:PointToWorldSpace(Vector3.new(h.X*x,h.Y*y,h.Z*z))
+    lo=Vector3.new(math.min(lo.X,v.X),math.min(lo.Y,v.Y),math.min(lo.Z,v.Z))
+    hi=Vector3.new(math.max(hi.X,v.X),math.max(hi.Y,v.Y),math.max(hi.Z,v.Z))
+   end end end
+   table.insert(solids,p)
+  end
+ end
+ if #solids==0 then return end
+ local box=Instance.new("Part"); box.Name="WallCollision"; box.Size=hi-lo
+ box.CFrame=root*CFrame.new((lo+hi)/2); box.Transparency=1; box.Anchored=true
+ box.CanCollide=true; box.CanQuery=true; box.CanTouch=false; box.CastShadow=false
+ box:SetAttribute("Invisible",true); box.Parent=m
+ for _,p in ipairs(solids) do p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end
+end
 local function spawn(id,e)
  if live[id] then return end
  local m=Shapes.make(e.kind); m.Name=id
@@ -116,6 +143,7 @@ local function spawn(id,e)
   p.CanCollide=not p:GetAttribute("Decor") and not p:IsA("Seat"); p.CanQuery=not p:GetAttribute("AtelierInlay"); p.CastShadow=not p:GetAttribute("Invisible")
   if p:IsA("Seat") then p.CanTouch=true; p.Disabled=false end
  end end
+ if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
  if e.kind=="campfire" and m.PrimaryPart then
@@ -352,6 +380,7 @@ function B.lit(at)
  return false
 end
 return B
+
 
 
 

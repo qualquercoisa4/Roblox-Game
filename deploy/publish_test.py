@@ -213,6 +213,15 @@ subprocess.run(["python3","tests/check_vegetation_bank.py"],check=True)
 # Capture-only run, after the normal Luau regressions. No Roblox calls or writes.
 if os.environ.get("GITHUB_EVENT_PATH"):
     event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[stage-construction]" in (event.get("head_commit") or {}).get("message",""):
+        # Reproducible offline review artifacts; no Roblox upload or place publication.
+        subprocess.run(["/tmp/lune-bin/lune","run","deploy/capture_construction_catalog.luau"],check=True)
+        subprocess.run(["python3","-m","pip","install","--quiet","numpy","Pillow"],check=True)
+        subprocess.run(["python3","deploy/export_construction_boxes.py","mesh-capture/construction.json","mesh-capture/construction-banks"],check=True)
+        build("world.project.json","Survival.rbxl")
+        build("default.project.json","Lobby.rbxl")
+        summary("Construction candidate generation and builds complete; no place published.")
+        raise SystemExit(0)
     if "[capture-construction]" in (event.get("head_commit") or {}).get("message",""):
         import gzip,base64
         subprocess.run(["/tmp/lune-bin/lune","run","deploy/capture_construction_catalog.luau"],check=True)

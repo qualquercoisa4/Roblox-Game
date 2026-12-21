@@ -25,42 +25,8 @@ local function crownParts(m,cf,sx,sy,sz,col)
   wedge(m,"CanopySlope",Vector3.new(x*.94,sy*.78,z*.50),cf*CFrame.Angles(0,a,0)*CFrame.new(0,sy*.07,-z*.25),col:Lerp(greens[j%4+1],.28),Enum.Material.LeafyGrass,true)
  end
 end
--- Bake only three reusable, color-preserving crown shapes. The source
--- wedges are axis-aligned in crown space, so scaling a baked union on
--- each local axis reproduces the original procedural proportions.
--- Do not union the trunk, branches, vines, hive, or any queryable part.
-local crownTemplates={}
-local function crownTemplate(col)
- local cached=crownTemplates[col]
- if cached~=nil then return cached end
- -- Cache failures too: no repeated CSG work in generated chunks.
- crownTemplates[col]=false
- local source=Instance.new("Model")
- crownParts(source,CFrame.identity,10,10,10,col)
- local pieces=source:GetChildren()
- local main=source:FindFirstChild("Canopy")
- local others={}
- for _,p in ipairs(pieces) do if p~=main then table.insert(others,p) end end
- local result
- local ok,err=pcall(function()
-  result=main:UnionAsync(others,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Precise)
-  assert(result and result:IsA("UnionOperation"),"No union")
-  -- Reject any unexpected orientation: anisotropic scaling assumes
-  -- the original crown axes, rather than rotating or shearing the tree.
-  assert(result.CFrame.RightVector:Dot(Vector3.xAxis)>.9999 and result.CFrame.UpVector:Dot(Vector3.yAxis)>.9999,"Unexpected crown axes")
-  result.Name="Canopy"; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
-  result.Anchored=true; result.CanCollide=false; result.CanQuery=false; result.CanTouch=false
-  result.CastShadow=true; result.Reflectance=0
- end)
- source:Destroy()
- if not ok then
-  if result then result:Destroy() end
-  warn("Jungle crown union unavailable; preserving source parts:",err)
-  return false
- end
- crownTemplates[col]=result
- return result
-end
+-- Use the pre-baked crown bank; unavailable assets fall back to the exact
+-- source parts. Never run CSG at startup or while generating a chunk.
 local function crown(m,cf,sx,sy,sz,col)
  for i=1,3 do
   if col==greens[i] then
@@ -68,23 +34,6 @@ local function crown(m,cf,sx,sy,sz,col)
    if mesh then mesh.Name="Canopy"; mesh.Material=Enum.Material.LeafyGrass; return end
    break
   end
- end
- local template=crownTemplates[col]
- if template then
-  local part
-  local ok=pcall(function()
-   part=template:Clone()
-   local stretch=Vector3.new(sx,sy,sz)/10
-   local wanted=template.Size*stretch
-   part.Size=wanted
-   assert((part.Size-wanted).Magnitude<.01,"Unexpected crown size")
-   part.CFrame=cf*CFrame.new(template.Position*stretch)*template.CFrame.Rotation
-   part.Parent=m
-  end)
-  if ok then return end
-  if part then part:Destroy() end
-  -- If this client/server geometry cannot be resized, stop trying.
-  crownTemplates[col]=false; template:Destroy()
  end
  crownParts(m,cf,sx,sy,sz,col)
 end
@@ -98,58 +47,15 @@ local function shrubParts(parent,at,yaw,s)
  wedge(parent,"JungleShrub",Vector3.new(4,3,4)*s,cf,greens[2],Enum.Material.LeafyGrass,false)
  wedge(parent,"JungleShrub",Vector3.new(4,3,4)*s,cf*CFrame.Angles(0,math.pi,0),greens[1],Enum.Material.LeafyGrass,false)
 end
-local decorations={}
-local function decorationTemplate(name,builder)
- if decorations[name]~=nil then return decorations[name] end
- decorations[name]=false
- local m=Instance.new("Model")
- builder(m,Vector3.zero,0,1)
- local parts=m:GetChildren()
- local first=table.remove(parts,1)
- local result
- local ok,err=pcall(function()
-  result=first:UnionAsync(parts,Enum.CollisionFidelity.Box,Enum.RenderFidelity.Precise)
-  assert(result and result:IsA("UnionOperation"),"No decoration union")
-  result.Name=name; result.Material=Enum.Material.LeafyGrass; result.UsePartColor=false
-  result.Anchored=true; result.CanCollide=false; result.CanQuery=false; result.CanTouch=false; result.CastShadow=false
- end)
- m:Destroy()
- if not ok then
-  if result then result:Destroy() end
-  warn("Jungle decoration union unavailable:",err)
-  return false
- end
- decorations[name]=result; return result
-end
 local function decoration(parent,at,yaw,s,name,builder,keepOriginal)
  if not keepOriginal then
   local variant=if name=="JungleFern" then "jungleFern" else "jungleShrub"
   local mesh=Bank.clone("vegetation",variant,name,CFrame.new(at)*CFrame.Angles(0,yaw,0),parent,false,s)
   if mesh then mesh.Name=name; mesh.Material=Enum.Material.LeafyGrass; return end
-  local template=decorations[name]
-  if template then
-   local part
-   local ok=pcall(function()
-    part=template:Clone()
-    local size=template.Size*s; part.Size=size
-    assert((part.Size-size).Magnitude<.01,"Unexpected decoration size")
-    part.CFrame=CFrame.new(at)*CFrame.Angles(0,yaw,0)*CFrame.new(template.Position*s)*template.CFrame.Rotation
-    part.Parent=parent
-   end)
-   if ok then return end
-   if part then part:Destroy() end
-   decorations[name]=false; template:Destroy()
-  end
  end
  builder(parent,at,yaw,s)
 end
--- Warm the exact existing CSG fallback before any chunks are streamed.
--- Generated chunks only clone templates, or use source parts if baking failed.
-function J.init()
- for i=1,3 do crownTemplate(greens[i]); task.wait() end
- decorationTemplate("JungleShrub",shrubParts); task.wait()
- decorationTemplate("JungleFern",fernParts)
-end
+function J.init() end -- No runtime CSG or asynchronous geometry allocation.
 function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint,keepDecorationParts)
  local rng=Random.new(math.floor((cx*73856093+cz*19349663+sx*100000+sz*10000+531891)%2147483647))
  for ix=0,3 do for iz=0,3 do
@@ -167,10 +73,12 @@ function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint,keepDecorati
   local function at(x,y,z) return base:PointToWorldSpace(Vector3.new(x,y,z)) end
   local trunk=piece(m,"Trunk",Vector3.new(tall*.56,(if safe then oldR else r)*2,(if safe then oldR else r)*2),base*CFrame.new(0,tall*.28,0)*CFrame.Angles(0,0,math.pi/2),bark,Enum.Material.Wood,true,true,Enum.PartType.Cylinder)
   m.PrimaryPart=trunk; trunk.PivotOffset=trunk.CFrame:ToObjectSpace(base)
-  if safe then
-   trunk.Transparency=1
-   piece(m,"Bark",Vector3.new(tall*.56,r*2,r*2),trunk.CFrame,bark,Enum.Material.Wood,false,false,Enum.PartType.Cylinder)
-  end
+  -- Keep the original visible cylinder and harvesting pivot. Physics uses a
+  -- single invisible box with the same dimensions (including protected worlds).
+  trunk.Transparency=1; trunk.CastShadow=false
+  if not safe then trunk.Shape=Enum.PartType.Block end -- retain historical protected footprint
+  local visible=piece(m,"Bark",Vector3.new(tall*.56,r*2,r*2),trunk.CFrame,bark,Enum.Material.Wood,false,false,Enum.PartType.Cylinder)
+  visible.CastShadow=true
   branch(m,at(0,tall*.53,0),at(1.3,tall*.93,-.8),r*.66,false)
   for j=1,3 do
    local a=j*math.pi*2/3+.25*math.sin(ix+iz+j)
@@ -213,4 +121,5 @@ function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint,keepDecorati
  end
 end
 return J
+
 

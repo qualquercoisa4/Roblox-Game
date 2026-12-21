@@ -194,6 +194,7 @@ function M.tree(model,key,shadow)
   if not p:IsA("BasePart") then continue end
   if p==model.PrimaryPart or p.CanCollide or p.CanQuery or p.CanTouch then
    p.Transparency=1; p.CastShadow=false
+   if p==model.PrimaryPart and p:IsA("Part") and p.Shape==Enum.PartType.Cylinder then p.Shape=Enum.PartType.Block end
   elseif p.Name=="Wood" or p.Name=="Crown" or p.Name=="CanopySlope" or p.Name=="Canopy" then
    p:Destroy()
   end
@@ -202,4 +203,5 @@ function M.tree(model,key,shadow)
  return true
 end
 return M
+
 

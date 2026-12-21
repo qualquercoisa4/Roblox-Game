@@ -96,3 +96,5 @@ jobs:
           path: |
             *.rbxl
             world-place-id.txt
+            mesh-capture/construction-banks/**
+

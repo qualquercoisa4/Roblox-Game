@@ -378,8 +378,34 @@
       },
       "MeshGalleryClient": {
         "$path": "src/lab/MeshGalleryClient.luau"
+      },
+      "MeshBank": {
+        "$path": "src/shared/MeshBank.luau"
+      },
+      "MeshBankManifest": {
+        "$path": "src/shared/MeshBankManifest.luau"
+      },
+      "MeshBankAssets": {
+        "$path": "src/shared/MeshBankAssets.luau"
+      },
+      "BakedCreatureRig": {
+        "$path": "src/shared/BakedCreatureRig.luau"
+      },
+      "CreatureModels": {
+        "$path": "src/shared/CreatureModels.luau"
+      },
+      "GalleryCreatureMotion": {
+        "$path": "src/lab/GalleryCreatureMotion.luau"
+      },
+      "GalleryKingMotion": {
+        "$path": "src/lab/GalleryKingMotion.luau"
+      },
+      "GalleryOriginalKingArt": {
+        "$path": "src/lab/GalleryOriginalKingArt.luau"
+      },
+      "GalleryOptimizedKingArt": {
+        "$path": "src/lab/GalleryOptimizedKingArt.luau"
       }
     }
   }
 }
-

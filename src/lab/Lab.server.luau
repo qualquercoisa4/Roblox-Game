@@ -148,7 +148,7 @@ remote.OnServerEvent:Connect(function(p,action,id)
   if not workspace:GetAttribute("LabMeshReady") then respond(p,"Galeria de malhas ainda indisponível. O restante do LAB está funcionando."); return end
   p.Character:PivotTo(CFrame.lookAt(V(-81,groundAt(-81,-11)+4,-11),V(-81,4,19)))
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
-  respond(p,"Comparação de malhas: javali e árvore.")
+  respond(p,"Galeria de malhas.")
  elseif action=="desert" and p.Character then
   p.Character:PivotTo(CFrame.new(Desert.Arrival,Vector3.new(66,groundAt(66,-88)+4,-88)))
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
@@ -202,5 +202,6 @@ task.spawn(function()
   task.wait(.5)
  end
 end)
+
 
 

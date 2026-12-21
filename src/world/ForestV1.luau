@@ -248,4 +248,9 @@ function Forest.decorative(variant,position,scale,yaw,distant)
  m:ScaleTo(scale); m:PivotTo(CFrame.new(position)*CFrame.Angles(0,yaw,0))
  return m
 end
+-- LAB source geometry, before conversion or any native CSG.
+function Forest.galleryTree(variant,snow)
+ return treeTemplate(variant,snow)
+end
 return Forest
+

@@ -10,6 +10,8 @@ local swarms={}
 local sides={-1,1}
 local gold=Color3.fromRGB(213,151,37); local dark=Color3.fromRGB(48,37,29); local pale=Color3.fromRGB(205,230,218)
 local rig=require(game:GetService("ReplicatedStorage"):WaitForChild("CreatureModels")).bee
+local Bank=require(RS:WaitForChild("MeshBank"))
+local function bakedBody(m) return Bank.clone("minor","bee","Root",CFrame.identity,m,false) end
 local function add(m)
  if not m.Parent then return end
  if m:IsA("BasePart") and m.Name=="BeeStingerProjectile" then
@@ -75,9 +77,9 @@ Run.RenderStepped:Connect(function()
    continue
   end
   local skin=Selection.creature(m,"bee_summon")
-  if e.art and e.skin~=(skin and skin.id) then e.art:Destroy(); e.art=nil end
+  if e.art and (e.skin~=(skin and skin.id) or (not skin and not e.art:GetAttribute("BakedBee") and Bank.available("minor","bee"))) then e.art:Destroy(); e.art=nil end
   if not e.art then
-   e.art,e.wings,e.pollen=rig(); e.pose=target; e.last=now-.1
+   e.art,e.wings,e.pollen=rig(if not skin and Bank.available("minor","bee") then bakedBody else nil); e.pose=target; e.last=now-.1
    e.skin=skin and skin.id
    if skin then Cosmetics.paint(e.art,skin); Cosmetics.decorate(e.art,skin) end
    e.art:PivotTo(target); e.art.Parent=workspace
@@ -115,4 +117,5 @@ Run.RenderStepped:Connect(function()
   end
  end
 end)
+
 

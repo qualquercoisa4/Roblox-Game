@@ -17,7 +17,9 @@ function meta.__index(o,k)
  if k=="Position" and base[o._class] then return o._props.CFrame.Position end
  if k=="ClassName" then return o._class end
  local m=methods[k]; if m then return m end
- return o._props[k]
+ if o._props[k]~=nil then return o._props[k] end
+ for _,child in ipairs(o._children) do if child.Name==k then return child end end
+ return nil
 end
 function meta.__newindex(o,k,v)
  if k=="Parent" then
@@ -54,6 +56,8 @@ function methods:WaitForChild(n) return self:FindFirstChild(n) or inst("ModuleSc
 function methods:_rename(n) self.Name=n; return self end
 function methods:GetAttribute(k) return self._attrs[k] end
 function methods:SetAttribute(k,v) self._attrs[k]=v end
+function methods:AddTag(_) end
+function methods:RemoveTag(_) end
 function methods:GetAttributes() return table.clone(self._attrs) end
 function methods:IsDescendantOf(o) local p=self.Parent; while p do if p==o then return true end; p=p.Parent end; return false end
 function methods:FindFirstAncestorOfClass(n) local p=self.Parent; while p do if p:IsA(n) then return p end; p=p.Parent end; return nil end
@@ -117,6 +121,7 @@ local function captureTriangle(t)
 end
 local function module(n)
  n=if type(n)=="string" then n:match("([^/]+)$") else n.Name
+ if n=="MeshBank" then return {available=function() return false end,parts=function() return nil end,tree=function() return false end} end
  if cache[n] then return cache[n] end
  local path
  for _,dir in ipairs({"src/shared/","src/world/","src/lobby/"}) do if fs.isFile(dir..n..".luau") then path=dir..n..".luau"; break end end

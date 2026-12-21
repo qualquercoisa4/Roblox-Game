@@ -102,12 +102,14 @@ local function load(family,id)
 end
 if Run:IsServer() then
  if not root then root=Instance.new("Folder"); root.Name="BlankWildsMeshBank"; root.Parent=RS end
- for family,id in pairs(ids) do task.spawn(load,family,id) end
+ local lobby=game:GetService("ServerScriptService"):FindFirstChild("Lobby")~=nil
+ for family,id in pairs(ids) do if not lobby or family=="tree" then task.spawn(load,family,id) end end
 else
  task.spawn(function()
   root=RS:WaitForChild("BlankWildsMeshBank",45)
   if not root then return end
   local function preload(folder)
+   if folder.Name=="tree" then return end -- native server trees stream normally; no eager world-wide preload
    local spec=manifests[folder.Name]
    if not spec or ready[folder.Name] then return end
    local objects={}

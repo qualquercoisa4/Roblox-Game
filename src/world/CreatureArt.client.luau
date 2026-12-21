@@ -10,6 +10,7 @@ local Selection=require(RS:WaitForChild("CosmeticSelection"))
 local Cosmetics=require(RS:WaitForChild("CreatureCosmetics"))
 local Models=require(RS:WaitForChild("CreatureModels"))
 local Baked=require(RS:WaitForChild("BakedCreatureRig"))
+local Bank=require(RS:WaitForChild("MeshBank"))
 local part=Models.part
 local makeHare=Models.makeHare
 local makePenguin=Models.makePenguin
@@ -353,7 +354,19 @@ local function build(state,high)
  state.detail=high; state.step=0; state.fresh=true
  local item=Selection.creature(state.model,state.kind); state.skin=item and item.id
  local useMesh=not item and not state.model:GetAttribute("SoulAlly") and (state.model:GetAttribute("AllyScale") or 1)==1
- state.rig=if useMesh then Baked.make(m,state.kind,state.variant,high,part) else nil
+ state.rig=nil
+ if useMesh then
+  local suffix=if high then "_high" else "_low"
+  if state.kind=="carnivore" and Bank.available("minor","Carnivore"..suffix) then
+   state.rig=makeCarnivore(m,high,function(name,parent) return Bank.clone("minor","Carnivore"..suffix,name,CFrame.identity,parent,false) end)
+  elseif state.kind=="slime" and Bank.available("minor","Slime"..suffix) then
+   local p,offset=Bank.clone("minor","Slime"..suffix,"Root",CFrame.identity,m,false)
+   if p then
+    p.Color=Color3.fromHex("#75a84b"):Lerp(Color3.fromHex("#98bc5d"),state.variant*.65)
+    state.rig={baked=true,gel=p,restSize=p.Size,offset=offset}
+   end
+  else state.rig=Baked.make(m,state.kind,state.variant,high,part) end
+ end
  if not state.rig then
  state.rig=if state.kind=="carnivore" then makeCarnivore(m,high) elseif state.kind=="cave_slime" or state.kind=="abyss_slime" then makeUndergroundSlime(m,state.kind,state.model:GetAttribute("ContainedOre")) elseif state.kind=="slime" then makeSlime(m,state.variant,high) elseif state.kind=="boar" then makeBoar(m,state.variant,high) elseif state.kind=="skeleton" or state.kind=="frozen_skeleton" then makeSkeleton(m,state.kind=="frozen_skeleton",skeletonTemplate) elseif state.kind=="penguin" then makePenguin(m,state.variant,high) else makeHare(m,state.variant,high)
  end
@@ -427,7 +440,7 @@ Run.RenderStepped:Connect(function(dt)
    else
     changeLOD=r.e.detail~=high and (r.d<45 or r.d>65 or i>6)
    end
-   local bakedUpgrade=r.e.rig and not r.e.rig.baked and not r.e.skin and not r.e.model:GetAttribute("SoulAlly") and (r.e.model:GetAttribute("AllyScale") or 1)==1 and Baked.available(r.e.kind,r.e.variant,high)
+   local bakedUpgrade=r.e.rig and not r.e.rig.baked and not r.e.skin and not r.e.model:GetAttribute("SoulAlly") and (r.e.model:GetAttribute("AllyScale") or 1)==1 and (Baked.available(r.e.kind,r.e.variant,high) or (r.e.kind=="slime" and Bank.available("minor","Slime"..(if high then "_high" else "_low"))) or (r.e.kind=="carnivore" and Bank.available("minor","Carnivore"..(if high then "_high" else "_low"))))
    local upgrade=bakedUpgrade or (r.e.kind=="skeleton" or r.e.kind=="frozen_skeleton") and r.e.rig and not r.e.rig.official and skeletonTemplate~=nil
    if r.d>145 then if r.e.art then destroy(r.e) end
    elseif made<2 and (not r.e.art or upgrade or changeLOD or (function() local item=Selection.creature(r.e.model,r.e.kind); return r.e.skin~=(item and item.id) end)()) then build(r.e,high); made+=1 end
@@ -468,10 +481,15 @@ Run.RenderStepped:Connect(function(dt)
   e.bar.Enabled=type(hp)=="number" and type(max)=="number" and hp<max and hp>0 and age<6
   if e.bar.Enabled then e.fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); e.label.Text=string.format("%g / %g",math.floor(hp*10+.5)/10,max) end
   local rig=e.rig
-  if e.kind=="carnivore" then animateCarnivore(e,rig,motion,dt,now)
+  if e.kind=="carnivore" then animateCarnivore(e,rig,motion,dt,now); if rig.baked then Baked.pose(rig) end
   elseif e.kind=="cave_slime" or e.kind=="abyss_slime" then animateUnderground(e,rig,base,motion,dt,now)
   elseif e.kind=="slime" then
    local scale=gelScale(e,base,motion,dt,now)*(e.visualScale or 1)
+   if rig.gel then
+    local rot=rig.offset.Rotation
+    rig.gel.Size=rig.restSize*Vector3.new((rot.RightVector*scale).Magnitude,(rot.UpVector*scale).Magnitude,(rot.LookVector*scale).Magnitude)
+    rig.gel.CFrame=base*CFrame.new(rig.offset.Position*scale)*rot
+   else
    -- Each original triangle is transformed relative to the ground, never the hitbox.
    -- Recompute wedge geometry only when the shape actually changes. Rigid transforms use BulkMoveTo.
    local changed=not rig.cachedScale or math.abs(rig.cachedScale-e.squash)>.018
@@ -486,6 +504,7 @@ Run.RenderStepped:Connect(function(dt)
    if changed or not rig.lastBase or (base.Position-rig.lastBase.Position).Magnitude>.01 or base.LookVector:Dot(rig.lastBase.LookVector)<.9998 then
     for i,pose in ipairs(rig.poses) do rig.frames[i]=base*pose end
     workspace:BulkMoveTo(rig.parts,rig.frames,Enum.BulkMoveMode.FireCFrameChanged); rig.lastBase=base
+   end
    end
   elseif e.kind=="boar" then animateBoar(e,rig,base,motion,dt,now); if rig.baked then Baked.pose(rig) end
   elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then animateSkeleton(e,rig,base,motion,dt,now)

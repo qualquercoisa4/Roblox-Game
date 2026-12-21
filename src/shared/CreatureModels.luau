@@ -245,12 +245,22 @@ local function makeSkeleton(model,frozen,skeletonTemplate)
  return {torso=torso,head=head,ra=ra,la=la,rl=rl,ll=ll,sword=sword,snow=snow,official=template~=nil}
 end
 -- Faceted jaw shells pivot independently; the stem is a flexible client rig.
-local function makeCarnivore(model,high)
+local function makeCarnivore(model,high,bake)
  local rig={head=group(model,"Head"),upper=group(model,"UpperJaw"),lower=group(model,"LowerJaw"),stem={},open=0}
+ if bake then
+  local parts,offsets,owners,frames={},{},{},{}
+  for _,entry in ipairs({{"Head",rig.head},{"UpperJaw",rig.upper},{"LowerJaw",rig.lower}}) do
+   local mesh,pose=bake(entry[1],entry[2].root)
+   if not mesh then break end
+   table.insert(parts,mesh); table.insert(offsets,pose); table.insert(owners,entry[2].root); table.insert(frames,mesh.CFrame)
+  end
+  if #parts==3 then rig.baked=true; rig.parts=parts; rig.offsets=offsets; rig.owners=owners; rig.frames=frames
+  else for _,p in ipairs(parts) do p:Destroy() end end
+ end
  local green=Color3.fromRGB(57,121,49); local light=Color3.fromRGB(128,168,54); local red=Color3.fromRGB(145,47,77)
  local detail=if high then {7,4} else {5,3}
  local function facet(g,at,size,col,rx,ry,rz) attach(g,at,size,col,detail,rx,ry,rz) end
- facet(rig.head,Vector3.new(0,0,1.15),Vector3.new(4.5,4.25,3.7),green)
+ if not rig.baked then facet(rig.head,Vector3.new(0,0,1.15),Vector3.new(4.5,4.25,3.7),green) end
  -- Five pointed sepals give a readable silhouette with few facets.
  for i=1,5 do
   local theta=i*math.pi*2/5
@@ -262,8 +272,10 @@ local function makeCarnivore(model,high)
  end
  for _,jaw in ipairs({rig.upper,rig.lower}) do
   local sign=if jaw==rig.upper then 1 else -1
-  facet(jaw,Vector3.new(0,sign*.65,-1.40),Vector3.new(5.0,2.0,4.65),green)
-  facet(jaw,Vector3.new(0,sign*.13,-1.55),Vector3.new(4.30,.45,3.8),red)
+  if not rig.baked then
+   facet(jaw,Vector3.new(0,sign*.65,-1.40),Vector3.new(5.0,2.0,4.65),green)
+   facet(jaw,Vector3.new(0,sign*.13,-1.55),Vector3.new(4.30,.45,3.8),red)
+  end
   for i=1,5 do
    local angle=(i-3)*.52
    local x=math.sin(angle)*2.15; local z=-1.45-math.cos(angle)*1.85
@@ -281,7 +293,7 @@ local function makeCarnivore(model,high)
  end
  return rig
 end
-local function bee()
+local function bee(bake)
 local sides={-1,1}
 local gold=Color3.fromRGB(213,151,37); local dark=Color3.fromRGB(48,37,29); local pale=Color3.fromRGB(205,230,218)
 local function pivot(m)
@@ -292,16 +304,21 @@ local function shape(m,x,y,z,sx,sy,sz,col,n,r)
 end
 local function rig()
  local m=Instance.new("Model"); m.Name="LocalBeeArt"; pivot(m)
+ local baked=bake and bake(m)~=nil; if baked then m:SetAttribute("BakedBee",true) end
+ if not baked then
  shape(m,0,0,.52,1.78,1.45,2.1,gold,6,3)
  shape(m,0,0,.19,1.84,1.51,.55,dark,6,2)
  shape(m,0,0,.91,1.48,1.24,.45,dark,6,2)
  shape(m,0,.05,-.61,1.28,1.22,1.12,dark,6,3)
  shape(m,0,.10,-1.24,1.12,.97,.88,gold,6,3)
+ end
  local wings={}
  for _,side in ipairs(sides) do
+  if not baked then
   shape(m,side*.46,.18,-1.45,.37,.56,.48,dark,5,2)
   local a,b=Vector3.new(side*.24,.49,-1.4),Vector3.new(side*.46,.94,-1.63)
   local p=Instance.new("Part"); p.Name="Antenna"; p.Size=Vector3.new(.10,.10,(b-a).Magnitude); p.CFrame=CFrame.lookAt((a+b)*.5,b); p.Color=dark; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=m
+  end
   local w=Instance.new("Model"); w.Name="Wing"..side; pivot(w); w.Parent=m
   local u=Vector3.new(0,0,0); local v=Vector3.new(side*1.35,.07,-.65); local k=Vector3.new(side*2.05,.12,-.13); local d=Vector3.new(side*1.8,.04,.55); local e=Vector3.new(side*.6,0,.5)
   for _,t in ipairs({{u,v,k},{u,k,d},{u,d,e}}) do local tri=G.triangle(w,t[1],t[2],t[3],pale); if tri then tri[4].Transparency=.2; tri[5].Transparency=.2 end end
@@ -361,3 +378,4 @@ return {
  bee=bee,
  warrior=warrior,
 }
+

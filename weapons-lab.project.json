@@ -370,6 +370,9 @@
       "MeshLabData": {
         "$path": "src/lab/MeshLabData.luau"
       },
+      "MeshLabAlignment": {
+        "$path": "src/lab/MeshLabAlignment.luau"
+      },
       "MeshLabAsset": {
         "$path": "src/lab/MeshLabAsset.luau"
       },
@@ -379,3 +382,4 @@
     }
   }
 }
+

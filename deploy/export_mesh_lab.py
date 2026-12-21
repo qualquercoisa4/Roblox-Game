@@ -3,7 +3,7 @@ Run: blender -b --python export_mesh_lab.py -- OUTPUT_DIR
 Roblox coords (x,y,z) => Blender (x,-z,y). Each rigid boar joint is its own mesh.
 The upload GLB uses centered geometry; the OBJ/FBX are assembled in rest pose.
 """
-import bpy, math, sys, pathlib, json
+import bpy, bmesh, math, sys, pathlib, json, struct, collections, random
 from mathutils import Matrix, Vector
 from math import pi, sin, cos, radians
 out=pathlib.Path(sys.argv[sys.argv.index("--")+1] if "--" in sys.argv else "mesh-lab").resolve()
@@ -22,7 +22,7 @@ def bl(v): return V((v[0],-v[2],v[1]))
 B=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 class Group:
     def __init__(self,name,rest=I):
-        self.name=name; self.rest=rest.copy(); self.verts=[]; self.faces=[]; self.cols=[]; self.lookup={}
+        self.name=name; self.rest=rest.copy(); self.verts=[]; self.faces=[]; self.cols=[]; self.lookup={}; self.solids=[]; self.native=None; self.color=None
     def face(self,points,color,center):
         a,b,c=map(V,points)
         if (b-a).cross(c-a).length < 1e-8: return
@@ -34,7 +34,7 @@ class Group:
             f.append(self.lookup[k])
         self.faces.append(f); self.cols.append(tuple(round(c*255) for c in color))
     def ell(self,at,size,col,detail,rx=0,ry=0,rz=0):
-        p=mul(at); size=mul(size); pose=tr(p)@rot(rx,ry,rz)
+        start=len(self.faces); p=mul(at); size=mul(size); pose=tr(p)@rot(rx,ry,rz)
         sides,rings=detail
         def vertex(j,i):
             lat=-pi/2+pi*j/rings; a=2*pi*i/sides
@@ -45,10 +45,12 @@ class Group:
                 co=mix(col,white,.035*((i+j)%3))
                 if j>0: self.face((a,b,c),co,p)
                 if j<rings-1: self.face((b,d,c),mix(co,black,.025),p)
+        self.solids.append((start,len(self.faces)))
     def poly(self,verts,faces,col,pose=I):
-        points=[pose@V(p) for p in verts]; center=sum(points,V((0,0,0)))/len(points)
+        start=len(self.faces); points=[pose@V(p) for p in verts]; center=sum(points,V((0,0,0)))/len(points)
         for f in faces:
             for i in range(1,len(f)-1): self.face((points[f[0]],points[f[i]],points[f[i+1]]),col,center)
+        self.solids.append((start,len(self.faces)))
     def box(self,size,pose,col,wedge=False):
         x,y,z=(s/2 for s in size)
         if wedge:
@@ -61,7 +63,7 @@ class Group:
     def limb(self,a,b,r,col):
         a,b=V(a),V(b); d=(b-a).normalized(); u=d.cross(V((0,0,1))).normalized()
         if u.length<.1: u=d.cross(V((1,0,0))).normalized()
-        w=d.cross(u).normalized(); n=16
+        w=d.cross(u).normalized(); n=32
         vs=[tuple(p+r*(cos(2*pi*j/n)*u+sin(2*pi*j/n)*w)) for p in (a,b) for j in range(n)]
         fs=[tuple(range(n)),tuple(range(n,2*n))]+[(j,(j+1)%n,(j+1)%n+n,j+n) for j in range(n)]
         self.poly(vs,fs,col)
@@ -118,7 +120,84 @@ def make_tree():
             leaves.box(size,pose@tr(offset)@rot(0,angle,0),col,True)
     crown((-7,24,2),19,13,17,.34,.16); crown((7,26,-2),18,12,16,-.44,0); crown((-1.2,30,1.1),17,14,18,.92,0)
     return [wood,leaves]
-boar=make_boar(); tree=make_tree(); groups=boar+tree
+boar=make_boar(); tree=make_tree()
+# Boolean-union the original closed convex solids, preserving each source face color.
+# Rigid limbs remain separate for animation; shared exterior boundaries are not doubled.
+all_colors=sorted({c for g in boar+tree for c in g.cols})
+color_index={c:i for i,c in enumerate(all_colors)}
+boolean_mats=[]
+for c in all_colors:
+    mat=bpy.data.materials.new("cut_"+"_".join(map(str,c)))
+    mat.diffuse_color=(*[x/255 for x in c],1)
+    boolean_mats.append(mat)
+def mesh_for_solid(g,start,end,order):
+    old=sorted({i for f in g.faces[start:end] for i in f})
+    idx={o:i for i,o in enumerate(old)}
+    mesh=bpy.data.meshes.new(g.name+"_solid")
+    verts=[V(g.verts[i]) for i in old]
+    if g.name=="BWCanopy":
+        # Wedges in the original share coplanar bottom and vertical side faces.
+        # Add a deterministic sub-stud offset/tilt and 1.2% expansion before
+        # Boolean union. This closes touching slivers while preserving the
+        # silhouette; the exported audit verifies no near-coplanar overlap.
+        center=sum(verts,V((0,0,0)))/len(verts)
+        rng=random.Random(23*73+order)
+        delta=V(tuple(rng.uniform(-.085,.085) for _ in range(3)))
+        orient=rot(*[rng.uniform(-.4,.4) for _ in range(3)]).to_3x3()
+        verts=[center+orient@((v-center)*1.012)+delta for v in verts]
+    mesh.from_pydata(verts,[],[[idx[i] for i in f] for f in g.faces[start:end]])
+    for mat in boolean_mats: mesh.materials.append(mat)
+    for f,c in zip(mesh.polygons,g.cols[start:end]): f.material_index=color_index[c]
+    mesh.update()
+    obj=bpy.data.objects.new(g.name+"_solid",mesh); bpy.context.collection.objects.link(obj)
+    return obj
+def unionize(g):
+    solids=[mesh_for_solid(g,a,b,i) for i,(a,b) in enumerate(g.solids)]
+    root=solids[0]; bpy.context.view_layer.objects.active=root
+    for obj in solids[1:]:
+        mod=root.modifiers.new("Exterior only","BOOLEAN"); mod.operation="UNION"; mod.solver="EXACT"; mod.object=obj
+        if hasattr(mod,"material_mode"): mod.material_mode="INDEX"
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(obj,do_unlink=True)
+    bm=bmesh.new(); bm.from_mesh(root.data)
+    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=0.000005)
+    bmesh.ops.dissolve_degenerate(bm,edges=list(bm.edges),dist=0.000001)
+    # Repair microscopic boolean boundary loops before triangulation.
+    if g.name=="BWCanopy":
+        boundary=[e for e in bm.edges if e.is_boundary]
+        if boundary: bmesh.ops.holes_fill(bm,edges=boundary,sides=0)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.to_mesh(root.data); bm.free(); root.data.update()
+    outg=Group(g.name,g.rest)
+    outg.verts=[tuple(round(v,7) for v in x.co) for x in root.data.vertices]
+    seen=set()
+    for poly in root.data.polygons:
+        f=tuple(poly.vertices); key=tuple(sorted(f))
+        if len(f)!=3 or key in seen: continue
+        seen.add(key); outg.faces.append(f); outg.cols.append(all_colors[poly.material_index])
+    # Count non-manifold edges before splitting native material patches.
+    edges=collections.Counter(tuple(sorted((f[i],f[(i+1)%3]))) for f in outg.faces for i in range(3))
+    bad=sum(v!=2 for v in edges.values())
+    print("UNION",g.name,len(g.faces),"->",len(outg.faces),"triangles; irregular edges",bad,flush=True)
+    oldc,olds=g.bounds(); newc,news=outg.bounds()
+    print("BOUNDS",g.name,(oldc-newc).length,(olds-news).length,flush=True); assert (oldc-newc).length<.22 and (olds-news).length<.65, "Silhouette bounds changed for "+g.name
+    assert bad==0, "Nonmanifold exterior "+g.name
+    bpy.data.objects.remove(root,do_unlink=True)
+    return outg
+def native_split(g,material,prefix):
+    groups=[]
+    for i,c in enumerate(sorted(set(g.cols)),1):
+        select=[f for f,col in zip(g.faces,g.cols) if col==c]
+        old=sorted({j for f in select for j in f}); idx={j:k for k,j in enumerate(old)}
+        p=Group(prefix+str(i) if prefix=="BWLeaf" else prefix,g.rest)
+        p.verts=[g.verts[j] for j in old]; p.faces=[tuple(idx[j] for j in f) for f in select]; p.cols=[c]*len(select)
+        p.native=material; p.color=c; groups.append(p)
+    return groups
+boar=[unionize(g) for g in boar]
+wood,canopy=[unionize(g) for g in tree]
+tree=native_split(wood,"Wood","BWTrunk")+native_split(canopy,"LeafyGrass","BWLeaf")
+groups=boar+tree
 # One padded, embedded palette means one material per joint and no material splits.
 colors=sorted({c for g in groups for c in g.cols}); cmap={c:i for i,c in enumerate(colors)}
 import math
@@ -133,16 +212,29 @@ img.pixels.foreach_set(pixels); img.filepath_raw=str(out/"palette.png"); img.fil
 mat=bpy.data.materials.new("BW_Palette"); mat.use_nodes=True
 nodes=mat.node_tree.nodes; shader=nodes.get("Principled BSDF"); shader.inputs["Roughness"].default_value=.92
 texture=nodes.new("ShaderNodeTexImage"); texture.image=img; texture.interpolation='Closest'; mat.node_tree.links.new(texture.outputs["Color"],shader.inputs["Base Color"])
+native_mats={}
+for g in tree:
+    m=bpy.data.materials.new(g.name+"_Native"); m.diffuse_color=(*[x/255 for x in g.color],1); m.use_nodes=True
+    node=m.node_tree.nodes.get("Principled BSDF"); node.inputs["Base Color"].default_value=m.diffuse_color; node.inputs["Roughness"].default_value=.95
+    native_mats[g.name]=m
+def upload_pos(name,index):
+    # Four non-collinear center locations recover importer rotation, scale and translation.
+    anchors={"BWBody":(0,0,0),"BWHead":(70,0,0),"BWEar1":(0,70,0),"BWEar2":(0,0,70)}
+    return anchors.get(name,(70+60*(index%4),100+60*(index//4),100))
 def create(g,upload=False,index=0):
     center,size=g.bounds(); vertices=[bl(V(v)-center if upload else V(v)) for v in g.verts]
-    mesh=bpy.data.meshes.new(g.name); mesh.from_pydata(vertices,[],g.faces); mesh.materials.append(mat); mesh.update()
+    mesh=bpy.data.meshes.new(g.name); mesh.from_pydata(vertices,[],g.faces); mesh.materials.append(native_mats[g.name] if g.native else mat); mesh.update()
     uv=mesh.uv_layers.new(name="Color")
     for poly,c in zip(mesh.polygons,g.cols):
         idx=cmap[c]; p=((idx%n+.5)/n,(idx//n+.5)/n)
-        for li in poly.loop_indices: uv.data[li].uv=p
+        for li in poly.loop_indices:
+            if g.native:
+                # Nondegenerate UV projection in world-scale studs for external editing.
+                v=mesh.vertices[mesh.loops[li].vertex_index].co; nrm=poly.normal; ax=max(range(3),key=lambda i:abs(nrm[i])); a,b=[i for i in range(3) if i!=ax]; uv.data[li].uv=(v[a]/4,v[b]/4)
+            else: uv.data[li].uv=p
         poly.use_smooth=False
     ob=bpy.data.objects.new(g.name,mesh); bpy.context.collection.objects.link(ob)
-    if upload: ob.location=(index*45,0,0) # separately positioned, each true local orientation; runtime ignores position
+    if upload: ob.location=bl(V(upload_pos(g.name,index))) # calibration axes are actual mesh centers
     else: ob.matrix_world=B@g.rest@B.inverted()
     return ob
 def clear():
@@ -158,9 +250,10 @@ clear()
 for i,g in enumerate(groups): create(g,True,i)
 bpy.ops.export_scene.gltf(filepath=str(out/"mesh_lab.glb"),export_format="GLB",export_yup=True,export_materials="EXPORT")
 meta={}
-for g in groups:
+for index,g in enumerate(groups):
     c,s=g.bounds()
-    meta[g.name]={"center":list(c),"size":list(s),"triangles":len(g.faces),"vertices":len(g.verts),"verts":g.verts,"faces":g.faces,"colors":g.cols}
+    meta[g.name]={"center":list(c),"size":list(s),"triangles":len(g.faces),"vertices":len(g.verts),"verts":g.verts,"faces":g.faces,"colors":g.cols,"upload":upload_pos(g.name,index),"native":g.native,"color":g.color,"rest":[list(row) for row in g.rest]}
 (out/"mesh_data.json").write_text(json.dumps(meta,separators=(",",":")))
 for key,gg in [("boar",boar),("tree",tree)]:
     print(key,len(gg),"meshes",sum(len(g.faces) for g in gg),"triangles")
+

@@ -146,7 +146,7 @@ remote.OnServerEvent:Connect(function(p,action,id)
   respond(p,if Survival.labArmor(p,id) then "Conjunto equipado." else "Conjunto indisponível.")
  elseif action=="meshGallery" and p.Character then
   if not workspace:GetAttribute("LabMeshReady") then respond(p,"Galeria de malhas ainda indisponível. O restante do LAB está funcionando."); return end
-  p.Character:PivotTo(CFrame.lookAt(V(-92,groundAt(-92,-11)+4,-11),V(-92,4,19)))
+  p.Character:PivotTo(CFrame.lookAt(V(-81,groundAt(-81,-11)+4,-11),V(-81,4,19)))
   local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
   respond(p,"Comparação de malhas: javali e árvore.")
  elseif action=="desert" and p.Character then
@@ -202,4 +202,5 @@ task.spawn(function()
   task.wait(.5)
  end
 end)
+
 

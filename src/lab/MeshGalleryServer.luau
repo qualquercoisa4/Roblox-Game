@@ -4,6 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Insert=game:GetService("InsertService")
 local data=require(RS:WaitForChild("MeshLabData"))
 local assetId=require(RS:WaitForChild("MeshLabAsset"))
+local Alignment=require(RS:WaitForChild("MeshLabAlignment"))
 local V=Vector3.new
 local M={}
 local function block(parent,name,size,pos,color,material)
@@ -29,20 +30,20 @@ function M.build(parent,Forest,groundAt)
  local tree=Forest.decorative(1,Vector3.zero,1,0,false); tree.Name="OriginalTree"
  for _,p in ipairs(tree:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanTouch=false; p.CanQuery=false end end
  tree.Parent=templates
- block(gallery,"ExhibitWalkway",V(8,.2,66),V(-92,groundAt(-92,23)+.1,23),Color3.fromRGB(91,94,96),Enum.Material.Cobblestone)
- for i,x in ipairs({-108,-76}) do
+ block(gallery,"ExhibitWalkway",V(8,.3,76),V(-81,groundAt(-81,26)+.15,26),Color3.fromRGB(91,94,96),Enum.Material.Cobblestone)
+ for i,x in ipairs({-104,-58}) do
   local isNew=i==2
-  for _,z in ipairs({12,44}) do
-   local ground=groundAt(x,z); local size=if z==12 then V(20,.6,15) else V(26,.6,25)
-   block(gallery,"StoneExhibit",size,V(x,ground+.30,z),Color3.fromRGB(119,126,124),Enum.Material.Slate)
+  for _,z in ipairs({12,54}) do
+   local ground=groundAt(x,z); local size=if z==12 then V(22,1.1,17) else V(34,1.1,33)
+   block(gallery,"StoneExhibit",size,V(x,ground+.65,z),Color3.fromRGB(119,126,124),Enum.Material.Slate)
    local trim=if isNew then Color3.fromRGB(86,128,110) else Color3.fromRGB(112,97,82)
-   block(gallery,"ExhibitTrim",V(size.X,.18,.34),V(x,ground+.65,z-size.Z/2+.15),trim,Enum.Material.WoodPlanks)
-   sign(gallery,V(x,ground+2.15,z+size.Z/2+.7),if isNew then "MALHA" else "ORIGINAL",if z==12 then "JAVALI" else "ÁRVORE")
-   local marker=block(gallery,if z==12 then (if isNew then "BoarNew" else "BoarOld") else (if isNew then "TreeNew" else "TreeOld"),V(.1,.1,.1),V(x,ground+.60,z),Color3.new(),Enum.Material.SmoothPlastic)
+   block(gallery,"ExhibitTrim",V(size.X,.18,.34),V(x,ground+1.28,z-size.Z/2+.15),trim,Enum.Material.WoodPlanks)
+   sign(gallery,V(x,ground+2.9,z+size.Z/2+1.3),if isNew then "MALHA" else "ORIGINAL",if z==12 then "JAVALI" else "ÁRVORE")
+   local marker=block(gallery,if z==12 then (if isNew then "BoarNew" else "BoarOld") else (if isNew then "TreeNew" else "TreeOld"),V(.1,.1,.1),V(x,ground+1.29,z),Color3.new(),Enum.Material.SmoothPlastic)
    marker.Transparency=1; marker.CanCollide=false; marker.CanQuery=false
   end
  end
- sign(gallery,V(-92,groundAt(-92,-6)+7.8,-5),"LAB DE MALHAS","Compare o original e a versão otimizada")
+ sign(gallery,V(-81,groundAt(-81,-6)+7.8,-5),"LAB DE MALHAS","Compare o original e a versão otimizada")
  templates:SetAttribute("AssetStatus",if assetId>0 then "Carregando asset" else "Sem asset publicado")
  if assetId<=0 then return end
  task.spawn(function()
@@ -50,32 +51,55 @@ function M.build(parent,Forest,groundAt)
    local ok,asset=pcall(function() return Insert:LoadAsset(assetId) end)
    if ok and asset then
     local found={}
+    local invalid=false
     for _,p in ipairs(asset:GetDescendants()) do
      if not p:IsA("MeshPart") then continue end
      local name=p.Name:match("^(BW%a+%d*)")
-     if not data[name] then continue end
-     if found[name]~=nil then if found[name] then found[name]:Destroy() end; found[name]=false; continue end
-     local expected=V(table.unpack(data[name].size))
-     -- Refuse incomplete / distorted import rather than silently mislabel a fake comparison.
-     if (p.Size.Unit-expected.Unit).Magnitude>.16 then continue end
-     if p.TextureID=="" and not p:FindFirstChildWhichIsA("SurfaceAppearance") then continue end
-     local clone=p:Clone(); clone.Name=name
-     for _,child in ipairs(clone:GetChildren()) do if not child:IsA("SurfaceAppearance") then child:Destroy() end end
-     clone.Size=expected; clone.CFrame=CFrame.identity; clone.Color=Color3.new(1,1,1); clone.Anchored=true; clone.CanCollide=false; clone.CanTouch=false; clone.CanQuery=false; clone.CastShadow=false
-     found[name]=clone
+     if not name or not data[name] then continue end
+     if found[name] then invalid=true; break end
+     found[name]=p
+    end
+    local result,err
+    if not invalid then result,err=Alignment.solve(found,data,Vector3,CFrame) else err="nomes duplicados" end
+    if result then
+     local folder=Instance.new("Folder"); folder.Name="ImportedMeshes"
+     for name,info in pairs(result) do
+      local d=data[name]
+      local clone=found[name]:Clone(); clone.Name=name
+      -- Root mesh color/material must match the original. SurfaceAppearance
+      -- replaces the native Roblox material; remove it from leaf & wood meshes.
+      local sa=clone:FindFirstChildWhichIsA("SurfaceAppearance")
+      local texture=clone.TextureID
+      if not d.native and texture=="" and sa then
+       local ok,id=pcall(function() return sa.ColorMap end)
+       if ok and type(id)=="string" then texture=id end
+      end
+      for _,child in ipairs(clone:GetChildren()) do
+       if child:IsA("SurfaceAppearance") and not d.native and texture=="" then continue end
+       child:Destroy()
+      end
+      if d.native then
+       clone.TextureID=""; clone.Material=Enum.Material[d.native]; clone.Color=Color3.fromRGB(table.unpack(d.color))
+      else
+       if texture~="" then clone.TextureID=texture end
+       if texture=="" and not clone:FindFirstChildWhichIsA("SurfaceAppearance") then invalid=true end
+       clone.Material=Enum.Material.SmoothPlastic; clone.Color=Color3.new(1,1,1)
+      end
+      clone.Size=info.size; clone.CFrame=info.rotation; clone.Anchored=true
+      clone.CanCollide=false; clone.CanTouch=false; clone.CanQuery=false; clone.CastShadow=false
+      clone.Parent=folder
+     end
+     if not invalid then
+      asset:Destroy(); folder.Parent=templates; templates:SetAttribute("AssetStatus","GLB calibrado"); return
+     end
+     folder:Destroy(); err="textura de javali ausente"
     end
     asset:Destroy()
-    local total=0; for name in pairs(data) do if found[name] then total+=1 end end
-    if total==11 then
-     local folder=Instance.new("Folder"); folder.Name="ImportedMeshes"
-     for name,p in pairs(found) do if p then p.Parent=folder end end
-     folder.Parent=templates; templates:SetAttribute("AssetStatus","GLB importado"); return
-    end
-    for _,p in pairs(found) do if p then p:Destroy() end end
-    templates:SetAttribute("AssetStatus","Importação incompleta ("..total.."/11)")
+    templates:SetAttribute("AssetStatus","Importação rejeitada: "..tostring(err))
    else templates:SetAttribute("AssetStatus","Asset indisponível / moderação") end
    task.wait(6*attempt)
   end
  end)
 end
 return M
+

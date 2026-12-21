@@ -55,6 +55,8 @@ jobs:
           /tmp/lune-bin/lune run tests/lab_polish.luau
           /tmp/lune-bin/lune run tests/desert_preview_lab.luau
           /tmp/lune-bin/lune run tests/mesh_gallery_spawn_lab.luau
+          /tmp/lune-bin/lune run tests/mesh_gallery_alignment_lab.luau
+          python3 tests/check_mesh_lab.py
       - name: Import original pilot mesh asset (one time)
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
@@ -82,4 +84,5 @@ jobs:
             weapons-lab-ids.json
             mesh-lab-asset.json
             assets/mesh-lab/
+
 

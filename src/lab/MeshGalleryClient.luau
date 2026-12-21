@@ -34,13 +34,16 @@ local function editable(name,objects)
  for i,f in ipairs(d.faces) do
   local a,b,c=f[1]+1,f[2]+1,f[3]+1
   local id=em:AddTriangle(ids[a],ids[b],ids[c]); local col=d.colors[i]
-  local key=table.concat(col,","); local cid=colors[key]
-  if not cid then cid=em:AddColor(Color3.fromRGB(table.unpack(col)),1); colors[key]=cid end
-  em:SetFaceColors(id,{cid,cid,cid})
+  if not d.native then
+   local key=table.concat(col,","); local cid=colors[key]
+   if not cid then cid=em:AddColor(Color3.fromRGB(table.unpack(col)),1); colors[key]=cid end
+   em:SetFaceColors(id,{cid,cid,cid})
+  end
   local n=(vertices[b]-vertices[a]):Cross(vertices[c]-vertices[a]).Unit
   local normal=em:AddNormal(n); em:SetFaceNormals(id,{normal,normal,normal})
  end
  local mesh=Assets:CreateMeshPartAsync(Content.fromObject(em),{CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=Enum.RenderFidelity.Precise})
+ mesh.Size=V(table.unpack(d.size)); mesh.CFrame=CFrame.identity
  return mesh
 end
 function G.start(makeBoar,animateBoar)
@@ -98,12 +101,19 @@ function G.start(makeBoar,animateBoar)
   local groups={BWBody=rig.body,BWHead=rig.head,BWTail=rig.tail}
   for i,g in ipairs(rig.ears) do groups["BWEar"..i]=g end
   for i,g in ipairs(rig.legs) do groups["BWLeg"..i]=g end
+  local bindings={}
   for name,g in pairs(groups) do
-   local p=assert(parts[name]); p.Name=name; p.Size=V(table.unpack(data[name].size))
-   p.Material=Enum.Material.SmoothPlastic; p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Color=Color3.new(1,1,1)
-   p.CFrame=g.root.CFrame*CF(V(table.unpack(data[name].center))); p.Parent=g.root
-   local weld=Instance.new("WeldConstraint"); weld.Part0=g.root; weld.Part1=p; weld.Parent=p
+   local p=assert(parts[name]); p.Name=name
+   local localPose=CF(V(table.unpack(data[name].center)))*p.CFrame.Rotation
+   p.Material=Enum.Material.SmoothPlastic; p.Anchored=true; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Color=Color3.new(1,1,1)
+   p.CFrame=g.root.CFrame*localPose; p.Parent=m
+   table.insert(bindings,{part=p,root=g.root,pose=localPose})
   end
+  return bindings
+ end
+ local newBindings={}
+ local function syncNew()
+  for _,b in ipairs(newBindings) do b.part.CFrame=b.root.CFrame*b.pose end
  end
  local function createNew(epoch,imported)
   local parts,objects={},{}
@@ -120,17 +130,18 @@ function G.start(makeBoar,animateBoar)
    return false
   end
   local m=Instance.new("Model"); m.Name="BoarMesh"
-  local r=makeBoar(m,.4,true,true); makeMeshRig(m,r,parts)
+  local r=makeBoar(m,.4,true,true); local bindings=makeMeshRig(m,r,parts)
   local t=Instance.new("Model"); t.Name="TreeMesh"
-  for _,name in ipairs({"BWTrunk","BWCanopy"}) do
-   local p=parts[name]; p.Size=V(table.unpack(data[name].size)); p.CFrame=CF(marker.TreeNew+V(table.unpack(data[name].center)))
-   p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=true; p.Color=Color3.new(1,1,1); p.Parent=t
-   p.Material=if name=="BWTrunk" then Enum.Material.Wood else Enum.Material.LeafyGrass
+  for name,d in pairs(data) do
+   if not d.native then continue end
+   local p=parts[name]; p.CFrame=CF(marker.TreeNew+V(table.unpack(d.center)))*p.CFrame.Rotation
+   p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=true
+   p.Color=Color3.fromRGB(table.unpack(d.color)); p.Material=Enum.Material[d.native]; p.Parent=t
   end
   if newBoar then newBoar:Destroy(); newTree:Destroy() end
   for _,obj in ipairs(memory) do obj:Destroy() end; memory=objects
-  newBoar,newTree=m,t; newState=makeState(r,m); local n,_,mp=count(m); newCount,newMeshCount=n,mp; newTreeCount=count(t); source=if imported then "GLB importado" else "EditableMesh local"
-  resetMotion(); visibility(); return true
+  newBoar,newTree=m,t; newBindings=bindings; newState=makeState(r,m); local n,_,mp=count(m); newCount,newMeshCount=n,mp; newTreeCount=count(t); source=if imported then "GLB calibrado" else "EditableMesh local"
+  resetMotion(); animateBoar(newState,newState.rig,CF(marker.BoarNew)*CFrame.Angles(0,math.rad(32),0),"idle",0,0); syncNew(); visibility(); return true
  end
  local function start()
   active=true; generation+=1; local epoch=generation
@@ -138,7 +149,7 @@ function G.start(makeBoar,animateBoar)
   oldState=makeState(r,oldBoar)
   oldTree=originalTree:Clone(); oldTree:PivotTo(CF(marker.TreeOld))
   oldCount=count(oldBoar); oldTreeCount=count(oldTree)
-  view=1; resetMotion(); visibility()
+  view=1; resetMotion(); animateBoar(oldState,oldState.rig,CF(marker.BoarOld)*CFrame.Angles(0,math.rad(32),0),"idle",0,0); visibility()
   gui.Enabled=true; source="Carregando malhas…"; importAttempted=false
   creating=true
   task.spawn(function()
@@ -156,7 +167,7 @@ function G.start(makeBoar,animateBoar)
   active=false; generation+=1; creating=false
   for _,m in pairs({oldBoar,oldTree,newBoar,newTree}) do m:Destroy() end
   for _,obj in ipairs(memory) do obj:Destroy() end; memory={}
-  oldBoar,oldTree,newBoar,newTree=nil,nil,nil,nil; oldState,newState=nil,nil; gui.Enabled=false
+  oldBoar,oldTree,newBoar,newTree=nil,nil,nil,nil; oldState,newState=nil,nil; newBindings={}; gui.Enabled=false
  end
  local nearClock,uiClock,acc,frames=0,0,0,0
  Run.RenderStepped:Connect(function(dt)
@@ -164,9 +175,9 @@ function G.start(makeBoar,animateBoar)
   if nearClock>.24 then
    nearClock=0
    local cam=workspace.CurrentCamera
-   local close=cam and (cam.CFrame.Position-V(-92,4,25)).Magnitude<78
+   local close=cam and (cam.CFrame.Position-V(-81,4,28)).Magnitude<78
    if close and not active then start() elseif not close and active then stop() end
-   if active and not creating and not importAttempted and source~="GLB importado" then
+   if active and not creating and not importAttempted and source~="GLB calibrado" then
     local imported=templates:FindFirstChild("ImportedMeshes")
     if imported then
      creating=true; importAttempted=true; local epoch=generation
@@ -180,7 +191,7 @@ function G.start(makeBoar,animateBoar)
   local motion=if mode==1 then cycle[math.floor(elapsed/3.2)%#cycle+1] else modes[mode]
   -- Same animation implementation, same clock, same variant, same ground plane.
   if oldState and oldBoar.Parent then animateBoar(oldState,oldState.rig,CF(marker.BoarOld)*CFrame.Angles(0,math.rad(32),0),motion,dt,elapsed) end
-  if newState and newBoar.Parent then animateBoar(newState,newState.rig,CF(marker.BoarNew)*CFrame.Angles(0,math.rad(32),0),motion,dt,elapsed) end
+  if newState and newBoar.Parent then animateBoar(newState,newState.rig,CF(marker.BoarNew)*CFrame.Angles(0,math.rad(32),0),motion,dt,elapsed); syncNew() end
   frames+=1; acc+=rawDt; uiClock+=rawDt
   if uiClock>=.5 then
    uiClock=0
@@ -196,3 +207,4 @@ function G.start(makeBoar,animateBoar)
  end)
 end
 return G
+

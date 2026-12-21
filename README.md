@@ -414,3 +414,7 @@ Raised the ruin and cache by 4.5 studs above the sampled sand and added approach
 
 ### Weapons Lab — Mesh comparison and spawn hotfix
 Boar and forest tree original/mesh exhibits; approved Model asset 115446560100369, OBJ/FBX exports, shared boar animation and part/FPS counters. Correct the Vector3 origin/velocity alias error that stopped server startup before character registration. Defer and protect optional gallery initialization, guard teleport readiness, bound client waits, and add a spawn-order regression check. LAB only; runtime/device verification pending. No production, Devlog or save changes.
+
+
+### Weapons Lab — Mesh comparison exterior rebuild
+Creator reported visually flipped/misaligned meshes and native-texture loss. Rebuild all nine rigid boar groups as closed exterior Boolean unions, retaining pivots; calibrate the imported transform using four known center positions and animate anchored meshes directly. Tree: union bark and leaf surfaces, split only by native colors (one bark, five leaf patches), use original Wood/LeafyGrass materials rather than palette SurfaceAppearance; separate exhibit centers by 46 studs, raise bases. Tested exported closed exteriors, GLB bounds, duplicate and near-coplanar triangle intersections in rest pose; live Roblox mobile verification pending. LAB only.

@@ -76,7 +76,7 @@ def main():
         note("No verified creator metadata returned for the private LAB. Upload not attempted.")
         return
     field,creator_id=owner
-    meta = {"assetType":"Model","displayName":"Blank Wilds - LAB Mesh Pilot","description":"Original rigid boar joints and forest tree mesh comparison","creationContext":{"creator":{field:str(creator_id)}}}
+    meta = {"assetType":"Model","displayName":"Blank Wilds - LAB Calibrated Meshes","description":"Calibrated original rigid boar joints and native-material forest tree exterior","creationContext":{"creator":{field:str(creator_id)}}}
     boundary = "BW"+uuid.uuid4().hex
     content = (f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(meta)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="mesh_lab.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+pathlib.Path("assets/mesh-lab/mesh_lab.glb").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
     request = urllib.request.Request(root+"/assets/v1/assets", data=content, method="POST", headers={"x-api-key":key,"Content-Type":f"multipart/form-data; boundary={boundary}"})
@@ -108,3 +108,4 @@ except urllib.error.HTTPError as e:
     note(f"Mesh import not confirmed: Roblox HTTP {e.code}. LAB will expose EditableMesh fallback if permitted.")
 except Exception as e:
     note(f"Mesh import not confirmed: {type(e).__name__}: {str(e)[:240]}. LAB will expose EditableMesh fallback if permitted.")
+

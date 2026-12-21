@@ -33,7 +33,7 @@ local function render()
   if term~="" and not string.find(string.lower(entry[1]),term,1,true) then continue end
   local x=btn(scroll,entry[1]); x.Size=UDim2.new(1,-6,0,38)
   x.Activated:Connect(function()
-   if current=="Armas" then remote:FireServer("weapon",entry[2]) elseif current=="Armaduras" then remote:FireServer("armor",entry[2]) elseif current=="Ajustes" then remote:FireServer(entry[2]); if entry[2]=="meshGallery" then panel.Visible=false; player:SetAttribute("WildsLabOpen",false) end else remote:FireServer("spawn",entry[2]) end
+   if current=="Armas" then remote:FireServer("weapon",entry[2]) elseif current=="Armaduras" then remote:FireServer("armor",entry[2]) elseif current=="Ajustes" then remote:FireServer(entry[2]); if entry[2]=="meshGallery" and workspace:GetAttribute("LabMeshReady")==true then panel.Visible=false; player:SetAttribute("WildsLabOpen",false) end else remote:FireServer("spawn",entry[2]) end
   end)
  end
  scroll.CanvasPosition=Vector2.zero

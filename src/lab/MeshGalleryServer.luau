@@ -26,7 +26,7 @@ end
 function M.build(parent,Forest,groundAt)
  local gallery=Instance.new("Folder"); gallery.Name="MeshComparisonGallery"; gallery.Parent=parent
  local templates=Instance.new("Folder"); templates.Name="MeshLabTemplates"; templates.Parent=RS
- local tree=Forest.decorative(1,V.zero,1,0,false); tree.Name="OriginalTree"
+ local tree=Forest.decorative(1,Vector3.zero,1,0,false); tree.Name="OriginalTree"
  for _,p in ipairs(tree:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanTouch=false; p.CanQuery=false end end
  tree.Parent=templates
  block(gallery,"ExhibitWalkway",V(8,.2,66),V(-92,groundAt(-92,23)+.1,23),Color3.fromRGB(91,94,96),Enum.Material.Cobblestone)

@@ -5,6 +5,7 @@ local Run=game:GetService("RunService")
 local V=Vector3.new
 workspace:SetAttribute("WeaponsLab",true)
 workspace:SetAttribute("WorldReady",false)
+workspace:SetAttribute("LabMeshReady",false)
 workspace:SetAttribute("WorldName","Weapons Lab")
 workspace:SetAttribute("WorldMode","PvE")
 workspace:SetAttribute("WildsDifficulty","Survivor")
@@ -64,7 +65,6 @@ block("Wall",V(43,5,102),V(28,10,3),Enum.Material.Slate,Color3.fromRGB(102,104,1
 Desert.build(decor,groundAt)
 Crypt.build(decor,Desert.BaseY)
 ArmorGallery.build(decor)
-require(script.Parent.MeshGalleryServer).build(decor,Forest,groundAt)
 local entries={}
 local Minerals=require(script.Parent.Minerals)
 local function specimen(x,z,site)
@@ -145,8 +145,9 @@ remote.OnServerEvent:Connect(function(p,action,id)
  elseif action=="armor" and type(id)=="string" then
   respond(p,if Survival.labArmor(p,id) then "Conjunto equipado." else "Conjunto indisponível.")
  elseif action=="meshGallery" and p.Character then
+  if not workspace:GetAttribute("LabMeshReady") then respond(p,"Galeria de malhas ainda indisponível. O restante do LAB está funcionando."); return end
   p.Character:PivotTo(CFrame.lookAt(V(-92,groundAt(-92,-11)+4,-11),V(-92,4,19)))
-  local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=V.zero end
+  local r=p.Character:FindFirstChild("HumanoidRootPart"); if r then r.AssemblyLinearVelocity=Vector3.zero end
   respond(p,"Comparação de malhas: javali e árvore.")
  elseif action=="desert" and p.Character then
   p.Character:PivotTo(CFrame.new(Desert.Arrival,Vector3.new(66,groundAt(66,-88)+4,-88)))
@@ -178,6 +179,13 @@ remote.OnServerEvent:Connect(function(p,action,id)
   respond(p,if mode=="free" then "Invulnerabilidade ativada." else "Invulnerabilidade desativada.")
  elseif action=="home" and p.Character then p.Character:PivotTo(CFrame.new(spawn))
  end
+end)
+-- Optional art is never allowed to block player registration or character spawn.
+-- Even a require/build error must leave the combat sandbox accessible.
+task.defer(function()
+ local ok,err=pcall(function() require(script.Parent.MeshGalleryServer).build(decor,Forest,groundAt) end)
+ workspace:SetAttribute("LabMeshReady",ok)
+ if not ok then warn("Weapons LAB mesh gallery failed to initialize:",err) end
 end)
 task.spawn(function()
  while true do

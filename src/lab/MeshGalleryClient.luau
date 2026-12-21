@@ -46,10 +46,14 @@ end
 function G.start(makeBoar,animateBoar)
  local player=Players.LocalPlayer
  local templates=RS:WaitForChild("MeshLabTemplates",30); if not templates then return end
- local obstacles=workspace:WaitForChild("ArenaObstacles"); local room=obstacles:WaitForChild("MeshComparisonGallery",30); if not room then return end
+ local obstacles=workspace:WaitForChild("ArenaObstacles",30); if not obstacles then return end
+ local room=obstacles:WaitForChild("MeshComparisonGallery",30); if not room then return end
  local originalTree=templates:WaitForChild("OriginalTree",30); if not originalTree then return end
  local marker={}
- for _,name in ipairs({"BoarOld","BoarNew","TreeOld","TreeNew"}) do marker[name]=room:WaitForChild(name).Position end
+ for _,name in ipairs({"BoarOld","BoarNew","TreeOld","TreeNew"}) do
+  local p=room:WaitForChild(name,30); if not p then return end
+  marker[name]=p.Position
+ end
  local localFolder=Instance.new("Folder"); localFolder.Name="LocalMeshLab"; localFolder.Parent=workspace
  local gui=Instance.new("ScreenGui"); gui.Name="MeshLabComparison"; gui.ResetOnSpawn=false; gui.DisplayOrder=34; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
  local panel=Instance.new("Frame"); panel.AnchorPoint=Vector2.new(.5,0); panel.Position=UDim2.new(.5,0,0,48); panel.Size=UDim2.new(.79,0,0,106)

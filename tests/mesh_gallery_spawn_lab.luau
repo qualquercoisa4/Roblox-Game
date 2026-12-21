@@ -1,0 +1,15 @@
+-- Regression: the optional mesh comparison must not gate character spawn.
+local fs=require("@lune/fs")
+local server=fs.readFile("src/lab/Lab.server.luau")
+local gallery=fs.readFile("src/lab/MeshGalleryServer.luau")
+local function pos(s,key) local n=string.find(s,key,1,true); assert(n,key); return n end
+assert(not gallery:find("V.zero",1,true),"Vector3.new alias is a function, not Vector3")
+assert(not server:find("V.zero",1,true),"Vector3.new alias is a function, not Vector3")
+pos(gallery,"Forest.decorative(1,Vector3.zero,1,0,false)")
+local build=pos(server,"require(script.Parent.MeshGalleryServer).build")
+assert(pos(server,'workspace:SetAttribute("WorldReady",true)')<build)
+assert(pos(server,"Players.PlayerAdded:Connect(add)")<build)
+assert(pos(server,"p:LoadCharacter()")<build)
+assert(pos(server,"task.defer(function()\n local ok,err=pcall(function() require(script.Parent.MeshGalleryServer).build")<build)
+pos(server,'if not workspace:GetAttribute("LabMeshReady") then')
+print("LAB spawn is independent of optional mesh gallery; valid Vector3 origin and teleport velocity")

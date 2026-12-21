@@ -75,8 +75,9 @@ end
 local function create(model,root)
  local scale=model:GetAttribute("KingScale") or (30.25/19.25)
  local item=Selection.creature(model,"king")
- local king=(not item and Art.bakedKing(CFrame.identity)) or Art.forestKing(CFrame.identity)
- if item then Cosmetics.paint(king,item); Cosmetics.decorate(king,item) end
+ local baked=Art.bakedKing(CFrame.identity,nil,item and item.id)
+ local king=baked or Art.forestKing(CFrame.identity)
+ if item and not baked then Cosmetics.paint(king,item); Cosmetics.decorate(king,item) end
  local crown=king:WaitForChild("Torso"):WaitForChild("Crown")
  local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=crown
  local base=worldBase(model,root)
@@ -383,6 +384,7 @@ Run.RenderStepped:Connect(function(dt)
   fill.Size=UDim2.fromScale(ratio,1); health.Text=string.format("%d / %d",math.ceil(hp),max)
  else displayed=nil end
 end)
+
 
 
 

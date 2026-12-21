@@ -73,7 +73,7 @@ local function load(family,id)
      else
       if texture~="" then clone.TextureID=texture end
       if texture=="" and not clone:FindFirstChildWhichIsA("SurfaceAppearance") then valid=false; break end
-      clone.Material=Enum.Material.SmoothPlastic; clone.Color=Color3.new(1,1,1)
+      clone.Material=if desc.surface then Enum.Material[desc.surface] else Enum.Material.SmoothPlastic; clone.Color=Color3.new(1,1,1)
      end
      clone.Size=transform.size; clone.CFrame=transform.rotation; clone.Anchored=true
      clone.CanCollide=false; clone.CanTouch=false; clone.CanQuery=false; clone.CastShadow=false; clone.Massless=true

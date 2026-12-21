@@ -26,21 +26,25 @@ local function group(parent,name,pivot)
 end
 -- All mesh positions are calibrated from the source constructor at the
 -- original assembled rest pose. Keep each original art/animation group pivot.
-local function meshRegion(variant,name,parent,shadow)
- local pieces=Bank.parts("boss",variant)
+local function meshRegion(variant,name,parent,shadow,family)
+ family=family or "boss"
+ local pieces=Bank.parts(family,variant)
  if not pieces then return false end
  local built={}
  for key in pairs(pieces) do
   if key:sub(1,#name+1)==name.."_" then
-   local p=Bank.clone("boss",variant,key,CFrame.identity,parent,shadow)
+   local p=Bank.clone(family,variant,key,CFrame.identity,parent,shadow)
    if not p then for _,q in ipairs(built) do q:Destroy() end; return false end
    table.insert(built,p)
   end
  end
  return #built>0
 end
-function Art.bakedKing(at,height)
- if not Bank.available("boss","forestKing") then return nil end
+local skins={atelier2_12_5="kingSpectral",atelier2_12_6="kingCelestial"}
+function Art.bakedKing(at,height,skin)
+ local family=if skin then skins[skin] else "boss"
+ local variant=if skin then "skin_"..skin else "forestKing"
+ if not family or not Bank.available(family,variant) then return nil end
  local m=group(nil,"ForestKing",Vector3.zero)
  m:SetAttribute("ArtOnly",true); m:SetAttribute("NominalHeight",height or Art.KingHeight)
  local torso=group(m,"Torso",V(0,8.1,0))
@@ -56,7 +60,7 @@ function Art.bakedKing(at,height)
   regions["Shoulder"..label]=shoulder; regions["Elbow"..label]=elbow; regions["Wrist"..label]=wrist
  end
  for key,parent in pairs(regions) do
-  if not meshRegion("forestKing",key,parent,false) then m:Destroy(); return nil end
+  if not meshRegion(variant,key,parent,false,family) then m:Destroy(); return nil end
  end
  local size=(height or Art.KingHeight)/Art.KingHeight
  if size~=1 then m:ScaleTo(size) end
@@ -270,4 +274,5 @@ function Art.sacredTree(at)
  return m
 end
 return Art
+
 

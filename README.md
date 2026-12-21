@@ -418,3 +418,5 @@ Boar and forest tree original/mesh exhibits; approved Model asset 11544656010036
 
 ### Weapons Lab — Mesh comparison exterior rebuild
 Creator reported visually flipped/misaligned meshes and native-texture loss. Rebuild all nine rigid boar groups as closed exterior Boolean unions, retaining pivots; calibrate the imported transform using four known center positions and animate anchored meshes directly. Tree: union bark and leaf surfaces, split only by native colors (one bark, five leaf patches), use original Wood/LeafyGrass materials rather than palette SurfaceAppearance; separate exhibit centers by 46 studs, raise bases. Tested exported closed exteriors, GLB bounds, duplicate and near-coplanar triangle intersections in rest pose; live Roblox mobile verification pending. LAB only.
+
+Approved calibrated Model asset 126896862016487; first successful LAB publish v30. Offline audit additionally sampled 64 settled animation poses across eight preview motions, finding zero near-parallel projected overlaps at the stated tolerance. Live device validation remains pending.

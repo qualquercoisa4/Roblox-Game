@@ -1,0 +1,24 @@
+name: Blank Wilds source model inventory
+on:
+  push:
+    branches: [mesh-bank-dev]
+    paths: ['deploy/capture_model_catalog.luau', '.github/workflows/mesh-capture.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          curl -fsSL --retry 3 https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip -o /tmp/lune.zip
+          unzip -q /tmp/lune.zip -d /tmp/lune-bin
+          chmod +x /tmp/lune-bin/lune
+          /tmp/lune-bin/lune run deploy/capture_model_catalog.luau
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BlankWilds-model-catalog
+          path: mesh-capture/

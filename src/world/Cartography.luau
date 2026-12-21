@@ -133,17 +133,11 @@ function Map.treasure(p)
  local candidates=table.clone((record.layout.snowRuins or {}).sites or {})
  for _,site in ipairs((record.layout.desertStructures or {}).ruins or {}) do table.insert(candidates,site) end
  for _,site in ipairs((record.layout.desertStructures or {}).caches or {}) do table.insert(candidates,site) end
- for _,site in ipairs(candidates) do
-  if not s.data.treasures[site.id] then
-   for _,entry in pairs(record.buildings or {}) do
-    if entry.ruin==site.id and entry.kind=="chest" then
-     local nonempty=false
-     for _,slot in ipairs(entry.slots or {}) do if slot then nonempty=true; break end end
-     if nonempty then choices[#choices+1]=site; break end
-    end
-   end
-  end
+ local available={}
+ for _,entry in pairs(record.buildings or {}) do
+  if entry.ruin and entry.kind=="chest" then for _,slot in ipairs(entry.slots or {}) do if slot then available[entry.ruin]=true;break end end end
  end
+ for _,site in ipairs(candidates) do if not s.data.treasures[site.id] and available[site.id] then table.insert(choices,site) end end
  if #choices==0 then return false end
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  if root then table.sort(choices,function(a,b) return (a.x-root.Position.X)^2+(a.z-root.Position.Z)^2<(b.x-root.Position.X)^2+(b.z-root.Position.Z)^2 end) end

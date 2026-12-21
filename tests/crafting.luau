@@ -563,8 +563,9 @@ assert(I.magicConfig("improvised_staff").Pierce==1 and I.magicConfig("ruby_staff
 assert(O.Defs.manekita.tier==2 and O.Defs.manekita.min==2)
 assert(O.manekitaKind("stone",13)=="manekita" and O.manekitaKind("stone",14)=="stone")
 assert(O.manekitaKind("iron_ore",0)=="iron_ore")
-for _,r in ipairs(R) do if r.id=="improvised_staff" then assert(r.cost.manekita==2 and r.cost.wood==4 and r.cost.slime_gel==3 and r.cost.fur==2); print("Manekita prototype recipe and magic configuration OK"); return end end
-error("Missing recipe")
+local found=false
+for _,r in ipairs(R) do if r.id=="improvised_staff" then assert(r.cost.manekita==2 and r.cost.wood==4 and r.cost.slime_gel==3 and r.cost.fur==2); found=true; break end end
+assert(found,"Missing recipe"); print("Manekita prototype recipe and magic configuration OK")
 
 end
 
@@ -616,4 +617,11 @@ do
  local count=0;for x=-64,63 do for z=-64,63 do if D.ruinCandidate(5673,x,z) then count+=1 end end end
  assert(count>650 and count<1000,"Unexpected sandstone candidate density: "..count)
  print("Independent desert and catacomb rarity and footprint passed")
+end
+
+do
+ local C=require("../src/world/CryptRules")
+ assert(C.height(0,1)==0 and C.height(.4,1)==3.5 and C.height(2,1)==0)
+ assert(C.underground(0,-36,-64) and not C.underground(300,-36,-64))
+ print("Catacomb trap cycle and chamber bounds OK")
 end

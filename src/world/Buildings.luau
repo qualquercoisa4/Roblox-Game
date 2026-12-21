@@ -157,7 +157,7 @@ function B.init(record,p,canEdit,onDirty,send)
  records=record.buildings or {}; record.buildings=records; player=p; allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
  for _,e in pairs(records) do if e.kind=="painting_landscape" and type(e.paintingPixels)=="string" and #e.paintingPixels==1040 then landscapePixels=e.paintingPixels; break end end
  folder=Instance.new("Folder"); folder.Name="PlacedBuildings"; folder.Parent=workspace
- for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); count+=1 end end
+ for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); if not e.ruin then count+=1 end end end
 end
 local lastSignature
 local wanted,queue={},{}
@@ -170,11 +170,11 @@ local function nearbyIds(position,layer,radius)
 end
 function B.addGenerated(id,e)
  if records[id] then return false end
- records[id]=e; indexAdd(id,e); count+=1; return true
+ records[id]=e; indexAdd(id,e); if not e.ruin then count+=1 end; return true
 end
 function B.removeGenerated(id,ruin)
  local e=records[id]; if not e or e.ruin~=ruin then return false end
- indexRemove(id,e); records[id]=nil; count-=1
+ indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end
  if live[id] then live[id]:Destroy(); live[id]=nil end
  return true
 end
@@ -305,7 +305,7 @@ function B.demolish(point,canDrop,expected)
  if not canDrop(#loot) then return nil end
  for childId,other in pairs(records) do if other.support==id then other.support=nil; if live[childId] then live[childId]:SetAttribute("BuildSupport",nil) end end end
  for who,openedId in pairs(openChests) do if openedId==id then openChests[who]=nil; notify(who,"chestState",id,nil) end end
- indexRemove(id,e); records[id]=nil; count-=1; m:Destroy(); live[id]=nil
+ indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end; m:Destroy(); live[id]=nil
  if Fence.is(e.kind) then for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end end
  return loot,pos(e)+Vector3.new(0,1.4,0)
 end
@@ -352,4 +352,5 @@ function B.lit(at)
  return false
 end
 return B
+
 

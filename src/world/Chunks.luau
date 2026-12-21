@@ -183,6 +183,7 @@ function Chunk.paintSample(x,z)
 end
 function Chunk.has(cx,cz) return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
 local ruinSites={}
+local desertDecorator
 local campSites={}
 local function keepDecorationParts(cx,cz)
  -- Existing structure clearances operate on each individual decoration.
@@ -275,6 +276,7 @@ local function decorateAncestral(cx,cz,entry)
 end
 function Chunk.setCamps(sites) campSites=sites or {} end
 function Chunk.setRuins(sites) ruinSites=sites or {} end
+function Chunk.setDesertDecorator(fn) desertDecorator=fn end
 function Chunk.generate(cx,cz)
  if not Chunk.valid(cx,cz) then return end
  if Chunk.land(cx,cz) then
@@ -303,6 +305,7 @@ function Chunk.generate(cx,cz)
      end
     end end
    end end
+   if desertDecorator then local entry=active.entries()[cx..":"..cz]; if entry then desertDecorator(cx,cz,entry) end end
   end
  else Coast.generate(cx,cz) end
 end
@@ -320,4 +323,5 @@ function Chunk.remove(cx,cz)
  if Chunk.land(cx,cz) then active.remove(cx,cz) else Coast.remove(cx,cz) end
 end
 return Chunk
+
 

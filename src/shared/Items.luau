@@ -1,7 +1,7 @@
 local Items={}
 local Kit=if script then require(script.Parent:WaitForChild("ConstructionCatalog")) else require("./ConstructionCatalog")
 Items.Definitions={
- treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="Revela uma Ruína Nevada no mapa deste mundo."},
+ treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="Marca um tesouro em uma ruína deste mundo."},
  patches={name="Remendos",kind="material",max=99,model="patches",description="Retalhos resistentes para costurar uma mochila maior no tear."},
  improved_backpack={name="Mochila Reforçada",kind="usable",max=1,model="improved_backpack",description="Use para liberar permanentemente quatro espaços adicionais na mochila deste mundo."},
  recipe_book={name="Livro de Receitas",kind="usable",max=1,model="recipe_book",description="Consulte tudo o que pode ser fabricado com cada material do inventário. Reutilizável."},

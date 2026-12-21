@@ -1250,9 +1250,9 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   if slot.id=="treasure_map" then
    local map=require(script.Parent:WaitForChild("Cartography"))
-   if not map.treasure(p) then message("Nenhuma nova Ruína Nevada disponível."); return end
+   if not map.treasure(p) then message("Nenhum tesouro novo disponível."); return end
    slot.n-=1; if slot.n==0 then inventory.slots[inventory.selected]=false end
-   Achievements.record(p,"map_used"); inventory.revision+=1; onDirty(); equip(); send(); message("Uma Ruína Nevada foi marcada no mapa."); return
+   Achievements.record(p,"map_used"); inventory.revision+=1; onDirty(); equip(); send(); message("Um X foi marcado no mapa."); return
   end
   return
  end

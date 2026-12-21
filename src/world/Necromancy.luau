@@ -19,6 +19,13 @@ local function get(p)
  if equipped(p) then return alive(p) end
 end
 local function floor(at)
+ if at.Y< -24 and at.Y> -155 then
+  local crypts=workspace:FindFirstChild("WildsCatacombs")
+  if crypts then
+   local q=RaycastParams.new();q.FilterType=Enum.RaycastFilterType.Include;q.FilterDescendantsInstances={crypts};q.RespectCanCollide=true
+   local hit=workspace:Raycast(at+V(0,2,0),V(0,-50,0),q);if hit then return hit.Position end
+  end
+ end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={workspace.Terrain}; q.IgnoreWater=true
  local hit=workspace:Raycast(at+V(0,20,0),V(0,-60,0),q)
  return hit and hit.Position or at-V(0,3,0)

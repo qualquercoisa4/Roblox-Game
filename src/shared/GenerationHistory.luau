@@ -58,6 +58,11 @@ function H.refresh(record)
  for _,site in ipairs((l.snowRuins or {}).sites or {}) do
   if type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,2) end
  end
+ for _,site in ipairs((l.desertStructures or {}).ruins or {}) do H.note(l,"surface",site.cx,site.cz,0) end
+ for _,site in ipairs((l.desertStructures or {}).caches or {}) do H.note(l,"surface",site.cx,site.cz,0) end
+ for _,site in ipairs((l.desertStructures or {}).crypts or {}) do
+  for x=site.cx-1,site.cx+4 do for z=site.cz-1,site.cz+1 do H.note(l,"surface",x,z,0) end end
+ end
  local function pos(p,r)
   if type(p)=="table" and type(p[1])=="number" and type(p[2])=="number" and type(p[3])=="number" then
    H.note(l,layer(p[2]),math.floor(p[1]/64),math.floor(p[3]/64),r)

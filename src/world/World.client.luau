@@ -313,7 +313,7 @@ local fogStart,fogEnd=Visibility.SurfaceStart,Visibility.CaveEnd
 local density=if supportsStart then .58 else .26
 local lastLayer
 local function visibility(dt)
- local which=player:GetAttribute("WildsLayer") or "surface"
+ local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  local camera=workspace.CurrentCamera
@@ -375,7 +375,7 @@ local function lighting()
  local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
  local hour=Cycle.hour(seconds)
  Lighting.ClockTime=hour
- local which=player:GetAttribute("WildsLayer") or "surface"
+ local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"
  -- Suppress the default moon disk at night (and all celestial bodies underground).
  -- Preserve the visible sun during the day; sky stars and the lighting cycle are independent.
@@ -406,6 +406,7 @@ local function lighting()
 
 end
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
+player:GetAttributeChangedSignal("WildsCatacomb"):Connect(lighting)
 player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight(); lighting() end) end)
 caveLight(); lighting()
 task.spawn(function() while gui.Parent do lighting(); task.wait(.15) end end)
@@ -414,3 +415,4 @@ Language.bind(gui)
 
 -- Status uses a single lightweight timer, not a new per-effect loop.
 task.spawn(function() while gui.Parent do local c=player.Character; poisonText.Visible=healthBox.Visible and c~=nil and (c:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow(); task.wait(.15) end end)
+

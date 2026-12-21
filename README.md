@@ -491,3 +491,8 @@ Approved on 2026-12-19. Promote validated private commit `141be614fff8da773cbbc6
 ### 0.1.76 — Private test: LAB combat and cave progression
 - Integrate weapons, armor sets, summon effects, grapple and flail with the survival inventory and stations. Preserve production release and independent building kit recipes.
 - Manekita uses cave generation revision 3; older explored mineral sites keep their previous rolls. Desert structures are a separate generation update.
+
+### 0.1.77 — Desert structures on private test
+- Sandstone ruins: independent 1-in-20 candidate sampling of eligible dry, safe desert chunks, with chest loot and a nearby cache when available.
+- Lost Catacombs: same quota as snow ruins (1/2/4 for S/M/L), not sandstone frequency. Adapt the LAB trap corridor, mummy and relics to independently streamed world sites; defeated bosses and generated chest contents persist. Old explored/modified chunks are excluded. Returning players inside a catacomb are restored at its entrance.
+- Test-only publication; no production release.

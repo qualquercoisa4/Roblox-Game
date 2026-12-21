@@ -125,6 +125,18 @@
       },
       "Necromancy": {
         "$path": "src/world/Necromancy.luau"
+      },
+      "SandstoneArt": {
+        "$path": "src/world/SandstoneArt.luau"
+      },
+      "DesertStructures": {
+        "$path": "src/world/DesertStructures.luau"
+      },
+      "Crypt": {
+        "$path": "src/world/Crypt.luau"
+      },
+      "CryptRules": {
+        "$path": "src/world/CryptRules.luau"
       }
     },
     "StarterPlayer": {
@@ -212,6 +224,9 @@
         },
         "PrototypeFX": {
           "$path": "src/world/PrototypeFX.client.luau"
+        },
+        "MummyArt": {
+          "$path": "src/world/MummyArt.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -420,6 +435,9 @@
       },
       "ConstructionCatalog": {
         "$path": "src/shared/ConstructionCatalog.luau"
+      },
+      "DesertRules": {
+        "$path": "src/shared/DesertRules.luau"
       }
     }
   }

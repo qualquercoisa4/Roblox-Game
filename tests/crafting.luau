@@ -606,3 +606,14 @@ assert(Items.flailAimScore(1,8,15)<Items.flailAimScore(math.cos(math.rad(12)),8,
 print("Flail charge, acceleration, range, travel, recovery, aim assistance and reduced splash rules OK")
 
 end
+
+do
+ local D=require("../src/shared/DesertRules")
+ local R=require("../src/shared/RuinRules")
+ assert(D.RuinEvery==20)
+ for _,size in ipairs({"Small","Medium","Large","Colossal"}) do assert(D.cryptQuota(size,R)==R.quota(size)) end
+ assert(#D.footprint(4,-2,true)==18 and #D.footprint(4,-2,false)==1)
+ local count=0;for x=-64,63 do for z=-64,63 do if D.ruinCandidate(5673,x,z) then count+=1 end end end
+ assert(count>650 and count<1000,"Unexpected sandstone candidate density: "..count)
+ print("Independent desert and catacomb rarity and footprint passed")
+end

@@ -34,6 +34,12 @@ local function rotated(v,a) return CFrame.Angles(0,a,0):VectorToWorldSpace(v) en
 local surfaceRay=RaycastParams.new(); surfaceRay.FilterType=Enum.RaycastFilterType.Include; surfaceRay.FilterDescendantsInstances={workspace.Terrain}; surfaceRay.IgnoreWater=true
 local function surface(at,strict,kind)
  local x,z=math.floor(at.X/64),math.floor(at.Z/64)
+ if at.Y< -24 and at.Y> -155 then
+  local crypts=workspace:FindFirstChild("WildsCatacombs"); if not crypts then return nil end
+  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Include; q.FilterDescendantsInstances={crypts}; q.RespectCanCollide=true
+  local hit=workspace:Raycast(at+Vector3.new(0,3,0),Vector3.new(0,-18,0),q)
+  return hit and hit.Normal.Y>.4 and hit.Position or nil
+ end
  if at.Y< -184 or (strict and (kind=="cave_slime" or kind=="abyss_slime")) then
   local layer=if at.Y< -400 or (strict and kind=="abyss_slime") then Deep else Caves
   if not layer.has(x,z) then return nil end
@@ -803,9 +809,9 @@ function M.tick(contexts)
  local players,allPlayers={},{}
  for p in pairs(contexts) do
   local c=p.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); local root=c and c:FindFirstChild("HumanoidRootPart")
-  if p.Parent and root and h and h.Health>0 and not p:GetAttribute("WildsTransition") then local layer=p:GetAttribute("WildsLayer") or "surface"; local info={p=p,char=c,root=root,hum=h,layer=layer}; table.insert(allPlayers,info); if layer=="surface" then table.insert(players,info) end end
+  if p.Parent and root and h and h.Health>0 and not p:GetAttribute("WildsTransition") then local layer=p:GetAttribute("WildsLayer") or "surface"; local info={p=p,char=c,root=root,hum=h,layer=layer}; table.insert(allPlayers,info); if layer=="surface" and root.Position.Y>=-24 then table.insert(players,info) end end
  end
- if allyTargets then for _,v in ipairs(allyTargets()) do table.insert(allPlayers,v); if v.layer=="surface" then table.insert(players,v) end end end
+ if allyTargets then for _,v in ipairs(allyTargets()) do table.insert(allPlayers,v) end end
  updateShots(dt,allPlayers,now)
  tickLandingWaves(dt,allPlayers,now)
  local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
@@ -819,7 +825,7 @@ function M.tick(contexts)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
   -- while airborne over an already loaded chunk so the next landing can resolve.
   if not g and e.kind=="slime" and not e.grounded and Chunk.has(math.floor(pos.X/64),math.floor(pos.Z/64)) then g=e.feet end
-  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
+  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
   if cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   if (e.rootedUntil or 0)>now then
    e.velocity=Vector3.zero; e.hit=true
@@ -962,6 +968,7 @@ function M.tick(contexts)
   end
  end
  for _,p in ipairs(allPlayers) do
+  if p.ally then continue end
   if p.layer=="surface" then continue end
   local t=timers[p.p] or {slime=28,hare=5,boar=5,skeleton=12}; timers[p.p]=t
   local beginner=p.layer=="cave" and onboarding(p.p)<1
@@ -1002,5 +1009,9 @@ function M.tick(contexts)
   end
  end
  for p in pairs(timers) do if not contexts[p] then timers[p]=nil end end
+end
+function M.cryptSkeleton(at,target)
+ local e=spawn("skeleton",at); e.alert=30;e.provoked=true;e.investigate=target;e.investigateTime=25;e.crypt=true
+ return e.root.Parent
 end
 return M

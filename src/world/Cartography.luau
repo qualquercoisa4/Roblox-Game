@@ -130,7 +130,10 @@ end
 function Map.treasure(p)
  local s=states[p]; if not s or not ready(p) then return false end
  local choices={}
- for _,site in ipairs((record.layout.snowRuins or {}).sites or {}) do
+ local candidates=table.clone((record.layout.snowRuins or {}).sites or {})
+ for _,site in ipairs((record.layout.desertStructures or {}).ruins or {}) do table.insert(candidates,site) end
+ for _,site in ipairs((record.layout.desertStructures or {}).caches or {}) do table.insert(candidates,site) end
+ for _,site in ipairs(candidates) do
   if not s.data.treasures[site.id] then
    for _,entry in pairs(record.buildings or {}) do
     if entry.ruin==site.id and entry.kind=="chest" then
@@ -142,7 +145,9 @@ function Map.treasure(p)
   end
  end
  if #choices==0 then return false end
- local site=choices[Random.new():NextInteger(1,#choices)]
+ local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+ if root then table.sort(choices,function(a,b) return (a.x-root.Position.X)^2+(a.z-root.Position.Z)^2<(b.x-root.Position.X)^2+(b.z-root.Position.Z)^2 end) end
+ local site=choices[1]
  s.data.treasures[site.id]={site.x,site.z}
  event:FireClient(p,"treasures",s.data.treasures,{site.x,site.z})
  return true
@@ -234,3 +239,4 @@ function Map.tick()
  end
 end
 return Map
+

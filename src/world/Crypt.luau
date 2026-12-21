@@ -46,34 +46,20 @@ end
 local function build()
  world=Instance.new("Folder");world.Name=site.id;world.Parent=parent
  local top=site.entryY-site.y
- part("EntranceLanding",V(241,-1,-64),V(12,2,20),dark)
- part("EntranceLadder",V(244,(top-2)/2,-64),V(2,top+2,3),ink,true,world,"TrussPart")
- for _,side in ipairs({-1,1}) do
-  part("ShaftWall",V(239,(top-2)/2,-64+side*5.8),V(11,top+2,1.6),dark)
-  part("EntranceObelisk",V(239,top+2.5,-64+side*7),V(3,5,3),stone)
-  torch(V(239,top+3,-64+side*7),V(0,0,-side))
+ local plan=R.entrance(top)
+ for _,b in ipairs(plan.parts) do
+  part(b[1],V(b[2],b[3],b[4]-64),V(b[5],b[6],b[7]),if b[8]=="dark" then dark else stone)
  end
- part("ShaftBack",V(245,(top-2)/2,-64),V(1.5,top+2,12),dark)
- part("EntryLintel",V(239,top+5,-64),V(5,1.4,17),gold)
- -- Ground-level path and shaft rim. Ladder remains unobstructed.
- part("EntrySlab",V(239,top-.35,-55),V(14,.7,7),stone)
- for i=1,36 do
-  part("Descent",V(236-(i-.5)*1.56,-i,-64),V(1.57,2,20),stone)
- end
- part("Threshold",V(239,-1,-64),V(6,2,24),dark)
- part("Headwall",V(237,-19,-64),V(2,36,24),stone)
+ part("SunSeal",V(236.6,top+11,-64),V(.5,3,3),gold,false).CFrame*=CFrame.Angles(math.pi/4,0,0)
+ for _,t in ipairs(plan.torches) do torch(V(t[1],t[2],t[3]-64),V(0,0,t[4])) end
  for _,s in ipairs({-1,1}) do
   local z=-64+s*10
-  part("StairCheek",V(208,-17,z+s*2),V(60,38,4),dark)
-  part("GatePier",V(234,5,z),V(4,10,4),stone)
-  part("GateCap",V(234,10,z),V(5,1,5),dark)
   part("Passage",V(120,-25,z+s),V(120,22,2),stone)
   part("PitWall",V(104,-51,z+s),V(52,30,2),dark)
   for x=68,176,12 do
    part("Recess",V(x,-25,z-s*.15),V(1.6,22,.5),dark)
    if x%24==8 then torch(V(x,-29,z-s*.32),V(0,0,-s)) end
   end
-  torch(V(202,-12,z),V(0,0,-s))
   part("ChamberLong",V(0,-24,-64+s*61),V(124,24,2),stone)
   part("DoorJamb",V(61,-24,-64+s*35),V(2,24,50),stone)
   for x=-50,50,20 do
@@ -89,8 +75,6 @@ local function build()
    torch(V(x,-29,pos.Z-s*3),V(0,0,-s))
   end
  end
- part("GateLintel",V(234,11,-64),V(5,2,25),stone)
- part("SunSeal",V(236.6,11,-64),V(.5,3,3),gold,false).CFrame*=CFrame.Angles(math.pi/4,0,0)
  part("Roof",V(120,-13,-64),V(120,2,24),dark)
  part("PassageFloor",V(155,-37,-64),V(50,2,20),stone)
  part("ExitFloor",V(69,-37,-64),V(18,2,20),stone)
@@ -273,15 +257,35 @@ local function start()
   world:Destroy()
  end
 end
-function instance:shaft()
- local y=site.entryY+2
- workspace.Terrain:FillBlock(F(site.x+239,(y+site.y)/2,site.z),V(12,y-site.y,12),Enum.Material.Air)
-end
 build();start()
 return instance
 end
 
 
+-- Runs after each reserved surface chunk is generated, including reloads.
+local plans=setmetatable({},{__mode="k"})
+function A.carve(site,cx,cz)
+ local plan=plans[site]
+ if not plan then plan=R.entrance(site.entryY-site.y); plans[site]=plan end
+ local ranges={}
+ for _,b in ipairs(plan.cuts) do
+  local a,c,d,e,f,g=R.cutCells(b,site.x,site.y,site.z,cx,cz)
+  if a then table.insert(ranges,{a,c,d,e,f,g}) end
+ end
+ if #ranges==0 then return end
+ local region=Region3.new(V(cx*64,-24,cz*64),V((cx+1)*64,112,(cz+1)*64))
+ local terrain=workspace.Terrain
+ local mats,occ=terrain:ReadVoxels(region,4)
+ for _,q in ipairs(ranges) do
+  for x=q[1],q[2] do for y=q[3],q[4] do for z=q[5],q[6] do
+   mats[x][y][z]=Enum.Material.Air; occ[x][y][z]=0
+  end end end
+ end
+ terrain:WriteVoxels(region,4,mats,occ)
+end
+function A.entranceContains(site,pos)
+ return R.entranceContains(pos.X-site.x,pos.Y-site.y,pos.Z-site.z,site.entryY-site.y)
+end
 local function relicPart(name,pos,size,color,solid,parent)
  local p=Instance.new("Part");p.Name=name;p.Size=size;p.Position=pos;p.Color=color;p.Anchored=true;p.CanCollide=false;p.CanQuery=false;p.CanTouch=false;p.Parent=parent;return p
 end

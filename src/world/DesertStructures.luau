@@ -137,7 +137,17 @@ function D.init(r,onDirty)
 end
 function D.decorate(cx,cz,entry)
  local site=byChunk[key(cx,cz)]
- if not site or site.crypt then return end
+ if not site then return end
+ if site.crypt then
+  Crypt.carve(site,cx,cz)
+  for _,obj in ipairs(entry.folder:GetChildren()) do
+   if obj.Name:lower():find("cactus") then
+    local p=obj:GetPivot().Position; local x,z=p.X-site.x,p.Z-site.z
+    if x>=178 and x<=240 and math.abs(z)<15 then obj:Destroy() end
+   end
+  end
+  return
+ end
  if site.cx~=cx or site.cz~=cz then return end
  for _,obj in ipairs(entry.folder:GetChildren()) do
   if obj.Name:lower():find("cactus") then local p=obj:GetPivot().Position;if math.abs(p.X-site.x)<27 and math.abs(p.Z-site.z)<35 then obj:Destroy() end end
@@ -145,14 +155,15 @@ function D.decorate(cx,cz,entry)
  if site.cache then Art.cache(entry.folder,site) else Art.build(entry.folder,site) end
 end
 function D.contains(pos)
- if pos.Y< -155 or pos.Y> -22 then return nil end
+ if pos.Y< -155 then return nil end
  for _,s in ipairs(crypts or {}) do
   local x,z=pos.X-s.x,pos.Z-s.z
-  if (math.abs(x)<62 and math.abs(z)<62) or (x>=59 and x<=247 and math.abs(z)<14) then return s end
+  if Crypt.entranceContains(s,pos) then return s end
+  if pos.Y<=-22 and ((math.abs(x)<62 and math.abs(z)<62) or (x>=59 and x<=180 and math.abs(z)<14)) then return s end
  end
 end
 function D.entry(site)
- return Vector3.new(site.x+239,site.entryY,site.z+11)
+ return Vector3.new(site.x+245,site.entryY+2,site.z)
 end
 function D.tick(players)
  for _,s in ipairs(crypts or {}) do
@@ -165,7 +176,6 @@ function D.tick(players)
   end
   local a=active[s.id]
   if (entry or near) and not a then a=Crypt.new(s,folder,dirty);active[s.id]=a end
-  if a and entry and a.entry~=entry then a:shaft();a.entry=entry end
   if a and not entry and not near then a:destroy();active[s.id]=nil end
  end
 end

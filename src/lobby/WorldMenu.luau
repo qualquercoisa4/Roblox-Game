@@ -4,12 +4,10 @@ local RS=game:GetService("ReplicatedStorage")
 local Art=require(RS:WaitForChild("ShortcutArt"))
 local Atlas=require(RS:WaitForChild("WorldMenuAtlas"))
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
+local UI=require(RS:WaitForChild("WildsUI"))
 local GuiService=game:GetService("GuiService")
 local M={}
 local C=Color3.fromRGB
-local function corner(p,r)
- local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=p
-end
 local function fill(parent,name,col,z)
  local f=Instance.new("Frame"); f.Name=name; f.BackgroundColor3=col; f.BorderSizePixel=0; f.ZIndex=z; f.Parent=parent; return f
 end
@@ -38,11 +36,11 @@ function M.mount(gui,onChoice,onClose)
  local backdrop=Instance.new("TextButton"); backdrop.Name="Backdrop"; backdrop.Text=""; backdrop.Size=UDim2.fromScale(1,1); backdrop.BackgroundColor3=C(9,14,19); backdrop.BackgroundTransparency=.32; backdrop.BorderSizePixel=0; backdrop.AutoButtonColor=false; backdrop.Modal=true; backdrop.ZIndex=30; backdrop.Parent=root
  backdrop:SetAttribute("WildsSpecialSFX",true)
  backdrop.Activated:Connect(onClose)
- local panel=fill(root,"WorldSelection",C(27,33,39),31); panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5); panel.Active=true
- corner(panel,9); outline(panel,C(83,96,107),1.5)
+ local panel=fill(root,"WorldSelection",UI.ink,31); panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5); panel.Active=true
+ outline(panel,UI.edge,1.5)
  local scale=Instance.new("UIScale"); scale.Parent=panel
- local title=label(panel,"Jogar",32,30); title.Position=UDim2.fromOffset(48,6); title.Size=UDim2.new(1,-96,0,40)
- local close=Instance.new("TextButton"); close.Name="Close"; close.Text="×"; close.TextColor3=C(249,249,249); close.Font=Enum.Font.SourceSansBold; close.TextSize=28; close.AnchorPoint=Vector2.new(1,0); close.Position=UDim2.new(1,-9,0,8); close.Size=UDim2.fromOffset(38,36); close.BackgroundColor3=C(151,54,58); close.AutoButtonColor=true; close.BorderSizePixel=0; close.ZIndex=33; close.Parent=panel; corner(close,6)
+ local title=label(panel,"Jogar",32,30); title.Font=UI.title; title.TextColor3=UI.cream; title.Position=UDim2.fromOffset(48,6); title.Size=UDim2.new(1,-96,0,40)
+ local close=Instance.new("TextButton"); close.Name="Close"; close.Text="×"; close.TextColor3=UI.cream; close.Font=UI.action; close.TextSize=28; close.AnchorPoint=Vector2.new(1,0); close.Position=UDim2.new(1,-9,0,8); close.Size=UDim2.fromOffset(38,36); close.BackgroundColor3=UI.danger; close.AutoButtonColor=true; close.BorderSizePixel=0; close.ZIndex=33; close.Parent=panel
  close.Activated:Connect(onClose)
  local cards=fill(panel,"WorldChoices",C(27,33,39),32); cards.BackgroundTransparency=1
  local options={
@@ -55,19 +53,19 @@ function M.mount(gui,onChoice,onClose)
  local serial=0
  for i,opt in ipairs(options) do
   local hit=Instance.new("TextButton"); hit.Name=opt.key; hit.Text=""; hit.Size=UDim2.fromScale(1,1); hit.BackgroundTransparency=1; hit.AutoButtonColor=false; hit.BorderSizePixel=0; hit.ZIndex=33; hit.Parent=cards
-  local tile=fill(hit,"Tile",opt.base,34); tile.AnchorPoint=Vector2.new(.5,.5); tile.Position=UDim2.fromScale(.5,.5); tile.Size=UDim2.new(1,-8,1,-8); corner(tile,8)
+  local tile=fill(hit,"Tile",UI.tile,34); tile.AnchorPoint=Vector2.new(.5,.5); tile.Position=UDim2.fromScale(.5,.5); tile.Size=UDim2.new(1,-8,1,-8)
   local border=outline(tile,opt.accent,1.5); border.Transparency=.46
   local tileScale=Instance.new("UIScale"); tileScale.Parent=tile
   local art=fill(tile,"Art",opt.base,35); art.BackgroundTransparency=1
   illustration(art,i,opt.key,36)
-  local heading=label(tile,opt.name,38,23)
-  local detail=label(tile,opt.detail,38,15); detail.Font=Enum.Font.SourceSans; detail.TextColor3=C(212,222,225)
-  local line=fill(tile,"ColorMark",opt.accent,36); corner(line,1.5); line.AnchorPoint=Vector2.new(.5,1); line.Position=UDim2.new(.5,0,1,-6); line.Size=UDim2.new(.28,0,0,3)
+  local heading=label(tile,opt.name,38,23); heading.Font=UI.action; heading.TextColor3=UI.cream
+  local detail=label(tile,opt.detail,38,15); detail.Font=UI.body; detail.TextColor3=UI.muted
+  local line=fill(tile,"ColorMark",opt.accent,36); line.AnchorPoint=Vector2.new(.5,1); line.Position=UDim2.new(.5,0,1,-6); line.Size=UDim2.new(.28,0,0,3)
   local function feedback()
    local pressed=hit.GuiState==Enum.GuiState.Press
    local focused=hit.GuiState==Enum.GuiState.Hover or GuiService.SelectedObject==hit
    Motion.tween(tileScale,.12,{Scale=if pressed then .96 elseif focused then 1.025 else 1})
-   Motion.tween(tile,.13,{BackgroundColor3=if focused or pressed then opt.base:Lerp(opt.accent,.22) else opt.base})
+  Motion.tween(tile,.13,{BackgroundColor3=if focused or pressed then UI.tile:Lerp(opt.accent,.22) else UI.tile})
    Motion.tween(border,.13,{Transparency=if focused or pressed then .02 else .46})
    Motion.tween(line,.13,{Size=UDim2.new(if focused or pressed then .70 else .28,0,0,3)})
   end

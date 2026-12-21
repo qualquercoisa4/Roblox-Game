@@ -185,7 +185,7 @@ function Chunk.paintSample(x,z)
 end
 function Chunk.has(cx,cz)
  if generating[cx..":"..cz] then return false end
- return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
+ return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz)
 end
 local ruinSites={}
 local desertDecorator

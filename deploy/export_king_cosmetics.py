@@ -140,18 +140,27 @@ for key,gg in variants.items():
         region_map={}
         pieces=[]
         for g in baked:
-            for i,c in enumerate(sorted(set(g.cols)),1):
-                select=[f for f,col in zip(g.faces,g.cols) if col==c]
+            # Optional compact bank: combine same-material colors using the
+            # embedded palette. Keep rigid joints separate and audit geometry.
+            compact=os.environ.get("BW_COMPACT")=="1"
+            labels=sorted(set(material_lookup[c] if compact else c for c in g.cols))
+            for i,label in enumerate(labels,1):
+                selected=[(f,c) for f,c in zip(g.faces,g.cols) if (material_lookup[c] if compact else c)==label]
+                select=[f for f,c in selected]
                 old=sorted({j for f in select for j in f}); idx={j:k for k,j in enumerate(old)}
                 p=Group(g.name+"_"+str(i),g.rest)
-                p.verts=[g.verts[j] for j in old]; p.faces=[tuple(idx[j] for j in f) for f in select]; p.cols=[c]*len(select); p.native=material_lookup[c]; p.color=c
+                p.verts=[g.verts[j] for j in old]; p.faces=[tuple(idx[j] for j in f) for f in select]; p.cols=[c for f,c in selected]
+                p.surface=label if compact else material_lookup[label]
+                p.native=p.surface if len(set(p.cols))==1 else None
+                p.color=p.cols[0] if p.native else None
                 # One tiny material patch can have a near-zero axis. Avoid
                 # importer clamping by rejecting the batch instead of guessing.
                 if min(p.bounds()[1])<.01: raise RuntimeError("Too thin material patch "+p.name)
                 pieces.append(p)
         for p in pieces:
             name=p.name;p.name=f"BWMesh{len(groups)+1:03d}";region_map[name]=p.name
-            groups.append(p);native_groups.append(p)
+            groups.append(p)
+            if p.native: native_groups.append(p)
         variant_map[key]=region_map
     except Exception as e:
         print("REJECTED",key,repr(e),flush=True); rejected[key]=str(e)
@@ -159,5 +168,6 @@ assert groups,"No validated models"
 # Reuse pilot's palette material and GLB/OBJ/FBX export functions.
 suffix=source[source.index("# One padded"):]
 suffix=suffix.replace('for key,ids in variant_map.items(): files(key,[lookup[x] for x in ids.values()])','')
+suffix=suffix.replace('"native":g.native,"color":g.color','"native":g.native,"color":g.color,"surface":g.surface')
 exec(suffix,globals())
 

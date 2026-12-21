@@ -208,7 +208,7 @@ def upload_vegetation_review():
         except Exception as ex:
             summary(f"Vegetation {filename} import not confirmed: {type(ex).__name__}; no retry or runtime activation.")
 
-def upload_king_cosmetic_review():
+def upload_king_cosmetic_review(compact=False):
     """Import audited candidates under the private creator, never publish a place."""
     import gzip, tempfile, time, uuid
     if os.environ.get("GITHUB_RUN_ATTEMPT","1")!="1":
@@ -222,13 +222,13 @@ def upload_king_cosmetic_review():
         root=pathlib.Path("assets/mesh-bank/king-cosmetics")/name
         with tempfile.TemporaryDirectory() as temp:
             manifest=pathlib.Path(temp)/"manifest.json"
-            manifest.write_bytes(gzip.decompress((root/"audit-manifest.json.gz").read_bytes()))
+            manifest.write_bytes(gzip.decompress((root/("compact-audit.json.gz" if compact else "audit-manifest.json.gz")).read_bytes()))
             subprocess.run(["python3","tests/check_mesh_bank.py",str(manifest)],check=True)
-        metadata={"assetType":"Model","displayName":"Blank Wilds - Forest King "+name+" review",
+        metadata={"assetType":"Model","displayName":"Blank Wilds - Forest King "+name+(" compact review" if compact else " review"),
                   "description":"Private Dev cosmetic geometry review, not enabled in gameplay",
                   "creationContext":{"creator":{field:creator}}}
         boundary="Wilds"+uuid.uuid4().hex
-        parts=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(metadata)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="bank.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+(root/"bank.glb").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
+        parts=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(metadata)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="bank.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+(root/("compact.glb" if compact else "bank.glb")).read_bytes()+f"\r\n--{boundary}--\r\n".encode()
         req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
         with urllib.request.urlopen(req,timeout=30) as res: op=json.load(res)
         path=op["path"]
@@ -238,7 +238,8 @@ def upload_king_cosmetic_review():
             result=api("/assets/v1/"+path)
             if result.get("done"):
                 obj=result.get("response") or {}; asset=int(obj.get("assetId") or 0)
-                if asset<=0 or obj.get("assetType","Model")!="Model": raise RuntimeError("Model ID missing")
+                if asset<=0 or obj.get("assetType","Model")!="Model":
+                    summary("King cosmetic import failed: "+json.dumps(result)); break
                 summary(f"King cosmetic {name}: asset ID {asset}; moderation {obj.get('moderationResult',{}).get('moderationState','unknown')}")
                 break
             time.sleep(2)
@@ -253,6 +254,9 @@ if os.environ.get("GITHUB_EVENT_PATH"):
         privacy()
         result=api("/assets/v1/operations/fab0d33c-1d62-4ba6-a274-f2f0431fcf4a")
         summary("King cosmetic spectral operation recovery: "+json.dumps(result))
+        raise SystemExit(0)
+    if "[upload-king-compact]" in (event.get("head_commit") or {}).get("message",""):
+        upload_king_cosmetic_review(compact=True)
         raise SystemExit(0)
     if "[upload-king-review]" in (event.get("head_commit") or {}).get("message",""):
         upload_king_cosmetic_review()

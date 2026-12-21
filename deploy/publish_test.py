@@ -227,24 +227,27 @@ def upload_king_cosmetic_review(compact=False):
         metadata={"assetType":"Model","displayName":"Blank Wilds - Forest King "+name+(" compact review" if compact else " review"),
                   "description":"Private Dev cosmetic geometry review, not enabled in gameplay",
                   "creationContext":{"creator":{field:creator}}}
-        boundary="Wilds"+uuid.uuid4().hex
-        parts=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(metadata)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="bank.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+(root/("compact.glb" if compact else "bank.glb")).read_bytes()+f"\r\n--{boundary}--\r\n".encode()
-        req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
-        with urllib.request.urlopen(req,timeout=30) as res: op=json.load(res)
-        path=op["path"]
-        if not path.startswith("operations/"): raise RuntimeError("Unexpected operation path")
-        summary(f"King cosmetic {name}: {path}")
-        for _ in range(25):
-            result=api("/assets/v1/"+path)
-            if result.get("done"):
-                obj=result.get("response") or {}; asset=int(obj.get("assetId") or 0)
-                if asset<=0 or obj.get("assetType","Model")!="Model":
-                    summary("King cosmetic import failed: "+json.dumps(result)); break
-                summary(f"King cosmetic {name}: asset ID {asset}; moderation {obj.get('moderationResult',{}).get('moderationState','unknown')}")
-                break
-            time.sleep(2)
-        else: summary(f"King cosmetic {name}: pending; recover operation without reupload.")
+        upload_model(metadata,root/("compact.glb" if compact else "bank.glb"),"King cosmetic "+name)
 
+def upload_model(metadata,file,label):
+    import time, uuid
+    boundary="Wilds"+uuid.uuid4().hex
+    parts=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(metadata)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="bank.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+file.read_bytes()+f"\r\n--{boundary}--\r\n".encode()
+    req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
+    with urllib.request.urlopen(req,timeout=30) as res: op=json.load(res)
+    path=op["path"]
+    if not path.startswith("operations/"): raise RuntimeError("Unexpected operation path")
+    summary(f"{label}: {path}")
+    for _ in range(25):
+        result=api("/assets/v1/"+path)
+        if result.get("done"):
+            obj=result.get("response") or {}; asset=int(obj.get("assetId") or 0)
+            if asset<=0 or obj.get("assetType","Model")!="Model":
+                summary(label+" import failed: "+json.dumps(result)); break
+            summary(f"{label}: asset ID {asset}; moderation {obj.get('moderationResult',{}).get('moderationState','unknown')}")
+            break
+        time.sleep(2)
+    else: summary(f"{label}: pending; recover operation without reupload.")
 # Run mesh audit before any Roblox write, including on commits without upload marker.
 subprocess.run(["python3","tests/check_vegetation_bank.py"],check=True)
 # Audit the compact cosmetic banks used by gameplay before a Dev publication.
@@ -258,6 +261,19 @@ for skin in ("spectral","celestial"):
 # Capture-only run, after the normal Luau regressions. No Roblox calls or writes.
 if os.environ.get("GITHUB_EVENT_PATH"):
     event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[import-construction]" in (event.get("head_commit") or {}).get("message",""):
+        subprocess.run(["python3","tests/check_construction_bank.py"],check=True)
+        if os.environ.get("GITHUB_RUN_ATTEMPT","1")!="1":
+            raise SystemExit("Recover original operation instead of repeating import")
+        info=privacy()
+        field="groupId" if info.get("group") else "userId"
+        owner=str(info.get("group") or info.get("user")).split("/")[-1]
+        if not owner.isdecimal(): raise RuntimeError("Missing private creator")
+        metadata={"assetType":"Model","displayName":"Blank Wilds - Construction 01",
+                  "description":"Private Dev construction geometry",
+                  "creationContext":{"creator":{field:owner}}}
+        upload_model(metadata,pathlib.Path("assets/mesh-bank/construction/construction01/bank.glb"),"Construction")
+        raise SystemExit(0)
     if "[recover-king-review]" in (event.get("head_commit") or {}).get("message",""):
         privacy()
         result=api("/assets/v1/operations/fab0d33c-1d62-4ba6-a274-f2f0431fcf4a")
@@ -272,7 +288,7 @@ if os.environ.get("GITHUB_EVENT_PATH"):
     if "[stage-construction]" in (event.get("head_commit") or {}).get("message",""):
         # Reproducible offline review artifacts; no Roblox upload or place publication.
         subprocess.run(["/tmp/lune-bin/lune","run","deploy/capture_construction_catalog.luau"],check=True)
-        subprocess.run(["python3","-m","pip","install","--quiet","numpy","Pillow"],check=True)
+        subprocess.run(["python3","-m","pip","install","--quiet","numpy","Pillow","shapely>=2.1"],check=True)
         subprocess.run(["python3","deploy/export_construction_boxes.py","mesh-capture/construction.json","mesh-capture/construction-banks"],check=True)
         build("world.project.json","Survival.rbxl")
         build("default.project.json","Lobby.rbxl")

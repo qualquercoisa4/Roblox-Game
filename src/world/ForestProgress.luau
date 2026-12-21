@@ -70,18 +70,11 @@ function P.decorate(cx,cz,entry)
      if depth>1 then
       local bottom=y-depth
       workspace.Terrain:FillBlock(CFrame.new(x,(bottom+y+8)*.5,z),V(4,y+8-bottom,4),Enum.Material.Air)
-      if (ix+iz)%3==0 and d<21 then
-       local floorY=ground(x,z,center.Y)
-       local vein=part(marks,"GlowingCrack",V(2.9,.13,.30),CFrame.new(x,floorY+.13,z)*CFrame.Angles(0,(ix*1.8+iz*.9),0),Color3.fromRGB(91,255,119),Enum.Material.Neon)
-      end
+
      end
     end
    end end
-   if math.floor(center.X/64)==cx and math.floor(center.Z/64)==cz then
-    local anchor=part(marks,"Glow",V(.4,.4,.4),CFrame.new(center.X,ground(center.X,center.Z,center.Y)+1,center.Z),Color3.new(0,1,0),Enum.Material.Neon)
-    anchor.Transparency=1
-    local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(91,255,126); light.Range=36; light.Brightness=2.5; light.Shadows=false; light.Parent=anchor
-   end
+
   end
  end
  for id,rec in pairs(data.sacred) do
@@ -144,3 +137,4 @@ function P.fell(model)
  return rec,id
 end
 return P
+

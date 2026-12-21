@@ -1,5 +1,6 @@
 -- Immutable additive regions. Keep all existing profile IDs/revisions available.
 local Catalog={}
+local Bank=require(game:GetService("ReplicatedStorage"):WaitForChild("MeshBank"))
 local Forest=require(script.Parent:WaitForChild("ForestV1"))
 local Water=require(game:GetService("ReplicatedStorage"):WaitForChild("WaterSurface"))
 local function smooth(a,b,x) local t=math.clamp((x-a)/(b-a),0,1); return t*t*(3-2*t) end
@@ -28,6 +29,14 @@ local function cactus(parent,x,y,z,scale,yaw)
  stem(Vector3.new(-2.6,4.1,0),Vector3.new(-2.6,8.1,0),.59,light)
  stem(Vector3.new(0,5.8,0),Vector3.new(2.36,6.25,0),.62,green)
  stem(Vector3.new(2.36,6.1,0),Vector3.new(2.36,9.8,0),.55,light)
+ -- Keep original solid cylinder hitboxes, native placement and pivot.
+ local old=model:GetChildren()
+ local pivot=model:GetPivot()
+ local mesh=Bank.clone("vegetation","cactus16","Cactus",cf,model,true,scale)
+ if mesh then
+  model.WorldPivot=pivot
+  for _,part in ipairs(old) do part.Transparency=1; part.CastShadow=false end
+ end
 end
 Catalog.cactus=cactus
 local function desert(record,patch)
@@ -136,3 +145,4 @@ function Catalog.find(id,revision)
  for _,d in ipairs(Catalog.Definitions) do if d.id==id and d.revision==revision then return d end end
 end
 return Catalog
+

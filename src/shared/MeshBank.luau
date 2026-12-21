@@ -151,6 +151,29 @@ function M.clone(family,key,group,pose,parent,shadow,scale)
  p.Parent=parent
  return p,offset
 end
+-- The approved jungle source stretches crown templates in their original axes.
+-- Reject importer rotations that would introduce shear rather than an exact stretch.
+function M.cloneStretched(family,key,group,pose,parent,shadow,stretch)
+ if not M.available(family,key) then return nil end
+ local spec=manifests[family]
+ local name=spec.variants[key][group]
+ local template=name and ready[family]:FindFirstChild(name)
+ if not template then return nil end
+ local rotation=template.CFrame.Rotation
+ local x,y,z=absolute(rotation.RightVector),absolute(rotation.UpVector),absolute(rotation.LookVector)
+ for _,axis in ipairs({x,y,z}) do
+  if math.max(axis.X,axis.Y,axis.Z)<.9999 then return nil end
+ end
+ local size=template.Size*V(x:Dot(stretch),y:Dot(stretch),z:Dot(stretch))
+ local desc=spec.meshes[name]
+ local p=template:Clone()
+ p.Size=size
+ if (p.Size-size).Magnitude>.01 then p:Destroy(); return nil end
+ p.CFrame=pose*CF(V(table.unpack(desc.center))*stretch)*rotation
+ p.Name="Baked_"..group; p.CastShadow=shadow==true; p.Parent=parent
+ return p
+end
+
 -- Tree collisions and harvest identifiers stay intact. All original visible
 -- trunk surfaces (including solid cylinders) are removed or made invisible
 -- only after all mesh replacements have been constructed.
@@ -179,3 +202,4 @@ function M.tree(model,key,shadow)
  return true
 end
 return M
+

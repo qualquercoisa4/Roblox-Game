@@ -200,7 +200,10 @@ end
 local function prewarm(cx,cz,which,radius)
  for dz=-radius,radius do for dx=-radius,radius do
   local x,z=cx+dx,cz+dz
-  local generator=chunksFor(which); if generator.valid(x,z) then generator.generate(x,z) end
+  local generator=chunksFor(which); if generator.valid(x,z) then
+   local wasLoaded=generator.has(x,z); generator.generate(x,z)
+   if not wasLoaded and which=="surface" then task.wait() end
+  end
  end end
 end
 local function travel(player,cx,cz,below,source,deepGate)
@@ -573,6 +576,7 @@ local function start(player,record)
    end
    local queue={}; for _,set in pairs(wanted) do for _,q in pairs(set) do table.insert(queue,q) end end
    table.sort(queue,function(a,b) return a.dist<b.dist end)
+   workspace:SetAttribute("PerfChunkQueue",#queue)
    for i=1,math.min(3,#queue) do if transitioning or closing then break end; local q=queue[i]; local ok,err=pcall(chunksFor(q.layer).generate,q.x,q.z); if not ok then warn("Chunk generation:",err) end; task.wait() end
    local budget=3
    for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"},{entries=Deep.entries,remove=Deep.remove,layer="deep"}}) do
@@ -664,4 +668,5 @@ game:BindToClose(function()
 	end
 end)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(added,p) end
+
 

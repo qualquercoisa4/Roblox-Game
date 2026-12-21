@@ -173,6 +173,47 @@ def make_slime(variant,high):
     body=Group("Body"); body.ell((0,.39,0),(.94,.80,.94),mix(rgb("75a84b"),rgb("98bc5d"),variant*.65),(10,5) if high else (6,3))
     body.cols=[tuple(round(v*255) for v in mix(rgb("75a84b"),rgb("98bc5d"),variant*.65))]*len(body.faces)
     return [body]
+def vegetation_variants():
+    # Exact normalized source recipes from Jungle.luau, ForestV1.luau and BiomeCatalog.luau.
+    # Procedural transforms remain in the world generator; the bank is a review candidate.
+    greens=[tuple(x/255 for x in c) for c in [(29,90,47),(42,115,52),(65,140,60),(33,104,63)]]
+    result={}
+    for i,col in enumerate(greens[:3],1):
+        g=Group("JungleCrown")
+        g.box((6.8,5.5,6.8),I,col)
+        for j in range(4):
+            g.box((9.4,7.8,5),rot(0,j*90,0)@tr((0,.7,-2.5)),mix(col,greens[j],.28),True)
+        result[f"jungleCrown{i}"]=[g]
+    g=Group("JungleFern")
+    for j in range(5):
+        g.box((1.65,1.25,4.5),rot(0,j*72,0)@tr((0,1,-1.7))@rot(math.degrees(-.24),0,0),greens[j%4],True)
+    result["jungleFern"]=[g]
+    g=Group("JungleShrub")
+    for j,col in enumerate((greens[1],greens[0])):
+        g.box((4,3,4),tr((0,.8,0))@rot(0,j*180,0),col,True)
+    result["jungleShrub"]=[g]
+    green=tuple(x/255 for x in (68,120,68)); light=tuple(x/255 for x in (83,136,78))
+    for n in (16,8):
+        g=Group("Cactus")
+        for a,b,r,c in [((0,0,0),(0,11.2,0),1.08,green),((0,3.8,0),(-2.6,4.3,0),.62,green),((-2.6,4.1,0),(-2.6,8.1,0),.59,light),((0,5.8,0),(2.36,6.25,0),.62,green),((2.36,6.1,0),(2.36,9.8,0),.55,light)]:
+            a,b=V(a),V(b); d=(b-a).normalized()
+            g.limb(a-d*r*.175,b+d*r*.175,r,c,n)
+        result[f"cactus{n}"]=[g]
+    berry=[tuple(x/255 for x in c) for c in [(62,112,52),(82,132,57),(49,91,43)]]
+    for i,l in enumerate(berry,1):
+        g=Group("BerryCrown")
+        lt,dk=berry[1],berry[2]
+        g.box((2.15*.67,1.8*.53,2.05*.67),I,mix(l,dk,.12))
+        sx,sy,sz=2.15,1.8,2.05; h=sy*.78
+        for size,offset,angle,col in [
+            ((sx*.94,h,sz*.50),(0,sy*.07,-sz*.25),0,l),
+            ((sx*.94,h,sz*.50),(0,sy*.07,sz*.25),180,lt),
+            ((sz*.94,h,sx*.50),(-sx*.25,sy*.07,0),90,mix(l,dk,.17)),
+            ((sz*.94,h,sx*.50),(sx*.25,sy*.07,0),-90,mix(l,lt,.30))]:
+            g.box(size,tr(offset)@rot(0,angle,0),col,True)
+        result[f"berryCrown{i}"]=[g]
+    return result
+
 # Each batch is a separate calibrated Model asset. Use stable names unique
 # within the batch. Preserve variant colors and original joint coordinates.
 family=sys.argv[sys.argv.index("--")+2] if "--" in sys.argv and len(sys.argv)>sys.argv.index("--")+2 else "boar"
@@ -190,6 +231,8 @@ elif family=="hare":
 elif family=="tree":
     for i in range(1,6):
         variants[f"tree{i}"]=make_tree(min(i,4),i==5)
+elif family=="vegetation":
+    variants=vegetation_variants()
 elif family=="slime":
     for high in (True,False):
         variants[f"slime{'H' if high else 'L'}"]=make_slime(.4,high)
@@ -219,6 +262,13 @@ def mesh_for_solid(g,start,end,order):
         delta=V(tuple(rng.uniform(-.085,.085) for _ in range(3)))
         orient=rot(*[rng.uniform(-.4,.4) for _ in range(3)]).to_3x3()
         verts=[center+orient@((v-center)*1.012)+delta for v in verts]
+    if family=="vegetation" and g.name in ("JungleCrown","BerryCrown","JungleFern"):
+        center=sum(verts,V((0,0,0)))/len(verts)
+        extent=max(max(p[j] for p in verts)-min(p[j] for p in verts) for j in range(3))
+        rng=random.Random(137+order+int(os.environ.get("BW_VEG_JITTER","0")))
+        delta=V(tuple(rng.uniform(-.008,.008)*extent for _ in range(3)))
+        orient=rot(*[rng.uniform(-.65,.65) for _ in range(3)]).to_3x3()
+        verts=[center+orient@((v-center)*1.005)+delta for v in verts]
     mesh.from_pydata(verts,[],[[idx[i] for i in f] for f in g.faces[start:end]])
     for mat in boolean_mats: mesh.materials.append(mat)
     for f,c in zip(mesh.polygons,g.cols[start:end]): f.material_index=color_index[c]
@@ -240,10 +290,10 @@ def unionize(g):
     bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=0.000005)
     bmesh.ops.dissolve_degenerate(bm,edges=list(bm.edges),dist=0.000001)
     # Repair microscopic boolean boundary loops before triangulation.
-    if g.name=="BWCanopy":
+    if g.name=="BWCanopy" or family=="vegetation":
         boundary=[e for e in bm.edges if e.is_boundary]
         if boundary: bmesh.ops.holes_fill(bm,edges=boundary,sides=0)
-    if family=="tree":
+    if family in ("tree","vegetation"):
         bmesh.ops.dissolve_limit(bm,angle_limit=math.radians(.45),verts=list(bm.verts),edges=list(bm.edges),delimit={'MATERIAL'})
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
     bmesh.ops.triangulate(bm,faces=list(bm.faces))
@@ -295,7 +345,7 @@ for key,gs in variants.items():
         print("REJECTED",key,repr(e),flush=True); rejected[key]=str(e)
 assert groups,"No eligible mesh variants"
 # One padded, embedded palette means one material per joint and no material splits.
-colors=sorted({c for g in groups for c in g.cols}); cmap={c:i for i,c in enumerate(colors)}
+colors=sorted({c for g in (groups+all_groups if family=="vegetation" else groups) for c in g.cols}); cmap={c:i for i,c in enumerate(colors)}
 import math
 n=math.ceil(math.sqrt(len(colors))); tile=16; dim=n*tile
 img=bpy.data.images.new("BW_Palette",width=dim,height=dim,alpha=False)
@@ -354,3 +404,16 @@ for index,g in enumerate(groups):
 report={"family":family,"variants":variant_map,"meshes":meta,"rejected":rejected}
 (out/"manifest.json").write_text(json.dumps(report,separators=(",",":")))
 print("BANK",family,len(groups),"meshes",sum(len(g.faces) for g in groups),"triangles",flush=True)
+if family=="vegetation":
+    # Import as one comparison exhibit in Studio: original on left, candidate
+    # on right, no text/labels obscuring the geometry, each pair at true scale.
+    clear()
+    for row,(key,ids) in enumerate(variant_map.items()):
+        for side,gs in [(0,variants[key]),(1,[lookup[x] for x in ids.values()])]:
+            for g in gs:
+                obj=create(g)
+                obj.name=f"{key}_{'candidate' if side else 'source'}"
+                obj.location+=bl(V((side*24,0,row*18)))
+    bpy.ops.export_scene.gltf(filepath=str(out/"comparison.glb"),export_format="GLB",export_yup=True,export_materials="EXPORT")
+
+

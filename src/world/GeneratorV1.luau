@@ -58,7 +58,9 @@ function Chunk.generate(cx,cz,profile)
 		return h
 	end
 	local materials,occupancies=table.create(N),table.create(N)
+	local sliceStart=os.clock()
 	for x=1,N do
+		if os.clock()-sliceStart>=.005 then task.wait(); sliceStart=os.clock() end
 		local mx,ox=table.create(NY),table.create(NY)
 		materials[x],occupancies[x]=mx,ox
 		for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
@@ -79,11 +81,14 @@ function Chunk.generate(cx,cz,profile)
 		end
 	end
 	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+SIZE,MAX_Y,z0+SIZE)):ExpandToGrid(4)
+	local writeStart=os.clock()
 	local ok,err=pcall(function() terrain:WriteVoxels(region,4,materials,occupancies) end)
+	workspace:SetAttribute("PerfSurfaceVoxelWriteMs",math.floor((os.clock()-writeStart)*1000+.5))
 	if not ok then error(string.format("WriteVoxels chunk (%d,%d): %s",cx,cz,tostring(err))) end
 	local f=Instance.new("Folder")
 	f.Name=key(cx,cz); f.Parent=folder
 	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
+	local populationStart=os.clock()
 	local populated,failure=pcall(function()
 		if profile and profile.populate then profile.populate(f,cx,cz,seedX,seedZ,height) else Forest.populate(f,cx,cz,seedX,seedZ,height) end
 		for _,obj in ipairs(f:GetChildren()) do
@@ -92,6 +97,7 @@ function Chunk.generate(cx,cz,profile)
 		Caves.decorate(cx,cz,f,height)
 		Edits.apply(cx,cz,f)
 	end)
+	workspace:SetAttribute("PerfSurfacePopulateMs",math.floor((os.clock()-populationStart)*1000+.5))
 	if not populated then
 		-- Don't mark a failed partial chunk as loaded forever.
 		f:Destroy(); generated[key(cx,cz)]=nil
@@ -109,3 +115,4 @@ function Chunk.remove(cx,cz)
 	generated[k]=nil
 end
 return Chunk
+

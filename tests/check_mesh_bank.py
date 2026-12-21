@@ -43,10 +43,13 @@ def check_near(items):
             q=[tuple(x[k] for k in axes) for x in t2]
             assert intersect(p,q)<=.0001, f"Near-coplanar overlapping faces: {name}/{name2}"
 
+failed=False
 for path in map(pathlib.Path,sys.argv[1:]):
  d=json.loads(path.read_text()); print(d["family"],flush=True)
  for key,ids in d["variants"].items():
   try:
    check_near([(i,d["meshes"][i]) for i in ids.values()])
    print("PASS",key,flush=True)
-  except Exception as e: print("FAIL",key,e,flush=True)
+  except Exception as e: print("FAIL",key,e,flush=True); failed=True
+if failed: raise SystemExit(1)
+

@@ -1,5 +1,6 @@
 -- Seeded vegetation independent of original forest IDs and RNG.
 local J={}
+local Bank=require(game:GetService("ReplicatedStorage"):WaitForChild("MeshBank"))
 local Combat=require(game:GetService("ReplicatedStorage"):WaitForChild("CombatRules"))
 local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
 local greens={Color3.fromRGB(29,90,47),Color3.fromRGB(42,115,52),Color3.fromRGB(65,140,60),Color3.fromRGB(33,104,63)}
@@ -61,7 +62,14 @@ local function crownTemplate(col)
  return result
 end
 local function crown(m,cf,sx,sy,sz,col)
- local template=crownTemplate(col)
+ for i=1,3 do
+  if col==greens[i] then
+   local mesh=Bank.cloneStretched("vegetation","jungleCrown"..i,"JungleCrown",cf,m,true,Vector3.new(sx,sy,sz)/10)
+   if mesh then mesh.Name="Canopy"; mesh.Material=Enum.Material.LeafyGrass; return end
+   break
+  end
+ end
+ local template=crownTemplates[col]
  if template then
   local part
   local ok=pcall(function()
@@ -115,7 +123,10 @@ local function decorationTemplate(name,builder)
 end
 local function decoration(parent,at,yaw,s,name,builder,keepOriginal)
  if not keepOriginal then
-  local template=decorationTemplate(name,builder)
+  local variant=if name=="JungleFern" then "jungleFern" else "jungleShrub"
+  local mesh=Bank.clone("vegetation",variant,name,CFrame.new(at)*CFrame.Angles(0,yaw,0),parent,false,s)
+  if mesh then mesh.Name=name; mesh.Material=Enum.Material.LeafyGrass; return end
+  local template=decorations[name]
   if template then
    local part
    local ok=pcall(function()
@@ -131,6 +142,13 @@ local function decoration(parent,at,yaw,s,name,builder,keepOriginal)
   end
  end
  builder(parent,at,yaw,s)
+end
+-- Warm the exact existing CSG fallback before any chunks are streamed.
+-- Generated chunks only clone templates, or use source parts if baking failed.
+function J.init()
+ for i=1,3 do crownTemplate(greens[i]); task.wait() end
+ decorationTemplate("JungleShrub",shrubParts); task.wait()
+ decorationTemplate("JungleFern",fernParts)
 end
 function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint,keepDecorationParts)
  local rng=Random.new(math.floor((cx*73856093+cz*19349663+sx*100000+sz*10000+531891)%2147483647))
@@ -195,3 +213,4 @@ function J.populate(parent,cx,cz,sx,sz,height,allowed,keepFootprint,keepDecorati
  end
 end
 return J
+

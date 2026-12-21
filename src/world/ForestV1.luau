@@ -154,7 +154,14 @@ local function berrySlopeTemplate(i)
 end
 local function berryCrown(m,at,scale,angle,i)
  local palette=berryPalette(i)
- local template=berrySlopeTemplate(i)
+ local mesh=Bank.clone("vegetation","berryCrown"..i,"BerryCrown",CFrame.new(at)*CFrame.Angles(0,angle,0),m,true,scale)
+ if mesh then
+  mesh.Material=Enum.Material.LeafyGrass
+  local core=foliage(m,at,2.15*scale,1.8*scale,2.05*scale,angle,palette,.12,true)
+  core.CanQuery=true; core.Transparency=1; core.CastShadow=false
+  return
+ end
+ local template=berrySlopes[i]
  local part
  if template then
   local ok=pcall(function()
@@ -327,4 +334,5 @@ function Forest.decorative(variant,position,scale,yaw,distant)
  return m
 end
 return Forest
+
 

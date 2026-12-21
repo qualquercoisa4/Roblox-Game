@@ -1,0 +1,28 @@
+name: Blank Wilds isolated mesh bank import
+on:
+  push:
+    branches: [mesh-bank-dev]
+    paths: ['assets/mesh-bank/**', 'deploy/upload_mesh_bank.py', '.github/workflows/mesh-bank.yml']
+permissions:
+  contents: read
+jobs:
+  upload:
+    if: contains(github.event.head_commit.message, '[mesh-bank-upload]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [boar, penguin, hare, tree]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Upload only to verified private-test creator
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 deploy/upload_mesh_bank.py ${{ matrix.family }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesh-bank-${{ matrix.family }}
+          path: mesh-bank-${{ matrix.family }}.*

@@ -1,4 +1,5 @@
 local Items={}
+local Kit=if script then require(script.Parent:WaitForChild("ConstructionCatalog")) else require("./ConstructionCatalog")
 Items.Definitions={
  treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="Revela uma Ruína Nevada no mapa deste mundo."},
  patches={name="Remendos",kind="material",max=99,model="patches",description="Retalhos resistentes para costurar uma mochila maior no tear."},
@@ -106,6 +107,7 @@ Items.Definitions={
  chest={name="Baú",kind="placeable",max=64,model="chest"},
  torch={name="Tocha",kind="placeable",max=64,model="torch"},
 }
+Kit.addDefinitions(Items.Definitions)
 Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
 function Items.cloakAlpha(original) return math.max(original,.7) end
 Items.Legacy={frost_charm="excavation_gloves"}
@@ -190,6 +192,7 @@ function Items.recipeCategory(id)
  if d.kind=="weapon" or d.kind=="ammo" then return "weapons" end
  if d.kind=="armor" then return "armor" end
  if d.kind=="accessory" then return "accessories" end
+ if d.buildBase then return "construction" end
  if d.kind=="placeable" and (id:sub(1,5)=="wood_" or id:sub(1,6)=="stone_") and id~="wood_table" and id~="wood_chair" then return "construction" end
  if d.kind=="material" then return "materials" end
  if d.kind=="food" then return "food" end

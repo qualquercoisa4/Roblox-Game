@@ -1187,6 +1187,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not root() or c~=inventory.revision then send(ack); return end
   for _,recipe in ipairs(Recipes) do
    if recipe.id==a then
+    if recipe.unlock and not Account.owns(player,recipe.unlock) then message("Desbloqueie este conjunto no Ateliê."); send(ack); return end
     if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
     if recipe.station=="anvil" and not Benches.near(root().Position,"anvil") then message("Aproxime-se de uma bigorna."); send(ack); return end
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
@@ -1197,8 +1198,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      local key=({strange_miniature="miniature_craft",bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
      if key then Achievements.record(player,key,recipe.count or 1)
      elseif BuildModels.isPiece(recipe.output) then
-      if recipe.output=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
-      if Items.recipeCategory(recipe.output)=="construction" then Achievements.record(player,"pieces",recipe.count or 1); if recipe.output:sub(1,6)=="stone_" then Achievements.record(player,"stone_build",recipe.count or 1) end end
+      if BuildModels.canonical(recipe.output)=="wood_foundation" then Achievements.record(player,"foundation_craft",recipe.count or 1) end
+      if Items.recipeCategory(recipe.output)=="construction" then Achievements.record(player,"pieces",recipe.count or 1); if (Items.Definitions[recipe.output].buildBase or recipe.output):sub(1,6)=="stone_" then Achievements.record(player,"stone_build",recipe.count or 1) end end
      end
      onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name)
     else remote:FireClient(player,"sfx","invalid"); message(err) end

@@ -21,16 +21,7 @@ function V.buildKind(kind)
  local suffix=kind:match("^wood_(.+)$") or kind:match("^stone_(.+)$")
  return suffix=="foundation" or suffix=="wall" or suffix=="door" or suffix=="doorframe" or suffix=="window" or suffix=="triangle" or suffix=="roof" or suffix=="ramp" or suffix=="stairs" or suffix=="pillar" or suffix=="fence" or suffix=="gate"
 end
-function V.pieces(item)
- local prefix=item.base
- local out={}
- for _,kind in ipairs({"foundation","wall","window","door","roof","ramp","stairs","triangle","pillar"}) do
-  table.insert(out,prefix.."_"..kind)
- end
- if prefix=="stone" then table.insert(out,"stone_doorframe") end
- table.insert(out,"wood_fence"); table.insert(out,"wood_gate")
- return out
-end
+function V.pieces(item) return require(RS:WaitForChild("ConstructionCatalog")).pieces(item) end
 function V.paintBuildPart(p,item)
  if not item or item.category~=1 or not p:IsA("BasePart") or p.Transparency>=1 or p:GetAttribute("AtelierInlay") then return end
  local a,b,e=Art.palette(item)

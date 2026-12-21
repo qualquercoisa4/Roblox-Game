@@ -1,3 +1,8 @@
+# 0.1.75 — Individually crafted Atelier construction pieces (private candidate)
+
+- Every owned construction kit unlocks its own separate item IDs and crafting recipes at the workbench. All unlocked sets coexist; no global skin selection, no hammer toggle. Materials and output quantities match the underlying piece. The inventory, recipe guide, placement preview and dismantling preserve each variant. Old buildings retain their saved appearance; old active construction preferences are retired without removing rewards.
+- Recipes are filtered by account ownership on the client and checked again on the server. Players can trade or place already-crafted pieces irrespective of who originally unlocked the recipe. Original unskinned items and recipes remain available.
+
 # 0.1.74 — Atelier equipment and modular finishes (private candidate)
 
 - Account-owned construction, weapon and iron armor finishes may be activated or deactivated individually, with server-side ownership validation and persistent selections. Construction is one shared finish across wood and stone pieces; weapon choices are independent by underlying weapon. Legacy rewards and cosmetics for unsupported lab-only armor, creatures and effects remain visible but cannot yet be activated.

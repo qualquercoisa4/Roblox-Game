@@ -6,6 +6,12 @@ local player=Players.LocalPlayer
 local remote=RS:WaitForChild("SurvivalEvent")
 local Items=require(RS:WaitForChild("Items"))
 local Recipes=require(RS:WaitForChild("Recipes"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
+local function unlockedRecipes()
+ local token=game:GetService("Players").LocalPlayer:GetAttribute("WildsBuildKits")
+ local out={}; for _,r in ipairs(Recipes) do if not r.unlock or Kit.ownsToken(token,r.unlock) then table.insert(out,r) end end
+ return out
+end
 local Rules=require(RS:WaitForChild("RecipeGuideRules"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Lang=require(RS:WaitForChild("Language"))
@@ -90,7 +96,7 @@ local function choose(id)
  clear(results); clear(ingredients)
  heading.Text=itemName(id).."  ·  "..Lang.text("Receitas")
  detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
- local list=Rules.forMaterial(Recipes,Items,id)
+ local list=Rules.forMaterial(unlockedRecipes(),Items,id)
  if #list==0 then
   local empty=label(results,Lang.text("Nenhuma receita usa este item."),UDim2.fromOffset(0,0),UDim2.new(1,-8,0,50),13,C.muted); empty.TextWrapped=true; return
  end
@@ -120,7 +126,7 @@ local function redraw()
  end
  if previous and totals[previous] then
   choose(previous)
-  if previousRecipe then for _,r in ipairs(Rules.forMaterial(Recipes,Items,previous)) do if r.id==previousRecipe then showDetails(r); break end end end
+  if previousRecipe then for _,r in ipairs(Rules.forMaterial(unlockedRecipes(),Items,previous)) do if r.id==previousRecipe then showDetails(r); break end end end
  end
 end
 local function allowed()

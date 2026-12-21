@@ -399,6 +399,9 @@
       },
       "CosmeticVisuals": {
         "$path": "src/shared/CosmeticVisuals.luau"
+      },
+      "ConstructionCatalog": {
+        "$path": "src/shared/ConstructionCatalog.luau"
       }
     }
   }

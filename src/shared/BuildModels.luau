@@ -1,6 +1,8 @@
 -- Wooden kit, dimensions and geometry from BPG7 0.9.9.34 stations.gd; 4 studs/metre.
 local B={}
-local Fence=require(game:GetService("ReplicatedStorage"):WaitForChild("FenceRules"))
+local RS=game:GetService("ReplicatedStorage")
+local Fence=require(RS:WaitForChild("FenceRules"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
 local S=4
 local wood=Color3.fromRGB(158,113,65)
 local dark=Color3.fromHex("#765035")
@@ -21,7 +23,8 @@ for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","trian
  local canonical=if k=="doorframe" then "wood_door" else "wood_"..k
  B.stone["stone_"..k]=canonical; B.sizes["stone_"..k]=B.sizes[canonical]
 end
-function B.canonical(k) return B.stone[k] or k end
+for _,v in ipairs(Kit.ordered) do B.sizes[v.id]=B.sizes[v.base] end
+function B.canonical(k) local variant=Kit.items[k]; k=variant and variant.base or k; return B.stone[k] or k end
 B.TorchColors={Color3.fromRGB(56,175,255),Color3.fromRGB(132,105,255),Color3.fromRGB(48,224,194),Color3.fromRGB(236,112,208),Color3.fromRGB(130,211,255)}
 function B.isTorch(k) return k=="torch" or k=="colored_torch" end
 function B.colorTorch(m,index)
@@ -33,6 +36,12 @@ function B.isFence(k) return Fence.is(k) end
 function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon)
+ local variant=Kit.items[kind]
+ if variant then
+  local model=B.make(variant.base,icon)
+  require(RS:WaitForChild("CosmeticVisuals")).build(model,require(RS:WaitForChild("Atelier")).items[variant.skin])
+  model.Name=kind; return model
+ end
  local actual=kind; local stone=B.stone[kind]~=nil; kind=B.canonical(kind)
  local m=Instance.new("Model"); m.Name=actual
  local function box(name,x,y,z,w,h,d,col,angle,class,roll)

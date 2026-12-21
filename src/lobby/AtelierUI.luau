@@ -156,7 +156,7 @@ local function inspectBuild(item,paid)
  local panel=rect(root,0,0,W,B,ink)
  local owned=data.cosmetics[item.id]~=nil
  label(panel,item.name,18,10,W-90,36,26,color,true)
- label(panel, A.ranks[item.rank].." · "..(if owned then "Na coleção" else "Prévia do conjunto"),19,48,W-38,22,15,muted,true)
+ label(panel, A.ranks[item.rank].." · "..(if owned then "Receitas liberadas na bancada" else "Prévia do conjunto"),19,48,W-38,22,15,muted,true)
  button(panel,"×",W-56,10,40,40,tile,cream,function() phase="idle"; resize(); render() end)
  rect(panel,18,76,W-36,2,color)
  local scroll=rect(panel,14,86,W-28,B-158,nil,nil,"ScrollingFrame")
@@ -426,7 +426,7 @@ local function inventory()
    end)
    btn.Active=wearPending==nil
   else
-   label(row,if item.legacy then "Original" else "Prévia",W-154,6,110,42,14,muted)
+   label(row,if item.legacy then "Original" elseif item.category==1 then "Receitas" else "Prévia",W-154,6,110,42,14,muted)
   end
  end
  scroll.CanvasSize=U(0,#items*64)

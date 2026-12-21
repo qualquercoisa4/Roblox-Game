@@ -1,4 +1,5 @@
-return {
+local Kit=if script then require(script.Parent:WaitForChild("ConstructionCatalog")) else require("./ConstructionCatalog")
+local recipes={
  {id="bench",output="bench",station="hand",cost={wood=10}},
  {id="stone_pickaxe",output="stone_pickaxe",station="bench",cost={wood=3,stone=6}},
  {id="stone_axe",output="stone_axe",station="bench",cost={wood=3,stone=6}},
@@ -59,3 +60,5 @@ return {
  {id="stone_stairs",output="stone_stairs",count=1,station="bench",cost={stone=10}},
  {id="stone_ramp",output="stone_ramp",count=1,station="bench",cost={stone=8}},
 }
+
+return Kit.addRecipes(recipes)

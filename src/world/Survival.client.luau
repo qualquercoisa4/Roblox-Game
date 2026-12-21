@@ -14,6 +14,8 @@ local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Recipes=require(RS:WaitForChild("Recipes"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
+local function unlocked(recipe) return not recipe.unlock or Kit.ownsToken(game:GetService("Players").LocalPlayer:GetAttribute("WildsBuildKits"),recipe.unlock) end
 local Placement=require(RS:WaitForChild("Placement"))
 local Ore=require(RS:WaitForChild("OreRules"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
@@ -342,7 +344,9 @@ do
  local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.SortOrder=Enum.SortOrder.LayoutOrder; list.Parent=scroll
  local empty=label(scroll,"Nenhuma receita disponível. Aproxime-se de uma estação ou obtenha materiais.",UDim2.new(),UDim2.new(1,-12,0,64),13,C.muted); empty.Name="Empty"; empty.LayoutOrder=100000; empty.Visible=false
  local counter=label(craft,"",UDim2.new(0,0,1,-19),UDim2.new(1,-5,0,19),11,C.muted); counter.Name="RecipeCount"; counter.TextXAlignment=Enum.TextXAlignment.Left
+ local function addUnlockedRows()
  for index,recipe in ipairs(Recipes) do
+  if recipeRows[recipe.id] or not unlocked(recipe) then continue end
   local row=Instance.new("Frame"); row.Name=recipe.id; row.LayoutOrder=index; row.Size=UDim2.new(1,-7,0,76); row.BackgroundColor3=C.slot; row.Visible=false; row.Parent=scroll; corner(row,5)
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(56,56); view.Position=UDim2.fromOffset(3,10); view.BackgroundTransparency=1; view.Parent=row
   view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
@@ -358,7 +362,7 @@ do
   make.MouseLeave:Connect(function() hovered=false; animate(1) end)
   make.Activated:Connect(function() animate(.95); task.delay(.11,function() if make.Parent then animate(if hovered then 1.035 else 1) end end) end)
   make.Activated:Connect(function()
-   if not open or tab~="craft" or pending then return end
+   if not open or tab~="craft" or pending or not unlocked(recipe) then return end
    local bagState={slots=slots}
    if not Inv.canCraft(Items,bagState,recipe) then showNotice("Materiais insuficientes ou inventário cheio."); return end
    if recipe.station=="bench" and player:GetAttribute("NearWorkbench")~=true then showNotice("Aproxime-se de uma bancada."); return end
@@ -369,6 +373,9 @@ do
   end)
   recipeRows[recipe.id]={row=row,cost=cost,button=make,station=station,recipe=recipe,view=view,category=Items.recipeCategory(recipe.output),index=index}
  end
+ end
+ addUnlockedRows()
+ player:GetAttributeChangedSignal("WildsBuildKits"):Connect(function() addUnlockedRows(); refresh() end)
 end
 local furnacePanel=Instance.new("Frame")
 furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(465,112); furnacePanel.Size=UDim2.fromOffset(435,190)
@@ -483,7 +490,7 @@ refreshCraft=function()
   for _,entry in pairs(recipeRows) do
    local recipe=entry.recipe
    local show,craftable=Inv.recipeStatus(Items,bagState,recipe,stations,showUnavailable)
-   show=show and (category=="all" or category==entry.category)
+   show=show and unlocked(recipe) and (category=="all" or category==entry.category)
    entry.row.LayoutOrder=entry.index+(if craftable then 0 else 1000)
    entry.row.Visible=show
    if show then
@@ -510,7 +517,8 @@ refreshCraft=function()
    end
   end
   craft.RecipeList.Empty.Visible=visible==0
-  craft.RecipeCount.Text=tostring(visible).." / "..#Recipes
+  local total=0; for _,r in ipairs(Recipes) do if unlocked(r) then total+=1 end end
+  craft.RecipeCount.Text=tostring(visible).." / "..total
  end
 end
 local chestPanel=Instance.new("Frame"); chestPanel.Size=UDim2.fromOffset(435,174); chestPanel.Position=UDim2.fromOffset(465,108); chestPanel.BackgroundTransparency=1; chestPanel.Visible=false; chestPanel.Parent=bag
@@ -804,6 +812,7 @@ Run.RenderStepped:Connect(function()
  if os.clock()-lastPreview<.08 then return end
  lastPreview=os.clock()
  local kind=slots[selected].id
+ local variant=Kit.items[kind]; local base=variant and variant.base or kind
  invertButton.Visible=BuildModels.canonical(kind)=="wood_triangle"
  if preview and preview:GetAttribute("PreviewKind")~=kind then preview:Destroy(); preview=nil end
  if not preview then
@@ -812,7 +821,7 @@ Run.RenderStepped:Connect(function()
   preview.Parent=workspace
  end
  local hit=getPoint(aimedScreen())
- local c=hit and BuildRules.candidate(player.Character,kind,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface")
+ local c=hit and BuildRules.candidate(player.Character,base,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface")
  placementPoint=c and hit.Position or nil
  if not hit then
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 end end
@@ -824,9 +833,9 @@ Run.RenderStepped:Connect(function()
    preview.Parent=workspace
   end
   preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
-  if BuildModels.isFence(kind) then
+  if BuildModels.isFence(base) then
    local signature=if c then tostring(c.p)..":"..tostring(c.angle) else ""
-   if preview:GetAttribute("FencePreview")~=signature then BuildRules.fencePreview(preview,c,kind); preview:SetAttribute("FencePreview",signature) end
+   if preview:GetAttribute("FencePreview")~=signature then BuildRules.fencePreview(preview,c,base); preview:SetAttribute("FencePreview",signature) end
   end
   if BuildModels.canonical(kind)=="wood_foundation" then
    local signature=if c then tostring(c.p)..":"..tostring(c.angle)..":"..tostring(c.support) else ""
@@ -834,7 +843,7 @@ Run.RenderStepped:Connect(function()
     if preview:GetAttribute("SupportPreview")~=signature then BuildRules.extendFoundation(preview,c,player:GetAttribute("WildsLayer") or "surface"); preview:SetAttribute("SupportPreview",signature) end
    else preview:SetAttribute("SupportPreview",nil); for _,p in ipairs(preview:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end end
   end
-  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; if variant then local original=p:GetAttribute("PreviewFinish"); if not original then original=p.Color; p:SetAttribute("PreviewFinish",original) end; p.Color=if c then original else Color3.fromRGB(216,84,73) else p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end end
  end
 end)
 local foodButton=button(gui,"Usar [F]",UDim2.new(1,-116,1,-152),UDim2.fromOffset(104,38)); foodButton.Visible=false

@@ -4,7 +4,7 @@ local Tween=game:GetService("TweenService")
 local Shapes=require(RS:WaitForChild("BuildModels"))
 local Skins=require(RS:WaitForChild("CosmeticVisuals"))
 local Atelier=require(RS:WaitForChild("Atelier"))
-local Account=require(script.Parent:WaitForChild("AccountRewards"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
 local Fence=require(RS:WaitForChild("FenceRules"))
 local Painting=require(RS:WaitForChild("PaintingArt"))
 local Rules=require(RS:WaitForChild("BuildRules"))
@@ -250,6 +250,7 @@ function B.glaze(point,expected)
  e.glazed=true; addGlass(m,e); dirty(); return true,"Vidro instalado."
 end
 function B.place(k,point,options)
+ local variant=Kit.items[k]; if variant then k=variant.base end
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
  local hit=aim(point); if not hit then return false end
  local layer=player:GetAttribute("WildsLayer") or "surface"
@@ -271,7 +272,7 @@ function B.place(k,point,options)
  end end
  local id=Http:GenerateGUID(false)
  local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
- if Skins.buildKind(k) then local skin=Account.selected(player,1); e.skin=skin and skin.id end
+ if variant then e.skin=variant.skin end
  if k=="chest" then e.slots=table.create(27,false) end
  if k=="painting_landscape" then
   if not landscapePixels then local ok,pixels=pcall(Painting.capture,Chunk.paintSample,worldSeed); if ok then landscapePixels=pixels else warn("Landscape render:",pixels) end end
@@ -290,7 +291,7 @@ function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
  if m~=expected or not e or live[id]~=m or not near(e,30) then return nil end
- return e.kind
+ return Kit.id(e.skin,e.kind) or e.kind
 end
 function B.demolish(point,canDrop,expected)
  if not B.demolitionTarget(point,expected) then return nil end
@@ -298,7 +299,7 @@ function B.demolish(point,canDrop,expected)
  for childId,other in pairs(records) do
   if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall") then return nil end
  end
- local loot={{id=e.kind,n=1}}
+ local loot={{id=Kit.id(e.skin,e.kind) or e.kind,n=1}}
  if e.glazed then table.insert(loot,{id="glass",n=1}) end
  if e.slots then for _,s in ipairs(e.slots) do if s then table.insert(loot,{id=s.id,n=s.n}) end end end
  if not canDrop(#loot) then return nil end

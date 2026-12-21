@@ -89,10 +89,10 @@ end
 -- Other cosmetic slots are independent by their actual target.
 function A.slot(item)
  if not item or item.legacy then return nil end
- return if item.category==1 then "construction" else tostring(item.category)..":"..item.base
+ return if item.category==1 then nil else tostring(item.category)..":"..item.base
 end
 function A.supported(item)
- return item and not item.legacy and (item.category==1 or item.category==3 or (item.category==2 and item.base=="iron"))
+ return item and not item.legacy and (item.category==3 or (item.category==2 and item.base=="iron"))
 end
 function A.normalize(data)
  local equipped={}

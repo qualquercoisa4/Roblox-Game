@@ -12,6 +12,7 @@ local Account={}
 local sessions={}
 local lobby=false
 local Shop=require(RS:WaitForChild("Atelier"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
 local rng=Random.new()
 local busy=0
 local closing=false
@@ -58,6 +59,7 @@ local function process(s)
    if ok then
     failures=0
     s.data=result
+    if not s.left then s.player:SetAttribute("WildsBuildKits",Kit.token(result.cosmetics)) end
     s.pending+=pending
     s.fresh+=fresh
     if order then
@@ -83,6 +85,9 @@ end
 local function session(p)
  if not sessions[p] then sessions[p]={player=p,batch={},pending=0,fresh=0,last=-1} end
  return sessions[p]
+end
+function Account.owns(p,id)
+ local s=sessions[p]; return s and s.data and (s.data.cosmetics[id] or 0)>0
 end
 function Account.selected(p,category,base)
  local s=sessions[p]; return s and Shop.selected(s.data,category,base)

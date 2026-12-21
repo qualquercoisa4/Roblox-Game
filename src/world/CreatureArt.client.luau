@@ -44,6 +44,11 @@ local styles={
  cave_slime=sprayStyle("#7f93c6","#a8bcfd",.75), abyss_slime=sprayStyle("#6ce1ff","#e779ff",1.6),
  carnivore=sprayStyle("#88b743","#c1d658",1.25),
 }
+local player=game:GetService("Players").LocalPlayer
+local lowBudget=player:GetAttribute("WildsLowBudget")==true
+player:GetAttributeChangedSignal("WildsLowBudget"):Connect(function()
+ lowBudget=player:GetAttribute("WildsLowBudget")==true
+end)
 local burstBudget=0
 local function spray(e,pose,count)
  if not e.near or burstBudget<=0 then return end
@@ -417,7 +422,7 @@ local lastScan=0
 Run.RenderStepped:Connect(function(dt)
  local camera=workspace.CurrentCamera; if not camera then return end
  local now=workspace:GetServerTimeNow()
- burstBudget=5
+ burstBudget=if lowBudget then 2 else 5
  -- Only nearest visible creatures get full original tessellation. Remote creatures keep simplified facets.
  if os.clock()-lastLOD>.3 then
   lastLOD=os.clock()
@@ -427,7 +432,7 @@ Run.RenderStepped:Connect(function(dt)
   table.sort(ranked,function(a,b) return a.d<b.d end)
   local made,hareRank=0,0
   for i,r in ipairs(ranked) do
-   local high=i<=4 and r.d<55
+   local high=i<=(if lowBudget then 3 else 4) and r.d<55
    local changeLOD
    if r.e.kind=="hare" then
     hareRank+=1
@@ -455,7 +460,7 @@ Run.RenderStepped:Connect(function(dt)
   e.step+=dt
   local behind=camera.CFrame.LookVector:Dot(offset)<-8
   e.near=e.distance<=70 and not behind
-  local period=if behind then .1 elseif not e.near then .065 elseif e.distance>40 then .032 else 0
+  local period=if behind then (if lowBudget then .14 else .1) elseif not e.near then (if lowBudget then .1 else .065) elseif e.distance>40 then .032 else 0
   if not e.fresh and e.step<period then continue end
   local dt=math.clamp(e.step,.001,.15); e.step=0
   local old=e.pose

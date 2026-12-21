@@ -174,6 +174,50 @@ end
 local function guard(name,fn) local ok,err=pcall(fn); if not ok then failures[name]=tostring(err); print("FAMILY SKIP",name,tostring(err)) end end
 
 local art=module("BuildModels")
+if require("@lune/process").args[1]=="--test-colliders" then
+ local compact=module("ConstructionColliders")
+ local bank=serde.decode("json",fs.readFile("assets/mesh-bank/construction/construction01/manifest.json"))
+ local before,after,visuals=0,0,0
+ for key,groups in pairs(bank.variants) do
+  local model=art.make(key:sub(7),false)
+  local original=model:Clone()
+  compact(model)
+  local volume=0
+  for _,p in ipairs(original:GetDescendants()) do
+   if not p:IsA("BasePart") then continue end
+   before+=1
+   volume+=p.Size.X*p.Size.Y*p.Size.Z
+   local parent=if p.Parent==original then model else model:FindFirstChild(p.Parent.Name)
+   local covered=false
+   for _,q in ipairs(parent:GetChildren()) do
+    if p.Name~=q.Name or not q:IsA("BasePart") then continue end
+    local rel=q.CFrame:ToObjectSpace(p.CFrame)
+    if rel.UpVector.Y<.99999 or rel.RightVector.X<.99999 then continue end
+    local d=rel.Position
+    if math.abs(d.X)*2+p.Size.X<=q.Size.X+.0001 and math.abs(d.Y)*2+p.Size.Y<=q.Size.Y+.0001 and math.abs(d.Z)*2+p.Size.Z<=q.Size.Z+.0001 then
+     covered=true; break
+    end
+   end
+   assert(covered,key.." "..p.Name)
+  end
+  for _,q in ipairs(model:GetDescendants()) do
+   if q:IsA("BasePart") then
+    volume-=q.Size.X*q.Size.Y*q.Size.Z
+    after+=1
+   end
+  end
+  assert(math.abs(volume)<.001,key)
+  for group in pairs(groups) do
+   visuals+=1
+   local name=group:match("^(.-)_%d+$")
+   local a=if name=="Root" then model else model:FindFirstChild(name)
+   local b=if name=="Root" then original else original:FindFirstChild(name)
+   assert(a.PrimaryPart.Parent==a and (a:GetPivot().Position-b:GetPivot().Position).Magnitude<.0001,key)
+  end
+ end
+ print("Collider coverage, volume and pivots passed",before,after,visuals)
+ return
+end
 local atelier=module("Atelier")
 local detail=module("ConstructionArt")
 local kit=module("ConstructionCatalog")

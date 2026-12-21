@@ -548,3 +548,26 @@ Validation: commit 703cd40b829a7d5478504acfa2c845c50cdb6b3a (workflow 5089622166
 - Compact skin import 50902107155 succeeded: Spectral 134917012749401 and Celestial 108197679154623, both Roblox moderation Approved. Dev source selects these only for their exact skin IDs, with original painted sculpt fallback on missing/unavailable/uncalibrated assets. Material palettes preserved by surface descriptor. Cherry blossom still uses original. [stage-construction] validates Luau and both builds without publishing; visual and mobile profiling pending.
 
 - **Private Dev publication, 2026-12-21:** tested commit `fb056f52ac28f6dd2b2586488ff125b996fa8c5c`; GitHub Actions run 50905448899 completed successfully. Roblox private universe 10787517308: Survival 90904272748479 v53, Lobby 132722897772613 v48. Integrated vegetation, straight-wall/tree collider changes and compact Spectral/Celestial king cosmetic banks; construction mesh candidates remain inactive. Live mobile FPS and visual validation are pending. Main and weapons-lab are excluded.
+
+### Dev construction batch
+
+The last confirmed baseline was Survival v53 and Lobby v48. Import commit
+`7b5be1f` (Actions 50916997751) returned approved Model 73152173619342.
+Run the Lune construction capture, then
+`python deploy/export_construction_boxes.py mesh-capture/construction.json /tmp/banks`
+with NumPy, Pillow and Shapely 2.1+ in a fresh directory. Check with
+`python tests/check_construction_bank.py /tmp/banks` and
+`lune run deploy/capture_construction_catalog.luau --test-colliders`.
+The shipped bank is tied to its manifest and the imported asset. Reimport and
+update both runtime files together after geometry changes.
+
+86 of 241 types qualify for the optional render path. The other 155 keep
+originals, including both audited special models. Across the original 239
+types the hybrid estimate is 41,656 triangles and 2,918 visual parts versus
+48,504 and 4,042. Counts assume one eligible placement per type, exclude
+dynamic content and count the visible geometry separately from physics.
+The server keeps 583 of 1,333 source parts for the 86 types including two
+canvases. Clients add 207 visuals from 62 templates after preload.
+Inverted placements, extra repaints and placements before calibration keep
+their source models. Check streaming, hinges, steps, atlas appearance, saved
+worlds and performance on hardware in Dev before considering promotion.

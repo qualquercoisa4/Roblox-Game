@@ -1,6 +1,8 @@
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local Tween=game:GetService("TweenService")
+local Bank=require(RS:WaitForChild("MeshBank"))
+local compact=require(RS:WaitForChild("ConstructionColliders"))
 local Shapes=require(RS:WaitForChild("BuildModels"))
 local Skins=require(RS:WaitForChild("CosmeticVisuals"))
 local Atelier=require(RS:WaitForChild("Atelier"))
@@ -130,6 +132,14 @@ local function spawn(id,e)
  if live[id] then return end
  local m=Shapes.make(e.kind); m.Name=id
  local skin=Skins.buildKind(e.kind) and Atelier.items[e.skin]
+ -- Only compress validated catalog poses. Retain custom repaints and
+ -- inverted saves verbatim. Clients reconstruct the original on load failure.
+ if not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
+  and Bank.available("construction","build_"..e.kind) then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  compact(m)
+  m:SetAttribute("ConstructionBank",true)
+ end
  if skin then m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; Skins.build(m,skin,e.kind) end
  local center=e.center and Vector3.new(table.unpack(e.center)) or pos(e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}

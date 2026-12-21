@@ -460,6 +460,12 @@
       "CosmeticEffects": {
         "$path": "src/shared/CosmeticEffects.luau"
       },
+      "ConstructionBank": {
+        "$path": "src/shared/ConstructionBank.luau"
+      },
+      "ConstructionColliders": {
+        "$path": "src/shared/ConstructionColliders.luau"
+      },
       "MeshBank": {
         "$path": "src/shared/MeshBank.luau"
       },

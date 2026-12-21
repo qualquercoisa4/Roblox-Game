@@ -1,4 +1,4 @@
--- Client-only shadow LOD. Never hide vegetation, change collision or touch saved state.
+-- Client-only shadow and non-interactive foliage LOD.
 local Run=game:GetService("RunService")
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
@@ -11,7 +11,13 @@ local tracked={}
 local list={}
 local cursor=1
 local function track(p)
- if not p:IsA("BasePart") or not p.CastShadow or p.Transparency>=1 or tracked[p] then return end
+ if not p:IsA("BasePart") or p.Transparency>=1 or tracked[p] then return end
+ if (p.Name=="JungleFern" or p.Name=="JungleShrub" or p.Name=="VineLeaf") and not p.CanCollide and not p.CanQuery and p.LocalTransparencyModifier==0 then
+  local e={part=p,index=#list+1,disabled=false,foliage=true}
+  tracked[p]=e; table.insert(list,e)
+  return
+ end
+ if not p.CastShadow then return end
  local model=p.Parent
  if not model or not model:IsA("Model") then return end
  if not (model.Name:sub(1,5)=="Tree_" or model.Name=="DesertCactus" or model:GetAttribute("BerryBush")) then return end
@@ -21,7 +27,9 @@ local function track(p)
 end
 local function forget(p)
  local e=tracked[p]; if not e then return end
- if e.disabled and p.Parent then p.CastShadow=true end
+ if e.disabled then
+  if e.foliage then p.LocalTransparencyModifier=0 else p.CastShadow=true end
+ end
  local last=list[#list]; list[e.index]=last; last.index=e.index
  list[#list]=nil; tracked[p]=nil
  if cursor>#list then cursor=1 end
@@ -63,8 +71,13 @@ while true do
    local p=e.part
    if p.Parent then
     local distance=(p.Position-at).Magnitude
-    local desired=if e.disabled then distance>shadowRadius-24 else distance>shadowRadius+24
-    if desired~=e.disabled then e.disabled=desired; p.CastShadow=not desired end
+    local radius=if e.foliage then shadowRadius+64 elseif p.Size.Magnitude<4 then shadowRadius*.65 else shadowRadius
+    local desired=if e.disabled then distance>radius-24 else distance>radius+24
+    if desired~=e.disabled then
+     e.disabled=desired
+     if e.foliage then p.LocalTransparencyModifier=if desired then 1 else 0
+     else p.CastShadow=not desired end
+    end
    end
   end
  end
@@ -76,11 +89,14 @@ while true do
    table.sort(samples)
    local p95=samples[math.max(1,math.ceil(#samples*.95))] or 0
    local nextRadius=shadowRadius
-   if fps<29 and p95>38 then nextRadius=math.max(minRadius,shadowRadius-24)
+   if fps<39 or p95>34 then nextRadius=math.max(minRadius,shadowRadius-24)
    elseif fps>49 and p95<25 then nextRadius=math.min(maxRadius,shadowRadius+24) end
    -- Require two consecutive samples before changing shadow quality.
    if nextRadius==radiusCandidate then repeatCount+=1 else radiusCandidate=nextRadius; repeatCount=1 end
-   if repeatCount>=2 then shadowRadius=nextRadius; repeatCount=0 end
+   if repeatCount>=2 then
+    shadowRadius=nextRadius; repeatCount=0
+    player:SetAttribute("WildsLowBudget",shadowRadius<=(if UIS.TouchEnabled then 168 else 240))
+   end
    -- No HUD or floating text. Dev/Studio console records actual frame timings,
    -- instance/physics counts, and server chunk stage timings for comparisons.
    if game.GameId==10787517308 or Run:IsStudio() then

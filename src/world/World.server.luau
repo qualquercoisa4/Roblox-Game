@@ -577,7 +577,17 @@ local function start(player,record)
    local queue={}; for _,set in pairs(wanted) do for _,q in pairs(set) do table.insert(queue,q) end end
    table.sort(queue,function(a,b) return a.dist<b.dist end)
    workspace:SetAttribute("PerfChunkQueue",#queue)
-   for i=1,math.min(3,#queue) do if transitioning or closing then break end; local q=queue[i]; local ok,err=pcall(chunksFor(q.layer).generate,q.x,q.z); if not ok then warn("Chunk generation:",err) end; task.wait() end
+   for i=1,math.min(3,#queue) do
+    if transitioning or closing then break end
+    local q=queue[i]
+    local started=os.clock()
+    local ok,err=pcall(chunksFor(q.layer).generate,q.x,q.z)
+    if not ok then warn("Chunk generation:",err) end
+    -- Give physics another frame after an expensive synchronous generation.
+    local expensive=os.clock()-started>.012
+    task.wait()
+    if expensive then task.wait() end
+   end
    local budget=3
    for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"},{entries=Deep.entries,remove=Deep.remove,layer="deep"}}) do
     for k,v in pairs(set.entries()) do

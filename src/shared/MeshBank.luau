@@ -5,6 +5,8 @@ local Run=game:GetService("RunService")
 local Content=game:GetService("ContentProvider")
 local manifests=require(script.Parent:WaitForChild("MeshBankManifest"))
 local ids=require(script.Parent:WaitForChild("MeshBankAssets"))
+local construction=script.Parent:FindFirstChild("ConstructionBank")
+if construction then manifests.construction=require(construction) end
 local M={}
 local V,CF=Vector3.new,CFrame.new
 local root=RS:FindFirstChild("BlankWildsMeshBank")
@@ -58,6 +60,7 @@ local function load(family,id)
     local folder=Instance.new("Folder"); folder.Name=family
     for name,transform in pairs(result) do
      local desc=spec.meshes[name]; local clone=found[name]:Clone(); clone.Name=name
+     if family=="construction" and clone.MeshId=="" then valid=false; break end
      local sa=clone:FindFirstChildWhichIsA("SurfaceAppearance")
      local texture=clone.TextureID
      if not desc.native and texture=="" and sa then
@@ -72,7 +75,7 @@ local function load(family,id)
       clone.TextureID=""; clone.Material=Enum.Material[desc.native]; clone.Color=Color3.fromRGB(table.unpack(desc.color))
      else
       if texture~="" then clone.TextureID=texture end
-      if texture=="" and not clone:FindFirstChildWhichIsA("SurfaceAppearance") then valid=false; break end
+      if texture=="" and (family=="construction" or not clone:FindFirstChildWhichIsA("SurfaceAppearance")) then valid=false; break end
       clone.Material=if desc.surface then Enum.Material[desc.surface] else Enum.Material.SmoothPlastic; clone.Color=Color3.new(1,1,1)
      end
      clone.Size=transform.size; clone.CFrame=transform.rotation; clone.Anchored=true
@@ -140,11 +143,17 @@ end
 function M.clone(family,key,group,pose,parent,shadow,scale)
  if not M.available(family,key) then return nil end
  local spec=manifests[family]
- local name=spec.variants[key][group]
+ local entry=spec.variants[key][group]
+ local override=type(entry)=="table"
+ local name=if override then entry.name else entry
  local template=name and ready[family]:FindFirstChild(name)
  if not template then return nil end
  local desc=spec.meshes[name]; scale=scale or 1
  local p=template:Clone()
+ if override then
+  p.Material=Enum.Material[entry.material]
+  if entry.color then p.Color=Color3.fromRGB(table.unpack(entry.color)) end
+ end
  p.Size*=scale
  local offset=CF(V(table.unpack(desc.center))*scale)*template.CFrame.Rotation
  p.Name="Baked_"..group; p.CFrame=pose*offset; p.CastShadow=shadow==true

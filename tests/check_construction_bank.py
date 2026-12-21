@@ -13,6 +13,9 @@ seen=set()
 unique=0
 for bank in sorted(root.glob('construction*')):
     data=json.loads((bank/'manifest.json').read_text())
+    if len(sys.argv)==1:
+        runtime=Path('src/shared/ConstructionBank.luau').read_text()
+        assert data==json.loads(runtime.split('[==[')[1].split(']==]')[0])
     blob=(bank/'bank.glb').read_bytes()
     magic,version,length,n,kind=struct.unpack_from('<4sIII4s',blob)
     assert (magic,version,length,kind)==(b'glTF',2,len(blob),b'JSON')

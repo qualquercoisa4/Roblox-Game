@@ -71,6 +71,8 @@ jobs:
           /tmp/lune-bin/lune run tests/ancestral_dispatch.luau
           /tmp/lune-bin/lune run tests/fists_motion.luau
           /tmp/lune-bin/lune run tests/crypt_entrance.luau
+          /tmp/lune-bin/lune run deploy/capture_construction_catalog.luau --test-colliders
+          python3 tests/check_construction_bank.py
       - name: Install Rojo
         run: |
           set -euo pipefail

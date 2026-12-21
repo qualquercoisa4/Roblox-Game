@@ -208,11 +208,50 @@ def upload_vegetation_review():
         except Exception as ex:
             summary(f"Vegetation {filename} import not confirmed: {type(ex).__name__}; no retry or runtime activation.")
 
+def upload_king_cosmetic_review():
+    """Import audited candidates under the private creator, never publish a place."""
+    import gzip, tempfile, time, uuid
+    if os.environ.get("GITHUB_RUN_ATTEMPT","1")!="1":
+        summary("King cosmetic review import skipped on rerun; recover original operation IDs.")
+        return
+    info=privacy(); owner=info.get("group") or info.get("user")
+    field="groupId" if info.get("group") else "userId"
+    creator=str(owner).rstrip("/").split("/")[-1]
+    if not creator.isdecimal(): raise RuntimeError("Dev creator missing")
+    for name in ("spectral","celestial"):
+        root=pathlib.Path("assets/mesh-bank/king-cosmetics")/name
+        with tempfile.TemporaryDirectory() as temp:
+            manifest=pathlib.Path(temp)/"manifest.json"
+            manifest.write_bytes(gzip.decompress((root/"audit-manifest.json.gz").read_bytes()))
+            subprocess.run(["python3","tests/check_mesh_bank.py",str(manifest)],check=True)
+        metadata={"assetType":"Model","displayName":"Blank Wilds - Forest King "+name+" review",
+                  "description":"Private Dev cosmetic geometry review, not enabled in gameplay",
+                  "creationContext":{"creator":{field:creator}}}
+        boundary="Wilds"+uuid.uuid4().hex
+        parts=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(metadata)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="bank.glb"\r\nContent-Type: model/gltf-binary\r\n\r\n').encode()+(root/"bank.glb").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
+        req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=parts,headers={"x-api-key":KEY,"Content-Type":f"multipart/form-data; boundary={boundary}"},method="POST")
+        with urllib.request.urlopen(req,timeout=30) as res: op=json.load(res)
+        path=op["path"]
+        if not path.startswith("operations/"): raise RuntimeError("Unexpected operation path")
+        summary(f"King cosmetic {name}: {path}")
+        for _ in range(25):
+            result=api("/assets/v1/"+path)
+            if result.get("done"):
+                obj=result.get("response") or {}; asset=int(obj.get("assetId") or 0)
+                if asset<=0 or obj.get("assetType","Model")!="Model": raise RuntimeError("Model ID missing")
+                summary(f"King cosmetic {name}: asset ID {asset}; moderation {obj.get('moderationResult',{}).get('moderationState','unknown')}")
+                break
+            time.sleep(2)
+        else: summary(f"King cosmetic {name}: pending; recover operation without reupload.")
+
 # Run mesh audit before any Roblox write, including on commits without upload marker.
 subprocess.run(["python3","tests/check_vegetation_bank.py"],check=True)
 # Capture-only run, after the normal Luau regressions. No Roblox calls or writes.
 if os.environ.get("GITHUB_EVENT_PATH"):
     event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if "[upload-king-review]" in (event.get("head_commit") or {}).get("message",""):
+        upload_king_cosmetic_review()
+        raise SystemExit(0)
     if "[stage-construction]" in (event.get("head_commit") or {}).get("message",""):
         # Reproducible offline review artifacts; no Roblox upload or place publication.
         subprocess.run(["/tmp/lune-bin/lune","run","deploy/capture_construction_catalog.luau"],check=True)

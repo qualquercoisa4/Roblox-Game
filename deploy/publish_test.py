@@ -247,6 +247,14 @@ def upload_king_cosmetic_review(compact=False):
 
 # Run mesh audit before any Roblox write, including on commits without upload marker.
 subprocess.run(["python3","tests/check_vegetation_bank.py"],check=True)
+# Audit the compact cosmetic banks used by gameplay before a Dev publication.
+import gzip, tempfile
+for skin in ("spectral","celestial"):
+    with tempfile.TemporaryDirectory() as temp:
+        manifest=pathlib.Path(temp)/"manifest.json"
+        source=pathlib.Path("assets/mesh-bank/king-cosmetics")/skin/"compact-audit.json.gz"
+        manifest.write_bytes(gzip.decompress(source.read_bytes()))
+        subprocess.run(["python3","tests/check_mesh_bank.py",str(manifest)],check=True)
 # Capture-only run, after the normal Luau regressions. No Roblox calls or writes.
 if os.environ.get("GITHUB_EVENT_PATH"):
     event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text())

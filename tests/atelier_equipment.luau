@@ -35,7 +35,20 @@ assert(A.selected(data,3,"iron_sword").id==weapon)
 assert(A.selected(data,3,"wood_bow").id==other)
 assert(A.equip(data,armor,true))
 assert(A.selected(data,2,"iron").id==armor)
-assert(not A.equip(data,unsupported,true),"lab-only gear enabled")
+assert(A.equip(data,unsupported,true),"LAB armor cosmetic can be equipped")
+for _,base in ipairs({"rogue","hunter","mage","necro","heavy"}) do
+ local found
+ for _,item in pairs(A.items) do
+  if item.category==2 and item.base==base then
+   found=item
+   assert(not item.target:find("Lab",1,true),"LAB label removed")
+   data.cosmetics[item.id]=1
+   assert(A.equip(data,item.id,true),base.." armor cosmetic equips")
+   assert(A.selected(data,2,base).id==item.id,base.." selection resolves")
+  end
+ end
+ assert(found,base.." armor exists")
+end
 assert(not A.equip(data,"atelier1_1_1",true),"legacy item enabled")
 assert(not A.equip(data,stone,false))
 assert(A.selected(data,1)==nil)

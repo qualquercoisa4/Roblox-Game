@@ -629,3 +629,7 @@ worlds and performance on hardware in Dev before considering promotion.
 ### Private Dev, 2026-12-22
 
 [Actions 50938384043](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/50938384043) published `c42a1fe` to private Survival v58 and Lobby v51. Desert layout v4 restores missing sites from generated chests and preserves existing loot. It targets one courtyard per 30 desert chunks with safe placement and 384 studs between new caches and courtyards. Old caches stay put if no safe destination exists. Five small-world simulations produced 33–35 courtyards each. Verify reconnect timing, migrated worlds and torch contact in Roblox.
+# 0.1.81 — Atelier armor cosmetics in Devlog
+
+- Equip all six Atelier armor cosmetics on their matching armor sets in the private Devlog. The inventory no longer marks five supported sets as Lab-only. Existing ownership and save data stay intact.
+- Run `lune run tests/atelier_equipment.luau` and compile the lobby and survival projects.

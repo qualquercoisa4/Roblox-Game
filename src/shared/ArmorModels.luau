@@ -716,7 +716,7 @@ function A.apply(character,gear,skin)
  syncCosmetics(character,gear)
  local old=character:FindFirstChild("WildsArmor")
  local shorts=(gear.legs=="flip_flops" or (not gear.legs and gear.chest=="tank_top")) and not hasBottoms(character)
- local signature={"wrap-v5",tostring(shorts),skin and skin.id or ""}
+ local signature={"wrap-v6",tostring(shorts),skin and skin.id or ""}
  if shorts then
   for _,name in ipairs({"LowerTorso","LeftUpperLeg","RightUpperLeg","Left Leg","Right Leg"}) do
    local limb=character:FindFirstChild(name)
@@ -756,7 +756,7 @@ function A.apply(character,gear,skin)
    if limb and limb:IsA("BasePart") then desertShorts(m,limb) end
   end
  end
- if skin then require(game:GetService("ReplicatedStorage"):WaitForChild("CosmeticVisuals")).armor(m,skin,true) end
+ if skin then require(game:GetService("ReplicatedStorage"):WaitForChild("CosmeticVisuals")).armor(m,skin,Items.armorSet(gear.head)=="iron" or Items.armorSet(gear.chest)=="iron" or Items.armorSet(gear.legs)=="iron") end
  m.Parent=character
 end
 return A

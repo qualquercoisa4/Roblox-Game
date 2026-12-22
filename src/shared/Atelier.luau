@@ -77,7 +77,7 @@ for i,line in ipairs(names) do
  for r,name in ipairs(string.split(line,"|")) do
   local id="atelier2_"..i.."_"..r
   local target=if targets[i] then string.split(targets[i],"|")[r] else "Projeto de construção"
-  if c==2 then target="Armadura • "..target..(if target=="Ferro" then "" else " (Lab)") end
+  if c==2 then target="Armadura • "..target end
   local item={id=id,target=target,index=(t-1)*6+r,name=name,category=c,tier=t,rank=r,weight=A.weights[t][r]}
   item.base=string.split(bases[c]," ")[item.index]
   item.remodel=c==1 or r>=({4,3,1})[t]
@@ -92,7 +92,7 @@ function A.slot(item)
  return if item.category==1 then nil else tostring(item.category)..":"..item.base
 end
 function A.supported(item)
- return item and not item.legacy and (item.category==3 or item.category==4 or item.category==5 or (item.category==2 and item.base=="iron"))
+ return item and not item.legacy and (item.category==2 or item.category==3 or item.category==4 or item.category==5)
 end
 function A.normalize(data)
  local equipped={}

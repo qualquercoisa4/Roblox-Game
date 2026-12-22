@@ -155,7 +155,7 @@ local function armor()
  AccessoryModels.apply(c,boots,gloves,cloak)
  ArmorModels.relics(c,stats.crown,stats.curse)
  if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
- local ok,err=pcall(ArmorModels.apply,c,inventory.gear,Account.selected(player,2,"iron")); if not ok then warn("Armor fit:",err) end
+ local ok,err=pcall(ArmorModels.apply,c,inventory.gear,Account.selected(player,2,stats.set)); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
 
  local waist=c:FindFirstChild("LowerTorso") or c:FindFirstChild("Torso")

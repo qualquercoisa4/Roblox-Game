@@ -92,13 +92,12 @@ function V.weapon(model,item)
  if item.remodel then Sculpt(model,item,base,trim,accent) end
  model:SetAttribute("AtelierSkin",item.id)
 end
--- Iron armor is the only armor set presently fitted in the survival branch.
--- Any ornament on a live piece is welded to the same limb as the base plate.
+-- Cosmetic armor finishes recolor the fitted set and add welded accents.
 function V.armor(model,item,ironOnly)
- if not item or item.category~=2 or item.base~="iron" then return end
+ if not item or item.category~=2 then return end
  local a,b,e=Art.palette(item); local base,trim,accent=H(a),H(b),H(e)
  for _,p in ipairs(model:GetDescendants()) do
-  if not p:IsA("BasePart") or p.Transparency>=1 or (ironOnly and not p:GetAttribute("AtelierIron")) then continue end
+  if not p:IsA("BasePart") or p.Transparency>=1 or (ironOnly and p:GetAttribute("AtelierIron")~=true) then continue end
   local name=p.Name; local _,_,value=p.Color:ToHSV()
   local detail=name:find("Band") or name:find("Ridge") or name=="Crest" or name=="Rivet" or name=="Collar" or name=="Buckle"
   p.Color=(if detail then trim else base):Lerp(dark,.38*(1-value))

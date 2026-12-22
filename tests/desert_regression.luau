@@ -53,7 +53,14 @@ for _,seed in ipairs({12345,5673,89231,716,3382}) do
  assert(D.init(record))
  local d=record.layout.desertStructures
  print(seed,count,#d.ruins,#d.caches,#d.crypts)
- assert(#d.ruins==math.floor(count/30))
+ assert(#d.ruins==Rules.quota(count))
+ for _,list in ipairs({d.ruins,d.caches}) do
+  local prior={}
+  for _,s in ipairs(list) do
+   assert(Rules.farFromRuins(s.x,s.z,prior) and Rules.farFromRuins(s.x,s.z,d.crypts))
+   table.insert(prior,s)
+  end
+ end
  for _,c in ipairs(d.caches) do assert(Rules.farFromRuins(c.x,c.z,d.ruins)) end
  assert(not D.init(record))
  for _,list in ipairs({d.ruins,d.caches}) do

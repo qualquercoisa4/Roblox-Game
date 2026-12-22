@@ -130,11 +130,12 @@ local function wallCollider(m)
 end
 local function spawn(id,e)
  if live[id] then return end
- local m=Shapes.make(e.kind); m.Name=id
+ local ruinWall=e.ruin and (e.kind=="stone_wall" or e.kind=="stone_doorframe")
+ local m=Shapes.make(e.kind,nil,if ruinWall then e.angle or 0 else nil); m.Name=id
  local skin=Skins.buildKind(e.kind) and Atelier.items[e.skin]
  -- Only compress validated catalog poses. Retain custom repaints and
  -- inverted saves verbatim. Clients reconstruct the original on load failure.
- if not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
+ if not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
   and Bank.available("construction","build_"..e.kind) then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   compact(m)

@@ -1,7 +1,7 @@
 -- Additive, deterministic region sites. Historic chunks are never selected.
-local D={Version=4,RuinEvery=30,CacheDistance=6}
+local D={Version=4,RuinEvery=120,CacheDistance=6}
 function D.quota(desertChunks)
- return math.floor(desertChunks/D.RuinEvery)
+ return if desertChunks<30 then 0 else math.max(1,math.floor(desertChunks/D.RuinEvery))
 end
 function D.farFromRuins(x,z,sites)
  for _,s in ipairs(sites) do

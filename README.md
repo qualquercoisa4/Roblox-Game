@@ -1,3 +1,7 @@
+# 0.1.75 — Private ruin spacing and masonry update
+
+- New desert layouts shuffle sites, target one courtyard per 120 desert chunks (one minimum from 30) and leave at least 384 studs between new courtyards and caches. Existing layouts and looted chests remain intact. Snow and sandstone masonry use separate surface heights. Run tests/ruin_faces.luau with Lune. Studio visual and performance checks pending.
+
 # 0.1.75 — Private catacomb update
 
 - Sealed entrance gaps. The 500 HP mummy resets on an empty arena, surrounds players with skeletons and triggers falling rocks. New victory chests in front of the tomb reserve one random accessory per contributor. Studio playtest and private deployment unverified.

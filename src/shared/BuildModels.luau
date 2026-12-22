@@ -35,7 +35,7 @@ function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and
 function B.isFence(k) return Fence.is(k) end
 function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
-function B.make(kind,icon)
+function B.make(kind,icon,ruinAngle)
  local variant=Kit.items[kind]
  if variant then
   local model=B.make(variant.base,icon)
@@ -45,6 +45,12 @@ function B.make(kind,icon)
  local actual=kind; local stone=B.stone[kind]~=nil; kind=B.canonical(kind)
  local m=Instance.new("Model"); m.Name=actual
  local function box(name,x,y,z,w,h,d,col,angle,class,roll)
+  -- Recess mortar and stagger horizontal faces at perpendicular ruin joints.
+  if ruinAngle and (actual=="stone_wall" or actual=="stone_doorframe") then
+   if name=="MortarBacking" then d=.16;w-=.01 end
+   if name=="Frame" then h-=.08 end
+   if math.abs(math.sin(ruinAngle))>.5 then h-=.01 end
+  end
   local p=Instance.new(class or "Part"); p.Name=name; p.Size=Vector3.new(w,h,d)*S
   p.CFrame=CFrame.new(Vector3.new(x,y,z)*S)*CFrame.Angles(0,roll or 0,0)*CFrame.Angles(angle or 0,0,0)
   p.Color=col or wood; p.Material=Enum.Material.WoodPlanks;
@@ -57,10 +63,10 @@ function B.make(kind,icon)
  end
  local function plank(i) return colors[i%#colors+1] end
  if stone and kind=="wood_foundation" then
-  for x=-1,1 do for z=-1,1 do box("FoundationStone",x*1.06,.35,z*1.06,1.06,.70,1.06,wood) end end
+  for x=-1,1 do for z=-1,1 do box("FoundationStone",x*1.06,.31,z*1.06,1.06,.62,1.06,wood) end end
   box("StoneCap",0,.66,0,3.2,.08,3.2,dark)
  elseif stone and kind=="wood_roof" then
-  for x=-1,1 do for z=-1,1 do box("RoofStone",x*1.067,.1,z*1.067,1.067,.2,1.067,wood) end end
+  for x=-1,1 do for z=-1,1 do box("RoofStone",x*3.2/3,.1,z*3.2/3,3.2/3,.2,3.2/3,wood) end end
  elseif kind=="wood_foundation" then
   for i=0,9 do box("Board",0,.62,-1.44+i*.32,3.2,.16,.32,plank(i)) end
   for _,x in ipairs({-1.43,1.43}) do box("Beam",x,.28,0,.25,.56,3.17,dark) end
@@ -142,7 +148,7 @@ function B.make(kind,icon)
    end
   else game:GetService("CollectionService"):AddTag(canvas,"WildsPaintingCanvas") end
  elseif kind=="wood_pillar" then
-  box("Post",0,1.4,0,.48,2.8,.48,dark)
+  box("Post",0,1.4,0,.48,if stone then 2.32 else 2.8,.48,dark)
   for _,y in ipairs({.12,2.68}) do box("Capital",0,y,0,.64,.24,.64,pale) end
  elseif kind=="wood_table" then
   box("Top",0,.92,0,1.70,.13,1.05,wood)

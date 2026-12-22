@@ -132,6 +132,8 @@ else
  end)
 end
 function M.available(family,key)
+ -- These baked meshes still contain the old overlapping stone faces.
+ if family=="construction" and (key=="build_stone_foundation" or key=="build_stone_roof" or key=="build_stone_pillar") then return false end
  local spec=manifests[family]
  return ready[family]~=nil and spec~=nil and spec.variants[key]~=nil
 end

@@ -36,6 +36,7 @@ end
 local function ruin(cx,cz)
  if not fresh(cx,cz) then return end
  local x,z=cx*64+32,cz*64+26
+ if not Rules.farFromRuins(x,z,sites) or not Rules.farFromRuins(x,z,crypts) then return end
  local lo,hi=math.huge,-math.huge
  for dx=-26,26,8 do for dz=-25,34,7 do
   local b,y,wet=Chunk.paintSample(x+dx,z+dz)
@@ -145,6 +146,12 @@ function D.init(r,onDirty)
    end
    if j%512==511 then task.wait() end
   end
+  -- Break the regular stride without coupling site order to loot rolls.
+  local shuffle=Random.new((r.seed+630187)%2147483647)
+  for i=#candidates,2,-1 do
+   local j=shuffle:NextInteger(1,i)
+   candidates[i],candidates[j]=candidates[j],candidates[i]
+  end
   local target=Rules.quota(#candidates)
   for i,p in ipairs(candidates) do
    if #sites>=target then break end
@@ -160,7 +167,7 @@ function D.init(r,onDirty)
     if cursor%128==0 then task.wait() end
     if fresh(p[1],p[2]) and Rules.farFromRuins(p[1]*64+32,p[2]*64+32,sites) then
      local s=cache(p[1],p[2])
-     if s then return s end
+     if s and Rules.farFromRuins(s.x,s.z,caches) and Rules.farFromRuins(s.x,s.z,crypts) then return s end
     end
    end
   end

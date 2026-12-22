@@ -611,10 +611,10 @@ end
 do
  local D=require("../src/shared/DesertRules")
  local R=require("../src/shared/RuinRules")
- assert(D.RuinEvery==30)
+ assert(D.RuinEvery==120)
  for _,size in ipairs({"Small","Medium","Large","Colossal"}) do assert(D.cryptQuota(size,R)==R.quota(size)) end
  assert(#D.footprint(4,-2,true)==18 and #D.footprint(4,-2,false)==1)
- assert(D.quota(29)==0 and D.quota(30)==1 and D.quota(91)==3)
+ assert(D.quota(29)==0 and D.quota(30)==1 and D.quota(91)==1 and D.quota(240)==2)
  print("Independent desert and catacomb rarity and footprint passed")
 end
 

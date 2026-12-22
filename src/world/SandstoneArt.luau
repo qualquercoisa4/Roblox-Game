@@ -14,10 +14,10 @@ function D.build(parent,site)
   return p
  end
  local depth=site.depth or 6
- block("RaisedCourt",65,-depth/2,-79,49,depth,48,0,stone[2])
+ block("RaisedCourt",65,-depth/2-.25,-79,49,depth-.5,48,0,stone[2])
  block("StoneCoping",65,-.25,-79,50,.5,49,0,stone[3])
  for i=1,5 do
-  block("Approach",65,-.9*i,-55.5+i*2,24,1.8,2.1,0,stone[3])
+  block("Approach",65,-.9*i,-55.5+i*2,24,1.8,2,0,stone[3])
  end
  local function pillar(x,z,courses)
   block("WeatheredPlinth",x,.65,z,5.6,1.3,5.6,0,stone[2])
@@ -53,7 +53,7 @@ function D.build(parent,site)
  for i=0,5 do for j=0,4 do
   local x,z=53+i*4.7,-65-j*5.7
   if rng:NextNumber()>.25 and (math.abs(x-66)>5 or math.abs(z+88)>5) then
-   block("WeatheredPaving",x,.14,z,4.55,.26,5.55,rng:NextNumber(-1,1),stone[3],nil,true)
+   block("WeatheredPaving",x,.14,z,4.48,.22,5.48,rng:NextNumber(-1,1),stone[3],nil,true)
   end
  end end
  for i=1,18 do
@@ -68,7 +68,7 @@ function D.build(parent,site)
   local function ring(y,h,r,color)
    for j=0,7 do
     local a=j*math.pi/4; local rad=r*scale
-    block("Terracotta",x+math.sin(a)*rad,y*scale,z+math.cos(a)*rad,rad*.84,h*scale,.16*scale,math.deg(a),color,Enum.Material.SmoothPlastic,false)
+    block("Terracotta",x+math.sin(a)*rad,y*scale,z+math.cos(a)*rad,rad*.84,(h-.04*(j%2))*scale,.16*scale,math.deg(a),color,Enum.Material.SmoothPlastic,false)
    end
   end
   block("JarBase",x,.14*scale,z,.95*scale,.28*scale,.95*scale,45,C(130,73,45),Enum.Material.SmoothPlastic,false)
@@ -91,7 +91,7 @@ function D.cache(parent,site)
  block("CacheChestSlab",0,.14,0,6,.28,5.3,0,stone[3])
  for i=0,3 do block("CacheWall",-6+i*3.4,1.6,-4,3.35,3.2,2.6,0,stone[1+i%3]) end
  block("CachePillar",-7,3,-1,2.8,6,2.8,8,stone[2])
- for i=1,3 do block("CacheStep",0,-.6*i,5.4+i*1.9,9,1.2,2,0,stone[3]) end
+ for i=1,3 do block("CacheStep",0,-.6*i,5.4+i*1.9,9,1.2,1.9,0,stone[3]) end
  return model
 end
 return D

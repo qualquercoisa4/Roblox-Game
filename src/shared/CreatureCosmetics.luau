@@ -8,6 +8,8 @@ local black,white=Color3.new(),Color3.new(1,1,1)
 local original=setmetatable({},{__mode="k"})
 local function colors(item)
  local a,b,e=Art.palette(item)
+ if item.index==11 then b,e="D62239","FF493A" end
+ if item.index==12 then b,e="7B27AC","DB76FF" end
  return Color3.fromHex(a),Color3.fromHex(b),Color3.fromHex(e)
 end
 -- Rest-space ornaments share the original animation groups. Only limb roots
@@ -206,10 +208,160 @@ local function monarch(m,sakura)
  end
 end
 
+-- Both slimes keep the pressure pulse and squash controller. Reshape its
+-- existing crystal triplets in rest space, including their cached transforms.
+local function abyss(m,rig,void)
+ local gem=void and H("953BCA") or H("CA103C")
+ local light=void and H("DB76FF") or H("FF493A")
+ local rock=void and H("211630") or H("421921")
+ local count={}
+ local at,height,width
+ for _,v in ipairs(rig.parts) do
+  local p=v.p
+  local n=p.Name
+  count[n]=(count[n] or 0)+1
+  local j=count[n]
+  local function set(cf,size,color,material)
+   v.pose,v.size=cf,size
+   p.CFrame,p.Size,p.Color,p.Material=cf,size,color,material
+  end
+  if n=="CrystalBase" then
+   -- Tall off-centre spire and satellites versus a radial ruby geode.
+   if void and j%2==0 then
+    at=R(0,j*pi/6+.18,0)*F(6.92,5.8+1.52*math.sin(j*2),0)*R(.52,j,.68)
+    height,width=.66+.28*math.cos(j),.62
+   elseif void then
+    local x=({2.65,-2.4,.2,-4.35,4.21,-1.1})[(j+1)/2]
+    at=F(x,7.12-.08*x*x,.68*math.sin(j))*R(.2,.36,-.14*x)
+    height,width=j==1 and 4.72 or 1.72+.36*math.sin(j),j==1 and 1.32 or .76
+   else
+    local angle=(j-1)*2.4
+    local radius=math.sqrt(j-1)*1.31
+    at=R(0,angle,0)*F(radius,7.86-radius*.41,0)*R(.06,.38,-radius*.17)
+    height,width=3.86-radius*.51,1.34-radius*.12
+   end
+   set(at,V(width,height,width),void and j%2==0 and rock or gem,M.SmoothPlastic)
+  elseif n=="CrystalFacet" then
+   p.Transparency=.08
+   set(at*F(width*.36,0,-width*.49),V(width*.23,height*.94,width*.12),light,M.SmoothPlastic)
+  elseif n=="CrystalTip" then
+   set(at*F(0,height*.5,0)*R(0,0,pi/4),V(width*.71,width*.71,width*.94),gem:Lerp(white,.33),M.SmoothPlastic)
+  elseif n=="BasaltArmor" or n=="StoneBody" or n=="CoreCage" then
+   p.Color=rock:Lerp(black,.13*(j%4))
+   p.Material=M.Slate
+  elseif n=="GlowingFissure" then
+   local a=j*pi/6
+   set(R(0,a,0)*F(0,4.7,-5.42)*R(-.16,0,j%2==0 and .45 or -.45),V(.09,2.12,.13),light,M.Neon)
+  elseif n=="PressureCore" then
+   set(F(0,4.15,-5.45),V(2.64,2.64,1.54),void and H("11091F") or gem,M.SmoothPlastic)
+  elseif n=="CoreInner" then
+   set(F(0,4.15,-6.17),V(1.13,1.13,.51),light:Lerp(white,.65),M.Neon)
+  elseif n=="CoreVein" then
+   local a=j*pi/4
+   local cf=F(0,4.15,-6.04)*R(0,0,a)
+   if void then set(cf*F(1.22,0,0),V(.12,1.03,.12),light,M.Neon)
+   else set(cf*F(1.31,0,0),V(1.32,.15,.14),light,M.Neon) end
+  end
+ end
+ if void then
+  local orbit=F(0,4.52,0)*R(-.32,0,.22)
+  for j=1,20 do
+   local p=piece(m,"EventHorizon",orbit*R(0,j*pi/10,0)*F(0,0,-7.38),
+    V(2.36,.085,.24),light,M.Neon)
+   table.insert(rig.parts,{p=p,pose=p.CFrame,size=p.Size})
+  end
+ end
+end
+
+local teal,cyan,bark=H("159B99"),H("62FFF2"),H("302330")
+local function spiral(parent,origin,r)
+ local prev=origin.Position
+ for j=1,9 do
+  local a=j*.83
+  local point=(origin*F(math.cos(a)*r*j/9,math.sin(a)*r*j/9,0)).Position
+  strut(parent,"SpiritHeart",prev,point,r*.22,cyan,M.Neon)
+  prev=point
+ end
+end
+
+local function spiritTree(m)
+ for j=1,10 do
+  local cf=R(0,j*pi/5,0)*F(0,3.22,-.35)*R(-2.18,0,0)
+  piece(m,"Leaf",cf*F(0,.47,0)*R(pi/2,0,0),V(.57,.29,.99),
+   j%2==0 and teal or H("38CBC0"),nil,true)
+ end
+ for _,s in ipairs(sides) do
+  piece(m,"Leaf",F(s*.41,3.28,0)*R(.24,.18,-s*.32),V(.92,.28,.85),H("44D5BB"),nil,true)
+  for j=1,3 do
+   piece(m,"Fist",F(s*1.04+(j-2)*.19,.91,-.46)*R(-.18,0,s*.12),V(.13,.48,.16),H("147575"),nil,true)
+  end
+  for j=1,2 do
+   piece(m,"DriftLeaf",F(s*(1.42+j*.29),.49+j*.92+s*.31,.11*j)*R(.32,.12,s*j*.59),
+    V(.21,.37,.13),teal,nil,true)
+  end
+ end
+ spiral(m,F(0,1.39,-.61),.29)
+ for j=1,13 do
+  local a=j*.31
+  local cf=F(0,.99+j*.085,0)*R(0,a-1,0)*F(0,0,1.61)*R(0,0,.17)
+  local p=piece(m,"SpiritRibbon",cf,V(.53,.04+.1*math.sin(j*pi/14),.055),cyan,M.Neon)
+  p.Transparency=.35
+ end
+end
+
+local function spectralKing(m)
+ local torso=m:FindFirstChild("Torso")
+ local crown=torso and torso:FindFirstChild("Crown")
+ if not crown then return end
+ for j=1,12 do
+  local cf=F(0,16.15,0)*R(0,j*pi/6,0)*F(0,0,-3.1)*R(-2.26,0,0)
+  leaf(crown,cf,2.51,3.65,j%2==0 and teal or H("47DCC6"))
+ end
+ for _,s in ipairs(sides) do
+  local side=s<0 and "Left" or "Right"
+  local shoulder=m:FindFirstChild("Shoulder"..side)
+  local elbow=shoulder and shoulder:FindFirstChild("Elbow"..side)
+  local wrist=elbow and elbow:FindFirstChild("Wrist"..side)
+  if not wrist then return end
+  local fork=V(s*6.52,16.36,-2.31)
+  strut(crown,"Antler",V(s*2.8,12.76,-3.85),fork,.85,bark,M.Wood)
+  strut(crown,"Antler",fork,V(s*7.45,19.35,-1.8),.57,bark,M.Wood)
+  strut(crown,"Antler",fork,V(s*9.17,17.34,-2.3),.51,bark,M.Wood)
+  strut(crown,"Antler",V(s*5.08,14.95,-2.9),V(s*4.84,17.37,-2.75),.42,bark,M.Wood)
+  for j=1,3 do
+   leaf(shoulder,F(s*(5.2+j*1.44),13.71-j*.44,-.95)*R(-1.41,0,-s*.85),1.87,3.28,teal)
+  end
+  piece(torso,"SpiritEye",F(s*1.63,10.07,-4.11)*R(0,-s*.32,s*.19),V(.94,.41,.33),cyan,M.Neon)
+  strut(shoulder,"SpiritVein",V(s*4.7,11.41,-2.36),V(s*7.71,10.93,-2.72),.14,cyan,M.Neon)
+  strut(shoulder,"SpiritVein",V(s*7.71,10.93,-2.72),V(s*10.24,8.48,-2.31),.14,cyan,M.Neon)
+  spiral(elbow,F(s*10.02,4.66,-3.23),1.11)
+  for _,v in ipairs({{crown,7.5,19.49,-1.78},{elbow,12.31,7.43,-1.65},{wrist,8.11,4.21,-4.91}}) do
+   local cf=F(s*v[2],v[3],v[4])
+   leaf(v[1],cf*R(0,0,-s*.39),1.38,2.41,teal)
+   piece(v[1],"SoulFlame",cf*F(0,.67,-.24)*R(0,0,s*.2),V(.51,1.51,.38),cyan,M.Neon,true)
+  end
+ end
+end
+
 local function finish(p,item,v,old)
  local i,n=item.index,p.Name
  local col,mat
- if i==4 then
+ if i==15 then
+  if n=="GlowingPupil" then return H("7BFAFF"),M.Neon end
+  if n=="IceCrown" then return H("59CCFF"),M.Ice end
+  if n=="EyeSocket" then return H("1F4362"),M.SmoothPlastic end
+  col=(n=="Joint" or n=="Pelvis") and H("5798AF") or H("D4EBF1")
+ elseif i==16 then
+  if n=="Eye" then return cyan,M.Neon end
+  if n=="Leaf" or n=="Crown" then return teal,M.SmoothPlastic end
+  if n=="Heart" then return H("10555F"),M.SmoothPlastic end
+  if n=="Fist" or n=="RootFoot" then p.Transparency=.26 end
+  return n=="Head" and H("143E48") or H("13555F"),M.SmoothPlastic
+ elseif i==17 then
+  if n=="MouthShadow" then return old,M.SmoothPlastic end
+  if p.Parent.Name=="LeafMass" then return teal:Lerp(cyan,math.clamp((v-.28)*2,0,.5)),M.SmoothPlastic end
+  return bark:Lerp(black,.42*(1-v)),M.Wood
+ elseif i==4 then
   if p.Parent.Name:match("^Wing") then
    col,mat=H("8FC4D9"),M.SmoothPlastic
    p.Transparency=.36
@@ -249,8 +401,8 @@ function C.paint(model,item)
  for _,p in ipairs(model:GetDescendants()) do
   if p:IsA("BasePart") and p.Transparency<.95 and not p:GetAttribute("CosmeticOrnament") then
    local old=original[p]
-   if not old then old={color=p.Color,material=p.Material}; original[p]=old end
-   if not item then p.Color=old.color; p.Material=old.material; continue end
+   if not old then old={color=p.Color,material=p.Material,alpha=p.Transparency}; original[p]=old end
+   if not item then p.Color=old.color; p.Material=old.material; if old.alpha and (p.Name=="Fist" or p.Name=="RootFoot") then p.Transparency=old.alpha end; continue end
    local n=p.Name
    if n=="ContainedOre" or n=="HeldSnowball" or (n=="Tooth" and item.index~=10) then continue end
    local _,_,v=old.color:ToHSV()
@@ -308,16 +460,14 @@ function C.decorate(model,item,rig)
   end
  elseif i==9 and rig then skeleton(rig,false)
  elseif i==15 and rig then
+  -- Keep the original ice crest and throwing hand unobstructed.
   for _,s in ipairs(sides) do
-   facet(rig.head.root,F(s*.66,1.22,.03)*R(0,0,-s*.32),V(.38,.92,.40),e,true)
-   facet(rig.torso.root,F(s*.68,1.6,-.42)*R(0,0,s*.48),V(.36,.68,.20),b,true)
+   local arm=s<0 and rig.la.root or rig.ra.root
+   crystal(arm,F(s*.16,.09,0)*R(0,0,-s*.52),.41,1.17,H("3FB0F5"))
   end
+ elseif i==16 then spiritTree(model)
  elseif i==10 and rig then angler(rig)
- elseif (i==11 or i==12) and rig then
-  for j=1,6 do
-   local ang=j*math.pi/3
-   facet(model,R(0,ang,0)*F(0,5.9,4.35)*R(.56,0,0),V(.75,if i==11 then 2.1 else 1.3,.78),b,false,rig)
-  end
+ elseif (i==11 or i==12) and rig then abyss(model,rig,i==12)
  elseif i==4 then mechanicalBee(model)
  elseif i==14 then
   for _,s in ipairs({-1,1}) do
@@ -325,17 +475,7 @@ function C.decorate(model,item,rig)
    facet(model,F(s*.38,.65,-.97)*R(.35,0,-s*.26),V(.22,.48,.22),e,false)
   end
  elseif i==6 or i==18 then monarch(model,i==6)
- elseif i==17 then
-  local king=if model:FindFirstChild("Torso") then model else model:FindFirstChildWhichIsA("Model") or model
-  local torso=king:FindFirstChild("Torso")
-  local crown=torso and torso:FindFirstChild("Crown")
-  if crown then
-   for j=1,5 do
-    local ang=j*math.pi*2/5
-    local at=F(math.cos(ang)*4.35,17+math.sin(j)*.7,math.sin(ang)*2.9)*R(.18,ang,math.cos(ang)*.23)
-    facet(crown,at,V(1,2.4,1),e,false)
-   end
-  end
+ elseif i==17 then spectralKing(model)
  end
 end
 return C

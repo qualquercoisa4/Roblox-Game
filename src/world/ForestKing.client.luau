@@ -80,7 +80,7 @@ local function create(model,root)
  if item then
   if not baked then Cosmetics.paint(king,item) end
   -- The baked celestial body already has its own vertex colors.
-  if not baked or item.index==18 then Cosmetics.decorate(king,item) end
+  if not baked or item.index==17 or item.index==18 then Cosmetics.decorate(king,item) end
  end
  local crown=king:WaitForChild("Torso"):WaitForChild("Crown")
  local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=crown

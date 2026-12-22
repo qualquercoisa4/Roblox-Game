@@ -1,3 +1,8 @@
+# 0.1.77 — Private spectral and abyss skin pass
+
+- Reworked the existing ruby and void slimes, spectral king and companion, and simplified crystalline skeleton. Preserved the pressure pulse, throwing hand and catalog. No changes to effect cosmetics.
+- Check the tilted ring through a slam, the companion during a mid-stride skin swap and the king's crown during a jump. Roblox visual review pending.
+
 # 0.1.76 — Private creature skin pass
 
 - Updated the existing moss and volcanic skeletons, mechanical bee, bioluminescent carnivore and cherry and celestial kings in Devlog. The celestial mesh also receives the articulated regalia. No catalog, drop, save or effect changes.

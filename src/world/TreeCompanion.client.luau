@@ -22,6 +22,7 @@ local function bind(m)
    table.insert(r.rest,root.CFrame:ToObjectSpace(p.CFrame))
   end
  end
+ r.baseCount=#r.parts
  rigs[m]=r
 end
 folder.ChildAdded:Connect(bind)
@@ -93,7 +94,30 @@ Run.RenderStepped:Connect(function(dt)
  for m,r in pairs(rigs) do
   if not r.root.Parent or m.Parent~=folder then rigs[m]=nil; continue end
   local skin=Selection.creature(m,"warrior"); local id=skin and skin.id
-  if r.skin~=id then Cosmetics.paint(m,skin); r.skin=id end
+  if r.skin~=id then
+   -- Keep the original rest pose even when equipping mid-stride.
+   if r.ornaments then
+    r.ornaments:Destroy()
+    r.ornaments=nil
+    for i=#r.parts,r.baseCount+1,-1 do
+     r.parts[i],r.rest[i],r.frames[i]=nil,nil,nil
+    end
+   end
+   Cosmetics.paint(m,skin)
+   if skin then
+    local ornaments=Instance.new("Folder")
+    ornaments.Name="CompanionSkin"
+    Cosmetics.decorate(ornaments,skin)
+    for _,p in ipairs(ornaments:GetChildren()) do
+     table.insert(r.parts,p)
+     table.insert(r.rest,p.CFrame)
+     p.CFrame=r.root.CFrame*p.CFrame
+    end
+    ornaments.Parent=m
+    r.ornaments=ornaments
+   end
+   r.skin=id
+  end
   local base=r.root.CFrame
   if (camera.CFrame.Position-base.Position).Magnitude<100 then
    pose(m,r,now,math.min(.1,dt),base)

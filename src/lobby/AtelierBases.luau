@@ -26,7 +26,7 @@ local function bake(g,parent)
 end
 local function creature(m,id,item)
  if id=="king" then local king=King.forestKing(); Cosmetics.paint(king,item); Cosmetics.decorate(king,item); king.Parent=m; return
- elseif id=="warrior" then local warrior=C.warrior(Vector3.zero); Cosmetics.paint(warrior,item); warrior.Parent=m
+ elseif id=="warrior" then local warrior=C.warrior(Vector3.zero); Cosmetics.paint(warrior,item); Cosmetics.decorate(warrior,item); warrior.Parent=m
  elseif id=="bee" or id=="bee_summon" then
   local bee,wings=C.bee(); Cosmetics.paint(bee,item); Cosmetics.decorate(bee,item)
   for s,w in pairs(wings) do w:PivotTo(F(s*.48,.57,-.46)*R(0,-s*.2,s*.48)) end

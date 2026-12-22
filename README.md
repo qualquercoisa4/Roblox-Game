@@ -1,3 +1,9 @@
+# 0.1.82 — Private survival regression fix
+
+- Handle missing armor sets in Atelier cosmetic selection and isolate equipment refresh errors from the survival loop that controls sprint, crouch and item drops.
+- Create ordinary tree stumps and register wood drops before achievement and jungle-specific callbacks. Preserve existing drop quantities, delays and saves.
+- Private Devlog only. In-game validation pending.
+
 # 0.1.80 — Private Atelier visual effects
 
 - Rebuilt the 18 active effect cosmetics with distinct shapes and motion. The same client-side geometry and timing run in the Ateliê preview, lobby and survival. Foot effects follow the contact plane and travel direction; spawn effects start at the avatar’s feet.

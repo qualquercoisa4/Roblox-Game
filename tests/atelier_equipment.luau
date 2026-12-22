@@ -35,6 +35,9 @@ assert(A.selected(data,3,"iron_sword").id==weapon)
 assert(A.selected(data,3,"wood_bow").id==other)
 assert(A.equip(data,armor,true))
 assert(A.selected(data,2,"iron").id==armor)
+-- No complete armor set is a valid survival state, even with an equipped cosmetic.
+assert(A.selected(data,2,nil)==nil)
+assert(A.selected(data,2,"")==nil)
 assert(A.equip(data,unsupported,true),"LAB armor cosmetic can be equipped")
 for _,base in ipairs({"rogue","hunter","mage","necro","heavy"}) do
  local found

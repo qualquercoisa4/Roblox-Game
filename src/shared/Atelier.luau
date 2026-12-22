@@ -115,7 +115,7 @@ function A.equip(data,id,enabled)
  return true
 end
 function A.selected(data,category,base)
- if category==1 or not data or type(data.equipped)~="table" then return nil end
+ if category==1 or type(base)~="string" or base=="" or not data or type(data.equipped)~="table" then return nil end
  local slot=tostring(category)..":"..base
  local id=data.equipped[slot]
  local item=A.items[id]

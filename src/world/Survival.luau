@@ -155,7 +155,7 @@ local function armor()
  AccessoryModels.apply(c,boots,gloves,cloak)
  ArmorModels.relics(c,stats.crown,stats.curse)
  if not cloak then clearStealth(c); if contexts[player] then contexts[player].cloakTime=0 end end
- local ok,err=pcall(ArmorModels.apply,c,inventory.gear,Account.selected(player,2,stats.set)); if not ok then warn("Armor fit:",err) end
+ local ok,err=pcall(function() ArmorModels.apply(c,inventory.gear,Account.selected(player,2,stats.set)) end); if not ok then warn("Armor fit:",err) end
  local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
 
  local waist=c:FindFirstChild("LowerTorso") or c:FindFirstChild("Torso")
@@ -440,12 +440,7 @@ local function impact(tree,entry,hr)
  end
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
- Achievements.record(player,"tree")
- if jungle then
-  Achievements.record(player,"jungle_tree")
-  Creatures.hostFelled(tree,entry.x,entry.z,player)
-  local hive=entry.folder:FindFirstChild("Hive_"..id); if hive then breakHive(hive,entry,player) end
- end
+ Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
   local x,z=q.X+dir.X*(2+i*2)+(-dir.Z)*(i-2)*1.8,q.Z+dir.Z*(2+i*2)+dir.X*(i-2)*1.8
@@ -454,12 +449,17 @@ local function impact(tree,entry,hr)
  damage[id]=nil
  tree:SetAttribute("Falling",true); tree.Parent=fallFolder
  for _,part in ipairs(tree:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false; part.CanQuery=false end end
- Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
  onDirty()
  motion(tree,"fall",base,Vector3.yAxis:Cross(dir),4.8)
  remote:FireAllClients("sfx","woodBreak",base.Position)
  task.delay(.55,function() remote:FireAllClients("sfx","treeFall",base.Position) end)
  task.delay(5,function() if tree.Parent then tree:Destroy() end end)
+ Achievements.record(player,"tree")
+ if jungle then
+  Achievements.record(player,"jungle_tree")
+  Creatures.hostFelled(tree,entry.x,entry.z,player)
+  local hive=entry.folder:FindFirstChild("Hive_"..id); if hive then breakHive(hive,entry,player) end
+ end
 end
 local function findOre(hr,target)
  local p=hr.Position; local best,score,bestAim
@@ -1526,7 +1526,11 @@ function Survival.start()
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
      tickHunger(p); tickEat(p); tickCook(p)
-     if os.clock()-lastRepair>=.5 then lastRepair=os.clock(); repairBackpack(p.Character); armor(); equip() end
+     if os.clock()-lastRepair>=.5 then
+      lastRepair=os.clock()
+      local ok,err=pcall(function() repairBackpack(p.Character); armor(); equip() end)
+      if not ok then warn("Survival equipment refresh:",err) end
+     end
      if stationTick then
       Buildings.tick(root())
       local id=contexts[p].furnaceSession

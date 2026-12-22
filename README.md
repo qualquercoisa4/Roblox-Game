@@ -573,3 +573,7 @@ their source models. Check streaming, hinges, steps, atlas appearance, saved
 worlds and performance on hardware in Dev before considering promotion.
 
 - Private Dev release 2026-12-21, tested commit `4c4b9659d1bac5650ec65345b142eb9916b9e821`, [Actions 50917577638](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/50917577638) succeeded. Universe 10787517308, Survival 90904272748479 v54 and Lobby 132722897772613 v49. Live visual, movement and mobile FPS checks remain pending.
+
+### Private Dev, 2026-12-22
+
+[Actions 50938384043](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/50938384043) published `c42a1fe` to private Survival v58 and Lobby v51. Desert layout v4 restores missing sites from generated chests and preserves existing loot. It targets one courtyard per 30 desert chunks with safe placement and 384 studs between new caches and courtyards. Old caches stay put if no safe destination exists. Five small-world simulations produced 33–35 courtyards each. Verify reconnect timing, migrated worlds and torch contact in Roblox.

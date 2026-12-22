@@ -42,21 +42,14 @@ local function process(s)
    local key="user:"..s.player.UserId
    local pending,fresh=0,0
    local ok,result=pcall(function()
-    local grant=not s.data and game.GameId==10787517308 and s.player.Name:lower()=="thelegendfoxy157"
+    local grant=not s.data and Gems.eligibleGrant(s.player.Name,game.GameId,game.PlaceId)
     if not grant and not next(batch) and not choice and not order and not wear then
      local data=Gems.profile(store:GetAsync(key)); Shop.normalize(data); return data
     end
     return store:UpdateAsync(key,function(old)
      local data=Gems.profile(old)
      pending,fresh=Gems.apply(data,Rules.byId,s.difficulty,batch,choice)
-     if grant and not data.foxyGrant20261221 then
-      data.foxyGrant20261221=true
-      data.gems+=50000
-      fresh+=50000
-      for id,item in pairs(Shop.items) do
-       if not item.legacy then data.cosmetics[id]=math.max(1,data.cosmetics[id] or 0) end
-      end
-     end
+     if grant then fresh+=Gems.applyGrant(data) end
      Shop.normalize(data)
      if order then receipt=Shop.purchase(data,order) end
      if wear then Shop.equip(data,wear.id,wear.enabled) end

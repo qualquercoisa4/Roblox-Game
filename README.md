@@ -1,3 +1,8 @@
+# 0.1.75 — Private integration of production 61c6928
+
+- Reconciled the production lobby, account rewards, gem display, achievements and building changes with private gameplay. The December account grant retains its original receipt and 90 catalog IDs in each independent store. Production grant source a1a9cfc was published in run 50952010994.
+- Run tests/account_grant.luau for eligibility and retry checks. No promotion to production in this merge. Live multiplayer and animation review remains pending.
+
 # 0.1.75 — Private mummy encounter revision
 
 - The last living player leaving triggers a roar, burial of surviving summons, a walk around the columns and a return to the closed sarcophagus. A new fight starts at full health. Summoning and stomps have distinct windups, with a faster second phase at 250 HP.

@@ -19,6 +19,7 @@ local Progress=require(script.Parent:WaitForChild("ForestProgress"))
 local ancestralSites,ancestralSeed
 local ancestralRay=RaycastParams.new(); ancestralRay.FilterType=Enum.RaycastFilterType.Include; ancestralRay.FilterDescendantsInstances={workspace.Terrain}; ancestralRay.IgnoreWater=true
 local profiles={}
+local generating={}
 local function oldProfile(cx,cz)
  local p=Layout.patchAt(layout,cx,cz)
  if not p then return nil end
@@ -141,6 +142,7 @@ function Chunk.init(seed,size,version,record)
   natural=Natural.plains(seed,layout.bounds,natural,function(x,z) return History.versionAt(layout,"surface",x,z) end)
  end
  active.init(seed,size,layout.bounds)
+ Jungle.init()
  Coast.init(layout.bounds,Chunk.height,natural and function(x,z,h) return natural.height(x,z,h,true) end,natural and waterStrips)
 end
 function Chunk.land(cx,cz) return Layout.inside(layout.bounds,cx,cz) end
@@ -181,8 +183,12 @@ function Chunk.paintSample(x,z)
  end
  return biome,wet or h,wet~=nil
 end
-function Chunk.has(cx,cz) return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz) end
+function Chunk.has(cx,cz)
+ if generating[cx..":"..cz] then return false end
+ return if Chunk.land(cx,cz) then active.has(cx,cz) else Coast.has(cx,cz)
+end
 local ruinSites={}
+local desertDecorator
 local campSites={}
 local function keepDecorationParts(cx,cz)
  -- Existing structure clearances operate on each individual decoration.
@@ -275,7 +281,8 @@ local function decorateAncestral(cx,cz,entry)
 end
 function Chunk.setCamps(sites) campSites=sites or {} end
 function Chunk.setRuins(sites) ruinSites=sites or {} end
-function Chunk.generate(cx,cz)
+function Chunk.setDesertDecorator(fn) desertDecorator=fn end
+local function generate(cx,cz)
  if not Chunk.valid(cx,cz) then return end
  if Chunk.land(cx,cz) then
   local already=active.has(cx,cz)
@@ -303,8 +310,29 @@ function Chunk.generate(cx,cz)
      end
     end end
    end end
+   if desertDecorator then local entry=active.entries()[cx..":"..cz]; if entry then desertDecorator(cx,cz,entry) end end
   end
  else Coast.generate(cx,cz) end
+end
+-- A voxel build can yield before committing terrain. Concurrent requests for
+-- the same coordinate wait for its completion, never duplicate its resources.
+function Chunk.generate(cx,cz)
+ if not Chunk.valid(cx,cz) then return end
+ local k=cx..":"..cz
+ local pending=generating[k]
+ if pending then
+  while not pending.done do task.wait() end
+  if not pending.ok then error(pending.err) end
+  return
+ end
+ if Chunk.has(cx,cz) then return end
+ pending={}; generating[k]=pending
+ local started=os.clock()
+ local ok,err=pcall(generate,cx,cz)
+ pending.ok=ok; pending.err=err; pending.done=true; generating[k]=nil
+ local elapsed=(os.clock()-started)*1000
+ workspace:SetAttribute("PerfSurfaceChunkLastMs",math.floor(elapsed+.5))
+ if not ok then error(err) end
 end
 function Chunk.entry(cx,cz)
  local k=cx..":"..cz
@@ -317,7 +345,10 @@ function Chunk.entries()
  return all
 end
 function Chunk.remove(cx,cz)
+ if generating[cx..":"..cz] then return end
  if Chunk.land(cx,cz) then active.remove(cx,cz) else Coast.remove(cx,cz) end
 end
 return Chunk
+
+
 

@@ -3,13 +3,18 @@ local Collection=game:GetService("CollectionService")
 local TAG="WildsManagedLight"
 local CELL=12
 local BUDGET=1.35
+local player=game:GetService("Players").LocalPlayer
+local dimmed={}
 local tracked={}
 local function track(light)
  if light:IsA("PointLight") then tracked[light]=true end
 end
 for _,light in ipairs(Collection:GetTagged(TAG)) do track(light) end
 Collection:GetInstanceAddedSignal(TAG):Connect(track)
-Collection:GetInstanceRemovedSignal(TAG):Connect(function(light) tracked[light]=nil end)
+Collection:GetInstanceRemovedSignal(TAG):Connect(function(light)
+ if dimmed[light] then light.Brightness=dimmed[light]; dimmed[light]=nil end
+ tracked[light]=nil
+end)
 local function key(x,y,z) return x..":"..y..":"..z end
 local function position(light)
  local p=light.Parent
@@ -21,12 +26,20 @@ local function update()
  if not camera then return end
  local at=camera.CFrame.Position
  local grid,entries={},{}
+ local radius=if player:GetAttribute("WildsLowBudget") then 112 else 164
  for light in pairs(tracked) do
   if not light:IsDescendantOf(workspace) or not light.Enabled then continue end
   local p=position(light)
   local base=light:GetAttribute("WildsBaseBrightness")
   if not p or type(base)~="number" then continue end
-  if (p-at).Magnitude>100 then continue end
+  local distance=(p-at).Magnitude
+  if distance>radius+(if dimmed[light] then -10 else 10) then
+   if not dimmed[light] then dimmed[light]=base; light.Brightness=0 end
+   continue
+  elseif dimmed[light] then
+   dimmed[light]=nil; light.Brightness=base
+  end
+  if distance>100 then continue end
   local x,y,z=math.floor(p.X/CELL),math.floor(p.Y/CELL),math.floor(p.Z/CELL)
   local k=key(x,y,z); local cell=grid[k]
   if not cell then cell={sum=0,weighted=Vector3.zero}; grid[k]=cell end

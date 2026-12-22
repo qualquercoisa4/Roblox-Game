@@ -96,6 +96,7 @@ function Inventory.upgradeBackpack(catalog,inv,index)
  return true
 end
 function Inventory.defense(catalog,inv)
+ if catalog.gearStats then return catalog.gearStats(inv.gear or {}).defense end
  local total=0
  for key,id in pairs(inv.gear or {}) do
   local d=id and catalog.Definitions[id]
@@ -175,3 +176,4 @@ function Inventory.discardEligible(drop,userId,distance,sameLayer)
  return false,false
 end
 return Inventory
+

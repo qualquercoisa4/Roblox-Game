@@ -1,4 +1,5 @@
 -- Separate streamed underground layer; surface shafts and cave ladders share chunk IDs.
+local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local Math=require(script.Parent:WaitForChild("CaveLayout"))
 local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
@@ -284,7 +285,7 @@ function Caves.generate(cx,cz)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
- Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil)
+ Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)
  if deepDecorator then deepDecorator(cx,cz,f) end
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4
@@ -313,3 +314,4 @@ function Caves.destination(cx,cz,below)
  return g.hub.x*4,g.hub.z*4+5.6
 end
 return Caves
+

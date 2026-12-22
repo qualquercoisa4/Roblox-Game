@@ -2,6 +2,7 @@ local Models={}
 local RS=game:GetService("ReplicatedStorage")
 local BuildModels=require(RS:WaitForChild("BuildModels"))
 local ArmorModels=require(RS:WaitForChild("ArmorModels"))
+local Items=require(RS:WaitForChild("Items"))
 local AccessoryModels=require(RS:WaitForChild("AccessoryModels"))
 function Models.asset(kind)
  local folder=RS:FindFirstChild("WildsAssetModels")
@@ -157,9 +158,63 @@ local function ancestral(kind,icon)
  m.PrimaryPart=root; return m
 end
 function Models.make(kind,icon)
+ if kind=="stone_maul" then
+  local m=Instance.new("Model"); m.Name=kind
+  local gray=Color3.fromRGB(111,116,108); local pale=Color3.fromRGB(157,160,148)
+  local function p(n,size,x,y,z,col,mat) return part(m,n,size,CFrame.new(x,y,z),col,mat) end
+  local root=p("Grip",Vector3.new(.35,.85,.35),0,0,0,dark,Enum.Material.Fabric)
+  p("OakShaft",Vector3.new(.31,3.0,.31),0,1.25,0,wood,Enum.Material.Wood)
+  for i=0,4 do p("Lash",Vector3.new(.44,.105,.44),0,.12+i*.15,0,Color3.fromRGB(148,118,78),Enum.Material.Fabric) end
+  p("StoneHead",Vector3.new(2.65,1.22,1.17),0,2.95,0,gray,Enum.Material.Slate)
+  for _,side in ipairs({-1,1}) do
+   p("StrikeFace",Vector3.new(.30,1.38,1.30),side*1.25,2.95,0,pale,Enum.Material.Slate)
+   p("HeadBinding",Vector3.new(.18,1.34,1.28),side*.38,2.95,0,Color3.fromRGB(124,94,61),Enum.Material.Fabric)
+   wedge(m,"ChiseledCorner",Vector3.new(.32,.28,1.12),CFrame.new(side*.96,3.56,0)*CFrame.Angles(0,0,side*.18),pale,Enum.Material.Slate)
+  end
+  local a=Instance.new("Attachment"); a.Name="MaulSupportGrip"; a.Position=Vector3.new(0,.62,0); a.Parent=root
+  m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
+ end
+ if kind=="dead_grimoire" then
+  local m=Instance.new("Model"); m.Name=kind
+  local function p(n,size,x,y,z,col,mat) return part(m,n,size,CFrame.new(x,y,z),col,mat) end
+  local cover=Color3.fromRGB(55,42,49); local bone=Color3.fromRGB(213,205,181); local blue=Color3.fromRGB(115,204,235)
+  local root=p("Spine",Vector3.new(.27,1.25,.34),0,0,0,cover,Enum.Material.Fabric)
+  for _,side in ipairs({-1,1}) do
+   p("LeatherCover",Vector3.new(.88,1.22,.13),side*.46,0,.04,cover,Enum.Material.Fabric)
+   p("OldPages",Vector3.new(.81,1.10,.16),side*.46,0,-.09,bone,Enum.Material.SmoothPlastic)
+   for i=1,5 do p("Ink",Vector3.new(.48,.025,.022),side*.46,.42-i*.14,-.19,Color3.fromRGB(89,74,67),Enum.Material.SmoothPlastic) end
+  end
+  p("Skull",Vector3.new(.39,.37,.13),-.46,.05,-.24,bone,Enum.Material.SmoothPlastic)
+  p("Jaw",Vector3.new(.24,.16,.12),-.46,-.20,-.24,bone,Enum.Material.SmoothPlastic)
+  for _,x in ipairs({-.56,-.36}) do p("SoulEye",Vector3.new(.08,.085,.035),x,.09,-.32,blue,Enum.Material.Neon) end
+  p("Rune",Vector3.new(.20,.20,.045),.46,.10,-.22,blue,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,math.pi/4)
+  m.PrimaryPart=root; return m
+ end
+ if kind=="iron_flail" then
+  local m=Instance.new("Model"); m.Name=kind
+  local iron=Color3.fromRGB(120,134,140); local edge=Color3.fromRGB(188,199,199); local darkIron=Color3.fromRGB(63,72,78)
+  local function p(n,size,cf,col,mat,shape) return part(m,n,size,cf,col,mat,shape) end
+  local root=p("FlailGrip",Vector3.new(.28,1.46,.28),CFrame.new(0,.22,0),wood,Enum.Material.Wood)
+  p("GripWrap",Vector3.new(.34,.74,.34),CFrame.new(0,-.1,0),dark,Enum.Material.Fabric)
+  for i=0,4 do p("WrapRib",Vector3.new(.35,.07,.35),CFrame.new(0,-.42+i*.15,0),Color3.fromRGB(132,103,75),Enum.Material.Fabric) end
+  for _,y in ipairs({-.57,.82}) do p("IronCollar",Vector3.new(.43,.19,.43),CFrame.new(0,y,0),darkIron,Enum.Material.Metal) end
+  p("ChainSocket",Vector3.new(.26,.32,.26),CFrame.new(0,1.03,0),edge,Enum.Material.Metal)
+  local a=Instance.new("Attachment"); a.Name="FlailSocket"; a.Position=Vector3.new(0,.98,0); a.Parent=root
+  if icon then
+   for i=1,7 do
+    local y=1.05+i*.24; local rot=CFrame.new(0,y,0)*CFrame.Angles(0,i%2*math.pi/2,0)
+    for _,x in ipairs({-.095,.095}) do p("LinkSide",Vector3.new(.055,.26,.055),rot*CFrame.new(x,0,0),iron,Enum.Material.Metal) end
+    for _,z in ipairs({-.105,.105}) do p("LinkEnd",Vector3.new(.24,.055,.055),rot*CFrame.new(0,z,0),edge,Enum.Material.Metal) end
+   end
+   local head=Models.flailHead(); head:PivotTo(CFrame.new(0,3.35,0)); head.Parent=m
+  end
+  m.PrimaryPart=root; root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.identity); return m
+ end
  if ancestralKinds[kind] then return ancestral(kind,icon) end
+ if kind=="torn_grimoire" or kind=="cursed_necklace" or kind=="thorn_crown" then return ArmorModels.relicIcon(kind) end
+ if kind=="bronze_bracelet" then return ArmorModels.braceletIcon() end
  if kind=="trail_boots" or kind=="excavation_gloves" then return AccessoryModels.icon(kind) end
- if kind=="iron_helmet" or kind=="iron_chestplate" or kind=="iron_leggings" then return ArmorModels.icon(kind) end
+ if Items.Definitions[kind] and Items.Definitions[kind].kind=="armor" then return ArmorModels.icon(kind) end
  local upgraded=kind:match("^stone_(.+)$") or kind:match("^iron_(.+)$")
  if upgraded and (upgraded=="sword" or upgraded=="axe" or upgraded=="pickaxe" or upgraded=="hammer") then
   local iron=kind:sub(1,5)=="iron_"
@@ -254,24 +309,115 @@ function Models.make(kind,icon)
    local endcap=p("TFacet",Vector3.new(.24,.34,.30),side*1.1,3.88,0,Color3.fromRGB(215,235,255),Enum.Material.Neon); endcap.CFrame*=CFrame.Angles(0,0,math.pi/4)
   end
   p("Tip",Vector3.new(.38,.49,.21),0,4.07,0,blue,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,math.pi/4)
- elseif kind=="iron_daggers" then
+ elseif kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers" then
+  local bone=kind=="bone_daggers"; local ruby=kind=="ruby_daggers"; local steel=if bone then Color3.fromRGB(199,190,165) elseif ruby then Color3.fromRGB(153,23,55) else steel; local edge=if bone then Color3.fromRGB(235,226,204) elseif ruby then Color3.fromRGB(255,91,125) else edge; local material=if bone then Enum.Material.SmoothPlastic elseif ruby then Enum.Material.Glass else Enum.Material.Metal
   local function dagger(x,z,angle)
    local function piece(n,size,y,col,mat)
     local a=p(n,size,x,y,z,col,mat); a.CFrame=CFrame.new(x,0,z)*CFrame.Angles(0,0,angle)*CFrame.new(0,y,0); return a
    end
    local grip=piece("DaggerGrip",Vector3.new(.23,.58,.23),0,dark,Enum.Material.Wood)
-   piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,Enum.Material.Metal)
-   piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,Enum.Material.Metal)
-   piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,Enum.Material.Metal)
-   piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,Enum.Material.Metal).CFrame*=CFrame.Angles(0,0,.45)
-   piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,Enum.Material.Metal)
+   piece("DaggerGuard",Vector3.new(.69,.14,.29),.35,steel,material)
+   piece("DaggerBlade",Vector3.new(.35,1.25,.13),1.02,steel,material)
+   local bladeEdge=piece("DaggerEdge",Vector3.new(.13,1.18,.17),1.02,edge,if ruby then Enum.Material.Neon else material)
+   if ruby and not icon then
+    local glow=Instance.new("PointLight"); glow.Name="RubyFrenzyGlow"; glow.Color=edge; glow.Range=7; glow.Brightness=.60; glow.Shadows=false; glow.Parent=bladeEdge
+    local motes=Instance.new("ParticleEmitter"); motes.Name="RubyMotes"; motes.Color=ColorSequence.new(edge,Color3.fromRGB(255,190,209)); motes.LightEmission=.85
+    motes.Rate=4; motes.Lifetime=NumberRange.new(.18,.34); motes.Speed=NumberRange.new(.15,.60); motes.SpreadAngle=Vector2.new(120,120)
+    motes.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.11),NumberSequenceKeypoint.new(1,0)}); motes.Transparency=NumberSequence.new(.1,1); motes.Parent=bladeEdge
+   end
+   piece("DaggerTip",Vector3.new(.25,.37,.13),1.72,edge,material).CFrame*=CFrame.Angles(0,0,.45)
+   piece("Pommel",Vector3.new(.29,.16,.29),-.36,steel,material)
    return grip
   end
   root=dagger(0,0,if icon then -.24 else 0)
   if icon then dagger(.9,.15,.24) end
+ elseif kind=="manekita" then
+  local stone=Color3.fromRGB(86,98,105); local blue=Color3.fromRGB(101,164,192)
+  root=p("RawStone",Vector3.new(.66,.75,.60),0,0,0,stone,Enum.Material.Slate,Enum.PartType.CornerWedge)
+  for j=1,3 do local a=j*2.1; local q=p("ManaVein",Vector3.new(.25,.45,.23),math.cos(a)*.22,.12,math.sin(a)*.22,blue,Enum.Material.Glass); q.CFrame*=CFrame.Angles(.4,a,.3) end
+  p("PaleCore",Vector3.new(.16,.28,.17),0,.25,0,Color3.fromRGB(131,192,216),Enum.Material.Neon)
+ elseif kind=="improvised_staff" then
+  local brown=Color3.fromRGB(111,78,48); local blue=Color3.fromRGB(121,184,207); local fiber=Color3.fromRGB(177,154,110)
+  root=p("Grip",Vector3.new(.26,.72,.26),0,0,0,brown,Enum.Material.Wood)
+  p("BentTwig",Vector3.new(.22,1.28,.23),.06,.84,0,brown,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,-.12)
+  p("Fork",Vector3.new(.19,.70,.20),-.18,1.44,0,brown,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,.48)
+  p("Fork",Vector3.new(.18,.65,.18),.28,1.44,0,brown,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,-.42)
+  for j=1,5 do p("FurBinding",Vector3.new(.43,.085,.38),.06,.93+j*.10,0,fiber,Enum.Material.Fabric).CFrame*=CFrame.Angles(0,0,(j%2-.5)*.27) end
+  p("DriedGel",Vector3.new(.42,.28,.36),.06,1.49,0,Color3.fromRGB(96,122,79),Enum.Material.SmoothPlastic)
+  local core=p("ManaCore",Vector3.new(.40,.57,.35),.06,1.73,0,blue,Enum.Material.Glass); core.CFrame*=CFrame.Angles(.21,.42,-.18)
+  p("ManaFleck",Vector3.new(.12,.34,.13),.07,1.75,-.18,Color3.fromRGB(151,211,233),Enum.Material.Neon)
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Range=5; light.Brightness=.35; light.Shadows=false; light.Parent=core end
  elseif kind=="ruby" then
   root=p("Ruby",Vector3.new(.73,1.05,.72),0,0,0,Color3.fromRGB(206,32,68),Enum.Material.Glass); root.CFrame*=CFrame.Angles(.22,.6,.35)
   for i=1,4 do local a=i*math.pi/2; local v=p("Facet",Vector3.new(.32,.50,.29),math.cos(a)*.37,0,math.sin(a)*.37,Color3.fromRGB(255,75,109),Enum.Material.Neon); v.CFrame*=CFrame.Angles(0,a,.35) end
+ elseif kind=="abyss_staff" then
+  -- A crystal summoning focus, not a mage's staff. Keep the old item ID for compatibility.
+  local cyan=Color3.fromRGB(120,233,255); local violet=Color3.fromRGB(184,103,255); local frame=Color3.fromRGB(52,63,107)
+  root=p("PalmGrip",Vector3.new(.37,.60,.38),0,0,0,frame,Enum.Material.Metal)
+  p("HandBinding",Vector3.new(.40,.16,.42),0,-.22,0,Color3.fromRGB(39,38,64),Enum.Material.Fabric)
+  p("FocusStem",Vector3.new(.20,.50,.20),0,.47,0,frame,Enum.Material.Metal)
+  local core=p("OrbitCore",Vector3.one*.66,0,1.08,0,cyan,Enum.Material.Neon,Enum.PartType.Ball)
+  local outer=p("OuterCrystal",Vector3.one*.90,0,1.08,0,Color3.fromRGB(93,146,220),Enum.Material.Glass,Enum.PartType.Ball); outer.Transparency=.55
+  for i=0,5 do
+   local a=i*math.pi/3
+   local shard=p("SummonCrystal",Vector3.new(.20,.62,.23),math.cos(a)*.62,1.08+math.sin(a*2)*.08,math.sin(a)*.62,if i%2==0 then violet else cyan,if i%2==0 then Enum.Material.Neon else Enum.Material.Glass)
+   shard.CFrame*=CFrame.Angles(.32,a,.38)
+  end
+  for i=0,7 do
+   local a=i*math.pi/4
+   local link=p("FocusHalo",Vector3.new(.17,.10,.24),math.cos(a)*.93,1.08,math.sin(a)*.93,if i%2==0 then violet else cyan,Enum.Material.Neon)
+   link.CFrame*=CFrame.Angles(0,-a,0)
+  end
+  if not icon then
+   local light=Instance.new("PointLight"); light.Name="AbyssFocusGlow"; light.Color=cyan; light.Range=8; light.Brightness=.7; light.Shadows=false; light.Parent=core
+   local sparks=Instance.new("ParticleEmitter"); sparks.Name="AbyssFocusMotes"; sparks.Color=ColorSequence.new(cyan,violet); sparks.LightEmission=.85
+   sparks.Rate=5; sparks.Lifetime=NumberRange.new(.25,.48); sparks.Speed=NumberRange.new(.25,.7); sparks.SpreadAngle=Vector2.new(180,180)
+   sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(1,0)}); sparks.Transparency=NumberSequence.new(.12,1); sparks.Parent=core
+  end
+ elseif kind=="frost_staff" then
+  local pale=Color3.fromRGB(220,245,255); local accent=Color3.fromRGB(94,158,184)
+  root=p("Grip",Vector3.new(.30,.85,.30),0,0,0,dark,Enum.Material.Fabric)
+  p("Shaft",Vector3.new(.27,2.65,.27),0,1.04,0,wood,Enum.Material.Wood)
+  for i=1,4 do p("Binding",Vector3.new(.42,.10,.42),0,.42+i*.35,0,accent,Enum.Material.Metal) end
+  p("Core",Vector3.new(.78,.78,.78),0,2.65,0,pale,Enum.Material.Ice,Enum.PartType.Ball)
+  for i=0,3 do local a=i*math.pi/2; local shard=p("CrystalClaw",Vector3.new(.25,.95,.25),math.cos(a)*.43,2.60,math.sin(a)*.43,accent,Enum.Material.Glass); shard.CFrame*=CFrame.Angles(math.sin(a)*.35,a,-math.cos(a)*.35) end
+  p("Pommel",Vector3.new(.40,.26,.40),0,-.46,0,accent,Enum.Material.Metal)
+ elseif kind=="climbing_hook" or kind=="iron_hook" then
+  local gunmetal=Color3.fromRGB(66,76,87); local polished=Color3.fromRGB(184,196,204); local mid=Color3.fromRGB(112,128,139)
+  root=p("HookGrip",Vector3.new(.32,.64,.32),0,0,0,gunmetal,Enum.Material.Metal)
+  p("GripBand",Vector3.new(.40,.11,.40),0,-.25,0,mid,Enum.Material.Metal)
+  p("HookShank",Vector3.new(.22,.71,.22),0,.57,0,polished,Enum.Material.Metal)
+  p("HookCollar",Vector3.new(.43,.19,.43),0,.65,0,gunmetal,Enum.Material.Metal)
+  local function rod(name,a,b,width,depth,color)
+   local v=p(name,Vector3.new(width,(b-a).Magnitude,depth),0,0,0,color,Enum.Material.Metal)
+   local dir=(b-a).Unit
+   local right=dir:Cross(Vector3.zAxis)
+   if right.Magnitude<.01 then right=dir:Cross(Vector3.xAxis) end
+   v.CFrame=CFrame.fromMatrix((a+b)*.5,right.Unit,dir); return v
+  end
+  for i=0,2 do
+   local a=i*math.pi*2/3; local radial=Vector3.new(math.cos(a),0,math.sin(a))
+   local bend=radial*.56+Vector3.new(0,.35,0); local tip=radial*.70+Vector3.new(0,1.08,0)
+   rod("ForgedHookArm",Vector3.new(0,.46,0),bend,.23,.25,mid)
+   rod("CurvedHook",bend,tip,.18,.21,polished)
+   rod("SharpBarb",tip,radial*.44+Vector3.new(0,.87,0),.11,.16,polished)
+  end
+  if kind=="climbing_hook" then
+   p("ChainSocket",Vector3.new(.50,.28,.48),0,-.43,0,gunmetal,Enum.Material.Metal)
+   for i=0,3 do
+    local a=i*math.pi/2
+    local link=p("SocketRing",Vector3.new(.15,.10,.28),math.cos(a)*.22,-.55,math.sin(a)*.22,polished,Enum.Material.Metal); link.CFrame*=CFrame.Angles(0,-a,0)
+   end
+  end
+ elseif kind=="iron_chain" or kind=="thread" then
+  local color=if kind=="thread" then Color3.fromRGB(188,164,117) else steel; local mat=if kind=="thread" then Enum.Material.Fabric else Enum.Material.Metal
+  root=p("Spool",Vector3.new(.13,.13,.13),0,0,0,color,mat); root.Transparency=1
+  for i=0,3 do local cf=CFrame.new(0,i*.27,0)*CFrame.Angles(0,i%2*math.pi/2,0)
+   for _,x in ipairs({-.13,.13}) do local v=p("Link",Vector3.new(.075,.36,.075),0,0,0,color,mat); v.CFrame=cf*CFrame.new(x,0,0) end
+   for _,y in ipairs({-.16,.16}) do local v=p("LinkEnd",Vector3.new(.31,.075,.075),0,0,0,color,mat); v.CFrame=cf*CFrame.new(0,y,0) end
+  end
+ elseif kind=="snowball" then
+  root=p("Snow",Vector3.one*.74,0,0,0,Color3.fromRGB(229,242,246),Enum.Material.Snow,Enum.PartType.Ball)
  elseif kind=="ruby_staff" then
   local red=Color3.fromRGB(226,35,80); local pale=Color3.fromRGB(255,166,191); local violet=Color3.fromRGB(126,75,150)
   root=p("StaffGrip",Vector3.new(.29,.85,.29),0,0,0,dark,Enum.Material.Fabric)
@@ -513,6 +659,17 @@ function Models.make(kind,icon)
  root.PivotOffset=root.CFrame:ToObjectSpace(CFrame.new())
  return m
 end
+function Models.flailHead()
+ local m=Instance.new("Model"); m.Name="FlailHead"
+ local iron=Color3.fromRGB(113,124,132); local edge=Color3.fromRGB(173,184,189); local darkIron=Color3.fromRGB(62,72,80)
+ local core=part(m,"Core",Vector3.new(.91,.91,.91),CFrame.identity,iron,Enum.Material.Metal,Enum.PartType.Ball)
+ for _,axis in ipairs({Vector3.xAxis,Vector3.yAxis,Vector3.zAxis,-Vector3.xAxis,-Vector3.yAxis,-Vector3.zAxis}) do
+  local cf=CFrame.lookAt(axis*.50,axis,if math.abs(axis.Y)>.9 then Vector3.xAxis else Vector3.yAxis)
+  part(m,"Rivet",Vector3.new(.35,.35,.17),cf,darkIron,Enum.Material.Metal)
+  for _,side in ipairs({-1,1}) do wedge(m,"Spike",Vector3.new(.24,.36,.44),cf*CFrame.new(side*.105,0,-.19)*CFrame.Angles(0,side*math.pi/2,0),edge,Enum.Material.Metal) end
+ end
+ m.PrimaryPart=core; return m
+end
 -- Only rigid forged tools: all their visible pieces move with the same
 -- grip. Keep the original Handle, pivot, material boundaries and any
 -- interactive/animated model outside this optimization.
@@ -562,10 +719,11 @@ if game:GetService("RunService"):IsServer() then
   end
  end)
 end
-function Models.attach(kind,limb,offset,name)
- local template=forgedTemplates[kind]
+function Models.attach(kind,limb,offset,name,skin)
+ local template=not skin and forgedTemplates[kind]
  local m=if template then template:Clone() else Models.make(kind)
  m.Name=name
+ if skin then require(RS:WaitForChild("CosmeticVisuals")).weapon(m,skin) end
  local mode=m:GetAttribute("AttachmentMode")
  if mode=="grip" then
   local a=limb:FindFirstChild("RightGripAttachment")
@@ -607,3 +765,4 @@ function Models.healthy(m,limb,kind)
   and (kind:sub(1,6)=="stone_" or kind:sub(1,5)=="iron_" or (m:GetAttribute("Official")==true)==(Models.asset(kind)~=nil))
 end
 return Models
+

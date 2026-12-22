@@ -1,6 +1,112 @@
-# Account grant — 2026-12-21
+# 0.1.82 — Private survival regression fix
 
-- Creator-authorized one-time credit of 50,000 gems and ownership of the 90 current Atelier cosmetic IDs for TheLegendFoxy157, applied on account load via the existing atomic ledger. No gameplay changes or Dev merge. Main has no functional Atelier yet; ownership will become visible when the shop is released. Published commit `a1a9cfca102d1c6fb9950b2a9f6a484547c57fc4`, Actions run 50952010994 succeeded; live receipt pending player login.
+- Handle missing armor sets in Atelier cosmetic selection and isolate equipment refresh errors from the survival loop that controls sprint, crouch and item drops.
+- Create ordinary tree stumps and register wood drops before achievement and jungle-specific callbacks. Preserve existing drop quantities, delays and saves.
+- Private Devlog only. In-game validation pending.
+
+# 0.1.80 — Private Atelier visual effects
+
+- Rebuilt the 18 active effect cosmetics with distinct shapes and motion. The same client-side geometry and timing run in the Ateliê preview, lobby and survival. Foot effects follow the contact plane and travel direction; spawn effects start at the avatar’s feet.
+- Pooled parts and whole-burst budgets preserve each design on touch devices. Test with `lune run tests/cosmetic_effects.luau`. Roblox visual and mobile performance checks pending.
+
+# 0.1.79 — Private Atelier input fix
+
+- Replace the previous page when entering a cosmetic preview or chest opening so its buttons cannot receive clicks.
+- Private Devlog candidate. In-game validation pending.
+
+# 0.1.78 — Private Atelier opening and reward animations
+
+- Animate the chest during confirmation, light the lid by rarity and ease rewards into view, including construction sets. Reduced motion keeps a gentle hinge and fades without shakes or bursts.
+- Private play check pending for lobby and survival. Check desktop and touch with reduced motion on and off, duplicates, inventory transfer and slow confirmations.
+
+# 0.1.77 — Private spectral and abyss skin pass
+
+- Reworked the existing ruby and void slimes, spectral king and companion, and simplified crystalline skeleton. Preserved the pressure pulse, throwing hand and catalog. No changes to effect cosmetics.
+- Check the tilted ring through a slam, the companion during a mid-stride skin swap and the king's crown during a jump. Roblox visual review pending.
+
+# 0.1.76 — Private creature skin pass
+
+- Updated the existing moss and volcanic skeletons, mechanical bee, bioluminescent carnivore and cherry and celestial kings in Devlog. The celestial mesh also receives the articulated regalia. No catalog, drop, save or effect changes.
+- Verify preview framing, wing and jaw movement, both skeleton rigs and the king's crown and wrists on mobile in private play. Live review pending.
+
+# 0.1.75 — Private integration of production 61c6928
+
+- Reconciled the production lobby, account rewards, gem display, achievements and building changes with private gameplay. The December account grant retains its original receipt and 90 catalog IDs in each independent store. Production grant source a1a9cfc was published in run 50952010994.
+- Run tests/account_grant.luau for eligibility and retry checks. No promotion to production in this merge. Live multiplayer and animation review remains pending.
+
+# 0.1.75 — Private mummy encounter revision
+
+- The last living player leaving triggers a roar, burial of surviving summons, a walk around the columns and a return to the closed sarcophagus. A new fight starts at full health. Summoning and stomps have distinct windups, with a faster second phase at 250 HP.
+- Run tests/crypt_encounter.luau and tests/crypt_return.luau with Lune. Live animation and multiplayer validation pending. A dry merge against production 61c6928 reported 13 conflicts, including account rewards. No promotion approved.
+
+# Account grant — 2026-12-21 (private)
+
+- Creator-authorized one-time credit of 50,000 gems and 90 current Atelier cosmetic IDs for TheLegendFoxy157 on account load. Atomic receipt prevents duplicate credit; existing progress, cosmetics counts and prior balances are retained. Published commit `30c46f2cdbfa20a129e9f49f8ac66e91ada19a7f`, Actions run 50951911333 succeeded; live receipt pending player login.
+
+# 0.1.75 — Private adjustable pillars and class balance
+
+- Lock the base, aim up or down and confirm a 1–22.4 stud pillar. The server fits the height below overhead floors and saves it. Test with Lune using tests/pillar_height.luau.
+- Heavy iron gains defense, damage and knockback resistance during attacks. Scrap clothing gains movement speed. Hunter gear saves more ammo and speeds up bows and crossbows. Increased wood bow damage and mage regeneration, reduced abyss spore damage. Carnivores chase within 24 studs of their resting head while attached to the canopy. Studio playtest pending.
+
+# 0.1.75 — Private ruin spacing and masonry update
+
+- New desert layouts shuffle sites, target one courtyard per 120 desert chunks (one minimum from 30) and leave at least 384 studs between new courtyards and caches. Existing layouts and looted chests remain intact. Snow and sandstone masonry use separate surface heights. Run tests/ruin_faces.luau with Lune. Studio visual and performance checks pending.
+
+# 0.1.75 — Private catacomb update
+
+- Sealed entrance gaps. The 500 HP mummy resets on an empty arena, surrounds players with skeletons and triggers falling rocks. New victory chests in front of the tomb reserve one random accessory per contributor. Studio playtest and private deployment unverified.
+
+# 0.1.75 — Individually crafted Atelier construction pieces (private candidate)
+
+- Every owned construction kit unlocks its own separate item IDs and crafting recipes at the workbench. All unlocked sets coexist; no global skin selection, no hammer toggle. Materials and output quantities match the underlying piece. The inventory, recipe guide, placement preview and dismantling preserve each variant. Old buildings retain their saved appearance; old active construction preferences are retired without removing rewards.
+- Recipes are filtered by account ownership on the client and checked again on the server. Players can trade or place already-crafted pieces irrespective of who originally unlocked the recipe. Original unskinned items and recipes remain available.
+
+# 0.1.74 — Atelier equipment and modular finishes (private candidate)
+
+- Account-owned construction, weapon and iron armor finishes may be activated or deactivated individually, with server-side ownership validation and persistent selections. Construction is one shared finish across wood and stone pieces; weapon choices are independent by underlying weapon. Legacy rewards and cosmetics for unsupported lab-only armor, creatures and effects remain visible but cannot yet be activated.
+- The construction inspection now shows the actual separate foundation, wall, window, door, floor/roof, ramp, stairs, triangle, pillar, fence and gate (stone kits also show the stone doorframe). Each piece can be rotated independently. Shared material/trim/inlay recipes render both showroom and placed geometry; Abissalite features dark and medium blue with pink accents. Placed finishes are stored in the building record; existing buildings remain unchanged.
+- Held weapons and iron armor use the same supported finish recipes as the preview. Stats, recipes, item IDs, collision and snap rules are unchanged. Live Studio/mobile verification pending. No production release.
+
+# 0.1.73 — Central world selector (private candidate)
+
+- The illustrated Play shortcut opens a centered, responsive three-option world selector. Large original transparent world scenes, subtle dimming, entrance animation, pointer/controller hover and press feedback. Landscape three columns; portrait three rows. Close or outside tap dismisses. Back from a Play-launched submenu returns to selection; physical lobby portals retain their direct routes.
+- Removed rejected procedural achievement emblems and their catalog/test from both places. Lobby collection retains filtering and featured title with the existing general medal; individual lobby emblems and nameplate art are deferred. Survival restores the prior item-model thumbnails and completion notification. No achievement IDs, rewards or progress changed.
+- Existing creation options, saved worlds and joining behavior retained. Private publication verified for both places. World selection illustration atlas uploaded as Roblox Image 113803100266240 (moderation Reviewing upon upload); existing shortcut images serve as fallback. No production release. Actual mobile visual/input testing remains pending.
+
+# 0.1.72 — Illustrated honors and quick world creation (private candidate)
+
+- Approved 16-icon transparent atlas in lobby and survival, shared sprite rectangles, with a compact code-rendered fallback if Roblox Assets API access or moderation prevents loading. No external dependencies at runtime beyond the optional Roblox image. Wallet uses the emerald sprite.
+- 139 individual, semantically distinct achievement emblems built with neutral flat GUI geometry. Reuse the exact same renderer in the survival tree, detail, toast, lobby collection and featured player nameplate. Account list includes completed, available and all (hidden entries remain unknown); featured preview and display/remove preserve server validation.
+- Quick create: world name, size, direct green create button, and optional personalization for survival/free, difficulty, access/invites and multiplayer. Same remote arguments and default rules; existing saved worlds, configuration, deletion and joins unchanged.
+- Private Devlog only. CI confirmed all 139 semantic designs, passed Luau validation and published both places. Atlas uploaded as Roblox Image 75696560069862 (moderation Reviewing at upload); keep fallback until it loads. In-game touch/device visual verification still required.
+
+# 0.1.71 — Illustrated expedition shortcuts (private candidate)
+
+- Transparent, original low-poly viewport icons for Achievements, Cosmetics, Atelier, Play, create/saved/join worlds, backpack, pause, map, objective tracker, sprint, crouch, camera and Free terminal. Short captions with dark stroke replace large rectangular name buttons; compact layout on short landscape screens. Wallet balance floats beside its gem.
+- Existing input events, keyboard bindings, click sounds, expanded minimap, cave distance text, objective tracking, contextual actions and translated captions remain intact. No external image IDs or server objects; fixed client-side art with no per-frame spins. Menus with forms and consequential controls keep readable text.
+- Private Devlog only; actual device visual/input review required before promotion.
+
+# 0.1.70 — Expedition interface (private candidate)
+
+- Original charcoal/canvas/moss/brass visual language, serif display type and legible functional sans; square surfaces and restrained state/rarity accents. New field-kit vital symbols replace emoji. Focus uses a small underline instead of glowing outlines.
+- Restyled lobby/world selection, inventory/hotbar, crafting/furnace/chest, pause/settings, cartography, achievements, recipe book, free-mode terminal, mobile buttons, loading, boss HUD, account wallet, collection and atelier. 3D item previews, rarity cues and existing input/translation logic retained.
+- No save, economy, gameplay, generation, or remote-contract changes. Private Devlog only; Roblox desktop/mobile visual review required before promotion.
+
+# 0.1.69 — Private atelier silhouettes
+
+Wood epic+, iron rare+, gold all. Shared skeleton template and grounded poses. Avatar copies in animated previews. Unchanged odds, collection IDs and account data. Survival cosmetic equipping still pending.
+
+# 0.1.68 — Private atelier models
+
+Shared survival creature builders, construction and equipment previews, Weapon Lab class shells, animated effect previews. Private account test grant on join. Cosmetic application in survival remains pending.
+
+# 0.1.67 — Private atelier reveal
+
+15 hinged cases, 90 new showcase models, odds per 10,000, masked sixth slot and persistent legacy IDs. Server grants before presentation. New skins are lobby collectibles pending survival integration.
+
+# 0.1.66 — Private atelier prototype
+
+Left shop and HUD share 15 cases. Private test balances only. Collection and item previews first, survival crafting and skin application pending.
 
 # Blank Wilds 0.1.65 — Account rewards
 
@@ -439,3 +545,97 @@ Preserve production-only campfire, bounded pathfinding, maul facing, Forest King
 
 ### Production 0.1.64 — Creator-approved full release
 Approved on 2026-12-19. Promote validated private commit `141be614fff8da773cbbc68cb7054485f8492d31` (workflow 50482553627: successful CI and full private publication). The production tree is identical to that candidate except for this release note. Includes the complete expedition, inventory, construction, surface generation, river, combat and performance updates with previous production hotfixes preserved. Production publication confirmed: workflow 50482766980 succeeded (release commit d8550df51b098950f285065555b499ddddb0ff0f). Survival place 130653778869946 revision 113 and lobby place 106517157314333 revision 103 published. Production routing and entitlements unchanged; no save copying. Visual/device and multiplayer playtest still not independently performed.
+
+### 0.1.76 — Private test: LAB combat and cave progression
+- Integrate weapons, armor sets, summon effects, grapple and flail with the survival inventory and stations. Preserve production release and independent building kit recipes.
+- Manekita uses cave generation revision 3; older explored mineral sites keep their previous rolls. Desert structures are a separate generation update.
+
+### 0.1.77 — Desert structures on private test
+- Sandstone ruins: independent 1-in-20 candidate sampling of eligible dry, safe desert chunks, with chest loot and a nearby cache when available.
+- Lost Catacombs: same quota as snow ruins (1/2/4 for S/M/L), not sandstone frequency. Adapt the LAB trap corridor, mummy and relics to independently streamed world sites; defeated bosses and generated chest contents persist. Old explored/modified chunks are excluded. Returning players inside a catacomb are restored at its entrance.
+- Test-only publication; no production release.
+
+
+### 0.1.78 — Private test: living cosmetics and modular kit rebuild
+- Creature and effect rewards equip and unequip in the lobby; server-authoritative, ownership-checked independent slots replicate to the test world. Wild creatures use the viewer's finish, summoned allies use the summoner's finish. Summoned and wild bees have separate slots.
+- Creature appearance changes share palettes and lightweight articulated ornaments with the Ateliê. Effects follow actual foot contacts/running, server-confirmed hits, character deaths and spawn readiness; cosmetic only, with distance and mobile budgets.
+- All 18 construction kits have independent architectural finishes and matching individual-piece previews, retaining the existing crafting IDs, foundations, hinges, collision and saves. Client detail streams near the player; the server keeps the base finish. No production release.
+
+
+
+### 2026-12-21 — baked mesh banks (private Devlog, first migration)
+Calibrated original source geometry: 3 boar palettes × 2 LODs; 2 penguin and 2 hare palettes × 2 LODs; 5 ForestV1 tree variants including snow. Boar 1,488/1,312 triangles, penguin 672/356, hare 2,160/2,078, trees 908–1,872 per variant. Hare nose offset 0.048 studs to eliminate parallel surface interference. Tree native Wood/LeafyGrass color splits, reduced cylinder radial segments and coplanar dissolution; zero overlapping near-parallel faces in audited rest poses. Four approved Roblox model assets, calibrated using four axes and exact mesh bounds. Creature root animation routines are unchanged; meshes pose directly with BulkMoveTo. Existing creature cosmetic, spectral and scaled ally geometry falls back to original for correctness; tree colliders, pivots, generation RNG, IDs, saves and harvest rules unchanged. Distant decorative lobby silhouettes retained. Original source preserved on failed calibration or asset availability. This is only the first batch: further creature, boss, equipment, building and structure mesh conversions are pending. Live visual, animation and mobile FPS validation still required.
+
+
+Second mesh-bank batch: captured 613 procedural art constructor entries using an isolated Lune inventory workflow; the count includes previews/build aliases and variants, not distinct optimized runtime assets. Highest source part counts: Forest King 2,312, ancestral tree 2,302, sacred tree 1,602. Source-facet exterior conversion: Forest King 21 visible meshes / 1,936 triangles (original articulated regions and existing motion, cosmetic skins retain original), ancestral tree 6 visible meshes / 1,726 triangles (original heart, pivot hierarchy and trunk collision retained), sacred tree 7 meshes / 870 triangles for trunk/roots/branches only (existing crown groups, motes, rotating halo and growth preserved because full crown Boolean was rejected). Rest-pose overlap audit passed; live animation and mobile profiling remain required. Imported approved private-test bank 91794004322503. Remaining models are inventoried, not converted.
+
+
+Third batch: carnivorous plant rigid head and jaws 3 palette meshes / 334 high, 180 low triangles; original articulated stems, leaf plates and separate teeth/sepals retained. Slime one mesh / 80 high, 24 low triangles, same live gel scaling and original variant tint. Summoned bee body 1 mesh / 330 triangles with original wings, stinger, socket and pollen preserved. Native server tree banks are not eagerly preloaded by every client and only tree assets load in the lobby. All six banks approved by Roblox; visual/mobile validation still required. The corrected source-capture workflow inventories 623 model entries including aliases, variants and preview art; these entries are NOT all converted or live. Source OBJ/FBX files, GLBs, manifests and original geometry inventory are archived on mesh-bank-dev.
+
+### Private Dev — December 21: catacomb entrance and slime winding
+The reserved catacomb entrance now uses the LAB's open masonry stairway, portal and torches; a covered switchback connects to the unchanged saved chamber and rewards. Voxel excavation is restricted to the reserved footprint and reapplied after each surface chunk regeneration. No generator or site-selection version changed. Both slime mesh LODs use outward winding and corrected normals (80/24 triangles, unchanged geometry); corrected minor bank model 81908745906442. Main untouched; live appearance and traversal require Roblox playtesting.
+
+
+### 2026-12-21 — Devlog: vegetation performance phase 1 (review pending)
+- Existing mesh-bank forest/snow models remain untouched. Jungle crown and ground-cover CSG templates are created during initialization, not while populating chunks; failed template creation retains the source parts. Berry slope templates are likewise clone-only during generation. This is not yet a zero-CSG-at-startup conversion.
+- Surface and coastal voxel buffers yield between columns on a 5 ms work budget; same-coordinate requests wait on one build. Terrain write and population remain intact, and spawn/teleport surface prewarm yields between missing chunks. Chunk sizes, retain/generate radii, save schema, resource IDs and generator RNG are unchanged.
+- Client-only adaptive distant shadow LOD for tree and cactus components. No visual geometry is culled and no collisions are changed. It changes distant lighting only; nearby shadows are restored with hysteresis. Device-specific frame measurements are logged every 8 seconds in Dev/Studio (`[WildsPerf]` in F9), including p95 frame time, slow-frame fraction, tracked shadow parts, instance/primitive counts where available, surface chunk wall/voxel-write/populate time and queue length. No client benchmark has been collected yet.
+- Removed persistent neon fissures and point light from Forest King craters; terrain depressions, depleted trees, saved crater records and transient attack effects are unchanged.
+- `assets/mesh-bank/vegetation/bank.glb`: 10 calibrated review assets, including three normalized jungle crowns (224 triangles each), fern (268), shrub (16), cactus high/low (368/200), three berry crowns (214 each). Generated by `deploy/export_mesh_bank.py -- ... vegetation`. Each closed candidate passed manifold/outward winding, triangle-budget and near-coplanar overlap checks; minor deterministic offsets on crown/fern/berry source solids avoid coplanar boolean failures. `comparison.glb` contains source on left, candidate on right, without text. These are candidates, not approved live art. Crown dimensions vary procedurally; unchanged source trunk/vines/roots remain in place. Grass blades and entire procedural tree bodies still require a safe conversion; no palm generator found in current Dev branch.
+- Candidate integrations fail closed with `vegetation=0` until actual Roblox mesh calibration/material/visual review; colliders/query and berry behavior remain source-driven. Optional one-time private creator asset import on explicitly marked Dev push; comparison remains ready for LAB import, not a LAB publication. The LAB has its own branch, which was not changed. No production publish.
+- For mobile comparison: use the same seed/location (forest, dense jungle, rapid travel and standing still), graphics quality and device; wait for streaming to settle, collect three 8-second console windows per case; compare FPS, p95, instance counts and stage timing; repeat with baseline Dev build. Do not interpret server chunk time as GPU time. Test harvest, collision and reload on old saves, and check model/material appearance in LAB before enabling bank IDs.
+
+Validation: commit 703cd40b829a7d5478504acfa2c845c50cdb6b3a (workflow 50896221665) passed Luau compilation, regression tests and vegetation mesh audit. Private survival 90904272748479 version 52 and lobby 132722897772613 version 47 published. Roblox creator bank model 132232365038666 and text-free comparison model 137049787309823 both moderation Approved; this is moderation, not creative approval. Runtime vegetation asset ID remains zero pending calibration and LAB visual review. Main and weapons-lab unchanged. No real device FPS result yet.
+
+
+
+### 2026-12-21 — Construction and jungle mesh staging (Devlog only)
+- Source snapshot: devlog-private 477006e25eae5afabb689ffc3c58db9ee397f8de. Capture-only commit cf2303fb1eee5eb837b29ac75aaa0388f2708cba passed Actions run 50899109176; 452 models captured (241 registered build types, decorated variants, three king cosmetics), zero capture failures.
+- Offline exact box exterior exporter emits calibrated GLB banks with outward normals and no internal box faces. Local run: 239 build types / 4042 visible source parts -> 355 candidate meshes, 97488 triangles. Anvil and campfire rejected (mixed wedge/rotated geometry). This is a REVIEW candidate, not a performance guarantee: raw box budget is 48504 triangles, so further triangle optimization and material/visual checks are required before activating these banks. Decorative details and creature skins captured but not yet baked/activated.
+- Jungle: removed startup/runtime CSG, retained source fallback and density/seed. Existing candidate vegetation asset 132232365038666 enabled in Dev source for review. Trunk collider uses an invisible box with visible cylinder; protected historical footprints retain their prior cylinder. Existing baked regular tree primary trunk collider is a box. Straight wall collider is a single invisible box; openings, moving elements, ramps, stairs, seats etc retain existing shapes.
+- [stage-construction] runs Luau regressions, offline exporter and both Rojo builds, attaches candidate GLBs and builds as private GitHub artifacts, and exits before Roblox publication. No mobile profiler/Studio visual approval yet. Do not promote to main or publish unvalidated construction candidates.
+
+- Follow-up: three current Forest King skins baked from exact captured art. Spectral and Celestial passed strict near-coplanar overlap audit using seed 17 (72 and 81 material meshes, respectively). Cherry Blossom still fails around crown petals and is not enabled/imported. The two certified GLB candidates and compressed geometry audits are stored under assets/mesh-bank/king-cosmetics. [upload-king-review] only imports these models under the verified private Dev creator, exits without place publication, and retains existing gameplay art. Visual review still necessary.
+- Construction stage commit e3e3cc7506d79cb4069d34e35e61beebf62997a3: Actions 50900724627 successful, both Rojo builds and Lua regressions; artifact 17479823329. No place publish; main unchanged.
+
+- Special construction candidates: campfire (4 static render meshes; dynamic Embers kept), anvil (6 material meshes; 0.012-stud hidden foot seam closed offline). Both passed near-coplanar audit; stored under assets/mesh-bank/construction-special. All 241 registered build types now have candidate geometry, but they are not activated; mobile triangle/material and Studio testing still needed.
+- King cosmetic upload run 50901446964: source tests passed but Roblox returned completed operation without a Model ID for Spectral, so Celestial upload was not attempted. No places were published. Recover the operation error before retry; no duplicate upload.
+
+- Roblox operation recovery 50901753383 confirmed the original Spectral import failed with Unknown Error and produced no model ID. Compact alternative groups colors by native surface/rigid region (12 meshes each instead of 72/81), both pass overlap audit, 2456/2468 triangles. Embedded palette and per-material descriptor need Studio visual verification. [upload-king-compact] imports these different smaller review files only, not the original failed file, and never publishes places.
+
+- Compact skin import 50902107155 succeeded: Spectral 134917012749401 and Celestial 108197679154623, both Roblox moderation Approved. Dev source selects these only for their exact skin IDs, with original painted sculpt fallback on missing/unavailable/uncalibrated assets. Material palettes preserved by surface descriptor. Cherry blossom still uses original. [stage-construction] validates Luau and both builds without publishing; visual and mobile profiling pending.
+
+- **Private Dev publication, 2026-12-21:** tested commit `fb056f52ac28f6dd2b2586488ff125b996fa8c5c`; GitHub Actions run 50905448899 completed successfully. Roblox private universe 10787517308: Survival 90904272748479 v53, Lobby 132722897772613 v48. Integrated vegetation, straight-wall/tree collider changes and compact Spectral/Celestial king cosmetic banks; construction mesh candidates remain inactive. Live mobile FPS and visual validation are pending. Main and weapons-lab are excluded.
+
+### Dev construction batch
+
+The last confirmed baseline was Survival v53 and Lobby v48. Import commit
+`7b5be1f` (Actions 50916997751) returned approved Model 73152173619342.
+Run the Lune construction capture, then
+`python deploy/export_construction_boxes.py mesh-capture/construction.json /tmp/banks`
+with NumPy, Pillow and Shapely 2.1+ in a fresh directory. Check with
+`python tests/check_construction_bank.py /tmp/banks` and
+`lune run deploy/capture_construction_catalog.luau --test-colliders`.
+The shipped bank is tied to its manifest and the imported asset. Reimport and
+update both runtime files together after geometry changes.
+
+86 of 241 types qualify for the optional render path. The other 155 keep
+originals, including both audited special models. Across the original 239
+types the hybrid estimate is 41,656 triangles and 2,918 visual parts versus
+48,504 and 4,042. Counts assume one eligible placement per type, exclude
+dynamic content and count the visible geometry separately from physics.
+The server keeps 583 of 1,333 source parts for the 86 types including two
+canvases. Clients add 207 visuals from 62 templates after preload.
+Inverted placements, extra repaints and placements before calibration keep
+their source models. Check streaming, hinges, steps, atlas appearance, saved
+worlds and performance on hardware in Dev before considering promotion.
+
+- Private Dev release 2026-12-21, tested commit `4c4b9659d1bac5650ec65345b142eb9916b9e821`, [Actions 50917577638](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/50917577638) succeeded. Universe 10787517308, Survival 90904272748479 v54 and Lobby 132722897772613 v49. Live visual, movement and mobile FPS checks remain pending.
+
+### Private Dev, 2026-12-22
+
+[Actions 50938384043](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/50938384043) published `c42a1fe` to private Survival v58 and Lobby v51. Desert layout v4 restores missing sites from generated chests and preserves existing loot. It targets one courtyard per 30 desert chunks with safe placement and 384 studs between new caches and courtyards. Old caches stay put if no safe destination exists. Five small-world simulations produced 33–35 courtyards each. Verify reconnect timing, migrated worlds and torch contact in Roblox.
+# 0.1.81 — Atelier armor cosmetics in Devlog
+
+- Equip all six Atelier armor cosmetics on their matching armor sets in the private Devlog. The inventory no longer marks five supported sets as Lab-only. Existing ownership and save data stay intact.
+- Run `lune run tests/atelier_equipment.luau` and compile the lobby and survival projects.

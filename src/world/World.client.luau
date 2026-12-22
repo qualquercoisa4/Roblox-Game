@@ -1,5 +1,7 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local GuiService=game:GetService("GuiService")
 local Motion=require(RS:WaitForChild("InterfaceMotion"))
 local player=Players.LocalPlayer
@@ -7,23 +9,30 @@ local event=RS:WaitForChild("WorldEvent")
 local gui=Instance.new("ScreenGui")
 gui.Name="WorldHUD"; gui.ResetOnSpawn=false; gui.Parent=player:WaitForChild("PlayerGui")
 local overlay=Instance.new("Frame")
-overlay.Size=UDim2.fromScale(1,1); overlay.BackgroundColor3=Color3.fromRGB(23,36,28); overlay.Parent=gui
+overlay.Size=UDim2.fromScale(1,1); overlay.BackgroundColor3=UI.ink; overlay.Parent=gui
 local function label(parent,txt,size,pos,font)
-	local l=Instance.new("TextLabel"); l.BackgroundTransparency=1; l.TextColor3=Color3.fromRGB(248,241,219)
-	l.Text=txt; l.TextSize=font; l.Font=Enum.Font.GothamBold; l.TextWrapped=true; l.Size=size; l.Position=pos; l.Parent=parent; return l
+	local l=Instance.new("TextLabel"); l.BackgroundTransparency=1; l.TextColor3=UI.cream
+	l.Text=txt; l.TextSize=font; l.Font=UI.action; l.TextWrapped=true; l.Size=size; l.Position=pos; l.Parent=parent; return l
 end
 local loading=label(overlay,"Gerando terreno...",UDim2.fromScale(.9,.3),UDim2.fromScale(.05,.35),26)
 local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
 local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); healthBox.Position=UDim2.fromOffset(12,52); healthBox.BackgroundColor3=Color3.fromRGB(42,29,29); healthBox.Parent=gui
-local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(174,55,53); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
+local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(162,65,49); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
 local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2; healthText.AutoLocalize=false
 local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
-local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(210,146,52); hungerFill.Parent=hungerBox
+local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(173,118,51); hungerFill.Parent=hungerBox
 local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2; hungerText.AutoLocalize=false
 local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
-local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(65,143,235); manaFill.Parent=manaBox
+local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(68,126,155); manaFill.Parent=manaBox
 local manaText=label(manaBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); manaText.ZIndex=2
+
+for _,spec in ipairs({{healthBox,healthText,"heart"},{hungerBox,hungerText,"food"},{manaBox,manaText,"mana"}}) do
+ local box,text=spec[1],spec[2]
+ box.BorderSizePixel=0
+ text.Position=UDim2.fromOffset(18,0); text.Size=UDim2.new(1,-20,1,0)
+ UI.vitalIcon(box,spec[3])
+end
 
 -- The numbers update immediately. A light strip marks the amount just lost
 -- or gained. Reuse the same strip and let small passive ticks pass quietly.
@@ -32,8 +41,7 @@ local function meter(fill,text,loss,gain)
  strip.Name="Change"; strip.BackgroundColor3=loss; strip.BorderSizePixel=0
  strip.Size=UDim2.fromScale(0,1); strip.ZIndex=1; strip.Parent=fill.Parent
  fill.ZIndex=2; text.ZIndex=3; text.TextStrokeTransparency=.63
- local tint=Instance.new("UIGradient"); tint.Rotation=90
- tint.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(.79,.76,.76)); tint.Parent=fill
+ UI.rule(fill,UDim2.new(0,0,1,-2),UDim2.new(1,0,0,2),UI.ink,2).BackgroundTransparency=.55
  local last,animation
  return function(fraction,reset)
   if last==fraction and not reset then return end
@@ -72,8 +80,8 @@ end)
 local function drawHunger()
  local h=player:GetAttribute("WildsHunger") or 20
  hungerMeter(math.clamp(h/20,0,1))
- hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(210,146,52)
- hungerText.Text=string.format("🍖 %.0f / 20",h)
+ hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(173,118,51)
+ hungerText.Text=string.format("%.0f / 20",h)
 end
 player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
@@ -83,7 +91,7 @@ local function health(c)
   if player.Character~=c then return end
   healthMeter(math.clamp(h.Health/math.max(h.MaxHealth,1),0,1),initial)
   initial=false
-  healthText.Text="♥ "..math.ceil(h.Health).." / "..math.ceil(h.MaxHealth)
+  healthText.Text=math.ceil(h.Health).." / "..math.ceil(h.MaxHealth)
  end
  h.HealthChanged:Connect(draw); h:GetPropertyChangedSignal("MaxHealth"):Connect(draw); draw()
 end
@@ -96,34 +104,35 @@ local showTitle=not UIS.TouchEnabled
 pcall(function() local value=Teleport:GetTeleportSetting("WildsShowTitle"); if type(value)=="boolean" then showTitle=value end end)
 gui.DisplayOrder=24
 local function round(o,r)
- local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
+ UI.square(o)
 end
 local function button(parent,txt,size,pos,color)
  local b=Instance.new("TextButton"); b.Size=size; b.Position=pos
- b.Text=txt; b.TextColor3=Color3.fromRGB(245,234,211); b.TextSize=15; b.Font=Enum.Font.GothamBold
- b.BackgroundColor3=color or Color3.fromRGB(65,65,48); b.TextWrapped=true; b.Parent=parent
+ b.Text=txt; b.TextColor3=UI.cream; b.TextSize=15; b.Font=UI.action
+ b.BackgroundColor3=color or UI.tile; b.TextWrapped=true; b.BorderSizePixel=0; b.Parent=parent
  round(b,7); Motion.button(b); return b
 end
-local pause=button(gui,"Ⅱ",UDim2.fromOffset(42,38),UDim2.new(1,-55,0,13),Color3.fromRGB(40,48,37))
+local pause=button(gui,"Pausa",UDim2.fromOffset(46,44),UDim2.new(1,-57,0,10),UI.paper); Art.attach(pause,"gear","solo")
 local function positionPause()
- if UIS.TouchEnabled then pause.Size=UDim2.fromOffset(34,32); pause.Position=UDim2.new(1,-(player:GetAttribute("WildsMapHUDWidth") or 100)-48,0,6) end
+ if UIS.TouchEnabled then pause.Size=UDim2.fromOffset(38,38); pause.Position=UDim2.new(1,-(player:GetAttribute("WildsMapHUDWidth") or 100)-50,0,5) end
 end
 player:GetAttributeChangedSignal("WildsMapHUDWidth"):Connect(positionPause); positionPause()
 pause.TextSize=23; pause.ZIndex=12
 local shade=Instance.new("Frame"); shade.Name="PauseOverlay"; shade.Size=UDim2.fromScale(1,1); shade.BackgroundColor3=Color3.fromRGB(10,13,11)
 shade.BackgroundTransparency=.3; shade.Active=true; shade.Visible=false; shade.ZIndex=20; shade.Parent=gui
 local panel=Instance.new("Frame"); panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
-panel.Size=UDim2.fromScale(.78,.88); panel.BackgroundColor3=Color3.fromRGB(36,35,29); panel.ZIndex=21; panel.Parent=shade; round(panel,10)
+panel.Size=UDim2.fromScale(.78,.88); panel.BackgroundColor3=UI.paper; panel.ZIndex=21; panel.Parent=shade; round(panel,10)
+UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass,22)
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(390,354); limit.Parent=panel
-local outline=Instance.new("UIStroke"); outline.Color=Color3.fromRGB(135,119,82); outline.Thickness=1.7; outline.Parent=panel
-local heading=label(panel,"Pausa",UDim2.new(1,-22,.15,0),UDim2.fromOffset(11,3),25); heading.ZIndex=22
+local outline=Instance.new("UIStroke"); outline.Color=UI.edge; outline.Thickness=1.7; outline.Parent=panel
+local heading=label(panel,"Pausa",UDim2.new(1,-22,.15,0),UDim2.fromOffset(11,3),25); heading.ZIndex=22; heading.Font=UI.title; heading.TextColor3=UI.brass; heading.TextXAlignment=Enum.TextXAlignment.Left
 local sub=label(panel,"O mundo continua ativo enquanto este menu está aberto.",UDim2.new(1,-24,.12,0),UDim2.new(0,12,.14,0),11); sub.ZIndex=22
 local actions=Instance.new("Frame"); actions.Size=UDim2.new(1,-28,.63,0); actions.Position=UDim2.new(0,14,.27,0); actions.BackgroundTransparency=1; actions.ZIndex=22; actions.Parent=panel
-local resume=button(actions,"Continuar",UDim2.new(1,0,.22,0),UDim2.fromScale(0,0),Color3.fromRGB(80,105,62))
+local resume=button(actions,"Continuar",UDim2.new(1,0,.22,0),UDim2.fromScale(0,0),UI.moss)
 local saveButton=button(actions,"Salvar",UDim2.new(1,0,.22,0),UDim2.fromScale(0,.25))
 local settingsButton=button(actions,"Configurações",UDim2.new(1,0,.22,0),UDim2.fromScale(0,.5))
-local exitButton=button(actions,"Salvar e sair",UDim2.new(1,0,.22,0),UDim2.fromScale(0,.75),Color3.fromRGB(106,65,47))
-for _,v in ipairs({resume,saveButton,settingsButton,exitButton}) do v.ZIndex=23 end
+local exitButton=button(actions,"Salvar e sair",UDim2.new(1,0,.22,0),UDim2.fromScale(0,.75),UI.danger)
+for _,v in ipairs({resume,saveButton,settingsButton,exitButton}) do v.ZIndex=23; v.TextXAlignment=Enum.TextXAlignment.Left; local p=Instance.new("UIPadding"); p.PaddingLeft=UDim.new(0,12); p.Parent=v end
 local settings=Instance.new("Frame"); settings.Size=actions.Size; settings.Position=actions.Position; settings.BackgroundTransparency=1; settings.Visible=false; settings.ZIndex=22; settings.Parent=panel
 local languageLabel=label(settings,"Idioma",UDim2.new(.34,0,.25,0),UDim2.fromScale(0,0),14); languageLabel.ZIndex=23
 local languageButton=button(settings,"",UDim2.new(.66,0,.25,0),UDim2.fromScale(.34,0)); languageButton.ZIndex=23
@@ -304,7 +313,7 @@ local fogStart,fogEnd=Visibility.SurfaceStart,Visibility.CaveEnd
 local density=if supportsStart then .58 else .26
 local lastLayer
 local function visibility(dt)
- local which=player:GetAttribute("WildsLayer") or "surface"
+ local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  local camera=workspace.CurrentCamera
@@ -366,7 +375,7 @@ local function lighting()
  local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
  local hour=Cycle.hour(seconds)
  Lighting.ClockTime=hour
- local which=player:GetAttribute("WildsLayer") or "surface"
+ local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"
  -- Suppress the default moon disk at night (and all celestial bodies underground).
  -- Preserve the visible sun during the day; sky stars and the lighting cycle are independent.
@@ -397,6 +406,7 @@ local function lighting()
 
 end
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
+player:GetAttributeChangedSignal("WildsCatacomb"):Connect(lighting)
 player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight(); lighting() end) end)
 caveLight(); lighting()
 task.spawn(function() while gui.Parent do lighting(); task.wait(.15) end end)
@@ -405,3 +415,4 @@ Language.bind(gui)
 
 -- Status uses a single lightweight timer, not a new per-effect loop.
 task.spawn(function() while gui.Parent do local c=player.Character; poisonText.Visible=healthBox.Visible and c~=nil and (c:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow(); task.wait(.15) end end)
+

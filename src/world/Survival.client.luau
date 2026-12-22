@@ -1,5 +1,7 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local UIS=game:GetService("UserInputService")
 local StarterGui=game:GetService("StarterGui")
 local Tween=game:GetService("TweenService")
@@ -12,6 +14,8 @@ local Items=require(RS:WaitForChild("Items"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Recipes=require(RS:WaitForChild("Recipes"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
+local function unlocked(recipe) return not recipe.unlock or Kit.ownsToken(game:GetService("Players").LocalPlayer:GetAttribute("WildsBuildKits"),recipe.unlock) end
 local Placement=require(RS:WaitForChild("Placement"))
 local Ore=require(RS:WaitForChild("OreRules"))
 local Furnace=require(RS:WaitForChild("FurnaceRules"))
@@ -44,40 +48,48 @@ local predictedFurnace
 local pointer
 local suppressUntil=0
 local gui=Instance.new("ScreenGui"); gui.Name="SurvivalHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true; gui.DisplayOrder=12; gui.Parent=player:WaitForChild("PlayerGui")
-local C={base=Color3.fromRGB(20,40,35),slot=Color3.fromRGB(35,65,56),edge=Color3.fromRGB(89,120,105),gold=Color3.fromRGB(229,194,113),text=Color3.fromRGB(247,236,209),muted=Color3.fromRGB(177,194,181)}
+local C={base=UI.ink,slot=UI.tile,edge=UI.edge,gold=UI.brass,text=UI.cream,muted=UI.muted}
 local function corner(o,r)
- local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,r); c.Parent=o
+ UI.square(o)
 end
 local function stroke(o,col,t)
- local s=Instance.new("UIStroke"); s.Color=col; s.Thickness=t or 1; s.Parent=o; return s
+ local s=Instance.new("UIStroke"); s.Color=col; s.Thickness=t or 1; s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; s.Parent=o; return s
 end
 local function label(parent,txt,pos,size,font,color)
  local o=Instance.new("TextLabel"); o.BackgroundTransparency=1; o.Text=txt; o.Position=pos; o.Size=size
- o.TextColor3=color or C.text; o.Font=Enum.Font.GothamMedium; o.TextSize=font or 13; o.TextWrapped=true; o.Parent=parent
+ o.TextColor3=color or C.text; o.Font=UI.body; o.TextSize=font or 13; o.TextWrapped=true; o.Parent=parent
  return o
 end
 local function button(parent,txt,pos,size,color)
  local b=Instance.new("TextButton"); b.Text=txt; b.Position=pos; b.Size=size
- b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextColor3=C.text; b.BackgroundColor3=color or C.slot
- b.AutoButtonColor=true; b.BorderSizePixel=0; b.Parent=parent; corner(b,2); stroke(b,C.edge,1); return b
+ b.Font=UI.action; b.TextSize=13; b.TextColor3=C.text; b.BackgroundColor3=color or C.slot
+ b.AutoButtonColor=true; b.BorderSizePixel=0; b.Parent=parent; corner(b,2); return b
 end
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local root=Instance.new("Frame")
 root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .67 else .83,0,0,54)
 root.BackgroundTransparency=1; root.Parent=gui
 local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
-local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,5); stroke(bar,C.edge,2)
+local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundColor3=C.base; bar.Parent=root; corner(bar,5)
 -- Full modal, styled after the original Blank Pixel inventory. Fixed logical coordinates;
 -- UIScale fits the entire panel to safe screen space without reflowing touch targets.
-local shade=Instance.new("Frame"); shade.Name="InventoryShade"; shade.Size=UDim2.fromScale(1,1); shade.BackgroundColor3=Color3.fromRGB(11,30,25); shade.BackgroundTransparency=.12; shade.BorderSizePixel=0; shade.Active=true; shade.Visible=false; shade.Parent=gui
+local shade=Instance.new("Frame"); shade.Name="InventoryShade"; shade.Size=UDim2.fromScale(1,1); shade.BackgroundColor3=Color3.fromRGB(16,17,13); shade.BackgroundTransparency=.35; shade.BorderSizePixel=0; shade.Active=true; shade.Visible=false; shade.Parent=gui
 local bag=Instance.new("Frame"); bag.Name="InventoryPanel"; bag.AnchorPoint=Vector2.new(.5,.5); bag.Position=UDim2.new(.5,0,.5,22); bag.Size=UDim2.fromOffset(900,panelHeight); bag.BackgroundTransparency=1; bag.Parent=shade; bag.Visible=false
 local modalScale=Instance.new("UIScale"); modalScale.Parent=bag
 local function resizeModal()
  local size=shade.AbsoluteSize
- modalScale.Scale=math.max(.25,math.min(1.12,(size.X-24)/900,(size.Y-76)/panelHeight))
+ modalScale.Scale=math.max(.25,math.min(1.12,(size.X-32)/924,(size.Y-76)/(panelHeight+20)))
 end
 shade:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeModal); resizeModal()
-local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(320,34),27); heading.Font=Enum.Font.GothamBold; heading.TextXAlignment=Enum.TextXAlignment.Left
+-- One canvas, not nested cards. The inset margins are part of the logical scale.
+do
+ local backing=Instance.new("Frame"); backing.Name="Canvas"
+ backing.Position=UDim2.fromOffset(-12,-10); backing.Size=UDim2.new(1,24,1,20)
+ backing.BackgroundColor3=UI.paper; backing.BorderSizePixel=0; backing.Parent=bag
+ UI.rule(backing,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass)
+ UI.rule(backing,UDim2.fromOffset(466,90),UDim2.new(0,1,1,-166),UI.edge)
+end
+local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(320,34),27); heading.Font=UI.title; heading.TextColor3=C.gold; heading.TextXAlignment=Enum.TextXAlignment.Left
 local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(900,34); tabs.Position=UDim2.fromOffset(0,40); tabs.BackgroundTransparency=1; tabs.Parent=bag
 local bagTab=button(tabs,"Inventário",UDim2.fromScale(0,0),UDim2.new(.2,-4,1,0))
 local craftTab=button(tabs,"Fabricação",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
@@ -105,14 +117,14 @@ for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","
   gearCells[Items.GearSlots[i]]={cell=cell,mark=mark,view=view}
  end
 end
-local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,224),UDim2.fromOffset(210,20),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left
+local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,192),UDim2.fromOffset(210,58),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left; gearHint.TextYAlignment=Enum.TextYAlignment.Top; gearHint.TextWrapped=true
 local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
 local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
-local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34))
+local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34),UI.danger)
 local transferButton=button(bag,"Transferir",UDim2.fromOffset(450,374),UDim2.fromOffset(215,34))
 local closeFooter=button(bag,"Fechar",UDim2.fromOffset(675,374),UDim2.fromOffset(225,34))
-local bagButton=button(root,"MOCHILA  [E]",UDim2.new(1,-118,0,-31),UDim2.fromOffset(118,26))
-local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-126,0,25),13)
+local bagButton=button(root,"Mochila [E]",UDim2.new(1,-78,0,-68),UDim2.fromOffset(78,66)); Art.attach(bagButton,"bag","tile",16,14)
+local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-88,0,25),13)
 itemName.TextXAlignment=Enum.TextXAlignment.Left
 local notice=label(gui,"",UDim2.new(.15,0,.20,0),UDim2.new(.7,0,0,30),15,C.gold)
 notice.TextStrokeTransparency=.45
@@ -183,9 +195,9 @@ for i=1,Items.ExpandedSlots do
   local left=(hotbarSize-rowCount)*.5
   cell.Position=UDim2.new((left+j)/hotbarSize,3,0,row*rowHeight+3); cell.Size=UDim2.new(1/hotbarSize,-6,0,rowHeight-6)
  end
- cell.BackgroundColor3=C.slot
+ cell.BackgroundColor3=UI.recess
  cell.Parent=parent; corner(cell,3)
- local outline=stroke(cell,C.edge,1.4)
+ local outline=stroke(cell,C.edge,1)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
  view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(213,211,198); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
  view.Parent=cell
@@ -223,7 +235,7 @@ local function setOpen(value)
  root.Visible=not open; gui.DisplayOrder=if open then 30 else 12
  player:SetAttribute("WildsInventoryOpen",open)
  if open then remote:FireServer("cancelFood") end
- source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if UIS.TouchEnabled then (if open then "Fechar" else "Mochila") else (if open then "FECHAR  [E]" else "MOCHILA  [E]")
+ source=false; furnaceSource=nil; split=false; pointer=nil; bagButton.Text=if UIS.TouchEnabled then (if open then "Fechar" else "Mochila") else (if open then "Fechar [E]" else "Mochila [E]")
 end
 local function refresh()
  for key,g in pairs(gearCells) do
@@ -235,8 +247,11 @@ local function refresh()
    g.mark.Text=if gearState.accessory4==nil then "Bloq." else "—"
   end
  end
- local defense=0; for _,id in pairs(gearState) do if id and Items.Definitions[id] then defense+=Items.Definitions[id].defense or 0 end end
- gearHint.Text=string.format("Defesa: %d%%",math.floor(defense*100+.5))
+ local stats=Items.gearStats(gearState)
+ local best,n=nil,0; for _,key in ipairs(Items.ArmorOrder) do local count=Items.setCount(gearState,key); if count>n then best,n=key,count end end
+ gearHint.Text=string.format("Defesa: %d%%",math.floor(stats.defense*100+.5))
+ if best then local set=Items.ArmorSets[best]; gearHint.Text..="\n"..set.name.." "..n.."/3\n"..(if stats.set then set.bonus else "Bônus inativo") end
+ gearHint.TextColor3=if stats.set then Color3.fromRGB(168,222,141) else C.muted
  local used=0
  for i,c in ipairs(cells) do
   local s=slots[i]
@@ -249,8 +264,8 @@ local function refresh()
   local moving=source==i
   if active~=c.active or moving~=c.moving then
    c.active=active; c.moving=moving
-   Motion.tween(c.outline,.12,{Color=if moving then Color3.fromRGB(139,235,158) elseif active then Color3.fromRGB(102,204,137) else C.edge,Thickness=if moving or active then 2.4 else 1})
-   Motion.tween(c.cell,.14,{BackgroundColor3=if active then Color3.fromRGB(59,93,76) else C.slot})
+   Motion.tween(c.outline,.12,{Color=if moving then UI.cream elseif active then UI.brass else C.edge,Thickness=if moving or active then 2 else 1})
+   Motion.tween(c.cell,.14,{BackgroundColor3=if active then UI.moss else UI.recess})
   end
  end
  count.Text=used.." / "..(#slots-hotbarSize).." espaços"
@@ -332,8 +347,10 @@ do
  local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,5); list.SortOrder=Enum.SortOrder.LayoutOrder; list.Parent=scroll
  local empty=label(scroll,"Nenhuma receita disponível. Aproxime-se de uma estação ou obtenha materiais.",UDim2.new(),UDim2.new(1,-12,0,64),13,C.muted); empty.Name="Empty"; empty.LayoutOrder=100000; empty.Visible=false
  local counter=label(craft,"",UDim2.new(0,0,1,-19),UDim2.new(1,-5,0,19),11,C.muted); counter.Name="RecipeCount"; counter.TextXAlignment=Enum.TextXAlignment.Left
+ local function addUnlockedRows()
  for index,recipe in ipairs(Recipes) do
-  local row=Instance.new("Frame"); row.Name=recipe.id; row.LayoutOrder=index; row.Size=UDim2.new(1,-7,0,76); row.BackgroundColor3=C.slot; row.Visible=false; row.Parent=scroll; corner(row,5); stroke(row,C.edge)
+  if recipeRows[recipe.id] or not unlocked(recipe) then continue end
+  local row=Instance.new("Frame"); row.Name=recipe.id; row.LayoutOrder=index; row.Size=UDim2.new(1,-7,0,76); row.BackgroundColor3=C.slot; row.Visible=false; row.Parent=scroll; corner(row,5)
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(56,56); view.Position=UDim2.fromOffset(3,10); view.BackgroundTransparency=1; view.Parent=row
   view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
   local name=label(row,Items.Definitions[recipe.output].name..(if (recipe.count or 1)>1 then " ×"..recipe.count else ""),UDim2.fromOffset(63,3),UDim2.new(1,-166,0,20),13); name.TextXAlignment=Enum.TextXAlignment.Left
@@ -348,7 +365,7 @@ do
   make.MouseLeave:Connect(function() hovered=false; animate(1) end)
   make.Activated:Connect(function() animate(.95); task.delay(.11,function() if make.Parent then animate(if hovered then 1.035 else 1) end end) end)
   make.Activated:Connect(function()
-   if not open or tab~="craft" or pending then return end
+   if not open or tab~="craft" or pending or not unlocked(recipe) then return end
    local bagState={slots=slots}
    if not Inv.canCraft(Items,bagState,recipe) then showNotice("Materiais insuficientes ou inventário cheio."); return end
    if recipe.station=="bench" and player:GetAttribute("NearWorkbench")~=true then showNotice("Aproxime-se de uma bancada."); return end
@@ -359,6 +376,9 @@ do
   end)
   recipeRows[recipe.id]={row=row,cost=cost,button=make,station=station,recipe=recipe,view=view,category=Items.recipeCategory(recipe.output),index=index}
  end
+ end
+ addUnlockedRows()
+ player:GetAttributeChangedSignal("WildsBuildKits"):Connect(function() addUnlockedRows(); refresh() end)
 end
 local furnacePanel=Instance.new("Frame")
 furnacePanel.Name="FurnacePanel"; furnacePanel.Position=UDim2.fromOffset(465,112); furnacePanel.Size=UDim2.fromOffset(435,190)
@@ -414,7 +434,7 @@ local function drawFurnace()
 end
 local freePanel=Instance.new("Frame"); freePanel.Size=UDim2.fromOffset(435,contentHeight-20); freePanel.Position=UDim2.fromOffset(465,83); freePanel.BackgroundTransparency=1; freePanel.Visible=false; freePanel.Parent=bag
 label(freePanel,"CATÁLOGO LIVRE · Itens sem custo",UDim2.fromOffset(0,0),UDim2.fromOffset(435,25),16,C.gold)
-local search=Instance.new("TextBox"); search.Size=UDim2.fromOffset(435,32); search.Position=UDim2.fromOffset(0,30); search.PlaceholderText="Pesquisar nome ou ID"; search.Text=""; search.ClearTextOnFocus=false; search.TextColor3=C.text; search.BackgroundColor3=C.slot; search.TextSize=14; search.Parent=freePanel; corner(search,4)
+local search=Instance.new("TextBox"); search.Font=UI.body; search.Size=UDim2.fromOffset(435,32); search.Position=UDim2.fromOffset(0,30); search.PlaceholderText="Pesquisar nome ou ID"; search.Text=""; search.ClearTextOnFocus=false; search.TextColor3=C.text; search.BackgroundColor3=C.slot; search.TextSize=14; search.Parent=freePanel; corner(search,4)
 local catalog=Instance.new("ScrollingFrame"); catalog.Position=UDim2.fromOffset(0,70); catalog.Size=UDim2.new(1,0,1,-72); catalog.BackgroundTransparency=1; catalog.ScrollBarThickness=5; catalog.AutomaticCanvasSize=Enum.AutomaticSize.Y; catalog.CanvasSize=UDim2.new(); catalog.Parent=freePanel
 local list=Instance.new("UIListLayout"); list.Padding=UDim.new(0,4); list.Parent=catalog
 local CommandRules=require(RS:WaitForChild("CommandRules"))
@@ -448,7 +468,7 @@ refreshCraft=function()
  if not free and tab=="free" then tab="bag" end
  local shown={bagTab,craftTab}; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
- local chosen=Color3.fromRGB(65,96,77)
+ local chosen=UI.moss
  bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
  craftTab.BackgroundColor3=if tab=="craft" then chosen else C.slot
  furnaceTab.BackgroundColor3=if tab=="furnace" then chosen else C.slot
@@ -456,6 +476,7 @@ refreshCraft=function()
  local machine=tab=="furnace"; local chestMode=tab=="chest"; local crafting=tab=="craft"
  bagRow.Visible=true; title.Visible=true; count.Visible=true; hint.Visible=true; divide.Visible=true; discard.Visible=not machine and not chestMode; transferButton.Visible=machine or chestMode
  gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine; freePanel.Visible=tab=="free"; if freePanel.Visible then buildFreeCatalog() end; freeTab.BackgroundColor3=if tab=="free" then chosen else C.slot
+ for _,v in ipairs({{bagTab,"bag"},{craftTab,"craft"},{furnaceTab,"furnace"},{chestTab,"chest"},{freeTab,"free"}}) do v[1].TextColor3=if v[2]==tab then C.gold else C.text end
  if refreshChest then refreshChest(chestMode) end
  if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then
@@ -472,7 +493,7 @@ refreshCraft=function()
   for _,entry in pairs(recipeRows) do
    local recipe=entry.recipe
    local show,craftable=Inv.recipeStatus(Items,bagState,recipe,stations,showUnavailable)
-   show=show and (category=="all" or category==entry.category)
+   show=show and unlocked(recipe) and (category=="all" or category==entry.category)
    entry.row.LayoutOrder=entry.index+(if craftable then 0 else 1000)
    entry.row.Visible=show
    if show then
@@ -499,7 +520,8 @@ refreshCraft=function()
    end
   end
   craft.RecipeList.Empty.Visible=visible==0
-  craft.RecipeCount.Text=tostring(visible).." / "..#Recipes
+  local total=0; for _,r in ipairs(Recipes) do if unlocked(r) then total+=1 end end
+  craft.RecipeCount.Text=tostring(visible).." / "..total
  end
 end
 local chestPanel=Instance.new("Frame"); chestPanel.Size=UDim2.fromOffset(435,174); chestPanel.Position=UDim2.fromOffset(465,108); chestPanel.BackgroundTransparency=1; chestPanel.Visible=false; chestPanel.Parent=bag
@@ -526,7 +548,7 @@ refreshChest=function(visible)
  for i,c in ipairs(chestCells) do
   local s=chestSlots and chestSlots[i]; local id=s and s.id or nil
   if id~=c.id then renderModel(c.view,id); c.id=id end
-  c.qty.Text=if s then tostring(s.n) else ""; c.button.BackgroundColor3=if chestSource==i then Color3.fromRGB(104,85,48) else C.slot
+  c.qty.Text=if s then tostring(s.n) else ""; c.button.BackgroundColor3=if chestSource==i then Color3.fromRGB(104,85,48) else UI.recess
  end
 end
 local function switchTab(t)
@@ -708,17 +730,29 @@ end
 ammoButton.Activated:Connect(cycleAmmo)
 Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then if s.id=="tree_launcher" then ammoButton.Text="Madeira ×"..ammoCount("wood"); return end; local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
 local function attack(target,screen)
+ if slots[selected] and slots[selected].id=="iron_flail" then return end
  if not ready() or open then return end
  if not slots[selected] then return end
  local d=Items.Definitions[slots[selected].id]
  if player.Character and player.Character:GetAttribute("WildsEatingAt") then return end
- if d.ranged or d.magic or d.summon then
+ if d.grapple then
+  local ch=player.Character
+  if ch and ch:GetAttribute("WildsGrappled") then
+   local serial=ch:GetAttribute("WildsHookSerial")
+   if type(serial)=="number" and ch:GetAttribute("LocalHookReleased")~=serial then
+    ch:SetAttribute("LocalHookReleased",serial); remote:FireServer("grappleRelease",serial)
+   end
+   return
+  end
+ end
+ if d.ranged or d.magic or d.summon or d.grapple then
   local factor=player:GetAttribute("WildsAttackFactor") or 1
   local launcher=slots[selected].id=="tree_launcher"
   local ammo=if launcher then (if ammoCount("wood")>0 then "wood" else nil) elseif d.ranged then chosenAmmo() else nil
   if d.ranged and not ammo then showNotice(if launcher then "Sem madeira." else "Sem flechas."); return end
-  local cooldown=d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
-  if os.clock()-lastSwing<cooldown/factor then return end
+  if d.ranged and not launcher and player.Character then factor*=player.Character:GetAttribute("WildsBowRate") or 1 end
+  local cooldown=if d.grapple then .18 else d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
+  if os.clock()-lastSwing<(if d.magic and slots[selected].id=="frost_staff" then cooldown/(player.Character and player.Character:GetAttribute("WildsUseFactor") or 1)-.015 else cooldown/factor) then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
   local cam=workspace.CurrentCamera; if not cam then return end
   local ray=if screen then cam:ViewportPointToRay(screen.X,screen.Y) else nil
@@ -727,7 +761,7 @@ local function attack(target,screen)
   if ray and hr then
    local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
    local hit=workspace:Raycast(ray.Origin,ray.Direction*180,q); local at=if hit then hit.Position else ray.Origin+ray.Direction*180
-   local delta=at-(hr.Position+Vector3.new(0,1.1,0)); if delta.Magnitude>.1 then dir=delta.Unit end
+   local delta=at-(hr.Position+Vector3.new(0,if d.grapple then 0 else 1.1,0)); if delta.Magnitude>.1 then dir=delta.Unit end
   end
   lastSwing=os.clock(); local ch=player.Character; if ch then ch:SetAttribute("LocalSwordStart",nil) end
   remote:FireServer("attack",target,dir,ammo); return
@@ -746,7 +780,7 @@ local function attack(target,screen)
   return
  end
  local factor=if d.kind~="weapon" and player.Character and player.Character:GetAttribute("WildsExcavationGloves") then Items.Accessory.ToolMultiplier else 1
- if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor then return end
+ if os.clock()-lastSwing<(if d.kind=="weapon" then Items.meleeInterval(d) else .75)/(player:GetAttribute("WildsAttackFactor") or 1)/factor/(if slots[selected].id=="ruby_daggers" and player.Character and (player.Character:GetAttribute("WildsRubyUntil") or 0)>workspace:GetServerTimeNow() then Items.rubyFactor(player.Character:GetAttribute("WildsRubyStacks")) else 1) then return end
  if not d.tier and d.model~="axe" and d.model~="stone_axe" and d.model~="iron_axe" and d.kind~="weapon" and not (target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and d.kind=="tool") then return end
  lastSwing=os.clock()
  local cam=workspace.CurrentCamera
@@ -764,7 +798,7 @@ end
 local rotation=0
 local inverted=false
 RS:WaitForChild("FreeModeEvent").OnClientEvent:Connect(function(action) if action=="invert" then inverted=not inverted end end)
-local preview,placementPoint
+local preview,placementPoint,pillar
 local rotateButton=button(gui,"Girar 15° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
 local invertButton=button(gui,"Inverter [X]",UDim2.new(.5,70,1,-120),UDim2.fromOffset(105,32)); invertButton.Visible=false
 invertButton.Activated:Connect(function() inverted=not inverted end)
@@ -783,16 +817,26 @@ local function aimedScreen()
  local cam=workspace.CurrentCamera
  return if UIS.TouchEnabled and cam then cam.ViewportSize*.5 else UIS:GetMouseLocation()
 end
+local function pitch(screen)
+ local ray=workspace.CurrentCamera:ViewportPointToRay(screen.X,screen.Y)
+ return math.asin(math.clamp(ray.Direction.Y,-1,1))
+end
+local function pillarSize(screen)
+ if not pillar then return BuildRules.minPillar end
+ local h=pillar.initial+(pitch(screen)-pillar.pitch)*28
+ return math.clamp(math.round(h*10)/10,BuildRules.minPillar,BuildRules.maxPillar)
+end
 local lastPreview=0
 Run.RenderStepped:Connect(function()
  if not placing() then
   if preview then preview:Destroy(); preview=nil end
-  rotateButton.Visible=false; invertButton.Visible=false; placementPoint=nil; return
+  rotateButton.Visible=false; invertButton.Visible=false; placementPoint=nil; pillar=nil; return
  end
  rotateButton.Visible=true
  if os.clock()-lastPreview<.08 then return end
  lastPreview=os.clock()
  local kind=slots[selected].id
+ local variant=Kit.items[kind]; local base=variant and variant.base or kind
  invertButton.Visible=BuildModels.canonical(kind)=="wood_triangle"
  if preview and preview:GetAttribute("PreviewKind")~=kind then preview:Destroy(); preview=nil end
  if not preview then
@@ -800,8 +844,11 @@ Run.RenderStepped:Connect(function()
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.5; p.Material=Enum.Material.SmoothPlastic end end
   preview.Parent=workspace
  end
- local hit=getPoint(aimedScreen())
- local c=hit and BuildRules.candidate(player.Character,kind,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface")
+ if pillar and pillar.kind~=kind then pillar=nil end
+ local screen=aimedScreen()
+ local hit=if pillar then pillar.hit else getPoint(screen)
+ local height=pillarSize(screen)
+ local c=hit and BuildRules.candidate(player.Character,base,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface",height)
  placementPoint=c and hit.Position or nil
  if not hit then
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 end end
@@ -812,10 +859,22 @@ Run.RenderStepped:Connect(function()
    if inverted and BuildModels.canonical(kind)=="wood_triangle" then BuildRules.apply(preview,{p=Vector3.zero,angle=0,inverted=true}) end
    preview.Parent=workspace
   end
+  if BuildModels.canonical(base)=="wood_pillar" then
+   local h=if c then c.height else height
+   if preview:GetAttribute("PillarHeight")~=h then
+    preview:Destroy()
+    preview=BuildModels.make(kind,true,nil,h)
+    preview.Name="StationPreview"
+    preview:SetAttribute("PreviewKind",kind)
+    preview:SetAttribute("InvertedPreview",false)
+    preview:SetAttribute("PillarHeight",h)
+    preview.Parent=workspace
+   end
+  end
   preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
-  if BuildModels.isFence(kind) then
+  if BuildModels.isFence(base) then
    local signature=if c then tostring(c.p)..":"..tostring(c.angle) else ""
-   if preview:GetAttribute("FencePreview")~=signature then BuildRules.fencePreview(preview,c,kind); preview:SetAttribute("FencePreview",signature) end
+   if preview:GetAttribute("FencePreview")~=signature then BuildRules.fencePreview(preview,c,base); preview:SetAttribute("FencePreview",signature) end
   end
   if BuildModels.canonical(kind)=="wood_foundation" then
    local signature=if c then tostring(c.p)..":"..tostring(c.angle)..":"..tostring(c.support) else ""
@@ -823,7 +882,7 @@ Run.RenderStepped:Connect(function()
     if preview:GetAttribute("SupportPreview")~=signature then BuildRules.extendFoundation(preview,c,player:GetAttribute("WildsLayer") or "surface"); preview:SetAttribute("SupportPreview",signature) end
    else preview:SetAttribute("SupportPreview",nil); for _,p in ipairs(preview:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end end
   end
-  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; if variant then local original=p:GetAttribute("PreviewFinish"); if not original then original=p.Color; p:SetAttribute("PreviewFinish",original) end; p.Color=if c then original else Color3.fromRGB(216,84,73) else p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end end
  end
 end)
 local foodButton=button(gui,"Usar [F]",UDim2.new(1,-116,1,-152),UDim2.fromOffset(104,38)); foodButton.Visible=false
@@ -831,10 +890,10 @@ local function actionLayout()
  if UIS.TouchEnabled then
   local sz=gui.AbsoluteSize; local v=HUD.mobile(sz.X,sz.Y)
   root.Size=UDim2.fromOffset(v.hotbarWidth,v.hotbarHeight); root.Position=UDim2.new(.5,0,1,-8)
-  bagButton.Size=UDim2.fromOffset(76,26); bagButton.Position=UDim2.new(1,-76,0,-28); bagButton.TextSize=11; bagButton.Text=if open then "Fechar" else "Mochila"
-  itemName.Size=UDim2.new(1,-83,0,23); itemName.Position=UDim2.fromOffset(0,-26); itemName.TextSize=11; itemName.TextWrapped=false; itemName.TextTruncate=Enum.TextTruncate.AtEnd
+  bagButton.Size=UDim2.fromOffset(58,54); bagButton.Position=UDim2.new(1,-58,0,-56); bagButton.Text=if open then "Fechar" else "Mochila"
+  itemName.Size=UDim2.new(1,-65,0,23); itemName.Position=UDim2.fromOffset(0,-26); itemName.TextSize=11; itemName.TextWrapped=false; itemName.TextTruncate=Enum.TextTruncate.AtEnd
   notice.TextSize=11; notice.Position=UDim2.new(.23,0,.13,0); notice.Size=UDim2.new(.54,0,0,29)
-  ammoButton.TextSize=10; ammoButton.Size=UDim2.fromOffset(142,25); ammoButton.Position=UDim2.new(.5,-71,1,-(v.hotbarHeight+38))
+  ammoButton.TextSize=10; ammoButton.Size=UDim2.fromOffset(142,25); ammoButton.Position=UDim2.new(.5,-71,1,-(v.hotbarHeight+(if v.hotbarWidth<320 then 82 else 38)))
   foodButton.TextSize=11; foodButton.Size=UDim2.fromOffset(70,32); foodButton.Position=UDim2.new(1,-147,1,-HUD.controlBottom(sz.Y)-40)
  end
 end
@@ -863,7 +922,7 @@ UIS.InputEnded:Connect(function(input) if useInput and (input==useInput or (useI
 UIS.WindowFocusReleased:Connect(function() if heldUse then endUse() end end)
 Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
- foodButton.Visible=ready() and not open and (food or heldUse or (slot and Items.Definitions[slot.id].kind=="usable"))
+ foodButton.Visible=ready() and not open and (food or heldUse or (slot and Items.Definitions[slot.id].kind=="usable")) == true
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
  foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
@@ -899,6 +958,23 @@ acceptDemolish.Activated:Connect(function()
 end)
 local function useWorld(screen)
  if confirmToken or not ready() or open then return end
+ if placing() and BuildModels.canonical(slots[selected].id)=="wood_pillar" then
+  local kind=slots[selected].id
+  if pillar and pillar.kind~=kind then pillar=nil end
+  local point=if UIS.TouchEnabled then aimedScreen() else screen
+  local hit=if pillar then pillar.hit else getPoint(point)
+  local c=hit and BuildRules.candidate(player.Character,kind,hit,rotation,false,player:GetAttribute("WildsLayer") or "surface",pillarSize(point))
+  if not c then showNotice("Encaixe inválido.");return end
+  if not pillar then
+   local start=BuildRules.candidate(player.Character,kind,hit,rotation,false,player:GetAttribute("WildsLayer") or "surface",11.2)
+   pillar={kind=kind,hit=hit,pitch=pitch(point),initial=if start then start.height else c.height}
+   showNotice("Base fixa. Mire para ajustar a altura e confirme. Troque de item para cancelar.")
+  else
+   request("place",hit.Position,{step=rotation,height=c.height})
+   pillar=nil;rotation=0
+  end
+  return
+ end
  local clicked=getPoint(screen)
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
  if clicked and not (slot and BuildModels.isHammer(slot.id)) then
@@ -909,7 +985,7 @@ local function useWorld(screen)
   end
  end
  if target and target:GetAttribute("SacredTree") then remote:FireServer("sacred",target); return end
- if def and (def.ranged or def.slam or def.magic or def.summon) then attack(target,screen); return end
+ if def and (def.ranged or def.slam or def.magic or def.summon or def.grapple) then attack(target,screen); return end
  if target and (target:GetAttribute("BerryBush") or target:GetAttribute("BeeHive")) and def and (def.kind=="tool" or def.kind=="weapon") then attack(target,screen); return end
  if slots[selected] and slots[selected].id=="glass" then
   if clicked then local m=BuildRules.owner(clicked.Instance); if m and m:GetAttribute("BuildKind")=="wood_window" then request("glaze",clicked.Position,m) else showNotice("Selecione uma parede com janela.") end end
@@ -944,7 +1020,77 @@ local function useWorld(screen)
   if model then request("demolish",clicked.Position,model) end
  else attack(targetAt(screen),screen) end
 end
+-- The dedicated mobile attack button owns only its own touch. Camera movement
+-- and the thumbstick are never interpreted as attacks.
+local flailInput,flailStarted,flailCharacter,flailMobile
+local flailPendingUntil=0
+local frostInput,frostNext
+local function frostSelected() return slots[selected] and slots[selected].id=="frost_staff" end
+local function startFrost(input) if not ready() or open or confirmToken or frostInput then return end; frostInput=input; frostNext=0 end
+local function flailSelected() return slots[selected] and slots[selected].id=="iron_flail" end
+local function flailDirection(mobile)
+ local cam=workspace.CurrentCamera; local hr=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not cam or not hr then return Vector3.new(0,0,-1) end
+ local screen=if mobile then cam.ViewportSize*.5 else UIS:GetMouseLocation()
+ local ray=cam:ViewportPointToRay(screen.X,screen.Y)
+ local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={player.Character}; q.IgnoreWater=true
+ local hit=workspace:Raycast(ray.Origin,ray.Direction*150,q)
+ local at=if hit then hit.Position else ray.Origin+ray.Direction*150
+ local d=at-(hr.Position+Vector3.new(0,-.35,0))
+ local flat=Vector3.new(d.X,0,d.Z)
+ if flat.Magnitude<.2 then flat=Vector3.new(hr.CFrame.LookVector.X,0,hr.CFrame.LookVector.Z) end
+ if flat.Magnitude<.01 then flat=Vector3.new(0,0,-1) end
+ return (flat.Unit+Vector3.yAxis*math.clamp(d.Y/math.max(flat.Magnitude,1),0,.65)).Unit
+end
+local flailButton=button(gui,"ATACAR",UDim2.new(1,-94,1,-205),UDim2.fromOffset(66,66))
+flailButton.Name="FlailAttack"; flailButton.Visible=false; flailButton.Active=true; flailButton.AutoButtonColor=false
+flailButton.ZIndex=16; corner(flailButton,33); flailButton:SetAttribute("WildsSpecialSFX",true)
+local function canFlail()
+ local ch=player.Character
+ return ready() and not open and not confirmToken and flailSelected() and ch and not ch:GetAttribute("WildsEatingAt") and not ch:GetAttribute("WildsFlailPhase") and os.clock()>=flailPendingUntil
+end
+local function beginFlail(input,mobile)
+ if flailInput or not canFlail() then return end
+ flailInput=input; flailStarted=os.clock(); flailCharacter=player.Character; flailMobile=mobile
+ flailPendingUntil=os.clock()+.30
+ remote:FireServer("flailStart")
+end
+local function endFlail(cancel)
+ if not flailInput then return end
+ local elapsed=os.clock()-flailStarted; local mobile=flailMobile
+ cancel=cancel or elapsed<Items.Flail.MinHold/(flailCharacter and flailCharacter:GetAttribute("WildsUseFactor") or 1) or player.Character~=flailCharacter
+ flailInput=nil; flailStarted=nil; flailCharacter=nil; flailMobile=nil
+ if cancel then
+  flailPendingUntil=os.clock()+.10; remote:FireServer("flailCancel")
+ else
+  flailPendingUntil=os.clock()+.5
+  remote:FireServer("flailRelease",flailDirection(mobile))
+ end
+end
+flailButton.InputBegan:Connect(function(input)
+ if input.UserInputType==Enum.UserInputType.Touch then if frostSelected() then startFrost(input) else beginFlail(input,true) end end
+end)
+UIS.InputEnded:Connect(function(input)
+ if frostInput and (input==frostInput or input.UserInputType==Enum.UserInputType.MouseButton1 and frostInput.UserInputType==input.UserInputType) then frostInput=nil end
+ if flailInput and (input==flailInput or (input.UserInputType==Enum.UserInputType.MouseButton1 and flailInput.UserInputType==input.UserInputType)) then
+  endFlail(not ready() or open or not flailSelected() or input.UserInputState==Enum.UserInputState.Cancel)
+ end
+end)
+UIS.WindowFocusReleased:Connect(function() frostInput=nil; endFlail(true) end)
+player.CharacterRemoving:Connect(function() frostInput=nil; endFlail(true) end)
+Run.RenderStepped:Connect(function()
+ if flailInput and (not ready() or open or not flailSelected() or player.Character~=flailCharacter) then endFlail(true) end
+ if frostInput then
+  if not ready() or open or not frostSelected() or confirmToken then frostInput=nil elseif os.clock()>=(frostNext or 0) then frostNext=os.clock()+1/6/(player.Character and player.Character:GetAttribute("WildsUseFactor") or 1); attack(nil,aimedScreen()) end
+ end
+ flailButton.Visible=UIS.TouchEnabled and ready() and not open and (flailSelected() or frostSelected()) or false
+ if flailButton.Visible then
+  local ch=player.Character; local phase=ch and ch:GetAttribute("WildsFlailPhase")
+  flailButton.BackgroundColor3=if phase=="charge" or flailInput then Color3.fromRGB(79,110,73) elseif phase or os.clock()<flailPendingUntil then Color3.fromRGB(48,51,48) else C.slot
+ end
+end)
 UIS.TouchTapInWorld:Connect(function(pos,processed)
+ if flailSelected() or frostSelected() then return end
  if not processed and not open and not inCell(pos) then useWorld(pos) end
 end)
 local keyMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4,[Enum.KeyCode.Five]=5,[Enum.KeyCode.Six]=6,[Enum.KeyCode.Seven]=7,[Enum.KeyCode.Eight]=8,[Enum.KeyCode.Nine]=9}
@@ -961,6 +1107,13 @@ UIS.InputBegan:Connect(function(input,processed)
  if input.KeyCode==Enum.KeyCode.X and placing() then inverted=not inverted; return end
  local slot=keyMap[input.KeyCode]
  if slot and not open then request("select",slot,false); return end
+ if frostSelected() and not open then
+  if input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then startFrost(input) end; return
+ end
+ if flailSelected() and not open then
+  if input.UserInputType==Enum.UserInputType.MouseButton1 and not inCell(point(input)) then beginFlail(input,false) end
+  return
+ end
  if input.UserInputType==Enum.UserInputType.MouseButton1 and not open and not inCell(point(input)) then useWorld(UIS:GetMouseLocation()) end
 end)
 remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
@@ -1120,4 +1273,5 @@ player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(function() if 
 player:GetPropertyChangedSignal("LocaleId"):Connect(function() if open and Language.choice()=="auto" then refresh() end end)
 -- Localize streamed cave prompts too; no translation of player-created names.
 game:GetService("ProximityPromptService").PromptShown:Connect(function(prompt) Language.bindPrompt(prompt) end)
+
 

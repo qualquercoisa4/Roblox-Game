@@ -1,4 +1,4 @@
-local R={Version=2,Half=32}
+local R={Version=4,Half=32}
 function R.quota(size) return ({Small=1,Medium=2,Large=4,Colossal=6})[size] or 1 end
 local accessories={"trail_boots","excavation_gloves","old_cloak"}
 function R.loot(rng,count)
@@ -61,8 +61,13 @@ function R.blueprint()
  add("rearDoor","stone_doorframe",0,0,-12.8)
  -- Central approach descends to the surrounding snow (rise in local +Z, reversed).
  add("entranceStairs","stone_stairs",0,-11.2,38.4,math.pi)
- for i,p in ipairs({{-28,20,math.pi/2},{28,20,-math.pi/2},{-11.8,-7,math.pi/2},{11.8,-7,-math.pi/2},{-28,-18,math.pi/2},{28,-18,-math.pi/2},{0,-28,0}}) do
-  add("torch:"..i,"torch",p[1],4.0,p[2],p[3])
+ -- The masonry backing extends .36 studs and the handle has a .20 half-width.
+ local outer,inner=edge-.56,step-.56
+ for i,p in ipairs({{-outer,20,math.pi/2,"west:2"},{outer,20,-math.pi/2,"east:2"},
+  {-inner,-9,math.pi/2,"partition:-1:-1"},{inner,-9,-math.pi/2,"partition:1:-1"},
+  {-outer,-18,math.pi/2,"west:-1"},{outer,-18,-math.pi/2,"east:-1"},{0,-outer,0,"north:0"}}) do
+  add("torch:"..i,"torch",p[1],4,p[2],p[3])
+  result[#result].wall=p[4]
  end
  return result
 end

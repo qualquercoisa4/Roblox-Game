@@ -36,8 +36,8 @@ local function rock(parent,kind,pos,cx,cz,i,rng,layer)
   piece("Facet",size,cf*CFrame.new(math.cos(a)*1.02,1.48+(j%2)*.35,math.sin(a)*1.02)*CFrame.Angles(.3,a,.42),baseColor:Lerp(Color3.fromRGB(218,219,203),j*.065),Enum.Material.Slate,Enum.PartType.CornerWedge)
  end
  if kind~="stone" then
-  local color=if kind=="coal" then Color3.fromRGB(22,24,27) else Color3.fromRGB(200,112,58)
-  local accent=if kind=="coal" then Color3.fromRGB(54,59,66) else Color3.fromRGB(241,158,87)
+  local color=if kind=="manekita" then Color3.fromRGB(83,137,161) elseif kind=="coal" then Color3.fromRGB(22,24,27) else Color3.fromRGB(200,112,58)
+  local accent=if kind=="manekita" then Color3.fromRGB(130,190,213) elseif kind=="coal" then Color3.fromRGB(54,59,66) else Color3.fromRGB(241,158,87)
   for j=1,7 do
    local a=j*math.pi*2/7
    piece("Vein",Vector3.new(1.05,1.10,1.18),cf*CFrame.new(math.cos(a)*1.68,1.75+(j%3)*.35,math.sin(a)*1.58)*CFrame.Angles(.6,a,.55),if j%3==0 then accent else color,Enum.Material.SmoothPlastic)
@@ -47,11 +47,15 @@ local function rock(parent,kind,pos,cx,cz,i,rng,layer)
    piece("ExposedVein",Vector3.new(1.10,.85,1.22),cf*CFrame.new(math.cos(a)*.66,3.20,math.sin(a)*.66)*CFrame.Angles(.45,a,.3),color,Enum.Material.SmoothPlastic)
   end
  end
+ if kind=="manekita" then
+  local glow=piece("ManaFleck",Vector3.new(.40,.64,.36),cf*CFrame.new(.45,3.38,.37)*CFrame.Angles(.23,.6,.2),Color3.fromRGB(118,180,204),Enum.Material.Neon); local light=Instance.new("PointLight"); light.Color=Color3.fromRGB(101,166,198); light.Range=7; light.Brightness=.35; light.Shadows=false; light.Parent=glow
+ end
  m.PrimaryPart=base; base.PivotOffset=base.CFrame:ToObjectSpace(CFrame.new(pos))
  m:SetAttribute("OreKind",kind); m:SetAttribute("Site",i); m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Layer",layer)
- m:SetAttribute("HitsRemaining",Ore.Defs[kind].hp); m.Parent=parent
+ m:SetAttribute("HitsRemaining",Ore.Defs[kind].hp); m.Parent=parent; return m
 end
-function Minerals.populate(cx,cz,parent,height,hub,hasGate)
+function Minerals.manekita(parent,at,cx,cz,i,layer) return rock(parent,"manekita",at,cx,cz,i,Random.new(i+1931),layer) end
+function Minerals.populate(cx,cz,parent,height,hub,hasGate,enableManekita)
  local rng=Random.new(bit32.band(bit32.bxor(seed,cx*73856093,cz*19349663),0x7fffffff))
  local wanted=rng:NextInteger(3,8); local offset=rng:NextInteger(0,48)
  local count=0; local sites={}
@@ -81,7 +85,9 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate)
   local site=sites[j]
   if Ore.has(exhausted,cx,cz,site.i) then continue end
   local ground=footing(site.x,site.z,site.y,site.h) or site.y
-  rock(parent,site.kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
+  local kind=site.kind
+  if enableManekita then local roll=Random.new(bit32.band(bit32.bxor(seed,cx*7187,cz*8011,site.i*1901),0x7fffffff)); kind=Ore.manekitaKind(kind,roll:NextInteger(0,99)) end
+  rock(parent,kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
  end
 end
 function Minerals.mine(m)
@@ -90,3 +96,4 @@ function Minerals.mine(m)
  return Ore.mark(exhausted,cx,m:GetAttribute("CZ"),m:GetAttribute("Site"))
 end
 return Minerals
+

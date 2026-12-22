@@ -6,6 +6,8 @@ local Shards=require(RS:WaitForChild("LocalShards"))
 local Gait=require(RS:WaitForChild("CharacterGait"))
 local Food=require(RS:WaitForChild("FoodRules"))
 local Gui=game:GetService("GuiService")
+local Tween=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
 local touch=game:GetService("UserInputService").TouchEnabled
 local C,V=Color3.fromRGB,Vector3.new
 local Items=require(RS:WaitForChild("Items"))
@@ -56,7 +58,7 @@ local iron={C(119,178,218),C(234,252,255)}
 local crystal={C(234,93,218),C(113,228,255)}
 local sap={C(107,200,111),C(255,226,137)}
 local palettes={
- sword=ivory, stone_sword={C(175,188,168),C(255,229,192)}, iron_sword=iron, iron_daggers=iron,
+ sword=ivory, stone_sword={C(175,188,168),C(255,229,192)}, iron_sword=iron, iron_daggers=iron, bone_daggers=iron, ruby_daggers={C(255,78,116),C(255,190,206)},
  abissalite_sword=crystal, ancestral_sword=sap, wooden_stakes=sap,
 }
 
@@ -89,6 +91,24 @@ local function makeArc()
  return {node=node,a=a,b=b,wash=stroke(true),edge=stroke(false)}
 end
 
+local function rubySparks(hr,direction,side)
+ -- Local cosmetics on every swing, including misses. No damage or remotes.
+ local dir=Vector3.new(direction.X,0,direction.Z)
+ if dir.Magnitude<.01 then return end
+ dir=dir.Unit
+ local across=Vector3.new(-dir.Z,0,dir.X)
+ local center=hr.Position+V(0,1.15,0)+dir*1.45+across*(side or 1)*.35
+ for i=1,5 do
+  local spark=part("RubySwingSpark",true)
+  local position=center+across*(i-3)*.20+V(0,math.sin(i*1.8)*.24,0)
+  spark.CFrame=CFrame.lookAt(position,position+dir)*CFrame.Angles(0,0,i*.45)
+  spark.Color=if i%2==0 then C(255,92,139) else C(255,190,218)
+  spark.Size=V(.12,.19,.39); spark.Transparency=.12
+  local goal=spark.CFrame+dir*.65+across*((i-3)*.20)+V(0,.12,0)
+  Tween:Create(spark,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{CFrame=goal,Size=V(.04,.06,.09),Transparency=1}):Play()
+  Debris:AddItem(spark,.27)
+ end
+end
 local function slash(c,hr,held,def,start,aim,side,distance)
  local own=c==player.Character
  if own then play(swish) end
@@ -104,18 +124,20 @@ local function slash(c,hr,held,def,start,aim,side,distance)
  e.side=side or 1
  e.first=own and distance<5.5
  e.dual=def.dual
+ e.dagger=def.model=="iron_daggers" or def.model=="bone_daggers" or def.model=="ruby_daggers"
  e.impact=def.impact or .12
  e.duration=math.max(e.impact+.06,Items.meleeInterval(def)*.92)
  e.contact=start+e.impact
  e.pre=e.impact*.57
  e.post=math.min(e.duration-e.impact,e.pre*.70)
  e.mid=Gait.cut(e.impact,e.impact,e.duration)
- e.tail=if def.dual then .08 elseif def.model=="abissalite_sword" then .105 else .135
+ e.tail=if def.model=="ruby_daggers" then .13 elseif e.dagger then .105 elseif def.dual then .08 elseif def.model=="abissalite_sword" then .105 else .135
  e.radius=(if e.first then 1.65 elseif def.dual then 3.15 else 4.5)
- e.width=(if def.dual then .32 else .66)*(if e.first then .36 else 1)
+ e.width=(if def.model=="ruby_daggers" then .52 elseif def.dual then .32 else .66)*(if e.first then .55 else 1)
  local palette=palettes[def.model]
  e.wash.Color=ColorSequence.new(palette[1],palette[2])
  e.edge.Color=ColorSequence.new(palette[2],C(255,255,242))
+ if def.model=="ruby_daggers" then rubySparks(hr,e.dir,e.side) end
  e.active=true
 end
 
@@ -140,13 +162,13 @@ local function updateArc(e,now,camera)
  if t<=-e.pre then return end
  local front=positionOnArc(e,t)
  local back=positionOnArc(e,t-e.tail)
- local span=if e.dual then 1.76 else 2.72
+ local span=if e.dagger then 2.50 elseif e.dual then 1.76 else 2.72
  local a,b=(e.mid-back)*span*e.side,(e.mid-front)*span*e.side
  if e.first then
   e.node.CFrame=camera.CFrame*CFrame.new(.12*e.side,-.68,-1.8)*CFrame.Angles(.19,0,.40*e.side)
  else
-  local at=e.root.Position+V(0,if e.dual then .53 else 1.23,0)+e.dir*.55
-  e.node.CFrame=CFrame.lookAt(at,at+e.dir)*CFrame.Angles(.14,0,(if e.dual then .48 elseif e.side==1 then .38 else .13)*e.side)
+  local at=e.root.Position+V(0,if e.dagger then .88 elseif e.dual then .53 else 1.23,0)+e.dir*.55
+  e.node.CFrame=CFrame.lookAt(at,at+e.dir)*CFrame.Angles(.14,0,(if e.dagger then .29 elseif e.dual then .48 elseif e.side==1 then .38 else .13)*e.side)
  end
  e.a.CFrame=sweepPoint(a,e.radius,e.side)
  e.b.CFrame=sweepPoint(b,e.radius,e.side)
@@ -425,7 +447,8 @@ local function observe(p,c,hr,held,now,distance)
     state.swing=at
     local aim=if own then c:GetAttribute("LocalSwordAim") else c:GetAttribute("WildsSwingAim")
     local side=if own then c:GetAttribute("LocalSwordSide") else c:GetAttribute("WildsSwingSide")
-    slash(c,hr,held,def,at,aim,side,distance)
+    local activeHeld=if def.dual and side==-1 then c:FindFirstChild("WildsHeldLeft") or held else held
+    slash(c,hr,activeHeld,def,at,aim,side,distance)
    end
   end
  elseif c:GetAttribute("WildsCooking") and not c:GetAttribute("WildsStealth") then
@@ -462,3 +485,4 @@ Run.RenderStepped:Connect(function()
   end
  end
 end)
+

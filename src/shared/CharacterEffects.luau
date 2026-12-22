@@ -3,6 +3,11 @@
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local touch=game:GetService("UserInputService").TouchEnabled
+local RS=game:GetService("ReplicatedStorage")
+local selectionModule=RS:FindFirstChild("CosmeticSelection")
+local effectsModule=RS:FindFirstChild("CosmeticEffects")
+local Selection=selectionModule and require(selectionModule)
+local Cosmetics=effectsModule and require(effectsModule)
 local Effects={}
 local V=Vector3.new
 local C=Color3.fromRGB
@@ -27,6 +32,16 @@ end
 
 -- Each piece follows a ballistic arc, spreads along the surface, or stays
 -- planted. Recycle unparented parts and stop the clock when nothing is visible.
+local function sample(e,t)
+ local p=e.part
+ if e.goal then
+    local u=if e.height then t else t*(2-t)
+    local cf=e.start:Lerp(e.goal,u)
+    p.CFrame=if e.height then cf+up*(4*e.height*t*(1-t)) else cf
+    p.Size=e.size:Lerp(e.finish,u)
+   end
+   p.Transparency=e.alpha+(1-e.alpha)*t*t
+end
 local function animate(dt)
  for i=#live,1,-1 do
   local e=live[i]
@@ -39,13 +54,7 @@ local function animate(dt)
    live[i]=live[#live]
    live[#live]=nil
   else
-   if e.goal then
-    local u=if e.height then t else t*(2-t)
-    local cf=e.start:Lerp(e.goal,u)
-    p.CFrame=if e.height then cf+up*(4*e.height*t*(1-t)) else cf
-    p.Size=e.size:Lerp(e.finish,u)
-   end
-   p.Transparency=e.alpha+(1-e.alpha)*t*t
+   sample(e,t)
   end
  end
  if #live==0 then connection:Disconnect(); connection=nil end
@@ -123,9 +132,26 @@ end
 function Effects.step(c,hr,side,speed,run)
  if speed<2 or c:GetAttribute("WildsCrouching") then return end
  local cap,detail=budget(c,hr)
- if not cap then return end
+ local player=Players:GetPlayerFromCharacter(c)
+ local layer=Players.LocalPlayer:GetAttribute("WildsLayer")
+ local sameLayer=player and (not layer or player:GetAttribute("WildsLayer")==layer)
+ local camera=workspace.CurrentCamera
+ local close=camera and (camera.CFrame.Position-hr.Position).Magnitude<(if touch then 48 else 76)
+ local canPlay=sameLayer and close and Selection and Cosmetics and not c:GetAttribute("WildsStealth")
+ local stepItem,runItem
+ if canPlay then
+  stepItem=Selection.selected(player,5,"step")
+  if run>.55 then runItem=Selection.selected(player,5,"run") end
+ end
+ if not cap and not stepItem and not runItem then return end
  local cf,material=contact(c,hr,side)
  if not cf then return end
+ if stepItem or runItem then
+  local vel=hr.AssemblyLinearVelocity; local planar=Vector3.new(vel.X,0,vel.Z)
+  local back=if planar.Magnitude>.1 then -planar.Unit else -cf.LookVector
+  Cosmetics.contact(player,stepItem,runItem,cf,back)
+ end
+ if not cap then return end
  local surface=surfaces[material] or rock
  if surface.hard and run<.4 then return end
  local sign=if side=="Left" then -1 else 1
@@ -207,3 +233,4 @@ function Effects.water(c,hr,surfaceY,kind)
  end
 end
 return Effects
+

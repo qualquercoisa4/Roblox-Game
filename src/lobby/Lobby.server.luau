@@ -269,9 +269,9 @@ local function shop(x,accent)
   local support=part("SignBracket",V(.42,.42,2.6),V(x+side*4.1,8.4,z+6.0),wood,Enum.Material.Wood,f)
   support.CanCollide=false; support.CanQuery=false; support.CanTouch=false
  end
- sign(board,"LOJA")
+ sign(board,if x<0 then "ATELIÊ" else "LOJA")
  local note=part("ComingSoon",V(5,.85,.12),V(x,2.3,z+5.18),C(75,55,40),Enum.Material.WoodPlanks,f)
- sign(note,"EM BREVE")
+ sign(note,if x<0 then "COSMÉTICOS" else "EM BREVE")
  lantern(f,x-6.45,5.2,z+5.7); lantern(f,x+6.45,5.2,z+5.7)
  for _,side in ipairs({-1,1}) do
   local q=part("Crate",V(1.6,1.55,1.7),V(x+side*5.1,1.5,z+1.8),C(130,92,51),Enum.Material.WoodPlanks,f); q.CFrame*=CFrame.Angles(0,side*.13,0)
@@ -284,6 +284,76 @@ local function shop(x,accent)
  local yaw=if x<0 then math.pi/2 else -math.pi/2
  local delta=pivot*CFrame.Angles(0,yaw,0)*pivot:Inverse()
  for _,p in ipairs(f:GetDescendants()) do if p:IsA("BasePart") then p.CFrame=delta*p.CFrame end end
+ if x<0 then
+  local prompt=Instance.new("ProximityPrompt")
+  prompt.Name="AtelierPrompt"; prompt.ActionText="Abrir loja"; prompt.ObjectText="Ateliê"
+  prompt.RequiresLineOfSight=false; prompt.MaxActivationDistance=10; prompt.Parent=note
+  local paint={C(248,91,110),C(79,237,200),C(251,192,75)}
+  for side=-1,1,2 do
+   local base=delta*CFrame.new(x+side*3.8,4,z-4.5)*CFrame.Angles(0,0,side*.56)
+   local function mount(size,cf,color,mat)
+    local w=part("DisplayWeapon",size,V(),color,mat,f)
+    w.CFrame=base*cf; w.CanCollide=false
+   end
+   local tint=paint[if side<0 then 1 else 2]
+   mount(V(.21,4,.2),CFrame.new(),wood,Enum.Material.Wood)
+   mount(V(1.4,.18,.3),CFrame.new(0,-.8,0),paint[3],Enum.Material.Metal)
+   mount(V(.52,2.65,.22),CFrame.new(0,.62,0),C(50,73,109),Enum.Material.Metal)
+   mount(V(.09,2.49,.06),CFrame.new(0,.62,.13),tint,Enum.Material.Neon)
+   if side>0 then
+    for i=-1,1,2 do mount(V(.7,1,.3),CFrame.new(i*.53,1.45,0)*CFrame.Angles(0,0,i*.4),tint,Enum.Material.Metal) end
+   end
+  end
+  task.spawn(function()
+   local d=Instance.new("HumanoidDescription")
+   d.HeadColor=C(195,135,92); d.LeftArmColor=d.HeadColor; d.RightArmColor=d.HeadColor
+   d.TorsoColor=C(240,223,181); d.LeftLegColor=C(43,64,80); d.RightLegColor=d.LeftLegColor
+   local rig=Players:CreateHumanoidModelFromDescriptionAsync(d,Enum.HumanoidRigType.R15)
+   rig.Name="Pintor"; rig.Humanoid.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+   local root=rig.HumanoidRootPart; root.Anchored=true
+   for _,q in ipairs(rig:GetDescendants()) do if q:IsA("BasePart") then q.CanCollide=false end end
+   rig:PivotTo(delta*CFrame.new(x,.72+rig.Humanoid.HipHeight+root.Size.Y/2,z+2.2)*CFrame.Angles(0,math.pi,0))
+   local function wear(body,size,cf,color)
+    local q=Instance.new("Part"); q.Name="Paint"; q.Size=size; q.Color=color
+    q.Massless=true; q.CanCollide=false; q.CFrame=body.CFrame*cf; q.Parent=rig
+    local w=Instance.new("WeldConstraint"); w.Part0=body; w.Part1=q; w.Parent=q
+    return q
+   end
+   local apron=C(38,86,93)
+   wear(rig.UpperTorso,V(1.65,1.55,.12),CFrame.new(0,-.15,-.54),apron)
+   wear(rig.LowerTorso,V(1.8,.68,.15),CFrame.new(0,0,-.54),apron)
+   local hat=wear(rig.Head,V(.42,1.38,1.45),CFrame.new(.06,.52,0)*CFrame.Angles(0,0,1.41),C(158,47,51))
+   hat.Shape=Enum.PartType.Cylinder
+   for i=1,16 do
+    local n=.065+i%4*.038
+    wear(rig.UpperTorso,V(n,n*1.3,.03),CFrame.new(math.sin(i*4)*.68,math.cos(i*7)*.59-.15,-.615)*CFrame.Angles(0,0,i),paint[i%3+1])
+   end
+   wear(rig.RightHand,V(.11,1.36,.12),CFrame.new(0,.34,-.18),wood)
+   wear(rig.RightHand,V(.35,.28,.15),CFrame.new(0,.93,-.18),paint[3])
+   wear(rig.RightHand,V(.33,.27,.14),CFrame.new(0,1.18,-.18),paint[2])
+   rig.Parent=f
+   local ts=game:GetService("TweenService")
+   local function pose(joint,angles,time)
+    local m=rig:FindFirstChild(joint,true)
+    if m and m:IsA("Motor6D") then
+     local base=m.C0
+     return function(a)
+      ts:Create(m,TweenInfo.new(time,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{C0=base*CFrame.Angles(a,angles,0)}):Play()
+     end
+    end
+    return function() end
+   end
+   local arm=pose("RightShoulder",0,.45)
+   local elbow=pose("RightElbow",0,.36)
+   local nod=pose("Neck",.14,.6)
+   while rig.Parent do
+    arm(.85); elbow(.45); nod(-.24); task.wait(.8)
+    for i=1,3 do elbow(.96); task.wait(.42); elbow(.43); task.wait(.42) end
+    arm(1.82); nod(.08); task.wait(.63); elbow(.76); task.wait(.54)
+    arm(.1); elbow(.2); nod(0); task.wait(3)
+   end
+  end)
+ end
 end
 shop(-35,C(73,111,128)); shop(35,C(144,77,59))
 local fireBase=part("Fire base",Vector3.new(1,9,9),Vector3.new(0,.7,4),stone,Enum.Material.Cobblestone)

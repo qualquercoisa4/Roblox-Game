@@ -116,6 +116,27 @@
       },
       "AccountRewards": {
         "$path": "src/shared/AccountRewards.luau"
+      },
+      "IronFlail": {
+        "$path": "src/world/IronFlail.luau"
+      },
+      "ProgressionPrototypes": {
+        "$path": "src/world/ProgressionPrototypes.luau"
+      },
+      "Necromancy": {
+        "$path": "src/world/Necromancy.luau"
+      },
+      "SandstoneArt": {
+        "$path": "src/world/SandstoneArt.luau"
+      },
+      "DesertStructures": {
+        "$path": "src/world/DesertStructures.luau"
+      },
+      "Crypt": {
+        "$path": "src/world/Crypt.luau"
+      },
+      "CryptRules": {
+        "$path": "src/world/CryptRules.luau"
       }
     },
     "StarterPlayer": {
@@ -140,6 +161,9 @@
         },
         "CreatureArt": {
           "$path": "src/world/CreatureArt.client.luau"
+        },
+        "VegetationPerformance": {
+          "$path": "src/world/VegetationPerformance.client.luau"
         },
         "LightBudget": {
           "$path": "src/world/LightBudget.client.luau"
@@ -194,6 +218,24 @@
         },
         "GemHUD": {
           "$path": "src/shared/GemHUD.client.luau"
+        },
+        "FlailVisual": {
+          "$path": "src/world/FlailVisual.client.luau"
+        },
+        "Grapple": {
+          "$path": "src/world/Grapple.client.luau"
+        },
+        "PrototypeFX": {
+          "$path": "src/world/PrototypeFX.client.luau"
+        },
+        "MummyArt": {
+          "$path": "src/world/MummyArt.client.luau"
+        },
+        "CosmeticEffects": {
+          "$path": "src/shared/CosmeticEffects.client.luau"
+        },
+        "ConstructionArt": {
+          "$path": "src/world/ConstructionArt.client.luau"
         }
       },
       "StarterCharacterScripts": {
@@ -286,6 +328,15 @@
       "FoodRules": {
         "$path": "src/shared/FoodRules.luau"
       },
+      "CreatureModels": {
+        "$path": "src/shared/CreatureModels.luau"
+      },
+      "SkeletonTemplate": {
+        "$path": "src/shared/SkeletonTemplate.luau"
+      },
+      "GroundPose": {
+        "$path": "src/shared/GroundPose.luau"
+      },
       "FacetedGeometry": {
         "$path": "src/shared/FacetedGeometry.luau"
       },
@@ -349,8 +400,23 @@
       "CharacterRig": {
         "$path": "src/shared/CharacterRig.luau"
       },
+      "ShardMotion": {
+        "$path": "src/shared/ShardMotion.luau"
+      },
       "CharacterEffects": {
         "$path": "src/shared/CharacterEffects.luau"
+      },
+      "ShortcutAtlas": {
+        "$path": "src/shared/ShortcutAtlas.luau"
+      },
+      "ShortcutPixels": {
+        "$path": "src/shared/ShortcutPixels.luau"
+      },
+      "ShortcutArt": {
+        "$path": "src/shared/ShortcutArt.luau"
+      },
+      "WildsUI": {
+        "$path": "src/shared/WildsUI.luau"
       },
       "InterfaceMotion": {
         "$path": "src/shared/InterfaceMotion.luau"
@@ -363,7 +429,56 @@
       },
       "GemRules": {
         "$path": "src/shared/GemRules.luau"
+      },
+      "Atelier": {
+        "$path": "src/shared/Atelier.luau"
+      },
+      "AtelierArt": {
+        "$path": "src/lobby/AtelierArt.luau"
+      },
+      "AtelierSculpt": {
+        "$path": "src/lobby/AtelierSculpt.luau"
+      },
+      "CosmeticVisuals": {
+        "$path": "src/shared/CosmeticVisuals.luau"
+      },
+      "ConstructionCatalog": {
+        "$path": "src/shared/ConstructionCatalog.luau"
+      },
+      "DesertRules": {
+        "$path": "src/shared/DesertRules.luau"
+      },
+      "ConstructionArt": {
+        "$path": "src/shared/ConstructionArt.luau"
+      },
+      "CosmeticSelection": {
+        "$path": "src/shared/CosmeticSelection.luau"
+      },
+      "CreatureCosmetics": {
+        "$path": "src/shared/CreatureCosmetics.luau"
+      },
+      "CosmeticEffects": {
+        "$path": "src/shared/CosmeticEffects.luau"
+      },
+      "ConstructionBank": {
+        "$path": "src/shared/ConstructionBank.luau"
+      },
+      "ConstructionColliders": {
+        "$path": "src/shared/ConstructionColliders.luau"
+      },
+      "MeshBank": {
+        "$path": "src/shared/MeshBank.luau"
+      },
+      "MeshBankAssets": {
+        "$path": "src/shared/MeshBankAssets.luau"
+      },
+      "MeshBankManifest": {
+        "$path": "src/shared/MeshBankManifest.luau"
+      },
+      "BakedCreatureRig": {
+        "$path": "src/shared/BakedCreatureRig.luau"
       }
     }
   }
 }
+

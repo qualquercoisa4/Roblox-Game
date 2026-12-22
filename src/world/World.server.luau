@@ -16,6 +16,7 @@ local Survival=require(script.Parent:WaitForChild("Survival"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Cartography=require(script.Parent:WaitForChild("Cartography"))
 local History=require(script.Parent:WaitForChild("GenerationHistory"))
+local Desert=require(script.Parent:WaitForChild("DesertStructures"))
 local SnowRuins=require(script.Parent:WaitForChild("SnowRuins"))
 local Camps=require(script.Parent:WaitForChild("Camps"))
 local FreeMode=require(script.Parent:WaitForChild("FreeMode"))
@@ -64,7 +65,7 @@ local function copy(v)
 	return out
 end
 local function safePosition(v)
-	return config and typeof(v)=="Vector3" and math.abs(v.X)<Layout.OceanLimit*CHUNK-4 and math.abs(v.Z)<Layout.OceanLimit*CHUNK-4 and Layers.validY(Layers.fromY(v.Y),v.Y)
+	return config and typeof(v)=="Vector3" and math.abs(v.X)<Layout.OceanLimit*CHUNK-4 and math.abs(v.Z)<Layout.OceanLimit*CHUNK-4 and (Layers.validY(Layers.fromY(v.Y),v.Y) or Desert.contains(v)~=nil)
 end
 local function capture(player)
 	if transitioning or not player:GetAttribute("WildsSpawnReady") then return end
@@ -72,6 +73,7 @@ local function capture(player)
 	local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if root and hum and hum.Health>0 and safePosition(root.Position) then
 		local p=root.Position
+  local crypt=Desert.contains(p)
 		local which=player:GetAttribute("WildsLayer") or "surface"
   if which=="deep" then Achievements.record(player,"deep_enter"); if Deep.nearCrystal(p) then Achievements.record(player,"deep_crystal") end elseif which=="cave" then Achievements.record(player,"cave") else Achievements.visit(player,math.floor(p.X/CHUNK),math.floor(p.Z/CHUNK)) end
   healths[tostring(player.UserId)]=hum.Health
@@ -87,8 +89,9 @@ local function capture(player)
    sea,depth=Water.sample(p)
    if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,if Chunk.land(cx,cz) then "river_swim" else "ocean") end
   end
-		if player:GetAttribute("WildsFlying") or hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
-			positions[tostring(player.UserId)]={p.X,p.Y,p.Z}
+		if math.abs(root.AssemblyLinearVelocity.Y)<1 or player:GetAttribute("WildsFlying") or hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
+			local saveAt=if crypt then Desert.entry(crypt) else p
+   positions[tostring(player.UserId)]={saveAt.X,saveAt.Y,saveAt.Z}
    if player.UserId==ownerId then lastPos=positions[tostring(player.UserId)]; layer=which end
 		end
 	end
@@ -197,7 +200,10 @@ end
 local function prewarm(cx,cz,which,radius)
  for dz=-radius,radius do for dx=-radius,radius do
   local x,z=cx+dx,cz+dz
-  local generator=chunksFor(which); if generator.valid(x,z) then generator.generate(x,z) end
+  local generator=chunksFor(which); if generator.valid(x,z) then
+   local wasLoaded=generator.has(x,z); generator.generate(x,z)
+   if not wasLoaded and which=="surface" then task.wait() end
+  end
  end end
 end
 local function travel(player,cx,cz,below,source,deepGate)
@@ -308,7 +314,7 @@ local function loadPlayer(player)
  local uid=tostring(player.UserId)
  local saved=members[uid] or (if player.UserId==ownerId then {inventory=config.inventory,position=config.position,health=config.health,layer=layer} else {})
  local position=spawn.Position; local which="surface"
- if player.UserId==ownerId and not members[uid] then saved.position=lastPos end
+ if player.UserId==ownerId and not saved.position then saved.position=lastPos end
  if type(saved.position)=="table" then
   local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=Layers.fromY(p.Y) end
  end
@@ -350,11 +356,20 @@ local function loadPlayer(player)
  Cartography.add(player,saved)
  player.RespawnLocation=spawn
  local first=true
- local function respawn() if player.Parent and readyPlayers[player] then player:LoadCharacter() end end
+ local loading=false
+ local function respawn()
+  if not player.Parent or not readyPlayers[player] then return end
+  loading=true
+  local ok,err=pcall(function() player:LoadCharacterAsync() end)
+  loading=false
+  if not ok then warn("Character load failed",err) end
+ end
  player.CharacterAdded:Connect(function(character)
   local hum=character:WaitForChild("Humanoid",10)
   local root=character:WaitForChild("HumanoidRootPart",10)
-  if not hum or not root or not readyPlayers[player] then return end
+  -- CharacterAdded fires before Roblox finishes placing the avatar at SpawnLocation.
+  while loading and player.Parent and character==player.Character do task.wait() end
+  if not hum or not root or not readyPlayers[player] or player.Character~=character then return end
   hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
   local initial=first; first=false
   root.Anchored=true
@@ -367,7 +382,10 @@ local function loadPlayer(player)
   end
   local base=if initial then joinPosition else spawn.Position
   local stand=base+Vector3.new(0,math.max(3,hum.HipHeight+root.Size.Y*.5),0)
+  if initial and saved.flying and config.freeWorld and position.Y>stand.Y then stand=position end
   character:PivotTo(CFrame.new(stand))
+  root.AssemblyLinearVelocity=Vector3.zero
+  root.AssemblyAngularVelocity=Vector3.zero
   pcall(function() player:RequestStreamAroundAsync(stand,5) end)
   if character~=player.Character or not root.Parent then return end
   updateVisibility(player,root.Position,player:GetAttribute("WildsLayer") or "surface")
@@ -378,7 +396,7 @@ local function loadPlayer(player)
   healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
   hum.Died:Connect(function()
-   if player.Character~=character then return end
+   if player.Character~=character or not readyPlayers[player] or not player.Parent or closing then return end
    player:SetAttribute("WildsSpawnReady",false)
    Survival.resetHunger(player)
    local at=spawn.Position+Vector3.new(0,3,0)
@@ -439,6 +457,7 @@ local function start(player,record)
 	Chunk.init(record.seed,size,record.generator,record)
  local ruinsChanged=SnowRuins.init(record); Chunk.setRuins(SnowRuins.sites())
  local campsChanged=Camps.init(record,function() survivalRevision+=1 end); Chunk.setCamps(Camps.sites())
+ local desertChanged=Desert.init(record,function() survivalRevision+=1 end)
  if ruinsChanged then lastPos=copy(record.position) end
 	Caves.init(record,travel,Chunk.generate)
  local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
@@ -475,7 +494,7 @@ local function start(player,record)
 			lastPos={pos.X,pos.Y,pos.Z}
 		end
 	end
-	if (changed or caveChanged or deepChanged or ruinsChanged or campsChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
+	if (changed or caveChanged or deepChanged or ruinsChanged or campsChanged or desertChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local sx,sz=math.floor(pos.X/CHUNK),math.floor(pos.Z/CHUNK)
 	local jobs={}
 	local included={}
@@ -529,6 +548,7 @@ local function start(player,record)
   while not released do
    if transitioning or closing then task.wait(.1); continue end
    Achievements.coop(readyPlayers)
+   local desertOK,desertError=pcall(Desert.tick,readyPlayers); if not desertOK then warn("Desert streaming:",desertError) end
    local campsOK,campsError=pcall(Camps.tick,readyPlayers); if not campsOK then warn("Camp streaming:",campsError) end
    local wanted,retain={surface={},cave={},deep={}},{surface={},cave={},deep={}}
    for p in pairs(readyPlayers) do
@@ -537,10 +557,12 @@ local function start(player,record)
     if root and p:GetAttribute("WildsSpawnReady") then
      local v=root.Position; local cx,cz=math.floor(v.X/CHUNK),math.floor(v.Z/CHUNK)
      local limit=Layout.OceanLimit*CHUNK
-     local invalid=if Layers.underground(which) then not Layers.validY(which,v.Y) or not chunksFor(which).valid(cx,cz) else v.Y< -25 or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
+     local inCrypt=which=="surface" and Desert.contains(v)~=nil
+     if p:GetAttribute("WildsCatacomb")~=inCrypt then p:SetAttribute("WildsCatacomb",inCrypt) end
+     local invalid=if Layers.underground(which) then not Layers.validY(which,v.Y) or not chunksFor(which).valid(cx,cz) else (v.Y< -25 and not Desert.contains(v)) or math.abs(v.X)>limit-3 or math.abs(v.Z)>limit-3
      if invalid then local at=respawns[p] or spawn.Position; p.Character:PivotTo(CFrame.new(at+Vector3.new(0,5,0))); root.AssemblyLinearVelocity=Vector3.zero; root.AssemblyAngularVelocity=Vector3.zero; cx,cz=math.floor(at.X/CHUNK),math.floor(at.Z/CHUNK)
      else
-      if which=="surface" then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end
+      if which=="surface" and not inCrypt then local gx,gz,g=Caves.autoGate(v); if g and os.clock()-(travelTimes[p] or -10)>=1.5 then task.spawn(travel,p,gx,gz,false,Vector3.new(g.x,g.y,g.z)) end
       elseif which=="cave" and os.clock()-(travelTimes[p] or -10)>=1.5 then local g,source=Deep.autoGate(v); if g then task.spawn(travel,p,g.cx,g.cz,false,source,g) end end
       capture(p)
      end
@@ -566,7 +588,18 @@ local function start(player,record)
    end
    local queue={}; for _,set in pairs(wanted) do for _,q in pairs(set) do table.insert(queue,q) end end
    table.sort(queue,function(a,b) return a.dist<b.dist end)
-   for i=1,math.min(3,#queue) do if transitioning or closing then break end; local q=queue[i]; local ok,err=pcall(chunksFor(q.layer).generate,q.x,q.z); if not ok then warn("Chunk generation:",err) end; task.wait() end
+   workspace:SetAttribute("PerfChunkQueue",#queue)
+   for i=1,math.min(3,#queue) do
+    if transitioning or closing then break end
+    local q=queue[i]
+    local started=os.clock()
+    local ok,err=pcall(chunksFor(q.layer).generate,q.x,q.z)
+    if not ok then warn("Chunk generation:",err) end
+    -- Give physics another frame after an expensive synchronous generation.
+    local expensive=os.clock()-started>.012
+    task.wait()
+    if expensive then task.wait() end
+   end
    local budget=3
    for _,set in ipairs({{entries=Chunk.entries,remove=Chunk.remove,layer="surface"},{entries=Caves.entries,remove=Caves.remove,layer="cave"},{entries=Deep.entries,remove=Deep.remove,layer="deep"}}) do
     for k,v in pairs(set.entries()) do
@@ -657,3 +690,5 @@ game:BindToClose(function()
 	end
 end)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(added,p) end
+
+

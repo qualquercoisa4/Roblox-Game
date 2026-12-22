@@ -1,7 +1,12 @@
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
 local Tween=game:GetService("TweenService")
+local Bank=require(RS:WaitForChild("MeshBank"))
+local compact=require(RS:WaitForChild("ConstructionColliders"))
 local Shapes=require(RS:WaitForChild("BuildModels"))
+local Skins=require(RS:WaitForChild("CosmeticVisuals"))
+local Atelier=require(RS:WaitForChild("Atelier"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
 local Fence=require(RS:WaitForChild("FenceRules"))
 local Painting=require(RS:WaitForChild("PaintingArt"))
 local Rules=require(RS:WaitForChild("BuildRules"))
@@ -87,6 +92,7 @@ local function rebuildFence(id,e)
     local start=Vector3.new(a.x,a.y+height,a.z); local finish=Vector3.new((a.x+b.x)/2,(a.y+b.y)/2+height,(a.z+b.z)/2)
     local length=(finish-start).Magnitude
     local rail=Instance.new("Part"); rail.Name="FenceRail"; rail.Size=Vector3.new(.40,.48,length+.03); rail.CFrame=CFrame.lookAt((start+finish)/2,finish); rail.Color=Color3.fromRGB(158,113,65); rail.Material=Enum.Material.WoodPlanks; rail.Anchored=true; rail.CanCollide=true; rail.CanQuery=true; rail.CanTouch=false; rail.Parent=links
+    Skins.paintBuildPart(rail,Atelier.items[e.skin])
    end
   end
  end
@@ -95,9 +101,48 @@ local function refreshFences(id,e)
  rebuildFence(id,e)
  for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end
 end
+-- Flat walls use one invisible broad-phase collider. Preserve the visual
+-- boards/masonry and all saved identifiers; openings, slopes and moving
+-- structures deliberately retain their original collision shapes.
+local function wallCollider(m)
+ local root=m:GetPivot()
+ local lo=Vector3.new(math.huge,math.huge,math.huge)
+ local hi=-lo; local solids={}
+ for _,p in ipairs(m:GetDescendants()) do
+  if p:IsA("BasePart") and p.CanCollide and not p:GetAttribute("Decor") then
+   -- Restrict to solid parts; visual decoration must not expand the hitbox.
+   local rel=root:ToObjectSpace(p.CFrame)
+   local h=p.Size/2
+   for x=-1,1,2 do for y=-1,1,2 do for z=-1,1,2 do
+    local v=rel:PointToWorldSpace(Vector3.new(h.X*x,h.Y*y,h.Z*z))
+    lo=Vector3.new(math.min(lo.X,v.X),math.min(lo.Y,v.Y),math.min(lo.Z,v.Z))
+    hi=Vector3.new(math.max(hi.X,v.X),math.max(hi.Y,v.Y),math.max(hi.Z,v.Z))
+   end end end
+   table.insert(solids,p)
+  end
+ end
+ if #solids==0 then return end
+ local box=Instance.new("Part"); box.Name="WallCollision"; box.Size=hi-lo
+ box.CFrame=root*CFrame.new((lo+hi)/2); box.Transparency=1; box.Anchored=true
+ box.CanCollide=true; box.CanQuery=true; box.CanTouch=false; box.CastShadow=false
+ box:SetAttribute("Invisible",true); box.Parent=m
+ for _,p in ipairs(solids) do p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end
+end
 local function spawn(id,e)
  if live[id] then return end
- local m=Shapes.make(e.kind); m.Name=id
+ local ruinWall=e.ruin and (e.kind=="stone_wall" or e.kind=="stone_doorframe")
+ local m=Shapes.make(e.kind,nil,if ruinWall then e.angle or 0 else nil,e.height); m.Name=id
+ local skin=Skins.buildKind(e.kind) and Atelier.items[e.skin]
+ -- Only compress validated catalog poses. Retain custom repaints and
+ -- inverted saves verbatim. Clients reconstruct the original on load failure.
+ if e.height then m:SetAttribute("PillarHeight",e.height) end
+ if not e.height and not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
+  and Bank.available("construction","build_"..e.kind) then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  compact(m)
+  m:SetAttribute("ConstructionBank",true)
+ end
+ if skin then m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; Skins.build(m,skin,e.kind) end
  local center=e.center and Vector3.new(table.unpack(e.center)) or pos(e)
  local c={p=pos(e),angle=e.angle,inverted=e.inverted}
  Rules.apply(m,c)
@@ -105,10 +150,12 @@ local function spawn(id,e)
  m:SetAttribute("BuildKind",e.kind); if e.ruin then m:SetAttribute("WildsRuin",e.ruin) end; m:SetAttribute("BuildOrigin",pos(e)); m:SetAttribute("BuildAngle",e.angle)
  m:SetAttribute("BuildInverted",e.inverted==true); m:SetAttribute("ModuleCenter",center); m:SetAttribute("ModuleAngle",e.moduleAngle or e.angle)
  if e.support and records[e.support] then m:SetAttribute("BuildSupport",e.support) end
+ if skin then for _,part in ipairs(m:GetChildren()) do if part.Name=="FoundationExtension" then Skins.paintBuildPart(part,skin) end end end
  for _,p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then
-  p.CanCollide=not p:GetAttribute("Decor") and not p:IsA("Seat"); p.CanQuery=true; p.CastShadow=not p:GetAttribute("Invisible")
+  p.CanCollide=not p:GetAttribute("Decor") and not p:IsA("Seat"); p.CanQuery=not p:GetAttribute("AtelierInlay"); p.CastShadow=not p:GetAttribute("Invisible")
   if p:IsA("Seat") then p.CanTouch=true; p.Disabled=false end
  end end
+ if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
  if e.kind=="campfire" and m.PrimaryPart then
@@ -142,7 +189,7 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
+   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end
   end)
  end
 end
@@ -150,7 +197,7 @@ function B.init(record,p,canEdit,onDirty,send)
  records=record.buildings or {}; record.buildings=records; player=p; allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
  for _,e in pairs(records) do if e.kind=="painting_landscape" and type(e.paintingPixels)=="string" and #e.paintingPixels==1040 then landscapePixels=e.paintingPixels; break end end
  folder=Instance.new("Folder"); folder.Name="PlacedBuildings"; folder.Parent=workspace
- for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); count+=1 end end
+ for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); if not e.ruin then count+=1 end end end
 end
 local lastSignature
 local wanted,queue={},{}
@@ -163,11 +210,11 @@ local function nearbyIds(position,layer,radius)
 end
 function B.addGenerated(id,e)
  if records[id] then return false end
- records[id]=e; indexAdd(id,e); count+=1; return true
+ records[id]=e; indexAdd(id,e); if not e.ruin then count+=1 end; return true
 end
 function B.removeGenerated(id,ruin)
  local e=records[id]; if not e or e.ruin~=ruin then return false end
- indexRemove(id,e); records[id]=nil; count-=1
+ indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end
  if live[id] then live[id]:Destroy(); live[id]=nil end
  return true
 end
@@ -229,7 +276,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
+ if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end; return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
@@ -243,17 +290,18 @@ function B.glaze(point,expected)
  e.glazed=true; addGlass(m,e); dirty(); return true,"Vidro instalado."
 end
 function B.place(k,point,options)
+ local variant=Kit.items[k]; if variant then k=variant.base end
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
  local hit=aim(point); if not hit then return false end
  local layer=player:GetAttribute("WildsLayer") or "surface"
- local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer)
+ local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer,options.height)
  if not c then return false end
  local x,z=math.floor(c.p.X/64),math.floor(c.p.Z/64)
  if Layers.underground(layer) then
   local gen=if layer=="deep" then Deep else Caves
   if not gen.has(x,z) then return false end
   local f,h=gen.height(c.p.X,c.p.Z)
-  if c.p.Y+Shapes.sizes[k].Y>f+h-.25 then return false end
+  if c.p.Y+(c.height or Shapes.sizes[k].Y)>f+h-.25 then return false end
  elseif not Chunk.has(x,z) or not Chunk.land(x,z) then return false end
  local half=Shapes.sizes[k]*.5
  local rot=CFrame.Angles(0,c.angle,0)
@@ -263,7 +311,8 @@ function B.place(k,point,options)
   if Layers.underground(layer) and not (if layer=="deep" then Deep else Caves).has(cx,cz) then return false end
  end end
  local id=Http:GenerateGUID(false)
- local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
+ local e={kind=k,height=c.height,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
+ if variant then e.skin=variant.skin end
  if k=="chest" then e.slots=table.create(27,false) end
  if k=="painting_landscape" then
   if not landscapePixels then local ok,pixels=pcall(Painting.capture,Chunk.paintSample,worldSeed); if ok then landscapePixels=pixels else warn("Landscape render:",pixels) end end
@@ -281,8 +330,8 @@ end
 function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
- if m~=expected or not e or live[id]~=m or not near(e,30) then return nil end
- return e.kind
+ if m~=expected or not e or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
+ return Kit.id(e.skin,e.kind) or e.kind
 end
 function B.demolish(point,canDrop,expected)
  if not B.demolitionTarget(point,expected) then return nil end
@@ -290,13 +339,13 @@ function B.demolish(point,canDrop,expected)
  for childId,other in pairs(records) do
   if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall") then return nil end
  end
- local loot={{id=e.kind,n=1}}
+ local loot={{id=Kit.id(e.skin,e.kind) or e.kind,n=1}}
  if e.glazed then table.insert(loot,{id="glass",n=1}) end
  if e.slots then for _,s in ipairs(e.slots) do if s then table.insert(loot,{id=s.id,n=s.n}) end end end
  if not canDrop(#loot) then return nil end
  for childId,other in pairs(records) do if other.support==id then other.support=nil; if live[childId] then live[childId]:SetAttribute("BuildSupport",nil) end end end
  for who,openedId in pairs(openChests) do if openedId==id then openChests[who]=nil; notify(who,"chestState",id,nil) end end
- indexRemove(id,e); records[id]=nil; count-=1; m:Destroy(); live[id]=nil
+ indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end; m:Destroy(); live[id]=nil
  if Fence.is(e.kind) then for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end end
  return loot,pos(e)+Vector3.new(0,1.4,0)
 end
@@ -305,11 +354,16 @@ local function chest(id)
  if e and openChests[player]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
 end
 function B.chestState(id)
- local e=chest(id); return e and e.slots
+ local e=chest(id); return e and ChestRules.contents(e,player)
 end
 function B.transfer(id,bag,options)
  local e=chest(id)
  if not e then return false end
+ if e.rewards then
+  if not ChestRules.claim(Items,bag,e,player,options) then return false end
+  Achievements.record(player,"ruin_accessory")
+  return true
+ end
  local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
  local accessory=e.ruin and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
  if not ChestRules.transfer(Items,bag,e.slots,options) then return false end
@@ -343,4 +397,7 @@ function B.lit(at)
  return false
 end
 return B
+
+
+
 

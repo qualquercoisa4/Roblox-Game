@@ -1,7 +1,7 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=9,cave=2,deep=2}}
+local H={Current={surface=9,cave=3,deep=2}}
 -- Revision 7 migrates only unprotected surface chunks, unlike revisions 5/6.
 local function target(layout,which) return H.Current[which] end
 local names={"surface","cave","deep"}
@@ -57,6 +57,11 @@ function H.refresh(record)
  end
  for _,site in ipairs((l.snowRuins or {}).sites or {}) do
   if type(site.cx)=="number" and type(site.cz)=="number" then H.note(l,"surface",site.cx,site.cz,2) end
+ end
+ for _,site in ipairs((l.desertStructures or {}).ruins or {}) do H.note(l,"surface",site.cx,site.cz,0) end
+ for _,site in ipairs((l.desertStructures or {}).caches or {}) do H.note(l,"surface",site.cx,site.cz,0) end
+ for _,site in ipairs((l.desertStructures or {}).crypts or {}) do
+  for x=site.cx-1,site.cx+4 do for z=site.cz-1,site.cz+1 do H.note(l,"surface",x,z,0) end end
  end
  local function pos(p,r)
   if type(p)=="table" and type(p[1])=="number" and type(p[2])=="number" and type(p[3])=="number" then
@@ -211,4 +216,5 @@ function H.segment(x,z,ax,az,bx,bz)
  return math.sqrt((x-ax-t*dx)^2+(z-az-t*dz)^2)
 end
 return H
+
 

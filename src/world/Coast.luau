@@ -36,7 +36,7 @@ function Coast.entries() return generated end
 function Coast.generate(cx,cz)
 	if Coast.has(cx,cz) then return end
 	local x0,z0=cx*SIZE,cz*SIZE
-	local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
+	local f=Instance.new("Folder"); f.Name=key(cx,cz)
 	local px=math.clamp(x0+SIZE/2,bounds.minX*SIZE,(bounds.maxX+1)*SIZE)
 	local pz=math.clamp(z0+SIZE/2,bounds.minZ*SIZE,(bounds.maxZ+1)*SIZE)
 	local distance=math.max(math.abs(x0+SIZE/2-px),math.abs(z0+SIZE/2-pz))
@@ -44,12 +44,14 @@ function Coast.generate(cx,cz)
 	if distance>=288+SIZE/2 then
 		terrain:FillBlock(CFrame.new(x0+SIZE/2,-22,z0+SIZE/2),Vector3.new(SIZE,4,SIZE),Enum.Material.Sand)
 		Water.create(f,x0+SIZE/2,z0+SIZE/2,SEA,SIZE,{depth=36})
-		generated[key(cx,cz)]={x=cx,z=cz,folder=f,deep=true}; return
+		f.Parent=folder; generated[key(cx,cz)]={x=cx,z=cz,folder=f,deep=true}; return
 	end
 	-- The first two exterior rings are entirely dry, even where the original edge is low.
 	local wet=distance>128
 	local mats,occ=table.create(N),table.create(N)
+	local sliceStart=os.clock()
 	for x=1,N do
+		if os.clock()-sliceStart>=.005 then task.wait(); sliceStart=os.clock() end
 		local mx,ox=table.create(NY),table.create(NY)
 		mats[x],occ[x]=mx,ox
 		for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
@@ -68,7 +70,7 @@ function Coast.generate(cx,cz)
 	local region=Region3.new(Vector3.new(x0,MIN_Y,z0),Vector3.new(x0+SIZE,MAX_Y,z0+SIZE)):ExpandToGrid(4)
 	terrain:WriteVoxels(region,4,mats,occ)
 	if wet then Water.create(f,x0+SIZE/2,z0+SIZE/2,SEA,SIZE,{depth=36}) elseif riverWater then riverWater(f,cx,cz,Coast.height) end
-	generated[key(cx,cz)]={x=cx,z=cz,folder=f}
+	f.Parent=folder; generated[key(cx,cz)]={x=cx,z=cz,folder=f}
 end
 function Coast.remove(cx,cz)
 	local k=key(cx,cz)
@@ -81,3 +83,4 @@ function Coast.remove(cx,cz)
 	item.folder:Destroy(); generated[k]=nil
 end
 return Coast
+

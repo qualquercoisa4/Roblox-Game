@@ -11,6 +11,8 @@ local cfg=Items.Bee
 local wild,summoned,poison,shots={},{},{},{}
 local activeHives={}
 local folder,loot,feedback,canUse
+local soulCapture,allyTargets
+function B.setSoulCapture(fn,targets) soulCapture,allyTargets=fn,targets end
 local rng=Random.new()
 local queries=setmetatable({}, {__mode="k"})
 local function unit(d) return if d.Magnitude>.001 then d.Unit else Vector3.zAxis end
@@ -26,8 +28,8 @@ end
 local function buzz(root,volume)
  local s=Instance.new("Sound"); s.Name="WildsBeeSFX"; s.SoundId="rbxassetid://9113414508"; s.Volume=volume; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=4; s.RollOffMaxDistance=35; s.Parent=root; s:Play()
 end
-local function makeBee(at,large)
- local m=Instance.new("Model"); m.Name="SummonedBee"
+local function makeBee(at,large,owner)
+ local m=Instance.new("Model"); m.Name="SummonedBee"; m:SetAttribute("OwnerUserId",owner.UserId)
  local core=part(m,"BeeBody",Vector3.new(2,1.7,2.6),CFrame.identity,Color3.fromRGB(205,149,43),Enum.Material.SmoothPlastic,nil,1)
  m.PrimaryPart=core; m:SetAttribute("BeeScale",1.6); m:PivotTo(CFrame.new(at)); m.Parent=folder; buzz(core,.16); return m
 end
@@ -73,7 +75,7 @@ end
 function B.swarm(p,at,key,onResolved)
  local c,hr=get(p); if not hr or (key and activeHives[key]) then return false end
  local count=if Difficulty.get(workspace:GetAttribute("WildsDifficulty")).rank>=3 then 6 else 5
- local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved}
+ local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved,hp=12,kind="bee",layer="surface"}; e.root=e.model.PrimaryPart
  if key then activeHives[key]=e end
  table.insert(wild,e); return true
 end
@@ -90,6 +92,24 @@ local function finishSwarm(e,q)
  loot("bee_stinger",e.count,groundDrop(e.pos,q))
  task.delay(1.3,function() if m.Parent then m:Destroy() end end)
 end
+function B.soulTargets()
+ local out={}
+ for _,e in ipairs(wild) do if e.hp>0 and not e.stungAt and e.root.Parent then out[e.model]=e end end
+ return out
+end
+function B.soulHit(model,amount,p)
+ for i=#wild,1,-1 do
+  local e=wild[i]
+  if e.model==model and e.hp>0 and not e.stungAt then
+   e.hp=math.max(0,e.hp-amount)
+   if e.hp<=0 then
+    table.remove(wild,i); if soulCapture then soulCapture(p,"bee",e.pos) end; finishSwarm(e,params(p.Character))
+   end
+   return true
+  end
+ end
+ return false
+end
 function B.strike(p,origin,forward,reach,vertical)
  if layer(p)~="surface" then return false end
  local c,hr=get(p); if not hr then return false end
@@ -100,7 +120,7 @@ function B.strike(p,origin,forward,reach,vertical)
   local e=wild[i]; local d=e.pos-origin; local flat=Vector3.new(d.X,0,d.Z)
   local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
   if Combat.contains(flat.Magnitude,d.Y,dot,reach,vertical) and clear(origin,e.pos,q) then
-   table.remove(wild,i); finishSwarm(e,q); hit=true
+   table.remove(wild,i); if soulCapture then soulCapture(p,"bee",e.pos) end; finishSwarm(e,q); hit=true
   end
  end
  return hit
@@ -112,9 +132,14 @@ local function unmark(e)
  if e.highlight then e.highlight:Destroy(); e.highlight=nil end
  e.mark=nil
 end
+local function dismissExtra(e)
+ if e and e.second then e.second.model:Destroy();e.second=nil end
+
+ if e and e.extra then e.extra.model:Destroy(); e.extra=nil end
+end
 local function dismiss(p)
  local e=summoned[p]; if not e then return end
- unmark(e); e.model:Destroy(); summoned[p]=nil
+ dismissExtra(e); unmark(e); e.model:Destroy(); summoned[p]=nil
 end
 local function hostile(e)
  return e.kind~="hare" and e.kind~="penguin"
@@ -129,7 +154,7 @@ function B.cast(p,target,aim)
  if e and (e.char~=c or e.layer~=ownerLayer) then dismiss(p); e=nil end
  if not e then
   local pos=origin+hr.CFrame.RightVector*2+Vector3.new(0,1,0); if not clear(origin,pos,q) then pos=origin end
-  e={model=makeBee(pos,true),pos=pos,large=true,char=c,layer=ownerLayer,nextAttack=0,age=0,serial=0}; summoned[p]=e
+  e={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=ownerLayer,nextAttack=0,age=0,serial=0}; summoned[p]=e
  end
  local chosen=nil; local direct=valid(target,ownerLayer,origin,cfg.Range)
  if direct and (direct.root.Position-origin).Magnitude>.01 and unit(direct.root.Position-origin):Dot(aim)>.82 and clear(origin,direct.root.Position,q) then chosen=target end
@@ -182,6 +207,13 @@ function B.tick(dt,contexts)
    if now>=e.stungAt+1 then table.remove(wild,i); finishSwarm(e,q) end
    continue
   end
+  local ally,near=nil,(e.pos-hr.Position).Magnitude
+  if allyTargets then for _,v in ipairs(allyTargets()) do local d=(v.root.Position-e.pos).Magnitude; if v.layer=="surface" and v.hum.Health>0 and d<near then ally,near=v,d end end end
+  if ally then
+   fly(e,ally.root.Position,32,dt,q)
+   if (e.pos-ally.root.Position).Magnitude<2.5 and clear(e.pos,ally.root.Position,q) then e.stungAt=now; ally.hum:TakeDamage(cfg.WildSting+cfg.PoisonDamage*3) end
+   continue
+  end
   fly(e,hr.Position+Vector3.new(0,.5,0),32,dt,q)
   if (e.pos-hr.Position).Magnitude<2.5 and clear(e.pos,hr.Position,q) then
    e.stungAt=now
@@ -199,9 +231,7 @@ function B.tick(dt,contexts)
    if state.char.Parent then state.char:SetAttribute("WildsPoisonUntil",nil) end; poison[p]=nil
   elseif now>=state.next then state.next+=1; h:TakeDamage(cfg.PoisonDamage) end
  end
- for p,e in pairs(summoned) do
-  local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
-  if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
+ local function tickBee(p,e,c,hr)
   e.age+=dt; local q=params(c); local origin=hr.Position
   local marked=e.mark and valid(e.mark,e.layer,origin,cfg.MarkRelease)
   if e.mark and (not marked or not e.a0 or not e.a0.Parent) then unmark(e); marked=nil end
@@ -214,18 +244,21 @@ function B.tick(dt,contexts)
   end
   if not target or not v then
    e.charge=nil
-   local goal=origin+Vector3.new(math.cos(e.age*1.9)*4,3.4+math.sin(e.age*3)*.65,math.sin(e.age*1.9)*4)
-   fly(e,goal,25,dt,q); continue
+   local phase=if e.third then math.pi*.5 elseif e.bonus then math.pi else 0
+   local goal=origin+Vector3.new(math.cos(e.age*1.9+phase)*4,3.4+math.sin(e.age*3+phase)*.65+(if e.bonus then 1.4 else 0),math.sin(e.age*1.9+phase)*4)
+   fly(e,goal,25,dt,q); return
   end
   local at=v.root.Position; local distance=(at-e.pos).Magnitude
   if e.charge and e.charge~=target then e.charge=nil end
   if e.charge then
-   fly(e,at,50,dt,q)
+   local approach=at+Vector3.new(0,if e.bonus then 1.4 else 0,0)
+   fly(e,approach,50,dt,q)
    if (e.pos-at).Magnitude<=math.max(2.3,v.root.Size.Magnitude*.32) and clear(e.pos,at,q) then
     damageMob(p,e,target,cfg.ChargeDamage,e.pos); e.charge=nil; e.nextAttack=now+cfg.AttackInterval
    elseif now>e.chargeUntil then e.charge=nil; e.nextAttack=now+.25 end
   else
-   local orbit=at+Vector3.new(math.cos(e.age*2)*8,2.5+math.sin(e.age*3)*1.1,math.sin(e.age*2)*8)
+   local phase=if e.third then math.pi*.5 elseif e.bonus then math.pi else 0
+   local orbit=at+Vector3.new(math.cos(e.age*2+phase)*8,2.5+math.sin(e.age*3+phase)*1.1+(if e.bonus then 1.4 else 0),math.sin(e.age*2+phase)*8)
    fly(e,orbit,28,dt,q)
    if now>=e.nextAttack and distance<30 and clear(e.pos,at,q) then
     e.serial+=1
@@ -234,9 +267,30 @@ function B.tick(dt,contexts)
    end
   end
  end
+ for p,e in pairs(summoned) do
+  local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
+  if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
+   if not e.second then local pos=hr.Position-hr.CFrame.LookVector*5+Vector3.new(0,3,0); e.second={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true,third=true} end
+   tickBee(p,e.second,c,hr)
+  elseif e.second then e.second.model:Destroy();e.second=nil end
+  if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
+   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
+   tickBee(p,e.extra,c,hr)
+  else dismissExtra(e) end
+  tickBee(p,e,c,hr)
+  if e.extra then
+   local offset=e.extra.pos-e.pos; local gap=3.2
+   if offset.Magnitude<gap then
+    local dir=if offset.Magnitude>.05 then offset.Unit else hr.CFrame.RightVector
+    local push=math.min((gap-offset.Magnitude)*.5,dt*12)
+    local q=params(c); fly(e,e.pos-dir*push,12,dt,q); fly(e.extra,e.extra.pos+dir*push,12,dt,q)
+   end
+  end
+ end
  for i=#shots,1,-1 do
   local s=shots[i]; s.life-=dt
-  local c,hr=get(s.p); local v=Creatures.targets()[s.target]; local dead=not hr or summoned[s.p]~=s.e or s.life<=0
+  local c,hr=get(s.p); local v=Creatures.targets()[s.target]; local dead=not hr or (summoned[s.p]~=s.e and (not summoned[s.p] or summoned[s.p].extra~=s.e and summoned[s.p].second~=s.e)) or s.life<=0
   if not dead then
    local q=params(c); local delta=s.dir*75*dt; local to=s.pos+delta
    if not clear(s.pos,to,q) then dead=true
@@ -253,4 +307,11 @@ function B.remove(p)
  dismiss(p); poison[p]=nil
  for i=#wild,1,-1 do if wild[i].p==p then forget(wild[i]); wild[i].model:Destroy(); table.remove(wild,i) end end
 end
+function B.labClear()
+ for _,e in ipairs(wild) do forget(e); e.model:Destroy() end
+ table.clear(wild)
+ for p,state in pairs(poison) do if state.char.Parent then state.char:SetAttribute("WildsPoisonUntil",nil) end; poison[p]=nil end
+end
 return B
+
+

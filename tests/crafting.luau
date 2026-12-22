@@ -100,7 +100,7 @@ assert(Inv.defense(Items,armorInv)==0)
 assert(Inv.add(Items,armorInv,"iron_helmet",1)==1)
 assert(not Inv.equip(Items,armorInv,4,"chest"))
 assert(Inv.equip(Items,armorInv,4,"head") and armorInv.gear.head=="iron_helmet" and not armorInv.slots[4])
-assert(math.abs(Inv.defense(Items,armorInv)-.04)<.0001)
+assert(math.abs(Inv.defense(Items,armorInv)-.03)<.0001)
 local reload=Inv.new(Items,armorInv)
 assert(reload.gear.head=="iron_helmet" and Inv.unequip(Items,reload,"head",4))
 assert(reload.slots[4].id=="iron_helmet" and not reload.gear.head)
@@ -259,7 +259,7 @@ assert(Ach.completed(progress).boots_run and Ach.revealed(Ach.byId.cloak_hide,Ac
 assert(Ach.completed(Ach.new(progress)).ruin_accessory)
 print("New hidden ruin and accessory achievement paths passed")
 
-assert(Items.bowDamage("wood_bow","arrow_stone")==4 and Items.bowDamage("wood_bow","arrow_iron")==7 and Items.bowDamage("wood_bow","arrow_tusk")==10)
+assert(Items.bowDamage("wood_bow","arrow_stone")==6 and Items.bowDamage("wood_bow","arrow_iron")==9 and Items.bowDamage("wood_bow","arrow_tusk")==12)
 assert(Items.bowDamage("wood_bow","wood")==nil)
 local ammoBag=Inv.new(Items,nil); Inv.add(Items,ammoBag,"arrow_stone",16); assert(Inv.consume(ammoBag,"arrow_stone",1) and Inv.amount(ammoBag,"arrow_stone")==15); assert(not Inv.consume(ammoBag,"arrow_stone",16))
 local arrowRecipes={}; for _,r in ipairs(Recipes) do arrowRecipes[r.id]=r end
@@ -268,7 +268,7 @@ assert(arrowRecipes.wood_bow.cost.wood and arrowRecipes.wood_bow.cost.fur)
 local bprog=Ach.new({version=5,earned={journey=true,bench=true}}); assert(Ach.add(bprog,"bow_craft",1)); assert(Ach.add(bprog,"bow_shot",1)); assert(Ach.add(bprog,"bow_hit",1)); assert(Ach.completed(bprog).bow_hit)
 print("Bow damage, ammo consumption, recipes and achievements passed")
 
-assert(Items.bowDamage("wood_bow","arrow_abissalite")==9)
+assert(Items.bowDamage("wood_bow","arrow_abissalite")==11)
 assert(Items.bowConfig("arrow_abissalite").Draw<Items.Bow.Draw and Items.bowConfig("arrow_abissalite").Speed>Items.Bow.Speed)
 assert(Items.maulDamage(0)==24 and Items.maulDamage(4)==24 and Items.maulDamage(4.01)==12 and Items.maulDamage(20)==12 and Items.maulDamage(20.01)==0)
 local crystalRecipes={}; for _,r in ipairs(Recipes) do crystalRecipes[r.id]=r end
@@ -382,11 +382,22 @@ assert(normal.damage<hard.damage and hard.damage<extreme.damage)
 assert(normal.push<hard.push and hard.push<extreme.push)
 print("Discard owner lock and alternating abyssal landing patterns passed")
 
+assert(Combat.Plant.Speed==12 and Combat.Plant.Range==24 and Combat.Plant.Contact==1.2)
+assert(Items.AbyssSpore.Damage==10 and Items.Definitions.abyss_staff.damage==10)
+do
+ local attrs={WildsArmorSet="heavy",WildsMaulAt=20,WildsMaulDuration=1}
+ function attrs:GetAttribute(k) return self[k] end
+ assert(Combat.pushFactor(attrs,20.5)==.5 and Combat.pushFactor(attrs,22)==1)
+ attrs.WildsFlailPhase="out"
+ assert(Combat.pushFactor(attrs,22)==.5)
+ attrs.WildsArmorSet="iron"
+ assert(Combat.pushFactor(attrs,22)==1)
+end
 assert(Combat.plantEligible(20,3,false,false))
 assert(not Combat.plantEligible(20,3,true,false))
-assert(not Combat.plantEligible(24,3,false,false))
+assert(not Combat.plantEligible(25,3,false,false))
 assert(not Combat.plantEligible(10,3,false,true))
-assert(Combat.plantDamage(1,0)==90 and Combat.plantDamage(1,.5)==45)
+assert(Combat.plantDamage(1,0)==30 and Combat.plantDamage(1,.5)==15)
 assert(Items.Bee.Range==28 and Items.Bee.MarkRelease==32 and Items.Bee.Seek==70)
 local hosts=0
 for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do
@@ -456,4 +467,171 @@ do
  Ach.restoreExtras(restored)
  assert(restored.earned.all_biomes and restored.earned.ancestral_collection and restored.progress.plant_ten==1)
  print("Account rewards and achievement backfill passed")
+end
+
+do
+ local atelier=require("../src/shared/Atelier")
+ assert(#atelier.boxes==15)
+ for index,box in ipairs(atelier.boxes) do
+  assert(#box.drops==6)
+  local counts={}
+  for n=1,atelier.scale do local id=atelier.roll(box,n); counts[id]=(counts[id] or 0)+1 end
+  for rank,item in ipairs(box.drops) do assert(item.target and item.index and item.rank==rank and counts[item.id]==item.weight) end
+  local data={gems=box.cost,cosmetics={}}
+  local order={index=index,token="a",id=box.drops[1].id}
+  atelier.purchase(data,order)
+  atelier.purchase(data,order)
+  assert(data.gems==0 and data.cosmetics[order.id]==1)
+  order.token="b"
+  assert(atelier.purchase(data,order).error)
+  data.gems=box.cost
+  atelier.purchase(data,order)
+  assert(data.cosmetics[order.id]==2)
+ end
+ print("Atelier: all 150000 outcomes and purchases passed")
+end
+
+do
+ local catalog=require("../src/shared/Atelier")
+ local art=require("../src/lobby/AtelierArt")
+ local unique={}
+ local count=0
+ local function check(spec)
+  local solids,hinged=0,0
+  art.draw(spec,function(group,x,y,z,w,h,d,hex,a,n,lo,hi)
+   assert(w>0 and h>0 and d>0 and a==a and #hex==6 and hex:match("^%x+$"))
+   assert(math.max(math.abs(x),math.abs(y),math.abs(z))<10)
+   if group==1 then hinged+=1 end
+   solids+=1
+  end)
+  assert(solids>2 and solids<150)
+  assert((hinged>0)==(spec.rank==nil))
+  count+=1
+ end
+ for _,box in ipairs(catalog.boxes) do
+  check(box)
+  assert(box.drops[6].weight==({1,5,10})[box.tier])
+  for _,item in ipairs(box.drops) do
+   assert(not unique[item.id] and not unique[item.name])
+   unique[item.id]=true; unique[item.name]=true
+   assert(item.base and #item.base>0)
+   assert(item.remodel==(item.category==1 or box.tier==3 or (box.tier==2 and item.rank>=3) or item.rank>=4))
+   if item.category==3 then assert(Items.Definitions[item.base].model==item.base) end
+   local base,trim,accent=art.palette(item)
+   for _,hex in ipairs({base,trim,accent}) do assert(#hex==6 and hex:match("^%x+$")) end
+   count+=1
+  end
+ end
+ assert(count==105 and catalog.items.atelier1_1_1.legacy)
+ assert(catalog.items.atelier2_8_5.target=="Espada de abissalita")
+ assert(catalog.items.atelier2_11_5.base=="abyss_slime")
+ assert(catalog.items.atelier2_11_6.base=="abyss_slime")
+ assert(catalog.items.atelier2_8_5.base=="abissalite_sword")
+ print("Atelier: 15 hinged boxes, 90 base mappings and palettes passed")
+end
+do
+ local gems=require("../src/shared/GemRules")
+ local d=gems.profile({gems=17,claims={x=true},cosmetics={test=3}})
+ local user="TheLegendFoxy157"
+ assert(gems.testCredit(d,1,user)==0 and gems.testCredit(d,10787517308,user.."1")==0)
+ assert(gems.testCredit(d,10787517308,user)==9999)
+ d.gems-=50
+ assert(gems.testCredit(gems.profile(table.clone(d)),10787517308,user:lower())==0)
+ assert(d.gems==9966 and d.claims.x and d.cosmetics.test==3)
+ print("Atelier: isolated one-time credit passed")
+end
+
+
+do
+local I=require("../src/shared/Items")
+local Inv=require("../src/shared/Inventory")
+local Recipes=require("../src/shared/Recipes")
+local expected={iron=.13,heavy=.25,rogue=.10,mage=.08,hunter=.07,necro=.04}
+local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
+for _,key in ipairs(I.ArmorOrder) do
+ if key=="desert" then continue end
+ local s=I.ArmorSets[key]; local gear={head=s.head,chest=s.chest,legs=s.legs}
+ local stats=I.gearStats(gear); assert(stats.set==key); near(stats.defense,expected[key]); near(Inv.defense(I,{gear=gear}),expected[key])
+ assert(I.setCount(gear,key)==3); gear.legs=false; assert(I.gearStats(gear).set==nil); assert(I.setCount(gear,key)==2)
+ for _,slot in ipairs({"head","chest","legs"}) do assert(I.canEquip(s[slot],slot)); local found=false; for _,r in ipairs(Recipes) do if r.output==s[slot] then found=true; for id in pairs(r.cost) do assert(I.Definitions[id],id) end end end; assert(found,s[slot]) end
+end
+local function stats(k) local s=I.ArmorSets[k]; return I.gearStats({head=s.head,chest=s.chest,legs=s.legs}) end
+near(stats("heavy").smasher,1.15); near(I.smasherDamage(22,"iron_flail",1.1),24.2); near(I.smasherDamage(40,"ancestral_fists",1.1),44); near(I.smasherDamage(12,"iron_sword",1.1),12)
+near(stats("rogue").detection,.75); near(stats("mage").mana,1.4); near(stats("hunter").ammo,.2); near(stats("hunter").cadence,1.1); near(stats("rogue").move,1.1); assert(stats("necro").minions==1)
+assert(I.sparesAmmo(.1,.099) and not I.sparesAmmo(.1,.1) and not I.sparesAmmo(0,0))
+assert(I.gearStats({head="witch_hat",chest="necro_mantle",legs="scrap_boots"}).set==nil)
+print("Six armor sets, recipes, mixed pieces and 3/3 bonuses OK")
+
+end
+
+do
+local I=require("../src/shared/Items")
+local O=require("../src/shared/OreRules")
+local R=require("../src/shared/Recipes")
+assert(I.weaponClass("improvised_staff")=="mage")
+assert(I.Definitions.improvised_staff.damage<I.Definitions.ruby_staff.damage)
+assert(I.magicConfig("improvised_staff").Pierce==1 and I.magicConfig("ruby_staff")==I.Magic)
+assert(O.Defs.manekita.tier==2 and O.Defs.manekita.min==2)
+assert(O.manekitaKind("stone",13)=="manekita" and O.manekitaKind("stone",14)=="stone")
+assert(O.manekitaKind("iron_ore",0)=="iron_ore")
+local found=false
+for _,r in ipairs(R) do if r.id=="improvised_staff" then assert(r.cost.manekita==2 and r.cost.wood==4 and r.cost.slime_gel==3 and r.cost.fur==2); found=true; break end end
+assert(found,"Missing recipe"); print("Manekita prototype recipe and magic configuration OK")
+
+end
+
+do
+local I=require("../src/shared/Items")
+local recipes=require("../src/shared/Recipes")
+assert(I.Definitions.bone_daggers.dual and I.Definitions.bone_daggers.damage<I.Definitions.iron_daggers.damage)
+assert(I.Definitions.bone_daggers.interval==I.Definitions.iron_daggers.interval)
+local s=I.maulConfig("stone_maul")
+assert(s.DirectDamage<I.Maul.DirectDamage and s.Radius<I.Maul.Radius and I.maulDamage(5,s)==0 and I.maulDamage(2,s)==16)
+assert(I.Necromancy.SkeletonHP==20 and I.Necromancy.Respawn==8)
+local hp,damage=I.soulStats("abyss_slime"); assert(hp==56 and damage==8)
+assert(not I.soulStats("forest_king") and not I.soulStats("hare") and not I.soulStats("penguin"))
+local n=0; for _,r in ipairs(recipes) do if r.id=="dead_grimoire" or r.id=="stone_maul" or r.id=="bone_daggers" then n+=1; assert(r.station=="bench") end end
+assert(n==3)
+print("Prototype equipment, recipes, stone maul and soul balancing OK")
+
+end
+
+do
+local Items=require("../src/shared/Items")
+local f=Items.Flail
+assert(f.ChargeTime==3 and f.Recovery==.5 and f.Damage==22)
+assert(Items.flailRange(0)==6)
+assert(Items.flailRange(1.5)==15)
+assert(Items.flailRange(3)==24 and Items.flailRange(12)==24)
+assert(Items.flailAngle(2)-Items.flailAngle(1)>Items.flailAngle(1)-Items.flailAngle(0))
+assert(math.abs((Items.flailAngle(4)-Items.flailAngle(3))-f.SpinMax)<.00001)
+assert(Items.flailOutTime(6)>=.2 and Items.flailOutTime(24)>Items.flailOutTime(6))
+assert(Items.flailReturnTime(24)<Items.flailOutTime(24))
+assert(Items.flailReturnTime(0)>=.16)
+assert(f.SplashRadius==3.25 and f.SplashDamage==10 and f.SplashTargets==3)
+assert(f.SplashDamage<f.Damage and f.HitRadius>f.Radius)
+assert(Items.flailAimScore(1,10,15)~=nil)
+assert(Items.flailAimScore(math.cos(math.rad(15)),10,15)~=nil)
+assert(Items.flailAimScore(math.cos(math.rad(20)),10,15)==nil)
+assert(Items.flailAimScore(1,20,15)==nil)
+assert(Items.flailAimScore(1,8,15)<Items.flailAimScore(math.cos(math.rad(12)),8,15))
+print("Flail charge, acceleration, range, travel, recovery, aim assistance and reduced splash rules OK")
+
+end
+
+do
+ local D=require("../src/shared/DesertRules")
+ local R=require("../src/shared/RuinRules")
+ assert(D.RuinEvery==120)
+ for _,size in ipairs({"Small","Medium","Large","Colossal"}) do assert(D.cryptQuota(size,R)==R.quota(size)) end
+ assert(#D.footprint(4,-2,true)==18 and #D.footprint(4,-2,false)==1)
+ assert(D.quota(29)==0 and D.quota(30)==1 and D.quota(91)==1 and D.quota(240)==2)
+ print("Independent desert and catacomb rarity and footprint passed")
+end
+
+do
+ local C=require("../src/world/CryptRules")
+ assert(C.height(0,1)==0 and C.height(.4,1)==3.5 and C.height(2,1)==0)
+ assert(C.underground(0,-36,-64) and not C.underground(300,-36,-64))
+ print("Catacomb trap cycle and chamber bounds OK")
 end

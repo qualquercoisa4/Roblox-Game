@@ -1,35 +1,43 @@
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
 local UIS=game:GetService("UserInputService")
 local player=Players.LocalPlayer
 local remote=RS:WaitForChild("SurvivalEvent")
 local Items=require(RS:WaitForChild("Items"))
 local Recipes=require(RS:WaitForChild("Recipes"))
+local Kit=require(RS:WaitForChild("ConstructionCatalog"))
+local function unlockedRecipes()
+ local token=game:GetService("Players").LocalPlayer:GetAttribute("WildsBuildKits")
+ local out={}; for _,r in ipairs(Recipes) do if not r.unlock or Kit.ownsToken(token,r.unlock) then table.insert(out,r) end end
+ return out
+end
 local Rules=require(RS:WaitForChild("RecipeGuideRules"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Lang=require(RS:WaitForChild("Language"))
 local SFX=require(RS:WaitForChild("WildsSFX"))
-local C={shade=Color3.fromRGB(11,24,20),base=Color3.fromRGB(25,42,36),panel=Color3.fromRGB(34,57,48),edge=Color3.fromRGB(88,113,94),gold=Color3.fromRGB(229,194,113),text=Color3.fromRGB(248,236,211),muted=Color3.fromRGB(177,194,181),green=Color3.fromRGB(135,217,154)}
+local C={shade=UI.ink,base=UI.paper,panel=UI.recess,edge=UI.edge,gold=UI.brass,text=UI.cream,muted=UI.muted,green=Color3.fromRGB(172,216,132)}
 local gui=Instance.new("ScreenGui"); gui.Name="RecipeBook"; gui.ResetOnSpawn=false; gui.DisplayOrder=55; gui.IgnoreGuiInset=false; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
 local function round(o)
- local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,5); c.Parent=o
+ UI.square(o)
 end
 local function frame(parent,name,pos,size,color)
  local v=Instance.new("Frame"); v.Name=name; v.Position=pos; v.Size=size; v.BorderSizePixel=0; v.BackgroundColor3=color; v.Parent=parent; round(v); return v
 end
 local function label(parent,text,pos,size,font,col)
- local o=Instance.new("TextLabel"); o.Text=text; o.Position=pos; o.Size=size; o.BackgroundTransparency=1; o.TextSize=font; o.TextColor3=col or C.text; o.Font=Enum.Font.GothamMedium; o.TextXAlignment=Enum.TextXAlignment.Left; o.TextTruncate=Enum.TextTruncate.AtEnd; o.Parent=parent; return o
+ local o=Instance.new("TextLabel"); o.Text=text; o.Position=pos; o.Size=size; o.BackgroundTransparency=1; o.TextSize=font; o.TextColor3=col or C.text; o.Font=UI.body; o.TextXAlignment=Enum.TextXAlignment.Left; o.TextTruncate=Enum.TextTruncate.AtEnd; o.Parent=parent; return o
 end
 local function button(parent,text,pos,size)
- local b=Instance.new("TextButton"); b.Text=text; b.Position=pos; b.Size=size; b.BackgroundColor3=C.panel; b.BorderSizePixel=0; b.TextColor3=C.text; b.TextSize=14; b.Font=Enum.Font.GothamBold; b.Parent=parent; round(b); return b
+ local b=Instance.new("TextButton"); b.Text=text; b.Position=pos; b.Size=size; b.BackgroundColor3=C.panel; b.BorderSizePixel=0; b.TextColor3=C.text; b.TextSize=14; b.Font=UI.action; b.Parent=parent; round(b); return b
 end
 local dim=Instance.new("TextButton"); dim.Name="Shade"; dim.Text=""; dim.AutoButtonColor=false; dim.BackgroundColor3=C.shade; dim.BackgroundTransparency=.17; dim.Size=UDim2.fromScale(1,1); dim.Modal=true; dim.Parent=gui
 local panel=frame(dim,"Book",UDim2.fromScale(.5,.5),UDim2.new(.92,0,.90,0),C.base); panel.AnchorPoint=Vector2.new(.5,.5)
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(1020,640); limit.Parent=panel
-local border=Instance.new("UIStroke"); border.Color=C.edge; border.Thickness=1.5; border.Parent=panel
-local title=label(panel,Lang.text("Livro de Receitas"),UDim2.fromOffset(15,5),UDim2.new(1,-74,0,32),23,C.gold); title.Font=Enum.Font.GothamBold
+UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass)
+local title=label(panel,Lang.text("Livro de Receitas"),UDim2.fromOffset(15,5),UDim2.new(1,-74,0,32),23,C.gold); title.Font=UI.title
 local close=button(panel,"×",UDim2.new(1,-43,0,7),UDim2.fromOffset(34,30)); close.TextSize=22
 local left=frame(panel,"Materials",UDim2.fromOffset(12,45),UDim2.new(.34,-14,1,-57),C.panel)
+UI.rule(panel,UDim2.new(.34,-1,0,45),UDim2.new(0,1,1,-57),UI.edge)
 local right=frame(panel,"Recipes",UDim2.new(.34,5,0,45),UDim2.new(.66,-17,1,-57),C.panel)
 label(left,Lang.text("Seus itens"),UDim2.fromOffset(9,4),UDim2.new(1,-18,0,24),14,C.gold)
 local heading=label(right,Lang.text("Selecione um material"),UDim2.fromOffset(10,4),UDim2.new(1,-20,0,25),15,C.gold)
@@ -65,7 +73,7 @@ local function itemName(id) return Lang.text(Items.Definitions[id].name) end
 local function showDetails(recipe)
  selectedRecipe=recipe
  clear(ingredients)
- for r,b in pairs(resultButtons) do b.BackgroundColor3=if r==recipe.id then Color3.fromRGB(69,93,68) else C.base end
+ for r,b in pairs(resultButtons) do b.BackgroundColor3=if r==recipe.id then UI.moss else C.base end
  detailHead.Text=itemName(recipe.output).."  ×"..(recipe.count or 1)
  station.Text=Lang.text("Estação necessária")..": "..Lang.text(stationNames[recipe.station] or recipe.station)
  local keys={}
@@ -84,11 +92,11 @@ local function showDetails(recipe)
 end
 local function choose(id)
  chosen=id; selectedRecipe=nil; resultButtons={}
- for key,b in pairs(materialButtons) do b.BackgroundColor3=if key==id then Color3.fromRGB(69,93,68) else C.base end
+ for key,b in pairs(materialButtons) do b.BackgroundColor3=if key==id then UI.moss else C.base end
  clear(results); clear(ingredients)
  heading.Text=itemName(id).."  ·  "..Lang.text("Receitas")
  detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
- local list=Rules.forMaterial(Recipes,Items,id)
+ local list=Rules.forMaterial(unlockedRecipes(),Items,id)
  if #list==0 then
   local empty=label(results,Lang.text("Nenhuma receita usa este item."),UDim2.fromOffset(0,0),UDim2.new(1,-8,0,50),13,C.muted); empty.TextWrapped=true; return
  end
@@ -118,7 +126,7 @@ local function redraw()
  end
  if previous and totals[previous] then
   choose(previous)
-  if previousRecipe then for _,r in ipairs(Rules.forMaterial(Recipes,Items,previous)) do if r.id==previousRecipe then showDetails(r); break end end end
+  if previousRecipe then for _,r in ipairs(Rules.forMaterial(unlockedRecipes(),Items,previous)) do if r.id==previousRecipe then showDetails(r); break end end end
  end
 end
 local function allowed()

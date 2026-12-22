@@ -38,4 +38,17 @@ function C.transfer(items,bag,chest,opt)
  if initial==remaining then return false end
  bag.revision+=1; return true
 end
+function C.contents(e,p)
+ if not e.rewards then return e.slots end
+ local slots=table.create(27,false)
+ local id=e.rewards[tostring(p.UserId)]
+ if id then slots[1]={id=id,n=1} end
+ return slots
+end
+function C.claim(items,bag,e,p,options)
+ if type(options)~="table" or options.deposit or options.internal or (options.to and bag.slots[options.to]) then return false end
+ if not C.transfer(items,bag,C.contents(e,p),options) then return false end
+ e.rewards[tostring(p.UserId)]=nil
+ return true
+end
 return C

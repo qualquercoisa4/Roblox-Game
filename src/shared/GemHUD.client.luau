@@ -1,4 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
+local UI=require(RS:WaitForChild("WildsUI"))
+local Art=require(RS:WaitForChild("ShortcutArt"))
 local player=game:GetService("Players").LocalPlayer
 local guiService=game:GetService("GuiService")
 local Run=game:GetService("RunService")
@@ -13,21 +15,21 @@ gui.Name="GemWallet"
 gui.ResetOnSpawn=false
 gui.DisplayOrder=if lobby then 0 else 18
 gui.Parent=player:WaitForChild("PlayerGui")
-local mint=Color3.fromRGB(120,255,193)
+local mint=Color3.fromRGB(158,216,176)
 local function plaque(w,h,x,y)
  local f=Instance.new("TextLabel")
  f.AnchorPoint=Vector2.new(.5,0)
  f.Position=UDim2.new(x,0,y,if y==0 then 10 else 0)
  f.Size=UDim2.fromOffset(w,h)
- f.BackgroundColor3=Color3.fromRGB(18,40,36)
+ f.BackgroundColor3=UI.ink
  f.BackgroundTransparency=.06
  f.TextColor3=mint
  f.TextSize=16
- f.Font=Enum.Font.GothamBold
+ f.Font=UI.action
  f.Text=""
  f.Parent=gui
- local round=Instance.new("UICorner"); round.CornerRadius=UDim.new(0,10); round.Parent=f
- local rim=Instance.new("UIStroke"); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; rim.Color=Color3.fromRGB(67,141,111); rim.Parent=f
+ UI.square(f)
+ local rim=Instance.new("UIStroke"); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; rim.Color=UI.edge; rim.Parent=f
  return f
 end
 local function emerald(parent,size)
@@ -38,7 +40,7 @@ local function emerald(parent,size)
  gem.Rotation=45
  gem.BackgroundColor3=Color3.new(1,1,1)
  gem.Parent=parent
- local edge=Instance.new("UICorner"); edge.CornerRadius=UDim.new(.19,0); edge.Parent=gem
+ -- Diamond silhouette stays sharp, matching the faceted world.
  local shine=Instance.new("UIGradient")
  shine.Color=ColorSequence.new({
   ColorSequenceKeypoint.new(0,Color3.fromRGB(219,255,222)),
@@ -50,13 +52,18 @@ local function emerald(parent,size)
  shine.Rotation=40; shine.Parent=gem
  local cut=Instance.new("Frame"); cut.Size=UDim2.fromScale(.56,.56); cut.Position=UDim2.fromScale(.22,.22)
  cut.BackgroundColor3=Color3.fromRGB(70,255,162); cut.BorderSizePixel=0; cut.Parent=gem
- local glint=edge:Clone(); glint.Parent=cut
+ cut.Rotation=0
  return gem
 end
 local counter=plaque(108,34,.5,0)
 counter.Text="…"
+if lobby then
+ counter.BackgroundTransparency=1; counter.TextStrokeColor3=UI.ink; counter.TextStrokeTransparency=.08
+ counter.Font=Enum.Font.SourceSansBold; counter.TextSize=20
+ local rim=counter:FindFirstChildOfClass("UIStroke"); if rim then rim.Enabled=false end
+end
 local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,26); pad.Parent=counter
-local icon=emerald(counter,16); icon.Position=UDim2.new(0,-7,.5,0)
+local icon=Art.icon(counter,"gem",counter.ZIndex+1); icon.Size=UDim2.fromOffset(28,28); icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.new(0,-7,.5,0)
 local scale=Instance.new("UIScale"); scale.Parent=counter
 local banner=plaque(246,60,.5,.31); banner.Visible=false
 local rewardVisible=false
@@ -118,8 +125,8 @@ local function flight(amount,total,pending)
 end
 local queue={}
 local playing=false
-remote.OnClientEvent:Connect(function(view)
- if lobby then lobby.update(view) end
+remote.OnClientEvent:Connect(function(view,kind,receipt)
+ if lobby then lobby.update(view,kind,receipt); counter.Text=tostring(view.balance); return end
  table.insert(queue,view)
  if playing then return end
  playing=true

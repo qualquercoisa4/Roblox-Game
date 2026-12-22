@@ -1,3 +1,7 @@
+# Account grant — 2026-12-21 (private)
+
+- Creator-authorized one-time credit of 50,000 gems and 90 current Atelier cosmetic IDs for TheLegendFoxy157 on account load. Atomic receipt prevents duplicate credit; existing progress, cosmetics counts and prior balances are retained. Published commit `30c46f2cdbfa20a129e9f49f8ac66e91ada19a7f`, Actions run 50951911333 succeeded; live receipt pending player login.
+
 # 0.1.75 — Private adjustable pillars and class balance
 
 - Lock the base, aim up or down and confirm a 1–22.4 stud pillar. The server fits the height below overhead floors and saves it. Test with Lune using tests/pillar_height.luau.

@@ -1,3 +1,8 @@
+# 0.1.79 — Private Atelier input fix
+
+- Replace the previous page when entering a cosmetic preview or chest opening so its buttons cannot receive clicks.
+- Private Devlog candidate. In-game validation pending.
+
 # 0.1.78 — Private Atelier opening and reward animations
 
 - Animate the chest during confirmation, light the lid by rarity and ease rewards into view, including construction sets. Reduced motion keeps a gentle hinge and fades without shakes or bursts.

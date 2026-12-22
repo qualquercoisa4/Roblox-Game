@@ -22,6 +22,8 @@ local ink,tile,cream,mint,gold,muted=Style.ink,Style.tile,Style.cream,H("A6CBA2"
 local palette={H("C6D4DC"),H("6FFF98"),H("60BAFF"),H("CD8BFF"),H("FFCB43"),H("FF5178")}
 local trims={H("F2A55F"),H("D4E8F7"),gold}
 local U=UDim2.fromOffset
+-- Declare before button() so its callbacks close over this local state.
+local phase="idle"
 local function rect(parent,x,y,w,h,color,r,class)
  local q=Instance.new(class or "Frame")
  q.Position=U(x,y); q.Size=U(w,h); q.BorderSizePixel=0
@@ -46,10 +48,14 @@ local function label(p,str,x,y,w,h,sz,col,left)
  local lim=Instance.new("UITextSizeConstraint"); lim.MaxTextSize=sz; lim.Parent=l
  return l
 end
-local function button(p,str,x,y,w,h,bg,fg,fn)
+local function button(p,str,x,y,w,h,bg,fg,fn,allowDuringPreview)
  local b=rect(p,x,y,w,h,bg,10,"TextButton"); b.Text=""
  if str~="" then label(b,str,6,2,w-12,h-4,16,fg) end
- b.Activated:Connect(function() if b.Active then S.play("click"); fn() end end)
+ b.Activated:Connect(function()
+  -- A hidden list row can still receive Activated under an animated preview.
+  -- Gate the action itself, regardless of which GuiButton Roblox hit-tested.
+  if b.Parent and b.Active and (phase=="idle" or allowDuringPreview==true) then S.play("click"); fn() end
+ end)
  return b
 end
 local function anim(o,d,props)
@@ -82,7 +88,6 @@ local root=rect(paper,0,0,1,1)
 local data,onExit,pack
 local category,boxIndex,bag=1,nil,false
 local W,B,portrait
-local phase="idle"
 local pending
 local render
 local wearPending
@@ -156,12 +161,13 @@ end
 local pieceNames={foundation="Fundação",wall="Parede",window="Janela",door="Porta",roof="Piso / teto",ramp="Rampa",stairs="Escada",triangle="Parede triangular",pillar="Pilar",doorframe="Batente",fence="Cerca",gate="Portão"}
 local function inspectBuild(item,paid)
  phase="inspect"
+ root:ClearAllChildren()
  local color=palette[item.rank]
  local panel=rect(root,0,0,W,B,ink)
  local owned=data.cosmetics[item.id]~=nil
  label(panel,item.name,18,10,W-90,36,26,color,true)
  label(panel, A.ranks[item.rank].." · "..(if owned then "Receitas liberadas na bancada" else "Prévia do conjunto"),19,48,W-38,22,15,muted,true)
- button(panel,"×",W-56,10,40,40,tile,cream,function() phase="idle"; resize(); render() end)
+ button(panel,"×",W-56,10,40,40,tile,cream,function() phase="idle"; resize(); render() end,true)
  rect(panel,18,76,W-36,2,color)
  local scroll=rect(panel,14,86,W-28,B-158,nil,nil,"ScrollingFrame")
  scroll.ScrollBarThickness=5; scroll.ScrollBarImageColor3=color; scroll.CanvasSize=UDim2.new()
@@ -196,12 +202,13 @@ local function inspectBuild(item,paid)
  label(panel,"Peças reais · toque para girar",12,B-67,W-24,20,13,muted)
  button(panel,if paid then "Guardar" else "Voltar",W/2-100,B-42,200,34,color,ink,function()
   phase="idle"; if paid then S.play("pickup") end; resize(); render()
- end)
+ end,true)
  if paid then S.play("discover"); S.play("gem"..math.min(5,item.rank)) end
 end
 local function inspect(item,paid)
  if item.category==1 then inspectBuild(item,paid); return end
  phase="inspect"
+ root:ClearAllChildren()
  local color=palette[item.rank]
  local reveal=sky(root,color)
  backdrop(reveal,color,item.rank)
@@ -280,7 +287,7 @@ local function inspect(item,paid)
    task.wait(.18)
   end
   phase="idle"; resize(); render()
- end)
+ end,true)
 end
 local function openLid(item)
  local stage=pending.stage
@@ -345,12 +352,13 @@ local function openLid(item)
  anim(flash,.18,{BackgroundTransparency=if reduced then .88 else .54})
  anim(frame,.19,{ImageTransparency=1})
  task.wait(.2)
- stage:Destroy(); pending=nil
+ pending=nil
  inspect(item,true)
 end
 local function buy(index)
  if phase~="idle" or data.balance<A.boxes[index].cost then return end
  phase="wait"
+ root:ClearAllChildren()
  local box=A.boxes[index]
  local stage=sky(root,trims[box.tier])
  local side=math.min(W*.84,B*.77)
@@ -378,7 +386,7 @@ local function buy(index)
    label(stage,"Confirmando a compra…",10,14,W-20,28,15,cream)
    button(stage,"Fechar",W/2-54,B-55,108,43,tile,cream,function()
     if phase=="wait" then pending=nil; phase="idle"; close() end
-   end)
+   end,true)
   end
  end)
 end

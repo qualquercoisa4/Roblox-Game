@@ -49,7 +49,14 @@ local function process(s)
     return store:UpdateAsync(key,function(old)
      local data=Gems.profile(old)
      pending,fresh=Gems.apply(data,Rules.byId,s.difficulty,batch,choice)
-     if grant then fresh+=Gems.testCredit(data,game.GameId,s.player.Name) end
+     if grant and not data.foxyGrant20261221 then
+      data.foxyGrant20261221=true
+      data.gems+=50000
+      fresh+=50000
+      for id,item in pairs(Shop.items) do
+       if not item.legacy then data.cosmetics[id]=math.max(1,data.cosmetics[id] or 0) end
+      end
+     end
      Shop.normalize(data)
      if order then receipt=Shop.purchase(data,order) end
      if wear then Shop.equip(data,wear.id,wear.enabled) end

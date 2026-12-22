@@ -1,3 +1,8 @@
+# 0.1.78 — Private Atelier opening and reward animations
+
+- Animate the chest during confirmation, light the lid by rarity and ease rewards into view, including construction sets. Reduced motion keeps a gentle hinge and fades without shakes or bursts.
+- Private play check pending for lobby and survival. Check desktop and touch with reduced motion on and off, duplicates, inventory transfer and slow confirmations.
+
 # 0.1.77 — Private spectral and abyss skin pass
 
 - Reworked the existing ruby and void slimes, spectral king and companion, and simplified crystalline skeleton. Preserved the pressure pulse, throwing hand and catalog. No changes to effect cosmetics.

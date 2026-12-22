@@ -11,7 +11,11 @@ local remote=RS:WaitForChild("WildsAccount")
 local Run=game:GetService("RunService")
 local input=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
-local reduced=game:GetService("GuiService").ReducedMotionEnabled
+local preferences=game:GetService("GuiService")
+local reduced=preferences.ReducedMotionEnabled
+preferences:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
+ reduced=preferences.ReducedMotionEnabled
+end)
 local UI={}
 local H=Color3.fromHex
 local ink,tile,cream,mint,gold,muted=Style.ink,Style.tile,Style.cream,H("A6CBA2"),Style.brass,Style.muted
@@ -106,7 +110,7 @@ end
 local function art(parent,x,y,size,spec)
  local holder=rect(parent,x,y,size,size)
  local frame,pose=View.new(holder,spec)
- return holder,pose
+ return holder,pose,frame
 end
 local function header()
  label(root,if bag then "Coleção" else "Ateliê",17,8,111,40,24,gold,true)
@@ -170,7 +174,17 @@ local function inspectBuild(item,paid)
   local card=rect(scroll,x,y,cellW-6,cellH-6,tile)
   local spec=table.clone(item); spec.piece=kind
   local side=math.min(cellW-14,cellH-28)
-  local holder,pose=art(card,(cellW-6-side)/2,2,side,spec)
+  local holder,pose,frame=art(card,(cellW-6-side)/2,2,side,spec)
+  if paid then
+   frame.ImageTransparency=1
+   local start=holder.Position
+   if not reduced then holder.Position=start+U(0,14) end
+   task.delay(if reduced then 0 else (j-1)*.045,function()
+    if not card.Parent then return end
+    anim(frame,.32,{ImageTransparency=0})
+    anim(holder,.34,{Position=start})
+   end)
+  end
   local angle=0
   local tap=rect(card,0,0,cellW-6,cellH-6,nil,nil,"TextButton"); tap.Text=""
   tap.Activated:Connect(function()
@@ -195,7 +209,7 @@ local function inspect(item,paid)
  local modelBottom=B-135
  local size=math.floor(math.min(W*.87,modelBottom-modelTop))
  local center=Vector2.new(W/2,(modelTop+modelBottom)/2)
- local holder,pose=art(reveal,center.X,center.Y,size,item)
+ local holder,pose,frame=art(reveal,center.X,center.Y,size,item)
  holder.AnchorPoint=Vector2.new(.5,.5)
  local caption=if paid then (if data.cosmetics[item.id]>1 then "REPETIDO   ×"..data.cosmetics[item.id] else "NOVO") else "PRÉVIA"
  label(reveal,caption,14,10,100,20,13,cream,true)
@@ -222,13 +236,16 @@ local function inspect(item,paid)
  local stop=input.InputEnded:Connect(function(io)
   if io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch then drag=nil end
  end)
+ frame.ImageTransparency=1
+ anim(frame,.32,{ImageTransparency=0})
  local started=os.clock()
+ pose(yaw,if reduced then 1 else .05)
  local idle=Run.RenderStepped:Connect(function()
   local t=os.clock()-started
   local ease=if reduced then 1 else math.min(1,t/.55)
   local zoom=1-(1-ease)^3+.12*math.sin(math.pi*ease)
   pose(yaw+(if reduced then 0 else .18*math.sin(t*1.5)-2.4*(1-ease)^3),math.max(.05,zoom))
-  holder.Position=U(center.X,center.Y+(if reduced then 0 else 4*math.sin(t*2)))
+  holder.Position=U(center.X,center.Y+(if reduced then 0 else 4*math.sin(t*2)+32*(1-ease)^2))
  end)
  if paid then
   S.play(if item.rank>=5 then "heavy" else "discover")
@@ -271,7 +288,9 @@ local function openLid(item)
  local color=palette[item.rank]
  local rank=item.rank
  local display=pending.holder
- local center=display.Position
+ local center=pending.center
+ display.Position=center
+ pose(0,1)
  if rank==6 then
   local veil=rect(stage,0,0,W,B,H("060412"),16)
   veil.BackgroundTransparency=1
@@ -302,14 +321,30 @@ local function openLid(item)
   end)
  end
  S.play("chestOpen")
- burst(stage,color,rank)
- if not reduced then
-  timing(.48,function(t)
-   pose(-.21*t,1-.31*t,(1-(1-t)^3))
-  end)
- end
+ -- A quiet opening still shows the hinge and the rarity tint.
+ local frame=pending.frame
+ local light=frame.Ambient
+ local tint=color:Lerp(cream,.45)
+ local emitted=false
+ timing(if reduced then .38 else .66,function(t)
+  local lift=1-(1-t)^3
+  local glow=math.sin(math.pi*t)
+  frame.Ambient=light:Lerp(tint,glow)
+  if reduced then
+   pose(0,1-.17*lift,lift)
+  else
+   pose(-.26*lift,1-.27*lift+.055*glow,lift+.055*math.sin(2*math.pi*t))
+   display.Position=center+U(0,12*lift)
+   if not emitted and t>=.22 then
+    emitted=true
+    burst(stage,color,rank)
+   end
+  end
+ end)
  local flash=rect(stage,0,0,W,B,color,15); flash.BackgroundTransparency=1
- if not reduced then anim(flash,.14,{BackgroundTransparency=.17}); task.wait(.15) end
+ anim(flash,.18,{BackgroundTransparency=if reduced then .88 else .54})
+ anim(frame,.19,{ImageTransparency=1})
+ task.wait(.2)
  stage:Destroy(); pending=nil
  inspect(item,true)
 end
@@ -319,9 +354,23 @@ local function buy(index)
  local box=A.boxes[index]
  local stage=sky(root,trims[box.tier])
  local side=math.min(W*.84,B*.77)
- local holder,pose=art(stage,(W-side)/2,(B-side)/2,side,box)
+ local holder,pose,frame=art(stage,(W-side)/2,(B-side)/2,side,box)
  label(stage,A.categories[box.category].."  /  "..A.tiers[box.tier],10,B-57,W-20,36,18,gold)
- pending={stage=stage,holder=holder,pose=pose}
+ local center=holder.Position
+ pending={stage=stage,holder=holder,pose=pose,frame=frame,center=center}
+ frame.ImageTransparency=1
+ anim(frame,.22,{ImageTransparency=0})
+ -- Keep the chest alive during the server round trip, without predicting a drop.
+ task.spawn(function()
+  local start=os.clock()
+  while stage.Parent and phase=="wait" and not reduced do
+   local t=os.clock()-start
+   local rise=math.sin(t*3)
+   holder.Position=center+U(0,-6*rise)
+   pose(.11*rise,1+.035*rise)
+   Run.RenderStepped:Wait()
+  end
+ end)
  S.play("equip")
  remote:FireServer("box",index)
  task.delay(9,function()

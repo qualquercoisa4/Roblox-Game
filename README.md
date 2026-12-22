@@ -1,3 +1,7 @@
+# Account grant — 2026-12-21
+
+- Creator-authorized one-time credit of 50,000 gems and ownership of the 90 current Atelier cosmetic IDs for TheLegendFoxy157, applied on account load via the existing atomic ledger. No gameplay changes or Dev merge. Main has no functional Atelier yet; ownership will become visible when the shop is released. Publication and live receipt pending.
+
 # Blank Wilds 0.1.65 — Account rewards
 
 - 139 objectives, including twelve new milestones. Keep the old IDs, edges and main path. Recover provable progress on load. Other milestones start tracking on the next action.

@@ -98,5 +98,20 @@ function R.entranceContains(x,y,z,top)
  end
  return y>=R.floor-3 and y<=R.floor+14 and ((x>=264 and x<=286 and z>=-12 and z<=48) or (x>=180 and x<=264 and math.abs(z)<=12))
 end
+-- Walk down a clear aisle before turning toward the tomb. Pillars sit at z = ±35.
+function R.homePath(x,z)
+ local path={}
+ if math.abs(z)>29 then
+  for _,cx in ipairs({-39,1,41}) do
+   if math.abs(x-cx)<6 then
+    x=cx+(if x<cx then -7 else 7)
+    table.insert(path,{x,z})
+   end
+  end
+ end
+ if math.abs(z)>.05 then table.insert(path,{x,0}) end
+ table.insert(path,{-14,0})
+ return path
+end
 return R
 

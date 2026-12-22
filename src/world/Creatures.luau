@@ -66,7 +66,7 @@ local function sight(from,to,exclude,target)
  return not hit or (target and hit.Instance:IsDescendantOf(target))
 end
 -- Anchored, server-authoritative collider; rendering never relies on sleeping rigid bodies.
-local function spawn(kind,at)
+local function spawn(kind,at,buried)
  local cave=kind=="cave_slime"; local abyss=kind=="abyss_slime"; local slime=kind=="slime"; local skeletal=kind=="skeleton" or kind=="frozen_skeleton"
  local m=Instance.new("Model"); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m.Name=if cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
  local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(12,8.6,12) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
@@ -79,6 +79,7 @@ local function spawn(kind,at)
  m:SetAttribute("CreatureLayer",layer)
  local ore=if cave and rng:NextNumber()<.4 then ({"stone","coal","iron_ore"})[rng:NextInteger(1,3)] else nil
  if ore then m:SetAttribute("ContainedOre",ore) end
+ if buried then root.CFrame-=Vector3.yAxis*8;root.CanQuery=false end
  m:SetAttribute("FurVariant",rng:NextNumber()); m:SetAttribute("Motion","idle"); m.Parent=folder
  live[m]={kind=kind,layer=layer,ore=ore,root=root,hp=hp,timer=rng:NextNumber(.4,1.4),air=false,grounded=true,hit=false,alert=0,flee=0,goal=at,dir=Vector3.new(0,0,-1),investigate=nil,recoil=0,velocity=Vector3.zero,feet=at,blocked=0}
  if kind=="frozen_skeleton" then local e=live[m]; e.state="emerge"; e.timer=1.15; root.CanQuery=false; m:SetAttribute("Motion","emerge"); m:SetAttribute("EmergeAt",workspace:GetServerTimeNow()) end
@@ -797,7 +798,9 @@ function M.tick(contexts)
   if e.kind=="forest_king" or e.kind=="mummy" then continue end
   if e.kind=="carnivore" then tickPlant(m,e,players,now,dt); continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
-  local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
+  local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,if e.crypt then e.inArena() else allPlayers,e.layer)
+  if e.crypt and not victim then continue end
+  local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=surface(pos,false,e.kind)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
   -- while airborne over an already loaded chunk so the next landing can resolve.
@@ -818,7 +821,7 @@ function M.tick(contexts)
    move(e,dt,e.velocity,players); m:SetAttribute("Motion","hurt"); continue
   end
   if e.kind=="boar" then motion=boar(e,m,victim,players,dt,now)
-  elseif e.kind=="skeleton" then motion=skeleton(e,m,victim,players,dt,now)
+  elseif e.kind=="skeleton" then motion=skeleton(e,m,victim,if e.crypt then e.inArena() else players,dt,now)
   elseif e.kind=="frozen_skeleton" then motion=frozen(e,m,victim,players,dt,now)
   elseif e.kind=="penguin" then motion=penguin(e,m,victim,players,dt)
   elseif slime then
@@ -987,8 +990,23 @@ function M.tick(contexts)
  end
  for p in pairs(timers) do if not contexts[p] then timers[p]=nil end end
 end
-function M.cryptSkeleton(at,target)
- local e=spawn("skeleton",at); e.alert=30;e.provoked=true;e.investigate=target;e.investigateTime=25;e.crypt=true
- return e.root.Parent
+function M.cryptSkeleton(at,target,inArena)
+ local e=spawn("skeleton",at,true)
+ e.alert=30;e.provoked=true;e.investigate=target;e.investigateTime=25;e.crypt=true;e.inArena=inArena
+ local root=e.root
+ local m=root.Parent
+ live[m]=nil -- no hits, movement or despawn during the climb
+ local center=at+Vector3.yAxis*(root.Size.Y/2)
+ local dir=unit(planar(target-at))
+ local goal=CFrame.lookAt(center,center+dir)
+ root.CFrame=goal-Vector3.yAxis*8
+ m:SetAttribute("Motion","rise")
+ local rise=game:GetService("TweenService"):Create(root,TweenInfo.new(1.15,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{CFrame=goal})
+ rise.Completed:Once(function(status)
+  if status~=Enum.PlaybackState.Completed or not m.Parent or m:GetAttribute("Burrowing") then return end
+  root.CanQuery=true;e.dir=dir;live[m]=e;m:SetAttribute("Motion","idle")
+ end)
+ rise:Play()
+ return m
 end
 return M

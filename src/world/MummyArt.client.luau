@@ -53,14 +53,18 @@ local function build(m,root)
  local label=Instance.new("TextLabel");label.BackgroundColor3=black;label.BackgroundTransparency=.2;label.Size=UDim2.fromScale(1,1);label.Font=Enum.Font.GothamBold;label.TextColor3=gold;label.TextSize=14;label.Parent=gui
  return {rig=rig,draw=function()
   local t=workspace:GetServerTimeNow()
-  local lift=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Stomp") or 0))/.55,0,1))
+  local roar=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Roar") or 0))/1.35,0,1))
+  local cast=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Summon") or 0))/1.45,0,1))
+  local upright=math.clamp(root.CFrame.UpVector.Y,0,1)
+  gui.Enabled=upright>.98 and not m:GetAttribute("Returning")
+  local lift=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Stomp") or 0))/.8,0,1))
   local stride=if m:GetAttribute("Motion")=="walk" then math.sin(t*7) else 0
   local strike=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Strike") or 0))/.96,0,1))
   local cf=root.CFrame*F(0,.12*math.abs(stride),0)
-  torso:PivotTo(cf*A(-strike*.15,stride*.12,0));head:PivotTo(cf*F(0,3+.04*math.sin(t*3),0))
+  torso:PivotTo(cf*A(-strike*.25+roar*.22-lift*.16,stride*.12,0));head:PivotTo(cf*F(0,3+.04*math.sin(t*3),0)*A(.55*roar-.22*cast,0,0))
   for _,s in ipairs({-1,1}) do
    legs[s]:PivotTo(cf*F(s*.68,-.85+math.max(s,0)*lift,0)*A(s*stride*.55+math.max(s,0)*lift,0,0))
-   arms[s]:PivotTo(cf*F(s*1.94,1.69,0)*A(.85-s*stride*.24+strike*.88,-s*strike*.4,s*.09))
+   arms[s]:PivotTo(cf*F(s*1.94,1.69,0)*A(.85*upright-s*stride*.32+strike*1.16+cast*1.55+roar*.85,-s*strike*.4,s*(.09+roar*1.14+cast*.44)))
   end
   label.Text="Múmia  •  "..tostring(math.ceil(m:GetAttribute("Health") or 0)).." / "..m:GetAttribute("MaxHealth")
  end}

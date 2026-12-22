@@ -282,8 +282,9 @@ local function animateSkeleton(e,r,base,motion,dt,now)
   offhand+=1.16-.48*wind-.92*cast+.24*finish
   twist+=.14+.43*wind-.91*cast+.34*finish
   lean+=-.25+.41*wind-.42*cast+.26*finish
- elseif motion=="emerge" then
+ elseif motion=="emerge" or motion=="rise" or motion=="burrow" then
   local reach=1-smooth((now-(e.model:GetAttribute("EmergeAt") or e.motionAt))/1.15)
+  if motion=="burrow" then reach=1-reach end
   arm+=2.35*reach; offhand+=1.72*reach; lean-=.32*reach
  end
  local rise=move*.12*math.sin(phase)^2

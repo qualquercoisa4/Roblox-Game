@@ -1,3 +1,8 @@
+# 0.1.75 — Private mummy encounter revision
+
+- The last living player leaving triggers a roar, burial of surviving summons, a walk around the columns and a return to the closed sarcophagus. A new fight starts at full health. Summoning and stomps have distinct windups, with a faster second phase at 250 HP.
+- Run tests/crypt_encounter.luau and tests/crypt_return.luau with Lune. Live animation and multiplayer validation pending. A dry merge against production 61c6928 reported 13 conflicts, including account rewards. No promotion approved.
+
 # Account grant — 2026-12-21 (private)
 
 - Creator-authorized one-time credit of 50,000 gems and 90 current Atelier cosmetic IDs for TheLegendFoxy157 on account load. Atomic receipt prevents duplicate credit; existing progress, cosmetics counts and prior balances are retained. Published commit `30c46f2cdbfa20a129e9f49f8ac66e91ada19a7f`, Actions run 50951911333 succeeded; live receipt pending player login.

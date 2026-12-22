@@ -16,7 +16,8 @@ function A.new(site,parent,dirty)
  local function atWorld(q) return q+offset end
  local function localAt(q) return q-offset end
  local alive=true
-local world,coffin,lid,boss,awakening,emerging
+local world,lid,boss,awakening,emerging,returning
+local arenaPlayers={}
 local won=site.won==true
 local hazards,states,adds={},{},{}
 local tomb=V(-14,-36,-64)
@@ -111,9 +112,13 @@ local function build()
   part("Inlay",V(0,-35.95,-64+s*9),V(120,.12,1),ink,false)
   part("GoldInlay",V(0,-35.94,-64+s*8),V(120,.12,.4),gold,false)
  end
- coffin=part("Sarcophagus",tomb+V(0,1,0),V(12,2,6),ink,false)
- lid=part("SunLid",tomb+V(0,2.3,0),V(12.4,.65,6.4),gold,false)
- light(lid,32); if won then lid.Position=atWorld(tomb+V(0,1,7)) end
+ part("Sarcophagus",tomb+V(0,.1,0),V(12,.2,6),ink,false)
+ for _,s in ipairs({-1,1}) do
+  part("TombSide",tomb+V(0,1.6,s*2.8),V(12,2.8,.4),ink,false)
+  part("TombEnd",tomb+V(s*5.8,1.6,0),V(.4,2.8,5.2),ink,false)
+ end
+ lid=part("SunLid",tomb+V(0,3.325,0),V(12.4,.65,6.4),gold,false)
+ light(lid,32); if won then lid.Position=atWorld(tomb+V(0,.36,7)) end
  for _,x in ipairs({-44,24,53}) do light(part("Skylight",V(x,-14,-64),V(5,.4,5),gold,false),45) end
 end
 local function hurt(p,h,n)
@@ -139,40 +144,115 @@ local function reward(contributors)
  Buildings.addGenerated(site.id..":reward",{kind="chest",layer="surface",mount="floor",angle=0,p={at.X,at.Y,at.Z},rewards=rewards,ruin=site.id})
  dirty(); Buildings.prepare(at,"surface"); burst(at)
 end
+local function sound(key,pos)
+ local event=game.ReplicatedStorage:FindFirstChild("SurvivalEvent")
+ if event then event:FireAllClients("sfx",key,pos) end
+end
+local function bury()
+ for a in pairs(adds) do
+  local e=Creatures.targets()[a]
+  if not a.Parent or (e and e.deadAt) then adds[a]=nil;continue end
+  a:SetAttribute("Burrowing",true)
+  a:SetAttribute("Motion","burrow")
+  Creatures.targets()[a]=nil
+  local root=a.PrimaryPart
+  root.CanQuery=false
+  local sink=Tween:Create(root,TweenInfo.new(1.15,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{CFrame=root.CFrame-V(0,9,0)})
+  sink.Completed:Once(function() adds[a]=nil;a:Destroy() end)
+  sink:Play()
+ end
+end
+local face=CFrame.lookAt(atWorld(tomb),atWorld(tomb+V(1,0,0)))
+local function pose(root,t)
+ root.CFrame=face*F(0,1.56+2.44*t,0)*CFrame.Angles(math.pi*.5*(1-t),0,0)
+end
 local function awaken()
  awakening=true
- Tween:Create(lid,TweenInfo.new(1.1,Enum.EasingStyle.Quart),{Position=atWorld(tomb+V(0,1,7))}):Play()
+ local slide=Tween:Create(lid,TweenInfo.new(.85,Enum.EasingStyle.Quart),{Position=atWorld(tomb+V(0,3.325,7))})
+ slide.Completed:Once(function()
+  if alive then Tween:Create(lid,TweenInfo.new(.45),{Position=atWorld(tomb+V(0,.36,7))}):Play() end
+ end)
+ slide:Play()
  burst(atWorld(tomb+V(0,3,0)))
  local m=Instance.new("Model");m.Name="Múmia";m:SetAttribute("CreatureKind","mummy");m:SetAttribute("CreatureLayer","surface")
  local hp=500
  m:SetAttribute("Health",hp);m:SetAttribute("MaxHealth",hp)
  local root=part("CreatureRoot",tomb+V(0,3,0),V(4.2,8,3),ink,false,m)
  root.Transparency=1;m.PrimaryPart=root
- local face=CFrame.lookAt(atWorld(tomb),atWorld(tomb+V(1,0,0)))
- local function pose(t)
-  root.CFrame=face*F(0,2+2*t,0)*CFrame.Angles(math.pi*.5*(1-t),0,0)
- end
- pose(0);m.Parent=workspace.WildsCreatures;emerging=m
+ pose(root,0);m.Parent=workspace.WildsCreatures;emerging=m
  task.wait(.9)
  if not alive or not m.Parent then m:Destroy(); return end
  local start=os.clock()
  while alive and m.Parent and os.clock()-start<2.3 do
-  local t=math.min(1,(os.clock()-start)/2.3);pose(t*t*(3-2*t));task.wait()
+  local t=math.min(1,(os.clock()-start)/2.3);pose(root,t*t*(3-2*t));task.wait()
  end
  if not alive or not m.Parent then m:Destroy(); return end
- pose(1);root.CanQuery=true
+ pose(root,1);root.CanQuery=true
  local e={kind="mummy",hp=hp,root=root,layer="surface",feet=atWorld(tomb),crypt=true,dir=V(1,0,0),velocity=Vector3.zero,grounded=true,blocked=0,recoil=0,timer=0,attack=0,call=0}
  e.contributors={}
  e.stomp=os.clock()+5
+ e.call=os.clock()+2
  e.defeat=function()
-  boss=nil;burst(root.Position);reward(e.contributors)
+  boss=nil;bury();burst(root.Position);reward(e.contributors)
  end
  Creatures.targets()[m]=e;boss=m;emerging=nil;awakening=false
+end
+local function retreat(m)
+ local root=m.PrimaryPart
+ m:SetAttribute("Summon",nil)
+ returning=m;boss=nil;Creatures.targets()[m]=nil
+ root.CanQuery=false
+ m:SetAttribute("Returning",true)
+ m:SetAttribute("Motion","idle")
+ m:SetAttribute("Strike",nil);m:SetAttribute("Stomp",nil)
+ m:SetAttribute("Roar",workspace:GetServerTimeNow())
+ sound("kingRoar",root.Position)
+ bury()
+ task.wait(1.35)
+ if not alive then return end
+ local q=localAt(root.Position)
+ m:SetAttribute("Motion","walk")
+ for _,point in ipairs(R.homePath(q.X,q.Z+64)) do
+  local dest=atWorld(V(point[1],-32,point[2]-64))
+  local delta=dest-root.Position
+  if delta.Magnitude<.01 then continue end
+  local dir=delta*V(1,0,1)
+  if dir.Magnitude>.01 then
+   local pivot=Tween:Create(root,TweenInfo.new(.22),{CFrame=CFrame.lookAt(root.Position,root.Position+dir)})
+   pivot:Play();pivot.Completed:Wait()
+   if not alive then return end
+  end
+  local step=Tween:Create(root,TweenInfo.new(delta.Magnitude/10,Enum.EasingStyle.Linear),{CFrame=root.CFrame+delta})
+  step:Play();step.Completed:Wait()
+  if not alive then return end
+ end
+ m:SetAttribute("Motion","idle")
+ local turn=Tween:Create(root,TweenInfo.new(.4),{CFrame=face*F(0,4,0)})
+ turn:Play();turn.Completed:Wait()
+ if not alive then return end
+ local start=os.clock()
+ while alive do
+  local t=math.min(1,(os.clock()-start)/1.6)
+  pose(root,1-t*t*(3-2*t))
+  if t>=1 then break end
+  task.wait()
+ end
+ if not alive then return end
+ m:SetAttribute("Health",m:GetAttribute("MaxHealth"))
+ local raise=Tween:Create(lid,TweenInfo.new(.45),{Position=atWorld(tomb+V(0,3.325,7))})
+ raise:Play();raise.Completed:Wait()
+ if not alive then return end
+ local close=Tween:Create(lid,TweenInfo.new(1,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Position=atWorld(tomb+V(0,3.325,0))})
+ close:Play();close.Completed:Wait()
+ if not alive then return end
+ sound("stoneHit",lid.Position)
+ m:Destroy();returning=nil
 end
 local function chamber(v)
  local q=localAt(v); return q.Y< -15 and q.Y> -40 and math.abs(q.X)<60 and math.abs(q.Z+64)<60
 end
 local function rockfall(m,center)
+ local hit={}
  local q=localAt(center)
  for i=1,7 do
   local angle=(i+math.random())*math.pi/3
@@ -195,7 +275,8 @@ local function rockfall(m,center)
     local c=p.Character
     local r=c and c:FindFirstChild("HumanoidRootPart")
     local h=c and c:FindFirstChildOfClass("Humanoid")
-    if r and h and chamber(r.Position) and ((r.Position-atWorld(at))*V(1,0,1)).Magnitude<=4 then
+    if not hit[p] and r and h and p:GetAttribute("WildsLayer")=="surface" and chamber(r.Position) and ((r.Position-atWorld(at))*V(1,0,1)).Magnitude<=4 then
+     hit[p]=true
      hurt(p,h,18*(1-(c:GetAttribute("WildsDefense") or 0)))
     end
    end
@@ -224,25 +305,43 @@ local function fight(dt,now,targets,playerTarget)
   end
   return
  end
+ if now<(e.recover or 0) then return end
+ if not e.enraged and e.hp<=250 and not e.landing and not e.summon then
+  e.enraged=true
+  m:SetAttribute("Roar",workspace:GetServerTimeNow())
+  m:SetAttribute("Motion","idle")
+  sound("kingRoar",root.Position)
+  e.recover=now+1.35;e.stomp=e.recover
+  return
+ end
  if e.landing then
   if now>=e.landing then
-   e.landing=nil
-   burst(e.feet)
+   e.landing=nil;e.recover=now+.9
+   sound("stoneHit",root.Position);burst(e.feet)
    rockfall(m,playerTarget.root.Position)
   end
   return
  end
- if now>=e.stomp then
-  e.stomp=now+10
-  e.landing=now+.55
+ if not e.summon and now>=e.stomp then
+  e.stomp=now+(if e.hp<=250 then 7 else 10)
+  e.landing=now+.8
   m:SetAttribute("Motion","idle")
   m:SetAttribute("Stomp",workspace:GetServerTimeNow())
   return
  end
- if now>=e.call then
-  e.call=now+8
+ if now>=e.call or e.summon then
   local n=0
-  for a in pairs(adds) do if a.Parent and Creatures.targets()[a] then n+=1 else adds[a]=nil end end
+  for a in pairs(adds) do if a.Parent and not a:GetAttribute("Burrowing") then n+=1 else adds[a]=nil end end
+  if not e.summon then
+   e.call=now+12
+   if n>=4 then return end
+   e.summon=now+.75
+   m:SetAttribute("Motion","idle")
+   m:SetAttribute("Summon",workspace:GetServerTimeNow())
+   return
+  end
+  if now<e.summon then return end
+  e.summon=nil;e.recover=now+.7
   for _,side in ipairs({-1,1}) do
    if n>=4 then break end
    local q=playerTarget.root.Position+V(flat.Z,0,-flat.X)*side*8
@@ -250,12 +349,13 @@ local function fight(dt,now,targets,playerTarget)
    local free=true
    for _,x in ipairs({-39,1,41}) do if math.abs(q.X-x)<5 and math.abs(math.abs(q.Z+64)-35)<5 then free=false end end
    if not free then continue end
-   local pos=atWorld(q); local a=Creatures.cryptSkeleton(pos,playerTarget.root.Position)
+   local pos=atWorld(q); local a=Creatures.cryptSkeleton(pos,playerTarget.root.Position,function() return arenaPlayers end)
    if a then adds[a]=true;n+=1;burst(pos) end
   end
+  return
  end
  if dist>5.5 then
-  Creatures.moveAlly(e,dt,victim.root.Position,10,targets,now);m:SetAttribute("Motion","walk")
+  Creatures.moveAlly(e,dt,victim.root.Position,if e.hp<=250 then 13 else 10,targets,now);m:SetAttribute("Motion","walk")
  else
   root.CFrame=CFrame.lookAt(root.Position,root.Position+flat);m:SetAttribute("Motion","idle")
   if now>=e.attack then
@@ -281,8 +381,8 @@ local function start()
    local v=localAt(r.Position)
    if math.abs(v.Z+64)>70 or v.X< -66 or v.X>250 or v.Y>5 or v.Y< -75 then states[p]=nil;continue end
    if chamber(r.Position) then
-    if not won and not boss and not awakening then awakening=true;task.spawn(awaken) end
-    table.insert(targets,{p=p,root=r,hum=hum,char=c})
+    if not won and not boss and not returning and not awakening then awakening=true;task.spawn(awaken) end
+    table.insert(targets,{p=p,root=r,hum=hum,char=c,layer="surface"})
    end
    local feet=v.Y-hum.HipHeight-r.Size.Y/2-(if hum.RigType==Enum.HumanoidRigType.R6 then 2 else 0)
    for i,x in ipairs(R.rows) do
@@ -296,26 +396,28 @@ local function start()
    if on or feet< -65 then s.falling=false elseif feet> -62 then s.falling=true end
    if n>0 then hurt(p,hum,n) end
   end
-  if #targets==0 and (boss or emerging) then
-   if boss then Creatures.targets()[boss]=nil;boss:Destroy();boss=nil end
-   if emerging then emerging:Destroy();emerging=nil end
-   awakening=false
-   Tween:Create(lid,TweenInfo.new(.35),{Position=atWorld(tomb+V(0,2.3,0))}):Play()
-   for a in pairs(adds) do Creatures.targets()[a]=nil;a:Destroy() end
-   table.clear(adds)
+  arenaPlayers=targets
+  if boss and not boss.Parent then
+   Creatures.targets()[boss]=nil;boss=nil;bury();lid.Position=atWorld(tomb+V(0,3.325,0))
+  elseif boss and #targets==0 then
+   task.spawn(retreat,boss)
   elseif boss then
-   if not boss.Parent then boss=nil;lid.Position=atWorld(tomb+V(0,2.3,0))
-   else
-    local playerTarget=targets[math.random(#targets)]
-    if #targets>0 then for _,a in ipairs(Dead.targets()) do if chamber(a.root.Position) then table.insert(targets,a) end end end
-    fight(dt,now,targets,playerTarget)
+   local playerTarget=targets[1]
+   local nearest=math.huge
+   for _,v in ipairs(targets) do
+    local d=(v.root.Position-boss.PrimaryPart.Position).Magnitude
+    if d<nearest then nearest=d;playerTarget=v end
    end
+   local combatants=table.clone(targets)
+   for _,a in ipairs(Dead.targets()) do if chamber(a.root.Position) then table.insert(combatants,a) end end
+   fight(dt,now,combatants,playerTarget)
   end
  end)
  function instance:destroy()
   alive=false
   connection:Disconnect();leaving:Disconnect()
   if boss then Creatures.targets()[boss]=nil;boss:Destroy() end
+  if returning then returning:Destroy() end
   if emerging then emerging:Destroy() end
   for a in pairs(adds) do Creatures.targets()[a]=nil;a:Destroy() end
   world:Destroy()

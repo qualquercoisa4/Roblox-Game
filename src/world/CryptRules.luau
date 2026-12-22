@@ -58,6 +58,7 @@ function R.entrance(top)
   table.insert(plan.torches,{202,top-depth*34/56+3,10*s,-s})
  end
  box("GateLintel",234,top+11,0,5,2,25)
+ if depth>11 then box("EntranceHeader",179,(halfway+11+top)/2,0,2,depth-11,24,"dark") end
  box("Threshold",239,top-.5,0,6,1,20,"dark")
  level(160,180,-10,10,halfway,{e=true,s=true})
  level(160,180,10,26,halfway,{n=true,s=true})

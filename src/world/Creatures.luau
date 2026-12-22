@@ -367,6 +367,7 @@ end
 function M.hit(m,amount,origin,attacker,weapon)
  local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
  if e.kind=="mummy" then
+  if attacker then e.contributors[tostring(attacker.UserId)]=true end
   e.hp=math.max(0,e.hp-amount);m:SetAttribute("Health",e.hp);m:SetAttribute("HitAt",workspace:GetServerTimeNow())
   if e.hp==0 then
    loot("ancient_skull",1,e.feet+Vector3.new(0,1.5,0));e.defeat();remove(m)

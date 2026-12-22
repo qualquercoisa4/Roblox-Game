@@ -53,12 +53,13 @@ local function build(m,root)
  local label=Instance.new("TextLabel");label.BackgroundColor3=black;label.BackgroundTransparency=.2;label.Size=UDim2.fromScale(1,1);label.Font=Enum.Font.GothamBold;label.TextColor3=gold;label.TextSize=14;label.Parent=gui
  return {rig=rig,draw=function()
   local t=workspace:GetServerTimeNow()
+  local lift=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Stomp") or 0))/.55,0,1))
   local stride=if m:GetAttribute("Motion")=="walk" then math.sin(t*7) else 0
   local strike=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Strike") or 0))/.96,0,1))
   local cf=root.CFrame*F(0,.12*math.abs(stride),0)
   torso:PivotTo(cf*A(-strike*.15,stride*.12,0));head:PivotTo(cf*F(0,3+.04*math.sin(t*3),0))
   for _,s in ipairs({-1,1}) do
-   legs[s]:PivotTo(cf*F(s*.68,-.85,0)*A(s*stride*.55,0,0))
+   legs[s]:PivotTo(cf*F(s*.68,-.85+math.max(s,0)*lift,0)*A(s*stride*.55+math.max(s,0)*lift,0,0))
    arms[s]:PivotTo(cf*F(s*1.94,1.69,0)*A(.85-s*stride*.24+strike*.88,-s*strike*.4,s*.09))
   end
   label.Text="Múmia  •  "..tostring(math.ceil(m:GetAttribute("Health") or 0)).." / "..m:GetAttribute("MaxHealth")

@@ -187,7 +187,7 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end
+   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end
   end)
  end
 end
@@ -274,7 +274,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(e.slots)) end; return true
+ if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end; return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
@@ -328,7 +328,7 @@ end
 function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
- if m~=expected or not e or live[id]~=m or not near(e,30) then return nil end
+ if m~=expected or not e or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
  return Kit.id(e.skin,e.kind) or e.kind
 end
 function B.demolish(point,canDrop,expected)
@@ -352,11 +352,16 @@ local function chest(id)
  if e and openChests[player]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
 end
 function B.chestState(id)
- local e=chest(id); return e and e.slots
+ local e=chest(id); return e and ChestRules.contents(e,player)
 end
 function B.transfer(id,bag,options)
  local e=chest(id)
  if not e then return false end
+ if e.rewards then
+  if not ChestRules.claim(Items,bag,e,player,options) then return false end
+  Achievements.record(player,"ruin_accessory")
+  return true
+ end
  local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
  local accessory=e.ruin and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
  if not ChestRules.transfer(Items,bag,e.slots,options) then return false end

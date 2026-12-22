@@ -1,3 +1,7 @@
+# 0.1.75 — Private catacomb update
+
+- Sealed entrance gaps. The 500 HP mummy resets on an empty arena, surrounds players with skeletons and triggers falling rocks. New victory chests in front of the tomb reserve one random accessory per contributor. Studio playtest and private deployment unverified.
+
 # 0.1.75 — Individually crafted Atelier construction pieces (private candidate)
 
 - Every owned construction kit unlocks its own separate item IDs and crafting recipes at the workbench. All unlocked sets coexist; no global skin selection, no hammer toggle. Materials and output quantities match the underlying piece. The inventory, recipe guide, placement preview and dismantling preserve each variant. Old buildings retain their saved appearance; old active construction preferences are retired without removing rewards.

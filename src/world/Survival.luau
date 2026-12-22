@@ -144,7 +144,7 @@ local function armor()
  player:SetAttribute("WildsAttackFactor",attackFactor(player)); ArmorModels.applyBracelet(c,stats.bracelet)
  c:SetAttribute("WildsDefense",stats.defense); c:SetAttribute("WildsArmorSet",stats.set or "")
  c:SetAttribute("WildsSmasherFactor",stats.smasher); c:SetAttribute("WildsDetectionFactor",stats.detection)
- c:SetAttribute("WildsManaRegenFactor",stats.mana); c:SetAttribute("WildsAmmoSave",stats.ammo); c:SetAttribute("WildsExtraMinions",stats.minions)
+ c:SetAttribute("WildsManaRegenFactor",stats.mana); c:SetAttribute("WildsBowRate",stats.cadence); c:SetAttribute("WildsAmmoSave",stats.ammo); c:SetAttribute("WildsExtraMinions",stats.minions)
  local boots,gloves,cloak=false,false,false
  for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do local id=inventory.gear[key]; boots=boots or id=="trail_boots"; gloves=gloves or id=="excavation_gloves"; cloak=cloak or id=="old_cloak" end
  if boots or gloves or cloak or inventory.gear.accessory1 or inventory.gear.accessory2 or inventory.gear.accessory3 or inventory.gear.accessory4 then Achievements.record(player,"accessory_wear") end
@@ -561,7 +561,7 @@ local function consumeAmmo(p,id)
 end
 local function fireBow(target,aim,preferred)
  local p=player; local c=p.Character; local hr=root(); local def,slot=selected(); if not hr or not c or not def or not def.ranged or #arrows>=100 then return end
- local factor=attackFactor(p)
+ local factor=attackFactor(p)*(c:GetAttribute("WildsBowRate") or 1)
  local ammo=if type(preferred)=="string" and Items.bowDamage(slot.id,preferred) and Inv.amount(inventory,preferred)>0 then preferred else nil
  if not ammo then for _,id in ipairs(Items.Arrows) do if Inv.amount(inventory,id)>0 then ammo=id; break end end end
  if not ammo then message("Sem flechas."); return end

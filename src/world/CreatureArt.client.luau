@@ -317,11 +317,11 @@ local function animateCarnivore(e,rig,motion,dt,now)
  local clock=now+e.seed
  local winding=motion=="windup"
  local biting=motion=="bite"
- local wanted=if winding then .27+.77*smooth(e.motionAge/.62) elseif motion=="lunge" then .94
+ local wanted=if winding then .27+.77*smooth(e.motionAge/.62) elseif (motion=="lunge" or motion=="chase") then .94
   elseif biting then .015 elseif motion=="retract" then .18 else .13+math.sin(clock*2)*.053
  rig.open=ease(rig.open,wanted,if biting then 38 else 12,dt)
  local toss=if biting then math.sin(math.min(e.motionAge/.18,1)*math.pi) else 0
- local tilt=if dead then .95 elseif winding then .17 elseif motion=="lunge" then -.34 else -.15
+ local tilt=if dead then .95 elseif winding then .17 elseif (motion=="lunge" or motion=="chase") then -.34 else -.15
  e.tilt=ease(e.tilt or -.15,tilt,10,dt)
  local head=e.pose*CFrame.Angles(e.tilt+.17*toss+.16*e.recoil,0,.65*e.death+.082*math.sin(clock*1.6))
  local snapped=biting and e.motionAge>=.04

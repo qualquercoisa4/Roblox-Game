@@ -259,7 +259,7 @@ assert(Ach.completed(progress).boots_run and Ach.revealed(Ach.byId.cloak_hide,Ac
 assert(Ach.completed(Ach.new(progress)).ruin_accessory)
 print("New hidden ruin and accessory achievement paths passed")
 
-assert(Items.bowDamage("wood_bow","arrow_stone")==4 and Items.bowDamage("wood_bow","arrow_iron")==7 and Items.bowDamage("wood_bow","arrow_tusk")==10)
+assert(Items.bowDamage("wood_bow","arrow_stone")==6 and Items.bowDamage("wood_bow","arrow_iron")==9 and Items.bowDamage("wood_bow","arrow_tusk")==12)
 assert(Items.bowDamage("wood_bow","wood")==nil)
 local ammoBag=Inv.new(Items,nil); Inv.add(Items,ammoBag,"arrow_stone",16); assert(Inv.consume(ammoBag,"arrow_stone",1) and Inv.amount(ammoBag,"arrow_stone")==15); assert(not Inv.consume(ammoBag,"arrow_stone",16))
 local arrowRecipes={}; for _,r in ipairs(Recipes) do arrowRecipes[r.id]=r end
@@ -268,7 +268,7 @@ assert(arrowRecipes.wood_bow.cost.wood and arrowRecipes.wood_bow.cost.fur)
 local bprog=Ach.new({version=5,earned={journey=true,bench=true}}); assert(Ach.add(bprog,"bow_craft",1)); assert(Ach.add(bprog,"bow_shot",1)); assert(Ach.add(bprog,"bow_hit",1)); assert(Ach.completed(bprog).bow_hit)
 print("Bow damage, ammo consumption, recipes and achievements passed")
 
-assert(Items.bowDamage("wood_bow","arrow_abissalite")==9)
+assert(Items.bowDamage("wood_bow","arrow_abissalite")==11)
 assert(Items.bowConfig("arrow_abissalite").Draw<Items.Bow.Draw and Items.bowConfig("arrow_abissalite").Speed>Items.Bow.Speed)
 assert(Items.maulDamage(0)==24 and Items.maulDamage(4)==24 and Items.maulDamage(4.01)==12 and Items.maulDamage(20)==12 and Items.maulDamage(20.01)==0)
 local crystalRecipes={}; for _,r in ipairs(Recipes) do crystalRecipes[r.id]=r end
@@ -382,11 +382,22 @@ assert(normal.damage<hard.damage and hard.damage<extreme.damage)
 assert(normal.push<hard.push and hard.push<extreme.push)
 print("Discard owner lock and alternating abyssal landing patterns passed")
 
+assert(Combat.Plant.Speed==12 and Combat.Plant.Range==24 and Combat.Plant.Contact==1.2)
+assert(Items.AbyssSpore.Damage==10 and Items.Definitions.abyss_staff.damage==10)
+do
+ local attrs={WildsArmorSet="heavy",WildsMaulAt=20,WildsMaulDuration=1}
+ function attrs:GetAttribute(k) return self[k] end
+ assert(Combat.pushFactor(attrs,20.5)==.5 and Combat.pushFactor(attrs,22)==1)
+ attrs.WildsFlailPhase="out"
+ assert(Combat.pushFactor(attrs,22)==.5)
+ attrs.WildsArmorSet="iron"
+ assert(Combat.pushFactor(attrs,22)==1)
+end
 assert(Combat.plantEligible(20,3,false,false))
 assert(not Combat.plantEligible(20,3,true,false))
-assert(not Combat.plantEligible(24,3,false,false))
+assert(not Combat.plantEligible(25,3,false,false))
 assert(not Combat.plantEligible(10,3,false,true))
-assert(Combat.plantDamage(1,0)==90 and Combat.plantDamage(1,.5)==45)
+assert(Combat.plantDamage(1,0)==30 and Combat.plantDamage(1,.5)==15)
 assert(Items.Bee.Range==28 and Items.Bee.MarkRelease==32 and Items.Bee.Seek==70)
 local hosts=0
 for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do
@@ -535,7 +546,7 @@ do
 local I=require("../src/shared/Items")
 local Inv=require("../src/shared/Inventory")
 local Recipes=require("../src/shared/Recipes")
-local expected={iron=.13,heavy=.20,rogue=.10,mage=.08,hunter=.07,necro=.04}
+local expected={iron=.13,heavy=.25,rogue=.10,mage=.08,hunter=.07,necro=.04}
 local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
 for _,key in ipairs(I.ArmorOrder) do
  if key=="desert" then continue end
@@ -545,8 +556,8 @@ for _,key in ipairs(I.ArmorOrder) do
  for _,slot in ipairs({"head","chest","legs"}) do assert(I.canEquip(s[slot],slot)); local found=false; for _,r in ipairs(Recipes) do if r.output==s[slot] then found=true; for id in pairs(r.cost) do assert(I.Definitions[id],id) end end end; assert(found,s[slot]) end
 end
 local function stats(k) local s=I.ArmorSets[k]; return I.gearStats({head=s.head,chest=s.chest,legs=s.legs}) end
-near(stats("heavy").smasher,1.1); near(I.smasherDamage(22,"iron_flail",1.1),24.2); near(I.smasherDamage(40,"ancestral_fists",1.1),44); near(I.smasherDamage(12,"iron_sword",1.1),12)
-near(stats("rogue").detection,.75); near(stats("mage").mana,1.3); near(stats("hunter").ammo,.1); assert(stats("necro").minions==1)
+near(stats("heavy").smasher,1.15); near(I.smasherDamage(22,"iron_flail",1.1),24.2); near(I.smasherDamage(40,"ancestral_fists",1.1),44); near(I.smasherDamage(12,"iron_sword",1.1),12)
+near(stats("rogue").detection,.75); near(stats("mage").mana,1.4); near(stats("hunter").ammo,.2); near(stats("hunter").cadence,1.1); near(stats("rogue").move,1.1); assert(stats("necro").minions==1)
 assert(I.sparesAmmo(.1,.099) and not I.sparesAmmo(.1,.1) and not I.sparesAmmo(0,0))
 assert(I.gearStats({head="witch_hat",chest="necro_mantle",legs="scrap_boots"}).set==nil)
 print("Six armor sets, recipes, mixed pieces and 3/3 bonuses OK")

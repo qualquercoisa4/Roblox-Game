@@ -1,3 +1,8 @@
+# 0.1.75 — Private adjustable pillars and class balance
+
+- Lock the base, aim up or down and confirm a 1–22.4 stud pillar. The server fits the height below overhead floors and saves it. Test with Lune using tests/pillar_height.luau.
+- Heavy iron gains defense, damage and knockback resistance during attacks. Scrap clothing gains movement speed. Hunter gear saves more ammo and speeds up bows and crossbows. Increased wood bow damage and mage regeneration, reduced abyss spore damage. Carnivores chase within 24 studs of their resting head while attached to the canopy. Studio playtest pending.
+
 # 0.1.75 — Private ruin spacing and masonry update
 
 - New desert layouts shuffle sites, target one courtyard per 120 desert chunks (one minimum from 30) and leave at least 384 studs between new courtyards and caches. Existing layouts and looted chests remain intact. Snow and sandstone masonry use separate surface heights. Run tests/ruin_faces.luau with Lune. Studio visual and performance checks pending.

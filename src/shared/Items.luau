@@ -15,15 +15,15 @@ Items.Definitions={
  flip_flops={name="Chinelos de dedo",kind="armor",max=1,model="flip_flops",slot="legs",defense=0,description="+15% de velocidade de movimento."},
  ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.22,impact=.05,reach=7.4,vertical=5.5,dual=true,description="Golpes rápidos, com faíscas mesmo sem atingir alvos. Acertos consecutivos no mesmo inimigo aumentam a cadência em 5%, até 50%."},
  frost_staff={name="Cajado de Geada",kind="weapon",max=1,model="frost_staff",magic=true,damage=2,interval=1/6,description="Segure o ataque para disparar seis bolas de neve por segundo. 5 mana/s; lentidão de 20%, não cumulativa."},
- abyss_staff={name="Orbe Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=12,interval=.45,description="Um foco cristalino de invocação. Cria esferas luminosas que orbitam o jogador e disparam esporos; uma esfera por espaço de lacaio."},
+ abyss_staff={name="Orbe Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=10,interval=.45,description="Um foco cristalino de invocação. Cria esferas luminosas que orbitam o jogador e disparam esporos; uma esfera por espaço de lacaio."},
  climbing_hook={name="Gancho de escalada",kind="tool",max=1,model="climbing_hook",grapple=true,description="Dispare a corrente contra o chão, paredes ou teto. Puxa rapidamente e fixa o jogador. Use novamente ou pule para soltar; solte durante a puxada para conservar o impulso."},
  thread={name="Linha",kind="material",max=99,model="thread"},
  iron_chain={name="Corrente de ferro",kind="material",max=99,model="iron_chain"},
  iron_hook={name="Gancho de ferro",kind="material",max=99,model="iron_hook"},
  snowball={name="Bola de neve",kind="material",max=99,model="snowball",description="Material obtido de esqueletos congelados."},
- heavy_helmet={name="Elmo de ferro pesado",kind="armor",max=1,model="heavy_helmet",slot="head",defense=0.06},
- heavy_chestplate={name="Peitoral de ferro pesado",kind="armor",max=1,model="heavy_chestplate",slot="chest",defense=0.08},
- heavy_leggings={name="Perneiras de ferro pesado",kind="armor",max=1,model="heavy_leggings",slot="legs",defense=0.06},
+ heavy_helmet={name="Elmo de ferro pesado",kind="armor",max=1,model="heavy_helmet",slot="head",defense=0.08},
+ heavy_chestplate={name="Peitoral de ferro pesado",kind="armor",max=1,model="heavy_chestplate",slot="chest",defense=0.09},
+ heavy_leggings={name="Perneiras de ferro pesado",kind="armor",max=1,model="heavy_leggings",slot="legs",defense=0.08},
  scrap_hood={name="Capuz de gambiarra",kind="armor",max=1,model="scrap_hood",slot="head",defense=0.03},
  scrap_mantle={name="Manto de gambiarra",kind="armor",max=1,model="scrap_mantle",slot="chest",defense=0.04},
  scrap_boots={name="Botas de gambiarra",kind="armor",max=1,model="scrap_boots",slot="legs",defense=0.03},
@@ -64,7 +64,7 @@ Items.Definitions={
  wood_crossbow={name="Besta de madeira",kind="weapon",max=1,model="wood_crossbow",damage=5,ranged=true,crossbow=true,description="Carregue com um toque e dispare com outro. Usa as mesmas flechas do arco."},
  arrow_abissalite={name="Flecha de Abissalita",kind="ammo",max=99,model="arrow_abissalite",damage=8,description="Flecha cristalina leve, com preparação rápida, alta velocidade e trajetória mais reta."},
  abissalite_maul={name="Marreta de Abissalita",kind="weapon",max=1,model="abissalite_maul",damage=24,slam=true,description="Golpe pesado no chão. Causa 24 de dano no impacto e 12 na onda de choque."},
- wood_bow={name="Arco de madeira",kind="weapon",max=1,model="wood_bow",damage=1,ranged=true,description="Dispara flechas após puxar a corda. O dano do arco é somado ao da munição."},
+ wood_bow={name="Arco de madeira",kind="weapon",max=1,model="wood_bow",damage=3,ranged=true,description="Dispara flechas após puxar a corda. O dano do arco é somado ao da munição."},
  arrow_stone={name="Flecha de pedra",kind="ammo",max=99,model="arrow_stone",damage=3,description="Munição comum para arcos."},
  arrow_iron={name="Flecha de ferro",kind="ammo",max=99,model="arrow_iron",damage=6,description="Flecha com ponta de ferro."},
  arrow_tusk={name="Flecha de presa",kind="ammo",max=99,model="arrow_tusk",damage=9,description="Flecha com ponta afiada de presa de javali."},
@@ -78,7 +78,7 @@ Items.Definitions={
  stone_doorframe={name="Moldura de porta de pedra",kind="placeable",max=64,model="stone_doorframe"},
  stone_window={name="Parede de pedra com janela",kind="placeable",max=64,model="stone_window"},
  stone_triangle={name="Parede triangular de pedra",kind="placeable",max=64,model="stone_triangle"},
- stone_pillar={name="Pilar de pedra",kind="placeable",max=64,model="stone_pillar"},
+ stone_pillar={name="Pilar de pedra",kind="placeable",max=64,model="stone_pillar",description="Fixe a base, mire para cima ou para baixo e confirme a altura. Máximo de duas paredes."},
  stone_stairs={name="Escada de pedra",kind="placeable",max=64,model="stone_stairs"},
  stone_ramp={name="Rampa de pedra",kind="placeable",max=64,model="stone_ramp"},
  excavation_gloves={name="Luvas de escavação",kind="accessory",max=1,model="excavation_gloves",description="Aumentam em 30% a velocidade de uso de ferramentas."},
@@ -138,7 +138,7 @@ Items.Definitions={
  wood_ramp={name="Rampa de madeira",kind="placeable",max=64,model="wood_ramp"},
  wood_stairs={name="Escada de madeira",kind="placeable",max=64,model="wood_stairs"},
  wood_triangle={name="Parede triangular",kind="placeable",max=64,model="wood_triangle"},
- wood_pillar={name="Pilar de madeira",kind="placeable",max=64,model="wood_pillar"},
+ wood_pillar={name="Pilar de madeira",kind="placeable",max=64,model="wood_pillar",description="Fixe a base, mire para cima ou para baixo e confirme a altura. Máximo de duas paredes."},
  wood_table={name="Mesa de madeira",kind="placeable",max=32,model="wood_table"},
  wood_chair={name="Cadeira de madeira",kind="placeable",max=32,model="wood_chair"},
  chest={name="Baú",kind="placeable",max=64,model="chest"},
@@ -158,7 +158,7 @@ Items.FastCrossbow={Draw=.46,Cooldown=.25,Speed=195,Gravity=15,Life=2.6}
 Items.Magic={Max=50,Cost=5,Interval=.55,Speed=105,Range=90,Pierce=2,Regen=6,RegenDelay=1.2}
 Items.ImprovisedMagic={Cost=4,Interval=.80,Speed=46,Range=48,Pierce=1,Radius=.46,Search=24,Cone=.65,Turn=1.9,Wobble=.22}
 Items.FrostMagic={Cost=5/6,Interval=1/6,Speed=74,Range=48,Pierce=1,Radius=.32,Slow=.20,SlowTime=.5}
-Items.AbyssSpore={Speed=88,Range=48,Pierce=1,Radius=.30,Damage=12,Interval=.8}
+Items.AbyssSpore={Speed=88,Range=48,Pierce=1,Radius=.30,Damage=10,Interval=.8}
 Items.Grapple={Range=70,Speed=88,ShotSpeed=190,ReleaseTime=.65,ArrivalRadius=.5}
 function Items.magicConfig(id) return if id=="improvised_staff" then Items.ImprovisedMagic elseif id=="frost_staff" then Items.FrostMagic elseif id=="abyss_staff" then Items.AbyssSpore else Items.Magic end
 function Items.rubyFactor(stacks) return 1+.05*math.clamp(stacks or 0,0,10) end
@@ -202,7 +202,7 @@ Items.SoulSpecies={
  skeleton={name="Esqueleto",hp=24,damage=9,reach=5,period=1.1,speed=11},
  frozen_skeleton={name="Esqueleto congelado",hp=20,damage=9,reach=22,period=1.6,speed=10},
  boar={name="Javali",hp=16,damage=12,reach=5,period=1.5,speed=17},
- carnivore={name="Planta carnívora",hp=48,damage=90,reach=6,period=2.8,speed=9},
+ carnivore={name="Planta carnívora",hp=48,damage=30,reach=6,period=1.2,speed=12},
  bee={name="Enxame",hp=12,damage=3,reach=4,period=1.15,speed=19},
 }
 function Items.soulStats(kind)
@@ -214,10 +214,10 @@ function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Defin
 Items.ArmorSets={
  desert={name="Conjunto do deserto",bonus="+20% de velocidade na areia",head="sunglasses",chest="tank_top",legs="flip_flops"},
  iron={name="Armadura de ferro",bonus="+3 pontos percentuais de defesa",head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"},
- heavy={name="Ferro pesado",bonus="+10% de dano Smasher",head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"},
- rogue={name="Roupa de gambiarra",bonus="-25% de distância de detecção",head="scrap_hood",chest="scrap_mantle",legs="scrap_boots"},
- mage={name="Gambiarra mística",bonus="+30% de regeneração de mana",head="witch_hat",chest="witch_mantle",legs="witch_boots"},
- hunter={name="Roupa de caçador",bonus="10% de chance de poupar munição",head="leaf_hood",chest="scout_vest",legs="light_boots"},
+ heavy={name="Ferro pesado",bonus="+15% de dano Smasher e -50% de repulsão recebida durante ataques pesados",head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"},
+ rogue={name="Roupa de gambiarra",bonus="-25% de distância de detecção e +10% de velocidade de movimento",head="scrap_hood",chest="scrap_mantle",legs="scrap_boots"},
+ mage={name="Gambiarra mística",bonus="+40% de regeneração de mana",head="witch_hat",chest="witch_mantle",legs="witch_boots"},
+ hunter={name="Roupa de caçador",bonus="20% de chance de poupar munição e +10% de cadência com arcos e bestas",head="leaf_hood",chest="scout_vest",legs="light_boots"},
  necro={name="Conjunto de ossos",bonus="+1 lacaio ativo",head="bone_mask",chest="necro_mantle",legs="necro_boots"},
 }
 Items.ArmorOrder={"iron","heavy","rogue","mage","hunter","necro","desert"}
@@ -239,7 +239,7 @@ function Items.gearStats(gear)
  for _,slot in ipairs({"head","chest","legs"}) do local d=Items.Definitions[gear[slot]]; if d and d.slot==slot then defense+=d.defense or 0 end end
  local active=nil; for _,key in ipairs(Items.ArmorOrder) do if Items.setCount(gear,key)==3 then active=key; break end end
  if active=="iron" then defense+=.03 end
- return {defense=math.clamp(defense,0,.8),set=active,move=1+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.1 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.3 else 1,ammo=if active=="hunter" then .1 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
+ return {defense=math.clamp(defense,0,.8),set=active,move=1+(if active=="rogue" then .1 else 0)+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.15 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.4 else 1,cadence=if active=="hunter" then 1.1 else 1,ammo=if active=="hunter" then .2 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
 end
 function Items.moveSpeed(stats,onSand) return stats.move+(if onSand then stats.sand else 0) end
 function Items.smasherDamage(amount,weapon,factor)
@@ -265,7 +265,7 @@ function Items.info(id)
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
  if d.slam then table.insert(lines,if id=="stone_maul" then "Onda de choque: repulsão sem dano" else "Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
  if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" elseif id=="frost_staff" then "Mana: 5 por segundo" elseif id=="improvised_staff" then "Mana: 4 por disparo" else "Mana: 5 por disparo") end
- if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif id=="abyss_staff" then table.insert(lines,"1 esfera por espaço · 12 dano por esporo") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
+ if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif id=="abyss_staff" then table.insert(lines,"1 esfera por espaço · 10 dano por esporo") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if id=="frost_staff" then table.insert(lines,"6 disparos/s") elseif d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end
  if id=="arrow_abissalite" then table.insert(lines,"Preparação rápida") end
  if d.kind=="tool" then

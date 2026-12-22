@@ -131,11 +131,12 @@ end
 local function spawn(id,e)
  if live[id] then return end
  local ruinWall=e.ruin and (e.kind=="stone_wall" or e.kind=="stone_doorframe")
- local m=Shapes.make(e.kind,nil,if ruinWall then e.angle or 0 else nil); m.Name=id
+ local m=Shapes.make(e.kind,nil,if ruinWall then e.angle or 0 else nil,e.height); m.Name=id
  local skin=Skins.buildKind(e.kind) and Atelier.items[e.skin]
  -- Only compress validated catalog poses. Retain custom repaints and
  -- inverted saves verbatim. Clients reconstruct the original on load failure.
- if not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
+ if e.height then m:SetAttribute("PillarHeight",e.height) end
+ if not e.height and not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
   and Bank.available("construction","build_"..e.kind) then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   compact(m)
@@ -293,14 +294,14 @@ function B.place(k,point,options)
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
  local hit=aim(point); if not hit then return false end
  local layer=player:GetAttribute("WildsLayer") or "surface"
- local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer)
+ local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer,options.height)
  if not c then return false end
  local x,z=math.floor(c.p.X/64),math.floor(c.p.Z/64)
  if Layers.underground(layer) then
   local gen=if layer=="deep" then Deep else Caves
   if not gen.has(x,z) then return false end
   local f,h=gen.height(c.p.X,c.p.Z)
-  if c.p.Y+Shapes.sizes[k].Y>f+h-.25 then return false end
+  if c.p.Y+(c.height or Shapes.sizes[k].Y)>f+h-.25 then return false end
  elseif not Chunk.has(x,z) or not Chunk.land(x,z) then return false end
  local half=Shapes.sizes[k]*.5
  local rot=CFrame.Angles(0,c.angle,0)
@@ -310,7 +311,7 @@ function B.place(k,point,options)
   if Layers.underground(layer) and not (if layer=="deep" then Deep else Caves).has(cx,cz) then return false end
  end end
  local id=Http:GenerateGUID(false)
- local e={kind=k,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
+ local e={kind=k,height=c.height,p={c.p.X,c.p.Y,c.p.Z},angle=c.angle,center={c.center.X,c.center.Y,c.center.Z},moduleAngle=c.moduleAngle,layer=layer,mount=c.mount,inverted=c.inverted,support=c.support and c.support.Name or nil}
  if variant then e.skin=variant.skin end
  if k=="chest" then e.slots=table.create(27,false) end
  if k=="painting_landscape" then

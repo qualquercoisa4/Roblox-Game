@@ -35,10 +35,10 @@ function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and
 function B.isFence(k) return Fence.is(k) end
 function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
-function B.make(kind,icon,ruinAngle)
+function B.make(kind,icon,ruinAngle,pillarHeight)
  local variant=Kit.items[kind]
  if variant then
-  local model=B.make(variant.base,icon)
+  local model=B.make(variant.base,icon,nil,pillarHeight)
   require(RS:WaitForChild("CosmeticVisuals")).build(model,require(RS:WaitForChild("Atelier")).items[variant.skin])
   model.Name=kind; return model
  end
@@ -148,8 +148,10 @@ function B.make(kind,icon,ruinAngle)
    end
   else game:GetService("CollectionService"):AddTag(canvas,"WildsPaintingCanvas") end
  elseif kind=="wood_pillar" then
-  box("Post",0,1.4,0,.48,if stone then 2.32 else 2.8,.48,dark)
-  for _,y in ipairs({.12,2.68}) do box("Capital",0,y,0,.64,.24,.64,pale) end
+  local h=(pillarHeight or 11.2)/S
+  local cap=math.min(.24,h*.22)
+  box("Post",0,h/2,0,.48,h-2*cap,.48,dark)
+  for _,y in ipairs({cap/2,h-cap/2}) do box("Capital",0,y,0,.64,cap,.64,pale) end
  elseif kind=="wood_table" then
   box("Top",0,.92,0,1.70,.13,1.05,wood)
   for _,x in ipairs({-.68,.68}) do for _,z in ipairs({-.36,.36}) do box("Leg",x,.44,z,.14,.88,.14,dark) end end

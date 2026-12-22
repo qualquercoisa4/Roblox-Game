@@ -38,9 +38,9 @@ local function half(k,a)
  local s=Shapes.sizes[k]; local c,n=math.abs(math.cos(a)),math.abs(math.sin(a))
  return V((s.X*c+s.Z*n)/2,s.Y/2,(s.X*n+s.Z*c)/2)
 end
-local function intersects(p,k,a,o,ok,oa,eps)
+local function intersects(p,k,a,o,ok,oa,eps,h1,h2)
  local s,t=Shapes.sizes[k],Shapes.sizes[ok]
- if p.Y+s.Y<=o.Y+eps or o.Y+t.Y<=p.Y+eps then return false end
+ if p.Y+(h1 or s.Y)<=o.Y+eps or o.Y+(h2 or t.Y)<=p.Y+eps then return false end
  local A,C=basis(a),basis(oa); local delta=o-p
  for _,axis in ipairs({A.RightVector,A.LookVector,C.RightVector,C.LookVector}) do
   local x=(s.X*math.abs(axis:Dot(A.RightVector))+s.Z*math.abs(axis:Dot(A.LookVector)))/2
@@ -75,11 +75,17 @@ local function conflict(p,k,a,o,ok,oa,inv,oinv)
  if floor(k) and ramp(ok) then return conflict(o,ok,oa,p,k,a,oinv,inv) end
  return intersects(p,k,a,o,ok,oa,.10)
 end
-local function clear(character,p,k,a,support,inverted)
+local function clear(character,p,k,a,support,inverted,height)
  local hr=character and character:FindFirstChild("HumanoidRootPart")
  if not hr or (hr.Position-p).Magnitude>32 then return false end
  local size=Shapes.sizes[k]
+ if height then size=V(size.X,height,size.Z) end
  for _,m in ipairs(nearby(p,38)) do
+  local other=m:GetAttribute("PillarHeight")
+  if height or other then
+   if m~=support and intersects(p,k,a,base(m),kind(m),yaw(m),.14,height,other) then return false end
+   continue
+  end
   if m~=support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) then return false end
   if m==support and conflict(p,k,a,base(m),kind(m),yaw(m),inverted,m:GetAttribute("BuildInverted")==true) and not (k=="wood_pillar" or Shapes.isTorch(k) or Shapes.isPainting(k)) then return false end
  end
@@ -117,7 +123,9 @@ local function terrain(character,p,k,a,layer,snapped)
  end
  return p
 end
-function R.candidate(character,k,hit,step,inverted,layer)
+R.minPillar=1
+R.maxPillar=2*H
+function R.candidate(character,k,hit,step,inverted,layer,requested)
  k=Shapes.canonical(k)
  if not Shapes.sizes[k] or not hit or type(step)~="number" or step%1~=0 or step<0 or step>23 then return nil end
  local hr=character and character:FindFirstChild("HumanoidRootPart")
@@ -269,10 +277,24 @@ function R.candidate(character,k,hit,step,inverted,layer)
   elseif hit.Instance==workspace.Terrain and n.Y>.78 then p=terrain(character,p,k,a,layer,false); support=nil
   else return nil end
  end
- if not p or not clear(character,p,k,a,support,inverted) then
+ local height
+ if p and k=="wood_pillar" then
+  if mount=="floor" then p=y(p,p.Y-.06) end
+  height=requested or H
+  if type(height)~="number" or not (height>=R.minPillar and height<=R.maxPillar) then return nil end
+  -- Stop at the underside of the lowest overlapping deck, even during preview.
+  for _,m in ipairs(nearby(p,38)) do
+   local o,ok=base(m),kind(m)
+   if floor(ok) and o.Y>p.Y and intersects(p,k,a,o,ok,yaw(m),.01,height) then
+    height=math.min(height,o.Y-p.Y)
+   end
+  end
+  if height<R.minPillar then return nil end
+ end
+ if not p or not clear(character,p,k,a,support,inverted,height) then
   if flushFallback and clear(character,flushFallback,k,a,support,inverted) then p=flushFallback else return nil end
  end
- return {p=p,angle=a,center=center or p,support=support, mount=mount,inverted=k=="wood_triangle" and inverted==true,moduleAngle=if center and support then (support:GetAttribute("ModuleAngle") or yaw(support)) else a}
+ return {height=height,p=p,angle=a,center=center or p,support=support, mount=mount,inverted=k=="wood_triangle" and inverted==true,moduleAngle=if center and support then (support:GetAttribute("ModuleAngle") or yaw(support)) else a}
 end
 function R.fencePreview(m,c,k)
  for _,p in ipairs(m:GetChildren()) do if p.Name=="FencePreviewRail" or (k=="wood_fence" and p.Name=="Rail") then p:Destroy() end end

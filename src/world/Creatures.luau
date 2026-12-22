@@ -267,7 +267,7 @@ end
 local function plantTarget(e,players)
  local target,best=nil,math.huge
  for _,p in ipairs(players) do
-  local pos=p.root.Position; local delta=pos-e.base; local dist=planar(delta).Magnitude
+  local pos=p.root.Position; local delta=pos-e.rest; local dist=delta.Magnitude
   if dist<best and dist<=plantCfg.Range*(p.char:GetAttribute("WildsDetectionFactor") or 1) and Combat.plantEligible(dist,delta.Y,plantWet(p),p.p:GetAttribute("WildsGameMode")=="free") and sight(e.root.Position,pos,{e.root.Parent,e.host},p.char) then
    target,best=p,dist
   end
@@ -279,11 +279,7 @@ local function plantPose(e,at,toward)
  e.root.CFrame=CFrame.lookAt(at,at+e.dir)
  e.feet=at-Vector3.new(0,e.root.Size.Y*.5,0)
 end
-local function plantState(m,e,state,now,duration)
- e.state=state; e.startAt=now; e.untilAt=now+duration
- m:SetAttribute("Motion",state)
-end
-local function tickPlant(m,e,players,now)
+local function tickPlant(m,e,players,now,dt)
  if e.deadAt then
   local t=math.clamp((now-e.deadAt)/.85,0,1)
   plantPose(e,e.deathFrom:Lerp(e.deathTo,t*t),e.deathTo+e.dir)
@@ -297,47 +293,27 @@ local function tickPlant(m,e,players,now)
  local close=false
  for _,p in ipairs(players) do if (p.root.Position-e.base).Magnitude<156 then close=true; break end end
  if not close then remove(m); return end
- local state=e.state
- if state=="idle" then
-  local target=plantTarget(e,players)
-  local bob=Vector3.new(math.sin(now*1.7+e.anchor.X)*.45,math.sin(now*2)*.35,math.cos(now*1.5+e.anchor.Z)*.40)
-  plantPose(e,e.rest+bob,if target then target.root.Position else e.rest+e.dir)
-  if target and now>=e.untilAt and (e.rootedUntil or 0)<=now then
-   e.target=target.p; plantState(m,e,"windup",now,plantCfg.Windup)
-  end
- elseif state=="windup" then
-  local target=plantTarget(e,players)
-  if not target or target.p~=e.target or (e.rootedUntil or 0)>now then plantState(m,e,"idle",now,.5); return end
-  plantPose(e,e.rest+Vector3.new(0,2.3*math.clamp((now-e.startAt)/plantCfg.Windup,0,1),0),target.root.Position)
-  if now>=e.untilAt then
-   e.from=e.root.Position
-   local aim=target.root.Position; local dir=unit(planar(aim-e.from))
-   local goal=aim-dir*1.2+Vector3.new(0,.3,0)
-   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={m,e.host,target.char}; q.RespectCanCollide=true; q.IgnoreWater=true
-   local travel=goal-e.from; local hit=workspace:Raycast(e.from,travel,q)
-   e.goal=if hit then e.from+travel.Unit*math.max(0,hit.Distance-2.2) else goal
-   plantState(m,e,"lunge",now,plantCfg.Lunge)
-  end
- elseif state=="lunge" then
-  local t=math.clamp((now-e.startAt)/plantCfg.Lunge,0,1)
-  plantPose(e,e.from:Lerp(e.goal,1-(1-t)^2),e.goal+e.dir)
-  if now>=e.untilAt then
-   for _,p in ipairs(players) do
-    local pos=p.root.Position
-    if p.p==e.target and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and (pos-e.root.Position).Magnitude<=5.5 and sight(e.root.Position,pos,{m,e.host},p.char) and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0) then
-     p.p:SetAttribute("WildsMobHitUntil",now+.85)
-     p.hum:TakeDamage(Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0))
-    end
-   end
-   plantState(m,e,"bite",now,plantCfg.Bite)
-  end
- elseif state=="bite" then
-  if now>=e.untilAt then e.from=e.root.Position; plantState(m,e,"retract",now,plantCfg.Retract) end
- elseif state=="retract" then
-  local t=math.clamp((now-e.startAt)/plantCfg.Retract,0,1)
-  plantPose(e,e.from:Lerp(e.rest,t*t*(3-2*t)),e.rest+e.dir)
-  if now>=e.untilAt then plantState(m,e,"idle",now,plantCfg.Recovery) end
+ local target=plantTarget(e,players)
+ local goal=if target then target.root.Position else e.rest
+ local extension=goal-e.rest
+ if extension.Magnitude>plantCfg.Range then goal=e.rest+extension.Unit*plantCfg.Range end
+ local at=e.root.Position
+ local delta=goal-at
+ if (e.rootedUntil or 0)<=now and delta.Magnitude>.001 then
+  at+=delta.Unit*math.min(delta.Magnitude,dt*plantCfg.Speed)
  end
+ plantPose(e,at,if target then target.root.Position else at+e.dir)
+ for _,p in ipairs(players) do
+  local pos=p.root.Position
+  if (pos-at).Magnitude<=5.5 and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0)
+   and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and sight(at,pos,{m,e.host},p.char) then
+   p.p:SetAttribute("WildsMobHitUntil",now+plantCfg.Contact)
+   p.hum:TakeDamage(Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0))
+   e.bitingUntil=now+.18
+  end
+ end
+ local motion=if now<(e.bitingUntil or 0) then "bite" elseif target then "chase" else "idle"
+ if e.state~=motion then e.state=motion;m:SetAttribute("Motion",motion) end
 end
 local function scanPlants(players,now)
  if now<nextPlantScan then return end
@@ -519,7 +495,7 @@ local function boar(e,m,victim,players,dt,now)
  if state=="charge" and e.recoil<=0 and speed>0 then
   for _,p in ipairs(players) do
    if attack(e,m,p,5,now,4.5) then
-    if not p.ally then p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass) end; e.state="recover"; e.timer=1.45; break
+    if not p.ally then p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass*Combat.pushFactor(p.root.Parent,workspace:GetServerTimeNow())) end; e.state="recover"; e.timer=1.45; break
    end
   end
  end
@@ -798,7 +774,7 @@ local function tickLandingWaves(dt,players,now)
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
      v.hum:TakeDamage(w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
-     if not v.ally then v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass) end
+     if not v.ally then v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass*Combat.pushFactor(v.root.Parent,workspace:GetServerTimeNow())) end
     end
    elseif dist<previous-2.5 then w.hit[v.p]=true end
   end
@@ -819,7 +795,7 @@ function M.tick(contexts)
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
   if e.kind=="forest_king" or e.kind=="mummy" then continue end
-  if e.kind=="carnivore" then tickPlant(m,e,players,now); continue end
+  if e.kind=="carnivore" then tickPlant(m,e,players,now,dt); continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,allPlayers,e.layer); local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=surface(pos,false,e.kind)

@@ -750,6 +750,7 @@ local function attack(target,screen)
   local launcher=slots[selected].id=="tree_launcher"
   local ammo=if launcher then (if ammoCount("wood")>0 then "wood" else nil) elseif d.ranged then chosenAmmo() else nil
   if d.ranged and not ammo then showNotice(if launcher then "Sem madeira." else "Sem flechas."); return end
+  if d.ranged and not launcher and player.Character then factor*=player.Character:GetAttribute("WildsBowRate") or 1 end
   local cooldown=if d.grapple then .18 else d.interval or (if d.summon then Items.Bee.Interval elseif d.magic then Items.Magic.Interval else Items.bowConfig(ammo,slots[selected].id).Cooldown)
   if os.clock()-lastSwing<(if d.magic and slots[selected].id=="frost_staff" then cooldown/(player.Character and player.Character:GetAttribute("WildsUseFactor") or 1)-.015 else cooldown/factor) then return end
   if d.crossbow and player.Character then local at=player.Character:GetAttribute("WildsCrossbowReadyAt"); if type(at)=="number" and workspace:GetServerTimeNow()<at then return end end
@@ -797,7 +798,7 @@ end
 local rotation=0
 local inverted=false
 RS:WaitForChild("FreeModeEvent").OnClientEvent:Connect(function(action) if action=="invert" then inverted=not inverted end end)
-local preview,placementPoint
+local preview,placementPoint,pillar
 local rotateButton=button(gui,"Girar 15° [R]",UDim2.new(.5,-65,1,-120),UDim2.fromOffset(130,32))
 local invertButton=button(gui,"Inverter [X]",UDim2.new(.5,70,1,-120),UDim2.fromOffset(105,32)); invertButton.Visible=false
 invertButton.Activated:Connect(function() inverted=not inverted end)
@@ -816,11 +817,20 @@ local function aimedScreen()
  local cam=workspace.CurrentCamera
  return if UIS.TouchEnabled and cam then cam.ViewportSize*.5 else UIS:GetMouseLocation()
 end
+local function pitch(screen)
+ local ray=workspace.CurrentCamera:ViewportPointToRay(screen.X,screen.Y)
+ return math.asin(math.clamp(ray.Direction.Y,-1,1))
+end
+local function pillarSize(screen)
+ if not pillar then return BuildRules.minPillar end
+ local h=pillar.initial+(pitch(screen)-pillar.pitch)*28
+ return math.clamp(math.round(h*10)/10,BuildRules.minPillar,BuildRules.maxPillar)
+end
 local lastPreview=0
 Run.RenderStepped:Connect(function()
  if not placing() then
   if preview then preview:Destroy(); preview=nil end
-  rotateButton.Visible=false; invertButton.Visible=false; placementPoint=nil; return
+  rotateButton.Visible=false; invertButton.Visible=false; placementPoint=nil; pillar=nil; return
  end
  rotateButton.Visible=true
  if os.clock()-lastPreview<.08 then return end
@@ -834,8 +844,11 @@ Run.RenderStepped:Connect(function()
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.5; p.Material=Enum.Material.SmoothPlastic end end
   preview.Parent=workspace
  end
- local hit=getPoint(aimedScreen())
- local c=hit and BuildRules.candidate(player.Character,base,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface")
+ if pillar and pillar.kind~=kind then pillar=nil end
+ local screen=aimedScreen()
+ local hit=if pillar then pillar.hit else getPoint(screen)
+ local height=pillarSize(screen)
+ local c=hit and BuildRules.candidate(player.Character,base,hit,rotation,inverted,player:GetAttribute("WildsLayer") or "surface",height)
  placementPoint=c and hit.Position or nil
  if not hit then
   for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.Transparency=1 end end
@@ -845,6 +858,18 @@ Run.RenderStepped:Connect(function()
    preview:Destroy(); preview=Models.make(kind,true); preview.Name="StationPreview"; preview:SetAttribute("PreviewKind",kind); preview:SetAttribute("InvertedPreview",inverted and BuildModels.canonical(kind)=="wood_triangle")
    if inverted and BuildModels.canonical(kind)=="wood_triangle" then BuildRules.apply(preview,{p=Vector3.zero,angle=0,inverted=true}) end
    preview.Parent=workspace
+  end
+  if BuildModels.canonical(base)=="wood_pillar" then
+   local h=if c then c.height else height
+   if preview:GetAttribute("PillarHeight")~=h then
+    preview:Destroy()
+    preview=BuildModels.make(kind,true,nil,h)
+    preview.Name="StationPreview"
+    preview:SetAttribute("PreviewKind",kind)
+    preview:SetAttribute("InvertedPreview",false)
+    preview:SetAttribute("PillarHeight",h)
+    preview.Parent=workspace
+   end
   end
   preview:PivotTo(if c then BuildRules.frame(c) else CFrame.new(hit.Position)*CFrame.Angles(0,rotation*math.pi/12,0))
   if BuildModels.isFence(base) then
@@ -933,6 +958,23 @@ acceptDemolish.Activated:Connect(function()
 end)
 local function useWorld(screen)
  if confirmToken or not ready() or open then return end
+ if placing() and BuildModels.canonical(slots[selected].id)=="wood_pillar" then
+  local kind=slots[selected].id
+  if pillar and pillar.kind~=kind then pillar=nil end
+  local point=if UIS.TouchEnabled then aimedScreen() else screen
+  local hit=if pillar then pillar.hit else getPoint(point)
+  local c=hit and BuildRules.candidate(player.Character,kind,hit,rotation,false,player:GetAttribute("WildsLayer") or "surface",pillarSize(point))
+  if not c then showNotice("Encaixe inválido.");return end
+  if not pillar then
+   local start=BuildRules.candidate(player.Character,kind,hit,rotation,false,player:GetAttribute("WildsLayer") or "surface",11.2)
+   pillar={kind=kind,hit=hit,pitch=pitch(point),initial=if start then start.height else c.height}
+   showNotice("Base fixa. Mire para ajustar a altura e confirme. Troque de item para cancelar.")
+  else
+   request("place",hit.Position,{step=rotation,height=c.height})
+   pillar=nil;rotation=0
+  end
+  return
+ end
  local clicked=getPoint(screen)
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
  if clicked and not (slot and BuildModels.isHammer(slot.id)) then

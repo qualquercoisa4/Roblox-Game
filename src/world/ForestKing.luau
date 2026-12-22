@@ -1,5 +1,6 @@
 -- Authoritative Forest King encounter. Approved motion timeline drives damage windows.
 local RS=game:GetService("ReplicatedStorage")
+local Combat=require(RS:WaitForChild("CombatRules"))
 local Players=game:GetService("Players")
 local Http=game:GetService("HttpService")
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
@@ -170,7 +171,7 @@ local function hurt(v,kind,at,knock)
  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65)
  local damage=math.floor(DM[kind]*DM_SCALE[e.rank]+.5)
  v.h:TakeDamage(damage*(1-math.clamp(v.c:GetAttribute("WildsDefense") or 0,0,.8)))
- if knock and v.h.Health>0 then v.root:ApplyImpulse((unit(flat(v.root.Position-at))*knock+V(0,knock*.6,0))*v.root.AssemblyMass) end
+ if knock and v.h.Health>0 then v.root:ApplyImpulse((unit(flat(v.root.Position-at))*knock+V(0,knock*.6,0))*v.root.AssemblyMass*Combat.pushFactor(v.root.Parent,workspace:GetServerTimeNow())) end
  return true
 end
 local function area(list,kind,at,radius,knock)
@@ -406,7 +407,7 @@ function B.tick(contexts,dt)
    else releaseGrab(); clip("grab_miss") end
   elseif e.grab and crossed(t,.85) then
    local v=e.grab
-   if v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) then hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=e.dir*50+V(0,68,0) end; releaseGrab()
+   if v.root.Parent and v.p.Character==v.c and v.h.Health>0 and allowed(v.p) then hurt(v,"grab",e.pos,0); if v.h.Health>0 then v.root.AssemblyLinearVelocity=(e.dir*50+V(0,68,0))*Combat.pushFactor(v.c,workspace:GetServerTimeNow()) end; releaseGrab()
    else releaseGrab(); clip("grab_miss") end
   end
   if e.clip=="grab" and t>=2 then releaseGrab(); clip("idle") end

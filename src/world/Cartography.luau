@@ -9,7 +9,7 @@ local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local event=Instance.new("RemoteEvent"); event.Name="CartographyEvent"; event.Parent=RS
 local Map={}
-local record,bounds,owner,ready,oldExploration
+local record,bounds,ready
 local states={}
 local function layer(p) return p:GetAttribute("WildsLayer") or "surface" end
 local function inside(x,z,which)
@@ -52,24 +52,8 @@ local function discover(s,which,x,z)
   if dx*dx+dz*dz<=radius*radius then sample(s,which,ix+dx,iz+dz) end
  end end
 end
-local function migrate(s,budget)
- if not s.old then return end
- local step=s.data.step
- for _=1,budget do
-  local entry=s.old[s.oldIndex]
-  if not entry then s.old=nil; s.data.migrated=true; return end
-  local cx,cz=entry[1],entry[2]
-  local x,z=math.floor(cx*64/step),math.floor(cz*64/step)
-  local nx,nz=math.ceil((cx+1)*64/step)-x,math.ceil((cz+1)*64/step)-z
-  local i=s.oldCell
-  sample(s,"surface",x+i%nx,z+math.floor(i/nx))
-  s.oldCell+=1
-  if s.oldCell>=nx*nz then s.oldCell=0; s.oldIndex+=1 end
- end
-end
-function Map.init(r,uid,isReady)
- record=r; bounds=r.layout.bounds; owner=uid; ready=isReady
- oldExploration=table.clone(r.layout.explored or {})
+function Map.init(r,_,isReady)
+ record=r; bounds=r.layout.bounds; ready=isReady
 end
 function Map.add(p,saved)
  local data=type(saved.cartography)=="table" and saved.cartography or nil
@@ -87,20 +71,10 @@ function Map.add(p,saved)
  data.treasures=type(data.treasures)=="table" and data.treasures or {}
  saved.cartography=data
  local s={data=data,preview={surface={},cave={},deep={}},dirty={surface={},cave={},deep={}},gateDirty=true,lastRequest=-10}
- if not data.migrated and p.UserId==owner then
-  local old={}
-  for k,tile in pairs(oldExploration) do
-   local tx,tz=k:match("^(-?%d+):(-?%d+)$")
-   if tx and tz then
-    tx,tz=tonumber(tx),tonumber(tz)
-    for i=0,1023 do
-     local n=tonumber(tile:sub(math.floor(i/4)+1,math.floor(i/4)+1),16) or 0
-     if bit32.band(n,bit32.lshift(1,i%4))~=0 then table.insert(old,{tx*32+i%32,tz*32+math.floor(i/32)}) end
-    end
-   end
-  end
-  s.old=old; s.oldIndex=1; s.oldCell=0
- else data.migrated=true end
+ -- Protected generation chunks include undiscovered sites. Only actual
+ -- player discovery contributes pixels to the personal map.
+ data.migrated=true
+ if not data.activeTreasure or not data.treasures[data.activeTreasure] then data.activeTreasure=nil end
  states[p]=s
 end
 function Map.reveal(p,admin)
@@ -129,27 +103,21 @@ function Map.marked(p,id)
 end
 function Map.treasure(p)
  local s=states[p]; if not s or not ready(p) then return false end
- local choices={}
- local candidates=table.clone((record.layout.snowRuins or {}).sites or {})
- for _,site in ipairs((record.layout.desertStructures or {}).crypts or {}) do table.insert(candidates,site) end
- local available={}
- for _,entry in pairs(record.buildings or {}) do
-  if entry.ruin and entry.kind=="chest" then for _,slot in ipairs(entry.slots or {}) do if slot then available[entry.ruin]=true;break end end end
- end
- for _,site in ipairs(candidates) do if not s.data.treasures[site.id] and available[site.id] then table.insert(choices,site) end end
- if #choices==0 then return false end
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
- if root then
-  local here=root.Position
-  table.sort(choices,function(a,b)
-   local da=(a.x-here.X)^2+(a.z-here.Z)^2
-   local db=(b.x-here.X)^2+(b.z-here.Z)^2
-   return da>db
-  end)
+ if not root then return false end
+ local best,distance=nil,math.huge
+ for _,site in ipairs((record.layout.desertStructures or {}).crypts or {}) do
+  local dx,dz=site.x+239-root.Position.X,site.z-root.Position.Z
+  local d=dx*dx+dz*dz
+  if not site.won and not s.data.treasures[site.id] and d>64^2 and d<distance then
+   best,distance=site,d
+  end
  end
- local site=choices[1]
- s.data.treasures[site.id]={site.x,site.z}
- event:FireClient(p,"treasures",s.data.treasures,{site.x,site.z})
+ if not best then return false end
+ local at={best.x+239,best.z}
+ s.data.treasures[best.id]=at
+ s.data.activeTreasure=best.id
+ event:FireClient(p,"treasures",{[best.id]=at},at)
  return true
 end
 function Map.remove(p) states[p]=nil end
@@ -187,7 +155,8 @@ event.OnServerEvent:Connect(function(p,action)
  event:FireClient(p,"init",s.data.step,bounds)
  sendTiles(p,"surface",displayedTiles(s,"surface")); sendTiles(p,"cave",displayedTiles(s,"cave")); sendTiles(p,"deep",displayedTiles(s,"deep"))
  event:FireClient(p,"gates",s.data.gates)
- event:FireClient(p,"treasures",s.data.treasures)
+ local id=s.data.activeTreasure
+ event:FireClient(p,"treasures",if id then {[id]=s.data.treasures[id]} else {})
  s.dirty={surface={},cave={},deep={}}; s.gateDirty=false
 end)
 function Map.tick()
@@ -221,7 +190,6 @@ function Map.tick()
    end
    local look=root.CFrame.LookVector
    table.insert(markers,{id=p.UserId,name=p.DisplayName,x=at.X,z=at.Z,layer=which,dx=look.X,dz=look.Z})
-   migrate(s,64)
   end
  end
  for p,s in pairs(states) do

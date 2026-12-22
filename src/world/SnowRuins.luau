@@ -45,7 +45,7 @@ local function make(site,old,record,rng)
   if extra then for key,value in pairs(extra) do e[key]=value end end
   Buildings.addGenerated(id,e)
  end
- for _,part in ipairs(Rules.blueprint()) do put(site.id..":v2:"..part.key,part.kind,part.x,part.y,part.z,part.angle) end
+ for _,part in ipairs(Rules.blueprint()) do put(site.id..":v2:"..part.key,part.kind,part.x,part.y,part.z,part.angle,if part.wall then {mount="wall",support=site.id..":v2:"..part.wall} else nil) end
  if old then
   -- Move existing chests without refreshing any slots. Demolished chests stay demolished.
   for i,id in ipairs(chestIds) do
@@ -60,6 +60,24 @@ local function make(site,old,record,rng)
 end
 function M.init(record)
  local layout=record.layout
+ if layout.snowRuins and (layout.snowRuins.version==2 or layout.snowRuins.version==3) then
+  sites=layout.snowRuins.sites
+  for _,site in ipairs(sites) do
+   local prefix=site.id..":v2:"
+   for _,part in ipairs(Rules.blueprint()) do
+    if not part.wall then continue end
+    local id=prefix..part.key
+    local e=record.buildings[id]
+    local wall=record.buildings[prefix..part.wall]
+    if e and e.kind=="torch" and e.ruin==site.id and wall and wall.ruin==site.id then
+     Buildings.relocateGenerated(id,site.id,{site.x+part.x,site.y+part.y,site.z+part.z})
+     e.mount="wall"; e.support=prefix..part.wall; e.angle=part.angle
+    end
+   end
+  end
+  layout.snowRuins.version=Rules.Version
+  return true
+ end
  if layout.snowRuins and layout.snowRuins.version==Rules.Version then sites=layout.snowRuins.sites; return false end
  History.refresh(record)
  local old=layout.snowRuins

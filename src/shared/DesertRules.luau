@@ -1,8 +1,13 @@
 -- Additive, deterministic region sites. Historic chunks are never selected.
-local D={Version=3,RuinEvery=30}
-function D.ruinCandidate(seed,cx,cz)
- local n=bit32.band(bit32.bxor(seed,cx*73856093,cz*19349663,937111),0x7fffffff)
- return math.floor((n*48271)%2147483647)%D.RuinEvery==0
+local D={Version=4,RuinEvery=30,CacheDistance=6}
+function D.quota(desertChunks)
+ return math.floor(desertChunks/D.RuinEvery)
+end
+function D.farFromRuins(x,z,sites)
+ for _,s in ipairs(sites) do
+  if (x-s.x)^2+(z-s.z)^2<(64*D.CacheDistance)^2 then return false end
+ end
+ return true
 end
 function D.cryptQuota(size,ruins) return ruins.quota(size) end
 function D.footprint(cx,cz,crypt)

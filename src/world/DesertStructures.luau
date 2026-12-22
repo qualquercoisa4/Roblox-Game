@@ -85,7 +85,7 @@ local function cacheChest(site,rng)
  Buildings.addGenerated(site.id..":chest",{kind="chest",p={site.x,site.y+.28,site.z},angle=0,layer="surface",mount="floor",ruin=site.id,slots=slots})
 end
 function D.init(r,onDirty)
- record=r; dirty=onDirty
+ record=r; dirty=onDirty; byChunk={}
  local old=r.layout.desertStructures
  if old and old.version==Rules.Version then
   sites=old.ruins;crypts=old.crypts;caches=old.caches or {}
@@ -94,7 +94,30 @@ function D.init(r,onDirty)
   for _,site in ipairs(caches) do reserve(site,false) end
  else
   History.refresh(r)
-  sites={};crypts={};caches={};r.layout.desertStructures={version=Rules.Version,ruins=sites,crypts=crypts,caches=caches}
+  -- Retain saved IDs, exhausted sites and crypt progress. Older revisions
+  -- could discard the layout while leaving the generated chest in the save.
+  sites=old and old.ruins or {}
+  crypts=old and old.crypts or {}
+  caches=old and old.caches or {}
+  for _,s in ipairs(crypts) do reserve(s,true) end
+  for _,list in ipairs({sites,caches}) do for _,s in ipairs(list) do reserve(s,false) end end
+  local ids={}
+  for id,e in pairs(r.buildings or {}) do
+   if e.kind=="chest" and e.ruin and id==e.ruin..":chest" then table.insert(ids,id) end
+  end
+  table.sort(ids)
+  for _,id in ipairs(ids) do
+   local e=r.buildings[id]
+   local family,x,z=e.ruin:match("^(%a+):(%-?%d+):(%-?%d+)$")
+   if (family=="sandstone" or family=="desertcache") and not byChunk[key(x,z)] then
+    local small=family=="desertcache"
+    local s={id=e.ruin,cx=tonumber(x),cz=tonumber(z),cache=small,
+     x=e.p[1]-(if small then 0 else 1),z=e.p[3]+(if small then 0 else 9),y=e.p[2]-.28}
+    table.insert(if small then caches else sites,s)
+    reserve(s,false)
+   end
+  end
+  r.layout.desertStructures={version=Rules.Version,ruins=sites,crypts=crypts,caches=caches}
   local b=r.layout.bounds;local w=b.maxX-b.minX+1;local h=b.maxZ-b.minZ+1
   local total=w*h
   -- Same world-size quota as the snow ruins, independently of sandstone ruins.
@@ -103,6 +126,7 @@ function D.init(r,onDirty)
   local function gcd(a,b) while b~=0 do a,b=b,a%b end;return a end
   while gcd(stride,total)~=1 do stride+=2 end
   for j=0,total-1 do
+   if #crypts>=Rules.cryptQuota(r.size,Snow) then break end
    local i=(offset+j*stride)%total;local cx,cz=b.minX+i%w,b.minZ+math.floor(i/w)
    if Chunk.biome(cx*64+32,cz*64+32)=="desert" then
     local site=crypt(cx,cz)
@@ -110,22 +134,50 @@ function D.init(r,onDirty)
    end
    if j%512==511 then task.wait() end
   end
-  for cx=b.minX,b.maxX do
-   for cz=b.minZ,b.maxZ do
-    if Rules.ruinCandidate(r.seed,cx,cz) and Chunk.biome(cx*64+32,cz*64+32)=="desert" then
-     local site=ruin(cx,cz)
-     if site then table.insert(sites,site);reserve(site,false);createChest(site,rng) end
+  -- Count the biome first. Traverse a seeded permutation until enough
+  -- actual dry, safe courtyards have passed all footprint checks.
+  local candidates={}
+  for j=0,total-1 do
+   local i=(offset+j*stride)%total
+   local x,z=b.minX+i%w,b.minZ+math.floor(i/w)
+   if Chunk.land(x,z) and Chunk.biome(x*64+32,z*64+32)=="desert" then
+    table.insert(candidates,{x,z})
+   end
+   if j%512==511 then task.wait() end
+  end
+  local target=Rules.quota(#candidates)
+  for i,p in ipairs(candidates) do
+   if #sites>=target then break end
+   local s=ruin(p[1],p[2])
+   if s then table.insert(sites,s); reserve(s,false); createChest(s,rng) end
+   if i%64==0 then task.wait() end
+  end
+  -- Independent cache locations must clear every courtyard, even across dunes.
+  local cursor=#candidates
+  local function nextCache()
+   while cursor>0 do
+    local p=candidates[cursor]; cursor-=1
+    if cursor%128==0 then task.wait() end
+    if fresh(p[1],p[2]) and Rules.farFromRuins(p[1]*64+32,p[2]*64+32,sites) then
+     local s=cache(p[1],p[2])
+     if s then return s end
     end
    end
-   if cx%8==0 then task.wait() end
   end
-  -- The LAB's small cache is separate from each larger courtyard. It is
-  -- available only when neighbouring pristine desert has a safe footprint.
- for _,site in ipairs(sites) do
-   for _,offset in ipairs({{3,0},{0,3},{-3,0},{0,-3},{4,0},{0,4},{-4,0},{0,-4}}) do
-    local target=cache(site.cx+offset[1],site.cz+offset[2])
-    if target then table.insert(caches,target);reserve(target,false);cacheChest(target,rng);break end
+  for i,s in ipairs(caches) do
+   if not Rules.farFromRuins(s.x,s.z,sites) then
+    local dest=nextCache()
+    if not dest then break end
+    dest.id=s.id
+    Buildings.relocateGenerated(s.id..":chest",s.id,{dest.x,dest.y+.28,dest.z})
+    byChunk[key(s.cx,s.cz)]=nil
+    caches[i]=dest; reserve(dest,false)
    end
+  end
+  while #caches<#sites do
+   local dest=nextCache()
+   if not dest then break end
+   table.insert(caches,dest); reserve(dest,false); cacheChest(dest,rng)
   end
  end
  for _,site in ipairs(crypts) do for _,p in ipairs(Rules.footprint(site.cx,site.cz,true)) do History.note(r.layout,"surface",p[1],p[2],0) end end
@@ -152,6 +204,14 @@ function D.decorate(cx,cz,entry)
  if site.cx~=cx or site.cz~=cz then return end
  for _,obj in ipairs(entry.folder:GetChildren()) do
   if obj.Name:lower():find("cactus") then local p=obj:GetPivot().Position;if math.abs(p.X-site.x)<27 and math.abs(p.Z-site.z)<35 then obj:Destroy() end end
+ end
+ if not site.depth then
+  local radius=if site.cache then 9 else 25
+  local low=site.y
+  for x=-radius,radius,5 do for z=-radius,radius,5 do
+   low=math.min(low,Chunk.height(site.x+x,site.z+z))
+  end end
+  site.depth=math.max(if site.cache then 4 else 6,site.y-low+3)
  end
  if site.cache then Art.cache(entry.folder,site) else Art.build(entry.folder,site) end
 end

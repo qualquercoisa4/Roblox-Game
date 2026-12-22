@@ -67,9 +67,9 @@ function R.entrance(top)
  level(264,284,10,26,floor,{n=true,s=true})
  level(264,284,-10,10,floor,{s=true,w=true})
  level(180,264,-10,10,floor,{w=true,e=true})
- table.insert(plan.torches,{170,halfway+3,10,1})
+ table.insert(plan.torches,{170,halfway+3,-10,1})
  table.insert(plan.torches,{222,(halfway+floor)/2+3,26,1})
- table.insert(plan.torches,{274,floor+3,45,-1})
+ table.insert(plan.torches,{274,floor+3,46,-1})
  return plan
 end
 -- Clip to the one regenerated terrain chunk, preserving everything outside.

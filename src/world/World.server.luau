@@ -89,7 +89,7 @@ local function capture(player)
    sea,depth=Water.sample(p)
    if sea and depth>=2 and p.Y<=sea+2 then Achievements.record(player,if Chunk.land(cx,cz) then "river_swim" else "ocean") end
   end
-		if player:GetAttribute("WildsFlying") or hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
+		if math.abs(root.AssemblyLinearVelocity.Y)<1 or player:GetAttribute("WildsFlying") or hum.FloorMaterial~=Enum.Material.Air or (sea and depth>=2 and p.Y<=sea+2) then
 			local saveAt=if crypt then Desert.entry(crypt) else p
    positions[tostring(player.UserId)]={saveAt.X,saveAt.Y,saveAt.Z}
    if player.UserId==ownerId then lastPos=positions[tostring(player.UserId)]; layer=which end
@@ -314,7 +314,7 @@ local function loadPlayer(player)
  local uid=tostring(player.UserId)
  local saved=members[uid] or (if player.UserId==ownerId then {inventory=config.inventory,position=config.position,health=config.health,layer=layer} else {})
  local position=spawn.Position; local which="surface"
- if player.UserId==ownerId and not members[uid] then saved.position=lastPos end
+ if player.UserId==ownerId and not saved.position then saved.position=lastPos end
  if type(saved.position)=="table" then
   local p=Vector3.new(table.unpack(saved.position)); if safePosition(p) then position=p; which=Layers.fromY(p.Y) end
  end
@@ -356,11 +356,20 @@ local function loadPlayer(player)
  Cartography.add(player,saved)
  player.RespawnLocation=spawn
  local first=true
- local function respawn() if player.Parent and readyPlayers[player] then player:LoadCharacter() end end
+ local loading=false
+ local function respawn()
+  if not player.Parent or not readyPlayers[player] then return end
+  loading=true
+  local ok,err=pcall(function() player:LoadCharacterAsync() end)
+  loading=false
+  if not ok then warn("Character load failed",err) end
+ end
  player.CharacterAdded:Connect(function(character)
   local hum=character:WaitForChild("Humanoid",10)
   local root=character:WaitForChild("HumanoidRootPart",10)
-  if not hum or not root or not readyPlayers[player] then return end
+  -- CharacterAdded fires before Roblox finishes placing the avatar at SpawnLocation.
+  while loading and player.Parent and character==player.Character do task.wait() end
+  if not hum or not root or not readyPlayers[player] or player.Character~=character then return end
   hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
   local initial=first; first=false
   root.Anchored=true
@@ -373,7 +382,10 @@ local function loadPlayer(player)
   end
   local base=if initial then joinPosition else spawn.Position
   local stand=base+Vector3.new(0,math.max(3,hum.HipHeight+root.Size.Y*.5),0)
+  if initial and saved.flying and config.freeWorld and position.Y>stand.Y then stand=position end
   character:PivotTo(CFrame.new(stand))
+  root.AssemblyLinearVelocity=Vector3.zero
+  root.AssemblyAngularVelocity=Vector3.zero
   pcall(function() player:RequestStreamAroundAsync(stand,5) end)
   if character~=player.Character or not root.Parent then return end
   updateVisibility(player,root.Position,player:GetAttribute("WildsLayer") or "surface")
@@ -384,7 +396,7 @@ local function loadPlayer(player)
   healths[uid]=hum.Health
   hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
   hum.Died:Connect(function()
-   if player.Character~=character then return end
+   if player.Character~=character or not readyPlayers[player] or not player.Parent or closing then return end
    player:SetAttribute("WildsSpawnReady",false)
    Survival.resetHunger(player)
    local at=spawn.Position+Vector3.new(0,3,0)

@@ -614,8 +614,7 @@ do
  assert(D.RuinEvery==30)
  for _,size in ipairs({"Small","Medium","Large","Colossal"}) do assert(D.cryptQuota(size,R)==R.quota(size)) end
  assert(#D.footprint(4,-2,true)==18 and #D.footprint(4,-2,false)==1)
- local count=0;for x=-64,63 do for z=-64,63 do if D.ruinCandidate(5673,x,z) then count+=1 end end end
- assert(count>430 and count<650,"Unexpected sandstone candidate density: "..count)
+ assert(D.quota(29)==0 and D.quota(30)==1 and D.quota(91)==3)
  print("Independent desert and catacomb rarity and footprint passed")
 end
 

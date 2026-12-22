@@ -13,7 +13,8 @@ function D.build(parent,site)
   p.Anchored=true; p.CanCollide=collision~=false; p.CanTouch=false; p.CanQuery=collision~=false; p.CastShadow=true; p.Parent=model
   return p
  end
- block("RaisedCourt",65,-3,-79,49,6,48,0,stone[2])
+ local depth=site.depth or 6
+ block("RaisedCourt",65,-depth/2,-79,49,depth,48,0,stone[2])
  block("StoneCoping",65,-.25,-79,50,.5,49,0,stone[3])
  for i=1,5 do
   block("Approach",65,-.9*i,-55.5+i*2,24,1.8,2.1,0,stone[3])
@@ -85,7 +86,8 @@ function D.cache(parent,site)
   local p=Instance.new("Part");p.Name=name;p.Size=V(w,h,d);p.CFrame=CFrame.new(site.x+x,site.y+y,site.z+z)*CFrame.Angles(0,math.rad(angle or 0),0)
   p.Color=color;p.Material=Enum.Material.Sandstone;p.Anchored=true;p.CanTouch=false;p.Parent=model;return p
  end
- block("CacheFooting",0,-2,0,16,4,11,0,stone[2])
+ local depth=site.depth or 4
+ block("CacheFooting",0,-depth/2,0,16,depth,11,0,stone[2])
  block("CacheChestSlab",0,.14,0,6,.28,5.3,0,stone[3])
  for i=0,3 do block("CacheWall",-6+i*3.4,1.6,-4,3.35,3.2,2.6,0,stone[1+i%3]) end
  block("CachePillar",-7,3,-1,2.8,6,2.8,8,stone[2])

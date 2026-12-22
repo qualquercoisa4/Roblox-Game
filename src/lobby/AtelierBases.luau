@@ -88,7 +88,7 @@ function Bases.mount(m,item)
    elseif p:IsA("BasePart") then p.Anchored=true; p.CFrame=R(0,pi,0)*p.CFrame end
   end
   return
- else return FX.preview(m,item,accent) end
+ else return FX.preview(m,item) end
  for _,p in ipairs(skin:GetDescendants()) do
   if p:IsA("Weld") then p:Destroy()
   elseif p:IsA("BasePart") then

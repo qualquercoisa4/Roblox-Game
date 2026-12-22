@@ -1,3 +1,8 @@
+# 0.1.80 — Private Atelier visual effects
+
+- Rebuilt the 18 active effect cosmetics with distinct shapes and motion. The same client-side geometry and timing run in the Ateliê preview, lobby and survival. Foot effects follow the contact plane and travel direction; spawn effects start at the avatar’s feet.
+- Pooled parts and whole-burst budgets preserve each design on touch devices. Test with `lune run tests/cosmetic_effects.luau`. Roblox visual and mobile performance checks pending.
+
 # 0.1.79 — Private Atelier input fix
 
 - Replace the previous page when entering a cosmetic preview or chest opening so its buttons cannot receive clicks.

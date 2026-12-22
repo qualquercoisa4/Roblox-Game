@@ -32,8 +32,7 @@ end
 
 -- Each piece follows a ballistic arc, spreads along the surface, or stays
 -- planted. Recycle unparented parts and stop the clock when nothing is visible.
--- Identical trajectory, shrink and fade in the world and ViewportFrame.
-function Effects.sample(e,t)
+local function sample(e,t)
  local p=e.part
  if e.goal then
     local u=if e.height then t else t*(2-t)
@@ -55,7 +54,7 @@ local function animate(dt)
    live[i]=live[#live]
    live[#live]=nil
   else
-   Effects.sample(e,t)
+   sample(e,t)
   end
  end
  if #live==0 then connection:Disconnect(); connection=nil end
@@ -113,8 +112,7 @@ local surfaces={
 }
 local white=C(252,253,240)
 
-local function scatter(cap,cf,surface,amount,power,drift,output)
- local send=output or emit
+local function scatter(cap,cf,surface,amount,power,drift)
  local phase=rng:NextNumber(0,math.pi*2)
  for i=1,amount do
   local a=phase+math.pi*2*i/amount
@@ -125,31 +123,35 @@ local function scatter(cap,cf,surface,amount,power,drift,output)
   local endpoint=start+direction*(power*rng:NextNumber(.4,1.16))+drift
   local color=surface.color:Lerp(white,rng:NextNumber(0,.32))
   local life=math.sqrt(h)*.50+(if surface.leaf then .10 else 0)
-  send(cap,"FootContact",Enum.PartType.CornerWedge,color,if surface.hard then .42 else .12,life,
+  emit(cap,"FootContact",Enum.PartType.CornerWedge,color,if surface.hard then .42 else .12,life,
    CFrame.new(start)*CFrame.Angles(.18,a,.4),size,
    CFrame.new(endpoint)*CFrame.Angles(2,a+1.7,-.9),size*.48,h)
  end
 end
 
-function Effects.previewContact(cf,material,color,send)
- local s=table.clone(surfaces[material] or rock)
- s.color=color
- s.size*=1.8
- scatter(6,cf,s,6,1.35,cf.LookVector*-.58,send)
-end
-
 function Effects.step(c,hr,side,speed,run)
  if speed<2 or c:GetAttribute("WildsCrouching") then return end
  local cap,detail=budget(c,hr)
- if not cap then return end
+ local player=Players:GetPlayerFromCharacter(c)
+ local layer=Players.LocalPlayer:GetAttribute("WildsLayer")
+ local sameLayer=player and (not layer or player:GetAttribute("WildsLayer")==layer)
+ local camera=workspace.CurrentCamera
+ local close=camera and (camera.CFrame.Position-hr.Position).Magnitude<(if touch then 48 else 76)
+ local canPlay=sameLayer and close and Selection and Cosmetics and not c:GetAttribute("WildsStealth")
+ local stepItem,runItem
+ if canPlay then
+  stepItem=Selection.selected(player,5,"step")
+  if run>.55 then runItem=Selection.selected(player,5,"run") end
+ end
+ if not cap and not stepItem and not runItem then return end
  local cf,material=contact(c,hr,side)
  if not cf then return end
- local player=Players:GetPlayerFromCharacter(c)
- if player and Selection and Cosmetics then
+ if stepItem or runItem then
   local vel=hr.AssemblyLinearVelocity; local planar=Vector3.new(vel.X,0,vel.Z)
   local back=if planar.Magnitude>.1 then -planar.Unit else -cf.LookVector
-  Cosmetics.contact(player,Selection.selected(player,5,"step"),Selection.selected(player,5,"run"),cf.Position,back,run>.55)
+  Cosmetics.contact(player,stepItem,runItem,cf,back)
  end
+ if not cap then return end
  local surface=surfaces[material] or rock
  if surface.hard and run<.4 then return end
  local sign=if side=="Left" then -1 else 1

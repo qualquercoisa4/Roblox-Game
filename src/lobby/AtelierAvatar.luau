@@ -52,6 +52,11 @@ local function copy(source,world)
  j.hasLegs=j.lk~=nil and j.rk~=nil
  j.phase,j.gait,j.crouch,j.run,j.forward,j.side=0,0,0,0,1,0
  j.landTime,j.landWeight,j.turn,j.accel,j.air=1,0,0,0,0
+ local groundY=-root.Size.Y*.5-h.HipHeight
+ if h.RigType==Enum.HumanoidRigType.R6 then
+  local leg=c:FindFirstChild("Left Leg")
+  if leg then groundY=-root.Size.Y*.5-leg.Size.Y end
+ end
  local scale=if j.hasLegs then math.clamp(h.HipHeight/2,.68,1.45) else 1
  c.Parent=world
  return function(time,dt,face,walk,run,fade,lift,hurt,reduced)
@@ -69,8 +74,9 @@ local function copy(source,world)
   for p,alpha in pairs(parts) do p.Transparency=alpha+(1-alpha)*fade end
   if step then
    local foot=c:FindFirstChild(step.."Foot") or c:FindFirstChild(step.." Leg")
-   if foot then return F(foot.Position-Vector3.yAxis*foot.Size.Y*.5)*face end
+   if foot then return F(foot.Position-Vector3.yAxis*foot.Size.Y*.5+Vector3.yAxis*.035)*face,groundY end
   end
+  return nil,groundY
  end,c
 end
 return function(world)

@@ -77,7 +77,11 @@ local function create(model,root)
  local item=Selection.creature(model,"king")
  local baked=Art.bakedKing(CFrame.identity,nil,item and item.id)
  local king=baked or Art.forestKing(CFrame.identity)
- if item and not baked then Cosmetics.paint(king,item); Cosmetics.decorate(king,item) end
+ if item then
+  if not baked then Cosmetics.paint(king,item) end
+  -- The baked celestial body already has its own vertex colors.
+  if not baked or item.index==18 then Cosmetics.decorate(king,item) end
+ end
  local crown=king:WaitForChild("Torso"):WaitForChild("Crown")
  local miniature=Items.make("strange_miniature",false); miniature.Name="CrownMiniature"; miniature:ScaleTo(1.35); miniature:PivotTo(CFrame.new(0,19.25,0)); miniature.Parent=crown
  local base=worldBase(model,root)

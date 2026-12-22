@@ -1,3 +1,8 @@
+# 0.1.76 — Private creature skin pass
+
+- Updated the existing moss and volcanic skeletons, mechanical bee, bioluminescent carnivore and cherry and celestial kings in Devlog. The celestial mesh also receives the articulated regalia. No catalog, drop, save or effect changes.
+- Verify preview framing, wing and jaw movement, both skeleton rigs and the king's crown and wrists on mobile in private play. Live review pending.
+
 # 0.1.75 — Private integration of production 61c6928
 
 - Reconciled the production lobby, account rewards, gem display, achievements and building changes with private gameplay. The December account grant retains its original receipt and 90 catalog IDs in each independent store. Production grant source a1a9cfc was published in run 50952010994.

@@ -422,6 +422,14 @@ local function impact(tree,entry,hr)
  local delta=Vector3.new(q.X-hr.Position.X,0,q.Z-hr.Position.Z)
  local dir=if delta.Magnitude>.1 then delta.Unit else Vector3.new(1,0,0)
  local dropsTotal=if jungle then Random.new():NextInteger(18,28) else Random.new():NextInteger(5,10)
+ if tree:GetAttribute("GroveTree") then
+  if not Minerals.mine(tree) then return end
+  damage[id]=nil
+  addDrop(id.."_wood","wood",dropsTotal,q+Vector3.yAxis,os.time())
+  tree:Destroy(); onDirty()
+  remote:FireAllClients("sfx","woodBreak",q)
+  return
+ end
  if ancestral then
   if not Edits.removeResource(entry.x,entry.z,id) then return end
   Achievements.record(currentContext().player,"ancestral_fell")

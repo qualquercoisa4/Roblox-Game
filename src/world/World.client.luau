@@ -246,7 +246,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then (if player:GetAttribute("SandstoneCave") then "Cavernas de Arenito" elseif player:GetAttribute("FrozenCave") then "Cavernas Gélidas" else "Cavernas") else s)
+	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then (if player:GetAttribute("TropicalCave") then "Cavernas Tropicais" elseif player:GetAttribute("SandstoneCave") then "Cavernas de Arenito" elseif player:GetAttribute("FrozenCave") then "Cavernas Gélidas" else "Cavernas") else s)
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
@@ -419,10 +419,16 @@ local function lighting()
  local showSun=not below and hour>=5.5 and hour<=18.5
  if sky.CelestialBodiesShown~=showSun then sky.CelestialBodiesShown=showSun end
  if below then
-  Lighting.FogColor=if which=="cave" and player:GetAttribute("SandstoneCave") then C(35,19,12) else C(0,0,0)
+  local lush=which=="cave" and player:GetAttribute("TropicalCave")
+  Lighting.FogColor=if lush then C(14,35,18) elseif which=="cave" and player:GetAttribute("SandstoneCave") then C(35,19,12) else C(0,0,0)
   Lighting.ColorShift_Top=C(0,0,0)
   rays.Enabled=false
-  if which=="cave" and player:GetAttribute("SandstoneCave") then
+  if lush then
+   Lighting.Ambient=C(35,52,32)
+   Lighting.OutdoorAmbient=C(44,63,39)
+   Lighting.Brightness=.58
+   Lighting.ExposureCompensation=-.22
+  elseif which=="cave" and player:GetAttribute("SandstoneCave") then
    Lighting.Ambient=C(44,31,24)
    Lighting.OutdoorAmbient=C(51,37,29)
    Lighting.Brightness=.52
@@ -459,6 +465,7 @@ local function lighting()
  atmosphere.Offset=.035
 
 end
+player:GetAttributeChangedSignal("TropicalCave"):Connect(refresh)
 player:GetAttributeChangedSignal("SandstoneCave"):Connect(refresh)
 player:GetAttributeChangedSignal("FrozenCave"):Connect(refresh)
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)

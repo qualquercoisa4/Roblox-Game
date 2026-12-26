@@ -5,6 +5,7 @@ local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
 local Caves={}
+local Jungle=require(script.Parent:WaitForChild("Jungle"))
 local Water=require(game:GetService("ReplicatedStorage"):WaitForChild("WaterSurface"))
 local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local terrain=workspace.Terrain
@@ -191,6 +192,10 @@ end
 
 -- World-space fields keep the channels continuous across streamed chunk edges.
 -- Return the walkable floor, headroom, biome flag and channel flag.
+function Caves.tropical(x,z)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ return Caves.valid(cx,cz) and History.versionAt(layout,"cave",cx,cz)>=8 and surfaceBiome(x,z)=="jungle"
+end
 function Caves.sandstone(x,z)
  local cx,cz=math.floor(x/64),math.floor(z/64)
  return Caves.valid(cx,cz) and History.versionAt(layout,"cave",cx,cz)>=7 and surfaceBiome(x,z)=="desert"
@@ -238,6 +243,16 @@ function Caves.height(x,z)
  local distance=math.sqrt((x-hub.x*4)^2+(z-hub.z*4)^2)
  local revision=History.versionAt(layout,"cave",cx,cz)
  if revision>=7 and biome=="desert" then return canyon(x,z,u,v,rim,distance,hub) end
+ if revision>=8 and biome=="jungle" then
+  local floor,gap,_,wet,depth=gorge(x,z,cx,cz,u,v,false,rim,distance,revision)
+  local mass=math.noise(u/90,v/90,3.14)+.24*math.noise(u/27,v/27,6.77)
+  local vault=math.clamp(.78+1.48*mass,0,1)
+  local rise=math.clamp((floor-LEVEL-1.1)/4,0,1)*math.clamp((distance-11)/15,0,1)
+  if not wet then floor+=rise*(5+math.noise(u/54,v/54,4.58)*15) end
+  local roof=LEVEL+47+math.noise(u/54,v/54,2.86)*18
+  gap=math.max(gap,(roof-floor)*vault*rim)
+  return floor,math.min(gap,MAX-8-floor),false,wet,depth,nil,true
+ end
  if revision>=5 then
   return gorge(x,z,cx,cz,u,v,frozen,rim,distance,revision)
  end
@@ -485,7 +500,7 @@ end
 function Caves.generate(cx,cz)
  if not Caves.valid(cx,cz) or Caves.has(cx,cz) then return end
  local x0,z0=cx*64,cz*64
- local hasFrost,hasSandstone=false,false
+ local hasFrost,hasSandstone,hasGrove=false,false,false
  local grid=table.create(N)
  for z=1,N do grid[z]=table.create(N) end
  local mats,occ=table.create(N),table.create(N)
@@ -493,7 +508,8 @@ function Caves.generate(cx,cz)
   local mx,ox=table.create(NY),table.create(NY); mats[x],occ[x]=mx,ox
   for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
   for z=1,N do
-   local floor,clearance,frozen,river,_,strata=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
+   local floor,clearance,frozen,river,_,strata,lush=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
+   hasGrove=hasGrove or lush==true
    hasSandstone=hasSandstone or strata~=nil
    hasFrost=hasFrost or frozen
    local roof=floor+clearance
@@ -510,7 +526,7 @@ function Caves.generate(cx,cz)
     elseif bottom+4<=floor or bottom>=roof then solid=1
     elseif bottom>=floor and bottom+4<=roof then solid=0
     else solid=1-empty end
-    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif strata then (if bottom<floor and bottom>=floor-6 and clearance>8 then strata else Enum.Material.Sandstone) elseif frozen then (if bottom>=floor+4 or clearance<12 or river then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
+    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif lush then (if not river and clearance>7 and bottom<floor and bottom>=floor-5 then Enum.Material.LeafyGrass else Enum.Material.Slate) elseif strata then (if bottom<floor and bottom>=floor-6 and clearance>8 then strata else Enum.Material.Sandstone) elseif frozen then (if bottom>=floor+4 or clearance<12 or river then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
     ox[y][z]=solid
    end
   end
@@ -523,6 +539,7 @@ function Caves.generate(cx,cz)
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
  Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)
+ if hasGrove then Jungle.grove(f,cx,cz,seed,Caves.height,model:hub(cx,cz),Minerals.depleted) end
  if hasSandstone then Minerals.sandstone(cx,cz,f,Caves.height,model:hub(cx,cz)) end
  if deepDecorator then deepDecorator(cx,cz,f) end
  if gate then

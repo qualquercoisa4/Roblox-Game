@@ -341,6 +341,8 @@ local function updateVisibility(p,position,which)
  local has=chunksFor(which).has
  local clearance=Visibility.clearance(position.X,position.Z,CHUNK,has,valid)
  local frozen=which=="cave" and Caves.frozen(position.X,position.Z)
+ local tropical=which=="cave" and Caves.tropical(position.X,position.Z)
+ if p:GetAttribute("TropicalCave")~=tropical then p:SetAttribute("TropicalCave",tropical) end
  local sandstone=which=="cave" and Caves.sandstone(position.X,position.Z)
  if p:GetAttribute("SandstoneCave")~=sandstone then p:SetAttribute("SandstoneCave",sandstone) end
  if p:GetAttribute("FrozenCave")~=frozen then p:SetAttribute("FrozenCave",frozen) end

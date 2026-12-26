@@ -90,6 +90,7 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate,enableManekita)
   rock(parent,kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
  end
 end
+function Minerals.depleted(cx,cz,i) return Ore.has(exhausted,cx,cz,i) end
 function Minerals.mine(m)
  local cx=m:GetAttribute("CX")
  if m:GetAttribute("Layer")=="surface" then cx="s"..cx end

@@ -132,7 +132,7 @@ local function wallCollider(m)
  box:SetAttribute("Invisible",true); box.Parent=m
  for _,p in ipairs(solids) do p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end
 end
-local function spawn(id,e)
+local function spawn(id,e,placed)
  if live[id] then return end
  local ruinWall=e.ruin and (e.kind=="stone_wall" or e.kind=="stone_doorframe")
  local m=Shapes.make(e.kind,nil,if ruinWall then e.angle or 0 else nil,e.height); m.Name=id
@@ -162,6 +162,26 @@ local function spawn(id,e)
  if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
+ if e.kind=="merchant_station" then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  local counter=m.PrimaryPart
+  counter:SetAttribute("Origin",m:GetPivot()*CFrame.new(0,0,.75))
+  if placed then counter:SetAttribute("Arrival",workspace:GetServerTimeNow()) end
+  counter:AddTag("WildsMerchant")
+  for i,offer in ipairs({{"coal",2,"torch",6,"2 carvões → 6 tochas"},{"iron_ore",4,"iron_bar",1,"4 minérios de ferro → 1 barra"}}) do
+   local a=Instance.new("Attachment"); a.Position=Vector3.new(if i==1 then -2 else 2,1,0); a.Parent=counter
+   local q=Instance.new("ProximityPrompt"); q.ObjectText="Mercador"; q.ActionText=offer[5]
+   q.RequiresLineOfSight=false; q.MaxActivationDistance=11; q.HoldDuration=.45
+   q.KeyboardKeyCode=if i==1 then Enum.KeyCode.E else Enum.KeyCode.F
+   q.GamepadKeyCode=if i==1 then Enum.KeyCode.ButtonX else Enum.KeyCode.ButtonY
+   q.UIOffset=Vector2.new(0,if i==1 then -38 else 38); q.Parent=a
+   q.Triggered:Connect(function(who)
+    if not allowed(who) or live[id]~=m then return end
+    B.setPlayer(who)
+    if near(e,14) then require(script.Parent.Survival).barter(who,offer) end
+   end)
+  end
+ end
  if e.kind=="campfire" and m.PrimaryPart then
   local s=Instance.new("Sound"); s.Name="WildsCampfireSFX"; s.SoundId="rbxassetid://9112780462"; s.PlaybackSpeed=1; s.Volume=.19; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=5; s.RollOffMaxDistance=36; s.Parent=m.PrimaryPart; s:Play()
  end
@@ -328,7 +348,7 @@ function B.place(k,point,options)
   e.paintingPixels=landscapePixels
  end
  if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
- records[id]=e; indexAdd(id,e); count+=1; spawn(id,e)
+ records[id]=e; indexAdd(id,e); count+=1; spawn(id,e,true)
  if Fence.is(e.kind) then refreshFences(id,e) end
  return true,c.p
 end

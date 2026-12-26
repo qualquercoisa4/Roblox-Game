@@ -9,6 +9,7 @@ local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
 local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
+ merchant_station=Vector3.new(10,10,7),
  crusher=Vector3.new(1.4,1.2,1.4)*S,
  wood_fence=Vector3.new(.2,1.25,.2)*S,wood_gate=Vector3.new(1.5,1.25,.22)*S,
  loom=Vector3.new(1.45,1.45,.85)*S,painting_landscape=Vector3.new(1.5,1.02,.14)*S,painting_sunset=Vector3.new(1.5,1.02,.14)*S,
@@ -170,6 +171,54 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Lid",0,.62,0,1.14,.18,.98,pale)
   for _,x in ipairs({-.43,.43}) do box("Band",x,.35,0,.09,.70,1,dark) end
   box("Latch",0,.47,.50,.19,.20,.055,Color3.fromHex("#beaa75"))
+ elseif kind=="merchant_station" then
+  local olive=Color3.fromRGB(108,110,69)
+  local gold=Color3.fromRGB(223,164,55)
+  local paper=Color3.fromRGB(231,209,159)
+  local function prop(...)
+   local p=box(...); p:SetAttribute("Decor",true); return p
+  end
+  box("Counter",0,.76,-.5,2.14,.12,.64,pale)
+  for i=-6,6 do
+   box("Board",i*.147,.4,-.67,.143,.65,.08,plank(i))
+   for _,s in ipairs({-1,1}) do
+    box("Shingle",i*.18,2.14,s*.42,.177,.09,1.06,if math.abs(i)==6 then olive else plank(i),s*.59)
+   end
+  end
+  box("Ridge",0,2.44,0,2.4,.12,.15,dark)
+  for _,s in ipairs({-1,1}) do
+   box("Foot",s*.94,.06,0,.18,.12,1.66,dark)
+   for _,z in ipairs({-.58,.58}) do
+    box("Post",s*.94,.99,z,.13,1.89,.13,dark)
+    box("Brace",s*.79,1.7,z,.09,.51,.1,wood).CFrame*=CFrame.Angles(0,0,-s*.72)
+   end
+   box("Lintel",0,1.86,s*.59,2.2,.12,.12,wood)
+   box("Cross",s*.62,.4,-.73,.09,.79,.07,dark).CFrame*=CFrame.Angles(0,0,s*.76)
+  end
+  box("Sill",0,.12,-.71,1.91,.11,.12,dark)
+  for i=0,2 do prop("Crate",-.57,.86+i*.065,-.49,.46,.056,.44,plank(i)) end
+  for i=1,3 do
+   prop("Gem",-.84+i*.13,1.02,-.5,.15,.16,.16,({olive,gold,Color3.fromRGB(85,221,237)})[i],.55,nil,i).Material=Enum.Material.Glass
+   for j=1,i do
+    local coin=prop("Coin",.14+i*.135,.82+j*.028,-.59,.027,.13,.13,gold)
+    coin.Shape=Enum.PartType.Cylinder; coin.CFrame*=CFrame.Angles(0,0,math.pi/2); coin.Material=Enum.Material.Metal
+   end
+  end
+  prop("Scroll",0,.89,-.48,.47,.13,.13,paper,0,nil,.44).Shape=Enum.PartType.Cylinder
+  prop("Cord",0,.89,-.48,.055,.14,.14,dark,0,nil,.44).Shape=Enum.PartType.Cylinder
+  prop("Chain",-.93,1.69,-.81,.024,.3,.024,dark)
+  prop("Lamp",-.93,1.42,-.81,.17,.24,.17,Color3.fromRGB(255,205,119)).Material=Enum.Material.Neon
+  for _,y in ipairs({1.29,1.55}) do prop("Cap",-.93,y,-.81,.22,.04,.22,dark) end
+  prop("Box",1.04,.27,.04,.4,.51,.49,wood)
+  for _,y in ipairs({.07,.49}) do prop("Band",1.04,y,.04,.42,.07,.51,dark) end
+  prop("Pick",1.06,.36,-.36,.048,.81,.048,wood).CFrame*=CFrame.Angles(0,0,.32)
+  prop("Iron",.95,.71,-.36,.41,.06,.09,Color3.fromRGB(97,100,93)).CFrame*=CFrame.Angles(0,0,.32)
+  for i=1,8 do
+   local a=i*math.pi/4
+   prop("Rope",1.08+.108*math.cos(a),.26+.13*math.sin(a),-.44,.043,.113,.065,pale).CFrame*=CFrame.Angles(0,0,a)
+  end
+  prop("Banner",-.6,1.58,-.76,.31,.45,.024,paper)
+  for i=1,3 do prop("Seal",-.6,1.47+i*.054,-.78,.16,.033,.02,gold) end
  elseif kind=="crusher" then
   local metal=Color3.fromRGB(65,62,58)
   local brass=Color3.fromRGB(207,142,66)

@@ -4,6 +4,7 @@ local Math=require(script.Parent:WaitForChild("CaveLayout"))
 local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
+local Expeditions=require(script.Parent.Expeditions)
 local Mines=require(script.Parent.Mines)
 local Caves={}
 local Jungle=require(script.Parent:WaitForChild("Jungle"))
@@ -283,7 +284,7 @@ function Caves.height(x,z)
  return Mines.carve(x,z,baseHeight(x,z))
 end
 local function decorationHeight(x,z)
- if Mines.reserved(x,z) then return 0,0,false,false end
+ if Mines.reserved(x,z) or Expeditions.reserved(x,z) then return 0,0,false,false end
  return Caves.height(x,z)
 end
 function Caves.safeCenter(cx,cz)
@@ -486,7 +487,7 @@ local function frost(parent,cx,cz)
  for attempt=1,14 do
   local x,z=cx*64+rng:NextInteger(2,13)*4+2,cz*64+rng:NextInteger(2,13)*4+2
   local y,h,cold,ice=Caves.height(x,z)
-  if Mines.reserved(x,z) or not cold or h<19 or (x-hub.x*4)^2+(z-hub.z*4)^2<17^2 then continue end
+  if Mines.reserved(x,z) or Expeditions.reserved(x,z) or not cold or h<19 or (x-hub.x*4)^2+(z-hub.z*4)^2<17^2 then continue end
   local hanging=ice or foot or (clusters==0 and h>=32)
   local length=math.min(h-12,rng:NextNumber(10,29))
   if not hanging then
@@ -550,6 +551,7 @@ function Caves.generate(cx,cz)
  if hasGrove then Jungle.grove(f,cx,cz,seed,decorationHeight,model:hub(cx,cz),Minerals.depleted) end
  if hasSandstone then Minerals.sandstone(cx,cz,f,decorationHeight,model:hub(cx,cz)) end
  Mines.generate(cx,cz,f,Caves)
+ Expeditions.generate(cx,cz,f)
  if deepDecorator then deepDecorator(cx,cz,f) end
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4

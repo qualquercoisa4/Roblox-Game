@@ -18,6 +18,7 @@ local Cartography=require(script.Parent:WaitForChild("Cartography"))
 local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local Desert=require(script.Parent:WaitForChild("DesertStructures"))
 local SnowRuins=require(script.Parent:WaitForChild("SnowRuins"))
+local Expeditions=require(script.Parent.Expeditions)
 local Camps=require(script.Parent:WaitForChild("Camps"))
 local FreeMode=require(script.Parent:WaitForChild("FreeMode"))
 local CommandRules=require(RS:WaitForChild("CommandRules"))
@@ -506,6 +507,7 @@ local function start(player,record)
 	Caves.init(record,travel,Chunk.generate,Chunk.biome)
  local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
  changed=require(script.Parent.Mines).init(record,Caves,Deep) or changed
+ changed=Expeditions.init(record,Caves,Deep,function() survivalRevision+=1 end,Survival.merchantReward) or changed
  Caves.setDeepDecorator(Deep.decorateNormal)
  Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)
  FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,setMode=function(p,value) local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].gameMode=value; members[uid].flying=false end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return chunksFor(p:GetAttribute("WildsLayer")).has(x,z) end})
@@ -596,6 +598,7 @@ local function start(player,record)
    if transitioning or closing then task.wait(.1); continue end
    Achievements.coop(readyPlayers)
    local desertOK,desertError=pcall(Desert.tick,readyPlayers); if not desertOK then warn("Desert streaming:",desertError) end
+   local okMerchant,errMerchant=pcall(Expeditions.tick,readyPlayers); if not okMerchant then warn("Merchant",errMerchant) end
    local campsOK,campsError=pcall(Camps.tick,readyPlayers); if not campsOK then warn("Camp streaming:",campsError) end
    local wanted,retain={surface={},cave={},deep={}},{surface={},cave={},deep={}}
    for p in pairs(readyPlayers) do

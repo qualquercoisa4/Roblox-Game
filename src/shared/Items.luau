@@ -87,6 +87,7 @@ Items.Definitions={
  trail_boots={name="Botas de trilha",kind="accessory",max=1,model="trail_boots",description="Após 2 segundos em movimento, aumenta a velocidade em 30%. Deixa um rastro de partículas."},
  wood_fence={name="Cerca de madeira",kind="placeable",max=64,model="wood_fence"},
  wood_gate={name="Portão de madeira",kind="placeable",max=32,model="wood_gate"},
+ merchant_station={name="Estação do Mercador",kind="placeable",max=1,model="merchant_station",description="Posicione para chamar o mercador e fazer trocas."},
  crusher={name="Triturador",kind="placeable",max=5,model="crusher",description="Posicione e clique com um fóssil selecionado para obter minerais."},
  loom={name="Tear",kind="placeable",max=1,model="loom"},
  painting_landscape={name="Quadro de paisagem",kind="placeable",max=16,model="painting_landscape"},

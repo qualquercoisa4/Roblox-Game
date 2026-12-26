@@ -126,6 +126,15 @@ function Inventory.consume(inv,id,n)
  for i,s in ipairs(inv.slots) do if s and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
  inv.revision+=1; return true
 end
+-- Simulate the whole exchange first. A payment can free the only slot.
+function Inventory.barter(catalog,inv,offer)
+ local trial={slots={},revision=inv.revision}
+ for i,s in ipairs(inv.slots) do trial.slots[i]=if s then table.clone(s) else false end
+ if not Inventory.consume(trial,offer[1],offer[2]) then return false,"Materiais insuficientes." end
+ if Inventory.add(catalog,trial,offer[3],offer[4])~=offer[4] then return false,"Inventário cheio." end
+ inv.slots=trial.slots; inv.revision=trial.revision
+ return true
+end
 -- Coal and charcoal are interchangeable only as crafting ingredients.
 function Inventory.recipeAmount(inv,id)
  if id=="coal" or id=="charcoal" then return Inventory.amount(inv,"coal")+Inventory.amount(inv,"charcoal") end

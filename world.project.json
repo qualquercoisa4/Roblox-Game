@@ -113,6 +113,7 @@
       "AncestralCombat": {
         "$path": "src/world/AncestralCombat.luau"
       },
+      "Expeditions": {"$path":"src/world/Expeditions.luau"},
       "Camps": {
         "$path": "src/world/Camps.luau"
       },
@@ -161,6 +162,7 @@
         "SwordEffects": {
           "$path": "src/world/SwordEffects.client.luau"
         },
+        "MerchantArt": {"$path":"src/world/MerchantArt.client.luau"},
         "CreatureArt": {
           "$path": "src/world/CreatureArt.client.luau"
         },

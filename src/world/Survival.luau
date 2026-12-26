@@ -1207,7 +1207,7 @@ local function openFurnace(p,id)
  return true
 end
 local demolitionRequests={}
-local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
+local protectedDemolition={merchant_station=true,chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not currentContext().inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -1602,6 +1602,20 @@ function Survival.start()
    task.wait(.09)
   end
  end)
+end
+function Survival.merchantReward(p,at)
+ if dropCount>=MAX_DROPS or not allowed(p) then return false end
+ addDrop(Http:GenerateGUID(false),"merchant_station",1,at,os.time()+2,p.UserId)
+ onDirty()
+ return true
+end
+function Survival.barter(p,offer)
+ if not selectPlayer(p) or not usable() then return end
+ local inv=currentContext().inventory
+ if not inv or eating[p] or cooking[p] then return end
+ local ok,err=Inv.barter(Items,inv,offer)
+ if not ok then message(err); return end
+ onDirty(); equip(); send(); message("Troca realizada!")
 end
 function Survival.give(p,id,n,admin)
  if not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") or not Items.Definitions[id] or not contexts[p] or not selectPlayer(p) or not usable() then return 0 end

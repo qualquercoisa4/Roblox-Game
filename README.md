@@ -1,3 +1,10 @@
+# 0.1.84 — Underground camps and the frozen merchant
+
+- Private Devlog only. Mining camps use the expedition tent with a low mast, tools and a persistent cave supply chest. Sites use unvisited, dry cave floors outside mine routes and entrances.
+- Hold a torch within 11 studs for about five seconds to free the R15 merchant in a snowy cave. Heat and rescue state persist. The rescuer gets an owner-only station drop.
+- Place the station on suitable terrain or a floor. Trade two coal for six torches or four iron ore for one iron bar. Payments and rewards commit together.
+- Local Luau compilation and the focused barter/save test passed. R15 posing, lighting, live co-op and mobile performance still need in-game review.
+
 # 0.1.83 — Abandoned mines (private Devlog)
 
 - Cave revision 9 adds 3, 6 or 12 saved routes in new Small, Medium or Large worlds. Older saves use only available unprotected corridors. Orange map lines appear during exploration.

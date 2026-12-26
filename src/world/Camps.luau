@@ -113,26 +113,33 @@ local function art(s)
  for _,a in ipairs({.7,-.7}) do part("CharredLog",V(.55,.52,2.8),CFrame.new(fire+V(0,.31,0))*CFrame.Angles(0,a,0),Color3.fromRGB(43,34,26),Enum.Material.Wood,false) end
  -- A weathered signal mast rises above ordinary foliage. The tiny amber lamp
  -- is a visible emissive landmark even by day; its actual light stays weak.
+ local top=if s.mining then 10 else 34
  local mast=V(-10,0,4)
- line("SignalMast",mast,mast+V(0,34,0),.36,wood,Enum.Material.Wood,true)
+ line("SignalMast",mast,mast+V(0,top,0),.36,wood,Enum.Material.Wood,true)
  line("MastBrace",mast+V(-1.8,.15,0),mast+V(0,3.3,0),.25,wood,Enum.Material.Wood,false)
- line("LampArm",mast+V(0,33.8,0),mast+V(1.5,33.8,0),.24,wood,Enum.Material.Wood,false)
- line("LampHook",mast+V(1.5,33.8,0),mast+V(1.5,33.0,0),.12,wood,Enum.Material.Metal,false)
- local lampAt=mast+V(1.5,32.55,0)
+ line("LampArm",mast+V(0,top-.2,0),mast+V(1.5,top-.2,0),.24,wood,Enum.Material.Wood,false)
+ line("LampHook",mast+V(1.5,top-.2,0),mast+V(1.5,top-1,0),.12,wood,Enum.Material.Metal,false)
+ local lampAt=mast+V(1.5,top-1.45,0)
  local amber=Color3.fromRGB(255,190,89)
  local lamp=part("CampSignalLantern",V(.68,.85,.68),CFrame.new(lampAt),amber,Enum.Material.Neon,false)
  for _,dy in ipairs({-.48,.48}) do part("LampCap",V(.9,.15,.9),CFrame.new(lampAt+V(0,dy,0)),dark,Enum.Material.Metal,false) end
  local glow=Instance.new("PointLight"); glow.Color=amber; glow.Brightness=.55; glow.Range=13; glow.Shadows=false; glow.Parent=lamp
- local flag=part("WeatheredFlag",V(2.5,1.55,.09),CFrame.new(mast+V(1.28,29.8,0)),Color3.fromRGB(181,124,69),Enum.Material.Fabric,false)
+ local flag=part("WeatheredFlag",V(2.5,1.55,.09),CFrame.new(mast+V(1.28,top-4.2,0)),Color3.fromRGB(181,124,69),Enum.Material.Fabric,false)
  -- A small world-occluded glow helps readability at distance without text or a HUD waypoint.
  local halo=Instance.new("BillboardGui"); halo.Name="SignalGlow"; halo.Adornee=lamp; halo.Size=UDim2.fromOffset(16,16); halo.MaxDistance=320; halo.AlwaysOnTop=false; halo.LightInfluence=0; halo.Parent=lamp
  local dot=Instance.new("Frame"); dot.Size=UDim2.fromScale(1,1); dot.BackgroundColor3=amber; dot.BackgroundTransparency=.72; dot.BorderSizePixel=0; dot.Parent=halo
  local round=Instance.new("UICorner"); round.CornerRadius=UDim.new(1,0); round.Parent=dot
  local core=Instance.new("Frame"); core.AnchorPoint=Vector2.new(.5,.5); core.Position=UDim2.fromScale(.5,.5); core.Size=UDim2.fromScale(.42,.42); core.BackgroundColor3=Color3.fromRGB(255,220,142); core.BorderSizePixel=0; core.Parent=dot
  local r=Instance.new("UICorner"); r.CornerRadius=UDim.new(1,0); r.Parent=core
+ if s.mining then
+  line("PickHandle",V(-8,.1,-1),V(-6,4,-1),.23,wood,Enum.Material.Wood,false)
+  line("PickHead",V(-7.45,4.45,-1),V(-4.88,3.19,-1),.39,stone,Enum.Material.Metal,false)
+  for i=1,5 do part("Ore",V(1.1,.95,1.25),CFrame.new(-8+i*.52,.32,-2+i%2)*CFrame.Angles(.3,i,.6),stone,Enum.Material.Slate,false) end
+ end
  m.Parent=folder
  return m
 end
+M.mining=art
 function M.tick(players)
  local now=os.clock(); if now-lastTick<.25 or not folder then return end; lastTick=now
  for _,s in ipairs(sites) do

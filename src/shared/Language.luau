@@ -4,6 +4,11 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Estação do Mercador"]={"Merchant Station","Puesto del mercader"},
+ ["Posicione para chamar o mercador e fazer trocas."]={"Place to summon the merchant and trade.","Coloca para llamar al mercader e intercambiar."},
+ ["Mercador"]={"Merchant","Mercader"}, ["Troca realizada!"]={"Trade completed!","¡Intercambio realizado!"},
+ ["2 carvões → 6 tochas"]={"2 coal → 6 torches","2 carbones → 6 antorchas"},
+ ["4 minérios de ferro → 1 barra"]={"4 iron ore → 1 ingot","4 minerales de hierro → 1 lingote"},
  ["Lanterna Velha"]={"Old Lantern","Linterna vieja"},
  ["Ilumina o caminho com uma luz fraca e quente."]={"Lights the way with a dim, warm glow.","Ilumina el camino con una luz tenue y cálida."},
  ["Saco de Areia"]={"Sandbag","Saco de arena"},

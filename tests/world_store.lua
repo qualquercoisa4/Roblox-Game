@@ -16,10 +16,10 @@ local failure,serial,now=nil,0,1000
 function db:GetDataStore() return self end
 function db:GetRequestBudgetForRequestType(kind) assert(kind=="read" or kind=="write" or kind=="remove"); return 10 end
 function db:IsStudio() return false end
-function db:JSONEncode(v) return v.oversize and string.rep("x",4200000) or "{}" end
+function db:JSONEncode(v) return (v.oversize or (v.category and failure=="oversize" and v.category=="map")) and string.rep("x",4200000) or "{}" end
 function db:GenerateGUID() serial=serial+1; return tostring(serial) end
 function db:GetAsync(k) return clone(values[k]) end
-function db:SetAsync(k,v) assert(failure~="write"); values[k]=clone(v); if failure=="writeTimeout" then error("lost write response") end end
+function db:SetAsync(k,v) assert(failure~="write" and failure~=v.category); values[k]=clone(v); if failure=="writeTimeout" then error("lost write response") end end
 function db:RemoveAsync(k) values[k]=nil end
 function db:UpdateAsync(k,fn)
  assert(failure~="index")
@@ -42,49 +42,114 @@ local store=assert(load(code,"world store","t",env))()
 local id=assert(store.create(1,"A","Small",99,64,{},false))
 local other=assert(store.create(1,"B","Small",100,64,{},false))
 local index=function() return values.u_1.worlds[id] end
-index().members={a={inventory={1}},b={inventory={2}}}
+local function count(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
+local function checkParts(w)
+ assert(w.format==2 and count(w.parts)==6)
+ for name,k in pairs(w.parts) do
+  local part=assert(values[k])
+  assert(part.category==name and part.key==k and part.worldId==id and part.owner==1)
+ end
+end
+checkParts(index())
+assert(count(values)==13)
+local original=clone(index().parts)
 local r=assert(store.acquire(1,id,"first"))
-assert(not store.acquire(1,id,"second"))
-assert(not store.delete(1,id))
-assert(not store.unlock(1,id,"wrong"))
-assert(index().lease.token=="first")
+assert(r.seed==99 and not store.acquire(1,id,"second"))
+assert(not store.delete(1,id) and not store.unlock(1,id,"wrong"))
 assert(not store.save(1,id,"first",{edits={}},false))
 assert(not store.save(1,other,"first",{},false))
-local snap={layout={},edits={x=1},members={a={inventory={3}}},playTime=12}
-failure="write"
-assert(not store.save(1,id,"first",snap,false))
-assert(index().seed==99)
-failure="writeTimeout"
-assert(not store.save(1,id,"first",snap,false))
-for k in pairs(values) do assert(not k:match("^s_"),"Unpublished snapshot leaked") end
+local snap={layout={x=1},edits={x=1},members={a={inventory={3}},b={inventory={2}}},
+ buildings={wall={kind="wall"},box={kind="chest",slots={5}}},sharedMap={version=1},playTime=12}
+now=now+1
+for _,kind in ipairs({"oversize","write","writeTimeout","entities","map","terrain","structures","players"}) do
+ failure=kind
+ assert(not store.save(1,id,"first",snap,false))
+ assert(count(values)==13 and index().parts.world==original.world)
+ checkParts(index())
+end
 failure="index"
 assert(not store.save(1,id,"first",snap,false))
-assert(index().seed==99)
+checkParts(index())
+assert(count(values)==13)
+assert(index().parts.world==original.world)
 failure="timeout"
 assert(store.save(1,id,"first",snap,false))
-local k=index().snapshotKey
-assert(k and values[k].members.b.inventory[1]==2 and values[k].members.a.inventory[1]==3)
-assert(values.u_1.worlds[other].seed==100 and #store.list(1)==2)
+checkParts(index())
+for _,k in pairs(original) do assert(not values[k]) end
+local before=clone(index().parts)
+assert(values[before.players].data.members.b.inventory[1]==2)
+assert(values[before.entities].data.chests.box.slots[1]==5)
+assert(not values[before.structures].data.buildings.box)
+snap.members.a.inventory[1]=2
+snap.buildings.box.slots[1]=6
+failure="entities"
+assert(not store.save(1,id,"first",snap,false))
+assert(values[index().parts.players].data.members.a.inventory[1]==3)
+assert(values[index().parts.entities].data.chests.box.slots[1]==5)
+failure=nil
+assert(store.save(1,id,"first",snap,false))
+for name,k in pairs(before) do
+ if name=="players" or name=="entities" then assert(index().parts[name]~=k and not values[k])
+ else assert(index().parts[name]==k and values[k]) end
+end
+assert(#store.list(1)==2)
 now=now+421
 local second=assert(store.acquire(1,id,"second"))
-assert(second.edits.x==1)
+assert(second.edits.x==1 and second.buildings.box.slots[1]==6 and second.members.a.inventory[1]==2)
+assert(second.sharedMap.version==1 and second.buildings.wall.kind=="wall")
 assert(not store.save(1,id,"first",snap,true))
-assert(index().lease.token=="second" and values[k])
+assert(index().lease.token=="second")
+checkParts(index())
+failure="timeout"
 assert(store.save(1,id,"second",snap,true))
-assert(not values[k] and not index().lease)
-local live=index().snapshotKey
-local backup=values[live]
-values[live]=nil
-assert(not store.acquire(1,id,"third"))
-assert(index().snapshotKey==live and not index().lease)
-values[live]=backup
+assert(not index().lease)
+local live=clone(index().parts)
+for name,k in pairs(live) do
+ local backup=values[k]
+ values[k]=nil
+ assert(not store.acquire(1,id,"missing"..name))
+ assert(not index().lease)
+ values[k]=backup
+end
+values[live.map].worldId=other
+assert(not store.acquire(1,id,"wrongWorld"))
+values[live.map].worldId=id
 assert(store.acquire(1,id,"fourth"))
 failure="timeout"
 assert(store.unlock(1,id,"fourth"))
 assert(not store.unlock(1,id,"fourth"))
-assert(index().snapshotKey==live)
 assert(store.delete(1,id))
-assert(not values[live] and #store.list(1)==1)
+for _,k in pairs(live) do assert(not values[k]) end
+assert(#store.list(1)==1)
+-- The other world must survive deletion independently.
+assert(store.acquire(1,other,"other").seed==100)
+assert(store.unlock(1,other,"other"))
+for _,legacy in ipairs({"inline","single"}) do
+ local old={owner=1,worldId=id,name="Legacy",size="Small",generator=1,seed=88,layout={},
+  edits={},created=10,lastPlayed=10,members={offline={inventory={42}}},settings={}}
+ values.u_1.worlds[id]=old
+ if legacy=="single" then
+  values.s_abc=old
+  values.u_1.worlds[id]={owner=1,generator=0,sourceGenerator=1,snapshotKey="s_abc",settings={}}
+ end
+ assert(store.acquire(1,id,legacy).seed==88)
+ failure="players"
+ assert(not store.save(1,id,legacy,snap,true))
+ assert(not index().parts and (index().seed==88 or values.s_abc))
+ failure=nil
+ assert(store.save(1,id,legacy,snap,true))
+ checkParts(index())
+ assert(not values.s_abc)
+ assert(store.acquire(1,id,"again").members.offline.inventory[1]==42)
+ assert(store.unlock(1,id,"again"))
+ assert(store.delete(1,id))
+end
+print("Six-part publication, incremental reuse, transfers, rollback, migration and deletion passed")
+for i=1,5 do assert(store.create(1,"extra","Small",i,64,{},false)) end
+assert(#store.list(1)==6 and count(values)==37)
+assert(not store.create(1,"seventh","Small",7,64,{},false))
+assert(count(values)==37)
+print("Six worlds, 36 data keys and one owner index confirmed")
 values.u_1.schema=9
 assert(not store.list(1) and not store.create(1,"bad","Small",99,64,{},false))
 local map=source("src/world/Cartography.luau")

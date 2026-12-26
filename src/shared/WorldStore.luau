@@ -88,6 +88,111 @@ local function update(owner,callback)
   return db:UpdateAsync(key(owner),transform)
  end)
 end
+-- Immutable parts are published together by a single owner-index update.
+-- A changed category gets a new key. Other keys can span several revisions.
+local names={"world","terrain","structures","players","map","entities"}
+local route={
+ edits="terrain",treeTiles="terrain",clearedStumps="terrain",plantedTrees="terrain",
+ minedOres="terrain",layout="terrain",cavePlan="terrain",
+ buildings="structures",benches="structures",
+ members="players",inventory="players",position="players",health="players",layer="players",
+ sharedMap="map",drops="entities",forestKing="entities",
+}
+local function split(w)
+ local parts={}
+ for _,name in ipairs(names) do parts[name]={} end
+ for field,v in pairs(w) do
+  if field=="buildings" then
+   local buildings,chests={},{}
+   for id,e in pairs(v) do
+    if e.kind=="chest" then chests[id]=e else buildings[id]=e end
+   end
+   parts.structures.buildings=buildings
+   parts.entities.chests=chests
+  elseif field~="lease" then
+   parts[route[field] or "world"][field]=v
+  end
+ end
+ return parts
+end
+local function equal(a,b)
+ if a==b then return true end
+ if type(a)~="table" or type(b)~="table" then return false end
+ for k,v in pairs(a) do if not equal(v,b[k]) then return false end end
+ for k in pairs(b) do if a[k]==nil then return false end end
+ return true
+end
+local function cleanup(keys)
+ for _,k in pairs(keys) do discard(k) end
+end
+local function retire(old,keep)
+ if not old then return end
+ if old.snapshotKey then discard(old.snapshotKey) end
+ if old.parts then
+  for _,name in ipairs(names) do
+   local k=old.parts[name]
+   if k and (not keep or keep[name]~=k) then discard(k) end
+  end
+ end
+end
+local function stage(w,previous)
+ local parts=split(w)
+ local prior=previous and previous.refs and split(previous.data)
+ local refs,newKeys,pending={},{},{}
+ for _,name in ipairs(names) do
+  if prior and equal(parts[name],prior[name]) then
+   refs[name]=previous.refs[name]
+  else
+   local k="s_"..Http:GenerateGUID(false)
+   local part={schema=2,owner=w.owner,worldId=w.worldId,category=name,key=k,data=parts[name]}
+   local valid,err=pcall(checkSize,part)
+   if not valid then warn("Invalid world part",name,err); return nil end
+   refs[name]=k
+   table.insert(pending,part)
+  end
+ end
+ for _,part in ipairs(pending) do
+  local k=part.key
+  table.insert(newKeys,k)
+  local written=retry({Enum.DataStoreRequestType.StandardWrite},function()
+   if RunService:IsStudio() then studio[k]=clone(part) else db:SetAsync(k,part) end
+  end)
+  if not written then cleanup(newKeys); return nil end
+ end
+ return refs,newKeys
+end
+local function manifest(w,refs,revision)
+ -- Both legacy readers must refuse to treat this manifest as an inline world.
+ return {owner=w.owner,name=w.name,size=w.size,created=w.created,lastPlayed=w.lastPlayed,
+  playTime=w.playTime,settings=w.settings,freeWorld=w.freeWorld,generator=0,
+  format=2,worldGenerator=w.generator,parts=refs,revision=revision}
+end
+local function assemble(index,owner,id)
+ if index.format~=2 or type(index.parts)~="table" or type(index.revision)~="string" then return nil end
+ local w,chests={}
+ for _,name in ipairs(names) do
+  local k=index.parts[name]
+  if type(k)~="string" or not k:match("^s_[%x%-]+$") then return nil end
+  local ok,p=read(k)
+  if not ok or type(p)~="table" or p.schema~=2 or p.owner~=owner or p.worldId~=id
+   or p.key~=k or p.category~=name or type(p.data)~="table" then return nil end
+  for field,v in pairs(p.data) do
+   if name=="entities" and field=="chests" then chests=v
+   elseif (route[field] or "world")~=name or field=="lease" then return nil
+   else w[field]=v end
+  end
+ end
+ if chests then
+  if type(chests)~="table" or type(w.buildings)~="table" then return nil end
+  for key,e in pairs(chests) do
+   if w.buildings[key] or type(e)~="table" or e.kind~="chest" then return nil end
+   w.buildings[key]=e
+  end
+ end
+ if w.owner~=owner or w.worldId~=id or w.generator~=index.worldGenerator
+  or type(w.edits)~="table" or type(w.layout)~="table" then return nil end
+ return w
+end
 function Store.list(owner)
  local ok,doc=read(key(owner))
  if not ok or not pcall(normalize,doc) then return nil,"Falha ao carregar mundos." end
@@ -99,23 +204,38 @@ function Store.list(owner)
 	return result
 end
 function Store.create(owner,name,size,seed,width,settings,free)
-	local id=Http:GenerateGUID(false)
-	local reason
-	local ok=update(owner,function(doc)
-		reason=nil
-		if doc.worlds[id] then return doc end
-		local count=0
-		for _ in pairs(doc.worlds) do count+=1 end
-		if count>=Store.MaxWorlds then reason="Limite de 6 mundos atingido."; return nil end
-		local now=os.time()
-		local layout=Layout.new(width,false)
-		layout.biomeRevision=8
-		doc.worlds[id]={name=name,size=size,seed=seed,width=width,owner=owner,created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,position=nil,edits={},layout=layout,settings=Directory.settings(settings),freeWorld=free==true,gameMode=if free then "free" else "survival"}
-		return doc
-	end)
-	if not ok then return nil,"Falha ao salvar o novo mundo." end
-	if reason then return nil,reason end
-	return id
+ local id=Http:GenerateGUID(false)
+ local now=os.time()
+ local layout=Layout.new(width,false)
+ layout.biomeRevision=8
+ local w={worldId=id,name=name,size=size,seed=seed,width=width,owner=owner,
+  created=now,lastPlayed=now,playTime=0,generator=Store.GeneratorVersion,edits={},
+  layout=layout,settings=Directory.settings(settings),freeWorld=free==true,
+  gameMode=if free then "free" else "survival"}
+ local refs,newKeys=stage(w)
+ if not refs then return nil,"Falha ao salvar o novo mundo." end
+ local revision=Http:GenerateGUID(false)
+ local reason,attempted
+ local ok=update(owner,function(doc)
+  reason=nil
+  if doc.worlds[id] then return nil end
+  local count=0
+  for _ in pairs(doc.worlds) do count+=1 end
+  if count>=Store.MaxWorlds then reason="Limite de 6 mundos atingido."; return nil end
+  attempted=true
+  doc.worlds[id]=manifest(w,refs,revision)
+  return doc
+ end)
+ if not ok then
+  local loaded,doc=read(key(owner))
+  local saved=loaded and type(doc)=="table" and type(doc.worlds)=="table" and doc.worlds[id]
+  if not saved then
+   if not attempted then cleanup(newKeys) end
+   return nil,"Falha ao salvar o novo mundo."
+  end
+ end
+ if reason then cleanup(newKeys); return nil,reason end
+ return id
 end
 function Store.configure(owner,id,settings,keep)
  local accepted=false
@@ -138,11 +258,11 @@ function Store.delete(owner,id)
 		local w=doc.worlds[id]
 		if not w then return nil end
 		if w.lease and w.lease.expires>os.time() then reason="O mundo está aberto em outro servidor."; return nil end
-		obsolete=w.snapshotKey
+		obsolete=w
 		doc.worlds[id]=nil
 		return doc
 	end)
-	if ok and not reason then discard(obsolete) end
+	if ok and not reason then retire(obsolete) end
 	return ok and not reason,reason or (not ok and "Falha ao excluir mundo." or nil)
 end
 local sessions={}
@@ -176,35 +296,49 @@ function Store.acquire(owner,id,token)
 		if not w or w.owner~=owner then reason="Mundo não encontrado."; return nil end
 		local now=os.time()
 		if w.lease and w.lease.token~=token and w.lease.expires>now then reason="Mundo aberto em outro servidor. Tente novamente."; return nil end
-		if not Versions.supports(w.sourceGenerator or w.generator) then reason="Versão do gerador incompatível."; return nil end
+		if not Versions.supports(w.worldGenerator or w.sourceGenerator or w.generator) then reason="Versão do gerador incompatível."; return nil end
 		w.lease={token=token,expires=now+Store.LeaseSeconds}
 		w.lastPlayed=now
 		record=w
 		return doc
 	end)
 	if not ok then return nil,"Falha ao carregar os dados." end
- if record and record.snapshotKey then
-  local loaded,data=read(record.snapshotKey)
-  if not loaded or type(data)~="table" or data.owner~=owner or data.worldId~=id or data.generator~=record.sourceGenerator or type(data.edits)~="table" or type(data.layout)~="table" then
+ if not record then return nil,reason end
+ local index=record
+ if index.format or index.parts or index.snapshotKey then
+  local data
+  if index.format or index.parts then
+   data=assemble(index,owner,id)
+  else
+   local loaded,old=read(index.snapshotKey)
+   if loaded and type(old)=="table" and old.owner==owner and old.worldId==id
+    and old.generator==index.sourceGenerator and type(old.edits)=="table" and type(old.layout)=="table" then
+    data=old
+   end
+  end
+  if not data then
    Store.unlock(owner,id,token)
    return nil,"Dados do mundo indisponíveis. Tente novamente."
   end
-  data.settings=record.settings
-  data.lease=record.lease
-  data.lastPlayed=record.lastPlayed
+  data.settings=index.settings
+  data.lease=index.lease
+  data.lastPlayed=index.lastPlayed
   record=data
  end
- if record then record.worldId=id; sessions[token]=clone(record) end
- return record,reason
+ record.worldId=id
+ sessions[token]={data=clone(record),refs=index.parts,revision=index.revision}
+ return record
 end
 function Store.save(owner,id,token,snapshot,release)
- local base=sessions[token]
- if not base or base.owner~=owner or (base.worldId and base.worldId~=id) then return false end
+ local session=sessions[token]
+ local base=session and session.data
+ if not base or base.owner~=owner or base.worldId~=id then return false end
  if type(snapshot)~="table" or type(snapshot.edits)~="table" or type(snapshot.layout)~="table" then
   warn("World snapshot missing required data")
   return false
  end
- local w=clone(base)
+ local w={}
+ for field,value in pairs(base) do w[field]=value end
  local now=os.time()
  w.worldId=id
  if snapshot.sharedMap then w.sharedMap=snapshot.sharedMap end
@@ -260,55 +394,53 @@ function Store.save(owner,id,token,snapshot,release)
   end
   if snapshot.health then w.health=snapshot.health end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
- local k="s_"..Http:GenerateGUID(false)
- local written=retry({Enum.DataStoreRequestType.StandardWrite},function()
-  checkSize(w)
-  if RunService:IsStudio() then studio[k]=clone(w) else db:SetAsync(k,w) end
- end)
- if not written then discard(k); return false end
- local accepted,obsolete,expiry,alreadyPublished
+ -- Freeze caller-owned tables before the first yielding write.
+ w=clone(w)
+ local refs,newKeys=stage(w,session)
+ if not refs then return false end
+ local revision=Http:GenerateGUID(false)
+ local accepted,obsolete,expiry,published
  local ok=update(owner,function(doc)
   accepted=false
   local current=doc.worlds[id]
   if not current or current.owner~=owner then return nil end
-  -- A timeout can hide a successful commit, including the final release.
-  if current.snapshotKey==k then
-   alreadyPublished=true
+  if current.revision==revision then
+   published=true
    accepted=release or (current.lease and current.lease.token==token)
    expiry=current.lease and current.lease.expires
    return nil
   end
-  if not current.lease or current.lease.token~=token or current.lease.expires<=os.time() then return nil end
-  obsolete=current.snapshotKey
+  if current.revision~=session.revision or not current.lease
+   or current.lease.token~=token or current.lease.expires<=os.time() then return nil end
+  obsolete=current
   expiry=os.time()+Store.LeaseSeconds
-  -- Older servers reject generator 0 instead of loading an empty world.
-  local index={owner=owner,name=w.name,size=w.size,created=w.created,lastPlayed=now,
-   playTime=w.playTime,settings=current.settings,freeWorld=w.freeWorld,
-   generator=0,sourceGenerator=w.generator,snapshotKey=k}
+  local index=manifest(w,refs,revision)
+  index.settings=current.settings
   if not release then index.lease={token=token,expires=expiry} end
   doc.worlds[id]=index
   accepted=true
   return doc
  end)
  if not ok then
-  -- Recover an acknowledged snapshot after repeated timeouts. Leave ambiguous keys intact.
+  -- On an ambiguous timeout, keep all keys unless publication is confirmed.
   local loaded,doc=read(key(owner))
-  if loaded and type(doc)=="table" and type(doc.worlds)=="table" then
-   local current=doc.worlds[id]
-   if current and current.snapshotKey==k and (release or (current.lease and current.lease.token==token)) then
-    if release then sessions[token]=nil else sessions[token]=w end
-    discard(obsolete)
-    return true,current.lease and current.lease.expires
-   end
+  local current=loaded and type(doc)=="table" and type(doc.worlds)=="table" and doc.worlds[id]
+  if not current or current.revision~=revision then
+   if not obsolete then cleanup(newKeys) end
+   return false
   end
-  return false
+  if not release and (not current.lease or current.lease.token~=token) then return false end
+  expiry=current.lease and current.lease.expires
+  accepted=true
  end
  if not accepted then
-  if not alreadyPublished then discard(k) end
+  -- A later writer may already reuse these keys after a lost response.
+  if not published and not obsolete then cleanup(newKeys) end
   return false
  end
- if release then sessions[token]=nil else sessions[token]=w end
- discard(obsolete)
+ if release then sessions[token]=nil
+ else sessions[token]={data=w,refs=refs,revision=revision} end
+ retire(obsolete,refs)
  return true,expiry
 end
 return Store

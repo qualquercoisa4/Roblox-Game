@@ -33,7 +33,7 @@ local function text(parent,value,size,pos,fontSize,button,customBorder)
 	o.Font=if button then UI.action elseif fontSize>=20 then UI.title else UI.body; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
 	o.BorderSizePixel=0; o.Parent=parent
 	if button then
-		round(o,8)
+		round(o,8); UI.relief(o,false)
 		if not customBorder then Motion.button(o) end
 	end
 	return o
@@ -41,18 +41,18 @@ end
 local panel=Instance.new("Frame")
 panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.87,.91)
-panel.BackgroundColor3=Color3.fromRGB(24,27,30); panel.BackgroundTransparency=.07; panel.Active=true; panel.Visible=false; panel.Parent=gui
-round(panel,8)
+panel.BackgroundColor3=UI.paper; panel.BackgroundTransparency=0; panel.Active=true; panel.Visible=false; panel.Parent=gui
+round(panel,8); UI.binding(panel)
 panel.BorderSizePixel=0
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(630,410); limit.Parent=panel
-local title=text(panel,"",UDim2.new(1,-60,.14,0),UDim2.fromOffset(14,0),24,false); title.TextXAlignment=Enum.TextXAlignment.Center; title.Font=Enum.Font.SourceSansBold; title.TextColor3=Color3.new(1,1,1)
-local close=text(panel,"×",UDim2.fromOffset(36,34),UDim2.new(1,-42,0,6),24,true); close.BackgroundColor3=Color3.fromRGB(174,48,48); close.TextColor3=Color3.new(1,1,1)
+local title=text(panel,"",UDim2.new(1,-60,.14,0),UDim2.fromOffset(14,0),24,false); title.TextXAlignment=Enum.TextXAlignment.Left; title.Font=UI.title; title.TextColor3=UI.brass
+local close=text(panel,"×",UDim2.fromOffset(36,34),UDim2.new(1,-42,0,6),24,true); close.BackgroundColor3=UI.danger; close.TextColor3=Color3.new(1,1,1)
 local form=Instance.new("Frame")
 form.Size=UDim2.new(1,-28,.70,0); form.Position=UDim2.new(0,14,.15,0); form.BackgroundTransparency=1; form.Parent=panel
 text(form,"Nome do mundo",UDim2.fromScale(1,.10),UDim2.fromScale(0,0),15,false)
 local name=Instance.new("TextBox")
 name.Size=UDim2.fromScale(.78,.18); name.Position=UDim2.fromScale(.11,.105)
-name.BackgroundColor3=Color3.fromRGB(54,58,64); name.TextColor3=Color3.new(1,1,1)
+name.BackgroundColor3=UI.recess; name.TextColor3=Color3.new(1,1,1)
 name.PlaceholderText="Meu mundo"; name.PlaceholderColor3=UI.muted
 name.Text=Language.text("Meu mundo"); name.ClearTextOnFocus=false; name.TextSize=18; name.Font=UI.body; name.Parent=form; round(name,8)
 text(form,"Tamanho do mundo",UDim2.fromScale(1,.10),UDim2.fromScale(0,.29),16,false).Font=Enum.Font.SourceSansBold
@@ -60,7 +60,7 @@ local choices={{"Pequeno","Small"},{"Médio","Medium"},{"Grande","Large"}}
 local selected="Medium"
 local buttons={}
 local function markChoice(button,active)
- local color=if active then Color3.fromRGB(64,133,82) else Color3.fromRGB(70,75,82)
+ local color=if active then UI.moss else UI.tile
  Motion.tween(button,.16,{BackgroundColor3=color})
 end
 for i,choice in ipairs(choices) do
@@ -73,9 +73,9 @@ for i,choice in ipairs(choices) do
 	markChoice(b,choice[2]==selected)
 end
 local launch=text(form,"Criar mundo",UDim2.fromScale(.54,.18),UDim2.fromScale(.23,.63),20,true)
-launch.BackgroundColor3=Color3.fromRGB(66,158,78); launch.TextColor3=Color3.new(1,1,1); launch.Font=Enum.Font.SourceSansBold
+launch.BackgroundColor3=UI.moss; launch.TextColor3=Color3.new(1,1,1); launch.Font=Enum.Font.SourceSansBold
 local customize=text(form,"Personalizar",UDim2.fromScale(.44,.14),UDim2.fromScale(.28,.84),14,true)
-customize.BackgroundColor3=Color3.fromRGB(65,70,76)
+customize.BackgroundColor3=UI.tile
 local configSummary=text(panel,"",UDim2.new(1,-28,.09,0),UDim2.new(0,14,.85,0),13,false)
 configSummary.TextColor3=Color3.fromRGB(190,202,212)
 local survivalChoice=text(form,"Sobrevivência",UDim2.fromScale(.49,.15),UDim2.fromScale(0,.62),12,true)

@@ -32,6 +32,9 @@ for _,spec in ipairs({{healthBox,healthText,"heart"},{hungerBox,hungerText,"food
  box.BorderSizePixel=0
  text.Position=UDim2.fromOffset(18,0); text.Size=UDim2.new(1,-20,1,0)
  UI.vitalIcon(box,spec[3])
+ local outline=Instance.new("UIStroke"); outline.Color=UI.ink; outline.Thickness=2; outline.Parent=box
+ text.TextStrokeColor3=UI.ink; text.TextStrokeTransparency=.28
+ for i=1,9 do UI.rule(box,UDim2.new(i/10,0,1,-4),UDim2.fromOffset(1,4),UI.ink,3) end
 end
 
 -- The numbers update immediately. A light strip marks the amount just lost

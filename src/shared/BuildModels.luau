@@ -78,9 +78,8 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   for _,z in ipairs({-1.43,0,1.43}) do box("Crossbeam",0,.37,z,3.17,.28,.25,dark) end
   for _,x in ipairs({-1.34,1.34}) do for _,z in ipairs({-1.34,1.34}) do box("Foot",x,.28,z,.28,.56,.28,dark) end end
  elseif kind=="wood_roof" then
-  for i=0,9 do box("Board",0,.135,-1.44+i*.32,3.2,.13,.32,plank(i)) end
-  for _,x in ipairs({-1.4,1.4}) do box("Beam",x,.05,0,.19,.1,3.16,dark) end
-  for _,z in ipairs({-1.4,1.4}) do box("Beam",0,.05,z,3.16,.1,.18,dark) end
+  -- BuildOrigin is the bearing plane, including the space between the joists.
+  for i=0,9 do box("Board",0,.10,-1.44+i*.32,3.2,.20,.32,plank(i)) end
  elseif kind=="wood_wall" or kind=="wood_door" or kind=="wood_window" then
   local function section(x,y,w,h)
    local n=math.ceil(h/(if stone then .46 else .28))

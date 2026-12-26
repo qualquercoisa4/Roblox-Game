@@ -107,6 +107,11 @@ local function seat(cart,z)
  local s=Instance.new("Seat")
  s.Size=V(3,.4,2.6); s.CFrame=C(0,1,z); s.Transparency=1; s.Anchored=true
  s.CanCollide=false; s.CanTouch=false; s.CanQuery=false; s.Parent=cart
+ s:GetPropertyChangedSignal("Occupant"):Connect(function()
+  local h=s.Occupant
+  local p=h and h.Parent and Players:GetPlayerFromCharacter(h.Parent)
+  if p then require(script.Parent.Achievements).record(p,"cart") end
+ end)
  return s
 end
 local function makeCart(parked)

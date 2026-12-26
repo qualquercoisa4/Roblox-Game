@@ -293,8 +293,8 @@ function R.candidate(character,k,hit,step,inverted,layer,requested)
   -- Stop at the underside of the lowest overlapping deck, even during preview.
   for _,m in ipairs(nearby(p,38)) do
    local o,ok=base(m),kind(m)
-   if floor(ok) and o.Y>p.Y and intersects(p,k,a,o,ok,yaw(m),.01,height) then
-    height=math.min(height,o.Y-p.Y)
+   if floor(ok) and o.Y>p.Y and o.Y-p.Y<=R.maxPillar and intersects(p,k,a,o,ok,yaw(m),.01,height+.36) then
+    height=o.Y-p.Y
    end
   end
   if height<R.minPillar then return nil end

@@ -1152,7 +1152,7 @@ local function tickEat(p)
   local previous=c.limits[boost.key]
   if previous>=boost.max then stopEat(p); return end
   local value=math.min(previous+boost.step,boost.max)
-  c.limits[boost.key]=value
+  c.limits[boost.key]=value; Achievements.record(p,"eat_"..e.id)
   if boost.key=="hp" then
    local hum=e.char:FindFirstChildOfClass("Humanoid")
    hum.MaxHealth=value; hum.Health=math.min(value,hum.Health+value-previous)
@@ -1165,6 +1165,7 @@ local function tickEat(p)
   Achievements.record(p,"sacred_fruit_eat")
  elseif not amount or (not Food.meals[e.id] and c.hunger>=c.limits.hunger) then stopEat(p); return end
  if Food.meals[e.id] then
+  if e.id=="meat_feast" then Achievements.record(p,"well_fed") end
   c.meal,c.mealUntil=Food.meal(c.meal,c.mealUntil,e.id,workspace:GetServerTimeNow())
   p:SetAttribute("Meal",c.meal); p:SetAttribute("MealUntil",c.mealUntil)
  end
@@ -1305,6 +1306,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
    local hit=workspace:Blockcast(hr.CFrame,Vector3.new(2,3,1.6),dir*13,ray)
    local speed=if hit then math.max(0,hit.Distance-.4)/.16 else 80
    if speed>0 then
+    Achievements.record(p,"dash")
     local att=Instance.new("Attachment"); att.Parent=hr
     local motor=Instance.new("LinearVelocity"); motor.Attachment0=att; motor.VelocityConstraintMode=Enum.VelocityConstraintMode.Line
     motor.LineDirection=dir; motor.LineVelocity=speed; motor.MaxForce=hr.AssemblyMass*2200; motor.Parent=att
@@ -1334,6 +1336,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     local count=e.dish.count or 1
     if capacity(e.dish.output,inv)>=count then
      Inv.add(Items,inv,e.dish.output,count)
+     Achievements.record(p,"dish_"..e.dish.output)
+     if count==5 then Achievements.record(p,"batch") end
      e.dish=nil; onDirty(); equip()
     else message("Inventário cheio.") end
    elseif not e.dish and type(b)=="number" and b==b and Food.dishes[b] then
@@ -1359,7 +1363,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   if offer and inv.revision==c and not eating[p] and not cooking[p] then
    local ok,err=Inv.barter(Items,inv,offer)
-   if ok then onDirty(); equip(); message("Troca realizada!") else message(err) end
+   if ok then Achievements.record(p,"trade"); onDirty(); equip(); message("Troca realizada!") else message(err) end
   end
   send(ack); return
  end
@@ -1389,12 +1393,14 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local changed=false
   if action=="favorite" and Items.validIndex(a,inv) and inv.slots[a] then
    inv.slots[a].favorite=if inv.slots[a].favorite then nil else true
+   if inv.slots[a].favorite then Achievements.record(p,"favorite") end
    inv.revision+=1; changed=true
   elseif action=="sortBag" then
    ChestRules.sort(Items,inv.slots,10); inv.revision+=1; changed=true
   elseif action=="sortChest" then changed=Buildings.sortChest(a)
   elseif action=="quickStack" then
    changed=Buildings.quickStack(inv)
+   if changed then Achievements.record(p,"quickStack") end
    message(if changed then "Itens guardados." else "Nenhum baú compatível com espaço.")
   end
   if changed then onDirty(); equip() end
@@ -1410,7 +1416,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not usable() then return end
   local id,reason=Buildings.sleep(a)
   if id then
-   contexts[p].bed=id; onDirty(); message("Ponto de renascimento salvo.")
+   Achievements.record(p,"sleep"); contexts[p].bed=id; onDirty(); message("Ponto de renascimento salvo.")
   elseif reason then message(reason) end
   return
  end
@@ -1447,6 +1453,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     local ok,err,needed=Inv.craft(Items,currentContext().inventory,recipe,totals)
     if ok then
      Buildings.withdraw(list,needed)
+     Achievements.record(p,"make_"..recipe.output)
+     if next(needed) then Achievements.record(p,"smart") end
      remote:FireClient(p,"supplies",(Buildings.supplies()))
      remote:FireClient(currentContext().player,"sfx",if recipe.station=="anvil" then "anvil" else "craft")
      remote:FireClient(currentContext().player,"crafted")
@@ -1547,6 +1555,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if slot.id:sub(1,6)=="stone_" then Achievements.record(currentContext().player,"stone_place") end
     if slot.id=="wood_fence" or slot.id=="wood_gate" then Achievements.record(currentContext().player,"fence_place") end
     if slot.id=="painting_landscape" or slot.id=="painting_sunset" then Achievements.record(currentContext().player,"painting_place") end
+    Achievements.record(p,"place_"..slot.id)
     if slot.id=="chest" then Achievements.record(currentContext().player,"chest") end
    end
    if p:GetAttribute("WildsGameMode")~="free" then slot.n-=1; if slot.n==0 then currentContext().inventory.slots[currentContext().inventory.selected]=false end end
@@ -1655,6 +1664,7 @@ function Minerals.crush(p,m)
  end
  onDirty(); equip()
  remote:FireAllClients("sfx","stoneBreak",m.PrimaryPart.Position,"stone",hr.Position)
+ Achievements.record(p,"crush")
  message("Triturador +1 "..Items.Definitions[id].name)
 end
 
@@ -1755,6 +1765,7 @@ function Survival.start()
 end
 function Survival.merchantReward(p,at)
  if dropCount>=MAX_DROPS or not allowed(p) then return false end
+ Achievements.record(p,"rescue")
  addDrop(Http:GenerateGUID(false),"merchant_station",1,at,os.time()+2,p.UserId)
  onDirty()
  return true
@@ -1769,7 +1780,7 @@ function Survival.pickFruit(p,key)
  local ctx=contexts[p]
  if ctx.fruitSites[key] then message("Você já colheu esta fruta."); return end
  if Inv.add(Items,ctx.inventory,"primordial_fruit",1)==0 then message("Inventário cheio."); return end
- ctx.fruitSites[key]=true; p:SetAttribute("PickedFruit_"..key,true); onDirty(); equip(); send(); message("Fruta Primordial")
+ Achievements.record(p,"pick_fruit"); ctx.fruitSites[key]=true; p:SetAttribute("PickedFruit_"..key,true); onDirty(); equip(); send(); message("Fruta Primordial")
 end
 function Survival.hunger(p) local c=contexts[p]; return c and c.hunger end
 function Survival.resetHunger(p)

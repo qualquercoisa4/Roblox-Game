@@ -65,7 +65,7 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTracker)
 player:GetAttributeChangedSignal("WildsMapExpanded"):Connect(layoutTracker)
 setExpanded(expanded)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
-local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass,12)
+local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); UI.binding(panel)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
 local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=UI.title; heading.TextColor3=UI.brass; heading.TextSize=23
 local total=text(panel,"0 / "..#Rules.nodes,UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.gold
@@ -79,6 +79,13 @@ local detailName=text(detail,"Selecione uma conquista.",UDim2.new(1,-18,.22,0),U
 local status=text(detail,"",UDim2.new(1,-18,.09,0),UDim2.new(0,9,.23,0),11,13); status.TextColor3=C.gold
 local desc=text(detail,"",UDim2.new(1,-18,.20,0),UDim2.new(0,9,.33,0),12,13)
 local requirement=text(detail,"",UDim2.new(1,-18,.22,0),UDim2.new(0,9,.53,0),11,13); requirement.Font=UI.action
+for _,l in ipairs({desc,requirement,status}) do
+ l.TextXAlignment=Enum.TextXAlignment.Left; l.TextScaled=true
+ local cap=Instance.new("UITextSizeConstraint"); cap.MaxTextSize=if l==desc then 17 else 14; cap.Parent=l
+end
+detailName.TextSize=21; detailName.TextScaled=true
+local limitName=Instance.new("UITextSizeConstraint"); limitName.MaxTextSize=24; limitName.Parent=detailName
+requirement.TextColor3=C.muted
 local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,13); round(progress,2)
 local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
 local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
@@ -212,21 +219,31 @@ local function drawDetail()
  status.TextScaled=true
  status.TextColor3=if completed then Color3.fromRGB(174,218,132) elseif unlocked then C.gold else C.muted
  local missing={}; if not unlocked and not completed then for _,id in ipairs(n.parents) do if not done[id] then table.insert(missing,Language.text(Rules.byId[id].name)) end end end
- requirement.Text=goalText(n)..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else "")
+ requirement.Text=(if n.journal then "" else goalText(n))..(if #missing>0 then "\n"..Language.text("Pré-requisitos")..": "..table.concat(missing,", ") else "")
  detailProgress(n)
  pin.Text=if state.pinned==n.id then "Desfixar objetivo" else "Fixar objetivo"
  pin.Active=unlocked and not completed; pin.AutoButtonColor=pin.Active; pin.BackgroundColor3=if pin.Active then C.active else C.locked
+end
+local journal=false
+local switch=button(panel,"Coleções",UDim2.new(.26,-6,0,28),UDim2.new(.49,0,0,36),14)
+switch.BackgroundColor3=UI.moss
+local function onPage(n)
+ return (n.journal==true)==journal and Rules.revealed(n,done)
 end
 local function refresh()
  done=state and Rules.completed(state) or {}
  local count=0; for _,n in ipairs(Rules.nodes) do if done[n.id] then count+=1 end end
  local revealed=0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then revealed+=1 end end
  total.Text=count.." / "..revealed
- if not Rules.byId[selected] or not Rules.revealed(Rules.byId[selected],done) then selected=(state and state.pinned) or "journey" end
+ switch.Text=if journal then "Jornada" else "Coleções"
+ if not Rules.byId[selected] or not onPage(Rules.byId[selected]) then
+  selected=nil
+  for _,n in ipairs(Rules.nodes) do if onPage(n) then selected=n.id; break end end
+ end
  auto.Text=if not state or state.auto then "Fixar próximo: Sim" else "Fixar próximo: Não"
  for id,v in pairs(nodes) do
   local n=Rules.byId[id]
-  v.button.Visible=Rules.revealed(n,done)
+  v.button.Visible=onPage(n)
   if v.button.Visible and not v.iconBuilt then icon(v.button,n); v.iconBuilt=true end
   v.button.BackgroundColor3=if done[id] then C.done elseif Rules.unlocked(n,done) then C.active else C.locked
   v.outline.Color=if id==selected then C.gold elseif done[id] then Color3.fromRGB(140,174,100) else C.edge
@@ -238,13 +255,27 @@ local function refresh()
   end
   v.mark.Text=if done[id] then "✓" elseif state and state.pinned==id then "◆" else ""
  end
- for _,l in ipairs(lines) do l.frame.Visible=Rules.revealed(Rules.byId[l.parent],done) and Rules.revealed(Rules.byId[l.child],done); l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
+ for _,l in ipairs(lines) do l.frame.Visible=not journal and Rules.revealed(Rules.byId[l.parent],done) and Rules.revealed(Rules.byId[l.child],done); l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
  drawDetail(); updateTracker()
 end
 local function layout()
+ if journal then
+  local step=math.floor(74*zoom)
+  local cols=math.max(1,math.floor((scroll.AbsoluteSize.X-20)/step))
+  local count=0
+  for _,n in ipairs(Rules.nodes) do
+   if onPage(n) then
+    local b=nodes[n.id].button
+    b.Position=UDim2.fromOffset(10+(count%cols)*step,10+math.floor(count/cols)*step)
+    b.Size=UDim2.fromOffset(step-7,step-7); count+=1
+   end
+  end
+  scroll.CanvasSize=UDim2.fromOffset(0,20+math.ceil(count/cols)*step)
+  return
+ end
  local step=90*zoom; local side=57*zoom; local margin=16
  local function center(n) return margin+n.x*step+side/2,margin+n.y*step+side/2 end
- local visibleX,visibleY=0,0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then visibleX=math.max(visibleX,n.x); visibleY=math.max(visibleY,n.y) end end
+ local visibleX,visibleY=0,0; for _,n in ipairs(Rules.nodes) do if onPage(n) then visibleX=math.max(visibleX,n.x); visibleY=math.max(visibleY,n.y) end end
  scroll.CanvasSize=UDim2.fromOffset(margin*2+visibleX*step+side,margin*2+visibleY*step+side)
  for id,v in pairs(nodes) do local x,y=center(Rules.byId[id]); v.button.Size=UDim2.fromOffset(side,side); v.button.Position=UDim2.fromOffset(x-side/2,y-side/2) end
  for _,l in ipairs(lines) do
@@ -257,7 +288,7 @@ local function layout()
 end
 local function build()
  if made then return end; made=true
- for _,n in ipairs(Rules.nodes) do local parents=table.clone(n.parents); for _,id in ipairs(n.anyParents or {}) do table.insert(parents,id) end; for _,parent in ipairs(parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
+ for _,n in ipairs(Rules.nodes) do if n.journal then continue end; local parents=table.clone(n.parents); for _,id in ipairs(n.anyParents or {}) do table.insert(parents,id) end; for _,parent in ipairs(parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
  for _,n in ipairs(Rules.nodes) do
   local b=button(scroll,"",UDim2.fromOffset(57,57),UDim2.fromOffset(0,0),14)
   local rim=stroke(b,C.edge,1); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; b.Visible=false
@@ -274,16 +305,22 @@ local function setOpen(value)
   shade.BackgroundTransparency=.78
   Motion.tween(shade,.18,{BackgroundTransparency=.2})
   Motion.enter(panel)
-  selected=state.pinned or selected; build()
+  selected=state.pinned or selected; journal=Rules.byId[selected]~=nil and Rules.byId[selected].journal==true; build()
   local size=scroll.AbsoluteWindowSize
-  local vx,vy=0,0; for _,n in ipairs(Rules.nodes) do if Rules.revealed(n,done) then vx=math.max(vx,n.x); vy=math.max(vy,n.y) end end
+  local vx,vy=0,0; for _,n in ipairs(Rules.nodes) do if onPage(n) then vx=math.max(vx,n.x); vy=math.max(vy,n.y) end end
   zoom=math.clamp(math.min((size.X-32)/(vx*90+57),(size.Y-32)/(vy*90+57)),.58,1)
-  layout(); refresh()
+  if journal then zoom=1 end
+  refresh(); layout()
   local n=Rules.byId[selected]
-  if n then scroll.CanvasPosition=Vector2.new(math.max(0,16+n.x*90*zoom-scroll.AbsoluteWindowSize.X/2),math.max(0,16+n.y*90*zoom-scroll.AbsoluteWindowSize.Y/2)) end
+  if journal and n then scroll.CanvasPosition=Vector2.new(0,math.max(0,nodes[selected].button.Position.Y.Offset-20))
+  elseif n then scroll.CanvasPosition=Vector2.new(math.max(0,16+n.x*90*zoom-scroll.AbsoluteWindowSize.X/2),math.max(0,16+n.y*90*zoom-scroll.AbsoluteWindowSize.Y/2)) end
  end
  updateTracker(); toastNext()
 end
+switch.Activated:Connect(function()
+ journal=not journal; zoom=if journal then 1 else .7
+ refresh(); layout(); scroll.CanvasPosition=Vector2.zero
+end)
 openTree.Activated:Connect(function() setOpen(true) end)
 body.Activated:Connect(function() setOpen(true) end)
 close.Activated:Connect(function() setOpen(false) end)
@@ -317,6 +354,7 @@ workspace:GetAttributeChangedSignal("WildsFreeWorld"):Connect(visibility)
 Language.bind(gui)
 player:GetAttributeChangedSignal("WildsLanguageRevision"):Connect(refresh)
 player:GetPropertyChangedSignal("LocaleId"):Connect(refresh)
+scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if made and journal then layout() end end)
 local function responsive()
  local narrow=panel.AbsoluteSize.X<500 and panel.AbsoluteSize.Y>panel.AbsoluteSize.X
  if narrow then
@@ -343,7 +381,8 @@ do
  local plate=frame(gui,UDim2.fromOffset(94,26),UDim2.new(),C.bg,3)
  plate.Name="ClockReadout"; plate.AnchorPoint=Vector2.new(1,0); plate.Visible=false
  UI.rule(plate,UDim2.fromOffset(0,0),UDim2.new(0,3,1,0),UI.brass,4)
- local face=text(plate,"",UDim2.fromOffset(25,26),UDim2.fromOffset(5,0),18,5)
+ local dawn=UI.vitalIcon(plate,"dawn"); local moon=UI.vitalIcon(plate,"moon")
+ for _,symbol in ipairs({dawn,moon}) do symbol.Position=UDim2.new(0,9,.5,0) end
  local digits=text(plate,"",UDim2.fromOffset(60,26),UDim2.fromOffset(29,0),17,5)
  digits.TextColor3=UI.brass; digits.Font=UI.action
  local function updateTime()
@@ -373,8 +412,7 @@ do
   plate.Position=tracker.Position+UDim2.fromOffset(0,if tracker.Visible then tracker.Size.Y.Offset+4 else 0)
   local minutes=math.floor(hour*60+1e-6)%1440
   digits.Text=string.format("%02d:%02d",math.floor(minutes/60),minutes%60)
-  face.Text=if Cycle.night(elapsed) then "☾" else "☀"
-  face.TextColor3=if Cycle.night(elapsed) then Color3.fromRGB(165,203,242) else UI.brass
+  moon.Visible=Cycle.night(elapsed); dawn.Visible=not moon.Visible
  end
  task.spawn(function() while gui.Parent do updateTime(); task.wait(.5) end end)
 end

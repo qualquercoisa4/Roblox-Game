@@ -18,6 +18,7 @@ local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layers=require(RS:WaitForChild("LayerRules"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local function chestMilestones(p,e)
+ if e.mine then Achievements.record(p,if e.camp then "camp_mine" else "mine_chest"); return end
  if e.camp then Achievements.record(p,"camp_visit"); Achievements.record(p,"camp_chest") end
  if e.ruin and not e.mine then
   Achievements.record(p,"snow_ruin")
@@ -141,7 +142,7 @@ local function spawn(id,e,placed)
  -- Only compress validated catalog poses. Retain custom repaints and
  -- inverted saves verbatim. Clients reconstruct the original on load failure.
  if e.height then m:SetAttribute("PillarHeight",e.height) end
- if not e.height and not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
+ if Shapes.canonical(e.kind)~="wood_roof" and not e.height and not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
   and Bank.available("construction","build_"..e.kind) then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   compact(m)
@@ -414,6 +415,7 @@ function B.place(k,point,options)
  end
  if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
  records[id]=e; indexAdd(id,e); count+=1; spawn(id,e,true)
+ if e.support and records[e.support] and records[e.support].kind=="rug" then Achievements.record(currentActor(),"on_rug") end
  if Fence.is(e.kind) then refreshFences(id,e) end
  return true,c.p
 end

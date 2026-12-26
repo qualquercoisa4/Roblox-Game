@@ -1,3 +1,10 @@
+# 0.1.89 — Roof joints, interface and Collections
+
+- Private Devlog only. Wooden decks now fill their structural depth across the full span, including saved builds. Pillars snap to the underside within 0.35 studs. The old thin roof mesh is bypassed.
+- Updated lobby, inventory, hotbar, status meters, clock, sleep control and achievements. Wake up with Levantar or jump.
+- 77 new achievements bring the total to 216. Collections groups the new objectives separately from Journey. Pressure Core now explains its source and drop chances. Existing earned IDs are retained.
+- Local checks covered Luau compilation, achievement order, icons, recipes, furniture placement and measured roof contact. Live visual, mobile and multiplayer checks pending.
+
 # 0.1.88 — Home furnishings
 
 - Private Devlog only. The loom makes beds, upholstered armchairs and woven rugs. The anvil makes antique clocks and chandeliers.

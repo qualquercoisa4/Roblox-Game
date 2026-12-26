@@ -89,10 +89,10 @@ do
  local backing=Instance.new("Frame"); backing.Name="Canvas"
  backing.Position=UDim2.fromOffset(-12,-10); backing.Size=UDim2.new(1,24,1,20)
  backing.BackgroundColor3=UI.paper; backing.BorderSizePixel=0; backing.Parent=bag
- UI.rule(backing,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass)
+ UI.binding(backing)
  UI.rule(backing,UDim2.fromOffset(466,90),UDim2.new(0,1,1,-166),UI.edge)
 end
-local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(198,34),27); heading.Font=UI.title; heading.TextColor3=C.gold; heading.TextXAlignment=Enum.TextXAlignment.Left
+local heading=label(bag,"Mochila",UDim2.fromOffset(0,0),UDim2.fromOffset(198,34),27); heading.Font=UI.title; heading.TextColor3=C.gold; heading.TextXAlignment=Enum.TextXAlignment.Left
 local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(900,34); tabs.Position=UDim2.fromOffset(0,40); tabs.BackgroundTransparency=1; tabs.Parent=bag
 local bagTab=button(tabs,"Inventário",UDim2.fromScale(0,0),UDim2.new(.2,-4,1,0))
 local craftTab=button(tabs,"Fabricação",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
@@ -199,14 +199,14 @@ for i=1,Items.ExpandedSlots do
   cell.Position=UDim2.new((left+j)/hotbarSize,3,0,row*rowHeight+3); cell.Size=UDim2.new(1/hotbarSize,-6,0,rowHeight-6)
  end
  cell.BackgroundColor3=UI.recess
- cell.Parent=parent; corner(cell,3)
+ cell.Parent=parent; corner(cell,3); UI.relief(cell,true)
  local outline=stroke(cell,C.edge,1)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
  view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(213,211,198); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
  view.Parent=cell
  view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
- local keyLabel=label(cell,if i<=9 and not UIS.TouchEnabled then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
- local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
+ local keyLabel=label(cell,if i<=9 and not UIS.TouchEnabled then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),12,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
+ local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),14); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
  local star=label(cell,"★",UDim2.new(1,-17,0,0),UDim2.fromOffset(16,16),15,C.gold)
  star.Visible=false; star.TextStrokeTransparency=.35
  cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil,star=star}
@@ -657,7 +657,14 @@ refreshCraft=function()
  pot.draw(); merchant.draw()
  local shown={bagTab,craftTab}; if pot.id then table.insert(shown,pot.tab) end; if merchant.id then table.insert(shown,merchant.tab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
- local chosen=UI.moss
+ for _,tabButton in ipairs(shown) do
+  local active=(tabButton==bagTab and tab=="bag") or (tabButton==craftTab and tab=="craft") or (tabButton==pot.tab and tab=="pot") or (tabButton==merchant.tab and tab=="merchant") or (tabButton==chestTab and tab=="chest") or (tabButton==furnaceTab and tab=="furnace") or (tabButton==freeTab and tab=="free")
+  tabButton.BackgroundTransparency=if active then 0 else 1
+  tabButton.TextSize=15
+  local line=tabButton:FindFirstChild("Underline") or UI.rule(tabButton,UDim2.new(0,0,1,-3),UDim2.new(1,0,0,3),C.gold)
+  line.Name="Underline"; line.Visible=active
+ end
+ local chosen=UI.recess
  bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
  craftTab.BackgroundColor3=if tab=="craft" then chosen else C.slot
  furnaceTab.BackgroundColor3=if tab=="furnace" then chosen else C.slot

@@ -4,6 +4,68 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Faça uma cama no tear e coloque-a no chão"]={"Place a bed made at the loom","Coloca una cama hecha en el telar"},
+ ["Clique na cama para salvar seu renascimento"]={"Click the bed to set your respawn point","Pulsa la cama para guardar tu reaparición"},
+ ["Coloque uma poltrona feita no tear"]={"Place an armchair made at the loom","Coloca un sillón hecho en el telar"},
+ ["Estenda um tapete no chão"]={"Lay a rug on the floor","Extiende una alfombra en el suelo"},
+ ["Coloque um móvel sobre o tapete"]={"Place furniture on a rug","Coloca un mueble sobre la alfombra"},
+ ["Forje e posicione um Relógio Antigo"]={"Forge and place an antique clock","Forja y coloca un reloj antiguo"},
+ ["Pendure um lustre sob o teto"]={"Hang a chandelier under a ceiling","Cuelga un candelabro del techo"},
+ ["Fixe a base e confirme a altura de um pilar de madeira"]={"Set the base and confirm the wooden pillar height","Fija la base y confirma la altura del pilar de madera"},
+ ["Faça uma panela na bancada e coloque-a no chão"]={"Craft a cooking pot at the workbench and place it","Fabrica una olla en el banco de trabajo y colócala"},
+ ["Recolha cinco carnes do mesmo tipo de uma só vez na panela"]={"Collect five identical meats in one batch","Recoge cinco carnes iguales en una tanda"},
+ ["Cozinhe quatro frutas vermelhas e recolha a sopa"]={"Cook four red berries and collect the soup","Cocina cuatro frutos rojos y recoge la sopa"},
+ ["Recolha o espetinho feito com carne assada e fruta vermelha"]={"Collect a skewer made with cooked meat and a berry","Recoge la brocheta de carne asada y un fruto rojo"},
+ ["Recolha o banquete de lebre, javali, pinguim e duas frutas vermelhas"]={"Collect the feast made with hare, boar, penguin and two berries","Recoge el banquete de liebre, jabalí, pingüino y dos frutos rojos"},
+ ["Coma o banquete de carne"]={"Eat a meat feast","Come un banquete de carne"},
+ ["Colha uma Fruta Primordial perto do nascimento ou numa caverna"]={"Pick a Primordial Fruit near spawn or in a cave","Recoge una fruta primordial al inicio o en una cueva"},
+ ["Coma uma Fruta Primordial para aumentar sua vida máxima"]={"Eat a Primordial Fruit to raise maximum health","Come una fruta primordial para aumentar tu vida máxima"},
+ ["Coma a fruta feita com uma Primordial e três carnes assadas"]={"Eat the fruit made with a Primordial Fruit and three cooked meats","Come la fruta hecha con una primordial y tres carnes asadas"},
+ ["Coma a fruta feita com uma Primordial, manekita e rubi"]={"Eat the fruit made with a Primordial Fruit, manekita and ruby","Come la fruta hecha con una primordial, manekita y rubí"},
+ ["Abra um baú junto aos trilhos de uma mina abandonada"]={"Open a chest by the rails of an abandoned mine","Abre un cofre junto a las vías de una mina abandonada"},
+ ["Abra o baú de um acampamento de mineração subterrâneo"]={"Open a chest in an underground mining camp","Abre un cofre en un campamento minero subterráneo"},
+ ["Embarque num carrinho de mina"]={"Board a minecart","Sube a una vagoneta"},
+ ["Segure uma tocha perto do mercador congelado até o gelo derreter"]={"Hold a torch near the frozen merchant until the ice melts","Sostén una antorcha junto al mercader hasta derretir el hielo"},
+ ["Posicione a estação deixada pelo mercador"]={"Place the station left by the merchant","Coloca el puesto que dejó el mercader"},
+ ["Conclua uma troca na estação do mercador"]={"Complete a trade at the merchant station","Completa un intercambio en el puesto del mercader"},
+ ["Equipe as Botas Fortes e toque duas vezes na mesma direção"]={"Equip Strong Boots and double-tap a direction","Equipa las botas fuertes y pulsa dos veces una dirección"},
+ ["Selecione um fóssil e clique no triturador"]={"Select a fossil and click the crusher","Selecciona un fósil y pulsa la trituradora"},
+ ["Marque uma pilha da mochila como favorita"]={"Mark a backpack stack as a favorite","Marca una pila de la mochila como favorita"},
+ ["Guarde itens com o atalho perto de um baú que já tenha esse item"]={"Quick stack near a chest containing a matching item","Guarda con el atajo cerca de un cofre que contenga ese objeto"},
+ ["Fabrique algo usando materiais de um baú a até dois chunks"]={"Craft using supplies from a chest within two chunks","Fabrica con materiales de un cofre a dos chunks o menos"},
+ ["Coleções"]={"Collections","Colecciones"},
+ ["Jornada"]={"Journey","Viaje"},
+ ["Colete o núcleo de um Slime Abissal"]={"Collect a core from an Abyssal Slime","Recoge el núcleo de un slime abisal"},
+ ["Nas Cavernas Profundas, derrote Slimes Abissais e recolha o núcleo que pode cair. Chance por abate de 18% no Explorador e Sobrevivente, 25% no Implacável e 33% no Cataclismo."]={"Defeat Abyssal Slimes in the Deep Caves and collect the dropped core. Drop chance is 18% on Explorer and Survivor, 25% on Relentless and 33% on Cataclysm.","Derrota slimes abisales en las Cavernas Profundas y recoge el núcleo. Probabilidad del 18% en Explorador y Superviviente, 25% en Implacable y 33% en Cataclismo."},
+ ["Meu canto"]={"My corner","Mi rincón"},
+ ["Bons sonhos"]={"Sweet dreams","Dulces sueños"},
+ ["Pés para o alto"]={"Feet up","Pies arriba"},
+ ["Ponto a ponto"]={"Stitch by stitch","Punto a punto"},
+ ["Sala montada"]={"All furnished","Sala amueblada"},
+ ["Tique-taque"]={"Tick tock","Tic tac"},
+ ["À luz das velas"]={"Candlelight","A la luz de las velas"},
+ ["De pé"]={"Standing tall","En pie"},
+ ["Fogo baixo"]={"Low heat","Fuego lento"},
+ ["Mesa para cinco"]={"Table for five","Mesa para cinco"},
+ ["Caldo rubro"]={"Red broth","Caldo rojo"},
+ ["No espeto"]={"On a stick","En brocheta"},
+ ["Mesa farta"]={"A full table","Mesa llena"},
+ ["Barriga cheia"]={"Full belly","Barriga llena"},
+ ["Primeira colheita"]={"First harvest","Primera cosecha"},
+ ["Mais um coração"]={"Another heart","Otro corazón"},
+ ["Apetite de lobo"]={"Wolf appetite","Hambre de lobo"},
+ ["Reserva mágica"]={"Magic reserve","Reserva mágica"},
+ ["Turno da noite"]={"Night shift","Turno nocturno"},
+ ["Última escavação"]={"Last dig","Última excavación"},
+ ["Bilhete de ida"]={"One way ticket","Billete de ida"},
+ ["Degelo"]={"Thaw","Deshielo"},
+ ["Loja aberta"]={"Open for business","Tienda abierta"},
+ ["Bom negócio"]={"Good deal","Buen trato"},
+ ["Arrancada"]={"Quick dash","Impulso"},
+ ["Tempo em pó"]={"Time to dust","Tiempo en polvo"},
+ ["Guarda bem"]={"Keep it safe","A buen recaudo"},
+ ["Tudo no lugar"]={"In its place","Todo en su sitio"},
+ ["Braço comprido"]={"Long reach","Largo alcance"},
  ["Cama"]={"Bed","Cama"},
  ["Poltrona"]={"Armchair","Sillón"},
  ["Tapete"]={"Rug","Alfombra"},
@@ -666,6 +728,14 @@ function L.text(s)
  local idx=if lang=="en" then 1 elseif lang=="es" then 2 else nil
  if not idx then return s end
  local d=dict[s]; if d then return d[idx] end
+ if s:sub(-1)=="." and dict[s:sub(1,-2)] then return dict[s:sub(1,-2)][idx].."." end
+ local item=s:match("^Equipe (.+)$")
+ if item then return (if idx==1 then "Equip " else "Equipa ")..L.text(item:gsub("%.$","")) end
+ local product,station=s:match("^Fabrique (.-) n[ao] ([^%.]+)%.?$")
+ if product then
+  local where=({tear={" at the loom"," en el telar"},bancada={" at the workbench"," en el banco de trabajo"},bigorna={" at the anvil"," en el yunque"}})[station]
+  if where then return (if idx==1 then "Craft " else "Fabrica ")..L.text(product)..where[idx] end
+ end
  local n=s:match("^(%d+ / %d+) espaços$")
  if n then return n..(if idx==1 then " slots" else " espacios") end
  local n=s:match("^Fundindo ferro · ([%d%.]+) s$")

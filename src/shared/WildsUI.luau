@@ -2,20 +2,20 @@
 -- reserve the bright colors for item rarity, danger and selection.
 local U={}
 local rgb=Color3.fromRGB
-U.ink=rgb(29,29,24)
-U.paper=rgb(42,40,32)
-U.tile=rgb(57,53,42)
-U.recess=rgb(31,32,26)
-U.edge=rgb(104,99,79)
-U.brass=rgb(224,190,119)
-U.cream=rgb(248,239,218)
-U.muted=rgb(190,185,162)
-U.moss=rgb(79,98,57)
-U.danger=rgb(126,67,49)
+-- Indigo slate, pine-painted wood and copper hardware.
+U.ink=rgb(20,23,31)
+U.paper=rgb(36,42,52)
+U.tile=rgb(54,64,77)
+U.recess=rgb(24,29,39)
+U.edge=rgb(92,108,120)
+U.brass=rgb(255,204,120)
+U.cream=rgb(255,248,223)
+U.muted=rgb(194,205,207)
+U.moss=rgb(41,91,78)
+U.danger=rgb(135,54,51)
 U.body=Enum.Font.SourceSans
-U.action=Enum.Font.SourceSansSemibold
-U.title=Enum.Font.Garamond
-
+U.action=Enum.Font.SourceSansBold
+U.title=Enum.Font.Cartoon
 function U.square(o)
  o.BorderSizePixel=0
 end
@@ -30,8 +30,27 @@ function U.rule(parent,pos,size,color,z)
  return line
 end
 
+-- Cut wood edges, with the highlight reversed for recessed slots.
+function U.relief(o,sunken)
+ local top=if sunken then U.ink else U.edge
+ local bottom=if sunken then U.edge else U.ink
+ local z=o.ZIndex
+ U.rule(o,UDim2.new(),UDim2.new(1,0,0,2),top,z)
+ U.rule(o,UDim2.new(0,0,1,-2),UDim2.new(1,0,0,2),bottom,z)
+end
+function U.binding(o)
+ U.relief(o,false)
+ for _,y in ipairs({0,1}) do
+  for _,x in ipairs({0,1}) do
+   U.rule(o,UDim2.new(x,-x*16,y,-y*3),UDim2.fromOffset(16,3),U.brass,o.ZIndex)
+   U.rule(o,UDim2.new(x,-x*3,y,-y*12),UDim2.fromOffset(3,12),U.brass,o.ZIndex)
+  end
+ end
+end
 -- Frame-based, original pixel glyphs. No emoji font or uploaded assets.
 local glyphs={
+ dawn={"0001000","0100010","0000000","1011101","0111110","1111111","0000000"},
+ moon={"0011000","0110000","1110010","1110000","1111001","0111110","0011100"},
  heart={"0110110","1111111","1111111","0111110","0011100","0001000"},
  food={"0001110","0011111","0011111","0111110","0111000","1100000","0100000"},
  mana={"0001000","0011100","0011100","0111110","1111111","0111110","0011100"},

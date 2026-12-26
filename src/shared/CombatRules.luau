@@ -82,8 +82,8 @@ function C.damageImpact(hum,damage,origin,push,lift,direction)
  local dir=flat.Unit
  local stamp=workspace:GetServerTimeNow()
  local factor=C.pushFactor(character,stamp)
- local speed=math.clamp(push*factor,0,36)
- local upward=math.clamp((lift or 0)*factor,0,24)
+ local speed=math.clamp(math.min(push*1.65,36)*factor,0,36)
+ local upward=math.clamp(math.min((lift or 0)*1.75,24)*factor,0,24)
  character:SetAttribute("WildsImpactUntil",stamp+.32)
  local event=game:GetService("ReplicatedStorage"):FindFirstChild("SurvivalEvent")
  local ok,owner=pcall(function() return root:GetNetworkOwner() end)
@@ -98,6 +98,7 @@ function C.damageImpact(hum,damage,origin,push,lift,direction)
  return dealt
 end
 function C.profileImpact(hum,damage,origin,profile,direction)
+ if (profile=="acid" or profile=="poison") and hum and hum.Parent and hum.Parent:GetAttribute("FrogAmulet") then return 0 end
  local v=C.Impact[profile] or C.Impact.melee
  return C.damageImpact(hum,damage,origin,v[1],v[2],direction)
 end

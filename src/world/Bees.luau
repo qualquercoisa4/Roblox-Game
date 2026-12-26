@@ -220,6 +220,7 @@ function B.tick(dt,contexts)
    if e.p:GetAttribute("WildsGameMode")~="free" then
     local defense=math.clamp(c:GetAttribute("WildsDefense") or 0,0,.8); Combat.profileImpact(h,cfg.WildSting*(1-defense),e.pos,"bee")
     local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx","beeSting",e.pos) end
+    if c:GetAttribute("FrogAmulet") then continue end
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end
     state.untilAt=now+cfg.PoisonTime; c:SetAttribute("WildsPoisonUntil",workspace:GetServerTimeNow()+cfg.PoisonTime)
    end
@@ -227,7 +228,7 @@ function B.tick(dt,contexts)
  end
  for p,state in pairs(poison) do
   local c,hr,h=get(p)
-  if not hr or c~=state.char or now>=state.untilAt or p:GetAttribute("WildsGameMode")=="free" then
+  if not hr or c~=state.char or c:GetAttribute("FrogAmulet") or now>=state.untilAt or p:GetAttribute("WildsGameMode")=="free" then
    if state.char.Parent then state.char:SetAttribute("WildsPoisonUntil",nil) end; poison[p]=nil
   elseif now>=state.next then state.next+=1; h:TakeDamage(cfg.PoisonDamage) end
  end

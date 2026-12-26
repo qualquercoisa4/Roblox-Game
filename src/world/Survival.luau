@@ -81,12 +81,17 @@ local function selected()
  local s=currentContext().inventory and currentContext().inventory.slots[currentContext().inventory.selected]
  return s and Items.Definitions[s.id],s
 end
+local function equipped(id)
+ local gear=currentContext().inventory.gear
+ for i=1,4 do if gear["accessory"..i]==id then return true end end
+ return false
+end
 local function equipUnsafe()
  local c=currentContext().player.Character
  local d=selected()
- local worn=currentContext().inventory.gear.accessory1=="abissalite_lantern" or currentContext().inventory.gear.accessory2=="abissalite_lantern" or currentContext().inventory.gear.accessory3=="abissalite_lantern" or currentContext().inventory.gear.accessory4=="abissalite_lantern"
- local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="fossil" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed" or d.kind=="usable") and d.model or nil
- if worn and kind=="abissalite_lantern" then kind=nil end
+ local worn=equipped("abissalite_lantern") or equipped("old_lantern")
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="fossil" or d.model=="glass" or d.model=="abissalite_lantern" or d.model=="old_lantern" or d.kind=="food" or d.kind=="seed" or d.kind=="usable") and d.model or nil
+ if worn and (kind=="abissalite_lantern" or kind=="old_lantern") then kind=nil end
  local ctx=contexts[currentContext().player]
  if not ctx then return end
  if ctx.crossbow and (kind~="wood_crossbow" or ctx.crossbow.char~=c or ctx.crossbow.layer~=(currentContext().player:GetAttribute("WildsLayer") or "surface")) then ctx.crossbow=nil; if c then c:SetAttribute("WildsCrossbowReadyAt",nil); c:SetAttribute("WildsCrossbowLoadAt",nil) end end
@@ -156,13 +161,17 @@ local function armor()
  ArmorModels.relics(c,stats.crown,stats.curse)
  if not cloak then clearStealth(c); if contexts[currentContext().player] then contexts[currentContext().player].cloakTime=0 end end
  local ok,err=pcall(function() ArmorModels.apply(c,currentContext().inventory.gear,Account.selected(currentContext().player,2,stats.set)) end); if not ok then warn("Armor fit:",err) end
- local worn=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if currentContext().inventory.gear[key]=="abissalite_lantern" then worn=true; break end end
+ c:SetAttribute("SandJump",equipped("sand_bag"))
+ c:SetAttribute("IceSkates",equipped("ice_skates"))
+ c:SetAttribute("FrogAmulet",equipped("frog_amulet"))
+ if c:GetAttribute("FrogAmulet") then c:SetAttribute("WildsPoisonUntil",nil) end
+ local worn=if equipped("abissalite_lantern") then "abissalite_lantern" elseif equipped("old_lantern") then "old_lantern" else nil
 
  local waist=c:FindFirstChild("LowerTorso") or c:FindFirstChild("Torso")
  local old=c:FindFirstChild("WildsLantern")
- if old and (not worn or not Models.healthy(old,waist,"abissalite_lantern")) then old:Destroy(); old=nil end
+ if old and (not worn or old:GetAttribute("Kind")~=worn or not Models.healthy(old,waist,worn)) then old:Destroy(); old=nil end
  if worn and waist and not old then
-  Models.attach("abissalite_lantern",waist,CFrame.new(waist.Size.X*.5+.24,-waist.Size.Y*.5+.18,waist.Size.Z*.5+.18),"WildsLantern")
+  Models.attach(worn,waist,CFrame.new(waist.Size.X*.5+.24,-waist.Size.Y*.5+.18,waist.Size.Z*.5+.18),"WildsLantern"):SetAttribute("Kind",worn)
  end
 end
 local function attachCharacter(c)

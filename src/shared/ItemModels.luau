@@ -544,14 +544,42 @@ function Models.make(kind,icon)
  elseif kind=="glass" then
   root=p("Pane",Vector3.new(.95,.95,.09),0,0,0,Color3.fromRGB(170,224,238),Enum.Material.Glass); root.Transparency=.32
   for _,x in ipairs({-.44,.44}) do p("Edge",Vector3.new(.045,.95,.11),x,0,0,Color3.fromRGB(125,198,222),Enum.Material.Glass) end
- elseif kind=="abissalite_lantern" then
+ elseif kind=="sand_bag" then
+  local burlap=Color3.fromRGB(205,159,91)
+  root=p("Sack",Vector3.new(1,.9,.77),0,-.1,0,burlap,Enum.Material.Fabric)
+  for _,s in ipairs({-1,1}) do
+   p("Fold",Vector3.new(.36,.84,.69),s*.44,-.06,0,burlap,Enum.Material.Fabric).CFrame*=CFrame.Angles(0,0,s*.23)
+   p("Hem",Vector3.new(.32,.35,.46),s*.16,.58,0,burlap,Enum.Material.Fabric).CFrame*=CFrame.Angles(0,0,-s*.35)
+  end
+  p("Twine",Vector3.new(.72,.14,.64),0,.4,0,wood,Enum.Material.Wood)
+ elseif kind=="ice_skates" then
+  for _,s in ipairs({-1,1}) do
+   local x=s*.34
+   root=p("Boot",Vector3.new(.53,.68,.63),x,.22,.2,steel,Enum.Material.Fabric)
+   p("Toe",Vector3.new(.52,.34,.72),x,.04,-.37,edge,Enum.Material.Fabric)
+   p("Cuff",Vector3.new(.61,.19,.71),x,.55,.2,Color3.fromRGB(105,201,244),Enum.Material.Ice)
+   for _,z in ipairs({-.4,.32}) do p("Mount",Vector3.new(.15,.25,.14),x,-.23,z,dark,Enum.Material.Metal) end
+   p("Runner",Vector3.new(.1,.16,1.4),x,-.41,-.08,edge,Enum.Material.Metal)
+  end
+ elseif kind=="frog_amulet" then
+  local jade=Color3.fromRGB(89,182,93)
+  root=p("Jade",Vector3.new(.88,.88,.3),0,-.2,0,jade,Enum.Material.Glass)
+  root.CFrame*=CFrame.Angles(0,0,math.pi/4)
+  for _,s in ipairs({-1,1}) do
+   p("Cord",Vector3.new(.09,.85,.1),s*.29,.57,0,wood,Enum.Material.Wood).CFrame*=CFrame.Angles(0,0,-s*.52)
+   p("Eye",Vector3.new(.26,.26,.34),s*.34,.09,0,Color3.fromRGB(245,197,63),Enum.Material.Metal)
+   p("Pupil",Vector3.new(.12,.15,.06),s*.34,.09,-.18,dark,Enum.Material.Slate)
+  end
+ elseif kind=="abissalite_lantern" or kind=="old_lantern" then
+  local old=kind=="old_lantern"
   local metal=Color3.fromRGB(100,111,123); local blue=Color3.fromRGB(89,212,255)
+  if old then metal=Color3.fromRGB(124,81,52); blue=Color3.fromRGB(255,182,83) end
   root=p("Base",Vector3.new(.84,.16,.75),0,-.45,0,metal,Enum.Material.Metal)
   local gem=p("Core",Vector3.new(.42,.72,.42),0,0,0,blue,Enum.Material.Neon); gem.CFrame*=CFrame.Angles(0,math.pi/4,0)
   p("Cap",Vector3.new(.84,.15,.75),0,.45,0,metal,Enum.Material.Metal)
   for _,x in ipairs({-.34,.34}) do for _,z in ipairs({-.3,.3}) do p("Frame",Vector3.new(.09,.84,.09),x,0,z,metal,Enum.Material.Metal) end end
   p("Loop",Vector3.new(.34,.11,.14),0,.62,0,metal,Enum.Material.Metal)
-  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Brightness=1.8; light.Range=45; light.Shadows=false; light.Parent=gem end
+  if not icon then local light=Instance.new("PointLight"); light.Color=blue; light.Brightness=if old then .95 else 1.8; light.Range=if old then 24 else 45; light.Shadows=false; light.Parent=gem end
  elseif kind=="tree_seed" then
   root=p("Seed",Vector3.new(.52,.38,.77),0,0,0,Color3.fromRGB(124,83,46),Enum.Material.Wood,Enum.PartType.Ball)
   p("Leaf",Vector3.new(.37,.095,.49),.14,.24,-.13,Color3.fromRGB(110,151,64),Enum.Material.SmoothPlastic)
@@ -747,7 +775,7 @@ function Models.attach(kind,limb,offset,name,skin)
   local a=limb:FindFirstChild("BodyBackAttachment")
   if a and a:IsA("Attachment") then offset=a.CFrame end
  end
- if kind=="abissalite_lantern" and name=="WildsLantern" then
+ if (kind=="abissalite_lantern" or kind=="old_lantern") and name=="WildsLantern" then
   offset=offset*CFrame.new(0,-.62,0)
  end
  m:PivotTo(limb.CFrame*offset)

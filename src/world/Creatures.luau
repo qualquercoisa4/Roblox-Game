@@ -380,7 +380,7 @@ function M.hit(m,amount,origin,attacker,weapon)
   local toward=planar(origin-e.root.Position); if toward.Magnitude>.01 then e.dir=toward.Unit end
  else e.dir=away end
  if e.kind=="abyss_slime" then e.recoil=0 else
-  e.velocity=away*(if timid then 10.8 else 27)+Vector3.new(0,if timid then 4.8 else 12,0); e.grounded=false; e.hit=true
+  e.velocity=away*(if timid then 17 else 34)+Vector3.new(0,if timid then 8 else 16,0); e.grounded=false; e.hit=true
  end
  end
  if rank>=3 and (e.kind=="hare" or e.kind=="penguin" or e.kind=="cave_slime") then
@@ -1080,7 +1080,7 @@ function M.tick(contexts)
   local motion="idle"; local desired=e.velocity
   -- Brief recoil deceleration for small prey; no prolonged sliding during stun.
   if (e.kind=="hare" or e.kind=="penguin") and e.recoil>0 then
-   local damp=math.exp(-dt*13); e.velocity=Vector3.new(e.velocity.X*damp,e.velocity.Y,e.velocity.Z*damp)
+   local damp=math.exp(-dt*6); e.velocity=Vector3.new(e.velocity.X*damp,e.velocity.Y,e.velocity.Z*damp)
    move(e,dt,e.velocity,players); m:SetAttribute("Motion","hurt"); continue
   end
   if e.kind=="boar" then motion=boar(e,m,victim,players,dt,now)

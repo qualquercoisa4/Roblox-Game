@@ -19,7 +19,7 @@ local Layers=require(RS:WaitForChild("LayerRules"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local function chestMilestones(p,e)
  if e.camp then Achievements.record(p,"camp_visit"); Achievements.record(p,"camp_chest") end
- if e.ruin then
+ if e.ruin and not e.mine then
   Achievements.record(p,"snow_ruin")
   Achievements.record(p,"ruin_chest")
   if require(script.Parent.Cartography).marked(p,e.ruin) then Achievements.record(p,"marked_treasure") end
@@ -374,7 +374,7 @@ function B.transfer(id,bag,options)
   return true
  end
  local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
- local accessory=e.ruin and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
+ local accessory=e.ruin and not e.mine and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
  if not ChestRules.transfer(Items,bag,e.slots,options) then return false end
  if accessory then Achievements.record(currentActor(),"ruin_accessory") end
  for who,openedId in pairs(openChests) do if openedId==id and who~=currentActor() and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end

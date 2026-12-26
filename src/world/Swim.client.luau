@@ -14,6 +14,21 @@ local nextSample=0
 local surface,depth
 local suppressUntil=0
 local sliding
+local sandUsed,lastRequest,lastDust=false,0,0
+local function burst(ice)
+ local a=Instance.new("Attachment")
+ a.Position=Vector3.new(0,-hum.HipHeight-root.Size.Y*.5+.25,0)
+ a.Parent=root
+ local e=Instance.new("ParticleEmitter")
+ e.Rate=0; e.Lifetime=NumberRange.new(.22,.42)
+ e.Texture=if ice then "rbxasset://textures/particles/sparkles_main.dds" else "rbxasset://textures/particles/smoke_main.dds"
+ e.LightEmission=if ice then .8 else .12
+ e.Color=if ice then ColorSequence.new(Color3.fromRGB(118,222,255),Color3.new(1,1,1)) else ColorSequence.new(Color3.fromRGB(255,214,131),Color3.fromRGB(179,122,55))
+ e.Size=NumberSequence.new(if ice then .48 else .9,0)
+ e.SpreadAngle=Vector2.new(85,85); e.Speed=NumberRange.new(3,9)
+ e.Acceleration=Vector3.new(0,-16,0); e.Parent=a; e:Emit(if ice then 4 else 19)
+ game:GetService("Debris"):AddItem(a,.55)
+end
 local impact,impactUntil,lastImpactStamp=nil,0,-math.huge
 local IMPACT_TIME=.22
 local iceRay=RaycastParams.new(); iceRay.FilterType=Enum.RaycastFilterType.Exclude; iceRay.RespectCanCollide=true
@@ -26,7 +41,7 @@ local function stop()
  swimming=false; surface=nil; depth=nil
 end
 local function bind(c)
- stop(); char=c
+ stop(); char=c; sandUsed=false; lastRequest=0
  impact=nil; impactUntil=0; lastImpactStamp=-math.huge
  hum=c and c:FindFirstChildOfClass("Humanoid")
  root=c and c:FindFirstChild("HumanoidRootPart")
@@ -97,6 +112,20 @@ local function tickImpact(dt)
  if hit.age>=IMPACT_TIME then impact=nil end
 end
 UIS.JumpRequest:Connect(function()
+ local now=os.clock()
+ local pressed=now-lastRequest>.09
+ lastRequest=now
+ if pressed and not swimming and char and char:GetAttribute("SandJump") and not sandUsed and hum and hum.Health>0
+  and root and not root.Anchored and not hum.Sit and not player:GetAttribute("WildsFlying") and player:GetAttribute("WildsSpawnReady")
+  and not player:GetAttribute("WildsTransition") and not char:GetAttribute("WildsGrappled") and not char:GetAttribute("WildsKingGrabbed")
+  and hum:GetState()==Enum.HumanoidStateType.Freefall and hum.FloorMaterial==Enum.Material.Air then
+  sandUsed=true
+  local v=root.AssemblyLinearVelocity
+  local power=if hum.UseJumpPower then hum.JumpPower else math.sqrt(2*workspace.Gravity*hum.JumpHeight)
+  root.AssemblyLinearVelocity=Vector3.new(v.X,power,v.Z)
+  burst(false)
+  return
+ end
  if not swimming or not root or not depth or depth>7 then return end
  local v=root.AssemblyLinearVelocity
  stop(); suppressUntil=os.clock()+.55
@@ -112,6 +141,11 @@ Run.PreSimulation:Connect(function(dt)
   if swimming then stop() end
   impact=nil; impactUntil=0; sliding=nil; return
  end
+ if hum.Sit then
+  if swimming then stop() end
+  sliding=nil; impact=nil; return
+ end
+ if hum.FloorMaterial~=Enum.Material.Air then sandUsed=false end
  -- Process combat before the water/ice layer check: deep caves use impacts too.
  -- Swimming constraints are temporarily removed; walking input is untouched.
  local free=player:GetAttribute("WildsGameMode")=="free"
@@ -143,11 +177,14 @@ Run.PreSimulation:Connect(function(dt)
  end
  if not swimming then
   iceRay.FilterDescendantsInstances={char}; local hit=workspace:Raycast(root.Position,Vector3.new(0,-(hum.HipHeight+root.Size.Y*.5+1.1),0),iceRay)
-  if hit and hit.Instance:GetAttribute("WildsIce")==true and not root.Anchored and hum:GetState()~=Enum.HumanoidStateType.Jumping and hum:GetState()~=Enum.HumanoidStateType.Freefall then
-   local v=root.AssemblyLinearVelocity; local actual=Vector3.new(v.X,0,v.Z); local desired=hum.MoveDirection*hum.WalkSpeed
-   sliding=sliding or actual; local delta=desired-sliding; local rate=if desired.Magnitude>.05 then 17 else 5
+  if hit and (hit.Instance:GetAttribute("WildsIce")==true or hit.Material==Enum.Material.Ice or hit.Material==Enum.Material.Glacier) and not root.Anchored and hum:GetState()~=Enum.HumanoidStateType.Jumping and hum:GetState()~=Enum.HumanoidStateType.Freefall then
+   local skating=char:GetAttribute("IceSkates")
+   local limit=hum.WalkSpeed*(if skating then 1.45 else 1)
+   if skating and hum.MoveDirection.Magnitude>.1 and os.clock()-lastDust>.09 then lastDust=os.clock(); burst(true) end
+   local v=root.AssemblyLinearVelocity; local actual=Vector3.new(v.X,0,v.Z); local desired=hum.MoveDirection*limit
+   sliding=sliding or actual; local delta=desired-sliding; local rate=if skating then 90 elseif desired.Magnitude>.05 then 17 else 5
    if delta.Magnitude>0 then sliding+=delta.Unit*math.min(delta.Magnitude,rate*math.min(dt,.1)) end
-   if sliding.Magnitude>hum.WalkSpeed+3 then sliding=sliding.Unit*(hum.WalkSpeed+3) end
+   if sliding.Magnitude>limit+3 then sliding=sliding.Unit*(limit+3) end
    root.AssemblyLinearVelocity=Vector3.new(sliding.X,v.Y,sliding.Z)
   else sliding=nil end
   return

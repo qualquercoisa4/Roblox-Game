@@ -51,6 +51,8 @@
       "CatalogAssets": {
         "$path": "src/world/CatalogAssets.luau"
       },
+      "MineLayout": {"$path": "src/world/MineLayout.luau"},
+      "Mines": {"$path": "src/world/Mines.luau"},
       "Caves": {
         "$path": "src/world/Caves.luau"
       },

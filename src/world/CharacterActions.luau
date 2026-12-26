@@ -519,7 +519,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
    return
   end
   if heldKind and locomotion then
-   local light=heldKind=="torch" or heldKind=="colored_torch" or heldKind=="abissalite_lantern"
+   local light=heldKind=="torch" or heldKind=="colored_torch" or heldKind=="abissalite_lantern" or heldKind=="old_lantern"
    local w=draw*(if light then .91 else .63)
    poseJoint(joints.arm,if light then 27 else 14,0,if light then 19 else 7,w)
    poseJoint(joints.elbow,if light then 48 else 35,0,0,w)

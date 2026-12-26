@@ -1,3 +1,10 @@
+# 0.1.83 — Abandoned mines (private Devlog)
+
+- Cave revision 9 adds 3, 6 or 12 saved routes in new Small, Medium or Large worlds. Older saves use only available unprotected corridors. Orange map lines appear during exploration.
+- Choose a direction at a station. A friend can board during the four-second departure delay. Jump to leave. Fast carts damage creatures and opposing players in PvP. Loot is generated once per station.
+- Equip the old lantern for a warm light, the sandbag for a second jump, skates for ice traction or the frog amulet for poison and acid immunity. Increased combat knockback.
+- Local checks cover Luau compilation, mine layouts and cave migration. Roblox multiplayer, visual and mobile checks pending. Production remains on the approved release.
+
 # 0.1.82 — Private survival regression fix
 
 - Handle missing armor sets in Atelier cosmetic selection and isolate equipment refresh errors from the survival loop that controls sprint, crouch and item drops.

@@ -4,6 +4,16 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Lanterna Velha"]={"Old Lantern","Linterna vieja"},
+ ["Ilumina o caminho com uma luz fraca e quente."]={"Lights the way with a dim, warm glow.","Ilumina el camino con una luz tenue y cálida."},
+ ["Saco de Areia"]={"Sandbag","Saco de arena"},
+ ["Permite um segundo salto no ar."]={"Allows a second jump in midair.","Permite un segundo salto en el aire."},
+ ["Patins de Gelo"]={"Ice Skates","Patines de hielo"},
+ ["Mais controle e 45% mais velocidade no gelo."]={"Better control and 45% more speed on ice.","Más control y un 45% más de velocidad en el hielo."},
+ ["Amuleto de Glândula de Sapo"]={"Frog Gland Amulet","Amuleto de glándula de sapo"},
+ ["Imunidade a venenos e ácidos."]={"Immune to poison and acid.","Inmunidad a venenos y ácidos."},
+ ["Carrinho"]={"Minecart","Vagoneta"}, ["Pegar carona"]={"Ride along","Acompañar"},
+ ["Viajar →"]={"Travel →","Viajar →"}, ["Viajar ←"]={"Travel ←","Viajar ←"},
  ["Base fixa. Mire para ajustar a altura e confirme. Troque de item para cancelar."]={"Base locked. Aim to set the height and confirm. Switch items to cancel.","Base fija. Apunta para ajustar la altura y confirma. Cambia de objeto para cancelar."},
  ["Fixe a base, mire para cima ou para baixo e confirme a altura. Máximo de duas paredes."]={"Set the base, aim up or down and confirm. Maximum height is two walls.","Fija la base, apunta hacia arriba o abajo y confirma. Altura máxima de dos paredes."},
  ["3/3: +15% de dano Smasher e -50% de repulsão recebida durante ataques pesados"]={"3/3: +15% Smasher damage and 50% less knockback taken during heavy attacks","3/3: +15% de daño Smasher y 50% menos empuje recibido durante ataques pesados"},

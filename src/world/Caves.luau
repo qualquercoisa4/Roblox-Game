@@ -4,6 +4,7 @@ local Math=require(script.Parent:WaitForChild("CaveLayout"))
 local Mixed=require(script.Parent:WaitForChild("MixedCaveLayout"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local Bits=require(script.Parent:WaitForChild("TreeBits"))
+local Mines=require(script.Parent.Mines)
 local Caves={}
 local Jungle=require(script.Parent:WaitForChild("Jungle"))
 local Water=require(game:GetService("ReplicatedStorage"):WaitForChild("WaterSurface"))
@@ -226,7 +227,7 @@ local function canyon(x,z,u,v,rim,distance,hub)
  local sand=ledge<.4 and math.noise(u/30,v/30,4.1)>-.12
  return floor,math.min(MAX-8-floor,gap),false,false,0,if sand then Enum.Material.Sand else Enum.Material.Sandstone
 end
-function Caves.height(x,z)
+local function baseHeight(x,z)
  local cx,cz=math.floor(x/64),math.floor(z/64)
  if not Caves.valid(cx,cz) or History.versionAt(layout,"cave",cx,cz)<4 then
   local f,h=model:sample(x/4,z/4)
@@ -277,6 +278,13 @@ function Caves.height(x,z)
  ground+=(bed-ground)*weight
  -- Carve a low gallery with dry banks even where the old field was solid.
  return ground,math.max(h*4,math.clamp(1-shore/10,0,1)*18*rim),false,river
+end
+function Caves.height(x,z)
+ return Mines.carve(x,z,baseHeight(x,z))
+end
+local function decorationHeight(x,z)
+ if Mines.reserved(x,z) then return 0,0,false,false end
+ return Caves.height(x,z)
 end
 function Caves.safeCenter(cx,cz)
  local hub=model:hub(cx,cz)
@@ -478,7 +486,7 @@ local function frost(parent,cx,cz)
  for attempt=1,14 do
   local x,z=cx*64+rng:NextInteger(2,13)*4+2,cz*64+rng:NextInteger(2,13)*4+2
   local y,h,cold,ice=Caves.height(x,z)
-  if not cold or h<19 or (x-hub.x*4)^2+(z-hub.z*4)^2<17^2 then continue end
+  if Mines.reserved(x,z) or not cold or h<19 or (x-hub.x*4)^2+(z-hub.z*4)^2<17^2 then continue end
   local hanging=ice or foot or (clusters==0 and h>=32)
   local length=math.min(h-12,rng:NextNumber(10,29))
   if not hanging then
@@ -538,9 +546,10 @@ function Caves.generate(cx,cz)
  if History.versionAt(layout,"cave",cx,cz)>=5 and hasFrost then frost(f,cx,cz) end
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
- Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)
- if hasGrove then Jungle.grove(f,cx,cz,seed,Caves.height,model:hub(cx,cz),Minerals.depleted) end
- if hasSandstone then Minerals.sandstone(cx,cz,f,Caves.height,model:hub(cx,cz)) end
+ Minerals.populate(cx,cz,f,decorationHeight,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)
+ if hasGrove then Jungle.grove(f,cx,cz,seed,decorationHeight,model:hub(cx,cz),Minerals.depleted) end
+ if hasSandstone then Minerals.sandstone(cx,cz,f,decorationHeight,model:hub(cx,cz)) end
+ Mines.generate(cx,cz,f,Caves)
  if deepDecorator then deepDecorator(cx,cz,f) end
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4

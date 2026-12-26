@@ -52,6 +52,7 @@ function M.init(record,onDirty)
     local id="camp:"..cx..":"..cz
     local s={id=id,cx=cx,cz=cz,x=x,z=z,y=hi+.15,variant=rng:NextInteger(1,3),triggered=false}
     local chest={kind="chest",p={x,s.y+.25,z-3.5},angle=math.pi,layer="surface",mount="floor",camp=id,slots=makeLoot(rng,#sites==0)}
+    if rng:Clone():NextNumber()<.35 then chest.slots[9]={id="heart_necklace",n=1} end
     if Buildings.addGenerated(id..":chest",chest) then sites[#sites+1]=s; History.note(layout,"surface",cx,cz,0) end
    end
   end

@@ -100,7 +100,7 @@ assert(Inv.defense(Items,armorInv)==0)
 assert(Inv.add(Items,armorInv,"iron_helmet",1)==1)
 assert(not Inv.equip(Items,armorInv,4,"chest"))
 assert(Inv.equip(Items,armorInv,4,"head") and armorInv.gear.head=="iron_helmet" and not armorInv.slots[4])
-assert(math.abs(Inv.defense(Items,armorInv)-.03)<.0001)
+assert(math.abs(Inv.defense(Items,armorInv)-3)<.0001)
 local reload=Inv.new(Items,armorInv)
 assert(reload.gear.head=="iron_helmet" and Inv.unequip(Items,reload,"head",4))
 assert(reload.slots[4].id=="iron_helmet" and not reload.gear.head)
@@ -397,7 +397,7 @@ assert(Combat.plantEligible(20,3,false,false))
 assert(not Combat.plantEligible(20,3,true,false))
 assert(not Combat.plantEligible(25,3,false,false))
 assert(not Combat.plantEligible(10,3,false,true))
-assert(Combat.plantDamage(1,0)==30 and Combat.plantDamage(1,.5)==15)
+assert(Combat.plantDamage(1)==30 and Combat.afterArmor(30,10,"survivor")==25)
 assert(Items.Bee.Range==28 and Items.Bee.MarkRelease==32 and Items.Bee.Seek==70)
 local hosts=0
 for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do
@@ -546,7 +546,7 @@ do
 local I=require("../src/shared/Items")
 local Inv=require("../src/shared/Inventory")
 local Recipes=require("../src/shared/Recipes")
-local expected={iron=.13,heavy=.25,rogue=.10,mage=.08,hunter=.07,necro=.04}
+local expected={iron=13,heavy=25,rogue=10,mage=8,hunter=7,necro=4}
 local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
 for _,key in ipairs(I.ArmorOrder) do
  if key=="desert" then continue end

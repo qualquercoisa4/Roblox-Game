@@ -23,4 +23,27 @@ function F.replace(items,inv,index,source,result)
  inv.revision+=1; return dest,inv.slots[dest]
 end
 function F.share(damage,count) return if count>0 then damage/count else 0 end
+F.dishes={
+ {output="hare_cooked",seconds=4,cost={hare_raw=1}},
+ {output="boar_cooked",seconds=6,cost={boar_raw=1}},
+ {output="penguin_cooked",seconds=5,cost={penguin_raw=1}},
+ {output="berry_soup",seconds=8,cost={red_berry=4}},
+ {output="hunger_fruit",seconds=14,cost={primordial_fruit=1},meat=3},
+ {output="arcane_fruit",seconds=18,cost={primordial_fruit=1,manekita=1,ruby=1}},
+}
+-- Prefer meat already in hand, then fill any remainder from nearby storage.
+function F.ingredients(inv,bag,totals,dish)
+ local cost=table.clone(dish.cost)
+ if dish.meat then
+  local left=dish.meat
+  for pass=1,2 do
+   for _,id in ipairs({"hare_cooked","penguin_cooked","boar_cooked"}) do
+    local n=math.min(left,if pass==1 then inv.amount(bag,id) else totals[id] or 0)
+    if n>0 then cost[id]=(cost[id] or 0)+n; left-=n end
+   end
+  end
+  if left>0 then return nil end
+ end
+ return cost
+end
 return F

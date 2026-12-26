@@ -110,21 +110,37 @@ local function animate(e,t,age)
  e.growth=t; e.grown=t>=1
 end
 local function fruit(e,ripe,now,distance)
- if ripe and not e.fruit then
-  e.fruit=Models.make("sacred_fruit"); e.fruit:ScaleTo(1.9)
-  e.fruit:PivotTo(e.at*CFrame.new(-.95,10.9,-2)); e.fruit.Parent=e.art
-  e.glow=Instance.new("PointLight"); e.glow.Color=Color3.fromRGB(255,229,111); e.glow.Range=8
-  e.glow.Brightness=1.2; e.glow.Parent=e.fruit.PrimaryPart
-  if e.wasRipe==false then scatter(e,e.fruit:GetPivot().Position,12) end
- elseif not ripe and e.fruit then
-  scatter(e,e.fruit:GetPivot().Position,17)
-  e.fruit:Destroy(); e.fruit=nil; e.glow=nil
+ if not e.owners then
+  local ids=e.marker:GetAttribute("FruitOwners") or ""
+  e.owners=if ids=="" then {"shared"} else string.split(ids,",")
+  e.fruits={}
  end
- if e.fruit and distance<95 then
-  local wave=math.sin((now-e.born)*1.76)
-  -- Swing around the stem. The interaction remains on the real trunk.
-  e.fruit:PivotTo(e.at*CFrame.new(-.95,12,-2)*CFrame.Angles(0,0,.095*wave)*CFrame.new(0,-1.1,0))
-  e.glow.Brightness=1.17+.22*wave
+ for i,uid in ipairs(e.owners) do
+  local entry=e.fruits[i]
+  local available=ripe and not e.marker:GetAttribute("Picked_"..uid)
+  if available and not entry then
+   local personal=uid=="shared" or uid==tostring(game.Players.LocalPlayer.UserId)
+   local model=Models.make("sacred_fruit")
+   model:ScaleTo(if personal then 1.9 else 1.45)
+   local ring=math.floor((i-1)/8)
+   local angle=(i-1)*2*math.pi/math.min(8,#e.owners)+ring*.4
+   local stem=e.at*CFrame.Angles(0,angle,0)*CFrame.new(-.95,12+ring*1.6,-2.6)
+   model:PivotTo(stem*CFrame.new(0,-1.1,0)); model.Parent=e.art
+   entry={model=model,stem=stem}; e.fruits[i]=entry
+   if personal then
+    local glow=Instance.new("PointLight"); glow.Color=Color3.fromRGB(255,229,111); glow.Range=8
+    glow.Brightness=1.2; glow.Parent=model.PrimaryPart; entry.glow=glow
+   end
+   if e.wasRipe==false then scatter(e,model:GetPivot().Position,8) end
+  elseif not available and entry then
+   scatter(e,entry.model:GetPivot().Position,17)
+   entry.model:Destroy(); e.fruits[i]=nil; entry=nil
+  end
+  if entry and distance<95 then
+   local wave=math.sin((now-e.born)*1.76+i)
+   entry.model:PivotTo(entry.stem*CFrame.Angles(0,0,.095*wave)*CFrame.new(0,-1.1,0))
+   if entry.glow then entry.glow.Brightness=1.17+.22*wave end
+  end
  end
  e.wasRipe=ripe
 end

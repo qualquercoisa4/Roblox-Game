@@ -162,6 +162,11 @@ local function spawn(id,e,placed)
  if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
+ if e.kind=="cooking_pot" then
+  prompt(m.PrimaryPart,"Cozinhar","Panela",function()
+   if live[id]==m and near(e,18) then notify(currentActor(),"potOpen",id,e.dish or false) end
+  end)
+ end
  if e.kind=="merchant_station" then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   local counter=m.PrimaryPart
@@ -271,6 +276,10 @@ function B.tickAll(contexts)
  end
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
 end
+function B.pot(id)
+ local e=type(id)=="string" and records[id]
+ if e and e.kind=="cooking_pot" and live[id] and near(e,20) then return e end
+end
 function B.merchantNear(id)
  local e=type(id)=="string" and records[id]
  return e and e.kind=="merchant_station" and live[id] and near(e,14)
@@ -358,7 +367,7 @@ end
 function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
- if m~=expected or not e or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
+ if m~=expected or not e or e.dish or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
  return Kit.id(e.skin,e.kind) or e.kind
 end
 function B.demolish(point,canDrop,expected)

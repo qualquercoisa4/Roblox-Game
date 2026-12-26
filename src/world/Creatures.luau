@@ -81,7 +81,7 @@ local function spawn(kind,at,buried)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
  local hp=if spec then spec[2] elseif cave then 8 elseif abyss then 140 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
- if kind~="hare" and kind~="penguin" then hp=Difficulty.enemyHealth(mode,hp) end
+ if kind~="hare" and kind~="penguin" then hp=Difficulty.enemyHealth(mode,hp*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.08)) end
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
  local layer=if cave or spec then "cave" elseif abyss then "deep" else "surface"
  m:SetAttribute("CreatureLayer",layer)
@@ -245,7 +245,7 @@ local function spawnPlant(tree,cx,cz)
  local m=Instance.new("Model"); m.Name="JungleCarnivore"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=Vector3.new(5.2,4.8,5.2); root.Transparency=1; root.Anchored=true; root.CanCollide=false; root.CanTouch=false; root.CanQuery=true
  root.CFrame=CFrame.lookAt(rest,rest+out); root.Parent=m; m.PrimaryPart=root
- local hp=Difficulty.enemyHealth(mode,plantCfg.Health)
+ local hp=Difficulty.enemyHealth(mode,plantCfg.Health*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.08))
  m:SetAttribute("CreatureKind","carnivore"); m:SetAttribute("CreatureLayer","surface"); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp); m:SetAttribute("PlantAnchor",anchor); m:SetAttribute("Motion","idle")
  live[m]={kind="carnivore",layer="surface",root=root,hp=hp,host=tree,cx=cx,cz=cz,anchor=anchor,base=base,rest=rest,feet=rest-Vector3.new(0,2.4,0),dir=out,velocity=Vector3.zero,grounded=false,timer=0,recoil=0,alert=0,state="idle",untilAt=0}
  plants[tree]=m; m.Parent=folder
@@ -317,7 +317,7 @@ local function tickPlant(m,e,players,now,dt)
   if (pos-at).Magnitude<=5.5 and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0)
    and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and sight(at,pos,{m,e.host},p.char) then
    p.p:SetAttribute("WildsMobHitUntil",now+plantCfg.Contact)
-   Combat.profileImpact(p.hum,Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0),at,"carnivore")
+   Combat.profileImpact(p.hum,Combat.enemyDamage(Combat.plantDamage(rules.damage)),at,"carnivore")
    e.bitingUntil=now+.18
   end
  end
@@ -457,7 +457,7 @@ local function attack(e,m,victim,damage,now,reach,profile,direction)
  if planar(delta).Magnitude>reach or math.abs(delta.Y)>5 or not sight(e.root.Position,victim.root.Position,{m},victim.char) then return false end
  if now<(victim.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  victim.p:SetAttribute("WildsMobHitUntil",now+.85)
- local dealt=Combat.profileImpact(victim.hum,damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)),e.root.Position,profile or e.kind,direction)
+ local dealt=Combat.profileImpact(victim.hum,Combat.enemyDamage(damage*rules.damage),e.root.Position,profile or e.kind,direction)
  return dealt>0
 end
 local function boar(e,m,victim,players,dt,now)
@@ -641,7 +641,7 @@ local function updateShots(dt,players,now)
    for _,victim in ipairs(players) do
     if victim.layer==s.layer and hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
      victim.p:SetAttribute("WildsMobHitUntil",now+.85)
-     Combat.profileImpact(victim.hum,s.damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)),s.p.Position,if s.layer=="deep" then "crystal" else "snowball",s.v); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
+     Combat.profileImpact(victim.hum,Combat.enemyDamage(s.damage*rules.damage),s.p.Position,if s.layer=="deep" then "crystal" else "snowball",s.v); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
     end
    end
   end
@@ -1033,7 +1033,7 @@ local function tickLandingWaves(dt,players,now)
     local wall=if (to-from).Magnitude>.01 then workspace:Raycast(from,to-from,q) else nil
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
-     Combat.damageImpact(v.hum,w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)),w.center,w.push,w.lift)
+     Combat.damageImpact(v.hum,Combat.enemyDamage(w.damage),w.center,w.push,w.lift)
     end
    elseif dist<previous-2.5 then w.hit[v.p]=true end
   end
@@ -1139,7 +1139,7 @@ function M.tick(contexts)
      local near=p.root.Position-e.root.Position
      if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 8 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); Combat.profileImpact(p.hum,(if abyss then 26 elseif cave then 2 else 4)*rules.damage*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8)),e.root.Position,e.kind); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); Combat.profileImpact(p.hum,Combat.enemyDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage),e.root.Position,e.kind); e.hit=true; break end
      end
     end
    end

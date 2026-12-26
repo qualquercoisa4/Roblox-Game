@@ -103,9 +103,35 @@ local function melt(ice,s)
  ice.Transparency=.42+.5*heat
  ice:SetAttribute("Heat",heat)
 end
+-- The marker is shared. Picking it records a personal, persistent site key.
+function E.fruit(parent,at,id,layer)
+ local m=require(game.ReplicatedStorage.ItemModels).make("primordial_fruit")
+ m.Name="PrimordialFruit"; m:ScaleTo(1.34); m:PivotTo(CFrame.new(at)); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ local glow=Instance.new("PointLight"); glow.Color=Color3.fromRGB(255,99,101); glow.Range=10; glow.Brightness=1.1; glow.Parent=m.PrimaryPart
+ local q=Instance.new("ProximityPrompt"); q.ActionText="Colher"; q.ObjectText="Fruta Primordial"
+ q.KeyboardKeyCode=Enum.KeyCode.E; q.RequiresLineOfSight=false; q.MaxActivationDistance=10; q.Parent=m.PrimaryPart
+ q.Triggered:Connect(function(p)
+  local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if m.Parent and hr and p:GetAttribute("WildsLayer")==layer and (hr.Position-at).Magnitude<=12 then
+   require(script.Parent.Survival).pickFruit(p,id)
+  end
+ end)
+ m:SetAttribute("Site",id); m.Parent=parent; m:AddTag("PrimordialFruit")
+end
 function E.generate(cx,cz,parent)
  local k=key(cx,cz)
  local s=sites[k]
+ local start=plan.starter and plan.starter.cx==cx and plan.starter.cz==cz
+ if start or (not s and not plan.sites[k] and require(script.Parent.CaveLayout).hash(workspace:GetAttribute("WorldSeed"),cx+819,cz+217)%19==0) then
+  local x,y,z=Caves.safeCenter(cx,cz)
+  for _,d in ipairs({V(-4,0,4),V(4,0,3),V(0,0,0)}) do
+   local f,h,_,water=Caves.height(x+d.X,z+d.Z)
+   if h>6 and not water and not Mines.reserved(x+d.X,z+d.Z) then
+    E.fruit(parent,V(x+d.X,f+1.35,z+d.Z),"C"..(cx+512).."_"..(cz+512),"cave")
+    break
+   end
+  end
+ end
  if not s or s.ice then return end
  local m=require(script.Parent.Camps).mining(s)
  parent.Destroying:Once(function() m:Destroy() end)

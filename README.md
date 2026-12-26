@@ -1,3 +1,12 @@
+# 0.1.86 — Primordial fruits and the cooking pot
+
+- Private Devlog only. Each player can harvest every Primordial Fruit site once per world. One is by spawn. Further fruit grows in caves. The three distinct fruits grant +10 maximum health (200 cap), +2 hunger (40 cap) or +20 mana (200 cap). Limits and harvests persist with each member.
+- Build a cooking pot at the workbench with 5 iron bars and 8 stone. It cooks three meats, berry soup, Hunger Fruit and Arcane Fruit in 4–18 seconds. A single pending dish stays with the pot until collected. Ingredients can come from chests within two chunks.
+- Strong Boots cost 10 ancestral wood and a Forest Heart. Double-tap a direction to dash with a two-second cooldown. Heart Necklaces in new forest camp and desert chests shorten the regeneration interval from six to four seconds.
+- Incoming combat damage loses DEF divided by 2.5, 2, 1.5 or 1 in difficulty order, down to zero. Monsters and the Forest King are rebalanced. After victory monsters hit harder and new spawns have more health.
+- Each damaging participant has a personal Sacred Fruit, Forest Heart and weapon. The player's fruit glows. Felling reserves unclaimed rewards for their owners, including offline players.
+- Focused Luau checks cover defense, progression, cooking, crafting and personal rewards. In-game art, touch controls, co-op and combat tuning still need live verification.
+
 # 0.1.85 — Frozen encounters, trading and nearby storage
 
 - Private Devlog only. Frozen merchants appear outside the reported camera view on suitable ground 19–42 studs away. A roll occurs every two seconds. After ten seconds the search skips its chance roll until it finds a valid location. Leaving the area lets a new encounter start. Each player can complete one rescue per world under the new system.

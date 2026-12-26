@@ -103,7 +103,7 @@ function Inventory.defense(catalog,inv)
   local d=id and catalog.Definitions[id]
   if d and d.slot==key then total+=d.defense or 0 end
  end
- return math.clamp(total,0,.8)
+ return total
 end
 function Inventory.take(catalog,inv,i)
  if not catalog.validIndex(i,inv) then return nil end
@@ -157,7 +157,7 @@ function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
  return ok or showUnavailable==true,ok
 end
 -- Plan withdrawals without touching a chest until the output fits the bag.
-function Inventory.craft(catalog,inv,recipe,nearby)
+function Inventory.craft(catalog,inv,recipe,nearby,deferOutput)
  local cost,withdraw={},{}
  for id,n in pairs(recipe.cost) do
   local key=if id=="charcoal" then "coal" else id
@@ -179,7 +179,7 @@ function Inventory.craft(catalog,inv,recipe,nearby)
   if n>0 then return false,"Materiais insuficientes." end
  end
  local count=recipe.count or 1
- if Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end
+ if not deferOutput and Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end
  inv.slots=draft.slots; inv.revision+=1
  return true,nil,withdraw
 end

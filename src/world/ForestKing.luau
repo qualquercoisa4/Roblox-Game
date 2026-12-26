@@ -20,8 +20,8 @@ local function audio(key,at)
 end
 local V=Vector3.new
 local SCALE=30.25/19.25
-local HP={1000,1500,2000,3000}
-local DM={pursuit=24,slam=44,direct=52,roll=36,spit=22,charge=42,grab=30}
+local HP={1100,1650,2200,3300}
+local DM={pursuit=30,slam=55,direct=64,roll=45,spit=28,charge=52,grab=38}
 local DM_SCALE={.60,1,1.15,1.30}
 local data,dirty,live,allowed,loot,e,folder
 local shots={}
@@ -170,7 +170,7 @@ local function hurt(v,kind,at,knock)
  if kind~="grab" and d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65)
  local damage=math.floor(DM[kind]*DM_SCALE[e.rank]+.5)
- local dealt=Combat.damageImpact(v.h,damage*(1-math.clamp(v.c:GetAttribute("WildsDefense") or 0,0,.8)),at,knock or 0,(knock or 0)*.6)
+ local dealt=Combat.damageImpact(v.h,damage,at,knock or 0,(knock or 0)*.6)
  return dealt>0
 end
 local function area(list,kind,at,radius,knock)

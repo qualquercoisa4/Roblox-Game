@@ -66,11 +66,12 @@ local healthMeter=meter(healthFill,healthText,Color3.fromRGB(255,177,111),Color3
 local hungerMeter=meter(hungerFill,hungerText,Color3.fromRGB(224,130,61),Color3.fromRGB(246,215,117))
 local manaMeter=meter(manaFill,manaText,Color3.fromRGB(139,216,248),Color3.fromRGB(146,224,228))
 local function drawMana()
+ local maximum=player:GetAttribute("MaxMana") or 50
  local n=player:GetAttribute("WildsMana") or 50
- manaMeter(math.clamp(n/50,0,1)); manaText.Text=string.format("%.0f / 50",n)
+ manaMeter(math.clamp(n/maximum,0,1)); manaText.Text=string.format("%.0f / %d",n,maximum)
  manaBox.Visible=healthBox.Visible and player:GetAttribute("WildsManaUnlocked")==true
 end
-player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
+player:GetAttributeChangedSignal("MaxMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
 local poisonText=label(gui,"Envenenado",UDim2.fromOffset(146,18),UDim2.fromOffset(12,136),12); poisonText.TextColor3=Color3.fromRGB(155,232,96); poisonText.Visible=false
 poisonText:GetPropertyChangedSignal("Visible"):Connect(function()
  if not poisonText.Visible then return end
@@ -78,12 +79,13 @@ poisonText:GetPropertyChangedSignal("Visible"):Connect(function()
  Motion.tween(poisonText,.7,{TextColor3=Color3.fromRGB(155,232,96)})
 end)
 local function drawHunger()
+ local maximum=player:GetAttribute("MaxHunger") or 20
  local h=player:GetAttribute("WildsHunger") or 20
- hungerMeter(math.clamp(h/20,0,1))
+ hungerMeter(math.clamp(h/maximum,0,1))
  hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(173,118,51)
- hungerText.Text=string.format("%.0f / 20",h)
+ hungerText.Text=string.format("%.0f / %d",h,maximum)
 end
-player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
+player:GetAttributeChangedSignal("MaxHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
  local h=c:WaitForChild("Humanoid",10); if not h then return end
  local initial=true

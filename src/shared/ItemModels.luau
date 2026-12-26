@@ -620,6 +620,50 @@ function Models.make(kind,icon)
   p("Cap",Vector3.new(4.8,.45,3.05),0,3.65,0,Color3.fromRGB(144,139,125),Enum.Material.Slate)
   p("Hearth",Vector3.new(2.85,.18,2.15),0,.59,-.13,Color3.fromRGB(39,34,30),Enum.Material.Slate)
   p("Interior",Vector3.new(2.9,2.15,.12),0,1.68,.52,Color3.fromRGB(26,23,20),Enum.Material.SmoothPlastic)
+ elseif Items.Boosts[kind] then
+  local arc=kind=="arcane_fruit"
+  local pear=kind=="hunger_fruit"
+  local base=if arc then Color3.fromRGB(84,75,207) elseif pear then Color3.fromRGB(232,132,37) else Color3.fromRGB(202,47,84)
+  local glow=if arc then Color3.fromRGB(101,239,255) elseif pear then Color3.fromRGB(255,226,116) else Color3.fromRGB(255,163,119)
+  root=p("Stem",Vector3.new(.1,.44,.1),0,.5,0,wood,Enum.Material.Wood)
+  local G=require(RS:WaitForChild("FacetedGeometry"))
+  if arc then
+   for i=0,5 do
+    local a=i*math.pi/3
+    p("Petal",Vector3.new(.32,.92,.34),.35*math.cos(a),0,.35*math.sin(a),base,Enum.Material.Glass).CFrame*=CFrame.Angles(0,-a,.33)
+   end
+   p("Star",Vector3.new(.46,.46,.46),0,.35,0,glow,Enum.Material.Neon).CFrame*=CFrame.Angles(.62,.76,.7)
+  elseif pear then
+   G.ellipsoid(m,CFrame.new(0,-.22,0),Vector3.new(1.16,.95,1.16),base,7,4)
+   G.ellipsoid(m,CFrame.new(0,.23,0),Vector3.new(.78,.88,.78),glow,6,3)
+  else
+   for _,s in ipairs({-1,1}) do
+    G.ellipsoid(m,CFrame.new(.2*s,0,0)*CFrame.Angles(0,0,-s*.49),Vector3.new(.83,1.29,1),base,6,4)
+   end
+   p("Rune",Vector3.new(.28,.28,.1),0,.02,-.5,glow,Enum.Material.Neon).CFrame*=CFrame.Angles(0,0,.78)
+  end
+  for _,s in ipairs({-1,1}) do
+   p("Leaf",Vector3.new(.51,.1,.29),s*.21,.56,0,Color3.fromRGB(89,161,79),Enum.Material.Grass).CFrame*=CFrame.Angles(0,.35,s*.52)
+  end
+ elseif kind=="berry_soup" then
+  root=p("Bowl",Vector3.new(.47,1.18,1.18),0,0,0,wood,Enum.Material.Wood,Enum.PartType.Cylinder)
+  root.CFrame*=CFrame.Angles(0,0,math.pi/2)
+  p("Broth",Vector3.new(.06,1.0,1.0),0,.24,0,Color3.fromRGB(166,34,65),Enum.Material.Glass,Enum.PartType.Cylinder).CFrame*=CFrame.Angles(0,0,math.pi/2)
+  for i=1,4 do p("Berry",Vector3.new(.15,.14,.15),.3*math.cos(i*2),.3,.26*math.sin(i*2),Color3.fromRGB(240,74,72),Enum.Material.SmoothPlastic) end
+ elseif kind=="heart_necklace" then
+  root=p("Gem",Vector3.new(.46,.46,.19),0,-.31,0,Color3.fromRGB(228,48,75),Enum.Material.Glass)
+  root.CFrame*=CFrame.Angles(0,0,.785)
+  for _,s in ipairs({-1,1}) do
+   p("Chain",Vector3.new(.065,.95,.07),s*.25,.25,0,Color3.fromRGB(233,184,78),Enum.Material.Metal).CFrame*=CFrame.Angles(0,0,-s*.48)
+   p("Lobe",Vector3.new(.31,.27,.2),s*.15,-.15,0,Color3.fromRGB(239,64,88),Enum.Material.Glass)
+  end
+ elseif kind=="strong_boots" then
+  for _,s in ipairs({-1,1}) do
+   root=p("Greave",Vector3.new(.56,.85,.67),s*.34,.13,.17,wood,Enum.Material.Wood)
+   p("Cuff",Vector3.new(.61,.19,.71),s*.34,.5,.17,Color3.fromRGB(78,143,81),Enum.Material.Grass)
+   p("Heel",Vector3.new(.57,.38,1.13),s*.34,-.28,-.06,dark,Enum.Material.Fabric)
+   p("Buckle",Vector3.new(.23,.23,.1),s*.34,.1,-.19,Color3.fromRGB(251,204,88),Enum.Material.Metal).CFrame*=CFrame.Angles(0,0,.78)
+  end
  elseif kind=="gold_coin" then
   local gold=Color3.fromRGB(238,166,44)
   local shine=Color3.fromRGB(255,222,114)

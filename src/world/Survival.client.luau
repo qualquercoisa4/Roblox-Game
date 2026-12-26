@@ -38,6 +38,7 @@ local refreshCraft
 local furnaceId,furnaceState
 local chestId,chestSlots,chestSource
 local storage={nearby={}}
+local pot={}
 local merchant={index=1,rows={}}
 local refreshChest
 local furnaceCells={}
@@ -230,7 +231,7 @@ local function setOpen(value)
  if value and not open then Motion.enter(bag) end
  if open~=value then SFX.play(if value then (if chestId then "chestOpen" else "bagOpen") else (if chestId then "chestClose" else "bagClose")) end
  open=value; bag.Visible=open; shade.Visible=open
- if not open then merchant.id=nil; tab="bag"; releaseChest(); if furnaceId then remote:FireServer("furnaceClose",furnaceId) end; furnaceId=nil; furnaceState=nil; predictedFurnace=nil end
+ if not open then pot.id=nil; merchant.id=nil; tab="bag"; releaseChest(); if furnaceId then remote:FireServer("furnaceClose",furnaceId) end; furnaceId=nil; furnaceState=nil; predictedFurnace=nil end
  if open then
   bar.Parent=bag; bar.Size=UDim2.fromOffset(441,47); bar.BackgroundTransparency=1; layoutInventory()
  else
@@ -253,7 +254,7 @@ local function refresh()
  end
  local stats=Items.gearStats(gearState)
  local best,n=nil,0; for _,key in ipairs(Items.ArmorOrder) do local count=Items.setCount(gearState,key); if count>n then best,n=key,count end end
- gearHint.Text=string.format("Defesa: %d%%",math.floor(stats.defense*100+.5))
+ gearHint.Text=tostring(stats.defense).." DEF"
  if best then local set=Items.ArmorSets[best]; gearHint.Text..="\n"..set.name.." "..n.."/3\n"..(if stats.set then set.bonus else "Bônus inativo") end
  gearHint.TextColor3=if stats.set then Color3.fromRGB(168,222,141) else C.muted
  local used=0
@@ -546,6 +547,97 @@ do
   merchant.confirm.BackgroundColor3=if ok then UI.moss else UI.tile
  end
 end
+do
+ local Food=require(RS:WaitForChild("FoodRules"))
+ local px=UDim2.fromOffset
+ pot.tab=button(tabs,"Panela",px(0,0),px(0,0)); pot.tab.Visible=false
+ local panel=Instance.new("Frame"); panel.Name="CookingPot"; panel.BackgroundTransparency=1
+ panel.Position=px(465,83); panel.Size=px(435,250); panel.Visible=false; panel.Parent=bag
+ local list=Instance.new("ScrollingFrame"); list.Size=UDim2.fromScale(1,1); list.BackgroundTransparency=1
+ list.BorderSizePixel=0; list.CanvasSize=px(0,#Food.dishes*67); list.ScrollBarThickness=5; list.ScrollBarImageColor3=C.gold; list.Parent=panel
+ local function icon(parent,x,y,size)
+  local v=Instance.new("ViewportFrame"); v.BackgroundTransparency=1; v.Size=px(size,size); v.Position=px(x,y)
+  v.Ambient=Color3.fromRGB(230,220,194); v.Parent=parent
+  v:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(v) end)
+  return v
+ end
+ local rows={}
+ for i,dish in ipairs(Food.dishes) do
+  local row=Instance.new("Frame"); row.BackgroundColor3=C.slot; row.BorderSizePixel=0
+  row.Position=px(0,(i-1)*67); row.Size=px(425,62); row.Parent=list
+  renderModel(icon(row,3,3,54),dish.output)
+  local title=label(row,"",px(61,3),px(250,22),16,C.gold); title.TextXAlignment=Enum.TextXAlignment.Left
+  local cost=label(row,"",px(61,25),px(252,36),12); cost.TextXAlignment=Enum.TextXAlignment.Left
+  local cook=button(row,"Cozinhar",px(320,11),px(96,40),UI.moss)
+  cook.Activated:Connect(function()
+   if pot.id and not pending and not pot.job then request("pot",pot.id,i) end
+  end)
+  rows[i]={title=title,cost=cost,cook=cook}
+ end
+ local progress=Instance.new("Frame"); progress.BackgroundColor3=UI.recess; progress.Size=UDim2.fromScale(1,1)
+ progress.BorderSizePixel=0; progress.Parent=panel; stroke(progress,C.edge)
+ local status=label(progress,"Cozinhando...",px(0,8),px(435,32),25,C.gold); status.Font=UI.title
+ renderModel(icon(progress,58,47,109),"cooking_pot")
+ local clock=label(progress,"",px(161,79),px(110,37),20,C.gold)
+ local slot=button(progress,"",px(275,55),px(90,90)); stroke(slot,C.gold)
+ local output=icon(slot,5,5,80)
+ local track=Instance.new("Frame"); track.Position=px(32,165); track.Size=px(371,7); track.BackgroundColor3=C.slot; track.BorderSizePixel=0; track.Parent=progress
+ local bar=Instance.new("Frame"); bar.BackgroundColor3=C.gold; bar.BorderSizePixel=0; bar.Parent=track
+ local collect=button(progress,"Recolher",px(32,190),px(371,43),UI.moss)
+ local function take()
+  if pot.id and pot.job and not pending and workspace:GetServerTimeNow()>=pot.job.finish then request("pot",pot.id,"collect") end
+ end
+ slot.Activated:Connect(take); collect.Activated:Connect(take)
+ local function update()
+  if not panel.Visible or not pot.job then return end
+  local left=math.max(0,pot.job.finish-workspace:GetServerTimeNow())
+  local done=left<=0
+  bar.Size=UDim2.fromScale(math.clamp(1-left/pot.job.seconds,0,1),1)
+  clock.Text=if done then "→" else math.ceil(left).." s"
+  if pot.done==done then return end
+  pot.done=done; collect.Active=done; collect.BackgroundColor3=if done then UI.moss else C.slot
+  collect.Text=if done then "Recolher" else Items.Definitions[pot.job.output].name
+  status.Text=if done then "Pronto!" else "Cozinhando..."
+  renderModel(output,if done then pot.job.output else nil)
+ end
+ function pot.draw()
+  pot.tab.Visible=pot.id~=nil
+  panel.Visible=tab=="pot" and pot.id~=nil
+  pot.tab.BackgroundColor3=if panel.Visible then UI.moss else C.slot
+  if not panel.Visible then return end
+  list.Visible=not pot.job; progress.Visible=not list.Visible
+  if pot.job then update(); return end
+  local bagState={slots=slots,nearby=storage.nearby}
+  for i,dish in ipairs(Food.dishes) do
+   local r=rows[i]; local parts={}
+   r.title.Text=Language.text(Items.Definitions[dish.output].name).."   ·   "..dish.seconds.." s"
+   local cost=Food.ingredients(Inv,bagState,storage.nearby,dish)
+   local enough=cost~=nil
+   for id,n in pairs(dish.cost) do
+    local have=Inv.recipeAmount(bagState,id)
+    if have<n then enough=false end
+    table.insert(parts,Language.text(Items.Definitions[id].name).." "..have.."/"..n)
+   end
+   if dish.meat then table.insert(parts,Language.text("Carnes assadas").." "..(Inv.recipeAmount(bagState,"hare_cooked")+Inv.recipeAmount(bagState,"penguin_cooked")+Inv.recipeAmount(bagState,"boar_cooked")).."/3") end
+   r.cost.Text=table.concat(parts,"  •  ")
+   r.cook.BackgroundColor3=if enough then UI.moss else UI.recess
+   r.cook.Text=if enough then "Cozinhar" else "Faltam itens"
+  end
+ end
+ task.spawn(function()
+  local nextRead=0
+  while gui.Parent do
+   task.wait(.15)
+   if open and tab=="pot" and pot.id then
+    update()
+    if os.clock()>=nextRead and not pending then
+     nextRead=os.clock()+2
+     remote:FireServer("potRead",pot.id)
+    end
+   end
+  end
+ end)
+end
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  local nearAnvil=player:GetAttribute("NearAnvil")==true
@@ -554,8 +646,8 @@ refreshCraft=function()
  furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
  local free=player:GetAttribute("WildsGameMode")=="free"; freeTab.Visible=free
  if not free and tab=="free" then tab="bag" end
- merchant.draw()
- local shown={bagTab,craftTab}; if merchant.id then table.insert(shown,merchant.tab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
+ pot.draw(); merchant.draw()
+ local shown={bagTab,craftTab}; if pot.id then table.insert(shown,pot.tab) end; if merchant.id then table.insert(shown,merchant.tab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
  local chosen=UI.moss
  bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
@@ -648,6 +740,7 @@ end
 local function switchTab(t)
  tab=t; source=false; furnaceSource=nil; chestSource=nil; split=false; pointer=nil; refresh()
 end
+pot.tab.Activated:Connect(function() if pot.id then switchTab("pot") end end)
 merchant.tab.Activated:Connect(function() if merchant.id then switchTab("merchant") end end)
 bagTab.Activated:Connect(function() switchTab("bag") end)
 freeTab.Activated:Connect(function() if player:GetAttribute("WildsGameMode")=="free" then switchTab("free") end end)
@@ -1235,7 +1328,18 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
   for id,n in pairs(a) do if storage.nearby[id]~=n then changed=true; break end end
   if not changed then for id in pairs(storage.nearby) do if not a[id] then changed=true; break end end end
   storage.nearby=a
-  if changed and open and tab=="craft" then refresh() end
+  if changed and open and (tab=="craft" or tab=="pot") then refresh() end
+ elseif kind=="potOpen" and ready() then
+  releaseChest()
+  if furnaceId then remote:FireServer("furnaceClose",furnaceId) end
+  furnaceId=nil; furnaceState=nil; predictedFurnace=nil; merchant.id=nil
+  pot.id=a; pot.job=b; pot.done=nil; tab="pot"; storage.nearby={}
+  setOpen(true); gui.Enabled=true; refresh(); remote:FireServer("supplies")
+ elseif kind=="potState" and pot.id==a then
+  if not b or not pot.job or b.finish~=pot.job.finish then pot.done=nil end
+  pot.job=b; refresh()
+ elseif kind=="potClose" and pot.id==a then
+  setOpen(false); showNotice("Aproxime-se da panela.")
  elseif kind=="merchantOpen" then
   if ready() then
    releaseChest()

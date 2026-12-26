@@ -125,3 +125,42 @@ workspace:GetAttributeChangedSignal("WorldReady"):Connect(update)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 p.CharacterRemoving:Connect(function() resetKeys(); releaseFacing() end)
 update()
+
+-- Neutral-to-direction edges work for keyboard, controller and thumbstick.
+do
+ local lastDir,lastTap,down,nextDash=nil,0,false,0
+ Run.RenderStepped:Connect(function()
+  local c=p.Character
+  local h=c and c:FindFirstChildOfClass("Humanoid")
+  if not h or not c:GetAttribute("StrongBoots") or p:GetAttribute("WildsInventoryOpen") or UIS:GetFocusedTextBox() then
+   lastDir=nil; down=false; return
+  end
+  local dir=h.MoveDirection
+  if dir.Magnitude<.2 then down=false; return end
+  if down or dir.Magnitude<.68 then return end
+  down=true
+  local now=os.clock()
+  if lastDir and now>=nextDash and now-lastTap<=.32 and dir.Unit:Dot(lastDir)>.9 then
+   remote:FireServer("dash",dir.Unit); nextDash=now+2; lastDir=nil
+  else lastDir=dir.Unit; lastTap=now end
+ end)
+end
+
+do
+ local tags=game:GetService("CollectionService")
+ local function track(m)
+  local key="PickedFruit_"..m:GetAttribute("Site")
+  local function hide()
+   if not p:GetAttribute(key) then return end
+   for _,part in ipairs(m:GetDescendants()) do
+    if part:IsA("BasePart") then part.LocalTransparencyModifier=1
+    elseif part:IsA("PointLight") or part:IsA("ProximityPrompt") then part.Enabled=false end
+   end
+  end
+  local connection=p:GetAttributeChangedSignal(key):Connect(hide)
+  m.Destroying:Once(function() connection:Disconnect() end)
+  hide()
+ end
+ tags:GetInstanceAddedSignal("PrimordialFruit"):Connect(track)
+ for _,m in ipairs(tags:GetTagged("PrimordialFruit")) do track(m) end
+end

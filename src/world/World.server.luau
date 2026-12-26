@@ -414,7 +414,7 @@ local function loadPlayer(player)
   -- CharacterAdded fires before Roblox finishes placing the avatar at SpawnLocation.
   while loading and player.Parent and character==player.Character do task.wait() end
   if not hum or not root or not readyPlayers[player] or player.Character~=character then return end
-  hum.MaxHealth=50; hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,50) else 50
+  hum.MaxHealth=Survival.maxHP(player); hum.Health=if first and type(saved.health)=="number" and saved.health>0 then math.clamp(saved.health,1,hum.MaxHealth) else hum.MaxHealth
   local initial=first; first=false
   root.Anchored=true
   if not initial then
@@ -438,13 +438,13 @@ local function loadPlayer(player)
   if player:GetAttribute("WildsGameMode")=="free" then local shield=Instance.new("ForceField"); shield.Name="FreeProtection"; shield.Visible=false; shield.Parent=character; hum.Health=hum.MaxHealth end
   if saved.flying then FreeMode.restore(player,true); saved.flying=false end
   healths[uid]=hum.Health
-  hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else 50 end end)
+  hum.HealthChanged:Connect(function(h) if player.Character==character then healths[uid]=if h>0 then h else hum.MaxHealth end end)
   hum.Died:Connect(function()
    if player.Character~=character or not readyPlayers[player] or not player.Parent or closing then return end
    player:SetAttribute("WildsSpawnReady",false)
    Survival.resetHunger(player)
    local at=spawn.Position+Vector3.new(0,3,0)
-   positions[uid]={at.X,at.Y,at.Z}; healths[uid]=50; respawns[player]=spawn.Position; saved.flying=false
+   positions[uid]={at.X,at.Y,at.Z}; healths[uid]=hum.MaxHealth; respawns[player]=spawn.Position; saved.flying=false
    if player.UserId==ownerId then lastPos=positions[uid]; layer="surface" end
    survivalRevision+=1
    task.delay(3,function() if player.Character==character then respawn() end end)
@@ -572,6 +572,7 @@ local function start(player,record)
 	local buildY=Survival.prepareBuildings(Vector3.new(0,floorY,0),"surface")
 	if buildY and buildY>floorY then floorY=buildY end
 	spawn.Position=Vector3.new(0,floorY+1,0)
+ Expeditions.fruit(spawn,Vector3.new(3,floorY+1.5,1),"Spawn","surface")
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	assert(not closing and not released and os.time()<leaseUntil-5,"World session unavailable")
 	if (changed or caveChanged or deepChanged or ruinsChanged or campsChanged or desertChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end

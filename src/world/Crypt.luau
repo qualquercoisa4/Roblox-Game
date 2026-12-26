@@ -280,7 +280,7 @@ local function rockfall(m,center)
     local h=c and c:FindFirstChildOfClass("Humanoid")
     if not hit[p] and r and h and p:GetAttribute("WildsLayer")=="surface" and chamber(r.Position) and ((r.Position-atWorld(at))*V(1,0,1)).Magnitude<=4 then
      hit[p]=true
-     hurt(p,h,18*(1-(c:GetAttribute("WildsDefense") or 0)),atWorld(at),"rockfall")
+     hurt(p,h,Combat.enemyDamage(18),atWorld(at),"rockfall")
     end
    end
   end)
@@ -303,7 +303,7 @@ local function fight(dt,now,targets,playerTarget)
    local v=e.target;e.swing=nil
    local ray=RaycastParams.new();ray.RespectCanCollide=true;ray.FilterType=Enum.RaycastFilterType.Include;ray.FilterDescendantsInstances={world}
    if v.root.Parent and (v.root.Position-root.Position).Magnitude<7.5 and not workspace:Raycast(root.Position,v.root.Position-root.Position,ray) then
-    hurt(v.p,v.hum,12*(1-(v.char:GetAttribute("WildsDefense") or 0)),root.Position,"mummy")
+    hurt(v.p,v.hum,Combat.enemyDamage(12),root.Position,"mummy")
    end
   end
   return

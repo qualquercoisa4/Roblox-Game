@@ -24,8 +24,15 @@ C.Plant={Health=48,Damage=30,Range=24,Speed=12,Contact=1.2,MarkRange=28,MarkRele
 function C.plantEligible(distance,vertical,wet,free)
  return not wet and not free and distance<=C.Plant.Range and math.abs(vertical)<=18
 end
-function C.plantDamage(multiplier,defense)
- return C.Plant.Damage*multiplier*(1-math.clamp(defense,0,.8))
+local divisors={explorer=2.5,survivor=2,relentless=1.5,cataclysm=1}
+function C.afterArmor(damage,defense,difficulty)
+ return math.max(0,damage-math.max(0,defense)/(divisors[difficulty] or 2))
+end
+function C.enemyDamage(value)
+ return value*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.12)+3
+end
+function C.plantDamage(multiplier)
+ return C.Plant.Damage*multiplier
 end
 function C.pushFactor(character,now)
  if not character or character:GetAttribute("WildsArmorSet")~="heavy" then return 1 end
@@ -66,6 +73,10 @@ function C.damageImpact(hum,damage,origin,push,lift,direction)
  local character=if typeof(hum)=="Instance" and hum:IsA("Humanoid") then hum.Parent else nil
  local player=character and game:GetService("Players"):GetPlayerFromCharacter(character)
  if player and (player:GetAttribute("WildsGameMode")=="free" or player:GetAttribute("WildsTransition")) then return 0 end
+ if player then
+  damage=C.afterArmor(damage,character:GetAttribute("WildsDefense") or 0,workspace:GetAttribute("WildsDifficulty"))
+  if damage<=0 then return 0 end
+ end
  local before=hum.Health
  hum:TakeDamage(damage)
  local dealt=math.max(0,before-hum.Health)

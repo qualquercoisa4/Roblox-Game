@@ -87,6 +87,8 @@ local recipes={
  {id="bone_daggers",output="bone_daggers",station="bench",cost={bone=6,wood=2,leather=1}},
  {id="stone_maul",output="stone_maul",station="bench",cost={stone=14,wood=5,leather=2}},
  {id="dead_grimoire",output="dead_grimoire",station="bench",cost={bone=12,leather=4,wood=6,slime_gel=5}},
+ {id="strong_boots",output="strong_boots",station="bench",cost={ancestral_wood=10,forest_heart=1}},
+ {id="cooking_pot",output="cooking_pot",station="bench",cost={iron_bar=5,stone=8}},
 }
 
 return Kit.addRecipes(recipes)

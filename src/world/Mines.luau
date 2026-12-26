@@ -99,7 +99,7 @@ local function impact(cart,driver,dir,seen,mobs)
  for _,p in ipairs(Players:GetPlayers()) do
   local h=eligible(p,at)
   if p~=driver and h and h.RootPart and p:GetAttribute("WildsGameMode")~="free" and hit(p,h.RootPart.Position) then
-   Combat.damageImpact(h,22*(1-math.clamp(h.Parent:GetAttribute("WildsDefense") or 0,0,.8)),at,36,16,dir)
+   Combat.damageImpact(h,22,at,36,16,dir)
   end
  end
 end

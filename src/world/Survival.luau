@@ -162,6 +162,8 @@ local function armor()
  ArmorModels.relics(c,stats.crown,stats.curse)
  if not cloak then clearStealth(c); if contexts[currentContext().player] then contexts[currentContext().player].cloakTime=0 end end
  local ok,err=pcall(function() ArmorModels.apply(c,currentContext().inventory.gear,Account.selected(currentContext().player,2,stats.set)) end); if not ok then warn("Armor fit:",err) end
+ c:SetAttribute("StrongBoots",equipped("strong_boots"))
+ c:SetAttribute("HeartNecklace",equipped("heart_necklace"))
  c:SetAttribute("SandJump",equipped("sand_bag"))
  c:SetAttribute("IceSkates",equipped("ice_skates"))
  c:SetAttribute("FrogAmulet",equipped("frog_amulet"))
@@ -563,7 +565,7 @@ local function tickArrows(dt)
    if a.p.Parent then
     if mob then local e=Creatures.targets()[mob]; if e and e.layer==a.layer and e.hp>0 then local before=e.hp; if Creatures.hit(mob,a.damage,a.origin,a.p,a.weapon) then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=math.min(before,a.damage),dead=before<=a.damage,kind=e.kind}},a.p.UserId) end end
     elseif other and other~=a.p and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==a.layer and not other:GetAttribute("WildsTransition") then
-     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; Combat.profileImpact(hum,a.damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8)),a.pos,"arrow",a.v); if hum.Health<before then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
+     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; Combat.profileImpact(hum,a.damage,a.pos,"arrow",a.v); if hum.Health<before then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
     end
    end
   end
@@ -680,7 +682,7 @@ local function tickOrbs(dt)
     if e and e.layer==a.layer and e.hp>0 then local before=e.hp; if Creatures.hit(mob,a.damage,a.origin,a.p,a.weapon) then amount=math.min(before,a.damage); dead=before<=a.damage; kind=e.kind end end
    elseif other and other~=a.p and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==a.layer and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") then
     local h=model and model:FindFirstChildOfClass("Humanoid")
-    if h and h.Health>0 then local before=h.Health; Combat.profileImpact(h,a.damage*(1-math.clamp(model:GetAttribute("WildsDefense") or 0,0,.8)),pos,if crystal then "slash" else "magic",a.dir); amount=before-h.Health; dead=h.Health<=0; kind="player"; if dead and amount>0 then Achievements.record(a.p,"pvp") end end
+    if h and h.Health>0 then local before=h.Health; Combat.profileImpact(h,a.damage,pos,if crystal then "slash" else "magic",a.dir); amount=before-h.Health; dead=h.Health<=0; kind="player"; if dead and amount>0 then Achievements.record(a.p,"pvp") end end
    end
    pos=hit.Position
    if amount>0 then
@@ -786,7 +788,7 @@ local function tickWaves(dt)
      local ch=other.Character; local hr=ch and ch:FindFirstChild("HumanoidRootPart"); local hum=ch and ch:FindFirstChildOfClass("Humanoid")
      if other~=w.p and hr and hum and hum.Health>0 and other:GetAttribute("WildsLayer")==w.layer and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") then
       local damage=eligible(hr.Position,other,ch,0)
-      if damage then local before=hum.Health; Combat.profileImpact(hum,damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8)),w.center,"maul"); if hum.Health<before then table.insert(hits,{at=hr.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}); if w.weapon=="abissalite_maul" and math.abs(damage-Items.Maul.WaveDamage*(w.factor or 1))<.001 then Achievements.record(w.p,"maul_wave") end; if hum.Health<=0 then Achievements.record(w.p,"pvp") end end end
+      if damage then local before=hum.Health; Combat.profileImpact(hum,damage,w.center,"maul"); if hum.Health<before then table.insert(hits,{at=hr.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}); if w.weapon=="abissalite_maul" and math.abs(damage-Items.Maul.WaveDamage*(w.factor or 1))<.001 then Achievements.record(w.p,"maul_wave") end; if hum.Health<=0 then Achievements.record(w.p,"pvp") end end end
      end
     end
    end
@@ -831,9 +833,11 @@ local function sacredAction(target)
  local def=selected()
  if not def or def.model~="iron_axe" then
   if currentContext().inventory.gear.accessory4~=nil then message("Você já desbloqueou seu quarto acessório."); return end
+   local uid=tostring(currentContext().player.UserId)
+   if next(rec.rewards or {}) and (not rec.rewards[uid] or (rec.fruitClaims or {})[uid]) then message("Sem fruta disponível para você."); return end
   if not Progress.ripe(rec) then message(if rec.fruitTaken then "A fruta já foi colhida." else "A fruta ainda está amadurecendo."); return end
   if capacity("sacred_fruit",currentContext().inventory)<1 then message("Inventário cheio."); return end
-  if Progress.harvest(target) then Inv.add(Items,currentContext().inventory,"sacred_fruit",1); Achievements.record(currentContext().player,"sacred_fruit_collect"); onDirty(); send() end
+  if Progress.harvest(target,currentContext().player) then Inv.add(Items,currentContext().inventory,"sacred_fruit",1); Achievements.record(currentContext().player,"sacred_fruit_collect"); onDirty(); send() end
   return
  end
  local hp=target:GetAttribute("HitsRemaining") or 72
@@ -1003,7 +1007,7 @@ local function attack(target,aim,ammo)
    elseif item=="abissalite_sword" then castCrystalSlash(attacker,c,origin+Vector3.new(0,.15,0),flatForward,c:GetAttribute("WildsSwingSide")) end
    for _,t in ipairs(targets) do
     if t.hum then
-     local before=t.hum.Health; local at=t.model:GetPivot().Position; Combat.profileImpact(t.hum,share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)),origin,if string.find(item,"dagger",1,true) then "dagger" else "melee")
+     local before=t.hum.Health; local at=t.model:GetPivot().Position; Combat.profileImpact(t.hum,share,origin,if string.find(item,"dagger",1,true) then "dagger" else "melee")
      if t.hum.Health<before then if item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end; table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(currentContext().player,"pvp") end
     else
@@ -1049,10 +1053,10 @@ local function tickHunger(p)
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
  if not c.manaUnlocked and (Inv.amount(currentContext().inventory,"frost_staff")>0 or Inv.amount(currentContext().inventory,"improvised_staff")>0 or Inv.amount(currentContext().inventory,"ruby_staff")>0 or Inv.amount(currentContext().inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
- if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(Items.Magic.Max,(c.mana or Items.Magic.Max)+Items.Magic.Regen*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
+ if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(c.limits.mana,(c.mana or Items.Magic.Max)+Items.Magic.Regen*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(currentContext().inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
- if free then c.hunger=Food.MaxHunger; hungerChanged(p,c); hum.Health=hum.MaxHealth end
+ if free then c.hunger=c.limits.hunger; hungerChanged(p,c); hum.Health=hum.MaxHealth end
  if c.hungerChar~=p.Character then c.hungerChar=p.Character; c.healDelay=now+8; c.lastHp=hum.Health; c.healTime=0; c.starveTime=0; c.lastState=nil end
  if hum.Health<(c.lastHp or hum.Health) then c.healDelay=now+8; c.healTime=0 end
  local sea,depth=Water.sample(hr.Position)
@@ -1099,7 +1103,7 @@ local function tickHunger(p)
   c.starveTime=0
   if now>=(c.healDelay or now) and hum.Health<hum.MaxHealth and hum.Health>0 then
    c.healTime=(c.healTime or 0)+dt
-   if c.healTime>=6 then
+   if c.healTime>=(if p.Character:GetAttribute("HeartNecklace") then 4 else 6) then
     c.healTime=0
     local restored=math.min(5,hum.MaxHealth-hum.Health,c.hunger*5)
     hum.Health+=restored; c.hunger=math.max(0,c.hunger-restored/5)
@@ -1127,13 +1131,25 @@ local function tickEat(p)
  if elapsed<duration then return end
  local c=contexts[p]; if not c then stopEat(p); return end
  local amount=Items.Definitions[e.id].hunger
- if e.id=="sacred_fruit" then
+ local boost=Items.Boosts[e.id]
+ if boost then
+  local previous=c.limits[boost.key]
+  if previous>=boost.max then stopEat(p); return end
+  local value=math.min(previous+boost.step,boost.max)
+  c.limits[boost.key]=value
+  if boost.key=="hp" then
+   local hum=e.char:FindFirstChildOfClass("Humanoid")
+   hum.MaxHealth=value; hum.Health=math.min(value,hum.Health+value-previous)
+  elseif boost.key=="mana" then
+   c.manaUnlocked=true; c.mana=math.min(value,c.mana+value-previous); p:SetAttribute("MaxMana",value); manaUpdate(p,c)
+  else p:SetAttribute("MaxHunger",value) end
+ elseif e.id=="sacred_fruit" then
   if currentContext().inventory.gear.accessory4~=nil then message("O espaço adicional já foi liberado."); stopEat(p); return end
   Inv.unlockAccessory(currentContext().inventory)
   Achievements.record(p,"sacred_fruit_eat")
- elseif c.hunger>=Food.MaxHunger or not amount then stopEat(p); return end
+ elseif c.hunger>=c.limits.hunger or not amount then stopEat(p); return end
  slot.n-=1; if slot.n==0 then currentContext().inventory.slots[e.index]=false end
- currentContext().inventory.revision+=1; c.hunger=math.min(Food.MaxHunger,c.hunger+amount); c.healTime=0
+ currentContext().inventory.revision+=1; c.hunger=math.min(c.limits.hunger,c.hunger+amount); c.healTime=0
  hungerChanged(p,c); if e.id=="red_berry" then Achievements.record(p,"berry_eat") else Achievements.record(p,"eat") end; Achievements.record(p,"hunger_meal"); stopEat(p); onDirty(); equip(); send()
 end
 local function stopCook(p)
@@ -1148,7 +1164,10 @@ local function startCook()
  if d.hunger then
   if eating[currentContext().player] or cooking[currentContext().player] then return end
   if slot.id=="sacred_fruit" and currentContext().inventory.gear.accessory4~=nil then message("O espaço adicional já foi liberado."); return end
-  if slot.id~="sacred_fruit" and contexts[currentContext().player].hunger>=Food.MaxHunger then message("Você não está com fome."); return end
+  local boost=Items.Boosts[slot.id]
+  local ctx=contexts[currentContext().player]
+  if boost and ctx.limits[boost.key]>=boost.max then message("Limite permanente atingido."); return end
+  if not boost and slot.id~="sacred_fruit" and ctx.hunger>=ctx.limits.hunger then message("Você não está com fome."); return end
   local c=currentContext().player.Character
   eating[currentContext().player]={char=c,index=currentContext().inventory.selected,slot=slot,id=slot.id,started=os.clock()}
   c:SetAttribute("WildsEatDuration",Food.eatTime(d)); c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); remote:FireClient(currentContext().player,"sfx","eat"); return
@@ -1208,7 +1227,7 @@ local function openFurnace(p,id)
  return true
 end
 local demolitionRequests={}
-local protectedDemolition={merchant_station=true,chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
+local protectedDemolition={cooking_pot=true,merchant_station=true,chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not currentContext().inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -1255,9 +1274,58 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  currentContext().actionTokens=math.min(24,currentContext().actionTokens+(now-currentContext().lastAction)*24); currentContext().lastAction=now
  if currentContext().actionTokens<1 then send(ack); return end
  currentContext().actionTokens-=1
+ if action=="dash" then
+  local hr=root(); local ctx=contexts[p]; local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+  if usable() and hr and h and not h.Sit and not hr.Anchored and not p:GetAttribute("WildsFlying") and not p.Character:GetAttribute("WildsKingGrabbed")
+   and equipped("strong_boots") and now>=(ctx.nextDash or 0) and typeof(a)=="Vector3" and a.Magnitude<1.1 and Vector3.new(a.X,0,a.Z).Magnitude>.7 then
+   ctx.nextDash=now+2
+   local dir=Vector3.new(a.X,0,a.Z).Unit
+   local ray=RaycastParams.new(); ray.FilterDescendantsInstances={p.Character}; ray.RespectCanCollide=true
+   local hit=workspace:Blockcast(hr.CFrame,Vector3.new(2,3,1.6),dir*13,ray)
+   local speed=if hit then math.max(0,hit.Distance-.4)/.16 else 80
+   if speed>0 then
+    local att=Instance.new("Attachment"); att.Parent=hr
+    local motor=Instance.new("LinearVelocity"); motor.Attachment0=att; motor.VelocityConstraintMode=Enum.VelocityConstraintMode.Line
+    motor.LineDirection=dir; motor.LineVelocity=speed; motor.MaxForce=hr.AssemblyMass*2200; motor.Parent=att
+    game:GetService("Debris"):AddItem(att,.16)
+   end
+  end
+  return
+ end
  if action=="supplies" then
   if usable() then remote:FireClient(p,"supplies",(Buildings.supplies())) end
   return
+ end
+ if action=="potRead" then
+  local e=usable() and Buildings.pot(a)
+  if e then
+   remote:FireClient(p,"potState",a,e.dish or false)
+   if not e.dish then remote:FireClient(p,"supplies",(Buildings.supplies())) end
+  else remote:FireClient(p,"potClose",a) end
+  return
+ end
+ if action=="pot" then
+  local e=usable() and Buildings.pot(a)
+  local inv=currentContext().inventory
+  if not e then remote:FireClient(p,"potClose",a); send(ack); return end
+  if inv.revision==c and not eating[p] and not cooking[p] then
+   if b=="collect" and e.dish and workspace:GetServerTimeNow()>=e.dish.finish then
+    if Inv.add(Items,inv,e.dish.output,1)==1 then e.dish=nil; onDirty(); equip()
+    else message("Inventário cheio.") end
+   elseif not e.dish and type(b)=="number" and b==b and Food.dishes[b] then
+    local dish=Food.dishes[b]
+    local totals,list=Buildings.supplies()
+    local cost=Food.ingredients(Inv,inv,totals,dish)
+    if cost then
+     local ok,_,needed=Inv.craft(Items,inv,{cost=cost,output=dish.output},totals,true)
+     if ok then
+      e.dish={output=dish.output,finish=workspace:GetServerTimeNow()+dish.seconds,seconds=dish.seconds}
+      Buildings.withdraw(list,needed); onDirty(); equip()
+     else message("Materiais insuficientes.") end
+    else message("Materiais insuficientes.") end
+   end
+  end
+  remote:FireClient(p,"potState",a,e.dish or false); remote:FireClient(p,"supplies",(Buildings.supplies())); send(ack); return
  end
  if action=="barter" then
   local offer=type(b)=="number" and b==b and Items.MerchantOffers[b]
@@ -1579,12 +1647,15 @@ function Survival.init(record,p,canEdit,dirty)
 end
 function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end
- contexts[p]={player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=Food.normalize(savedHunger),mana=Items.Magic.Max,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
+ local limits=Items.limits(saved and saved.limits)
+ p:SetAttribute("MaxHunger",limits.hunger); p:SetAttribute("MaxMana",limits.mana)
+ contexts[p]={limits=limits,fruitSites=saved and saved.fruitSites or {},player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=math.clamp(tonumber(savedHunger) or limits.hunger,0,limits.hunger),mana=limits.mana,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
+ for id in pairs(contexts[p].fruitSites) do p:SetAttribute("PickedFruit_"..id,true) end
  hungerChanged(p,contexts[p])
  local function attached(c) if selectPlayer(p) then attachCharacter(c) end end
  p.CharacterAdded:Connect(function(c) task.defer(attached,c) end)
  p.CharacterAppearanceLoaded:Connect(function(c) task.defer(attached,c) end)
- p.CharacterRemoving:Connect(function(c) AccessoryModels.effects(c,false,false); local ctx=contexts[p]; if ctx then ctx.crossbow=nil; ctx.mana=Items.Magic.Max end end)
+ p.CharacterRemoving:Connect(function(c) AccessoryModels.effects(c,false,false); local ctx=contexts[p]; if ctx then ctx.crossbow=nil; ctx.mana=ctx.limits.mana end end)
  if p.Character then task.defer(attached,p.Character) end
  selectPlayer(p); send()
 end
@@ -1593,7 +1664,7 @@ function Survival.remove(p)
  local c=contexts[p]; if not c then return nil end
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
 
- return {slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
+ return {limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
 end
 function Survival.prepareBuildings(position,layer)
  return Buildings.prepare(position,layer)
@@ -1650,17 +1721,25 @@ function Survival.give(p,id,n,admin)
  if not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") or not Items.Definitions[id] or not contexts[p] or not selectPlayer(p) or not usable() then return 0 end
  local added=Inv.add(Items,currentContext().inventory,id,math.clamp(math.floor(n),1,999)); onDirty(); equip(); send(); return added or 0
 end
+function Survival.maxHP(p) return contexts[p].limits.hp end
+function Survival.pickFruit(p,key)
+ if not contexts[p] or not selectPlayer(p) or not usable() then return end
+ local ctx=contexts[p]
+ if ctx.fruitSites[key] then message("Você já colheu esta fruta."); return end
+ if Inv.add(Items,ctx.inventory,"primordial_fruit",1)==0 then message("Inventário cheio."); return end
+ ctx.fruitSites[key]=true; p:SetAttribute("PickedFruit_"..key,true); onDirty(); equip(); send(); message("Fruta Primordial")
+end
 function Survival.hunger(p) local c=contexts[p]; return c and c.hunger end
 function Survival.resetHunger(p)
  local c=contexts[p]; if not c then return end
- stopEat(p); stopCook(p); c.hunger=Food.MaxHunger; c.sprint=false; c.crouch=false; c.trailTime=0; c.cloakTime=0; hungerChanged(p,c)
+ stopEat(p); stopCook(p); c.hunger=c.limits.hunger; c.sprint=false; c.crouch=false; c.trailTime=0; c.cloakTime=0; hungerChanged(p,c)
 end
 function Survival.hungerSnapshot()
  local out={}; for p,c in pairs(contexts) do out[tostring(p.UserId)]=c.hunger end; return out
 end
 function Survival.snapshot()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
  return out,drops
 end
 return Survival

@@ -5,12 +5,28 @@ Items.MerchantOffers={
  {"iron_ore",4,"iron_bar",1},
 }
 local Kit=if script then require(script.Parent:WaitForChild("ConstructionCatalog")) else require("./ConstructionCatalog")
+Items.Boosts={
+ primordial_fruit={key="hp",step=10,max=200},
+ hunger_fruit={key="hunger",step=2,max=40},
+ arcane_fruit={key="mana",step=20,max=200},
+}
+function Items.limits(saved)
+ local t=if type(saved)=="table" then saved else {}
+ return {hp=math.clamp(tonumber(t.hp) or 50,50,200),mana=math.clamp(tonumber(t.mana) or 50,50,200),hunger=math.clamp(tonumber(t.hunger) or 20,20,40)}
+end
 Items.Definitions={
+ strong_boots={name="Botas Fortes",model="strong_boots",kind="accessory",max=1,description="Toque duas vezes na mesma direção para avançar. Recarga de 2 s."},
+ heart_necklace={name="Colar de Coração",model="heart_necklace",kind="accessory",max=1,description="Regenera vida a cada 4 s em vez de 6 s."},
+ primordial_fruit={name="Fruta Primordial",model="primordial_fruit",kind="food",hunger=0,max=99,description="+10 de vida máxima neste mundo, até 200."},
+ hunger_fruit={name="Fruta de Fome",model="hunger_fruit",kind="food",hunger=2,max=99,description="+2 de fome máxima neste mundo, até 40."},
+ arcane_fruit={name="Fruta Arcana",model="arcane_fruit",kind="food",hunger=0,max=99,description="+20 de mana máxima neste mundo, até 200."},
+ berry_soup={name="Sopa de frutas vermelhas",model="berry_soup",kind="food",hunger=12,max=99},
+ cooking_pot={name="Panela",model="cooking_pot",kind="placeable",max=5},
  treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="Marca a entrada de uma catacumba no mapa."},
  patches={name="Remendos",kind="material",max=99,model="patches",description="Retalhos resistentes para costurar uma mochila maior no tear."},
  improved_backpack={name="Mochila Reforçada",kind="usable",max=1,model="improved_backpack",description="Use para liberar permanentemente quatro espaços adicionais na mochila deste mundo."},
  recipe_book={name="Livro de Receitas",kind="usable",max=1,model="recipe_book",description="Consulte tudo o que pode ser fabricado com cada material do inventário. Reutilizável."},
- ancient_skull={name="Crânio antigo",kind="armor",slot="head",defense=.05,max=1,model="ancient_skull",description="5% de defesa. Um esqueleto aliado protege você e retorna 5 s após morrer."},
+ ancient_skull={name="Crânio antigo",kind="armor",slot="head",defense=5,max=1,model="ancient_skull",description="5 DEF. Um esqueleto aliado protege você e retorna 5 s após morrer."},
  cursed_necklace={name="Colar amaldiçoado",kind="accessory",max=1,model="cursed_necklace",description="Mãos esqueléticas golpeiam um inimigo próximo a cada 2 a 5 s."},
  thorn_crown={name="Coroa espinhosa",kind="accessory",max=1,model="thorn_crown",description="Após 2 s em movimento, acelera até +30% e deixa um rastro dourado. Não acumula com Botas de trilha."},
  torn_grimoire={name="Grimório rasgado",kind="accessory",max=1,model="torn_grimoire",description="+1 invocação."},
@@ -26,21 +42,21 @@ Items.Definitions={
  iron_chain={name="Corrente de ferro",kind="material",max=99,model="iron_chain"},
  iron_hook={name="Gancho de ferro",kind="material",max=99,model="iron_hook"},
  snowball={name="Bola de neve",kind="material",max=99,model="snowball",description="Material obtido de esqueletos congelados."},
- heavy_helmet={name="Elmo de ferro pesado",kind="armor",max=1,model="heavy_helmet",slot="head",defense=0.08},
- heavy_chestplate={name="Peitoral de ferro pesado",kind="armor",max=1,model="heavy_chestplate",slot="chest",defense=0.09},
- heavy_leggings={name="Perneiras de ferro pesado",kind="armor",max=1,model="heavy_leggings",slot="legs",defense=0.08},
- scrap_hood={name="Capuz de gambiarra",kind="armor",max=1,model="scrap_hood",slot="head",defense=0.03},
- scrap_mantle={name="Manto de gambiarra",kind="armor",max=1,model="scrap_mantle",slot="chest",defense=0.04},
- scrap_boots={name="Botas de gambiarra",kind="armor",max=1,model="scrap_boots",slot="legs",defense=0.03},
- witch_hat={name="Chapéu de bruxo improvisado",kind="armor",max=1,model="witch_hat",slot="head",defense=0.02},
- witch_mantle={name="Manto de gambiarra mística",kind="armor",max=1,model="witch_mantle",slot="chest",defense=0.04},
- witch_boots={name="Botas de gambiarra mística",kind="armor",max=1,model="witch_boots",slot="legs",defense=0.02},
- leaf_hood={name="Capuz de folhagens",kind="armor",max=1,model="leaf_hood",slot="head",defense=0.02},
- scout_vest={name="Colete de batedor",kind="armor",max=1,model="scout_vest",slot="chest",defense=0.03},
- light_boots={name="Botas leves",kind="armor",max=1,model="light_boots",slot="legs",defense=0.02},
- bone_mask={name="Máscara de ossos",kind="armor",max=1,model="bone_mask",slot="head",defense=0.01},
- necro_mantle={name="Manto de ossos",kind="armor",max=1,model="necro_mantle",slot="chest",defense=0.02},
- necro_boots={name="Botas de ossos",kind="armor",max=1,model="necro_boots",slot="legs",defense=0.01},
+ heavy_helmet={name="Elmo de ferro pesado",kind="armor",max=1,model="heavy_helmet",slot="head",defense=8},
+ heavy_chestplate={name="Peitoral de ferro pesado",kind="armor",max=1,model="heavy_chestplate",slot="chest",defense=9},
+ heavy_leggings={name="Perneiras de ferro pesado",kind="armor",max=1,model="heavy_leggings",slot="legs",defense=8},
+ scrap_hood={name="Capuz de gambiarra",kind="armor",max=1,model="scrap_hood",slot="head",defense=3},
+ scrap_mantle={name="Manto de gambiarra",kind="armor",max=1,model="scrap_mantle",slot="chest",defense=4},
+ scrap_boots={name="Botas de gambiarra",kind="armor",max=1,model="scrap_boots",slot="legs",defense=3},
+ witch_hat={name="Chapéu de bruxo improvisado",kind="armor",max=1,model="witch_hat",slot="head",defense=2},
+ witch_mantle={name="Manto de gambiarra mística",kind="armor",max=1,model="witch_mantle",slot="chest",defense=4},
+ witch_boots={name="Botas de gambiarra mística",kind="armor",max=1,model="witch_boots",slot="legs",defense=2},
+ leaf_hood={name="Capuz de folhagens",kind="armor",max=1,model="leaf_hood",slot="head",defense=2},
+ scout_vest={name="Colete de batedor",kind="armor",max=1,model="scout_vest",slot="chest",defense=3},
+ light_boots={name="Botas leves",kind="armor",max=1,model="light_boots",slot="legs",defense=2},
+ bone_mask={name="Máscara de ossos",kind="armor",max=1,model="bone_mask",slot="head",defense=1},
+ necro_mantle={name="Manto de ossos",kind="armor",max=1,model="necro_mantle",slot="chest",defense=2},
+ necro_boots={name="Botas de ossos",kind="armor",max=1,model="necro_boots",slot="legs",defense=1},
  fossil={name="Fóssil",kind="material",max=99,model="fossil",description="Selecione na barra e clique em um triturador próximo para extrair minerais."},
  manekita={name="Manekita",kind="material",max=99,model="manekita",description="Mineral de brilho azulado fraco, encontrado nas cavernas comuns."},
  improvised_staff={name="Cajado de Gambiarra",kind="weapon",max=1,model="improvised_staff",magic=true,damage=8,interval=.80,description="Cajado rústico que libera pequenas descargas instáveis de mana. Consome 4 de mana."},
@@ -114,9 +130,9 @@ Items.Definitions={
  iron_axe={name="Machado de ferro",kind="tool",max=1,model="iron_axe",power=3},
  iron_sword={name="Espada de ferro",kind="weapon",max=1,model="iron_sword",damage=12},
  iron_hammer={name="Martelo de ferro",kind="tool",max=1,model="iron_hammer"},
- iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=.03},
- iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=.04},
- iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=.03},
+ iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=3},
+ iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=4},
+ iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=3},
  slime_gel={name="Gosma",kind="material",max=99,model="slime_gel"},
  leather={name="Couro",kind="material",max=99,model="leather"},
  fur={name="Pelos",kind="material",max=99,model="fur"},
@@ -226,7 +242,7 @@ end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
 Items.ArmorSets={
  desert={name="Conjunto do deserto",bonus="+20% de velocidade na areia",head="sunglasses",chest="tank_top",legs="flip_flops"},
- iron={name="Armadura de ferro",bonus="+3 pontos percentuais de defesa",head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"},
+ iron={name="Armadura de ferro",bonus="+3 DEF",head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"},
  heavy={name="Ferro pesado",bonus="+15% de dano Smasher e -50% de repulsão recebida durante ataques pesados",head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"},
  rogue={name="Roupa de gambiarra",bonus="-25% de distância de detecção e +10% de velocidade de movimento",head="scrap_hood",chest="scrap_mantle",legs="scrap_boots"},
  mage={name="Gambiarra mística",bonus="+40% de regeneração de mana",head="witch_hat",chest="witch_mantle",legs="witch_boots"},
@@ -251,8 +267,8 @@ function Items.gearStats(gear)
  local bracelet=false; for _,key in ipairs({"accessory1","accessory2","accessory3","accessory4"}) do if gear[key]=="bronze_bracelet" then bracelet=true; break end end
  for _,slot in ipairs({"head","chest","legs"}) do local d=Items.Definitions[gear[slot]]; if d and d.slot==slot then defense+=d.defense or 0 end end
  local active=nil; for _,key in ipairs(Items.ArmorOrder) do if Items.setCount(gear,key)==3 then active=key; break end end
- if active=="iron" then defense+=.03 end
- return {defense=math.clamp(defense,0,.8),set=active,move=1+(if active=="rogue" then .1 else 0)+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.15 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.4 else 1,cadence=if active=="hunter" then 1.1 else 1,ammo=if active=="hunter" then .2 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
+ if active=="iron" then defense+=3 end
+ return {defense=defense,set=active,move=1+(if active=="rogue" then .1 else 0)+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.15 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.4 else 1,cadence=if active=="hunter" then 1.1 else 1,ammo=if active=="hunter" then .2 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
 end
 function Items.moveSpeed(stats,onSand) return stats.move+(if onSand then stats.sand else 0) end
 function Items.smasherDamage(amount,weapon,factor)
@@ -286,7 +302,7 @@ function Items.info(id)
   elseif d.model:find("axe",1,true) then table.insert(lines,"Força de machado: "..tostring((d.power or 1)*10).."%")
   elseif d.model:find("hammer",1,true) then table.insert(lines,"Força de martelo: desmonta em 1 ação") end
  end
- if d.defense then table.insert(lines,"Defesa: "..math.floor(d.defense*100+.5).."%"); local set=Items.armorSet(id); if set then table.insert(lines,Items.ArmorSets[set].name); table.insert(lines,"3/3: "..Items.ArmorSets[set].bonus) end end
+ if d.defense then table.insert(lines,"Defesa: "..d.defense); local set=Items.armorSet(id); if set then table.insert(lines,Items.ArmorSets[set].name); table.insert(lines,"3/3: "..Items.ArmorSets[set].bonus) end end
  if d.hunger then table.insert(lines,"Fome restaurada: "..d.hunger) end
  if d.max>1 then table.insert(lines,"Pilha máxima: "..d.max) end
  local description=d.description or descriptions[id]

@@ -9,6 +9,7 @@ local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
 local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
+ cooking_pot=Vector3.new(5,4,5),
  merchant_station=Vector3.new(10,10,7),
  crusher=Vector3.new(1.4,1.2,1.4)*S,
  wood_fence=Vector3.new(.2,1.25,.2)*S,wood_gate=Vector3.new(1.5,1.25,.22)*S,
@@ -171,6 +172,26 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Lid",0,.62,0,1.14,.18,.98,pale)
   for _,x in ipairs({-.43,.43}) do box("Band",x,.35,0,.09,.70,1,dark) end
   box("Latch",0,.47,.50,.19,.20,.055,Color3.fromHex("#beaa75"))
+ elseif kind=="cooking_pot" then
+  local iron=Color3.fromRGB(60,64,70)
+  local function disc(name,y,h,d,col)
+   local b=box(name,0,y,0,h,d,d,col)
+   b.Shape=Enum.PartType.Cylinder; b.CFrame*=CFrame.Angles(0,0,math.pi/2); b.Material=Enum.Material.Metal
+   return b
+  end
+  disc("Kettle",.59,.43,.92,iron)
+  disc("Rim",.83,.08,1,Color3.fromRGB(120,119,109))
+  disc("Stew",.87,.02,.86,Color3.fromRGB(166,81,43))
+  disc("Embers",.21,.14,.74,Color3.fromRGB(255,126,43)).Material=Enum.Material.Neon
+  for i=1,9 do
+   local a=i*math.pi*2/9
+   box("Stone",.5*math.sin(a),.13,.5*math.cos(a),.33,.26,.23,Color3.fromRGB(99,95,86),0,nil,a).Material=Enum.Material.Slate
+  end
+  for _,s in ipairs({-1,1}) do
+   box("Handle",s*.53,.69,0,.21,.08,.28,iron).Material=Enum.Material.Metal
+   box("Leg",s*.32,.32,0,.12,.33,.13,iron)
+  end
+  box("Spoon",.23,.91,0,.07,.43,.07,pale).CFrame*=CFrame.Angles(0,0,-.5)
  elseif kind=="merchant_station" then
   local olive=Color3.fromRGB(108,110,69)
   local gold=Color3.fromRGB(223,164,55)

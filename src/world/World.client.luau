@@ -246,7 +246,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then "Cavernas" else s)
+	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then (if player:GetAttribute("FrozenCave") then "Cavernas Gélidas" else "Cavernas") else s)
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
@@ -412,6 +412,7 @@ local function lighting()
  atmosphere.Offset=.035
 
 end
+player:GetAttributeChangedSignal("FrozenCave"):Connect(refresh)
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
 player:GetAttributeChangedSignal("WildsCatacomb"):Connect(lighting)
 player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight(); lighting() end) end)

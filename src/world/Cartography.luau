@@ -27,7 +27,7 @@ local function sample(s,which,ix,iz,preview)
   local _,clearance=Deep.height(x,z); color=Rules.deepColor(clearance)
  elseif which=="cave" then
   local _,clearance,frozen,river=Caves.height(x,z)
-  color=if frozen then (if river then "y" else "v") elseif river then "i" else Rules.color(nil,nil,nil,clearance)
+  color=if clearance<=6 then "j" elseif frozen then (if river then "y" else "v") elseif river then "i" else Rules.color(nil,nil,nil,clearance)
  else
   local biome,h,wet=Chunk.mapSample(x,z); color=Rules.color(biome,h,wet)
  end

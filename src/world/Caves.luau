@@ -137,31 +137,35 @@ function Caves.height(x,z)
   local f,h=model:sample(x/4,z/4)
   return BASE+f*4,h*4,false,false
  end
+ -- Match the original outer rock shell even where water carves a new opening.
+ local bounds=layout.bounds
+ local edge=math.min(x-bounds.minX*64,(bounds.maxX+1)*64-x,z-bounds.minZ*64,(bounds.maxZ+1)*64-z)
+ local rim=math.clamp((edge-2)/10,0,1)
  local frozen=surfaceBiome(x,z)=="snow"
  local u,v=x+seed%8191,z+math.floor(seed/8191)%8191
  local field=math.abs(math.noise(u/94,v/94,8.37)+.12*math.noise(u/29,v/29,4.9))
  local hub=model:hub(cx,cz)
  local distance=math.sqrt((x-hub.x*4)^2+(z-hub.z*4)^2)
  -- A dry landing also protects the return path from deep ladders.
- local shore=math.max((field-(if frozen then .355 else .064))*74,12-distance)
+ local shore=math.max((field-(if frozen then .46 else .064))*74,12-distance)
  if frozen then
   -- Intersecting winding ridges provide narrow crossings over broad ice.
   local a=math.abs(math.sin(u*.032+1.6*math.noise(u/144,v/112,1.1)))
   local b=math.abs(math.sin(v*.028+1.5*math.noise(u/120,v/156,2.9)))
   shore=math.max(shore,(.14-math.min(a,b))*33)
  end
- local river=shore<0
+ local river=shore<0 and rim==1
  local bed=LEVEL+(if river then (if frozen then 0 else -2.4) else .8+math.min(shore*.27,2.4))
  if frozen then
   local roof=-204+math.noise(u/52,v/52,3.23)*12+math.noise(u/13,v/13,5.7)*5
-  return bed,roof-bed,true,river
+  return bed,(roof-bed)*rim,true,river
  end
  local f,h=model:sample(x/4,z/4)
  local weight=math.clamp(1-shore/26,0,1)
  local ground=BASE+f*4
  ground+=(bed-ground)*weight
  -- Carve a low gallery with dry banks even where the old field was solid.
- return ground,math.max(h*4,math.clamp(1-shore/10,0,1)*18),false,river
+ return ground,math.max(h*4,math.clamp(1-shore/10,0,1)*18*rim),false,river
 end
 function Caves.safeCenter(cx,cz)
  local hub=model:hub(cx,cz)

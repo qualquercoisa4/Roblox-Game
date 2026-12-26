@@ -980,6 +980,7 @@ local function useWorld(screen)
  if clicked and not (slot and BuildModels.isHammer(slot.id)) then
   local node=clicked.Instance
   while node and node~=workspace do
+   if node:IsA("Model") and node:GetAttribute("BuildKind")=="crusher" and slot and slot.id=="fossil" then request("crushFossil",clicked.Position,node); return end
    if node:IsA("Model") and node:GetAttribute("WildsFurnaceId") then remote:FireServer("furnaceOpen",clicked.Position,node); return end
    node=node.Parent
   end

@@ -16,6 +16,7 @@ local recipes={
  {id="iron_daggers",output="iron_daggers",station="anvil",cost={iron_bar=4,wood=2}},
  {id="ruby_staff",output="ruby_staff",station="anvil",cost={ruby=6,abissalite=4,pressure_core=1}},
  {id="wood_crossbow",output="wood_crossbow",station="bench",cost={wood_bow=1,wood=8,iron_bar=3}},
+ {id="crusher",output="crusher",station="bench",cost={stone=5,iron_bar=5,manekita=2}},
  {id="furnace",output="furnace",station="bench",cost={stone=10}},
  {id="wood_hammer",output="wood_hammer",count=1,station="hand",cost={wood=6}},
  {id="stone_hammer",output="stone_hammer",count=1,station="bench",cost={wood=3,stone=6}},

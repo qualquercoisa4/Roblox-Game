@@ -120,35 +120,12 @@ local function fossil(parent,cx,cz,i,hit)
  m.Parent=parent
 end
 
-local function crusher(parent,at)
- local m=Instance.new("Model"); m.Name="Triturador"
- local base=CFrame.new(at)
- local metal=Color3.fromRGB(65,62,58)
- local brass=Color3.fromRGB(207,142,66)
- m.PrimaryPart=block(m,"Base",base*CFrame.new(0,.85,0),Vector3.new(5,2.5,4),metal,Enum.Material.DiamondPlate,true)
- for _,sign in ipairs({-1,1}) do
-  local roller=block(m,"Roller",base*CFrame.new(0,2.7,sign*.86),Vector3.new(4.6,1.7,1.7),brass,Enum.Material.Metal,true)
-  roller.Shape=Enum.PartType.Cylinder
-  block(m,"Hopper",base*CFrame.new(0,3.36,sign*1.95)*CFrame.Angles(sign*.36,0,0),Vector3.new(4.8,2.6,.3),metal,Enum.Material.Metal,true)
-  block(m,"Side",base*CFrame.new(sign*2.42,3,0),Vector3.new(.32,2.5,4.5),brass,Enum.Material.Metal,true)
-  block(m,"Slot",base*CFrame.new(0,1.1,sign*2),Vector3.new(3,.68,.2),Color3.fromRGB(22,18,16),Enum.Material.Metal,false)
- end
- local click=Instance.new("ClickDetector"); click.MaxActivationDistance=12; click.Parent=m
- click.MouseClick:Connect(function(player)
-  if Minerals.crush and m.Parent then Minerals.crush(player,m) end
- end)
- m.Parent=parent
-end
-
-function Minerals.sandstone(cx,cz,parent,height,hub,reserved)
+function Minerals.sandstone(cx,cz,parent,height,hub)
  local rng=Random.new(bit32.bxor(seed,cx*17431,cz*91357,7253))
  local x0,z0=cx*64,cz*64
  local hx,hz=hub.x*4,hub.z*4
- if rng:NextNumber()<.28 and not reserved then
-  local y,h,_,_,_,strata=height(hx,hz)
-  local ground=strata and footing(hx,hz,y,h)
-  if ground then crusher(parent,Vector3.new(hx,ground,hz)) end
- end
+ -- Keep the original random stream for existing fossil site IDs.
+ rng:NextNumber()
  -- Fixed ray IDs keep depleted seams stable regardless of the other hits.
  local sites={}
  for i=0,35 do

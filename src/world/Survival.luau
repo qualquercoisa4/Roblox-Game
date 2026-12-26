@@ -1190,7 +1190,7 @@ local function openFurnace(p,id)
  return true
 end
 local demolitionRequests={}
-local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true}
+local protectedDemolition={chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not currentContext().inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -1257,6 +1257,12 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if cooking[p] then stopCook(p) end
  if eating[p] then stopEat(p) end
+ if action=="crushFossil" then
+  if not usable() or c~=currentContext().inventory.revision then send(ack); return end
+  local crusher=Buildings.crusherTarget(a,b)
+  if crusher then Minerals.crush(p,crusher) end
+  send(ack); return
+ end
  if action=="chestOpen" then if root() and Buildings.openChest(a) then contexts[p].furnaceSession=nil else message("Aproxime-se do baú e tente novamente.") end; return end
  if action=="furnaceOpen" then local kind,id=Benches.demolitionTarget(p,a,b); if kind~="furnace" or not openFurnace(p,id) then message("Aproxime-se da fornalha.") end; return end
  if action=="chestRead" then remote:FireClient(currentContext().player,"chestState",a,Buildings.chestState(a)); return end
@@ -1468,7 +1474,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
 end)
 function Minerals.crush(p,m)
- if not selectPlayer(p) or not usable() or p:GetAttribute("WildsLayer")~="cave" then return end
+ if not selectPlayer(p) or not usable() then return end
  local ctx=contexts[p]
  local hr=root()
  local delta=m.PrimaryPart.Position-hr.Position
@@ -1489,7 +1495,7 @@ function Minerals.crush(p,m)
   slot.n+=1; inv.slots[inv.selected]=slot
   message("Sem espaço no inventário."); return
  end
- onDirty(); equip(); send()
+ onDirty(); equip()
  remote:FireAllClients("sfx","stoneBreak",m.PrimaryPart.Position,"stone",hr.Position)
  message("Triturador +1 "..Items.Definitions[id].name)
 end

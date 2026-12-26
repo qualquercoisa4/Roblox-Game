@@ -276,6 +276,11 @@ local function aim(point)
  local hit=workspace:Raycast(head.Position,delta.Unit*(delta.Magnitude+.65),q)
  if hit and (hit.Position-point).Magnitude<=2 then return hit end
 end
+function B.crusherTarget(point,expected)
+ if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
+ if m==expected and e and e.kind=="crusher" and live[id]==m and near(e,12) then return m end
+end
 function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]

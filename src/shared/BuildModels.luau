@@ -9,6 +9,7 @@ local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
 local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
+ crusher=Vector3.new(1.4,1.2,1.4)*S,
  wood_fence=Vector3.new(.2,1.25,.2)*S,wood_gate=Vector3.new(1.5,1.25,.22)*S,
  loom=Vector3.new(1.45,1.45,.85)*S,painting_landscape=Vector3.new(1.5,1.02,.14)*S,painting_sunset=Vector3.new(1.5,1.02,.14)*S,
  wood_foundation=Vector3.new(3.2,.70,3.2)*S,wood_wall=Vector3.new(3.2,2.8,.18)*S,
@@ -169,6 +170,20 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Lid",0,.62,0,1.14,.18,.98,pale)
   for _,x in ipairs({-.43,.43}) do box("Band",x,.35,0,.09,.70,1,dark) end
   box("Latch",0,.47,.50,.19,.20,.055,Color3.fromHex("#beaa75"))
+ elseif kind=="crusher" then
+  local metal=Color3.fromRGB(65,62,58)
+  local brass=Color3.fromRGB(207,142,66)
+  box("StoneBase",0,.19,0,1.3,.38,1.2,Color3.fromRGB(105,103,95)).Material=Enum.Material.Slate
+  box("Housing",0,.52,0,1.26,.48,1.14,metal).Material=Enum.Material.Metal
+  for _,sign in ipairs({-1,1}) do
+   local roller=box("Roller",0,.79,sign*.20,1.13,.39,.39,brass)
+   roller.Shape=Enum.PartType.Cylinder; roller.Material=Enum.Material.Metal
+   box("Hopper",0,1.01,sign*.49,1.21,.34,.10,metal,sign*.40).Material=Enum.Material.Metal
+   box("Side",sign*.63,.85,0,.10,.68,1.20,brass).Material=Enum.Material.Metal
+   box("Outlet",0,.52,sign*.58,.72,.18,.035,Color3.fromRGB(22,18,16)).Material=Enum.Material.Metal
+   local mana=box("Manekita",sign*.47,.56,.59,.15,.20,.06,Color3.fromRGB(112,173,198))
+   mana.Material=Enum.Material.Neon; mana:SetAttribute("Decor",true)
+  end
  elseif kind=="campfire" then
   local rocks={Color3.fromRGB(104,109,100),Color3.fromRGB(128,125,112),Color3.fromRGB(91,95,88)}
   for i=0,9 do

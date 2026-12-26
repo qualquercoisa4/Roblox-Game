@@ -164,3 +164,31 @@ do
  tags:GetInstanceAddedSignal("PrimordialFruit"):Connect(track)
  for _,m in ipairs(tags:GetTagged("PrimordialFruit")) do track(m) end
 end
+
+do
+ local rise=Instance.new("TextButton")
+ rise.Name="LeaveBed"; rise.AnchorPoint=Vector2.new(.5,.5); rise.Position=UDim2.fromScale(.5,.71)
+ rise.Size=UDim2.fromOffset(232,42); rise.BackgroundColor3=UI.paper; rise.TextColor3=UI.brass
+ rise.BorderSizePixel=0; rise.Font=UI.action; rise.TextSize=16; rise.Visible=false; rise.Parent=gui
+ UI.rule(rise,UDim2.new(),UDim2.new(1,0,0,2),UI.brass,2)
+ local function refresh()
+  rise.Visible=p:GetAttribute("WildsSleeping")==true and ready()
+  if rise.Visible then
+   local rate=workspace:GetAttribute("WildsTimeRate") or 1
+   rise.Text=Language.text("Dormindo")..(if rate>1 then " ×"..rate else "").."  ·  "..Language.text("Levantar")
+  end
+ end
+ local function wake()
+  if rise.Visible then remote:FireServer("wake") end
+ end
+ rise.Activated:Connect(wake)
+ UIS.JumpRequest:Connect(wake)
+ UIS.InputBegan:Connect(function(input,handled)
+  if not handled and (input.KeyCode==Enum.KeyCode.Space or input.KeyCode==Enum.KeyCode.ButtonA) then wake() end
+ end)
+ for _,key in ipairs({"WildsSleeping","WildsMenuOpen","WildsInventoryOpen","WildsAchievementsOpen","WildsMapOpen","WildsTerminalOpen","WildsLanguageRevision","WildsSpawnReady","WildsFlying","WildsTransition"}) do
+  p:GetAttributeChangedSignal(key):Connect(refresh)
+ end
+ workspace:GetAttributeChangedSignal("WildsTimeRate"):Connect(refresh)
+ refresh()
+end

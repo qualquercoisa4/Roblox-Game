@@ -335,3 +335,46 @@ UIS.InputChanged:Connect(function(input) if dragging and shade.Visible and input
 UIS.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=false; lastMouse=nil end end)
 updateTracker()
 task.spawn(function() while not state do if workspace:GetAttribute("WorldReady")==true then event:FireServer("sync") end; task.wait(1) end end)
+
+-- The tracker already follows the minimap on both touch and desktop.
+do
+ local tags=game:GetService("CollectionService")
+ local Cycle=require(RS:WaitForChild("WorldCycle"))
+ local plate=frame(gui,UDim2.fromOffset(94,26),UDim2.new(),C.bg,3)
+ plate.Name="ClockReadout"; plate.AnchorPoint=Vector2.new(1,0); plate.Visible=false
+ UI.rule(plate,UDim2.fromOffset(0,0),UDim2.new(0,3,1,0),UI.brass,4)
+ local face=text(plate,"",UDim2.fromOffset(25,26),UDim2.fromOffset(5,0),18,5)
+ local digits=text(plate,"",UDim2.fromOffset(60,26),UDim2.fromOffset(29,0),17,5)
+ digits.TextColor3=UI.brass; digits.Font=UI.action
+ local function updateTime()
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  local elapsed=workspace:GetAttribute("WildsElapsed") or 0
+  local hour=Cycle.hour(elapsed)
+  local near=false
+  if root then
+   for _,clock in ipairs(tags:GetTagged("WildsClock")) do
+    local origin=clock:GetAttribute("BuildOrigin")
+    if not origin or (origin-root.Position).Magnitude>64 then continue end
+    if (origin-root.Position).Magnitude<=32 then near=true end
+    local pivot=CFrame.new(origin)*CFrame.Angles(0,clock:GetAttribute("BuildAngle"),0)
+    for i,name in ipairs({"Hour","Minute"}) do
+     local hand=clock:FindFirstChild(name)
+     if hand then
+      local angle=-2*math.pi*hour/(if i==1 then 12 else 1)
+      hand.CFrame=pivot*CFrame.new(0,6.28,(.283+.009*i)*4)*CFrame.Angles(0,0,angle)*CFrame.new(0,hand.Size.Y/2,0)
+     end
+    end
+   end
+  end
+  plate.Visible=near and (tracker.Visible or (workspace:GetAttribute("WildsFreeWorld")==true and player:GetAttribute("WildsSpawnReady")==true
+   and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsInventoryOpen") and not player:GetAttribute("WildsMapOpen")
+   and not player:GetAttribute("WildsTerminalOpen") and not player:GetAttribute("WildsTransition")))
+  if not plate.Visible then return end
+  plate.Position=tracker.Position+UDim2.fromOffset(0,if tracker.Visible then tracker.Size.Y.Offset+4 else 0)
+  local minutes=math.floor(hour*60+1e-6)%1440
+  digits.Text=string.format("%02d:%02d",math.floor(minutes/60),minutes%60)
+  face.Text=if Cycle.night(elapsed) then "☾" else "☀"
+  face.TextColor3=if Cycle.night(elapsed) then Color3.fromRGB(165,203,242) else UI.brass
+ end
+ task.spawn(function() while gui.Parent do updateTime(); task.wait(.5) end end)
+end

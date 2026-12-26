@@ -1,3 +1,10 @@
+# 0.1.88 — Home furnishings
+
+- Private Devlog only. The loom makes beds, upholstered armchairs and woven rugs. The anvil makes antique clocks and chandeliers.
+- Click or tap an unoccupied bed to save a personal respawn point in this world. Jump or use Levantar to wake. Damage interrupts sleep. Time advances at 12× while all active players sleep. Removed or obstructed beds fall back to the world spawn.
+- Antique clocks have moving hands and display 24-hour world time under the objective tracker within 32 studs. Armchairs include a Roblox seat. Rugs support furniture, and chandeliers hang under ceilings with warm light.
+- Focused checks covered recipe stations, sleep voting, model construction and simulated furniture placement. Live Roblox testing of poses, co-op respawn, lighting and mobile layout remains pending.
+
 # 0.1.87 — Batch cooking and meal buffs
 
 - Private Devlog only. Click or tap the cooking pot to open it. Cook up to five cuts of the same meat together in the original 4, 5 or 6 seconds. The recipe and collection buttons show the batch size. Saved single dishes still yield one item.

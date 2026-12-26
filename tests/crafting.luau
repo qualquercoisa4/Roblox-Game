@@ -114,6 +114,27 @@ assert(not Ach.completed(oldLedger).anvil_craft)
 print("Iron equipment transactions and achievement retention passed")
 
 local Cycle=require("../src/shared/WorldCycle")
+do
+ local asleep={a=true}
+ local function sleeping(p) return asleep[p] end
+ assert(Cycle.rate({},sleeping)==1 and Cycle.rate({a=true},sleeping)==12)
+ local party={a=true,b=true}
+ assert(Cycle.rate(party,sleeping)==1)
+ asleep.b=true
+ assert(Cycle.rate(party,sleeping)==12)
+ asleep.a=nil
+ assert(Cycle.rate(party,sleeping)==1)
+ local stations={bed="loom",rug="loom",armchair="loom",antique_clock="anvil",chandelier="anvil"}
+ for _,recipe in ipairs(Recipes) do
+  if stations[recipe.output] then
+   assert(recipe.station==stations[recipe.output] and Items.Definitions[recipe.output].kind=="placeable")
+   for item in pairs(recipe.cost) do assert(Items.Definitions[item],item) end
+   stations[recipe.output]=nil
+  end
+ end
+ assert(next(stations)==nil)
+ print("Furniture recipes and cooperative sleep passed")
+end
 assert(Cycle.hour(0)==6 and Cycle.hour(300)==18 and Cycle.hour(450)==0 and Cycle.hour(600)==6)
 assert(not Cycle.night(299.9) and Cycle.night(300) and not Cycle.night(600))
 assert(Cycle.stage(0,0)==0 and Cycle.stage(60,0)==1 and Cycle.stage(600,0)==10 and Cycle.stage(1199,0)==19 and Cycle.stage(1200,0)==20)

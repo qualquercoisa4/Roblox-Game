@@ -1247,7 +1247,7 @@ local function openFurnace(p,id)
  return true
 end
 local demolitionRequests={}
-local protectedDemolition={cooking_pot=true,merchant_station=true,chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
+local protectedDemolition={bed=true,cooking_pot=true,merchant_station=true,chest=true,furnace=true,bench=true,campfire=true,anvil=true,loom=true,crusher=true}
 remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if not contexts[p] or not selectPlayer(p) or not currentContext().inventory then return end
  if type(ack)~="number" or ack%1~=0 or ack<1 or ack>2147483647 then ack=nil end
@@ -1258,7 +1258,8 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   return
  end
- if not started or not allowed or not allowed(p) then send(ack); return end
+ if action=="wake" then Buildings.wake(p); return end
+ if not started or not allowed or not allowed(p) or Buildings.sleeping(p) then if ack then send(ack) end; return end
  if action=="flailStart" or action=="flailRelease" or action=="flailCancel" then
   if action=="flailCancel" then Flail.cancelCharge(p); return end
   local d,slot=selected()
@@ -1404,6 +1405,14 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local crusher=Buildings.crusherTarget(a,b)
   if crusher then Minerals.crush(p,crusher) end
   send(ack); return
+ end
+ if action=="sleep" then
+  if not usable() then return end
+  local id,reason=Buildings.sleep(a)
+  if id then
+   contexts[p].bed=id; onDirty(); message("Ponto de renascimento salvo.")
+  elseif reason then message(reason) end
+  return
  end
  if action=="potOpen" then
   if usable() and Buildings.openPot(a) then contexts[p].furnaceSession=nil else message("Aproxime-se da panela.") end
@@ -1676,13 +1685,13 @@ function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end
  local limits=Items.limits(saved and saved.limits)
  p:SetAttribute("MaxHunger",limits.hunger); p:SetAttribute("MaxMana",limits.mana)
- contexts[p]={limits=limits,fruitSites=saved and saved.fruitSites or {},player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=math.clamp(tonumber(savedHunger) or limits.hunger,0,limits.hunger),mana=limits.mana,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
+ contexts[p]={bed=saved and saved.bed,limits=limits,fruitSites=saved and saved.fruitSites or {},player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=math.clamp(tonumber(savedHunger) or limits.hunger,0,limits.hunger),mana=limits.mana,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
  for id in pairs(contexts[p].fruitSites) do p:SetAttribute("PickedFruit_"..id,true) end
  hungerChanged(p,contexts[p])
  local function attached(c) if selectPlayer(p) then attachCharacter(c) end end
  p.CharacterAdded:Connect(function(c) task.defer(attached,c) end)
  p.CharacterAppearanceLoaded:Connect(function(c) task.defer(attached,c) end)
- p.CharacterRemoving:Connect(function(c) AccessoryModels.effects(c,false,false); local ctx=contexts[p]; if ctx then ctx.crossbow=nil; ctx.mana=ctx.limits.mana end end)
+ p.CharacterRemoving:Connect(function(c) Buildings.wake(p); AccessoryModels.effects(c,false,false); local ctx=contexts[p]; if ctx then ctx.crossbow=nil; ctx.mana=ctx.limits.mana end end)
  if p.Character then task.defer(attached,p.Character) end
  selectPlayer(p); send()
 end
@@ -1691,8 +1700,14 @@ function Survival.remove(p)
  local c=contexts[p]; if not c then return nil end
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
 
- return {limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
+ return {bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
 end
+function Survival.bedSpawn(p)
+ local c=contexts[p]
+ if c then return Buildings.bedSpawn(c.bed) end
+end
+Survival.sleeping=Buildings.sleeping
+Survival.wake=Buildings.wake
 function Survival.prepareBuildings(position,layer)
  return Buildings.prepare(position,layer)
 end
@@ -1766,7 +1781,7 @@ function Survival.hungerSnapshot()
 end
 function Survival.snapshot()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
  return out,drops
 end
 return Survival

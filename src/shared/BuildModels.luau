@@ -9,6 +9,8 @@ local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
 local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
+ bed=Vector3.new(4.8,3.4,8),armchair=Vector3.new(4.4,5.2,4),
+ rug=Vector3.new(10,.2,8),antique_clock=Vector3.new(3.6,8.4,2.4),chandelier=Vector3.new(4.8,3.6,4.8),
  cooking_pot=Vector3.new(5,4,5),
  merchant_station=Vector3.new(10,10,7),
  crusher=Vector3.new(1.4,1.2,1.4)*S,
@@ -159,6 +161,100 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Top",0,.92,0,1.70,.13,1.05,wood)
   for _,x in ipairs({-.68,.68}) do for _,z in ipairs({-.36,.36}) do box("Leg",x,.44,z,.14,.88,.14,dark) end end
   box("Surface",0,.99,0,1.78,.06,1.13,pale)
+ elseif kind=="bed" or kind=="armchair" or kind=="rug" then
+  local wine=Color3.fromHex("#823c37"); local red=Color3.fromHex("#b65b42")
+  local linen=Color3.fromHex("#eedcb4"); local ochre=Color3.fromHex("#deb164")
+  local function cloth(name,x,y,z,w,h,d,col)
+   local b=box(name,x,y,z,w,h,d,col); b.Material=Enum.Material.Fabric; return b
+  end
+  if kind=="rug" then
+   cloth("Weave",0,.017,0,2.5,.034,1.82,wine)
+   cloth("Field",0,.036,0,2.18,.008,1.51,red)
+   for _,s in ipairs({-1,1}) do
+    cloth("Selvage",1.12*s,.038,0,.03,.01,1.62,ochre)
+    cloth("Border",0,.038,s*.8,2.26,.01,.03,ochre)
+    for i=-6,6 do cloth("Fringe",i*.18,.014,.95*s,.084,.025,.1,linen) end
+   end
+   for i=-1,1 do
+    for j,col in ipairs({ochre,wine,linen}) do
+     local d=.64-j*.14
+     cloth("Medallion",i*.69,.041+j*.002,0,d,.004,d,col).CFrame*=CFrame.Angles(0,math.pi/4,0)
+    end
+   end
+  elseif kind=="bed" then
+   box("Frame",0,.26,0,1.15,.16,1.94,dark)
+   box("Headboard",0,.56,-.94,1.12,.48,.1,wood)
+   box("Crest",0,.8,-.94,1.16,.07,.11,pale)
+   cloth("Mattress",0,.39,0,1.08,.18,1.8,linen)
+   cloth("Quilt",0,.45,.265,1.13,.16,1.3,wine)
+   cloth("Fold",0,.52,-.31,1.14,.065,.19,red)
+   cloth("Pillow",0,.54,-.63,.84,.14,.37,linen)
+   for _,s in ipairs({-1,1}) do
+    for _,z in ipairs({-.91,.91}) do
+     local h=if z<0 then .85 else .44
+     box("Post",.535*s,h/2,z,.13,h,.14,dark)
+     box("Cap",.535*s,h-.04,z,.135,.045,.15,ochre)
+    end
+    cloth("Hem",.445*s,.535,.35,.035,.015,1.1,ochre)
+   end
+   cloth("Band",0,.54,.72,1.13,.02,.065,ochre)
+  else
+   box("Frame",0,.285,0,1.03,.17,.92,dark)
+   cloth("Cushion",0,.455,.06,.81,.19,.79,red)
+   cloth("Back",0,.82,-.37,1.04,.95,.23,wine)
+   cloth("Tuft",0,.94,-.245,.82,.62,.1,red)
+   for _,s in ipairs({-1,1}) do
+    for _,z in ipairs({-.36,.36}) do box("Foot",s*.42,.13,z,.13,.26,.13,wood) end
+    cloth("Arm",s*.46,.53,.04,.18,.46,.87,wine)
+    box("Rail",s*.46,.77,.04,.18,.065,.89,pale)
+    for _,y in ipairs({.89,1.09}) do box("Button",s*.19,y,-.19,.047,.047,.025,ochre) end
+   end
+   if not icon then local seat=box("Sit",0,.57,.09,.69,.08,.66,wood,0,"Seat",math.pi); seat.Transparency=1; seat:SetAttribute("Invisible",true) end
+  end
+ elseif kind=="antique_clock" then
+  local brass=Color3.fromHex("#dca85a"); local ink=Color3.fromHex("#39271f")
+  box("Case",0,1,0,.72,1.9,.48,dark)
+  box("Plinth",0,.1,0,.9,.2,.6,wood)
+  box("Cornice",0,1.94,0,.9,.13,.6,wood)
+  box("Crown",0,2.045,0,.7,.105,.5,pale)
+  box("Recess",0,.764,.245,.49,1.02,.02,ink)
+  for _,s in ipairs({-1,1}) do box("Fluting",s*.315,1,.25,.06,1.71,.055,pale) end
+  local function circle(name,y,z,d,col)
+   local b=box(name,0,y,z,.024,d,d,col); b.Shape=Enum.PartType.Cylinder
+   b.CFrame*=CFrame.Angles(0,math.pi/2,0); b.Material=Enum.Material.Metal
+  end
+  circle("Bezel",1.57,.253,.61,brass)
+  circle("Dial",1.57,.268,.54,Color3.fromHex("#f7e6bd"))
+  for i=1,12 do
+   local a=i*math.pi/6
+   box("Tick",.22*math.sin(a),1.57+.22*math.cos(a),.283,.018,if i%3==0 then .065 else .034,.014,ink).CFrame*=CFrame.Angles(0,0,-a)
+  end
+  for i,name in ipairs({"Hour","Minute"}) do
+   local len=if i==1 then .14 else .2
+   local hand=box(name,0,1.57,.283+.009*i,.021,len,.012,ink)
+   hand.CFrame*=CFrame.Angles(0,0,if i==1 then -.52 else 1.05)*CFrame.new(0,len/2*S,0)
+  end
+  box("Rod",0,.91,.27,.024,.71,.024,brass)
+  circle("Pendulum",.53,.27,.29,brass)
+ elseif kind=="chandelier" then
+  local iron=Color3.fromHex("#493e35"); local gold=Color3.fromHex("#cf9647")
+  box("Canopy",0,.86,0,.32,.08,.32,iron)
+  box("Stem",0,.5,0,.06,.76,.06,gold)
+  local hub=box("Hub",0,.145,0,.21,.23,.21,iron)
+  box("Finial",0,.044,0,.11,.088,.11,gold)
+  for i=0,3 do
+   local a=i*math.pi/2; local x,z=.49*math.sin(a),.49*math.cos(a)
+   box("Arm",x/2,.15,z/2,.07,.065,.51,iron,0,nil,a)
+   box("Cup",x,.2,z,.18,.095,.18,gold)
+   box("Wax",x,.31,z,.1,.18,.1,Color3.fromHex("#ffeabb"))
+   local flame=box("Flame",x,.45,z,.068,.116,.068,Color3.fromHex("#ffb64a"))
+   flame.Material=Enum.Material.Neon; flame.CFrame*=CFrame.Angles(0,.5,.28)
+  end
+  if not icon then
+   local light=Instance.new("PointLight"); light.Color=Color3.fromHex("#ffca85")
+   light.Range=34; light.Brightness=1.65; light:SetAttribute("WildsBaseBrightness",1.65)
+   light.Parent=hub; game:GetService("CollectionService"):AddTag(light,"WildsManagedLight")
+  end
  elseif kind=="wood_chair" then
   box("Seat",0,.54,0,.76,.10,.76,wood)
   for _,x in ipairs({-.24,.24}) do

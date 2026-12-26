@@ -245,6 +245,7 @@ local function prewarm(cx,cz,which,radius)
  end end
 end
 local function travel(player,cx,cz,below,source,deepGate)
+ if Survival.sleeping(player) then return end
  if transitioning or closing or released or not readyPlayers[player] or os.clock()-(travelTimes[player] or -10)<1.5 then return end
  local current=player:GetAttribute("WildsLayer")
  if deepGate then
@@ -307,6 +308,7 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
  if transitioning or closing or released or not readyPlayers[p] then return "Aguarde a passagem atual." end
  local cx,cz=math.floor(x/64),math.floor(z/64)
  if not chunksFor(which).valid(cx,cz) then return "Destino fora do continente." end
+ Survival.wake(p)
  local char=p.Character; local root=char and char:FindFirstChild("HumanoidRootPart"); local hum=char and char:FindFirstChildOfClass("Humanoid")
  if not root or not hum then return "Personagem indisponível." end
  transitioning=true
@@ -419,12 +421,21 @@ local function loadPlayer(player)
   root.Anchored=true
   if not initial then
    Survival.resetHunger(player)
-   player:SetAttribute("WildsLayer","surface")
-   respawns[player]=spawn.Position
-   prewarm(0,0,"surface",1)
-   Survival.prepareBuildings(spawn.Position,"surface")
+   local bed,where=Survival.bedSpawn(player)
+   if bed then
+    prewarm(math.floor(bed.X/64),math.floor(bed.Z/64),where,1)
+    Survival.prepareBuildings(bed,where)
+    local query=OverlapParams.new(); query.RespectCanCollide=true; query.FilterDescendantsInstances={character}
+    if not Survival.bedSpawn(player) or #workspace:GetPartBoundsInBox(CFrame.new(bed+Vector3.new(0,3,0)),Vector3.new(2,5.4,2),query)>0 then bed=nil end
+   end
+   if not bed then
+    prewarm(0,0,"surface",1)
+    Survival.prepareBuildings(spawn.Position,"surface")
+   end
+   player:SetAttribute("WildsLayer",if bed then where else "surface")
+   respawns[player]=bed or spawn.Position
   end
-  local base=if initial then joinPosition else spawn.Position
+  local base=if initial then joinPosition else respawns[player] or spawn.Position
   local stand=base+Vector3.new(0,math.max(3,hum.HipHeight+root.Size.Y*.5),0)
   if initial and saved.flying and config.freeWorld and position.Y>stand.Y then stand=position end
   character:PivotTo(CFrame.new(stand))
@@ -443,9 +454,12 @@ local function loadPlayer(player)
    if player.Character~=character or not readyPlayers[player] or not player.Parent or closing then return end
    player:SetAttribute("WildsSpawnReady",false)
    Survival.resetHunger(player)
-   local at=spawn.Position+Vector3.new(0,3,0)
-   positions[uid]={at.X,at.Y,at.Z}; healths[uid]=hum.MaxHealth; respawns[player]=spawn.Position; saved.flying=false
-   if player.UserId==ownerId then lastPos=positions[uid]; layer="surface" end
+   Survival.wake(player)
+   local bed,where=Survival.bedSpawn(player)
+   respawns[player]=bed or spawn.Position
+   local at=respawns[player]+Vector3.new(0,3,0)
+   positions[uid]={at.X,at.Y,at.Z}; healths[uid]=hum.MaxHealth; saved.flying=false
+   if player.UserId==ownerId then lastPos=positions[uid]; layer=where or "surface" end
    survivalRevision+=1
    task.delay(3,function() if player.Character==character then respawn() end end)
   end)
@@ -584,7 +598,10 @@ local function start(player,record)
   local prev=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
   while not released do
    task.wait(.5); local now=os.clock()
-   if not closing then elapsed=(workspace:GetAttribute("WildsElapsed") or elapsed)+math.max(0,now-prev); workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",Cycle.night(elapsed))
+   if not closing then
+    local rate=Cycle.rate(readyPlayers,Survival.sleeping)
+    if workspace:GetAttribute("WildsTimeRate")~=rate then workspace:SetAttribute("WildsTimeRate",rate) end
+    elapsed=(workspace:GetAttribute("WildsElapsed") or elapsed)+math.max(0,now-prev)*rate; workspace:SetAttribute("WildsElapsed",elapsed); workspace:SetAttribute("WildsNight",Cycle.night(elapsed))
     if now-lastGrowth>=5 then lastGrowth=now; Edits.grow(Chunk.entries()) end
    end
    prev=now

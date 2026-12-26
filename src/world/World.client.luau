@@ -461,7 +461,7 @@ local frames={
 local stamp=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
 workspace:GetAttributeChangedSignal("WildsElapsed"):Connect(function() elapsed=workspace:GetAttribute("WildsElapsed") or 0; stamp=os.clock() end)
 local function lighting()
- local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
+ local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65)*(workspace:GetAttribute("WildsTimeRate") or 1) else 0)
  local hour=Cycle.hour(seconds)
  local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"

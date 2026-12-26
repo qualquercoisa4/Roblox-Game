@@ -1184,6 +1184,7 @@ local function useWorld(screen)
   local node=clicked.Instance
   while node and node~=workspace do
    if node:IsA("Model") and node:GetAttribute("BuildKind")=="crusher" and slot and slot.id=="fossil" then request("crushFossil",clicked.Position,node); return end
+   if node:IsA("Model") and node:GetAttribute("BuildKind")=="bed" then remote:FireServer("sleep",clicked.Position); return end
    if node:IsA("Model") and node:GetAttribute("BuildKind")=="cooking_pot" then remote:FireServer("potOpen",clicked.Position); return end
    if node:IsA("Model") and node:GetAttribute("WildsFurnaceId") then remote:FireServer("furnaceOpen",clicked.Position,node); return end
    node=node.Parent

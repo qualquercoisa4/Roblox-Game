@@ -88,6 +88,11 @@ local recipes={
  {id="stone_maul",output="stone_maul",station="bench",cost={stone=14,wood=5,leather=2}},
  {id="dead_grimoire",output="dead_grimoire",station="bench",cost={bone=12,leather=4,wood=6,slime_gel=5}},
  {id="strong_boots",output="strong_boots",station="bench",cost={ancestral_wood=10,forest_heart=1}},
+ {id="bed",output="bed",station="loom",cost={wood=14,fur=6,leather=2}},
+ {id="armchair",output="armchair",station="loom",cost={wood=8,fur=4,leather=3}},
+ {id="rug",output="rug",station="loom",cost={fur=5,leather=2}},
+ {id="antique_clock",output="antique_clock",station="anvil",cost={wood=12,iron_bar=4,glass=1}},
+ {id="chandelier",output="chandelier",station="anvil",cost={iron_bar=5,torch=4}},
  {id="cooking_pot",output="cooking_pot",station="bench",cost={iron_bar=5,stone=8}},
 }
 

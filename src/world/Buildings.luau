@@ -31,12 +31,13 @@ local worldSeed,landscapePixels
 local live,index={},{}
 local doorTweens={}
 local openChests={}
+local sleepers,occupied={},{}
 local actors=setmetatable({}, {__mode="kv"})
 function B.setPlayer(p) actors[coroutine.running()]=p end
 local function currentActor()
  return assert(actors[coroutine.running()],"Missing building actor")
 end
-function B.removePlayer(p) openChests[p]=nil end
+function B.removePlayer(p) B.wake(p); openChests[p]=nil end
 local count=0
 local MAX=2500
 local function pos(e) return Vector3.new(e.p[1],e.p[2],e.p[3]) end
@@ -161,6 +162,10 @@ local function spawn(id,e,placed)
  end end
  if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
+ if e.kind=="antique_clock" then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  m:AddTag("WildsClock")
+ end
  m.Parent=folder; live[id]=m
  if e.kind=="merchant_station" then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
@@ -304,6 +309,55 @@ function B.crusherTarget(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
  if m==expected and e and e.kind=="crusher" and live[id]==m and near(e,12) then return m end
 end
+function B.bedSpawn(id)
+ local e=id and records[id]
+ if e and e.kind=="bed" then return pos(e)+Vector3.new(0,2.25,0),e.layer end
+end
+function B.wake(p)
+ local s=sleepers[p]
+ if not s then return end
+ sleepers[p]=nil; occupied[s.id]=nil
+ s.health:Disconnect()
+ p:SetAttribute("WildsSleeping",false)
+ local h,r=s.hum,s.root
+ if r.Parent then
+  if h.Health>0 and p.Character==r.Parent then
+   r.CFrame=s.stand; r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero
+  end
+  r.Anchored=false
+ end
+ if h.Parent then h.PlatformStand=false; h.AutoRotate=s.rotate end
+end
+function B.sleep(point)
+ local p=currentActor()
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
+ local id=m and m.Name; local e=id and records[id]
+ if not e or e.kind~="bed" or live[id]~=m or not near(e,14) then return nil,"Aproxime-se da cama." end
+ if occupied[id] then return nil,"Cama ocupada." end
+ local c=p.Character; local h=c:FindFirstChildOfClass("Humanoid"); local r=c:FindFirstChild("HumanoidRootPart")
+ if sleepers[p] or not h or h.Health<=0 or h.Sit or h.PlatformStand or not r or r.Anchored
+  or p:GetAttribute("WildsFlying") or c:GetAttribute("WildsKingGrabbed") then return nil end
+ local frame=CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)
+ local s={id=id,root=r,hum=h,rotate=h.AutoRotate,stand=frame*CFrame.new(0,2.25+math.max(3,h.HipHeight+r.Size.Y/2),0)}
+ sleepers[p]=s; occupied[id]=p
+ h.AutoRotate=false; h.PlatformStand=true
+ r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero; r.Anchored=true
+ -- Local +Z is the foot of the bed. Turn the face up and the head toward the pillow.
+ r.CFrame=frame*CFrame.new(0,2.25+r.Size.Z/2,0)*CFrame.Angles(0,math.pi,0)*CFrame.Angles(math.pi/2,0,0)
+ local last=h.Health
+ s.health=h.HealthChanged:Connect(function(hp)
+  if hp<last then B.wake(p) end
+  last=hp
+ end)
+ p:SetAttribute("WildsSleeping",true)
+ return id
+end
+function B.sleeping(p)
+ local s=sleepers[p]
+ if not s then return false end
+ if not live[s.id] or not s.root.Anchored or s.root.Parent~=p.Character or s.hum.Health<=0 then B.wake(p); return false end
+ return true
+end
 function B.openPot(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name
@@ -376,8 +430,9 @@ end
 function B.demolish(point,canDrop,expected)
  if not B.demolitionTarget(point,expected) then return nil end
  local m=expected; local id=m.Name; local e=records[id]
+ if occupied[id] then return nil end
  for childId,other in pairs(records) do
-  if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall") then return nil end
+  if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall" or other.mount=="ceiling" or e.kind=="rug" or other.kind=="bed" or other.kind=="rug") then return nil end
  end
  local loot={{id=Kit.id(e.skin,e.kind) or e.kind,n=1}}
  if e.glazed then table.insert(loot,{id="glass",n=1}) end
@@ -476,7 +531,7 @@ end
 function B.lit(at)
  for id in pairs(nearbyIds(at,Layers.fromY(at.Y),1)) do
   local e=records[id]
-  if (Shapes.isTorch(e.kind) or e.kind=="campfire") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 else 26) then return true end
+  if (Shapes.isTorch(e.kind) or e.kind=="campfire" or e.kind=="chandelier") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 elseif e.kind=="chandelier" then 34 else 26) then return true end
  end
  return false
 end

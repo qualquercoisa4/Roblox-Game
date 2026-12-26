@@ -154,7 +154,15 @@ function R.candidate(character,k,hit,step,inverted,layer,requested)
   center=y(o,top(m)); a=yaw(m)+(if e%2==1 then math.pi/2 else 0)+turn
   p=center+rot:VectorToWorldSpace(dirs[e]*(M/2-D/2)); support=m
  end
- if Shapes.isPainting(k) then
+ if k=="chandelier" then
+  if n.Y>-.9 or not ((target and floor(tk)) or hit.Instance==workspace.Terrain) then return nil end
+  if target then
+   local q=basis(yaw(target)):VectorToObjectSpace(p-base(target))
+   if math.max(math.abs(q.X),math.abs(q.Z))>M/2-.65 then return nil end
+   p=y(p,base(target).Y)
+  end
+  p=y(p,p.Y-Shapes.sizes[k].Y); mount="ceiling"
+ elseif Shapes.isPainting(k) then
   if not target or tk~="wood_wall" or math.abs(n.Y)>.15 then return nil end
   local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o)
   if math.abs(n:Dot(rot.LookVector))<.98 then return nil end
@@ -270,7 +278,7 @@ function R.candidate(character,k,hit,step,inverted,layer,requested)
    local normal=rot:VectorToWorldSpace(V(0,0,if n:Dot(rot.LookVector)>0 then -1 else 1))
    p=o+rot:VectorToWorldSpace(V(x,height,0))+normal*(D/2+Shapes.sizes[k].Z/2+.06)
    a=math.atan2(normal.X,normal.Z); mount="wall"
-  elseif target and (floor(tk) or (tk=="wood_table" and Shapes.isTorch(k))) and n.Y>.9 then
+  elseif target and (floor(tk) or (tk=="rug" and k~="rug") or (tk=="wood_table" and Shapes.isTorch(k))) and n.Y>.9 then
    local o=base(target); local rot=basis(yaw(target)); local q=rot:VectorToObjectSpace(p-o); local h=half(k,a-yaw(target)); local size=Shapes.sizes[tk]
    if h.X>size.X/2 or h.Z>size.Z/2 then return nil end
    p=y(o+rot:VectorToWorldSpace(V(math.clamp(q.X,-size.X/2+h.X,size.X/2-h.X),0,math.clamp(q.Z,-size.Z/2+h.Z,size.Z/2-h.Z))),top(target)+.06)

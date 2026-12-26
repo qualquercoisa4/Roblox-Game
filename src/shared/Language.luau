@@ -4,6 +4,19 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["☆ Favoritar"]={"☆ Favorite","☆ Favorito"}, ["★ Desfavoritar"]={"★ Unfavorite","★ Quitar favorito"},
+ ["Organizar mochila"]={"Sort backpack","Ordenar mochila"}, ["Organizar baú"]={"Sort chest","Ordenar cofre"},
+ ["Guardar nos baús"]={"Quick stack","Guardar en cofres"},
+ ["Materiais da mochila e dos baús a até 2 chunks."]={"Materials from your pack and chests within 2 chunks.","Materiales de la mochila y cofres a 2 chunks o menos."},
+ ["Itens guardados."]={"Items stored.","Objetos guardados."},
+ ["Nenhum baú compatível com espaço."]={"No matching chest with space.","No hay cofres compatibles con espacio."},
+ ["Remova dos favoritos antes de descartar."]={"Unfavorite before dropping.","Quita el favorito antes de descartar."},
+ ["Há alguém preso no gelo por perto. Aproxime uma tocha!"]={"Someone nearby is trapped in ice. Bring a torch!","Hay alguien atrapado en el hielo cerca. ¡Acerca una antorcha!"},
+ ["Negociar"]={"Trade","Comerciar"}, ["Trocas"]={"Trades","Intercambios"},
+ ["Moeda de ouro"]={"Gold coin","Moneda de oro"}, ["Ouro cunhado pelo mercador."]={"Gold minted by the merchant.","Oro acuñado por el mercader."},
+ ["VOCÊ ENTREGA"]={"YOU GIVE","ENTREGAS"}, ["VOCÊ RECEBE"]={"YOU GET","RECIBES"},
+ ["Confirmar troca"]={"Confirm trade","Confirmar intercambio"},
+ ["Mercador fora de alcance."]={"Merchant out of reach.","Mercader fuera de alcance."},
  ["Estação do Mercador"]={"Merchant Station","Puesto del mercader"},
  ["Posicione para chamar o mercador e fazer trocas."]={"Place to summon the merchant and trade.","Coloca para llamar al mercader e intercambiar."},
  ["Mercador"]={"Merchant","Mercader"}, ["Troca realizada!"]={"Trade completed!","¡Intercambio realizado!"},

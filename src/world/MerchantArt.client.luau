@@ -4,6 +4,14 @@ local RS=game:GetService("ReplicatedStorage")
 local Tags=game:GetService("CollectionService")
 local Run=game:GetService("RunService")
 local G=require(RS:WaitForChild("FacetedGeometry"))
+local view=RS:WaitForChild("MerchantView")
+task.spawn(function()
+ local player=game.Players.LocalPlayer
+ while task.wait(.3) do
+  local cam=workspace.CurrentCamera
+  if cam and player:GetAttribute("FrozenCave") then view:FireServer(cam.CFrame,cam.DiagonalFieldOfView) end
+ end
+end)
 local template=RS:WaitForChild("MerchantR15")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
@@ -170,6 +178,14 @@ local function create(marker)
  local rig=template:Clone()
  rig.PrimaryPart=rig.HumanoidRootPart
  rig:PivotTo(origin*C(0,rig.Humanoid.HipHeight+rig.HumanoidRootPart.Size.Y*.5,0))
+ if frozen then
+  local glow=Instance.new("PointLight"); glow.Color=cyan; glow.Range=17; glow.Brightness=1.45; glow.Parent=rig.HumanoidRootPart
+  local clue=Instance.new("BillboardGui"); clue.Size=UDim2.fromOffset(44,42); clue.StudsOffsetWorldSpace=V(0,5,0)
+  clue.MaxDistance=86; clue.Parent=rig.HumanoidRootPart
+  local sign=Instance.new("TextLabel"); sign.BackgroundTransparency=1; sign.Font=Enum.Font.Garamond; sign.TextSize=38
+  sign.Size=UDim2.fromScale(1,1); sign.TextColor3=amber; sign.TextStrokeTransparency=.25; sign.Text="!"; sign.Parent=clue
+  marker:GetAttributeChangedSignal("Rescue"):Once(function() clue:Destroy() end)
+ end
  local thaw=frozen and frost(rig,origin)
  local expression=dress(rig,not frozen)
  local joints={}

@@ -38,6 +38,52 @@ function C.transfer(items,bag,chest,opt)
  if initial==remaining then return false end
  bag.revision+=1; return true
 end
+function C.sort(items,slots,first)
+ local counts,ids={},{}
+ for i=first,#slots do
+  local s=slots[i]
+  if s and not s.favorite then
+   if not counts[s.id] then table.insert(ids,s.id); counts[s.id]=0 end
+   counts[s.id]+=s.n; slots[i]=false
+  end
+ end
+ table.sort(ids,function(a,b)
+  local x,y=items.Definitions[a],items.Definitions[b]
+  if x.kind~=y.kind then return x.kind<y.kind end
+  if x.name==y.name then return a<b end
+  return x.name<y.name
+ end)
+ local i=first
+ for _,id in ipairs(ids) do
+  while counts[id]>0 do
+   while slots[i] do i+=1 end
+   local n=math.min(counts[id],items.Definitions[id].max)
+   slots[i]={id=id,n=n}; counts[id]-=n; i+=1
+  end
+ end
+end
+
+function C.depositMatching(items,bag,slots)
+ local present={}
+ for _,s in ipairs(slots) do if s then present[s.id]=true end end
+ local changed=false
+ for i,s in ipairs(bag.slots) do
+  if s and not s.favorite and present[s.id] and C.transfer(items,bag,slots,{from=i,deposit=true}) then changed=true end
+ end
+ return changed
+end
+
+function C.withdraw(slots,needed)
+ local changed=false
+ for i,s in ipairs(slots) do
+  if s and (needed[s.id] or 0)>0 then
+   local n=math.min(needed[s.id],s.n)
+   s.n-=n; needed[s.id]-=n; changed=true
+   if s.n==0 then slots[i]=false end
+  end
+ end
+ return changed
+end
 function C.contents(e,p)
  if not e.rewards then return e.slots end
  local slots=table.create(27,false)

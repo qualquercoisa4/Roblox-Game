@@ -13,7 +13,7 @@ function Inventory.new(catalog,saved)
     local id=if catalog.resolve then catalog.resolve(s.id) else s.id
     local d=catalog.Definitions[id]
     assert(d and type(s.n)=="number" and s.n%1==0 and s.n>=1 and s.n<=d.max,"Invalid saved item")
-    inv.slots[i]={id=id,n=s.n}
+    inv.slots[i]={id=id,n=s.n,favorite=if s.favorite==true then true else nil}
    end
   end
   if type(saved.gear)=="table" then
@@ -58,6 +58,7 @@ function Inventory.move(catalog,inv,a,b,split)
  elseif t and t.id==s.id and max>1 then
   local n=math.min(s.n,max-t.n)
   if n<=0 then return false end
+  if s.favorite then t.favorite=true end
   t.n+=n; s.n-=n
   if s.n==0 then inv.slots[a]=false end
  else inv.slots[a],inv.slots[b]=t,s end
@@ -107,7 +108,7 @@ end
 function Inventory.take(catalog,inv,i)
  if not catalog.validIndex(i,inv) then return nil end
  local s=inv.slots[i]
- if not s then return nil end
+ if not s or s.favorite then return nil end
  inv.slots[i]=false; inv.revision+=1
  return s
 end
@@ -137,8 +138,9 @@ function Inventory.barter(catalog,inv,offer)
 end
 -- Coal and charcoal are interchangeable only as crafting ingredients.
 function Inventory.recipeAmount(inv,id)
- if id=="coal" or id=="charcoal" then return Inventory.amount(inv,"coal")+Inventory.amount(inv,"charcoal") end
- return Inventory.amount(inv,id)
+ local extra=inv.nearby or {}
+ if id=="coal" or id=="charcoal" then return Inventory.amount(inv,"coal")+Inventory.amount(inv,"charcoal")+(extra.coal or 0)+(extra.charcoal or 0) end
+ return Inventory.amount(inv,id)+(extra[id] or 0)
 end
 function Inventory.recipeVisible(inv,recipe)
  for id in pairs(recipe.cost) do if Inventory.recipeAmount(inv,id)>0 then return true end end
@@ -146,7 +148,7 @@ function Inventory.recipeVisible(inv,recipe)
 end
 function Inventory.canCraft(catalog,inv,recipe)
  local draft=Inventory.new(catalog,inv)
- return Inventory.craft(catalog,draft,recipe)==true
+ return Inventory.craft(catalog,draft,recipe,inv.nearby)==true
 end
 function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
  local near=recipe.station=="hand" or stations[recipe.station]==true
@@ -154,26 +156,32 @@ function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
  local ok=Inventory.canCraft(catalog,inv,recipe)
  return ok or showUnavailable==true,ok
 end
-function Inventory.craft(catalog,inv,recipe)
- local cost={}
+-- Plan withdrawals without touching a chest until the output fits the bag.
+function Inventory.craft(catalog,inv,recipe,nearby)
+ local cost,withdraw={},{}
  for id,n in pairs(recipe.cost) do
   local key=if id=="charcoal" then "coal" else id
   cost[key]=(cost[key] or 0)+n
  end
- for id,n in pairs(cost) do if Inventory.recipeAmount(inv,id)<n then return false,"Materiais insuficientes." end end
  local draft=Inventory.new(catalog,inv)
  for id,n in pairs(cost) do
-  -- Prefer charcoal to conserve mined coal. Allow a single recipe to mix both stacks.
-  if id=="coal" then
-   local use=math.min(n,Inventory.amount(draft,"charcoal"))
-   if use>0 then Inventory.consume(draft,"charcoal",use); n-=use end
+  local choices=if id=="coal" then {"charcoal","coal"} else {id}
+  for _,k in ipairs(choices) do
+   local use=math.min(n,Inventory.amount(draft,k))
+   if use>0 then Inventory.consume(draft,k,use); n-=use end
   end
-  if n>0 and not Inventory.consume(draft,id,n) then return false,"Materiais insuficientes." end
+  if nearby and n>0 then
+   for _,k in ipairs(choices) do
+    local use=math.min(n,nearby[k] or 0)
+    if use>0 then withdraw[k]=use; n-=use end
+   end
+  end
+  if n>0 then return false,"Materiais insuficientes." end
  end
  local count=recipe.count or 1
  if Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end
  inv.slots=draft.slots; inv.revision+=1
- return true
+ return true,nil,withdraw
 end
 function Inventory.rewardEligible(drop,userId)
  return drop.rewardOwner==nil or drop.rewardOwner==userId

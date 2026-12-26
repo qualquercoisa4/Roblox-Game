@@ -168,19 +168,14 @@ local function spawn(id,e,placed)
   counter:SetAttribute("Origin",m:GetPivot()*CFrame.new(0,0,.75))
   if placed then counter:SetAttribute("Arrival",workspace:GetServerTimeNow()) end
   counter:AddTag("WildsMerchant")
-  for i,offer in ipairs({{"coal",2,"torch",6,"2 carvões → 6 tochas"},{"iron_ore",4,"iron_bar",1,"4 minérios de ferro → 1 barra"}}) do
-   local a=Instance.new("Attachment"); a.Position=Vector3.new(if i==1 then -2 else 2,1,0); a.Parent=counter
-   local q=Instance.new("ProximityPrompt"); q.ObjectText="Mercador"; q.ActionText=offer[5]
-   q.RequiresLineOfSight=false; q.MaxActivationDistance=11; q.HoldDuration=.45
-   q.KeyboardKeyCode=if i==1 then Enum.KeyCode.E else Enum.KeyCode.F
-   q.GamepadKeyCode=if i==1 then Enum.KeyCode.ButtonX else Enum.KeyCode.ButtonY
-   q.UIOffset=Vector2.new(0,if i==1 then -38 else 38); q.Parent=a
-   q.Triggered:Connect(function(who)
-    if not allowed(who) or live[id]~=m then return end
-    B.setPlayer(who)
-    if near(e,14) then require(script.Parent.Survival).barter(who,offer) end
-   end)
-  end
+  local q=Instance.new("ProximityPrompt")
+  q.ObjectText="Mercador"; q.ActionText="Negociar"; q.KeyboardKeyCode=Enum.KeyCode.F
+  q.RequiresLineOfSight=false; q.MaxActivationDistance=11; q.Parent=counter
+  q.Triggered:Connect(function(who)
+   if not allowed(who) or live[id]~=m then return end
+   B.setPlayer(who)
+   if near(e,14) then notify(who,"merchantOpen",id) end
+  end)
  end
  if e.kind=="campfire" and m.PrimaryPart then
   local s=Instance.new("Sound"); s.Name="WildsCampfireSFX"; s.SoundId="rbxassetid://9112780462"; s.PlaybackSpeed=1; s.Volume=.19; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=5; s.RollOffMaxDistance=36; s.Parent=m.PrimaryPart; s:Play()
@@ -275,6 +270,10 @@ function B.tickAll(contexts)
   table.sort(queue,function(a,b) return distances[a]>distances[b] end)
  end
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
+end
+function B.merchantNear(id)
+ local e=type(id)=="string" and records[id]
+ return e and e.kind=="merchant_station" and live[id] and near(e,14)
 end
 function B.tick(root)
  local id=openChests[currentActor()]
@@ -381,6 +380,50 @@ end
 local function chest(id)
  local e=type(id)=="string" and records[id]
  if e and openChests[currentActor()]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
+end
+-- Use the saved spatial index, including chests outside the render radius.
+-- Reward containers have private contents and must never participate.
+local reach=2*require(RS:WaitForChild("WorldScale")).ChunkStuds
+function B.supplies()
+ local player=currentActor()
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ local totals,list={},{}
+ if not root then return totals,list end
+ local at=root.Position
+ for id in pairs(nearbyIds(at,player:GetAttribute("WildsLayer") or "surface",2)) do
+  local e=records[id]
+  if e.kind~="chest" or e.rewards or not e.slots then continue end
+  local distance=(pos(e)-at).Magnitude
+  if distance>reach then continue end
+  table.insert(list,{id=id,distance=distance,slots=e.slots})
+  for _,s in ipairs(e.slots) do if s then totals[s.id]=(totals[s.id] or 0)+s.n end end
+ end
+ table.sort(list,function(a,b) if a.distance==b.distance then return a.id<b.id end; return a.distance<b.distance end)
+ return totals,list
+end
+local function broadcast(id)
+ for who,k in pairs(openChests) do
+  if k==id and who.Parent then notify(who,"chestState",id,records[id].slots) end
+ end
+end
+function B.sortChest(id)
+ local e=chest(id)
+ if not e or e.rewards then return false end
+ ChestRules.sort(Items,e.slots,1); broadcast(id); return true
+end
+function B.quickStack(bag)
+ local _,list=B.supplies()
+ local changed=false
+ for _,e in ipairs(list) do
+  if ChestRules.depositMatching(Items,bag,e.slots) then broadcast(e.id); changed=true end
+ end
+ return changed
+end
+function B.withdraw(list,needed)
+ if not next(needed) then return end
+ for _,e in ipairs(list) do
+  if ChestRules.withdraw(e.slots,needed) then broadcast(e.id) end
+ end
 end
 function B.chestState(id)
  local e=chest(id); return e and ChestRules.contents(e,currentActor())

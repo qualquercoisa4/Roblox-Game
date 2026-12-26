@@ -1,3 +1,11 @@
+# 0.1.85 — Frozen encounters, trading and nearby storage
+
+- Private Devlog only. Frozen merchants appear outside the reported camera view on suitable ground 19–42 studs away. A roll occurs every two seconds. After ten seconds the search skips its chance roll until it finds a valid location. Leaving the area lets a new encounter start. Each player can complete one rescue per world under the new system.
+- Use Negociar at a station to compare three offers next to the backpack. Five iron bars earn 50 gold coins, stacked up to 9,999.
+- Inventory stars persist across saves and protect stacks from sorting, quick stacking and discarding. Backpack sorting preserves the hotbar. Quick stacking only deposits into chests already containing that item.
+- Smart crafting spends bag ingredients first. Both storage actions use ordinary chests within 128 studs on the same layer, excluding personal rewards. Manual interaction distances are unchanged.
+- Local Luau compilation, simulated encounter and focused trading and storage checks passed. Live camera, art, co-op and touch verification pending.
+
 # 0.1.84 — Underground camps and the frozen merchant
 
 - Private Devlog only. Mining camps use the expedition tent with a low mast, tools and a persistent cave supply chest. Sites use unvisited, dry cave floors outside mine routes and entrances.

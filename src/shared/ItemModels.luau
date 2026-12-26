@@ -620,6 +620,20 @@ function Models.make(kind,icon)
   p("Cap",Vector3.new(4.8,.45,3.05),0,3.65,0,Color3.fromRGB(144,139,125),Enum.Material.Slate)
   p("Hearth",Vector3.new(2.85,.18,2.15),0,.59,-.13,Color3.fromRGB(39,34,30),Enum.Material.Slate)
   p("Interior",Vector3.new(2.9,2.15,.12),0,1.68,.52,Color3.fromRGB(26,23,20),Enum.Material.SmoothPlastic)
+ elseif kind=="gold_coin" then
+  local gold=Color3.fromRGB(238,166,44)
+  local shine=Color3.fromRGB(255,222,114)
+  for i=0,2 do
+   local y=i*.18-.2
+   local coin=p("Coin",Vector3.new(.17,1.12,1.12),i*.055,y,0,gold,Enum.Material.Metal,Enum.PartType.Cylinder)
+   coin.CFrame*=CFrame.Angles(0,0,math.pi/2)
+   root=root or coin
+   local edgeRing=p("Rim",Vector3.new(.05,1.14,1.14),i*.055,y+.07,0,shine,Enum.Material.Metal,Enum.PartType.Cylinder)
+   edgeRing.CFrame*=CFrame.Angles(0,0,math.pi/2)
+  end
+  local seal=p("Seal",Vector3.new(.05,.88,.88),.11,.26,0,gold,Enum.Material.Metal,Enum.PartType.Cylinder)
+  seal.CFrame*=CFrame.Angles(0,0,math.pi/2)
+  p("Mint",Vector3.new(.4,.05,.4),.11,.3,0,shine,Enum.Material.Metal).CFrame*=CFrame.Angles(0,.75,0)
  elseif kind=="iron_bar" then
   root=p("Ingot",Vector3.new(1.75,.48,.88),0,0,0,Color3.fromRGB(169,175,172),Enum.Material.Metal)
   p("Top",Vector3.new(1.42,.16,.67),0,.27,0,Color3.fromRGB(208,213,205),Enum.Material.Metal)

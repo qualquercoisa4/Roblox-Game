@@ -6,12 +6,16 @@ local Players=game:GetService("Players")
 local E={}
 local V=Vector3.new
 local sites,loaded={},{}
+local Caves,plan
+local retry,views={},{}
 local reward,dirty
 local function key(x,z) return x..":"..z end
 
 local function template()
  local description=Instance.new("HumanoidDescription")
- for attempt=1,3 do
+ local attempt=0
+ while true do
+  attempt+=1
   local ok,rig=pcall(function()
    return Players:CreateHumanoidModelFromDescriptionAsync(description,Enum.HumanoidRigType.R15)
   end)
@@ -29,7 +33,7 @@ local function template()
    rig.Parent=game.ReplicatedStorage
    return
   end
-  warn("Merchant R15",rig); task.wait(attempt*2)
+  warn("Merchant R15",rig); task.wait(math.min(60,attempt*2))
  end
 end
 
@@ -47,39 +51,40 @@ end
 function E.init(record,caves,deep,onDirty,drop)
  dirty=onDirty; reward=drop
  task.spawn(template)
- local plan=record.cavePlan
- if plan.expeditions then sites=plan.expeditions; return false end
+ Caves=caves; plan=record.cavePlan
+ local upgrade=not plan.merchantRescues
+ plan.merchantRescues=plan.merchantRescues or {}
+ -- Keep retired sites as decoration masks for old chunks, never spawn them again.
+ if plan.expeditions then sites=plan.expeditions; return upgrade end
  History.refresh(record)
  local l=record.layout
  local b=l.bounds
  local rng=Random.new(record.seed+19687)
  local target=math.max(4,math.floor(record.width/1024))
- local camps,frozen=0,0
+ local camps=0
  for attempt=1,2400 do
-  if camps>=target and frozen>=math.ceil(target/4) then break end
+  if camps>=target then break end
   if attempt%100==0 then task.wait() end
   local cx,cz=rng:NextInteger(b.minX+1,b.maxX-1),rng:NextInteger(b.minZ+1,b.maxZ-1)
   local k=key(cx,cz)
   local x,z=cx*64+32,cz*64+32
   if sites[k] or plan.sites[k] or Mines.reserved(x,z) or Layout.seen(l.generationHistory.layers.cave,cx,cz) then continue end
-  local ice=frozen<math.ceil(target/4) and caves.frozen(x,z)
-  if not ice and camps>=target then continue end
   if deep.site(cx,cz) then continue end
   local low,high=math.huge,-math.huge
   local good=true
-  local d=if ice then 4 else 12
+  local d=12
   for _,dx in ipairs({-d,0,d}) do
    for _,dz in ipairs({-math.min(7,d),0,math.min(7,d)}) do
-    local y,h,cold,water=caves.height(x+dx,z+dz)
-    if h<13 or water or (ice and not cold) then good=false; break end
+    local y,h,_,water=caves.height(x+dx,z+dz)
+    if h<13 or water then good=false; break end
     low=math.min(low,y); high=math.max(high,y)
    end
    if not good then break end
   end
   if not good or high-low>2.7 then continue end
-  local s={id="expedition:"..k,cx=cx,cz=cz,x=x,y=high,z=z,ice=ice,variant=rng:NextInteger(1,3),mining=true}
+  local s={id="expedition:"..k,cx=cx,cz=cz,x=x,y=high,z=z,variant=rng:NextInteger(1,3),mining=true}
   sites[k]=s; History.note(l,"cave",cx,cz,0)
-  if ice then frozen+=1 else camps+=1; cache(s,rng) end
+  camps+=1; cache(s,rng)
  end
  plan.expeditions=sites
  return true
@@ -94,27 +99,81 @@ local function melt(ice,s)
  local heat=s.heat or 0
  local height=math.max(.16,7.6*(1-heat*heat))
  ice.Size=V(8-heat*1.6,height,5.8-heat)
- ice.CFrame=CFrame.new(s.x,s.y+height/2,s.z)
+ ice.CFrame=s.origin*CFrame.new(0,height/2,0)
  ice.Transparency=.42+.5*heat
  ice:SetAttribute("Heat",heat)
 end
 function E.generate(cx,cz,parent)
  local k=key(cx,cz)
  local s=sites[k]
- if not s or s.saved then return end
- if not s.ice then
-  local m=require(script.Parent.Camps).mining(s)
-  parent.Destroying:Once(function() m:Destroy() end)
+ if not s or s.ice then return end
+ local m=require(script.Parent.Camps).mining(s)
+ parent.Destroying:Once(function() m:Destroy() end)
+end
+
+-- Camera data only vetoes visible spawn points. Terrain, distance, rewards
+-- and the encounter clock are all evaluated on the server.
+local camera=Instance.new("RemoteEvent")
+camera.Name="MerchantView"; camera.Parent=game.ReplicatedStorage
+camera.OnServerEvent:Connect(function(p,cf,angle)
+ local now=os.clock()
+ if not p:GetAttribute("FrozenCave") or (views[p] and now-views[p].at<.15) then return end
+ local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+ if root and typeof(cf)=="CFrame" and (cf.Position-root.Position).Magnitude<100 and type(angle)=="number" and angle>0 and angle<180 then
+  views[p]={at=now,cf=cf,cone=math.rad(angle*.5)}
+ end
+end)
+Players.PlayerRemoving:Connect(function(p) views[p]=nil; retry[p]=nil end)
+
+local function visible(pos,now)
+ for _,v in pairs(views) do
+  if now-v.at<1.25 then
+   local d=pos-v.cf.Position
+   if d.Magnitude<140 and (d.Magnitude<6 or d.Unit:Dot(v.cf.LookVector)>math.cos(v.cone+math.asin(6/d.Magnitude))) then return true end
+  end
+ end
+ return false
+end
+local function spawnNear(player,root,now)
+ local v=views[player]
+ if not v or now-v.at>1 or not game.ReplicatedStorage:FindFirstChild("MerchantR15") then return end
+ local from=root.Position
+ local ray=RaycastParams.new(); ray.FilterType=Enum.RaycastFilterType.Exclude
+ ray.FilterDescendantsInstances={player.Character}; ray.RespectCanCollide=true
+ local box=OverlapParams.new(); box.RespectCanCollide=true
+ local offset=math.random()*math.pi*2
+ for i=1,18 do
+  local a=offset+i*2.4
+  local pos=from+V(math.sin(a),0,math.cos(a))*math.random(19,42)
+  local cx,cz=math.floor(pos.X/64),math.floor(pos.Z/64)
+  if visible(pos,now) or not Caves.has(cx,cz) or not Caves.frozen(pos.X,pos.Z) or Mines.reserved(pos.X,pos.Z) or E.reserved(pos.X,pos.Z) then continue end
+  local hit=workspace:Raycast(pos+V(0,5,0),V(0,-17,0),ray)
+  if not hit or hit.Normal.Y<.79 or (hit.Instance~=workspace.Terrain and not hit.Instance:GetAttribute("WildsIce")) then continue end
+  local foot=hit.Position
+  local center=foot+V(0,3.8,0)
+  if visible(center,now) or workspace:Raycast(from,center-from,ray) then continue end
+  local cf=CFrame.lookAt(foot,V(from.X,foot.Y,from.Z))
+  if #workspace:GetPartBoundsInBox(cf*CFrame.new(0,4,0),V(8,7.5,6),box)>0 then continue end
+  local good=true
+  for _,corner in ipairs({V(0,0,0),V(3,0,2),V(-3,0,2),V(3,0,-2),V(-3,0,-2)}) do
+   local top=cf:PointToWorldSpace(corner)+V(0,8,0)
+   local floor=workspace:Raycast(top,V(0,-10,0),ray)
+   if not floor or math.abs(floor.Distance-8)>1.45 or workspace:Raycast(top-V(0,5,0),V(0,5,0),ray) then good=false; break end
+  end
+  if not good then continue end
+  local ice=Instance.new("Part")
+  ice.Name="FrozenMerchant"; ice.Anchored=true; ice.Material=Enum.Material.Ice; ice.Color=Color3.fromRGB(143,218,242)
+  local s={x=foot.X,y=foot.Y,z=foot.Z,origin=cf,ice=ice,born=now}
+  ice:SetAttribute("Origin",cf); melt(ice,s)
+  ice.Parent=workspace; ice:AddTag("WildsMerchant")
+  loaded[ice]=s
+  task.delay(5,function()
+   if loaded[ice] and not s.heat and player.Parent and player:GetAttribute("FrozenCave") then
+    game.ReplicatedStorage.SurvivalEvent:FireClient(player,"notice","Há alguém preso no gelo por perto. Aproxime uma tocha!")
+   end
+  end)
   return
  end
- local ice=Instance.new("Part")
- ice.Name="FrozenMerchant"; ice.Anchored=true; ice.Size=V(8,7.6,5.8)
- ice.CFrame=CFrame.new(s.x,s.y+3.8,s.z)
- ice.Material=Enum.Material.Ice; ice.Color=Color3.fromRGB(143,218,242); ice.Transparency=.42
- ice:SetAttribute("Origin",CFrame.new(s.x,s.y,s.z)); melt(ice,s)
- ice.Parent=parent; ice:AddTag("WildsMerchant")
- loaded[k]=ice
- parent.Destroying:Once(function() if loaded[k]==ice then loaded[k]=nil end end)
 end
 
 local last=0
@@ -122,29 +181,50 @@ function E.tick(players)
  local now=os.clock()
  if now-last<.2 then return end
  local dt=math.min(.4,now-last); last=now
- for k,ice in pairs(loaded) do
-  local s=sites[k]
-  if s.saved or not ice.Parent or not game.ReplicatedStorage:FindFirstChild("MerchantR15") then continue end
-  for p in pairs(players) do
-   local c=p.Character
-   local held=c and c:FindFirstChild("WildsHeld")
-   local kind=held and held:GetAttribute("Kind")
-   local root=c and c:FindFirstChild("HumanoidRootPart")
-   local hum=c and c:FindFirstChildOfClass("Humanoid")
-   if not root or not hum or hum.Health<=0 or not p:GetAttribute("WildsSpawnReady") or p:GetAttribute("WildsTransition")
-    or p:GetAttribute("WildsLayer")~="cave" or (kind~="torch" and kind~="colored_torch") then continue end
-   local delta=V(s.x,s.y+3,s.z)-root.Position
+ local nearby={}
+ for p in pairs(players) do
+  local c=p.Character
+  local root=c and c:FindFirstChild("HumanoidRootPart")
+  local hum=c and c:FindFirstChildOfClass("Humanoid")
+  if root and hum and hum.Health>0 and p:GetAttribute("WildsSpawnReady") and not p:GetAttribute("WildsTransition")
+   and p:GetAttribute("FrozenCave") and p:GetAttribute("WildsLayer")=="cave" and not plan.merchantRescues[tostring(p.UserId)] then
+   nearby[p]=root
+  else retry[p]=nil end
+ end
+ for ice,s in pairs(loaded) do
+  local keep=false
+  local target=V(s.x,s.y+3,s.z)
+  for p,root in pairs(nearby) do
+   local delta=target-root.Position
+   if delta.Magnitude<=85 and (now-s.born<30 or delta.Magnitude<=42) then keep=true end
    if delta.Magnitude>11 then continue end
-   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={c,ice}; q.RespectCanCollide=true
+   local held=p.Character:FindFirstChild("WildsHeld")
+   local kind=held and held:GetAttribute("Kind")
+   if kind~="torch" and kind~="colored_torch" then continue end
+   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={p.Character,ice}; q.RespectCanCollide=true
    if workspace:Raycast(root.Position,delta,q) then continue end
    s.heat=math.min(1,(s.heat or 0)+dt/5)
-   melt(ice,s); dirty()
-   if s.heat==1 and reward(p,V(s.x,s.y+1,s.z-3)) then
-    s.saved=true; ice.CanCollide=false; ice.CanQuery=false
+   melt(ice,s)
+   if s.heat==1 and reward(p,s.origin:PointToWorldSpace(V(0,1,-3))) then
+    plan.merchantRescues[tostring(p.UserId)]=true; dirty()
+    loaded[ice]=nil; nearby[p]=nil
+    ice.CanCollide=false; ice.CanQuery=false
     ice:SetAttribute("Rescue",workspace:GetServerTimeNow())
-    task.delay(3.7,function() ice:Destroy(); loaded[k]=nil end)
+    game:GetService("Debris"):AddItem(ice,3.7)
    end
    break
+  end
+  if not keep and not visible(target,now) then ice:Destroy(); loaded[ice]=nil end
+ end
+ for p,root in pairs(nearby) do
+  local close=false
+  for _,s in pairs(loaded) do if (s.origin.Position-root.Position).Magnitude<=88 then close=true; break end end
+  if close then retry[p]=nil; continue end
+  local t=retry[p] or {next=now+2,force=now+10}
+  retry[p]=t
+  if now>=t.next then
+   t.next=now+2
+   if now>=t.force or math.random()<.38 then spawnNear(p,root,now) end
   end
  end
 end

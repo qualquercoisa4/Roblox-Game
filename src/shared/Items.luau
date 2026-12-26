@@ -1,4 +1,9 @@
 local Items={}
+Items.MerchantOffers={
+ {"iron_bar",5,"gold_coin",50},
+ {"coal",2,"torch",6},
+ {"iron_ore",4,"iron_bar",1},
+}
 local Kit=if script then require(script.Parent:WaitForChild("ConstructionCatalog")) else require("./ConstructionCatalog")
 Items.Definitions={
  treasure_map={name="Mapa do Tesouro",kind="usable",max=10,model="treasure_map",description="Marca a entrada de uma catacumba no mapa."},
@@ -130,6 +135,7 @@ Items.Definitions={
  stone={name="Pedra",kind="material",max=99,model="stone"},
  coal={name="Carvão",kind="material",max=99,model="coal"},
  iron_ore={name="Minério de ferro",kind="material",max=99,model="iron_ore"},
+ gold_coin={name="Moeda de ouro",kind="material",model="gold_coin",max=9999,description="Ouro cunhado pelo mercador."},
  iron_bar={name="Barra de ferro",kind="material",max=99,model="iron_bar"},
  charcoal={name="Carvão vegetal",kind="material",max=99,model="charcoal"},
  furnace={name="Fornalha",kind="placeable",max=99,model="furnace"},

@@ -4,6 +4,7 @@ local Tween=game:GetService("TweenService")
 local Run=game:GetService("RunService")
 local Tags=game:GetService("CollectionService")
 local Items=require(RS:WaitForChild("Items"))
+local ChestRules=require(game.ReplicatedStorage:WaitForChild("ChestRules"))
 local Inv=require(RS:WaitForChild("Inventory"))
 local Models=require(RS:WaitForChild("ItemModels"))
 local Account=require(script.Parent:WaitForChild("AccountRewards"))
@@ -1254,6 +1255,22 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  currentContext().actionTokens=math.min(24,currentContext().actionTokens+(now-currentContext().lastAction)*24); currentContext().lastAction=now
  if currentContext().actionTokens<1 then send(ack); return end
  currentContext().actionTokens-=1
+ if action=="supplies" then
+  if usable() then remote:FireClient(p,"supplies",(Buildings.supplies())) end
+  return
+ end
+ if action=="barter" then
+  local offer=type(b)=="number" and b==b and Items.MerchantOffers[b]
+  local inv=currentContext().inventory
+  if not usable() or not Buildings.merchantNear(a) then
+   remote:FireClient(p,"merchantClose"); send(ack); return
+  end
+  if offer and inv.revision==c and not eating[p] and not cooking[p] then
+   local ok,err=Inv.barter(Items,inv,offer)
+   if ok then onDirty(); equip(); message("Troca realizada!") else message(err) end
+  end
+  send(ack); return
+ end
  if action=="useFood" then if usable() then startCook() end; return end
  if action=="useItem" then
   if not usable() or cooking[p] or eating[p] then return end
@@ -1274,6 +1291,23 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if cooking[p] then stopCook(p) end
  if eating[p] then stopEat(p) end
+ if action=="favorite" or action=="sortBag" or action=="sortChest" or action=="quickStack" then
+  local inv=currentContext().inventory
+  if not usable() or inv.revision~=c then send(ack); return end
+  local changed=false
+  if action=="favorite" and Items.validIndex(a,inv) and inv.slots[a] then
+   inv.slots[a].favorite=if inv.slots[a].favorite then nil else true
+   inv.revision+=1; changed=true
+  elseif action=="sortBag" then
+   ChestRules.sort(Items,inv.slots,10); inv.revision+=1; changed=true
+  elseif action=="sortChest" then changed=Buildings.sortChest(a)
+  elseif action=="quickStack" then
+   changed=Buildings.quickStack(inv)
+   message(if changed then "Itens guardados." else "Nenhum baú compatível com espaço.")
+  end
+  if changed then onDirty(); equip() end
+  send(ack); return
+ end
  if action=="crushFossil" then
   if not usable() or c~=currentContext().inventory.revision then send(ack); return end
   local crusher=Buildings.crusherTarget(a,b)
@@ -1305,8 +1339,11 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if recipe.station=="bench" and not Benches.near(root().Position) then message("Aproxime-se de uma bancada."); send(ack); return end
     if recipe.station=="anvil" and not Benches.near(root().Position,"anvil") then message("Aproxime-se de uma bigorna."); send(ack); return end
      if recipe.station=="loom" and not Benches.near(root().Position,"loom") then message("Aproxime-se de um tear."); send(ack); return end
-    local ok,err=Inv.craft(Items,currentContext().inventory,recipe)
+    local totals,list=Buildings.supplies()
+    local ok,err,needed=Inv.craft(Items,currentContext().inventory,recipe,totals)
     if ok then
+     Buildings.withdraw(list,needed)
+     remote:FireClient(p,"supplies",(Buildings.supplies()))
      remote:FireClient(currentContext().player,"sfx",if recipe.station=="anvil" then "anvil" else "craft")
      remote:FireClient(currentContext().player,"crafted")
      local key=({strange_miniature="miniature_craft",bee_scroll="bee_scroll_craft",abissalite_sword="abissalite_blade",iron_daggers="daggers_craft",ruby_staff="ruby_staff_craft",wood_crossbow="crossbow_craft",arrow_abissalite="abissalite_arrows",abissalite_maul="maul_craft",wood_bow="bow_craft",arrow_stone="arrow_craft",arrow_iron="iron_arrows",arrow_tusk="tusk_arrows",loom="loom_craft",painting_landscape="painting",painting_sunset="painting",abissalite_lantern="abissalite_lantern",colored_torch="color_torch",bench="bench_craft",stone_pickaxe="stone",stone_axe="axe_craft",stone_sword="sword_craft",furnace="furnace_craft",torch="torch_craft",wood_hammer="hammer",stone_hammer="hammer",chest="chest_craft",campfire="fire_craft",anvil="anvil_craft",iron_pickaxe="iron_pick",iron_sword="iron_blade",iron_axe="iron_wood",iron_helmet="iron_armor",iron_chestplate="iron_armor",iron_leggings="iron_armor"})[recipe.output]
@@ -1608,14 +1645,6 @@ function Survival.merchantReward(p,at)
  addDrop(Http:GenerateGUID(false),"merchant_station",1,at,os.time()+2,p.UserId)
  onDirty()
  return true
-end
-function Survival.barter(p,offer)
- if not selectPlayer(p) or not usable() then return end
- local inv=currentContext().inventory
- if not inv or eating[p] or cooking[p] then return end
- local ok,err=Inv.barter(Items,inv,offer)
- if not ok then message(err); return end
- onDirty(); equip(); send(); message("Troca realizada!")
 end
 function Survival.give(p,id,n,admin)
  if not workspace:GetAttribute("WildsFreeWorld") or (not admin and p:GetAttribute("WildsGameMode")~="free") or not Items.Definitions[id] or not contexts[p] or not selectPlayer(p) or not usable() then return 0 end

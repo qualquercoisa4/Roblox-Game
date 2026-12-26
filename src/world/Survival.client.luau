@@ -37,6 +37,8 @@ local recipeRows={}
 local refreshCraft
 local furnaceId,furnaceState
 local chestId,chestSlots,chestSource
+local storage={nearby={}}
+local merchant={index=1,rows={}}
 local refreshChest
 local furnaceCells={}
 local furnaceSource
@@ -89,7 +91,7 @@ do
  UI.rule(backing,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass)
  UI.rule(backing,UDim2.fromOffset(466,90),UDim2.new(0,1,1,-166),UI.edge)
 end
-local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(320,34),27); heading.Font=UI.title; heading.TextColor3=C.gold; heading.TextXAlignment=Enum.TextXAlignment.Left
+local heading=label(bag,"MOCHILA",UDim2.fromOffset(0,0),UDim2.fromOffset(198,34),27); heading.Font=UI.title; heading.TextColor3=C.gold; heading.TextXAlignment=Enum.TextXAlignment.Left
 local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(900,34); tabs.Position=UDim2.fromOffset(0,40); tabs.BackgroundTransparency=1; tabs.Parent=bag
 local bagTab=button(tabs,"Inventário",UDim2.fromScale(0,0),UDim2.new(.2,-4,1,0))
 local craftTab=button(tabs,"Fabricação",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
@@ -204,7 +206,9 @@ for i=1,Items.ExpandedSlots do
  view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
  local keyLabel=label(cell,if i<=9 and not UIS.TouchEnabled then tostring(i) else "",UDim2.fromOffset(3,1),UDim2.fromOffset(15,12),10,C.muted); keyLabel.TextXAlignment=Enum.TextXAlignment.Left; keyLabel.Active=false
  local qty=label(cell,"",UDim2.new(0,1,1,-17),UDim2.new(1,-4,0,16),11); qty.TextXAlignment=Enum.TextXAlignment.Right; qty.TextStrokeTransparency=.2; qty.Active=false
- cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil}
+ local star=label(cell,"★",UDim2.new(1,-17,0,0),UDim2.fromOffset(16,16),15,C.gold)
+ star.Visible=false; star.TextStrokeTransparency=.35
+ cells[i]={cell=cell,outline=outline,view=view,qty=qty,id=nil,star=star}
 end
 local function releaseChest()
  if chestId then remote:FireServer("chestClose") end
@@ -226,7 +230,7 @@ local function setOpen(value)
  if value and not open then Motion.enter(bag) end
  if open~=value then SFX.play(if value then (if chestId then "chestOpen" else "bagOpen") else (if chestId then "chestClose" else "bagClose")) end
  open=value; bag.Visible=open; shade.Visible=open
- if not open then tab="bag"; releaseChest(); if furnaceId then remote:FireServer("furnaceClose",furnaceId) end; furnaceId=nil; furnaceState=nil; predictedFurnace=nil end
+ if not open then merchant.id=nil; tab="bag"; releaseChest(); if furnaceId then remote:FireServer("furnaceClose",furnaceId) end; furnaceId=nil; furnaceState=nil; predictedFurnace=nil end
  if open then
   bar.Parent=bag; bar.Size=UDim2.fromOffset(441,47); bar.BackgroundTransparency=1; layoutInventory()
  else
@@ -255,6 +259,7 @@ local function refresh()
  local used=0
  for i,c in ipairs(cells) do
   local s=slots[i]
+  c.star.Visible=s and s.favorite==true or false
   c.cell.Visible=i<=#slots
   if i>9 and s then used+=1 end
   local id=s and s.id or nil
@@ -327,6 +332,23 @@ local function request(action,a,b)
   if pending and id==requestId then pending=false; predictedFurnace=nil; queuedSelection=nil; remote:FireServer("sync"); showNotice("Tente novamente.") end
  end)
 end
+do
+ local function tool(text,x,width,action)
+  local b=button(bag,text,UDim2.fromOffset(x,0),UDim2.fromOffset(width,34))
+  b.Activated:Connect(function()
+   if pending then return end
+   if action=="favorite" and not slots[source or selected] then showNotice("Selecione um item."); return end
+   request(action,if action=="favorite" then source or selected elseif action=="sortChest" then chestId else false,false)
+   source=false; split=false; chestSource=nil; refresh()
+  end)
+  return b
+ end
+ storage.star=tool("★ Favoritar",202,140,"favorite")
+ tool("Organizar mochila",348,157,"sortBag")
+ tool("Guardar nos baús",511,180,"quickStack")
+ storage.sort=tool("Organizar baú",697,153,"sortChest")
+ storage.sort.Visible=false
+end
 local craft=Instance.new("Frame")
 craft.Name="CraftRecipes"; craft.Size=UDim2.fromOffset(435,250); craft.Position=UDim2.fromOffset(465,83)
 craft.BackgroundTransparency=1; craft.Visible=false; craft.Parent=bag; craft:SetAttribute("Category","all"); craft:SetAttribute("ShowUnavailable",false)
@@ -366,7 +388,7 @@ do
   make.Activated:Connect(function() animate(.95); task.delay(.11,function() if make.Parent then animate(if hovered then 1.035 else 1) end end) end)
   make.Activated:Connect(function()
    if not open or tab~="craft" or pending or not unlocked(recipe) then return end
-   local bagState={slots=slots}
+   local bagState={slots=slots,nearby=storage.nearby}
    if not Inv.canCraft(Items,bagState,recipe) then showNotice("Materiais insuficientes ou inventário cheio."); return end
    if recipe.station=="bench" and player:GetAttribute("NearWorkbench")~=true then showNotice("Aproxime-se de uma bancada."); return end
    if recipe.station=="anvil" and player:GetAttribute("NearAnvil")~=true then showNotice("Aproxime-se de uma bigorna."); return end
@@ -458,6 +480,72 @@ search:GetPropertyChangedSignal("Text"):Connect(function()
  local q=CommandRules.plain(search.Text)
  for id,row in pairs(rows) do row.Visible=q=="" or CommandRules.plain(Items.Definitions[id].name):find(q,1,true)~=nil or id:find(q,1,true)~=nil or CommandRules.Legacy[tonumber(q) or -1]==id end
 end)
+-- The merchant occupies the right side of the existing responsive backpack.
+do
+ local px=UDim2.fromOffset
+ merchant.tab=button(tabs,"Trocas",px(0,0),px(0,0))
+ merchant.tab.Visible=false
+ local panel=Instance.new("Frame")
+ panel.Name="Merchant"; panel.Size=px(435,250); panel.Position=px(465,83)
+ panel.BackgroundColor3=UI.recess; panel.BorderSizePixel=0; panel.Visible=false; panel.Parent=bag
+ stroke(panel,C.edge); merchant.panel=panel
+ local name=label(panel,"Mercador",px(13,1),px(220,30),24,C.gold)
+ name.Font=UI.title; name.TextXAlignment=Enum.TextXAlignment.Left
+ local function icon(parent,id,x,y,size)
+  local v=Instance.new("ViewportFrame"); v.Position=px(x,y); v.Size=px(size,size); v.BackgroundTransparency=1
+  v:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(v) end)
+  v.Ambient=Color3.fromRGB(222,213,183); v.LightColor=C.text; v.Active=false; v.Parent=parent
+  renderModel(v,id)
+ end
+ icon(panel,"gold_coin",392,1,30)
+ merchant.balance=label(panel,"",px(246,1),px(141,28),17,C.gold)
+ merchant.balance.TextXAlignment=Enum.TextXAlignment.Right
+ label(panel,"VOCÊ ENTREGA",px(10,30),px(179,17),12,C.muted)
+ label(panel,"VOCÊ RECEBE",px(239,30),px(179,17),12,C.muted)
+ for i,o in ipairs(Items.MerchantOffers) do
+  local row=button(panel,"",px(9,51+(i-1)*49),px(417,44))
+  local border=stroke(row,C.edge)
+  icon(row,o[1],4,2,40); icon(row,o[3],227,2,40)
+  local cost=label(row,Items.Definitions[o[1]].name,px(47,2),px(137,19),14)
+  cost.TextXAlignment=Enum.TextXAlignment.Left
+  local amount=label(row,"",px(47,21),px(128,19),14,C.muted)
+  amount.TextXAlignment=Enum.TextXAlignment.Left
+  label(row,"→",px(188,0),px(38,44),23,C.gold)
+  local item=label(row,Items.Definitions[o[3]].name,px(272,2),px(139,19),14)
+  item.TextXAlignment=Enum.TextXAlignment.Left
+  local qty=label(row,"× "..o[4],px(272,21),px(130,19),15,C.gold)
+  qty.TextXAlignment=Enum.TextXAlignment.Left
+  merchant.rows[i]={row=row,border=border,amount=amount}
+  row.Activated:Connect(function() merchant.index=i; SFX.play("select"); refresh() end)
+ end
+ merchant.confirm=button(panel,"Confirmar troca",px(9,204),px(417,37),UI.moss)
+ merchant.confirm.TextSize=16
+ merchant.confirm.Activated:Connect(function()
+  if merchant.id and tab=="merchant" and not pending and merchant.confirm.Active then request("barter",merchant.id,merchant.index) end
+ end)
+ function merchant.draw()
+  merchant.tab.Visible=merchant.id~=nil
+  local show=tab=="merchant" and merchant.id~=nil
+  panel.Visible=show
+  merchant.tab.BackgroundColor3=if show then UI.moss else C.slot
+  merchant.tab.TextColor3=if show then C.gold else C.text
+  if not show then return end
+  local inv={slots=slots}
+  merchant.balance.Text=tostring(Inv.amount(inv,"gold_coin"))
+  for i,r in ipairs(merchant.rows) do
+   local o=Items.MerchantOffers[i]
+   local owned=Inv.amount(inv,o[1])
+   r.amount.Text=owned.." / "..o[2]
+   r.amount.TextColor3=if owned>=o[2] then Color3.fromRGB(184,224,145) else Color3.fromRGB(255,161,122)
+   r.row.BackgroundColor3=if merchant.index==i then Color3.fromRGB(77,69,46) else UI.paper
+   r.border.Color=if merchant.index==i then C.gold else C.edge
+  end
+  local ok,err=Inv.barter(Items,{slots=slots,revision=revision},Items.MerchantOffers[merchant.index])
+  merchant.confirm.Active=ok
+  merchant.confirm.Text=if ok then "Confirmar troca" else err
+  merchant.confirm.BackgroundColor3=if ok then UI.moss else UI.tile
+ end
+end
 refreshCraft=function()
  local near=player:GetAttribute("NearWorkbench")==true
  local nearAnvil=player:GetAttribute("NearAnvil")==true
@@ -466,7 +554,8 @@ refreshCraft=function()
  furnaceTab.Visible=furnaceId~=nil; chestTab.Visible=chestId~=nil
  local free=player:GetAttribute("WildsGameMode")=="free"; freeTab.Visible=free
  if not free and tab=="free" then tab="bag" end
- local shown={bagTab,craftTab}; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
+ merchant.draw()
+ local shown={bagTab,craftTab}; if merchant.id then table.insert(shown,merchant.tab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
  for i,b in ipairs(shown) do b.Position=UDim2.fromScale((i-1)/#shown,0); b.Size=UDim2.new(1/#shown,-4,1,0) end
  local chosen=UI.moss
  bagTab.BackgroundColor3=if tab=="bag" then chosen else C.slot
@@ -477,6 +566,11 @@ refreshCraft=function()
  bagRow.Visible=true; title.Visible=true; count.Visible=true; hint.Visible=true; divide.Visible=true; discard.Visible=not machine and not chestMode; transferButton.Visible=machine or chestMode
  gear.Visible=tab=="bag"; craft.Visible=crafting; furnacePanel.Visible=machine; freePanel.Visible=tab=="free"; if freePanel.Visible then buildFreeCatalog() end; freeTab.BackgroundColor3=if tab=="free" then chosen else C.slot
  for _,v in ipairs({{bagTab,"bag"},{craftTab,"craft"},{furnaceTab,"furnace"},{chestTab,"chest"},{freeTab,"free"}}) do v[1].TextColor3=if v[2]==tab then C.gold else C.text end
+ storage.sort.Visible=chestMode
+ local focus=slots[source or selected]
+ storage.star.Text=if focus and focus.favorite then "★ Desfavoritar" else "☆ Favoritar"
+ storage.star.TextColor3=if focus and focus.favorite then C.gold else C.text
+ if crafting and not source then hint.Text="Materiais da mochila e dos baús a até 2 chunks." end
  if refreshChest then refreshChest(chestMode) end
  if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then
@@ -486,7 +580,7 @@ refreshCraft=function()
  if crafting then
   local category=craft:GetAttribute("Category") or "all"
   for _,b in ipairs(craft.Filters:GetChildren()) do if b:IsA("TextButton") then b.BackgroundColor3=if b:GetAttribute("Category")==category then chosen else C.slot end end
-  local bagState={slots=slots}; local visible=0
+  local bagState={slots=slots,nearby=storage.nearby}; local visible=0
   local showUnavailable=craft:GetAttribute("ShowUnavailable")==true
   unavailable.Text=if showUnavailable then "Ocultar indisponíveis" else "Mostrar indisponíveis"
   unavailable.BackgroundColor3=if showUnavailable then chosen else C.slot
@@ -554,10 +648,17 @@ end
 local function switchTab(t)
  tab=t; source=false; furnaceSource=nil; chestSource=nil; split=false; pointer=nil; refresh()
 end
+merchant.tab.Activated:Connect(function() if merchant.id then switchTab("merchant") end end)
 bagTab.Activated:Connect(function() switchTab("bag") end)
 freeTab.Activated:Connect(function() if player:GetAttribute("WildsGameMode")=="free" then switchTab("free") end end)
 player:GetAttributeChangedSignal("WildsGameMode"):Connect(refresh)
-craftTab.Activated:Connect(function() switchTab("craft"); craft.RecipeList.CanvasPosition=Vector2.zero end)
+task.spawn(function()
+ while gui.Parent do
+  task.wait(2)
+  if open and tab=="craft" then remote:FireServer("supplies") end
+ end
+end)
+craftTab.Activated:Connect(function() storage.nearby={}; remote:FireServer("supplies"); switchTab("craft"); craft.RecipeList.CanvasPosition=Vector2.zero end)
 furnaceTab.Activated:Connect(function() if furnaceId then switchTab("furnace") end end)
 chestTab.Activated:Connect(function() if chestId then switchTab("chest"); remote:FireServer("chestRead",chestId) end end)
 player:GetAttributeChangedSignal("NearWorkbench"):Connect(refresh)
@@ -586,6 +687,7 @@ divide.Activated:Connect(function()
 end)
 discard.Activated:Connect(function()
  if source and not pending then
+  if slots[source] and slots[source].favorite then showNotice("Remova dos favoritos antes de descartar."); return end
   request("discard",source,false)
   source=false; split=false; refresh()
  end
@@ -1128,6 +1230,22 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
    confirmToken=a; confirmKind.Text=Items.Definitions[b] and Items.Definitions[b].name or tostring(b); highlight.Adornee=c; highlight.Enabled=true; confirmationGui.Enabled=true
    task.delay(20,function() if confirmToken==a then dismissDemolition(true) end end)
   else remote:FireServer("demolishCancel") end
+ elseif kind=="supplies" then
+  local changed=false
+  for id,n in pairs(a) do if storage.nearby[id]~=n then changed=true; break end end
+  if not changed then for id in pairs(storage.nearby) do if not a[id] then changed=true; break end end end
+  storage.nearby=a
+  if changed and open and tab=="craft" then refresh() end
+ elseif kind=="merchantOpen" then
+  if ready() then
+   releaseChest()
+   if furnaceId then remote:FireServer("furnaceClose",furnaceId) end
+   furnaceId=nil; furnaceState=nil; predictedFurnace=nil
+   merchant.id=a; merchant.index=1; tab="merchant"
+   setOpen(true); gui.Enabled=true; refresh()
+  end
+ elseif kind=="merchantClose" and merchant.id then
+  setOpen(false); showNotice("Mercador fora de alcance.")
  elseif kind=="chestOpen" then
   if ready() and type(a)=="string" and type(b)=="table" then
    local ok,err=pcall(function()

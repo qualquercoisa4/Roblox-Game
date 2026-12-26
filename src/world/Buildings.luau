@@ -26,12 +26,16 @@ local function chestMilestones(p,e)
  end
 end
 local B={}
-local records,folder,player,allowed,dirty,notify
+local records,folder,allowed,dirty,notify
 local worldSeed,landscapePixels
 local live,index={},{}
 local doorTweens={}
 local openChests={}
-function B.setPlayer(p) player=p end
+local actors=setmetatable({}, {__mode="kv"})
+function B.setPlayer(p) actors[coroutine.running()]=p end
+local function currentActor()
+ return assert(actors[coroutine.running()],"Missing building actor")
+end
 function B.removePlayer(p) openChests[p]=nil end
 local count=0
 local MAX=2500
@@ -40,12 +44,12 @@ local function cell(p) return math.floor(p.X/64)..":"..math.floor(p.Z/64) end
 local function indexAdd(id,e) local k=cell(pos(e)); index[k]=index[k] or {}; index[k][id]=true end
 local function indexRemove(id,e) local k=cell(pos(e)); if index[k] then index[k][id]=nil end end
 local function near(e,reach)
- local h=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- return h and e.layer==(player:GetAttribute("WildsLayer") or "surface") and (pos(e)-h.Position).Magnitude<=reach
+ local h=currentActor().Character and currentActor().Character:FindFirstChild("HumanoidRootPart")
+ return h and e.layer==(currentActor():GetAttribute("WildsLayer") or "surface") and (pos(e)-h.Position).Magnitude<=reach
 end
 local function prompt(part,action,object,fn)
  local p=Instance.new("ProximityPrompt"); p.ActionText=action; p.ObjectText=object; p.MaxActivationDistance=18; p.RequiresLineOfSight=true; p.Parent=part
- p.Triggered:Connect(function(who) if allowed(who) then local previous=player; player=who; fn(); player=previous end end)
+ p.Triggered:Connect(function(who) if allowed(who) then B.setPlayer(who); fn() end end)
 end
 local function door(m,e,animate)
  local leaf=m:FindFirstChild("DoorLeaf"); if not leaf then return end
@@ -189,12 +193,12 @@ local function spawn(id,e)
   end) end
  elseif e.kind=="chest" then
   prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end
+   if near(e,18) and live[id] and openChests[currentActor()]~=id then openChests[currentActor()]=id; chestMilestones(currentActor(),e); notify(currentActor(),"chestOpen",id,ChestRules.copy(ChestRules.contents(e,currentActor()))) end
   end)
  end
 end
 function B.init(record,p,canEdit,onDirty,send)
- records=record.buildings or {}; record.buildings=records; player=p; allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
+ records=record.buildings or {}; record.buildings=records; B.setPlayer(p); allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
  for _,e in pairs(records) do if e.kind=="painting_landscape" and type(e.paintingPixels)=="string" and #e.paintingPixels==1040 then landscapePixels=e.paintingPixels; break end end
  folder=Instance.new("Folder"); folder.Name="PlacedBuildings"; folder.Parent=workspace
  for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); if not e.ruin then count+=1 end end end
@@ -253,19 +257,19 @@ function B.tickAll(contexts)
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
 end
 function B.tick(root)
- local id=openChests[player]
+ local id=openChests[currentActor()]
  if not id then return end
  local e=records[id]
  if not e or not live[id] or not near(e,20) then
-  openChests[player]=nil; notify(player,"chestState",id,nil)
+  openChests[currentActor()]=nil; notify(currentActor(),"chestState",id,nil)
  end
 end
 function B.closeChest()
- openChests[player]=nil
+ openChests[currentActor()]=nil
 end
 local function aim(point)
  if typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end
- local char=player.Character; local head=char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
+ local char=currentActor().Character; local head=char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
  if not head or (head.Position-point).Magnitude>27 then return nil end
  local delta=point-head.Position; if delta.Magnitude<.05 then return nil end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={char}; q.IgnoreWater=true
@@ -276,7 +280,7 @@ function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end; return true
+ if openChests[currentActor()]~=id then openChests[currentActor()]=id; chestMilestones(currentActor(),e); notify(currentActor(),"chestOpen",id,ChestRules.copy(ChestRules.contents(e,currentActor()))) end; return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
@@ -293,8 +297,8 @@ function B.place(k,point,options)
  local variant=Kit.items[k]; if variant then k=variant.base end
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
  local hit=aim(point); if not hit then return false end
- local layer=player:GetAttribute("WildsLayer") or "surface"
- local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer,options.height)
+ local layer=currentActor():GetAttribute("WildsLayer") or "surface"
+ local c=Rules.candidate(currentActor().Character,k,hit,options.step,options.inverted==true,layer,options.height)
  if not c then return false end
  local x,z=math.floor(c.p.X/64),math.floor(c.p.Z/64)
  if Layers.underground(layer) then
@@ -325,7 +329,7 @@ function B.place(k,point,options)
 end
 function B.stationCandidate(k,point,options)
  local hit=aim(point); if not hit or type(options)~="table" then return nil end
- return Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,player:GetAttribute("WildsLayer") or "surface")
+ return Rules.candidate(currentActor().Character,k,hit,options.step,options.inverted==true,currentActor():GetAttribute("WildsLayer") or "surface")
 end
 function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
@@ -351,24 +355,24 @@ function B.demolish(point,canDrop,expected)
 end
 local function chest(id)
  local e=type(id)=="string" and records[id]
- if e and openChests[player]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
+ if e and openChests[currentActor()]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
 end
 function B.chestState(id)
- local e=chest(id); return e and ChestRules.contents(e,player)
+ local e=chest(id); return e and ChestRules.contents(e,currentActor())
 end
 function B.transfer(id,bag,options)
  local e=chest(id)
  if not e then return false end
  if e.rewards then
-  if not ChestRules.claim(Items,bag,e,player,options) then return false end
-  Achievements.record(player,"ruin_accessory")
+  if not ChestRules.claim(Items,bag,e,currentActor(),options) then return false end
+  Achievements.record(currentActor(),"ruin_accessory")
   return true
  end
  local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
  local accessory=e.ruin and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
  if not ChestRules.transfer(Items,bag,e.slots,options) then return false end
- if accessory then Achievements.record(player,"ruin_accessory") end
- for who,openedId in pairs(openChests) do if openedId==id and who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
+ if accessory then Achievements.record(currentActor(),"ruin_accessory") end
+ for who,openedId in pairs(openChests) do if openedId==id and who~=currentActor() and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
  return true
 end
 function B.fireFor(who,id)

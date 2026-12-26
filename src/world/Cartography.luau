@@ -1,4 +1,4 @@
--- Server authoritative exploration. Persistent maps belong to the member, not the server.
+-- Exploration belongs to the world. Treasure objectives and previews remain private.
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local Rules=require(RS:WaitForChild("MapRules"))
@@ -32,7 +32,8 @@ local function sample(s,which,ix,iz,preview)
  end
  local k=Rules.put(tiles,ix,iz,color)
  if k then
-  s.dirty[which][k]=true
+  if preview then s.dirty[which][k]=true
+  else for _,peer in pairs(states) do peer.dirty[which][k]=true end end
   if not preview then History.note(record.layout,which,math.floor(x/64),math.floor(z/64),0) end
  end
 end
@@ -40,7 +41,7 @@ local function gateAt(s,which,g,k)
  local x,z
  if which=="surface" then x,z=g.x,g.z else x,z=g.hub.x*4,g.hub.z*4 end
  if Rules.get(s.data[which],math.floor(x/s.data.step),math.floor(z/s.data.step))~=Rules.Unknown and not s.data.gates[which][k] then
-  s.data.gates[which][k]={x,z}; s.gateDirty=true
+  s.data.gates[which][k]={x,z}; for _,peer in pairs(states) do peer.gateDirty=true end
  end
 end
 local function discover(s,which,x,z)
@@ -52,12 +53,10 @@ local function discover(s,which,x,z)
   if dx*dx+dz*dz<=radius*radius then sample(s,which,ix+dx,iz+dz) end
  end end
 end
-function Map.init(r,_,isReady)
- record=r; bounds=r.layout.bounds; ready=isReady
-end
-function Map.add(p,saved)
+local function normalizeMap(saved)
  local data=type(saved.cartography)=="table" and saved.cartography or nil
- if not data or data.version~=1 then
+ if data and data.version~=1 then error("Unsupported map version") end
+ if not data then
   data={version=1,step=Rules.step(math.max((bounds.maxX-bounds.minX+1)*64,(bounds.maxZ-bounds.minZ+1)*64)),surface={},cave={},deep={},gates={surface={},cave={},deep={}}}
  end
  data.deep=data.deep or {}; data.gates=data.gates or {surface={},cave={}}; data.gates.deep=data.gates.deep or {}
@@ -69,10 +68,71 @@ function Map.add(p,saved)
  data.caveGeometry=geometry
  for id in pairs(data.gates.deep) do local x,z=id:match("^deep:(-?%d+):(-?%d+)$"); if not x or not Deep.isOpen(tonumber(x),tonumber(z)) then data.gates.deep[id]=nil end end
  data.treasures=type(data.treasures)=="table" and data.treasures or {}
+ return data
+end
+local function mergeTiles(target,source)
+ for key,tile in pairs(source) do
+  local current=target[key]
+  if not current then target[key]=tile
+  elseif current~=tile then
+   assert(#current==256 and #tile==256,"Invalid exploration tile")
+   local out={}
+   for i=1,256 do
+    local pixel=current:sub(i,i)
+    if pixel==Rules.Unknown then pixel=tile:sub(i,i) end
+    out[i]=pixel
+   end
+   target[key]=table.concat(out)
+  end
+ end
+end
+function Map.init(r,_,isReady)
+ record=r; bounds=r.layout.bounds; ready=isReady
+ local shared=r.sharedMap and normalizeMap({cartography=r.sharedMap})
+ for _,member in pairs(r.members or {}) do
+  if member.cartography then
+   local old=normalizeMap(member)
+   if not shared then shared=table.clone(old)
+   else
+    assert(old.step==shared.step,"Incompatible map resolution")
+    for _,which in ipairs({"surface","cave","deep"}) do
+     mergeTiles(shared[which],old[which])
+     for k,v in pairs(old.gates[which]) do shared.gates[which][k]=v end
+    end
+   end
+   member.treasureState={treasures=old.treasures,activeTreasure=old.activeTreasure}
+   member.cartography=nil
+  end
+ end
+ shared=shared or normalizeMap({})
+ shared.treasures=nil
+ shared.activeTreasure=nil
+ shared.migrated=true
+ r.sharedMap=shared
+end
+function Map.personal(saved)
+ local data=table.clone(record.sharedMap)
+ local personal=saved.treasureState or {}
+ data.treasures=personal.treasures or {}
+ data.activeTreasure=personal.activeTreasure
  saved.cartography=data
+ return data
+end
+function Map.membersForSave(members)
+ local out={}
+ for uid,member in pairs(members) do
+  local m=table.clone(member)
+  if m.cartography then
+   m.treasureState={treasures=m.cartography.treasures,activeTreasure=m.cartography.activeTreasure}
+   m.cartography=nil
+  end
+  out[uid]=m
+ end
+ return out
+end
+function Map.add(p,saved)
+ local data=saved.cartography or Map.personal(saved)
  local s={data=data,preview={surface={},cave={},deep={}},dirty={surface={},cave={},deep={}},gateDirty=true,lastRequest=-10}
- -- Protected generation chunks include undiscovered sites. Only actual
- -- player discovery contributes pixels to the personal map.
  data.migrated=true
  if not data.activeTreasure or not data.treasures[data.activeTreasure] then data.activeTreasure=nil end
  states[p]=s
@@ -170,7 +230,7 @@ function Map.tick()
     local target=g and Vector3.new(g.dx,0,g.dz) or nil
     if p:GetAttribute("WildsDeepExit")~=target then p:SetAttribute("WildsDeepExit",target) end
     -- Always retain the nearest known open exit even outside discovery radius.
-    if g then local k="deep:"..g.cx..":"..g.cz; if not s.data.gates.deep[k] then s.data.gates.deep[k]={g.dx,g.dz}; s.gateDirty=true end end
+    if g then local k="deep:"..g.cx..":"..g.cz; if not s.data.gates.deep[k] then s.data.gates.deep[k]={g.dx,g.dz}; for _,peer in pairs(states) do peer.gateDirty=true end end end
    elseif p:GetAttribute("WildsDeepExit") then p:SetAttribute("WildsDeepExit",nil) end
    if inside(at.X,at.Z,which) then
     discover(s,which,at.X,at.Z)
@@ -183,7 +243,7 @@ function Map.tick()
       if d and (which~="deep" or Deep.isOpen(gx,gz)) then
        local x,z=if which=="deep" then d.dx else d.x,if which=="deep" then d.dz else d.z
        local k="deep:"..gx..":"..gz
-       if Rules.get(s.data[which],math.floor(x/s.data.step),math.floor(z/s.data.step))~=Rules.Unknown and not s.data.gates[which][k] then s.data.gates[which][k]={x,z}; s.gateDirty=true end
+       if Rules.get(s.data[which],math.floor(x/s.data.step),math.floor(z/s.data.step))~=Rules.Unknown and not s.data.gates[which][k] then s.data.gates[which][k]={x,z}; for _,peer in pairs(states) do peer.gateDirty=true end end
       end
      end
     end end

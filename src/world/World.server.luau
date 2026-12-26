@@ -99,6 +99,7 @@ end
 local function notify(player,msg)
 	if player and player.Parent then event:FireClient(player,msg) end
 end
+local initialized=false
 local function save(release)
 	if not acquired or released then return released end
 	local deadline=os.clock()+18
@@ -106,6 +107,11 @@ local function save(release)
 	if saving then return false end
 	if released then return true end
 	saving=true
+	local success,result=xpcall(function()
+	if release and not initialized then
+		released=Store.unlock(ownerId,worldId,token)
+		return released
+	end
 	lastSaveAttempt=os.clock()
 	workspace:SetAttribute("SaveStatus","Salvando...")
 	local revision=survivalRevision
@@ -117,19 +123,22 @@ local function save(release)
  for uid,state in pairs(Achievements.snapshot()) do members[uid]=members[uid] or {}; members[uid].achievements=state end
  local own=members[tostring(ownerId)] or {}
 	for p in pairs(readyPlayers) do local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].flying=p:GetAttribute("WildsFlying")==true; members[uid].gameMode=p:GetAttribute("WildsGameMode") end
- local snapshot={gameMode=workspace:GetAttribute("WildsGameMode"),edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),forestKing=copy(config.forestKing),inventory=copy(own.inventory or config.inventory),members=copy(members),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
-	local callOK,ok=pcall(Store.save,ownerId,worldId,token,snapshot,release)
+ local snapshot={gameMode=workspace:GetAttribute("WildsGameMode"),edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),forestKing=copy(config.forestKing),inventory=copy(own.inventory or config.inventory),members=copy(Cartography.membersForSave(members)),sharedMap=copy(config.sharedMap),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
+	local callOK,ok,expiry=pcall(Store.save,ownerId,worldId,token,snapshot,release)
 	ok=callOK and ok
 	if ok then
 		lastSave=os.clock()
 		savedSurvivalRevision=revision
-		if release then released=true; task.spawn(Directory.remove,ownerId,worldId,game.JobId) else leaseUntil=os.time()+Store.LeaseSeconds end
+		if release then released=true; task.spawn(Directory.remove,ownerId,worldId,game.JobId) else leaseUntil=expiry end
 		workspace:SetAttribute("SaveStatus","Salvo")
 	else
 		workspace:SetAttribute("SaveStatus","Falha ao salvar — tentando novamente")
 	end
-	saving=false
 	return ok==true
+	end,debug.traceback)
+	saving=false
+	if not success then warn("Snapshot failed",result); workspace:SetAttribute("SaveStatus","Falha ao salvar"); return false end
+	return result
 end
 local function returnLobby(player)
 	if transitioning then notify(player,"Aguarde a passagem terminar."); return end
@@ -138,7 +147,7 @@ local function returnLobby(player)
 	if acquired and not released and readyPlayers[player] then
 		capture(player)
 		if not save(false) then
-			closing=false; busy[player]=nil
+			busy[player]=nil
 			notify(player,"Não foi possível salvar. Tente voltar novamente.")
 			return
 		end
@@ -352,7 +361,7 @@ local function loadPlayer(player)
  saved.gameMode=player:GetAttribute("WildsGameMode")
  readyPlayers[player]=true
  Survival.add(player,saved.inventory,saved.hunger)
- members[uid]=saved; saved.achievements=Achievements.add(player,saved.achievements,saved.inventory,saved.cartography)
+ members[uid]=saved; saved.achievements=Achievements.add(player,saved.achievements,saved.inventory,saved.cartography or Cartography.personal(saved))
  Cartography.add(player,saved)
  player.RespawnLocation=spawn
  local first=true
@@ -494,7 +503,6 @@ local function start(player,record)
 			lastPos={pos.X,pos.Y,pos.Z}
 		end
 	end
-	if (changed or caveChanged or deepChanged or ruinsChanged or campsChanged or desertChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
 	local sx,sz=math.floor(pos.X/CHUNK),math.floor(pos.Z/CHUNK)
 	local jobs={}
 	local included={}
@@ -527,6 +535,9 @@ local function start(player,record)
 	if buildY and buildY>floorY then floorY=buildY end
 	spawn.Position=Vector3.new(0,floorY+1,0)
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
+	assert(not closing and not released and os.time()<leaseUntil-5,"World session unavailable")
+	if (changed or caveChanged or deepChanged or ruinsChanged or campsChanged or desertChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end
+	initialized=true
 	workspace:SetAttribute("WorldReady",true)
 	workspace:SetAttribute("SaveStatus","Salvo")
  local lastGrowth=0
@@ -613,7 +624,15 @@ local function start(player,record)
 	task.spawn(function()
 		while not released do
 			task.wait(2)
-			if not closing and not saving and not transitioning and os.clock()-lastSave>=AUTOSAVE_SECONDS and os.clock()-lastSaveAttempt>=15 then for p in pairs(readyPlayers) do capture(p) end; save(false) end
+			if not released and not closing and not saving and os.time()>=leaseUntil then
+    closing=true
+    released=true
+    workspace:SetAttribute("WorldReady",false)
+    task.spawn(Directory.remove,ownerId,worldId,game.JobId)
+    for _,p in ipairs(Players:GetPlayers()) do p:Kick("A sessão de salvamento expirou. Entre novamente pelo lobby.") end
+    break
+   end
+   if not released and not closing and not saving and (not transitioning or os.time()>=leaseUntil-90) and (os.clock()-lastSave>=AUTOSAVE_SECONDS or os.time()>=leaseUntil-120) and os.clock()-lastSaveAttempt>=15 then for p in pairs(readyPlayers) do capture(p) end; save(false) end
 		end
 	end)
  task.spawn(function() while not released do publish(); task.wait(12) end end)
@@ -629,7 +648,7 @@ local function added(player)
   joining[player]=true
   local deadline=os.clock()+90
   while starting and os.clock()<deadline and player.Parent and not released do task.wait(.25) end
-  if not config or not workspace:GetAttribute("WorldReady") or closing or released or not Directory.allowed(player,ownerId,config.settings) then joining[player]=nil; deny(player,"Você não tem acesso a este mundo."); if acquired and not released and not starting and next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) end; return end
+  if starting or not config or not workspace:GetAttribute("WorldReady") or closing or released or not Directory.allowed(player,ownerId,config.settings) then joining[player]=nil; deny(player,"Você não tem acesso a este mundo."); if acquired and not released and not starting and next(readyPlayers)==nil and next(joining)==nil then closing=true; save(true) end; return end
   if player.Parent then
    local ok,err=pcall(loadPlayer,player); if not ok then readyPlayers[player]=nil; Survival.remove(player); warn("Member spawn:",err); deny(player,"Falha ao carregar jogador.") end
   end
@@ -648,11 +667,12 @@ local function added(player)
  if not worldId then starting=false; joining[player]=nil; deny(player,"Mundo inválido."); return end
 	local record,err=Store.acquire(ownerId,worldId,token)
 	if not record then
+		deny(player,err or "Mundo indisponível.")
 		workspace:SetAttribute("GenerationStatus",err or "Mundo indisponível.")
 		starting=false; joining[player]=nil
 		return
 	end
-	acquired=true; leaseUntil=os.time()+Store.LeaseSeconds
+	acquired=true; leaseUntil=record.lease.expires
 	config=record; members=record.members or {}; lastPos=copy(record.position); layer=record.layer or "surface"; baseTime=record.playTime or 0; sessionStart=os.time()
 	Edits.init(record.edits,Store.MaxEdits,record.treeTiles,record.clearedStumps,record.plantedTrees)
 	if not player.Parent then starting=false; joining[player]=nil; closing=true; save(true); return end
@@ -660,6 +680,7 @@ local function added(player)
  starting=false; joining[player]=nil
  if ok and not workspace:GetAttribute("WorldReady") then closing=true; save(true); return end
 	if not ok then
+		closing=true; initialized=false
 		warn("World generation failed:",failure)
 		workspace:SetAttribute("GenerationStatus","Falha ao gerar terreno. Volte ao lobby.")
 		workspace:SetAttribute("GenerationError",string.sub(tostring(failure),1,350))

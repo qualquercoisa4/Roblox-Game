@@ -1,5 +1,5 @@
--- One bounded document per owner; all mutations are atomic UpdateAsync operations.
--- World data and the session lease live together, preventing stale writers.
+-- Owner index holds leases and lobby metadata. Only publish fully written snapshots.
+-- Legacy inline records migrate on their first successful save.
 local DSS=game:GetService("DataStoreService")
 local RunService=game:GetService("RunService")
 local Http=game:GetService("HttpService")
@@ -16,37 +16,73 @@ Store.GeneratorVersion=Versions.Current
 local studio={}
 local function key(owner) return "u_"..tostring(owner) end
 local function normalize(doc)
-	if type(doc)~="table" then doc={schema=1,worlds={}} end
-	if doc.schema~=1 or type(doc.worlds)~="table" then error("Unsupported save schema") end
+	if doc==nil then doc={schema=1,worlds={}} end
+	if type(doc)~="table" or doc.schema~=1 or type(doc.worlds)~="table" then error("Unsupported save schema") end
 	return doc
 end
+local function clone(v)
+ if type(v)~="table" then return v end
+ local out={}
+ for k,value in pairs(v) do out[k]=clone(value) end
+ return out
+end
+local function checkSize(value)
+ local bytes=#Http:JSONEncode(value)
+ if bytes>4194304 then error("World storage limit: "..bytes) end
+ if bytes>3500000 then warn("World storage near limit",bytes) end
+ return value
+end
+local function budget(kind)
+ local deadline=os.clock()+2
+ while DSS:GetRequestBudgetForRequestType(kind)<1 and os.clock()<deadline do task.wait(.2) end
+end
+local function retry(kind,fn)
+ local err
+ for i=1,3 do
+  local ok,result=pcall(function()
+   if not RunService:IsStudio() then budget(kind) end
+   return fn()
+  end)
+  if ok then return true,result end
+  err=result
+  if i<3 then task.wait(i) end
+ end
+ warn("World storage request failed",err)
+ return false
+end
+local function read(k)
+ return retry(Enum.DataStoreRequestType.GetAsync,function()
+  if RunService:IsStudio() then return clone(studio[k]) end
+  local options=Instance.new("DataStoreGetOptions")
+  options.UseCache=false
+  return db:GetAsync(k,options)
+ end)
+end
+local function discard(k)
+ if not k or not k:match("^s_[%x%-]+$") then return end
+ if RunService:IsStudio() then studio[k]=nil; return end
+ task.spawn(function()
+  retry(Enum.DataStoreRequestType.SetIncrementAsync,function() db:RemoveAsync(k) end)
+ end)
+end
 local function update(owner,callback)
-	if RunService:IsStudio() then
-		local doc=normalize(studio[owner])
-		local result=callback(doc)
-		if result then studio[owner]=result end
-		return true
-	end
-	local err
-	for i=1,3 do
-		local ok,result=pcall(function()
-			return db:UpdateAsync(key(owner),function(doc) return callback(normalize(doc)) end)
-		end)
-		if ok then return true end
-		err=result
-		if i<3 then task.wait(i) end
-	end
-	warn("World store update failed",err)
-	return false
+ return retry(Enum.DataStoreRequestType.UpdateAsync,function()
+  local function transform(doc)
+   local result=callback(normalize(doc))
+   if result then return checkSize(result) end
+   return nil
+  end
+  if RunService:IsStudio() then
+   local result=transform(clone(studio[key(owner)]))
+   if result then studio[key(owner)]=clone(result) end
+   return result
+  end
+  return db:UpdateAsync(key(owner),transform)
+ end)
 end
 function Store.list(owner)
-	local ok,doc
-	if RunService:IsStudio() then ok,doc=true,studio[owner]
-	else ok,doc=pcall(function()
-		local options=Instance.new("DataStoreGetOptions"); options.UseCache=false
-		return db:GetAsync(key(owner),options)
-	end) end
-	if not ok then return nil,"Falha ao carregar mundos." end
+ local ok,doc=read(key(owner))
+ if not ok or not pcall(normalize,doc) then return nil,"Falha ao carregar mundos." end
 	local result={}
 	for id,w in pairs(normalize(doc).worlds) do
 		table.insert(result,{id=id,name=w.name,size=w.size,created=w.created,lastPlayed=w.lastPlayed,playTime=w.playTime or 0,settings=Directory.settings(w.settings),freeWorld=w.freeWorld==true,active=type(w.lease)=="table" and w.lease.expires>os.time()})
@@ -87,16 +123,29 @@ function Store.configure(owner,id,settings,keep)
  return ok and accepted
 end
 function Store.delete(owner,id)
+ local obsolete
 	local reason
 	local ok=update(owner,function(doc)
 		reason=nil
 		local w=doc.worlds[id]
 		if not w then return nil end
 		if w.lease and w.lease.expires>os.time() then reason="O mundo está aberto em outro servidor."; return nil end
+		obsolete=w.snapshotKey
 		doc.worlds[id]=nil
 		return doc
 	end)
+	if ok and not reason then discard(obsolete) end
 	return ok and not reason,reason or (not ok and "Falha ao excluir mundo." or nil)
+end
+local sessions={}
+function Store.unlock(owner,id,token)
+ sessions[token]=nil
+ return update(owner,function(doc)
+  local w=doc.worlds[id]
+  if not w or not w.lease or w.lease.token~=token then return nil end
+  w.lease=nil
+  return doc
+ end)
 end
 function Store.acquire(owner,id,token)
 	local record,reason
@@ -106,22 +155,35 @@ function Store.acquire(owner,id,token)
 		if not w or w.owner~=owner then reason="Mundo não encontrado."; return nil end
 		local now=os.time()
 		if w.lease and w.lease.token~=token and w.lease.expires>now then reason="Mundo aberto em outro servidor. Tente novamente."; return nil end
-		if not Versions.supports(w.generator) then reason="Versão do gerador incompatível."; return nil end
+		if not Versions.supports(w.sourceGenerator or w.generator) then reason="Versão do gerador incompatível."; return nil end
 		w.lease={token=token,expires=now+Store.LeaseSeconds}
 		w.lastPlayed=now
 		record=w
 		return doc
 	end)
 	if not ok then return nil,"Falha ao carregar os dados." end
-	return record,reason
+ if record and record.snapshotKey then
+  local loaded,data=read(record.snapshotKey)
+  if not loaded or type(data)~="table" or data.owner~=owner or data.worldId~=id or data.generator~=record.sourceGenerator or type(data.edits)~="table" or type(data.layout)~="table" then
+   Store.unlock(owner,id,token)
+   return nil,"Dados do mundo indisponíveis. Tente novamente."
+  end
+  data.settings=record.settings
+  data.lease=record.lease
+  data.lastPlayed=record.lastPlayed
+  record=data
+ end
+ if record then record.worldId=id; sessions[token]=clone(record) end
+ return record,reason
 end
 function Store.save(owner,id,token,snapshot,release)
-	local accepted=false
-	local ok=update(owner,function(doc)
-		accepted=false
-		local w=doc.worlds[id]
-		if not w or not w.lease or w.lease.token~=token then return nil end
-		local now=os.time()
+ local base=sessions[token]
+ if not base or base.owner~=owner or (base.worldId and base.worldId~=id) then return false end
+ local w=clone(base)
+ local now=os.time()
+ w.worldId=id
+ if snapshot.sharedMap then w.sharedMap=snapshot.sharedMap end
+ w.lease=nil
 		w.edits=snapshot.edits; w.position=snapshot.position
 		if snapshot.layout then w.layout=snapshot.layout end
   if snapshot.forestKing then w.forestKing=snapshot.forestKing end
@@ -173,10 +235,55 @@ function Store.save(owner,id,token,snapshot,release)
   end
   if snapshot.health then w.health=snapshot.health end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
-		w.lease=if release then nil else {token=token,expires=now+Store.LeaseSeconds}
-		accepted=true
-		return doc
-	end)
-	return ok and accepted
+ local k="s_"..Http:GenerateGUID(false)
+ local written=retry(Enum.DataStoreRequestType.SetIncrementAsync,function()
+  checkSize(w)
+  if RunService:IsStudio() then studio[k]=clone(w) else db:SetAsync(k,w) end
+ end)
+ if not written then return false end
+ local accepted,obsolete,expiry,alreadyPublished
+ local ok=update(owner,function(doc)
+  accepted=false
+  local current=doc.worlds[id]
+  if not current or current.owner~=owner then return nil end
+  -- A timeout can hide a successful commit, including the final release.
+  if current.snapshotKey==k then
+   alreadyPublished=true
+   accepted=release or (current.lease and current.lease.token==token)
+   expiry=current.lease and current.lease.expires
+   return nil
+  end
+  if not current.lease or current.lease.token~=token or current.lease.expires<=os.time() then return nil end
+  obsolete=current.snapshotKey
+  expiry=os.time()+Store.LeaseSeconds
+  -- Older servers reject generator 0 instead of loading an empty world.
+  local index={owner=owner,name=w.name,size=w.size,created=w.created,lastPlayed=now,
+   playTime=w.playTime,settings=current.settings,freeWorld=w.freeWorld,
+   generator=0,sourceGenerator=w.generator,snapshotKey=k}
+  if not release then index.lease={token=token,expires=expiry} end
+  doc.worlds[id]=index
+  accepted=true
+  return doc
+ end)
+ if not ok then
+  -- Recover an acknowledged snapshot after repeated timeouts. Leave ambiguous keys intact.
+  local loaded,doc=read(key(owner))
+  if loaded and type(doc)=="table" and type(doc.worlds)=="table" then
+   local current=doc.worlds[id]
+   if current and current.snapshotKey==k and (release or (current.lease and current.lease.token==token)) then
+    if release then sessions[token]=nil else sessions[token]=w end
+    discard(obsolete)
+    return true,current.lease and current.lease.expires
+   end
+  end
+  return false
+ end
+ if not accepted then
+  if not alreadyPublished then discard(k) end
+  return false
+ end
+ if release then sessions[token]=nil else sessions[token]=w end
+ discard(obsolete)
+ return true,expiry
 end
 return Store

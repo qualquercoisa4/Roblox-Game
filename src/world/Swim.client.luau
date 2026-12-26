@@ -5,6 +5,8 @@ local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
 local UIS=game:GetService("UserInputService")
 local Water=require(RS:WaitForChild("WaterSurface"))
+local Combat=require(RS:WaitForChild("CombatRules"))
+local remote=RS:WaitForChild("SurvivalEvent")
 local player=Players.LocalPlayer
 local char,hum,root,attach,velocity,orientation,track
 local swimming=false
@@ -12,6 +14,8 @@ local nextSample=0
 local surface,depth
 local suppressUntil=0
 local sliding
+local impact,impactUntil,lastImpactStamp=nil,0,-math.huge
+local IMPACT_TIME=.22
 local iceRay=RaycastParams.new(); iceRay.FilterType=Enum.RaycastFilterType.Exclude; iceRay.RespectCanCollide=true
 local function stop()
  if velocity then velocity:Destroy(); velocity=nil end
@@ -23,6 +27,7 @@ local function stop()
 end
 local function bind(c)
  stop(); char=c
+ impact=nil; impactUntil=0; lastImpactStamp=-math.huge
  hum=c and c:FindFirstChildOfClass("Humanoid")
  root=c and c:FindFirstChild("HumanoidRootPart")
  nextSample=0
@@ -58,6 +63,39 @@ end
 player.CharacterAdded:Connect(bind)
 player.CharacterRemoving:Connect(function(c) if c==char then bind(nil) end end)
 if player.Character then bind(player.Character) end
+-- Only the server can send this event. Health and the hit remain server-owned;
+-- this player applies the impulse to their own locally simulated character.
+remote.OnClientEvent:Connect(function(kind,c,dir,speed,lift,stamp)
+ if kind~="playerImpact" or c~=player.Character or typeof(dir)~="Vector3" or type(speed)~="number" or type(lift)~="number" or type(stamp)~="number" then return end
+ if c~=char then bind(c) end
+ if speed~=speed or lift~=lift or stamp~=stamp or stamp<lastImpactStamp or workspace:GetServerTimeNow()-stamp>1.5 then return end
+ local horizontal=Vector3.new(dir.X,0,dir.Z)
+ if horizontal.Magnitude<.05 or horizontal.Magnitude~=horizontal.Magnitude then return end
+ lastImpactStamp=stamp
+ impact={character=c,dir=horizontal.Unit,speed=math.clamp(speed,0,36),lift=math.clamp(lift,0,24),age=0}
+ impactUntil=os.clock()+IMPACT_TIME+.08
+end)
+local function tickImpact(dt)
+ local hit=impact
+ if not hit or hit.character~=char or root.Anchored or char:GetAttribute("WildsKingGrabbed") then impact=nil; return end
+ local velocity=root.AssemblyLinearVelocity
+ if not hit.remaining then
+  local horizontal,vertical=Combat.impactDelta(velocity,hit.dir,hit.speed,hit.lift)
+  local reverse=math.min(horizontal,math.max(0,-velocity:Dot(hit.dir)))
+  -- Reverse incoming momentum and apply most of the push immediately. The
+  -- remainder eases out over the next fraction of a second.
+  local initial=reverse+(horizontal-reverse)*.66
+  hit.remaining=horizontal-initial
+  root:ApplyImpulse((hit.dir*initial+Vector3.yAxis*vertical)*root.AssemblyMass)
+ end
+ local previous=hit.age
+ hit.age=math.min(IMPACT_TIME,previous+math.max(0,dt))
+ local weight=Combat.impactEase(hit.age/IMPACT_TIME)-Combat.impactEase(previous/IMPACT_TIME)
+ local along=root.AssemblyLinearVelocity:Dot(hit.dir)
+ local change=math.max(0,math.min(hit.remaining*weight,46-along))
+ if change>.001 then root:ApplyImpulse(hit.dir*change*root.AssemblyMass) end
+ if hit.age>=IMPACT_TIME then impact=nil end
+end
 UIS.JumpRequest:Connect(function()
  if not swimming or not root or not depth or depth>7 then return end
  local v=root.AssemblyLinearVelocity
@@ -70,14 +108,23 @@ Run.PreSimulation:Connect(function(dt)
  hum=hum or char:FindFirstChildOfClass("Humanoid")
  root=root or char:FindFirstChild("HumanoidRootPart")
  local layer=player:GetAttribute("WildsLayer")
- if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsFlying") or (layer~="surface" and layer~="cave") then
+ if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsFlying") then
+  if swimming then stop() end
+  impact=nil; impactUntil=0; sliding=nil; return
+ end
+ -- Process combat before the water/ice layer check: deep caves use impacts too.
+ -- Swimming constraints are temporarily removed; walking input is untouched.
+ local free=player:GetAttribute("WildsGameMode")=="free"
+ if free then impact=nil; impactUntil=0 end
+ if not free and (impact or os.clock()<impactUntil or (char:GetAttribute("WildsImpactUntil") or 0)>workspace:GetServerTimeNow()) then
+  if swimming then stop() end
+  sliding=nil; nextSample=0
+  if impact then tickImpact(dt) end
+  return
+ end
+ if layer~="surface" and layer~="cave" then
   if swimming then stop() end
   sliding=nil; return
- end
- -- Do not let swimming constraints or the ice controller erase a combat impulse.
- if (char:GetAttribute("WildsImpactUntil") or 0)>workspace:GetServerTimeNow() then
-  if swimming then stop() end
-  sliding=nil; nextSample=0; return
  end
  if os.clock()>=nextSample then
   nextSample=os.clock()+.08

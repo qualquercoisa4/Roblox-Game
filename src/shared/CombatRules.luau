@@ -47,6 +47,19 @@ C.Impact={
  snowball={11,7},crystal={19,9},mummy={24,12},rockfall={19,10},
  arrow={12,7},magic={15,8},slash={17,9},melee={16,8},dagger={10,6},maul={25,12},
 }
+-- Shared calculation uses the velocity of the character's actual physics owner.
+function C.impactDelta(velocity,dir,speed,lift)
+ local along=velocity:Dot(dir)
+ local desired=math.min(46,math.max(along+speed,speed))
+ local horizontal=math.max(0,desired-along)
+ local vertical=math.max(0,math.min(lift,27-velocity.Y))
+ return horizontal,vertical
+end
+-- Remaining horizontal impulse is distributed over the short impact window.
+function C.impactEase(t)
+ t=math.clamp(t,0,1)
+ return 1-(1-t)^2
+end
 -- Use one shared implementation for both normal monsters and PvP.
 function C.damageImpact(hum,damage,origin,push,lift,direction)
  if not hum or hum.Health<=0 or damage<=0 then return 0 end
@@ -69,16 +82,19 @@ function C.damageImpact(hum,damage,origin,push,lift,direction)
  local dir=flat.Unit
  local stamp=workspace:GetServerTimeNow()
  local factor=C.pushFactor(character,stamp)
- local speed=push*factor
- local velocity=root.AssemblyLinearVelocity
- local along=velocity:Dot(dir)
- -- Cancel momentum toward the attacker, then push away. Cap repeated boosts
- -- so overlapping hits cannot turn a character into an uncontrolled projectile.
- local desired=math.min(46,math.max(along+speed,speed*.65))
- local horizontal=math.max(0,desired-along)
- local vertical=math.max(0,math.min((lift or 0)*factor,27-velocity.Y))
- character:SetAttribute("WildsImpactUntil",stamp+.24)
- root:ApplyImpulse((dir*horizontal+Vector3.yAxis*vertical)*root.AssemblyMass)
+ local speed=math.clamp(push*factor,0,36)
+ local upward=math.clamp((lift or 0)*factor,0,24)
+ character:SetAttribute("WildsImpactUntil",stamp+.32)
+ local event=game:GetService("ReplicatedStorage"):FindFirstChild("SurvivalEvent")
+ local ok,owner=pcall(function() return root:GetNetworkOwner() end)
+ -- A player normally simulates their own character. Send exactly one approved
+ -- impact to that client; a server-owned assembly uses the server fallback.
+ if event and event:IsA("RemoteEvent") and player.Parent and (not ok or owner==player) then
+  event:FireClient(player,"playerImpact",character,dir,speed,upward,stamp)
+ else
+  local horizontal,vertical=C.impactDelta(root.AssemblyLinearVelocity,dir,speed,upward)
+  root:ApplyImpulse((dir*horizontal+Vector3.yAxis*vertical)*root.AssemblyMass)
+ end
  return dealt
 end
 function C.profileImpact(hum,damage,origin,profile,direction)

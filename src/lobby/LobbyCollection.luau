@@ -14,11 +14,6 @@ local tile=UI.tile
 local gold=UI.brass
 local mint=Color3.fromRGB(166,203,162)
 local cream=UI.cream
-local function outline(obj,color)
- local edge=Instance.new("UIStroke")
- edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
- edge.Color=color; edge.Transparency=.32; edge.Parent=obj
-end
 local function watch(p)
  local current
  local function update()

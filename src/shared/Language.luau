@@ -4,6 +4,7 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["Equipamento"]={"Equipment","Equipo"},
  ["Faça uma cama no tear e coloque-a no chão"]={"Place a bed made at the loom","Coloca una cama hecha en el telar"},
  ["Clique na cama para salvar seu renascimento"]={"Click the bed to set your respawn point","Pulsa la cama para guardar tu reaparición"},
  ["Coloque uma poltrona feita no tear"]={"Place an armchair made at the loom","Coloca un sillón hecho en el telar"},

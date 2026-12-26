@@ -33,7 +33,7 @@ local function text(parent,value,size,pos,fontSize,button,customBorder)
 	o.Font=if button then UI.action elseif fontSize>=20 then UI.title else UI.body; o.TextSize=fontSize; o.TextWrapped=true; o.Text=value
 	o.BorderSizePixel=0; o.Parent=parent
 	if button then
-		round(o,8); UI.relief(o,false)
+		round(o,8)
 		if not customBorder then Motion.button(o) end
 	end
 	return o
@@ -42,7 +42,7 @@ local panel=Instance.new("Frame")
 panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.87,.91)
 panel.BackgroundColor3=UI.paper; panel.BackgroundTransparency=0; panel.Active=true; panel.Visible=false; panel.Parent=gui
-round(panel,8); UI.binding(panel)
+round(panel,8)
 panel.BorderSizePixel=0
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(630,410); limit.Parent=panel
 local title=text(panel,"",UDim2.new(1,-60,.14,0),UDim2.fromOffset(14,0),24,false); title.TextXAlignment=Enum.TextXAlignment.Left; title.Font=UI.title; title.TextColor3=UI.brass
@@ -153,21 +153,23 @@ local function glyph(parent,kind,color)
  end
 end
 local function difficultyUI()
- local cfg=Difficulty.get(difficulty); local c=Color3.fromRGB(table.unpack(cfg.rgb))
- descriptions.Text=cfg.description; descriptions.TextColor3=c
+ local cfg=Difficulty.get(difficulty)
+ descriptions.Text=cfg.description; descriptions.TextColor3=UI.cream
  for id,b in pairs(dButtons) do
   local active=id==difficulty
-  local col=b.Selection.Color
-  Motion.tween(b,.15,{BackgroundColor3=if active then col:Lerp(Color3.fromRGB(25,29,32),.55) else Color3.fromRGB(45,43,39)})
-  Motion.tween(b.Selection,.16,{Thickness=if active then 2.5 else 1,Transparency=if active then 0 else .5})
+  b.Caption.Font=if active then UI.title else UI.body
+  b.Caption.TextColor3=if active then UI.cream else UI.muted
+  b.Check.Visible=active
+  Motion.tween(b,.12,{BackgroundColor3=if active then UI.moss else UI.tile})
  end
 end
 for i,id in ipairs(Difficulty.Order) do
  local cfg=Difficulty.get(id); local color=Color3.fromRGB(table.unpack(cfg.rgb)); local x=(i-1)%2; local y=math.floor((i-1)/2)
  local b=text(difficultyForm,"",UDim2.fromScale(.485,.19),UDim2.fromScale(x*.515,.17+y*.205),13,true,true)
- local caption=text(b,cfg.name,UDim2.new(1,-40,1,0),UDim2.fromOffset(35,0),13,false); caption.TextColor3=color
+ local caption=text(b,cfg.name,UDim2.new(1,-58,1,0),UDim2.fromOffset(35,0),15,false); caption.Name="Caption"; caption.TextScaled=true
+ local cap=Instance.new("UITextSizeConstraint"); cap.MaxTextSize=16; cap.Parent=caption
+ local check=text(b,"✓",UDim2.new(0,21,1,0),UDim2.new(1,-23,0,0),17,false); check.Name="Check"
  glyph(b,cfg.icon,color)
- local stroke=Instance.new("UIStroke"); stroke.Name="Selection"; stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; stroke.Color=color; stroke.Parent=b
  dButtons[id]=b; b.Activated:Connect(function() difficulty=id; difficultyUI() end)
 end
 local backDifficulty=text(difficultyForm,"Voltar",UDim2.fromScale(.32,.18),UDim2.fromScale(0,.82),13,true)
@@ -239,7 +241,6 @@ local function loadingScreen(worldName)
 	local g=Instance.new("ScreenGui")
 	g.IgnoreGuiInset=true; g.DisplayOrder=100; g.ResetOnSpawn=false
 	local f=Instance.new("Frame"); f.Size=UDim2.fromScale(1,1); f.BackgroundColor3=UI.ink; f.Parent=g
-	Motion.trail(f,UDim2.fromScale(.5,.77))
 	text(f,"BLANK WILDS",UDim2.fromScale(.9,.10),UDim2.fromScale(.05,.27),24,false)
 	text(f,worldName,UDim2.fromScale(.9,.18),UDim2.fromScale(.05,.39),32,false):SetAttribute("WildsNoTranslate",true)
 	text(f,"Preparando o mundo...",UDim2.fromScale(.9,.12),UDim2.fromScale(.05,.60),18,false)

@@ -51,7 +51,7 @@ function Art.attach(b,kind,mode,captionHeight,maxFont)
  caption.Name="ShortcutCaption"; caption.BackgroundTransparency=1; caption.BorderSizePixel=0; caption.Active=false
  caption.AutoLocalize=false; caption:SetAttribute("WildsNoTranslate",true)
  caption.Font=Enum.Font.SourceSansBold; caption.TextColor3=Style.cream; caption.TextStrokeColor3=Color3.new(.05,.045,.035)
- caption.TextStrokeTransparency=.05; caption.TextScaled=true; caption.TextWrapped=false
+ caption.TextStrokeTransparency=if mode=="inline" then 1 else .43; caption.TextScaled=true; caption.TextWrapped=false
  caption.ZIndex=b.ZIndex+2; caption.Parent=b
  local lim=Instance.new("UITextSizeConstraint"); lim.MinTextSize=8; lim.MaxTextSize=maxFont; lim.Parent=caption
  local function layout()

@@ -1,3 +1,9 @@
+# 0.1.90 — Simplified lobby and survival interface
+
+- Private Devlog only. Removed decorative frames, corner brackets, tab underlines, button bevels, animated shine and loading ornaments. Kept progress indicators, achievement dependencies and controller focus.
+- World selection uses the game illustrations on one background. Inventory tabs are grouped together. Hotbar selection lifts the item, recipe lists emphasize ingredients, and the wake action uses a single label.
+- Reviewed Xbox Accessibility Guideline 101, Game Accessibility Guidelines on color cues and Nielsen Norman Group guidance on visual hierarchy. Local Luau compilation and a source audit passed. Live mobile, desktop and controller review pending.
+
 # 0.1.89 — Roof joints, interface and Collections
 
 - Private Devlog only. Wooden decks now fill their structural depth across the full span, including saved builds. Pillars snap to the underside within 0.35 studs. The old thin roof mesh is bypassed.

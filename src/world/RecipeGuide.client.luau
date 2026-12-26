@@ -33,11 +33,9 @@ end
 local dim=Instance.new("TextButton"); dim.Name="Shade"; dim.Text=""; dim.AutoButtonColor=false; dim.BackgroundColor3=C.shade; dim.BackgroundTransparency=.17; dim.Size=UDim2.fromScale(1,1); dim.Modal=true; dim.Parent=gui
 local panel=frame(dim,"Book",UDim2.fromScale(.5,.5),UDim2.new(.92,0,.90,0),C.base); panel.AnchorPoint=Vector2.new(.5,.5)
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(1020,640); limit.Parent=panel
-UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass)
 local title=label(panel,Lang.text("Livro de Receitas"),UDim2.fromOffset(15,5),UDim2.new(1,-74,0,32),23,C.gold); title.Font=UI.title
 local close=button(panel,"×",UDim2.new(1,-43,0,7),UDim2.fromOffset(34,30)); close.TextSize=22
 local left=frame(panel,"Materials",UDim2.fromOffset(12,45),UDim2.new(.34,-14,1,-57),C.panel)
-UI.rule(panel,UDim2.new(.34,-1,0,45),UDim2.new(0,1,1,-57),UI.edge)
 local right=frame(panel,"Recipes",UDim2.new(.34,5,0,45),UDim2.new(.66,-17,1,-57),C.panel)
 label(left,Lang.text("Seus itens"),UDim2.fromOffset(9,4),UDim2.new(1,-18,0,24),14,C.gold)
 local heading=label(right,Lang.text("Selecione um material"),UDim2.fromOffset(10,4),UDim2.new(1,-20,0,25),15,C.gold)

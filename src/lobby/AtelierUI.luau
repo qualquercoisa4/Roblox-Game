@@ -33,10 +33,6 @@ local function rect(parent,x,y,w,h,color,r,class)
  q.Parent=parent
  return q
 end
-local function rim(obj,col,opacity)
- local s=Instance.new("UIStroke"); s.Color=col; s.Transparency=opacity or .5
- s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; s.Parent=obj
-end
 local function fade(obj,a,b,angle)
  local g=Instance.new("UIGradient"); g.Color=ColorSequence.new(a,b); g.Rotation=angle or 90; g.Parent=obj
  return g
@@ -83,7 +79,6 @@ shade.Size=UDim2.fromScale(1,1); shade.BackgroundTransparency=.17; shade.Active=
 local paper=rect(shade,0,0,1,1,ink,18)
 paper.AnchorPoint=Vector2.new(.5,.5); paper.Position=UDim2.fromScale(.5,.5)
 local scale=Instance.new("UIScale"); scale.Parent=paper
-Style.rule(paper,U(0,0),UDim2.new(1,0,0,3),gold)
 local root=rect(paper,0,0,1,1)
 local data,onExit,pack
 local category,boxIndex,bag=1,nil,false
@@ -229,7 +224,7 @@ local function inspect(item,paid)
  label(reveal,item.name,14,B-130,W-28,35,28,cream)
  label(reveal,item.target,12,B-95,W-24,23,16,color)
  local slot=rect(reveal,W-181,8,116,40,ink,10)
- rim(slot,mint); label(slot,"Inventário",0,0,116,40,16,mint)
+ label(slot,"Inventário",0,0,116,40,16,mint)
  if not paid then slot.Visible=false end
  local yaw,drag=0,nil
  local track=input.InputBegan:Connect(function(io)

@@ -17,7 +17,6 @@ local Language=require(RS:WaitForChild("Language"))
 local C={bg=UI.ink,panel=UI.paper,edge=UI.edge,gold=UI.brass,text=UI.cream,muted=UI.muted,locked=UI.recess,active=Color3.fromRGB(98,80,47),done=UI.moss}
 local gui=Instance.new("ScreenGui"); gui.Name="AchievementsHUD"; gui.ResetOnSpawn=false; gui.DisplayOrder=25; gui.Parent=player:WaitForChild("PlayerGui")
 local function round(o,r) UI.square(o) end
-local function stroke(o,col,width) local u=Instance.new("UIStroke"); u.Color=col; u.Thickness=width or 1; u.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; u.Parent=o; return u end
 local function frame(p,size,pos,color,z)
  local f=Instance.new("Frame"); f.Size=size; f.Position=pos; f.BackgroundColor3=color; f.BorderSizePixel=0; f.ZIndex=z or 1; f.Parent=p; return f
 end
@@ -30,7 +29,7 @@ end
 -- The header always opens the achievement tree; a separate arrow folds the tracker.
 local expanded=not UIS.TouchEnabled
 local tracker=frame(gui,UDim2.fromOffset(if expanded then 190 else 112,if expanded then 76 else 30),UDim2.new(1,-13,0,58),C.bg,3)
-tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5); UI.rule(tracker,UDim2.fromOffset(0,0),UDim2.new(1,0,0,2),UI.brass,4)
+tracker.Name="ObjectiveTracker"; tracker.AnchorPoint=Vector2.new(1,0); tracker.BackgroundTransparency=.08; tracker.ClipsDescendants=true; round(tracker,5)
 local openTree=button(tracker,"Objetivos",UDim2.new(1,-34,0,30),UDim2.fromOffset(0,0),5)
 openTree.BackgroundTransparency=1; openTree.TextSize=11; openTree.TextColor3=C.gold; openTree.TextXAlignment=Enum.TextXAlignment.Center
 Art.attach(openTree,"medal","inline",0,13)
@@ -65,10 +64,10 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTracker)
 player:GetAttributeChangedSignal("WildsMapExpanded"):Connect(layoutTracker)
 setExpanded(expanded)
 local shade=frame(gui,UDim2.fromScale(1,1),UDim2.fromScale(0,0),Color3.fromRGB(10,14,10),10); shade.BackgroundTransparency=.2; shade.Active=true; shade.Visible=false
-local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10); UI.binding(panel)
+local panel=frame(shade,UDim2.fromScale(.94,.92),UDim2.fromScale(.5,.5),C.bg,11); panel.AnchorPoint=Vector2.new(.5,.5); round(panel,10)
 local max=Instance.new("UISizeConstraint"); max.MaxSize=Vector2.new(980,620); max.Parent=panel
-local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=UI.title; heading.TextColor3=UI.brass; heading.TextSize=23
-local total=text(panel,"0 / "..#Rules.nodes,UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.gold
+local heading=text(panel,"Conquistas",UDim2.new(.48,0,0,32),UDim2.fromOffset(12,2),20,12); heading.TextXAlignment=Enum.TextXAlignment.Left; heading.Font=UI.title; heading.TextColor3=UI.cream; heading.TextSize=23
+local total=text(panel,"0 / "..#Rules.nodes,UDim2.new(.24,0,0,30),UDim2.new(.46,0,0,4),12,12); total.TextColor3=C.muted
 local close=button(panel,"×",UDim2.fromOffset(35,30),UDim2.new(1,-42,0,4),14); close.TextSize=22
 local auto=button(panel,"Fixar próximo: Sim",UDim2.new(.48,-12,0,28),UDim2.fromOffset(12,36),14); auto.TextSize=11
 local minus=button(panel,"−",UDim2.fromOffset(32,28),UDim2.new(1,-78,0,36),14); minus.TextSize=19
@@ -90,16 +89,11 @@ local progress=frame(detail,UDim2.new(1,-18,0,5),UDim2.new(0,9,.76,0),C.locked,1
 local progressFill=frame(progress,UDim2.fromScale(0,1),UDim2.fromScale(0,0),C.gold,14); round(progressFill,2)
 local pin=button(detail,"Fixar objetivo",UDim2.new(1,-18,.18,-4),UDim2.new(0,9,.81,0),14)
 for _,b in ipairs({toggleTracker,close,auto,minus,plus,pin}) do Motion.button(b) end
-local toast=frame(gui,UDim2.fromOffset(186,38),UDim2.fromOffset(12,if UIS.TouchEnabled then 112 else 81),C.bg,8); toast.AnchorPoint=Vector2.new(0,0); toast.Visible=false; round(toast,8); stroke(toast,C.gold,1.5)
+local toast=frame(gui,UDim2.fromOffset(186,38),UDim2.fromOffset(12,if UIS.TouchEnabled then 112 else 81),C.bg,8); toast.AnchorPoint=Vector2.new(0,0); toast.Visible=false; round(toast,8)
 local toastMax=Instance.new("UISizeConstraint"); toastMax.MinSize=Vector2.new(156,38); toastMax.MaxSize=Vector2.new(186,38); toastMax.Parent=toast
 toast.ClipsDescendants=true
-local toastRim=toast:FindFirstChildOfClass("UIStroke")
 local toastTitle=text(toast,"Conquista concluída!",UDim2.new(1,-12,0,13),UDim2.fromOffset(6,3),10,9); toastTitle.TextColor3=C.gold
-local toastName=text(toast,"",UDim2.new(1,-12,0,19),UDim2.fromOffset(6,16),11,9); toastName.Font=UI.action; toastName.TextTruncate=Enum.TextTruncate.AtEnd; toastName.TextWrapped=false
-local sweep=frame(toast,UDim2.fromOffset(22,65),UDim2.fromOffset(-30,-12),C.gold,9); sweep.BackgroundTransparency=.73; sweep.Rotation=25
-local glint=Instance.new("UIGradient")
-glint.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.5,0),NumberSequenceKeypoint.new(1,1)})
-glint.Parent=sweep
+local toastName=text(toast,"",UDim2.new(1,-12,0,19),UDim2.fromOffset(6,16),11,9); toastName.TextSize=13; toastName.Font=UI.action; toastName.TextTruncate=Enum.TextTruncate.AtEnd; toastName.TextWrapped=false
 local badge=text(toast,"✓",UDim2.fromOffset(24,32),UDim2.fromOffset(5,3),20,10); badge.TextColor3=C.gold; badge.Font=UI.action
 toastTitle.Position=UDim2.fromOffset(31,3); toastTitle.Size=UDim2.new(1,-36,0,13); toastTitle.TextXAlignment=Enum.TextXAlignment.Left
 toastName.Position=UDim2.fromOffset(31,16); toastName.Size=UDim2.new(1,-36,0,19); toastName.TextXAlignment=Enum.TextXAlignment.Left
@@ -157,14 +151,9 @@ local function toastNext()
  toastName.Text=Rules.byId[reward.id].name
  toast.Position=UDim2.fromOffset(-192,y); toast.BackgroundTransparency=.05
  badge.Rotation=-24; badge.TextTransparency=.6
- sweep.Visible=not GuiService.ReducedMotionEnabled; sweep.Position=UDim2.fromOffset(-36,-12)
  toast.Visible=true
  Motion.tween(toast,.29,{Position=UDim2.fromOffset(12,y)})
  Motion.tween(badge,.43,{Rotation=0,TextTransparency=0})
- if sweep.Visible then
-  Tween:Create(sweep,TweenInfo.new(.58,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,0,false,.12),{Position=UDim2.fromOffset(212,-12)}):Play()
- end
- if toastRim then toastRim.Thickness=3; Motion.tween(toastRim,.55,{Thickness=1.5}) end
  if not reward.played then reward.played=true; chime() end
  task.delay(1.65,function()
   if ticket~=serial or not toast.Parent or GuiService.ReducedMotionEnabled then return end
@@ -245,14 +234,10 @@ local function refresh()
   local n=Rules.byId[id]
   v.button.Visible=onPage(n)
   if v.button.Visible and not v.iconBuilt then icon(v.button,n); v.iconBuilt=true end
-  v.button.BackgroundColor3=if done[id] then C.done elseif Rules.unlocked(n,done) then C.active else C.locked
-  v.outline.Color=if id==selected then C.gold elseif done[id] then Color3.fromRGB(140,174,100) else C.edge
   local chosen=id==selected
-  if chosen~=v.chosen then
-   v.chosen=chosen
-   if chosen then v.outline.Thickness=4 end
-   Motion.tween(v.outline,.23,{Thickness=if chosen then 2.5 else 1})
-  end
+  v.button.BackgroundColor3=if chosen then UI.moss elseif done[id] then UI.tile elseif Rules.unlocked(n,done) then UI.paper else C.locked
+  v.mark.TextColor3=if chosen then UI.cream else C.gold
+  v.pointer.Visible=chosen
   v.mark.Text=if done[id] then "✓" elseif state and state.pinned==id then "◆" else ""
  end
  for _,l in ipairs(lines) do l.frame.Visible=not journal and Rules.revealed(Rules.byId[l.parent],done) and Rules.revealed(Rules.byId[l.child],done); l.frame.BackgroundColor3=if done[l.parent] then C.gold else C.edge end
@@ -291,9 +276,11 @@ local function build()
  for _,n in ipairs(Rules.nodes) do if n.journal then continue end; local parents=table.clone(n.parents); for _,id in ipairs(n.anyParents or {}) do table.insert(parents,id) end; for _,parent in ipairs(parents) do for i=1,3 do local f=frame(scroll,UDim2.fromOffset(0,0),UDim2.fromOffset(0,0),C.edge,13); table.insert(lines,{frame=f,parent=parent,child=n.id,segment=i}) end end end
  for _,n in ipairs(Rules.nodes) do
   local b=button(scroll,"",UDim2.fromOffset(57,57),UDim2.fromOffset(0,0),14)
-  local rim=stroke(b,C.edge,1); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; b.Visible=false
+  b.Visible=false
+  local pointer=text(b,"›",UDim2.fromOffset(12,18),UDim2.fromOffset(0,0),19,16)
+  pointer.Font=UI.title; pointer.Visible=false
   local mark=text(b,"",UDim2.fromOffset(18,18),UDim2.new(1,-20,0,0),13,16); mark.TextColor3=C.gold
-  nodes[n.id]={button=b,outline=rim,mark=mark,chosen=false}
+  nodes[n.id]={button=b,pointer=pointer,mark=mark}
   b.Activated:Connect(function() if Rules.revealed(n,done) then selected=n.id; refresh() end end)
  end
  layout()
@@ -380,7 +367,6 @@ do
  local Cycle=require(RS:WaitForChild("WorldCycle"))
  local plate=frame(gui,UDim2.fromOffset(94,26),UDim2.new(),C.bg,3)
  plate.Name="ClockReadout"; plate.AnchorPoint=Vector2.new(1,0); plate.Visible=false
- UI.rule(plate,UDim2.fromOffset(0,0),UDim2.new(0,3,1,0),UI.brass,4)
  local dawn=UI.vitalIcon(plate,"dawn"); local moon=UI.vitalIcon(plate,"moon")
  for _,symbol in ipairs({dawn,moon}) do symbol.Position=UDim2.new(0,9,.5,0) end
  local digits=text(plate,"",UDim2.fromOffset(60,26),UDim2.fromOffset(29,0),17,5)

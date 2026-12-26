@@ -21,7 +21,7 @@ local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); 
 local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(162,65,49); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
 local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2; healthText.AutoLocalize=false
 local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
-local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(173,118,51); hungerFill.Parent=hungerBox
+local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(136,88,35); hungerFill.Parent=hungerBox
 local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2; hungerText.AutoLocalize=false
 local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
 local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(68,126,155); manaFill.Parent=manaBox
@@ -32,9 +32,7 @@ for _,spec in ipairs({{healthBox,healthText,"heart"},{hungerBox,hungerText,"food
  box.BorderSizePixel=0
  text.Position=UDim2.fromOffset(18,0); text.Size=UDim2.new(1,-20,1,0)
  UI.vitalIcon(box,spec[3])
- local outline=Instance.new("UIStroke"); outline.Color=UI.ink; outline.Thickness=2; outline.Parent=box
- text.TextStrokeColor3=UI.ink; text.TextStrokeTransparency=.28
- for i=1,9 do UI.rule(box,UDim2.new(i/10,0,1,-4),UDim2.fromOffset(1,4),UI.ink,3) end
+ text.TextStrokeColor3=UI.ink; text.TextStrokeTransparency=.65
 end
 
 -- The numbers update immediately. A light strip marks the amount just lost
@@ -44,7 +42,6 @@ local function meter(fill,text,loss,gain)
  strip.Name="Change"; strip.BackgroundColor3=loss; strip.BorderSizePixel=0
  strip.Size=UDim2.fromScale(0,1); strip.ZIndex=1; strip.Parent=fill.Parent
  fill.ZIndex=2; text.ZIndex=3; text.TextStrokeTransparency=.63
- UI.rule(fill,UDim2.new(0,0,1,-2),UDim2.new(1,0,0,2),UI.ink,2).BackgroundTransparency=.55
  local last,animation
  return function(fraction,reset)
   if last==fraction and not reset then return end
@@ -85,7 +82,7 @@ local function drawHunger()
  local maximum=player:GetAttribute("MaxHunger") or 20
  local h=player:GetAttribute("WildsHunger") or 20
  hungerMeter(math.clamp(h/maximum,0,1))
- hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(173,118,51)
+ hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(136,88,35)
  hungerText.Text=string.format("%.0f / %d",h,maximum)
 end
 player:GetAttributeChangedSignal("MaxHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
@@ -177,10 +174,8 @@ local shade=Instance.new("Frame"); shade.Name="PauseOverlay"; shade.Size=UDim2.f
 shade.BackgroundTransparency=.3; shade.Active=true; shade.Visible=false; shade.ZIndex=20; shade.Parent=gui
 local panel=Instance.new("Frame"); panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.78,.88); panel.BackgroundColor3=UI.paper; panel.ZIndex=21; panel.Parent=shade; round(panel,10)
-UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass,22)
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(390,354); limit.Parent=panel
-local outline=Instance.new("UIStroke"); outline.Color=UI.edge; outline.Thickness=1.7; outline.Parent=panel
-local heading=label(panel,"Pausa",UDim2.new(1,-22,.15,0),UDim2.fromOffset(11,3),25); heading.ZIndex=22; heading.Font=UI.title; heading.TextColor3=UI.brass; heading.TextXAlignment=Enum.TextXAlignment.Left
+local heading=label(panel,"Pausa",UDim2.new(1,-22,.15,0),UDim2.fromOffset(11,3),25); heading.ZIndex=22; heading.Font=UI.title; heading.TextColor3=UI.cream; heading.TextXAlignment=Enum.TextXAlignment.Left
 local sub=label(panel,"O mundo continua ativo enquanto este menu está aberto.",UDim2.new(1,-24,.12,0),UDim2.new(0,12,.14,0),11); sub.ZIndex=22
 local actions=Instance.new("Frame"); actions.Size=UDim2.new(1,-28,.63,0); actions.Position=UDim2.new(0,14,.27,0); actions.BackgroundTransparency=1; actions.ZIndex=22; actions.Parent=panel
 local resume=button(actions,"Continuar",UDim2.new(1,0,.22,0),UDim2.fromScale(0,0),UI.moss)

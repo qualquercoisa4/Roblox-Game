@@ -1,26 +1,24 @@
--- Expedition kit: charcoal, aged canvas, moss and brass. Flat surfaces first;
--- reserve the bright colors for item rarity, danger and selection.
 local U={}
 local rgb=Color3.fromRGB
--- Indigo slate, pine-painted wood and copper hardware.
-U.ink=rgb(20,23,31)
-U.paper=rgb(36,42,52)
-U.tile=rgb(54,64,77)
-U.recess=rgb(24,29,39)
-U.edge=rgb(92,108,120)
-U.brass=rgb(255,204,120)
-U.cream=rgb(255,248,223)
-U.muted=rgb(194,205,207)
-U.moss=rgb(41,91,78)
-U.danger=rgb(135,54,51)
+-- Warm neutrals for surfaces. Reserve color for state and game objects.
+U.ink=rgb(23,24,23)
+U.paper=rgb(39,40,37)
+U.tile=rgb(60,61,55)
+U.recess=rgb(27,28,26)
+U.edge=rgb(100,101,89)
+U.brass=rgb(247,202,125)
+U.cream=rgb(249,246,234)
+U.muted=rgb(202,202,189)
+U.moss=rgb(51,90,68)
+U.danger=rgb(130,54,48)
 U.body=Enum.Font.SourceSans
-U.action=Enum.Font.SourceSansBold
-U.title=Enum.Font.Cartoon
+U.action=Enum.Font.SourceSansSemibold
+U.title=Enum.Font.SourceSansBold
 function U.square(o)
  o.BorderSizePixel=0
 end
 
-function U.rule(parent,pos,size,color,z)
+local function pixel(parent,pos,size,color,z)
  local line=Instance.new("Frame")
  line.Name="Rule"; line.Position=pos; line.Size=size
  line.BackgroundColor3=color or U.edge
@@ -30,23 +28,6 @@ function U.rule(parent,pos,size,color,z)
  return line
 end
 
--- Cut wood edges, with the highlight reversed for recessed slots.
-function U.relief(o,sunken)
- local top=if sunken then U.ink else U.edge
- local bottom=if sunken then U.edge else U.ink
- local z=o.ZIndex
- U.rule(o,UDim2.new(),UDim2.new(1,0,0,2),top,z)
- U.rule(o,UDim2.new(0,0,1,-2),UDim2.new(1,0,0,2),bottom,z)
-end
-function U.binding(o)
- U.relief(o,false)
- for _,y in ipairs({0,1}) do
-  for _,x in ipairs({0,1}) do
-   U.rule(o,UDim2.new(x,-x*16,y,-y*3),UDim2.fromOffset(16,3),U.brass,o.ZIndex)
-   U.rule(o,UDim2.new(x,-x*3,y,-y*12),UDim2.fromOffset(3,12),U.brass,o.ZIndex)
-  end
- end
-end
 -- Frame-based, original pixel glyphs. No emoji font or uploaded assets.
 local glyphs={
  dawn={"0001000","0100010","0000000","1011101","0111110","1111111","0000000"},
@@ -63,7 +44,7 @@ function U.vitalIcon(parent,kind)
  for y,row in ipairs(glyphs[kind]) do
   for x=1,#row do
    if row:sub(x,x)=="1" then
-    U.rule(art,UDim2.fromOffset((x-1)*2,(y-1)*2),UDim2.fromOffset(2,2),U.cream,4)
+    pixel(art,UDim2.fromOffset((x-1)*2,(y-1)*2),UDim2.fromOffset(2,2),U.cream,4)
    end
   end
  end

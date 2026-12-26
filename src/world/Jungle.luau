@@ -125,7 +125,7 @@ function J.grove(parent,cx,cz,seed,height,hub,depleted)
  local rng=Random.new(bit32.bxor(seed,cx*8719,cz*32771,347))
  local V=Vector3.new
  local trees,lights,curtains=0,0,0
- local sites={}
+ local sites,coverage={},{}
  local decor=Instance.new("Folder"); decor.Name="Rainforest"; decor.Parent=parent
  for i=0,63 do
   local x=cx*64+4+i%8*8+rng:NextNumber(-2,2)
@@ -151,6 +151,7 @@ function J.grove(parent,cx,cz,seed,height,hub,depleted)
   local hit=workspace:Raycast(origin,V(0,-h*.45-5,0),ray)
   if not hit or hit.Normal.Y<.62 then continue end
   local at=hit.Position
+  table.insert(coverage,at)
   local size=.65+.68*(yaw/6.29)
   local shrub=i%4==0
   decoration(decor,at,yaw,size,if shrub then "JungleShrub" else "JungleFern",if shrub then shrubParts else fernParts,false)
@@ -193,6 +194,68 @@ function J.grove(parent,cx,cz,seed,height,hub,depleted)
    end
   end
  end
+
+ -- The first scatter retains its seeded collectible tree IDs. Fill holes using
+ -- a separate deterministic grid, so low ceilings, hills and seams still have foliage.
+ local fill=Random.new(bit32.bxor(seed,cx*12979,cz*7919,836))
+ for iz=0,3 do for ix=0,3 do
+  local cellX,cellZ=cx*64+ix*16,cz*64+iz*16
+  local count,cellTree=0,false
+  for _,p in ipairs(coverage) do
+   if p.X>=cellX and p.X<cellX+16 and p.Z>=cellZ and p.Z<cellZ+16 then count+=1 end
+  end
+  for attempt=1,12 do
+   if count>=3 then break end
+   local x,z=cellX+fill:NextNumber(1,15),cellZ+fill:NextNumber(1,15)
+   local yaw=fill:NextNumber(0,math.pi*2)
+   local size=fill:NextNumber(.68,1.16)
+   local y,h,_,wet,_,_,lush=height(x,z)
+   local distance=(x-hub.x*4)^2+(z-hub.z*4)^2
+   if not lush or wet or h<5.5 or distance<7^2 then continue end
+   local hit=workspace:Raycast(V(x,y+math.min(h*.5,7),z),V(0,-17,0),ray)
+   if not hit or hit.Normal.Y<.36 then continue end
+   local at=hit.Position
+   local clear=true
+   for _,p in ipairs(coverage) do
+    if (at-p).Magnitude<3.5 then clear=false; break end
+   end
+   if not clear then continue end
+   for _,p in ipairs(sites) do if (at-p).Magnitude<3 then clear=false; break end end
+   if not clear then continue end
+   local shrub=attempt%3==0 and h>=8
+   decoration(decor,at,yaw,math.min(size,h/7),if shrub then "JungleShrub" else "JungleFern",if shrub then shrubParts else fernParts,false)
+   table.insert(coverage,at); count+=1
+   -- Smaller trees in chambers where the original 30-stud clearance rule
+   -- rejected the tall canopy. Dedicated IDs keep harvested trees depleted.
+   if not cellTree and trees<3 and h>=19 and distance>15^2 and x%64>7 and x%64<57 and z%64>7 and z%64<57 and hit.Normal.Y>.58 then
+    local space=true
+    for _,p in ipairs(sites) do if (p-at).Magnitude<18 then space=false; break end end
+    for _,ore in ipairs(parent:GetChildren()) do
+     if ore:IsA("Model") and ore:GetAttribute("OreKind") and (ore:GetPivot().Position-at).Magnitude<6 then space=false; break end
+    end
+    if space then
+     local site=164+iz*4+ix
+     cellTree=true; trees+=1; table.insert(sites,at)
+     if not depleted(cx,cz,site) then
+      local m=Instance.new("Model"); m.Name="Tree_Grove_"..cx.."_"..cz.."_fill_"..site
+      local base=CFrame.new(at)*CFrame.Angles(0,yaw,0)
+      local tall=math.min(h-6,14+size*4)
+      local trunk=branch(m,at-V(0,1,0),at+V(0,tall*.78,0),.8,true)
+      trunk.Name="Trunk"; m.PrimaryPart=trunk; trunk.PivotOffset=trunk.CFrame:ToObjectSpace(base)
+      for k=1,3 do
+       local axis=base*CFrame.Angles(0,k*2.094,0)
+       local tip=axis*CFrame.new(2.8,tall*(.68+k*.09),0)
+       branch(m,at+V(0,tall*.47,0),tip.Position,.42,false)
+       crown(m,tip,8.4,3.3,7,greens[k])
+      end
+      m:SetAttribute("GroveTree",true); m:SetAttribute("TreeHealth",10)
+      m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Site",site); m:SetAttribute("Layer","cave")
+      m.Parent=parent
+     end
+    end
+   end
+  end
+ end end
 end
 return J
 

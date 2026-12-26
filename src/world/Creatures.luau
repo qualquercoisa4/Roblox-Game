@@ -717,11 +717,11 @@ end
 
 local function placeNative(kind,g)
  local _,h,_,wet=Caves.height(g.X,g.Z)
- if h<8 or (wet and kind~="nicteris") then return false end
+ if h<(if kind=="nicteris" then 10 else 6) or (wet and kind~="nicteris") then return false end
  local roof
  if kind=="nicteris" then
   roof=workspace:Raycast(g+Vector3.yAxis*3,Vector3.yAxis*(h+6),surfaceRay)
-  if not roof or roof.Normal.Y>-.5 or roof.Position.Y-g.Y<10 then return false end
+  if not roof or roof.Normal.Y>-.5 or roof.Position.Y-g.Y<8 then return false end
  end
  local e=spawn(kind,g)
  local m=e.root.Parent
@@ -744,8 +744,8 @@ local function hunt(e,m,v,players,dt,now)
  local dir=unit(delta)
  local bat=e.kind=="nicteris"
  local claw=e.kind=="soliscorpius"
- local range=if e.state=="hidden" then 13 elseif bat then 31 else 42
- local sees=d<range*detection(v) and sight(pos,goal,{folder},v.char)
+ local range=if e.state=="hidden" then 24 elseif bat then 48 else 52
+ local sees=d<range*detection(v) and (bat or math.abs(goal.Y-pos.Y)<9) and sight(pos,goal,{folder},v.char)
  if sees then e.alert=5; e.lastSeen=goal end
  if e.state=="hidden" then
   if not sees then return "hidden" end
@@ -803,8 +803,63 @@ local function hunt(e,m,v,players,dt,now)
  return if moving then "walk" else "idle"
 end
 
-local function undergroundGroup(p,players,kind,limit,nativeLimit)
- local preferNative=not (kind=="abyss_slime") and rng:NextNumber()<.72
+-- Native encounters have their own replenishment clock, independent of slime packs.
+local function nativeEncounter(p,players,kind,limit)
+ if limit<=0 then return 0 end
+ local center=p.root.Position
+ local made=0
+ local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude
+ q.FilterDescendantsInstances={folder}; q.RespectCanCollide=true
+ local start=rng:NextNumber(0,math.pi*2)
+ for attempt=1,32 do
+  local angle=start+attempt*2.399963
+  local radius=rng:NextNumber(17,if kind=="soliscorpius" then 34 else 43)
+  local sample=center+rotated(Vector3.zAxis,angle)*radius
+  local x,z=sample.X,sample.Z
+  if not Caves.has(math.floor(x/64),math.floor(z/64)) or nativeAt(sample)~=kind then continue end
+  local y,h,_,wet=Caves.height(x,z)
+  local bat=kind=="nicteris"
+  if h<(if bat then 10 else 6) or (wet and not bat) or math.abs(y-center.Y)>20 then continue end
+  local hit=workspace:Raycast(Vector3.new(x,y+math.min(8,h*.5),z),Vector3.new(0,-18,0),surfaceRay)
+  -- Bat roosts are valid over frozen channels, including the ice tiles.
+  local g=hit and hit.Position or nil
+  if bat and wet then
+   local ice=Water.iceAt(Vector3.new(x,y,z))
+   g=Vector3.new(x,ice or y,z)
+  elseif not bat then g=surface(sample,false,kind)
+  elseif not hit or hit.Normal.Y<.43 then continue end
+  if not g then continue end
+  local clear=true
+  for _,other in ipairs(players) do
+   if other.layer=="cave" and planar(other.root.Position-g).Magnitude<16 then clear=false; break end
+  end
+  if not clear then continue end
+  for _,e in pairs(live) do
+   if e.layer=="cave" and not e.deadAt and planar(e.root.Position-g).Magnitude< (if natives[e.kind] then 9 else 5) then clear=false; break end
+  end
+  if not clear then continue end
+  if not bat then
+   -- An actual collision-sized volume, clear of the ground and decorative foliage.
+   local size=natives[kind][3]*.78
+   for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(g+Vector3.yAxis*(size.Y*.5+.6)),size,q)) do
+    if part.CanCollide then clear=false; break end
+   end
+   if not clear then continue end
+  end
+  -- Prefer nearby reachable ground. A second pass permits enemies in open rooms;
+  -- a camera-facing check would starve wide, unobstructed caves.
+  if not bat and attempt<=16 and not sight(g+Vector3.yAxis*1.7,center,{folder},p.char) then continue end
+  -- Do not materialize an exposed ground creature directly in front of a player.
+  if kind=="mirmex" and attempt<=20 and sight(center,g+Vector3.yAxis*1.5,{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-center)))>.65 then continue end
+  if placeNative(kind,g) then
+   made+=1
+   if made>=limit then break end
+  end
+ end
+ return made
+end
+
+local function undergroundGroup(p,players,kind,limit)
  if limit<=0 then return 0 end
  local large=kind=="abyss_slime"
  local radius=if large then 6 else 1
@@ -826,21 +881,7 @@ local function undergroundGroup(p,players,kind,limit,nativeLimit)
   if g then
    if sight(p.root.Position,g+Vector3.new(0,2,0),{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-p.root.Position)))>.35 then continue end
    if large then spawn(kind,g); return 1 end
-   local species=nativeAt(g)
-   if species and preferNative and nativeLimit>0 then
-    local clear=true
-    for _,other in pairs(live) do
-     if other.layer=="cave" and planar(other.root.Position-g).Magnitude<20 then clear=false; break end
-    end
-    if clear then
-     local q=OverlapParams.new(); q.RespectCanCollide=true
-     local box=Vector3.new(4,3,4)
-     clear=#workspace:GetPartBoundsInBox(CFrame.new(g+Vector3.yAxis*1.95),box,q)==0
-    end
-    if clear and placeNative(species,g) then return 1 end
-    continue
-   end
-   if species then spawn(kind,g); return 1 end
+   if nativeAt(g) then continue end
    local spots={g}; local wanted=math.min(limit,if rank==1 then rng:NextInteger(2,3) elseif rank>=3 then rng:NextInteger(4,6) else rng:NextInteger(3,5))
    for j=1,22 do
     if #spots>=wanted then break end
@@ -909,7 +950,7 @@ function M.tick(contexts)
  if allyTargets then for _,v in ipairs(allyTargets()) do table.insert(allPlayers,v) end end
  updateShots(dt,allPlayers,now)
  tickLandingWaves(dt,allPlayers,now)
- local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
+ local ns,nh,nb,nk,np,nf,nc,na,nn=0,0,0,0,0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
   if e.kind=="forest_king" or e.kind=="mummy" then continue end
@@ -918,12 +959,12 @@ function M.tick(contexts)
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,if e.crypt then e.inArena() else allPlayers,e.layer)
   if e.crypt and not victim then continue end
   local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
-  local g=surface(pos,false,e.kind)
+  local g=if e.kind=="nicteris" then (Caves.has(math.floor(pos.X/64),math.floor(pos.Z/64)) and e.feet or nil) else surface(pos,false,e.kind)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
   -- while airborne over an already loaded chunk so the next landing can resolve.
   if not g and e.kind=="slime" and not e.grounded and Chunk.has(math.floor(pos.X/64),math.floor(pos.Z/64)) then g=e.feet end
-  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
-  if cave or natives[e.kind] then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
+  if not victim or distance>(if natives[e.kind] then 112 elseif slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
+  if natives[e.kind] then nn+=1 elseif cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   if (e.rootedUntil or 0)>now then
    e.velocity=Vector3.zero; e.hit=true
    if m:GetAttribute("Motion")~="idle" then m:SetAttribute("Motion","idle") end
@@ -1073,15 +1114,33 @@ function M.tick(contexts)
   if p.ally then continue end
   if p.layer=="surface" then continue end
   local t=timers[p.p] or {slime=28,hare=5,boar=5,skeleton=12}; timers[p.p]=t
+  local species=if p.layer=="cave" then nativeAt(p.root.Position) else nil
+  if species then
+   if t.nativeBiome~=species then t.nativeBiome=species; t.nativeNext=now+.65 end
+   if now>=(t.nativeNext or 0) then
+    local nearby=0
+    for _,e in pairs(live) do
+     if e.kind==species and not e.deadAt and planar(e.root.Position-p.root.Position).Magnitude<65 then nearby+=1 end
+    end
+    local target=if rank==1 then 3 elseif rank==2 then 5 elseif rank==3 then 7 else 8
+    local quota=math.min(target-nearby,24-nn,32-nc-nn,if nearby==0 then 3 else 2)
+    if quota>0 then
+     local n=nativeEncounter(p,allPlayers,species,quota); nn+=n
+     t.nativeNext=now+(if n==0 then 1.5 else rng:NextNumber(4,7)/math.max(.75,rules.spawn))
+    else t.nativeNext=now+3 end
+   end
+   -- The specialized monsters dominate these biomes; slime packs keep their ordinary habitat.
+   continue
+  end
+  t.nativeBiome=nil
   local beginner=p.layer=="cave" and onboarding(p.p)<1
   t.underground=(t.underground or (if beginner then 20 else 4))-dt*(if beginner then .4 else 1)
   if t.underground<=0 then
    local large=p.layer=="deep"; local kind=if large then "abyss_slime" else "cave_slime"
-   local count,special=0,0
+   local count=0
    for _,e in pairs(live) do
-    if e.layer==p.layer and not e.deadAt and (if large then (e.root.Position-p.root.Position).Magnitude else planar(e.root.Position-p.root.Position).Magnitude)<110 then
+    if e.kind==kind and not e.deadAt and (if large then (e.root.Position-p.root.Position).Magnitude else planar(e.root.Position-p.root.Position).Magnitude)<110 then
      count+=1
-     if natives[e.kind] then special+=1 end
     end
    end
    if large then
@@ -1089,8 +1148,8 @@ function M.tick(contexts)
     if na<4 and count<1 then local n=undergroundGroup(p,allPlayers,kind,1); na+=n; if n==0 then t.underground=8 end end
    else
     t.underground=rng:NextNumber(14,23)/rules.spawn
-    local limit=if beginner then 2 elseif nativeAt(p.root.Position) then (if rank==1 then 3 elseif rank>=3 then 5 else 4) else 8
-    if nc<24 and count<limit then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,limit-count),(if beginner or rank==1 then 1 elseif rank>=3 then 3 else 2)-special); nc+=n; if n==0 then t.underground=if beginner then 15 else 5 end end
+    local limit=if beginner then 2 else 8
+    if nc<24 and nc+nn<32 and count<limit then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,32-nc-nn,limit-count)); nc+=n; if n==0 then t.underground=if beginner then 15 else 5 end end
    end
   end
  end

@@ -95,5 +95,84 @@ function Minerals.mine(m)
  if m:GetAttribute("Layer")=="surface" then cx="s"..cx end
  return Ore.mark(exhausted,cx,m:GetAttribute("CZ"),m:GetAttribute("Site"))
 end
-return Minerals
 
+local function block(model,name,cf,size,color,material,solid)
+ local p=Instance.new("Part")
+ p.Name=name; p.Anchored=true; p.CanTouch=false; p.CanCollide=solid
+ p.CFrame=cf; p.Size=size; p.Color=color; p.Material=material
+ p.CastShadow=solid; p.Parent=model
+ return p
+end
+
+local function fossil(parent,cx,cz,i,hit)
+ local m=Instance.new("Model")
+ m.Name="Ore_"..cx.."_"..cz.."_"..i
+ local at=hit.Position+hit.Normal*.32
+ local cf=CFrame.lookAt(at,at+hit.Normal)
+ m.PrimaryPart=block(m,"Core",cf,Vector3.new(3.5,3,.95),Color3.fromRGB(136,77,48),Enum.Material.Sandstone,true)
+ for j=0,10 do
+  local a=j*.63; local r=1.16-j*.098
+  block(m,"Shell",cf*CFrame.Angles(0,0,a)*CFrame.new(r,0,-.52),Vector3.new(.32,r*.65+.12,.24),Color3.fromRGB(247,215,162),Enum.Material.Limestone,false)
+ end
+ m:SetAttribute("OreKind","fossil"); m:SetAttribute("Layer","cave")
+ m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Site",i)
+ m:SetAttribute("HitsRemaining",Ore.Defs.fossil.hp)
+ m.Parent=parent
+end
+
+local function crusher(parent,at)
+ local m=Instance.new("Model"); m.Name="Triturador"
+ local base=CFrame.new(at)
+ local metal=Color3.fromRGB(65,62,58)
+ local brass=Color3.fromRGB(207,142,66)
+ m.PrimaryPart=block(m,"Base",base*CFrame.new(0,.85,0),Vector3.new(5,2.5,4),metal,Enum.Material.DiamondPlate,true)
+ for _,sign in ipairs({-1,1}) do
+  local roller=block(m,"Roller",base*CFrame.new(0,2.7,sign*.86),Vector3.new(4.6,1.7,1.7),brass,Enum.Material.Metal,true)
+  roller.Shape=Enum.PartType.Cylinder
+  block(m,"Hopper",base*CFrame.new(0,3.36,sign*1.95)*CFrame.Angles(sign*.36,0,0),Vector3.new(4.8,2.6,.3),metal,Enum.Material.Metal,true)
+  block(m,"Side",base*CFrame.new(sign*2.42,3,0),Vector3.new(.32,2.5,4.5),brass,Enum.Material.Metal,true)
+  block(m,"Slot",base*CFrame.new(0,1.1,sign*2),Vector3.new(3,.68,.2),Color3.fromRGB(22,18,16),Enum.Material.Metal,false)
+ end
+ local click=Instance.new("ClickDetector"); click.MaxActivationDistance=12; click.Parent=m
+ click.MouseClick:Connect(function(player)
+  if Minerals.crush and m.Parent then Minerals.crush(player,m) end
+ end)
+ m.Parent=parent
+end
+
+function Minerals.sandstone(cx,cz,parent,height,hub,reserved)
+ local rng=Random.new(bit32.bxor(seed,cx*17431,cz*91357,7253))
+ local x0,z0=cx*64,cz*64
+ local hx,hz=hub.x*4,hub.z*4
+ if rng:NextNumber()<.28 and not reserved then
+  local y,h,_,_,_,strata=height(hx,hz)
+  local ground=strata and footing(hx,hz,y,h)
+  if ground then crusher(parent,Vector3.new(hx,ground,hz)) end
+ end
+ -- Fixed ray IDs keep depleted seams stable regardless of the other hits.
+ local sites={}
+ for i=0,35 do
+  local x,z=x0+7+i%6*10,z0+7+math.floor(i/6)*10
+  local a=rng:NextNumber(0,math.pi*2)
+  local y,h,_,_,_,strata=height(x,z)
+  if not strata or h<10 then continue end
+  for j=0,2 do
+   local angle=a+j*2.0944
+   local hit=workspace:Raycast(Vector3.new(x,y+3.4,z),Vector3.new(math.cos(angle)*14,0,math.sin(angle)*14),ray)
+   if not hit or hit.Material~=Enum.Material.Sandstone or math.abs(hit.Normal.Y)>.65 then continue end
+   local p=hit.Position
+   if math.abs(p.X-x0-32)>29 or math.abs(p.Z-z0-32)>29 or (p.X-hx)^2+(p.Z-hz)^2<121 then continue end
+   local _,_,_,_,_,wall=height(p.X,p.Z)
+   if not wall then continue end
+   local clear=true
+   for _,q in ipairs(sites) do if (q-p).Magnitude<7 then clear=false; break end end
+   if clear then
+    table.insert(sites,p)
+    if not Ore.has(exhausted,cx,cz,50+i) then fossil(parent,cx,cz,50+i,hit) end
+    break
+   end
+  end
+  if #sites>=9 then break end
+ end
+end
+return Minerals

@@ -191,6 +191,36 @@ end
 
 -- World-space fields keep the channels continuous across streamed chunk edges.
 -- Return the walkable floor, headroom, biome flag and channel flag.
+function Caves.sandstone(x,z)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ return Caves.valid(cx,cz) and History.versionAt(layout,"cave",cx,cz)>=7 and surfaceBiome(x,z)=="desert"
+end
+
+-- Keep the connected cave routes open through high ridges as low arches.
+local function canyon(x,z,u,v,rim,distance,hub)
+ local f,h=model:sample(x/4,z/4)
+ local axis=math.abs(math.noise(u/158,v/158,1.73)+.12*math.noise(u/45,v/45,3.7))
+ local ledge=math.clamp((axis-.08)*3.2,0,1)
+ local steps=ledge*3
+ local terrace=math.floor(steps)+math.clamp((steps%1-.24)*1.9,0,1)
+ local floor=BASE+4*f+(terrace*6-8)*math.clamp((distance-10)/18,0,1)
+ local pillar=math.noise(u/39,v/39,7.4)+.14*math.noise(u/14,v/14,2.3)
+ local aperture=math.min((.22-pillar)*6,(.36-axis)*8)
+ local vault=(57-ledge*24+math.noise(u/49,v/49,8.6)*13)*math.clamp(aperture,0,1)
+ local gap=math.max(math.min(h*4,17),vault*rim,24*rim*math.clamp((18-distance)/7,0,1))
+ -- An isolated column opposite the junction, with a flared stone capital.
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ local hash=Math.hash(seed,cx,cz)
+ if hash%5<3 then
+  local px=cx*64+(if hub.x*4-cx*64<32 then 47 else 17)+hash%7-3
+  local pz=cz*64+(if hub.z*4-cz*64<32 then 47 else 17)+bit32.rshift(hash,7)%7-3
+  local radius=6+hash%4+math.noise(u/10,v/10,2.5)*2
+  local radial=math.sqrt((x-px)^2+(z-pz)^2)
+  gap*=math.clamp(math.max((radial-radius)/5,(18-distance)/6),0,1)
+ end
+ local sand=ledge<.4 and math.noise(u/30,v/30,4.1)>-.12
+ return floor,math.min(MAX-8-floor,gap),false,false,0,if sand then Enum.Material.Sand else Enum.Material.Sandstone
+end
 function Caves.height(x,z)
  local cx,cz=math.floor(x/64),math.floor(z/64)
  if not Caves.valid(cx,cz) or History.versionAt(layout,"cave",cx,cz)<4 then
@@ -201,11 +231,13 @@ function Caves.height(x,z)
  local bounds=layout.bounds
  local edge=math.min(x-bounds.minX*64,(bounds.maxX+1)*64-x,z-bounds.minZ*64,(bounds.maxZ+1)*64-z)
  local rim=math.clamp((edge-2)/10,0,1)
- local frozen=surfaceBiome(x,z)=="snow"
+ local biome=surfaceBiome(x,z)
+ local frozen=biome=="snow"
  local u,v=x+seed%8191,z+math.floor(seed/8191)%8191
  local hub=model:hub(cx,cz)
  local distance=math.sqrt((x-hub.x*4)^2+(z-hub.z*4)^2)
  local revision=History.versionAt(layout,"cave",cx,cz)
+ if revision>=7 and biome=="desert" then return canyon(x,z,u,v,rim,distance,hub) end
  if revision>=5 then
   return gorge(x,z,cx,cz,u,v,frozen,rim,distance,revision)
  end
@@ -453,7 +485,7 @@ end
 function Caves.generate(cx,cz)
  if not Caves.valid(cx,cz) or Caves.has(cx,cz) then return end
  local x0,z0=cx*64,cz*64
- local hasFrost=false
+ local hasFrost,hasSandstone=false,false
  local grid=table.create(N)
  for z=1,N do grid[z]=table.create(N) end
  local mats,occ=table.create(N),table.create(N)
@@ -461,7 +493,8 @@ function Caves.generate(cx,cz)
   local mx,ox=table.create(NY),table.create(NY); mats[x],occ[x]=mx,ox
   for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
   for z=1,N do
-   local floor,clearance,frozen,river=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
+   local floor,clearance,frozen,river,_,strata=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
+   hasSandstone=hasSandstone or strata~=nil
    hasFrost=hasFrost or frozen
    local roof=floor+clearance
    if river then
@@ -477,7 +510,7 @@ function Caves.generate(cx,cz)
     elseif bottom+4<=floor or bottom>=roof then solid=1
     elseif bottom>=floor and bottom+4<=roof then solid=0
     else solid=1-empty end
-    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif frozen then (if bottom>=floor+4 or clearance<12 or river then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
+    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif strata then (if bottom<floor and bottom>=floor-6 and clearance>8 then strata else Enum.Material.Sandstone) elseif frozen then (if bottom>=floor+4 or clearance<12 or river then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
     ox[y][z]=solid
    end
   end
@@ -490,6 +523,7 @@ function Caves.generate(cx,cz)
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
  Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)
+ if hasSandstone then Minerals.sandstone(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil or deepLayout:gate(cx,cz) or (plan.deep and plan.deep.extra and plan.deep.extra[key(cx,cz)])) end
  if deepDecorator then deepDecorator(cx,cz,f) end
  if gate then
   local h=gate.hub; local x,z=h.x*4,h.z*4

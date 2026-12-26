@@ -246,7 +246,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then (if player:GetAttribute("FrozenCave") then "Cavernas Gélidas" else "Cavernas") else s)
+	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then (if player:GetAttribute("SandstoneCave") then "Cavernas de Arenito" elseif player:GetAttribute("FrozenCave") then "Cavernas Gélidas" else "Cavernas") else s)
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
@@ -419,10 +419,15 @@ local function lighting()
  local showSun=not below and hour>=5.5 and hour<=18.5
  if sky.CelestialBodiesShown~=showSun then sky.CelestialBodiesShown=showSun end
  if below then
-  Lighting.FogColor=C(0,0,0)
+  Lighting.FogColor=if which=="cave" and player:GetAttribute("SandstoneCave") then C(35,19,12) else C(0,0,0)
   Lighting.ColorShift_Top=C(0,0,0)
   rays.Enabled=false
-  if which=="catacomb" then
+  if which=="cave" and player:GetAttribute("SandstoneCave") then
+   Lighting.Ambient=C(44,31,24)
+   Lighting.OutdoorAmbient=C(51,37,29)
+   Lighting.Brightness=.52
+   Lighting.ExposureCompensation=-.29
+  elseif which=="catacomb" then
    Lighting.Ambient=C(28,30,34)
    Lighting.OutdoorAmbient=C(19,23,27)
    Lighting.Brightness=.75
@@ -454,6 +459,7 @@ local function lighting()
  atmosphere.Offset=.035
 
 end
+player:GetAttributeChangedSignal("SandstoneCave"):Connect(refresh)
 player:GetAttributeChangedSignal("FrozenCave"):Connect(refresh)
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
 player:GetAttributeChangedSignal("WildsCatacomb"):Connect(lighting)

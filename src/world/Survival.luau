@@ -85,7 +85,7 @@ local function equipUnsafe()
  local c=currentContext().player.Character
  local d=selected()
  local worn=currentContext().inventory.gear.accessory1=="abissalite_lantern" or currentContext().inventory.gear.accessory2=="abissalite_lantern" or currentContext().inventory.gear.accessory3=="abissalite_lantern" or currentContext().inventory.gear.accessory4=="abissalite_lantern"
- local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed" or d.kind=="usable") and d.model or nil
+ local kind=d and (d.kind=="tool" or d.kind=="weapon" or d.model=="torch" or d.model=="colored_torch" or d.model=="fossil" or d.model=="glass" or d.model=="abissalite_lantern" or d.kind=="food" or d.kind=="seed" or d.kind=="usable") and d.model or nil
  if worn and kind=="abissalite_lantern" then kind=nil end
  local ctx=contexts[currentContext().player]
  if not ctx then return end
@@ -529,7 +529,7 @@ local function mine(m,def)
  local p=m:GetPivot().Position+Vector3.new(0,1,0)
  local rng=Random.new()
  addDrop(id.."_ore",kind,rng:NextInteger(rule.min,rule.max),p,os.time())
- if kind~="stone" then addDrop(id.."_stone","stone",1,p+Vector3.new(.5,0,0),os.time()) end
+ if kind~="stone" and kind~="fossil" then addDrop(id.."_stone","stone",1,p+Vector3.new(.5,0,0),os.time()) end
  damage[id]=nil; m:Destroy(); onDirty()
 end
 local arrows={}
@@ -1467,6 +1467,33 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   send(ack)
  end
 end)
+function Minerals.crush(p,m)
+ if not selectPlayer(p) or not usable() or p:GetAttribute("WildsLayer")~="cave" then return end
+ local ctx=contexts[p]
+ local hr=root()
+ local delta=m.PrimaryPart.Position-hr.Position
+ if delta.Magnitude>12 or os.clock()<(ctx.nextCrush or 0) then return end
+ ctx.nextCrush=os.clock()+.45
+ local params=RaycastParams.new()
+ params.FilterDescendantsInstances={p.Character,m}
+ params.FilterType=Enum.RaycastFilterType.Exclude
+ if workspace:Raycast(hr.Position,delta,params) then return end
+ local _,slot=selected()
+ if not slot or slot.id~="fossil" or slot.n<1 then message("Selecione um fóssil para usar o triturador."); return end
+ local inv=ctx.inventory
+ local roll=math.random(1,100)
+ local id=if roll<=55 then "stone" elseif roll<=80 then "coal" elseif roll<=96 then "iron_ore" else "manekita"
+ slot.n-=1
+ if slot.n==0 then inv.slots[inv.selected]=false end
+ if Inv.add(Items,inv,id,1)==0 then
+  slot.n+=1; inv.slots[inv.selected]=slot
+  message("Sem espaço no inventário."); return
+ end
+ onDirty(); equip(); send()
+ remote:FireAllClients("sfx","stoneBreak",m.PrimaryPart.Position,"stone",hr.Position)
+ message("Triturador +1 "..Items.Definitions[id].name)
+end
+
 function Survival.init(record,p,canEdit,dirty)
  allowed=canEdit; onDirty=dirty
  Benches.init(record,function(who,id) if selectPlayer(who) then openFurnace(who,id) end end)

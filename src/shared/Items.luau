@@ -36,6 +36,7 @@ Items.Definitions={
  bone_mask={name="Máscara de ossos",kind="armor",max=1,model="bone_mask",slot="head",defense=0.01},
  necro_mantle={name="Manto de ossos",kind="armor",max=1,model="necro_mantle",slot="chest",defense=0.02},
  necro_boots={name="Botas de ossos",kind="armor",max=1,model="necro_boots",slot="legs",defense=0.01},
+ fossil={name="Fóssil",kind="material",max=99,model="fossil",description="Selecione na barra e clique em um triturador próximo para extrair minerais."},
  manekita={name="Manekita",kind="material",max=99,model="manekita",description="Mineral de brilho azulado fraco, encontrado nas cavernas comuns."},
  improvised_staff={name="Cajado de Gambiarra",kind="weapon",max=1,model="improvised_staff",magic=true,damage=8,interval=.80,description="Cajado rústico que libera pequenas descargas instáveis de mana. Consome 4 de mana."},
  bone_daggers={name="Adagas de Osso",kind="weapon",max=1,model="bone_daggers",damage=5,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Adagas primitivas de osso, rápidas e de curto alcance."},

@@ -331,6 +331,13 @@ function Models.make(kind,icon)
   end
   root=dagger(0,0,if icon then -.24 else 0)
   if icon then dagger(.9,.15,.24) end
+ elseif kind=="fossil" then
+  root=p("Shale",Vector3.new(.85,.7,.32),0,0,0,Color3.fromRGB(134,75,45),Enum.Material.Sandstone,Enum.PartType.Ball)
+  for j=0,9 do
+   local a=j*.68; local r=.26-j*.021
+   local q=p("Shell",Vector3.new(.11,.18,.12),r*math.cos(a),r*math.sin(a),-.13,Color3.fromRGB(255,222,166),Enum.Material.Limestone)
+   q.CFrame*=CFrame.Angles(0,0,a)
+  end
  elseif kind=="manekita" then
   local stone=Color3.fromRGB(86,98,105); local blue=Color3.fromRGB(101,164,192)
   root=p("RawStone",Vector3.new(.66,.75,.60),0,0,0,stone,Enum.Material.Slate,Enum.PartType.CornerWedge)

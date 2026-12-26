@@ -42,7 +42,7 @@ local event=Instance.new("RemoteEvent"); event.Name="WorldEvent"; event.Parent=R
 local config,spawn,ownerId,worldId,token,leaseUntil
 local acquired,starting,closing,saving,released=false,false,false,false,false
 local lastPos,lastSave,sessionStart,baseTime=nil,0,0,0
-local AUTOSAVE_SECONDS=300
+local AUTOSAVE_SECONDS=Random.new():NextInteger(255,300)
 local lastSaveAttempt=-math.huge
 local lastNativeSave={}
 local readyPlayers,busy,joining={},{},{}
@@ -100,12 +100,8 @@ local function notify(player,msg)
 	if player and player.Parent then event:FireClient(player,msg) end
 end
 local initialized=false
-local function save(release)
-	if not acquired or released then return released end
-	local deadline=os.clock()+18
-	while saving and os.clock()<deadline do task.wait(.1) end
-	if saving then return false end
-	if released then return true end
+local function performSave(release)
+ if released then return true end
 	saving=true
 	local success,result=xpcall(function()
 	if release and not initialized then
@@ -125,7 +121,11 @@ local function save(release)
 	for p in pairs(readyPlayers) do local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].flying=p:GetAttribute("WildsFlying")==true; members[uid].gameMode=p:GetAttribute("WildsGameMode") end
  local snapshot={gameMode=workspace:GetAttribute("WildsGameMode"),edits=copy(Edits.data() or config.edits or {}),position=copy(lastPos),playTime=baseTime+math.max(0,os.time()-sessionStart),layout=copy(config.layout),forestKing=copy(config.forestKing),inventory=copy(own.inventory or config.inventory),members=copy(Cartography.membersForSave(members)),sharedMap=copy(config.sharedMap),health=own.health or config.health,drops=copy(drops),treeTiles=copy(Edits.tiles() or config.treeTiles),clearedStumps=copy(Edits.cleared() or config.clearedStumps),plantedTrees=copy(Edits.plants() or config.plantedTrees),worldTime=workspace:GetAttribute("WildsElapsed") or config.worldTime or 0,cavePlan=copy(config.cavePlan),layer=layer,minedOres=copy(config.minedOres),benches=copy(config.benches),buildings=copy(config.buildings)}
 	local callOK,ok,expiry=pcall(Store.save,ownerId,worldId,token,snapshot,release)
-	ok=callOK and ok
+	if not callOK then warn("World save error",ok) end
+ ok=callOK and ok
+ for metric,value in pairs(Store.metrics) do
+  workspace:SetAttribute("WorldStore_"..metric,value)
+ end
 	if ok then
 		lastSave=os.clock()
 		savedSurvivalRevision=revision
@@ -140,13 +140,37 @@ local function save(release)
 	if not success then warn("Snapshot failed",result); workspace:SetAttribute("SaveStatus","Falha ao salvar"); return false end
 	return result
 end
+-- Requests waiting for the same snapshot share its result. Final release wins.
+local requests={}
+local function save(release,priority)
+ if not acquired or released then return released end
+ local request={priority=release and 4 or (priority or 2)}
+ table.insert(requests,request)
+ local deadline=os.clock()+(release and 24 or 18)
+ while not request.done do
+  local best=1
+  for i,q in ipairs(requests) do
+   if q.priority>requests[best].priority then best=i end
+  end
+  if not saving and requests[best]==request then
+   local batch=requests
+   requests={}
+   local result=performSave(release)
+   for _,q in ipairs(batch) do q.result=result; q.done=true end
+  elseif os.clock()>=deadline then
+   for i,q in ipairs(requests) do if q==request then table.remove(requests,i); break end end
+   return false
+  else task.wait(.05) end
+ end
+ return request.result
+end
 local function returnLobby(player)
 	if transitioning then notify(player,"Aguarde a passagem terminar."); return end
 	if busy[player] then return end
 	busy[player]=true
 	if acquired and not released and readyPlayers[player] then
 		capture(player)
-		if not save(false) then
+		if not save(false,3) then
 			busy[player]=nil
 			notify(player,"Não foi possível salvar. Tente voltar novamente.")
 			return
@@ -434,7 +458,8 @@ local function start(player,record)
  Survival.init(record,player,function(who)
   return acquired and not released and not closing and not busy[who] and not who:GetAttribute("WildsTransition") and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[who]==true and who:GetAttribute("WildsSpawnReady")==true
 	end,function() survivalRevision+=1 end)
-	workspace:SetAttribute("WorldName",record.name)
+	workspace:SetAttribute("WorldStore_recoveries",Store.metrics.recoveries)
+ workspace:SetAttribute("WorldName",record.name)
 	workspace:SetAttribute("WorldSize",record.size)
 	workspace:SetAttribute("WorldSeed",record.seed)
 	workspace:SetAttribute("WorldId",worldId)
@@ -632,7 +657,7 @@ local function start(player,record)
     for _,p in ipairs(Players:GetPlayers()) do p:Kick("A sessão de salvamento expirou. Entre novamente pelo lobby.") end
     break
    end
-   if not released and not closing and not saving and (not transitioning or os.time()>=leaseUntil-90) and (os.clock()-lastSave>=AUTOSAVE_SECONDS or os.time()>=leaseUntil-120) and os.clock()-lastSaveAttempt>=15 then for p in pairs(readyPlayers) do capture(p) end; save(false) end
+   if not released and not closing and not saving and (not transitioning or os.time()>=leaseUntil-90) and (os.clock()-lastSave>=AUTOSAVE_SECONDS or os.time()>=leaseUntil-120) and os.clock()-lastSaveAttempt>=15 then for p in pairs(readyPlayers) do capture(p) end; save(false,1) end
 		end
 	end)
  task.spawn(function() while not released do publish(); task.wait(12) end end)
@@ -711,5 +736,3 @@ game:BindToClose(function()
 	end
 end)
 for _,p in ipairs(Players:GetPlayers()) do task.spawn(added,p) end
-
-

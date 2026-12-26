@@ -16,16 +16,35 @@ local failure,serial,now=nil,0,1000
 function db:GetDataStore() return self end
 function db:GetRequestBudgetForRequestType(kind) assert(kind=="read" or kind=="write" or kind=="remove"); return 10 end
 function db:IsStudio() return false end
-function db:JSONEncode(v) return (v.oversize or (v.category and failure=="oversize" and v.category=="map")) and string.rep("x",4200000) or "{}" end
+-- Deterministic mock serialization. Large strings exercise the real page splitter.
+local encoded={}
+local function encode(v)
+ if type(v)=="string" then return '"'..v:gsub('[\\"]','\\%0')..'"' end
+ if type(v)~="table" then return tostring(v) end
+ local fields={}
+ for k,x in pairs(v) do fields[#fields+1]=encode(k)..":"..encode(x) end
+ table.sort(fields)
+ return "{"..table.concat(fields,",").."}"
+end
+function db:JSONEncode(v)
+ local raw=encode(v)
+ if not v.items and not v.worlds and not v.text then encoded[raw]=clone(v) end
+ return raw
+end
+function db:JSONDecode(raw) return clone(assert(encoded[raw])) end
+local writes=0
 function db:GenerateGUID() serial=serial+1; return tostring(serial) end
-function db:GetAsync(k) return clone(values[k]) end
-function db:SetAsync(k,v) assert(failure~="write" and failure~=v.category); values[k]=clone(v); if failure=="writeTimeout" then error("lost write response") end end
+function db:GetAsync(k) assert(failure~="read" or not k:match("^s_")); return clone(values[k]) end
+function db:SetAsync(k,v) writes=writes+1; assert(failure~="write" and (failure~="secondPage" or writes<2)); values[k]=clone(v); if failure=="writeTimeout" then error("lost write response") end end
 function db:RemoveAsync(k) values[k]=nil end
 function db:UpdateAsync(k,fn)
  assert(failure~="index")
  fn(clone(values[k])) -- discarded callback during a conflict
  local v=fn(clone(values[k]))
+ local publishing=v and v.worlds["1"] and values[k] and values[k].worlds["1"] and v.worlds["1"].revision~=values[k].worlds["1"].revision
+ if publishing and failure=="publish" then error("publication failed") end
  if v then values[k]=clone(v) end
+ if publishing and failure=="publishTimeout" then failure=nil; error("response lost") end
  if failure=="timeout" then failure=nil; error("lost response") end
  return v
 end
@@ -41,115 +60,138 @@ code=code:gsub("count%+=1","count=count+1"):gsub("=if ([^\n]-) then ([^\n]-) els
 local store=assert(load(code,"world store","t",env))()
 local id=assert(store.create(1,"A","Small",99,64,{},false))
 local other=assert(store.create(1,"B","Small",100,64,{},false))
-local index=function() return values.u_1.worlds[id] end
-local function count(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
-local function checkParts(w)
- assert(w.format==2 and count(w.parts)==6)
- for name,k in pairs(w.parts) do
-  local part=assert(values[k])
-  assert(part.category==name and part.key==k and part.worldId==id and part.owner==1)
+local function index() return values.u_1.worlds[id] end
+local function check(entry)
+ assert(entry.format==3 and #entry.pages>=1 and #entry.pages<=6)
+ for _,ref in ipairs(entry.pages) do
+  local p=assert(values[ref.key])
+  assert(p.worldId==id and p.owner==1 and #p.items==ref.count and ref.bytes<=4194304)
  end
 end
-checkParts(index())
-assert(count(values)==13)
-local original=clone(index().parts)
+check(index())
+assert(#index().pages==1)
 local r=assert(store.acquire(1,id,"first"))
 assert(r.seed==99 and not store.acquire(1,id,"second"))
 assert(not store.delete(1,id) and not store.unlock(1,id,"wrong"))
 assert(not store.save(1,id,"first",{edits={}},false))
 assert(not store.save(1,other,"first",{},false))
 local snap={layout={x=1},edits={x=1},members={a={inventory={3}},b={inventory={2}}},
- buildings={wall={kind="wall"},box={kind="chest",slots={5}}},sharedMap={version=1},playTime=12}
+ buildings={wall={kind="wall",detail=string.rep("x",5100000)},box={kind="chest",slots={5}}},
+ sharedMap={version=1},playTime=12}
 now=now+1
-for _,kind in ipairs({"oversize","write","writeTimeout","entities","map","terrain","structures","players"}) do
+local original=index().revision
+for _,kind in ipairs({"write","writeTimeout","index","secondPage","publish"}) do
+ writes=0
  failure=kind
  assert(not store.save(1,id,"first",snap,false))
- assert(count(values)==13 and index().parts.world==original.world)
- checkParts(index())
+ assert(index().revision==original)
+ check(index())
 end
-failure="index"
-assert(not store.save(1,id,"first",snap,false))
-checkParts(index())
-assert(count(values)==13)
-assert(index().parts.world==original.world)
-failure="timeout"
+failure="publishTimeout"
 assert(store.save(1,id,"first",snap,false))
-checkParts(index())
-for _,k in pairs(original) do assert(not values[k]) end
-local before=clone(index().parts)
-assert(values[before.players].data.members.b.inventory[1]==2)
-assert(values[before.entities].data.chests.box.slots[1]==5)
-assert(not values[before.structures].data.buildings.box)
+assert(#index().pages==2)
+check(index())
+local oldPages=clone(index().pages)
+local before=index().revision
 snap.members.a.inventory[1]=2
 snap.buildings.box.slots[1]=6
-failure="entities"
+failure="write"
 assert(not store.save(1,id,"first",snap,false))
-assert(values[index().parts.players].data.members.a.inventory[1]==3)
-assert(values[index().parts.entities].data.chests.box.slots[1]==5)
+assert(index().revision==before)
 failure=nil
 assert(store.save(1,id,"first",snap,false))
-for name,k in pairs(before) do
- if name=="players" or name=="entities" then assert(index().parts[name]~=k and not values[k])
- else assert(index().parts[name]==k and values[k]) end
-end
-assert(#store.list(1)==2)
-now=now+421
+assert(store.metrics.changed==1)
+local changed=index().pages[1].key~=oldPages[1].key and 1 or 2
+assert(index().pages[3-changed].key==oldPages[3-changed].key)
+assert(index().previous.revision==before)
+assert(store.save(1,id,"first",snap,false))
+assert(store.metrics.changed==0 and index().previous.revision==before)
+assert(store.unlock(1,id,"first"))
+failure="read"
+assert(not store.acquire(1,id,"unavailable"))
+assert(store.metrics.recoveries==0)
+failure=nil
 local second=assert(store.acquire(1,id,"second"))
 assert(second.edits.x==1 and second.buildings.box.slots[1]==6 and second.members.a.inventory[1]==2)
-assert(second.sharedMap.version==1 and second.buildings.wall.kind=="wall")
-assert(not store.save(1,id,"first",snap,true))
-assert(index().lease.token=="second")
-checkParts(index())
-failure="timeout"
-assert(store.save(1,id,"second",snap,true))
-assert(not index().lease)
-local live=clone(index().parts)
-for name,k in pairs(live) do
- local backup=values[k]
- values[k]=nil
- assert(not store.acquire(1,id,"missing"..name))
- assert(not index().lease)
- values[k]=backup
+assert(#second.buildings.wall.detail==5100000 and second.sharedMap.version==1)
+assert(store.unlock(1,id,"second"))
+-- A missing active page must recover the entire previous revision.
+values[index().pages[changed].key]=nil
+local recovered=assert(store.acquire(1,id,"fallback"))
+assert(recovered.members.a.inventory[1]==3 and recovered.buildings.box.slots[1]==5)
+assert(store.metrics.recoveries==1)
+assert(store.save(1,id,"fallback",snap,false))
+check(index()); check(index().previous)
+-- Drop the original module and run the janitor in a new server.
+local restart=assert(load(code,"restarted store","t",env))()
+now=now+601
+assert(#restart.list(1)==2 and not next(values.u_1.pending))
+local successor=assert(store.acquire(1,id,"successor"))
+assert(not store.save(1,id,"fallback",snap,true))
+assert(index().lease.token=="successor")
+assert(store.save(1,id,"successor",snap,true))
+assert(#store.list(1)==2)
+assert(not next(values.u_1.pending))
+check(index())
+local live={}
+for _,entry in pairs(values.u_1.worlds) do
+ for _,v in ipairs({entry,entry.previous}) do
+  for _,ref in ipairs(v.pages) do live[ref.key]=true end
+ end
 end
-values[live.map].worldId=other
-assert(not store.acquire(1,id,"wrongWorld"))
-values[live.map].worldId=id
-assert(store.acquire(1,id,"fourth"))
-failure="timeout"
-assert(store.unlock(1,id,"fourth"))
-assert(not store.unlock(1,id,"fourth"))
+for k in pairs(values) do if k:match("^s_") then assert(live[k],"orphan "..k) end end
 assert(store.delete(1,id))
-for _,k in pairs(live) do assert(not values[k]) end
-assert(#store.list(1)==1)
--- The other world must survive deletion independently.
 assert(store.acquire(1,other,"other").seed==100)
 assert(store.unlock(1,other,"other"))
-for _,legacy in ipairs({"inline","single"}) do
+print("Dynamic pages, incremental saves, failed writes, recovery, fencing and persistent cleanup passed")
+snap.buildings.wall.detail=nil
+for _,legacy in ipairs({"inline","single","six"}) do
  local old={owner=1,worldId=id,name="Legacy",size="Small",generator=1,seed=88,layout={},
   edits={},created=10,lastPlayed=10,members={offline={inventory={42}}},settings={}}
  values.u_1.worlds[id]=old
  if legacy=="single" then
   values.s_abc=old
   values.u_1.worlds[id]={owner=1,generator=0,sourceGenerator=1,snapshotKey="s_abc",settings={}}
+ elseif legacy=="six" then
+  local refs={}
+  local parts={world={owner=1,worldId=id,generator=1,seed=88},terrain={edits={},layout={}},
+   structures={},players={members=old.members},map={},entities={}}
+  for name,data in pairs(parts) do
+   local key="s_"..db:GenerateGUID()
+   refs[name]=key
+   values[key]={schema=2,owner=1,worldId=id,category=name,key=key,data=data}
+  end
+  values.u_1.worlds[id]={owner=1,generator=0,worldGenerator=1,format=2,parts=refs,revision="old",settings={}}
  end
  assert(store.acquire(1,id,legacy).seed==88)
- failure="players"
+ failure="write"
  assert(not store.save(1,id,legacy,snap,true))
- assert(not index().parts and (index().seed==88 or values.s_abc))
+ assert(index().format~=3)
  failure=nil
  assert(store.save(1,id,legacy,snap,true))
- checkParts(index())
- assert(not values.s_abc)
+ check(index())
  assert(store.acquire(1,id,"again").members.offline.inventory[1]==42)
  assert(store.unlock(1,id,"again"))
  assert(store.delete(1,id))
 end
-print("Six-part publication, incremental reuse, transfers, rollback, migration and deletion passed")
+print("Inline, single-key and six-category migration passed")
 for i=1,5 do assert(store.create(1,"extra","Small",i,64,{},false)) end
-assert(#store.list(1)==6 and count(values)==37)
-assert(not store.create(1,"seventh","Small",7,64,{},false))
-assert(count(values)==37)
-print("Six worlds, 36 data keys and one owner index confirmed")
+assert(#store.list(1)==6 and not store.create(1,"seventh","Small",7,64,{},false))
+-- One logical category can consume all six physical pages.
+local large=assert(store.create(2,"Large","Large",7,64,{},false))
+assert(store.acquire(2,large,"large"))
+local bulk={layout={},edits={},buildings={wall={kind="wall",detail=string.rep("a",23000000).."á🌲"}},playTime=0}
+assert(store.save(2,large,"large",bulk,false))
+local big=values.u_2.worlds[large]
+assert(#big.pages==6)
+local last=big.revision
+bulk.buildings.wall.detail=string.rep("x",26000000)
+assert(not store.save(2,large,"large",bulk,false))
+assert(values.u_2.worlds[large].revision==last)
+assert(store.unlock(2,large,"large"))
+local reopened=assert(store.acquire(2,large,"reopened"))
+assert(#reopened.buildings.wall.detail==23000006)
+print("Six pages used by one category; overflow preserved last published revision")
 values.u_1.schema=9
 assert(not store.list(1) and not store.create(1,"bad","Small",99,64,{},false))
 local map=source("src/world/Cartography.luau")
@@ -193,3 +235,29 @@ assert(coroutine.resume(stale,"a"))
 contexts.a=nil
 assert(not coroutine.resume(stale))
 print("Interleaved survival and building contexts passed")
+-- Exercise the production waiter ordering with cooperative coroutines.
+local world=source("src/world/World.server.luau")
+local queue=assert(world:match("(local requests={}%s*local function save.-)local function returnLobby"))
+local call,allow,history=assert(load([[
+local acquired,released,saving=true,false,true
+local task={wait=coroutine.yield}
+local history={}
+local function performSave(final)
+ table.insert(history,final and "release" or "save")
+ released=final
+ return true
+end
+]]..queue.."return save,function() saving=false end,history"))()
+local auto,manual,release=coroutine.create(call),coroutine.create(call),coroutine.create(call)
+assert(coroutine.resume(auto,false,1))
+assert(coroutine.resume(manual,false,2))
+assert(coroutine.resume(release,true))
+allow()
+assert(coroutine.resume(auto))
+assert(coroutine.resume(manual))
+assert(#history==0)
+assert(coroutine.resume(release))
+assert(coroutine.resume(auto))
+assert(coroutine.resume(manual))
+assert(#history==1 and history[1]=="release")
+print("Final release takes priority and coalesces queued requests")

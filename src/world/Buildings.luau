@@ -162,11 +162,6 @@ local function spawn(id,e,placed)
  if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
  m.Parent=folder; live[id]=m
- if e.kind=="cooking_pot" then
-  prompt(m.PrimaryPart,"Cozinhar","Panela",function()
-   if live[id]==m and near(e,18) then notify(currentActor(),"potOpen",id,e.dish or false) end
-  end)
- end
  if e.kind=="merchant_station" then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   local counter=m.PrimaryPart
@@ -308,6 +303,14 @@ function B.crusherTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
  if m==expected and e and e.kind=="crusher" and live[id]==m and near(e,12) then return m end
+end
+function B.openPot(point)
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
+ local id=m and m.Name
+ local e=id and B.pot(id)
+ if not e or live[id]~=m or not near(e,18) then return false end
+ notify(currentActor(),"potOpen",id,e.dish or false)
+ return true
 end
 function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)

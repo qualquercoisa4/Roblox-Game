@@ -1,3 +1,10 @@
+# 0.1.87 — Batch cooking and meal buffs
+
+- Private Devlog only. Click or tap the cooking pot to open it. Cook up to five cuts of the same meat together in the original 4, 5 or 6 seconds. The recipe and collection buttons show the batch size. Saved single dishes still yield one item.
+- Berry soup, meat skewers (any cooked meat and one red berry) and meat feasts (one of each cooked meat and two red berries) grant 3%, 6% and 10% respectively for two minutes. They improve health and mana regeneration, attack speed, movement and jump height. A weaker meal preserves the stronger effect and its original expiry.
+- Tap the food icon below the last visible meter to check the bonus and time remaining. Tap again anywhere to dismiss the details or wait three seconds.
+- Local checks cover batch sizes, storage withdrawals and meal priority. Live HUD, touch and multiplayer verification pending.
+
 # 0.1.86 — Primordial fruits and the cooking pot
 
 - Private Devlog only. Each player can harvest every Primordial Fruit site once per world. One is by spawn. Further fruit grows in caves. The three distinct fruits grant +10 maximum health (200 cap), +2 hunger (40 cap) or +20 mana (200 cap). Limits and harvests persist with each member.

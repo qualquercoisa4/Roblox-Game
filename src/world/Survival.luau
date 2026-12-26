@@ -134,12 +134,16 @@ local function clearStealth(c)
  if not c then return end
  c:SetAttribute("WildsStealth",false); AccessoryModels.clear(c)
 end
+local function mealFactor(c)
+ if c.meal and c.mealUntil>workspace:GetServerTimeNow() then return 1+Food.meals[c.meal].percent/100 end
+ return 1
+end
 local function useFactor(p)
  local c=p.Character
  return if c then c:GetAttribute("WildsUseFactor") or 1 else 1
 end
 local function attackFactor(p)
- return Food.attackFactor(contexts[p].hunger)*useFactor(p)
+ return Food.attackFactor(contexts[p].hunger)*useFactor(p)*mealFactor(contexts[p])
 end
 local function armor()
  local c=currentContext().player.Character; if not c then return end
@@ -734,7 +738,7 @@ local function castMagic(aim)
  if not hr or not c or not def or not def.magic or #orbs>=60 then return end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
  local weapon=slot.id; local unstable=weapon=="improvised_staff"; local cfg=Items.magicConfig(weapon)
- if os.clock()-currentContext().lastAttack<(if weapon=="frost_staff" then cfg.Interval/useFactor(p)-.025 else cfg.Interval/attackFactor(currentContext().player)) then return end
+ if os.clock()-currentContext().lastAttack<(if weapon=="frost_staff" then (cfg.Interval/useFactor(p)-.025)/mealFactor(contexts[p]) else cfg.Interval/attackFactor(currentContext().player)) then return end
  ctx.mana=ctx.mana or Items.Magic.Max; ctx.manaUnlocked=true
  if ctx.mana<cfg.Cost then message("Mana insuficiente."); return end
  ctx.mana-=cfg.Cost; ctx.manaSpent=os.clock(); currentContext().lastAttack=os.clock(); manaUpdate(p,ctx)
@@ -1044,7 +1048,7 @@ local function hungerChanged(p,c)
  if p:GetAttribute("WildsHunger")~=h then p:SetAttribute("WildsHunger",h) end
  local factor=attackFactor(p)
  if p:GetAttribute("WildsAttackFactor")~=factor then p:SetAttribute("WildsAttackFactor",factor) end
- local move=Food.moveFactor(c.hunger)
+ local move=Food.moveFactor(c.hunger)*mealFactor(c)
  if p:GetAttribute("WildsMoveFactor")~=move then p:SetAttribute("WildsMoveFactor",move) end
 end
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
@@ -1052,8 +1056,20 @@ local function tickHunger(p)
  local c=contexts[p]; local hr=root(); local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
  if not c or not hr or not hum then return end
  local now=os.clock(); local dt=math.clamp(now-(c.hungerTick or now),0,.5); c.hungerTick=now
+ local factor=mealFactor(c)
+ if c.meal and factor==1 then
+  c.meal=nil; c.mealUntil=nil
+  p:SetAttribute("Meal",nil); p:SetAttribute("MealUntil",nil)
+ end
+ if c.jumpHum~=hum then
+  c.jumpHum=hum; c.jumpPower=hum.JumpPower; c.jumpHeight=hum.JumpHeight; c.jumpFactor=1
+ end
+ if c.jumpFactor~=factor then
+  hum.JumpPower=c.jumpPower*math.sqrt(factor); hum.JumpHeight=c.jumpHeight*factor
+  c.jumpFactor=factor
+ end
  if not c.manaUnlocked and (Inv.amount(currentContext().inventory,"frost_staff")>0 or Inv.amount(currentContext().inventory,"improvised_staff")>0 or Inv.amount(currentContext().inventory,"ruby_staff")>0 or Inv.amount(currentContext().inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
- if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(c.limits.mana,(c.mana or Items.Magic.Max)+Items.Magic.Regen*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
+ if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(c.limits.mana,(c.mana or Items.Magic.Max)+Items.Magic.Regen*factor*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(currentContext().inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
  if free then c.hunger=c.limits.hunger; hungerChanged(p,c); hum.Health=hum.MaxHealth end
@@ -1087,7 +1103,7 @@ local function tickHunger(p)
  local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()
  local sand=hum.FloorMaterial==Enum.Material.Sand and not swimming and not p:GetAttribute("WildsFlying")
  local gearSpeed=Items.moveSpeed({move=char:GetAttribute("WildsGearMove") or 1,sand=char:GetAttribute("WildsSandMove") or 0},sand)
- local speed=gearSpeed*(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
+ local speed=factor*gearSpeed*(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
  local state=hum:GetState()
@@ -1102,7 +1118,7 @@ local function tickHunger(p)
  else
   c.starveTime=0
   if now>=(c.healDelay or now) and hum.Health<hum.MaxHealth and hum.Health>0 then
-   c.healTime=(c.healTime or 0)+dt
+   c.healTime=(c.healTime or 0)+dt*factor
    if c.healTime>=(if p.Character:GetAttribute("HeartNecklace") then 4 else 6) then
     c.healTime=0
     local restored=math.min(5,hum.MaxHealth-hum.Health,c.hunger*5)
@@ -1147,7 +1163,11 @@ local function tickEat(p)
   if currentContext().inventory.gear.accessory4~=nil then message("O espaço adicional já foi liberado."); stopEat(p); return end
   Inv.unlockAccessory(currentContext().inventory)
   Achievements.record(p,"sacred_fruit_eat")
- elseif c.hunger>=c.limits.hunger or not amount then stopEat(p); return end
+ elseif not amount or (not Food.meals[e.id] and c.hunger>=c.limits.hunger) then stopEat(p); return end
+ if Food.meals[e.id] then
+  c.meal,c.mealUntil=Food.meal(c.meal,c.mealUntil,e.id,workspace:GetServerTimeNow())
+  p:SetAttribute("Meal",c.meal); p:SetAttribute("MealUntil",c.mealUntil)
+ end
  slot.n-=1; if slot.n==0 then currentContext().inventory.slots[e.index]=false end
  currentContext().inventory.revision+=1; c.hunger=math.min(c.limits.hunger,c.hunger+amount); c.healTime=0
  hungerChanged(p,c); if e.id=="red_berry" then Achievements.record(p,"berry_eat") else Achievements.record(p,"eat") end; Achievements.record(p,"hunger_meal"); stopEat(p); onDirty(); equip(); send()
@@ -1167,7 +1187,7 @@ local function startCook()
   local boost=Items.Boosts[slot.id]
   local ctx=contexts[currentContext().player]
   if boost and ctx.limits[boost.key]>=boost.max then message("Limite permanente atingido."); return end
-  if not boost and slot.id~="sacred_fruit" and ctx.hunger>=ctx.limits.hunger then message("Você não está com fome."); return end
+  if not boost and not Food.meals[slot.id] and slot.id~="sacred_fruit" and ctx.hunger>=ctx.limits.hunger then message("Você não está com fome."); return end
   local c=currentContext().player.Character
   eating[currentContext().player]={char=c,index=currentContext().inventory.selected,slot=slot,id=slot.id,started=os.clock()}
   c:SetAttribute("WildsEatDuration",Food.eatTime(d)); c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); remote:FireClient(currentContext().player,"sfx","eat"); return
@@ -1310,16 +1330,19 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not e then remote:FireClient(p,"potClose",a); send(ack); return end
   if inv.revision==c and not eating[p] and not cooking[p] then
    if b=="collect" and e.dish and workspace:GetServerTimeNow()>=e.dish.finish then
-    if Inv.add(Items,inv,e.dish.output,1)==1 then e.dish=nil; onDirty(); equip()
+    local count=e.dish.count or 1
+    if capacity(e.dish.output,inv)>=count then
+     Inv.add(Items,inv,e.dish.output,count)
+     e.dish=nil; onDirty(); equip()
     else message("Inventário cheio.") end
    elseif not e.dish and type(b)=="number" and b==b and Food.dishes[b] then
     local dish=Food.dishes[b]
     local totals,list=Buildings.supplies()
-    local cost=Food.ingredients(Inv,inv,totals,dish)
+    local cost,count=Food.ingredients(Inv,inv,totals,dish)
     if cost then
      local ok,_,needed=Inv.craft(Items,inv,{cost=cost,output=dish.output},totals,true)
      if ok then
-      e.dish={output=dish.output,finish=workspace:GetServerTimeNow()+dish.seconds,seconds=dish.seconds}
+      e.dish={output=dish.output,count=count,finish=workspace:GetServerTimeNow()+dish.seconds,seconds=dish.seconds}
       Buildings.withdraw(list,needed); onDirty(); equip()
      else message("Materiais insuficientes.") end
     else message("Materiais insuficientes.") end
@@ -1381,6 +1404,10 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local crusher=Buildings.crusherTarget(a,b)
   if crusher then Minerals.crush(p,crusher) end
   send(ack); return
+ end
+ if action=="potOpen" then
+  if usable() and Buildings.openPot(a) then contexts[p].furnaceSession=nil else message("Aproxime-se da panela.") end
+  return
  end
  if action=="chestOpen" then if root() and Buildings.openChest(a) then contexts[p].furnaceSession=nil else message("Aproxime-se do baú e tente novamente.") end; return end
  if action=="furnaceOpen" then local kind,id=Benches.demolitionTarget(p,a,b); if kind~="furnace" or not openFurnace(p,id) then message("Aproxime-se da fornalha.") end; return end

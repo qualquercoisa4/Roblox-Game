@@ -23,17 +23,35 @@ function F.replace(items,inv,index,source,result)
  inv.revision+=1; return dest,inv.slots[dest]
 end
 function F.share(damage,count) return if count>0 then damage/count else 0 end
+F.meals={
+ berry_soup={name="Saciado",percent=3},
+ meat_skewer={name="Alimentado",percent=6},
+ meat_feast={name="Bem alimentado",percent=10},
+}
+function F.meal(current,expires,id,now)
+ local nextMeal=F.meals[id]
+ if not nextMeal or (expires and expires>now and F.meals[current].percent>nextMeal.percent) then return current,expires end
+ return id,now+120
+end
 F.dishes={
- {output="hare_cooked",seconds=4,cost={hare_raw=1}},
- {output="boar_cooked",seconds=6,cost={boar_raw=1}},
- {output="penguin_cooked",seconds=5,cost={penguin_raw=1}},
+ {output="hare_cooked",seconds=4,batch="hare_raw",cost={hare_raw=1}},
+ {output="boar_cooked",seconds=6,batch="boar_raw",cost={boar_raw=1}},
+ {output="penguin_cooked",seconds=5,batch="penguin_raw",cost={penguin_raw=1}},
  {output="berry_soup",seconds=8,cost={red_berry=4}},
  {output="hunger_fruit",seconds=14,cost={primordial_fruit=1},meat=3},
  {output="arcane_fruit",seconds=18,cost={primordial_fruit=1,manekita=1,ruby=1}},
+ {output="meat_skewer",seconds=7,cost={red_berry=1},meat=1},
+ {output="meat_feast",seconds=12,cost={hare_cooked=1,boar_cooked=1,penguin_cooked=1,red_berry=2}},
 }
 -- Prefer meat already in hand, then fill any remainder from nearby storage.
 function F.ingredients(inv,bag,totals,dish)
  local cost=table.clone(dish.cost)
+ if dish.batch then
+  local id=dish.batch
+  local count=math.clamp(inv.amount(bag,id)+(totals[id] or 0),1,5)
+  cost[id]=count
+  return cost,count
+ end
  if dish.meat then
   local left=dish.meat
   for pass=1,2 do
@@ -44,6 +62,6 @@ function F.ingredients(inv,bag,totals,dish)
   end
   if left>0 then return nil end
  end
- return cost
+ return cost,1
 end
 return F

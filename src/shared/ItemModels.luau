@@ -645,6 +645,31 @@ function Models.make(kind,icon)
   for _,s in ipairs({-1,1}) do
    p("Leaf",Vector3.new(.51,.1,.29),s*.21,.56,0,Color3.fromRGB(89,161,79),Enum.Material.Grass).CFrame*=CFrame.Angles(0,.35,s*.52)
   end
+ elseif kind=="meat_feast" or kind=="meat_skewer" then
+  local feast=kind=="meat_feast"
+  local honey=Color3.fromRGB(202,127,55)
+  local roast=Color3.fromRGB(143,64,35)
+  local leaf=Color3.fromRGB(104,157,61)
+  if feast then
+   root=p("Platter",Vector3.new(1.95,.16,1.18),0,-.23,0,wood,Enum.Material.Wood)
+   for _,s in ipairs({-1,1}) do
+    p("Trim",Vector3.new(.09,.2,1.21),s*.87,-.21,0,honey,Enum.Material.Metal)
+   end
+  else
+   root=p("Skewer",Vector3.new(2.18,.08,.08),0,0,0,wood,Enum.Material.Wood)
+  end
+  for i=-1,1 do
+   local x=i*.49
+   local cut=p("Roast",Vector3.new(.46,.4,if feast then .75 else .41),x,.04,0,if i==0 then honey else roast,Enum.Material.Slate)
+   cut.CFrame*=CFrame.Angles(.13,i*.14,i*.08)
+   for _,s in ipairs({-1,1}) do
+    p("Sear",Vector3.new(.038,.03,.32),x+s*.095,.245,0,dark,Enum.Material.Slate).CFrame*=CFrame.Angles(.13,.23,i*.08)
+   end
+   p("Herbs",Vector3.new(.25,.065,.13),x-.12,.22,-.16,leaf,Enum.Material.Grass).CFrame*=CFrame.Angles(.18,.6,.25)
+  end
+  for _,s in ipairs({-1,1}) do
+   p("Berry",Vector3.new(.18,.18,.18),s*.26,.21,-.18,Color3.fromRGB(210,48,48),Enum.Material.SmoothPlastic).CFrame*=CFrame.Angles(.4,.65,.5)
+  end
  elseif kind=="berry_soup" then
   root=p("Bowl",Vector3.new(.47,1.18,1.18),0,0,0,wood,Enum.Material.Wood,Enum.PartType.Cylinder)
   root.CFrame*=CFrame.Angles(0,0,math.pi/2)

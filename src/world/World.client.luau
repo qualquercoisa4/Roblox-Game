@@ -100,6 +100,56 @@ end
 player.CharacterAdded:Connect(health); if player.Character then task.spawn(health,player.Character) end
 local UIS=game:GetService("UserInputService")
 local Language=require(RS:WaitForChild("Language"))
+do
+ local Food=require(RS:WaitForChild("FoodRules"))
+ local px=UDim2.fromOffset
+ local badge=Instance.new("TextButton")
+ badge.Name="MealBuff"; badge.Text=""; badge.Size=px(30,28); badge.ZIndex=6
+ badge.BackgroundColor3=UI.moss; badge.Visible=false; badge.BorderSizePixel=0; badge.Parent=gui
+ local icon=UI.vitalIcon(badge,"food"); icon.Position=UDim2.new(.5,-7,.5,-1)
+ for _,pixel in ipairs(icon:GetChildren()) do pixel.ZIndex=7 end
+ local timer=Instance.new("Frame"); timer.BackgroundColor3=UI.brass; timer.BorderSizePixel=0
+ timer.Position=UDim2.new(0,0,1,-3); timer.ZIndex=7; timer.Parent=badge
+ local tip=Instance.new("Frame"); tip.Name="MealDetails"; tip.Size=px(232,80); tip.ZIndex=9
+ tip.Position=px(39,0); tip.BackgroundColor3=UI.paper; tip.BorderSizePixel=0; tip.Visible=false; tip.Parent=badge
+ local arrow=Instance.new("Frame"); arrow.Size=px(10,10); arrow.Position=px(-5,9); arrow.Rotation=45
+ arrow.BackgroundColor3=UI.paper; arrow.BorderSizePixel=0; arrow.ZIndex=9; arrow.Parent=tip
+ local title=label(tip,"",px(212,23),px(10,4),16)
+ title.TextColor3=UI.brass; title.ZIndex=10; title.TextXAlignment=Enum.TextXAlignment.Left
+ local description=label(tip,"Regeneração de vida e mana, velocidade de ataque e movimento, altura do pulo.",px(212,47),px(10,27),13)
+ description.Font=UI.body; description.ZIndex=10; description.TextXAlignment=Enum.TextXAlignment.Left
+ local dismissAt=0
+ local function update()
+  local meal=Food.meals[player:GetAttribute("Meal")]
+  local left=(player:GetAttribute("MealUntil") or 0)-workspace:GetServerTimeNow()
+  badge.Visible=healthBox.Visible and meal~=nil and left>0
+  local bar=if manaBox.Visible then manaBox else hungerBox
+  local y=bar.Position.Y.Offset+bar.Size.Y.Offset+5
+  badge.Position=px(bar.Position.X.Offset,y)
+  poisonText.Position=px(bar.Position.X.Offset,y+(if badge.Visible then 31 else 0))
+  if not badge.Visible then tip.Visible=false; return end
+  timer.Size=UDim2.new(math.clamp(left/120,0,1),0,0,3)
+  badge.BackgroundColor3=if meal.percent==10 then UI.danger elseif meal.percent==6 then UI.moss else UI.tile
+  tip.Visible=os.clock()<dismissAt
+  if tip.Visible then
+   local seconds=math.ceil(left)
+   title.Text=string.format("%s  +%d%%   %d:%02d",Language.text(meal.name),meal.percent,math.floor(seconds/60),seconds%60)
+  end
+ end
+ local closingInput
+ UIS.InputBegan:Connect(function(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+   closingInput=if tip.Visible then input else nil
+   dismissAt=0; tip.Visible=false
+  end
+ end)
+ badge.Activated:Connect(function(input)
+  if closingInput==input then return end
+  dismissAt=os.clock()+3; update()
+  task.delay(3,update)
+ end)
+ task.spawn(function() while gui.Parent do update(); task.wait(.2) end end)
+end
 local Teleport=game:GetService("TeleportService")
 local menuOpen,settingsOpen,waiting=false,false,false
 local showTitle=not UIS.TouchEnabled

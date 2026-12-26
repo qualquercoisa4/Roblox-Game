@@ -31,3 +31,24 @@ assert(ok and take.hare_cooked==1 and take.penguin_cooked==1)
 assert(Inv.amount(bag,"primordial_fruit")==0 and Inv.amount(bag,"boar_cooked")==0)
 assert(Inv.amount(bag,dish.output)==0)
 print("Progression OK")
+for i,seconds in ipairs({4,6,5}) do
+ local recipe=Food.dishes[i]
+ local raw=recipe.batch
+ local backpack=Inv.new(Items,nil)
+ assert(recipe.seconds==seconds and Items.Definitions[raw].cooksTo==recipe.output)
+ Inv.add(Items,backpack,raw,2)
+ local small,n=Food.ingredients(Inv,backpack,{},recipe)
+ assert(n==2 and small[raw]==2)
+ local storage={[raw]=7}
+ local batch,total=Food.ingredients(Inv,backpack,storage,recipe)
+ assert(total==5 and batch[raw]==5 and recipe.cost[raw]==1)
+ local success,_,withdraw=Inv.craft(Items,backpack,{cost=batch,output=recipe.output},storage,true)
+ assert(success and withdraw[raw]==3 and Inv.amount(backpack,raw)==0)
+end
+local meal,expiry=Food.meal(nil,nil,"meat_feast",30)
+assert(expiry==150 and Food.meals[meal].percent==10)
+meal,expiry=Food.meal(meal,expiry,"berry_soup",50)
+assert(meal=="meat_feast" and expiry==150)
+assert(Food.meal(meal,expiry,"berry_soup",150)=="berry_soup")
+assert(Food.meal("berry_soup",170,"meat_skewer",160)=="meat_skewer")
+print("Batch cooking and meal buffs OK")

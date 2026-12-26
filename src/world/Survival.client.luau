@@ -572,6 +572,10 @@ do
   cook.Activated:Connect(function()
    if pot.id and not pending and not pot.job then request("pot",pot.id,i) end
   end)
+  for _,v in ipairs({title,cost,cook}) do
+   v.TextScaled=true
+   local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=if v==cost then 12 else 15; limit.Parent=v
+  end
   rows[i]={title=title,cost=cost,cook=cook}
  end
  local progress=Instance.new("Frame"); progress.BackgroundColor3=UI.recess; progress.Size=UDim2.fromScale(1,1)
@@ -596,7 +600,8 @@ do
   clock.Text=if done then "→" else math.ceil(left).." s"
   if pot.done==done then return end
   pot.done=done; collect.Active=done; collect.BackgroundColor3=if done then UI.moss else C.slot
-  collect.Text=if done then "Recolher" else Items.Definitions[pot.job.output].name
+  local quantity=if (pot.job.count or 1)>1 then " ×"..pot.job.count else ""
+  collect.Text=(if done then Language.text("Recolher") else Language.text(Items.Definitions[pot.job.output].name))..quantity
   status.Text=if done then "Pronto!" else "Cozinhando..."
   renderModel(output,if done then pot.job.output else nil)
  end
@@ -610,18 +615,21 @@ do
   local bagState={slots=slots,nearby=storage.nearby}
   for i,dish in ipairs(Food.dishes) do
    local r=rows[i]; local parts={}
-   r.title.Text=Language.text(Items.Definitions[dish.output].name).."   ·   "..dish.seconds.." s"
-   local cost=Food.ingredients(Inv,bagState,storage.nearby,dish)
+   local cost,count=Food.ingredients(Inv,bagState,storage.nearby,dish)
+   local meal=Food.meals[dish.output]
+   r.title.Text=Language.text(Items.Definitions[dish.output].name).."  ·  "..dish.seconds.." s"..(if meal then "  +"..meal.percent.."%" else "")
    local enough=cost~=nil
    for id,n in pairs(dish.cost) do
+    if dish.batch then n=count end
     local have=Inv.recipeAmount(bagState,id)
     if have<n then enough=false end
     table.insert(parts,Language.text(Items.Definitions[id].name).." "..have.."/"..n)
    end
-   if dish.meat then table.insert(parts,Language.text("Carnes assadas").." "..(Inv.recipeAmount(bagState,"hare_cooked")+Inv.recipeAmount(bagState,"penguin_cooked")+Inv.recipeAmount(bagState,"boar_cooked")).."/3") end
+   if dish.meat then table.insert(parts,Language.text("Carnes assadas").." "..(Inv.recipeAmount(bagState,"hare_cooked")+Inv.recipeAmount(bagState,"penguin_cooked")+Inv.recipeAmount(bagState,"boar_cooked")).."/"..dish.meat) end
+   table.sort(parts)
    r.cost.Text=table.concat(parts,"  •  ")
    r.cook.BackgroundColor3=if enough then UI.moss else UI.recess
-   r.cook.Text=if enough then "Cozinhar" else "Faltam itens"
+   r.cook.Text=if enough then Language.text("Cozinhar")..(if dish.batch then " ×"..count else "") else "Faltam itens"
   end
  end
  task.spawn(function()
@@ -1176,6 +1184,7 @@ local function useWorld(screen)
   local node=clicked.Instance
   while node and node~=workspace do
    if node:IsA("Model") and node:GetAttribute("BuildKind")=="crusher" and slot and slot.id=="fossil" then request("crushFossil",clicked.Position,node); return end
+   if node:IsA("Model") and node:GetAttribute("BuildKind")=="cooking_pot" then remote:FireServer("potOpen",clicked.Position); return end
    if node:IsA("Model") and node:GetAttribute("WildsFurnaceId") then remote:FireServer("furnaceOpen",clicked.Position,node); return end
    node=node.Parent
   end

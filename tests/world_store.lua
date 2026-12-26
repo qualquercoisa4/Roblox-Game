@@ -14,12 +14,12 @@ end
 local db,values={},{}
 local failure,serial,now=nil,0,1000
 function db:GetDataStore() return self end
-function db:GetRequestBudgetForRequestType() return 10 end
+function db:GetRequestBudgetForRequestType(kind) assert(kind=="read" or kind=="write" or kind=="remove"); return 10 end
 function db:IsStudio() return false end
 function db:JSONEncode(v) return v.oversize and string.rep("x",4200000) or "{}" end
 function db:GenerateGUID() serial=serial+1; return tostring(serial) end
 function db:GetAsync(k) return clone(values[k]) end
-function db:SetAsync(k,v) assert(failure~="write"); values[k]=clone(v) end
+function db:SetAsync(k,v) assert(failure~="write"); values[k]=clone(v); if failure=="writeTimeout" then error("lost write response") end end
 function db:RemoveAsync(k) values[k]=nil end
 function db:UpdateAsync(k,fn)
  assert(failure~="index")
@@ -33,7 +33,7 @@ local env=setmetatable({
  game={GetService=function() return db end},script={Parent={WaitForChild=function() end}},
  require=function() return {Current=1,supports=function(g) return g==1 end,new=function() return {} end,settings=clone} end,
  os={time=function() return now end,clock=os.clock},Instance={new=function() return {} end},
- Enum={DataStoreRequestType={}},task={spawn=function(fn) fn() end,wait=function() end},warn=function() end
+ Enum={DataStoreRequestType={StandardRead="read",StandardWrite="write",StandardRemove="remove"}},task={spawn=function(fn) fn() end,wait=function() end},warn=function() end
 },{__index=_G})
 local code=source("src/shared/WorldStore.luau")
 -- Translate only Luau expressions used in this module.
@@ -46,11 +46,17 @@ index().members={a={inventory={1}},b={inventory={2}}}
 local r=assert(store.acquire(1,id,"first"))
 assert(not store.acquire(1,id,"second"))
 assert(not store.delete(1,id))
+assert(not store.unlock(1,id,"wrong"))
+assert(index().lease.token=="first")
+assert(not store.save(1,id,"first",{edits={}},false))
 assert(not store.save(1,other,"first",{},false))
-local snap={edits={x=1},members={a={inventory={3}}},playTime=12}
+local snap={layout={},edits={x=1},members={a={inventory={3}}},playTime=12}
 failure="write"
 assert(not store.save(1,id,"first",snap,false))
 assert(index().seed==99)
+failure="writeTimeout"
+assert(not store.save(1,id,"first",snap,false))
+for k in pairs(values) do assert(not k:match("^s_"),"Unpublished snapshot leaked") end
 failure="index"
 assert(not store.save(1,id,"first",snap,false))
 assert(index().seed==99)
@@ -73,7 +79,9 @@ assert(not store.acquire(1,id,"third"))
 assert(index().snapshotKey==live and not index().lease)
 values[live]=backup
 assert(store.acquire(1,id,"fourth"))
+failure="timeout"
 assert(store.unlock(1,id,"fourth"))
+assert(not store.unlock(1,id,"fourth"))
 assert(index().snapshotKey==live)
 assert(store.delete(1,id))
 assert(not values[live] and #store.list(1)==1)

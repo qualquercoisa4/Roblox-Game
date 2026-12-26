@@ -32,9 +32,17 @@ local function checkSize(value)
  if bytes>3500000 then warn("World storage near limit",bytes) end
  return value
 end
-local function budget(kind)
+local function budget(kinds)
  local deadline=os.clock()+2
- while DSS:GetRequestBudgetForRequestType(kind)<1 and os.clock()<deadline do task.wait(.2) end
+ while os.clock()<deadline do
+  local available=true
+  for _,kind in ipairs(kinds) do
+   if DSS:GetRequestBudgetForRequestType(kind)<1 then available=false; break end
+  end
+  if available then return end
+  task.wait(.2)
+ end
+ -- Roblox may replenish the budget while the request is queued.
 end
 local function retry(kind,fn)
  local err
@@ -51,7 +59,7 @@ local function retry(kind,fn)
  return false
 end
 local function read(k)
- return retry(Enum.DataStoreRequestType.GetAsync,function()
+ return retry({Enum.DataStoreRequestType.StandardRead},function()
   if RunService:IsStudio() then return clone(studio[k]) end
   local options=Instance.new("DataStoreGetOptions")
   options.UseCache=false
@@ -62,11 +70,11 @@ local function discard(k)
  if not k or not k:match("^s_[%x%-]+$") then return end
  if RunService:IsStudio() then studio[k]=nil; return end
  task.spawn(function()
-  retry(Enum.DataStoreRequestType.SetIncrementAsync,function() db:RemoveAsync(k) end)
+  retry({Enum.DataStoreRequestType.StandardRemove},function() db:RemoveAsync(k) end)
  end)
 end
 local function update(owner,callback)
- return retry(Enum.DataStoreRequestType.UpdateAsync,function()
+ return retry({Enum.DataStoreRequestType.StandardRead,Enum.DataStoreRequestType.StandardWrite},function()
   local function transform(doc)
    local result=callback(normalize(doc))
    if result then return checkSize(result) end
@@ -139,13 +147,26 @@ function Store.delete(owner,id)
 end
 local sessions={}
 function Store.unlock(owner,id,token)
- sessions[token]=nil
- return update(owner,function(doc)
+ local accepted,attempted=false,false
+ local ok=update(owner,function(doc)
+  accepted=false
   local w=doc.worlds[id]
-  if not w or not w.lease or w.lease.token~=token then return nil end
+  if not w or w.owner~=owner or not w.lease or w.lease.token~=token then return nil end
+  attempted=true
   w.lease=nil
+  accepted=true
   return doc
  end)
+ if attempted and (not ok or not accepted) then
+  local loaded,doc=read(key(owner))
+  local w=loaded and type(doc)=="table" and type(doc.worlds)=="table" and doc.worlds[id]
+  if w and w.owner==owner and (not w.lease or w.lease.token~=token) then
+   sessions[token]=nil
+   return true
+  end
+ end
+ if ok and accepted then sessions[token]=nil end
+ return ok and accepted
 end
 function Store.acquire(owner,id,token)
 	local record,reason
@@ -179,6 +200,10 @@ end
 function Store.save(owner,id,token,snapshot,release)
  local base=sessions[token]
  if not base or base.owner~=owner or (base.worldId and base.worldId~=id) then return false end
+ if type(snapshot)~="table" or type(snapshot.edits)~="table" or type(snapshot.layout)~="table" then
+  warn("World snapshot missing required data")
+  return false
+ end
  local w=clone(base)
  local now=os.time()
  w.worldId=id
@@ -236,11 +261,11 @@ function Store.save(owner,id,token,snapshot,release)
   if snapshot.health then w.health=snapshot.health end
 		w.playTime=snapshot.playTime; w.lastPlayed=now
  local k="s_"..Http:GenerateGUID(false)
- local written=retry(Enum.DataStoreRequestType.SetIncrementAsync,function()
+ local written=retry({Enum.DataStoreRequestType.StandardWrite},function()
   checkSize(w)
   if RunService:IsStudio() then studio[k]=clone(w) else db:SetAsync(k,w) end
  end)
- if not written then return false end
+ if not written then discard(k); return false end
  local accepted,obsolete,expiry,alreadyPublished
  local ok=update(owner,function(doc)
   accepted=false

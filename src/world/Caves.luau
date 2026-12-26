@@ -106,13 +106,16 @@ function Caves.plan(record)
  end
  return result,not previous or choice~=nil
 end
-local surfaceBiome,deepLayout
+local NaturalWorld=require(game:GetService("ReplicatedStorage"):WaitForChild("NaturalWorld"))
+local surfaceBiome,deepLayout,drainage
 function Caves.init(record,travel,ensure,biome)
  surfaceBiome=biome
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  Minerals.init(record)
  assert(plan.version==1,"Unsupported cave layout version")
  deepLayout=Mixed.deep(seed,layout)
+ -- Independent drainage seed. Pin the course algorithm for saved cave revision 6.
+ drainage=NaturalWorld.new(seed+19349663,layout.bounds,function() return false end,nil,nil,8)
  model=Mixed.normal(seed,record.width/8,layout)
  if plan.starter then
   workspace:SetAttribute("StarterCaveX",plan.starter.x)
@@ -132,16 +135,25 @@ end
 
 -- Revision 5. A signed distance to a single winding axis per watershed
 -- keeps the channel connected. Noise varies its width and opens lake basins.
-local function gorge(x,z,cx,cz,u,v,frozen,rim,distance)
+local function gorge(x,z,cx,cz,u,v,frozen,rim,distance,revision)
  local f,h=model:sample(x/4,z/4)
  local base,room=BASE+f*4,h*4
- local along=u+.27*v
- local across=v-.27*u
- local bend=math.noise(along/224,4.31,seed%101)*113+math.noise(along/82,2.1,7.8)*19
- local delta=math.abs((across+bend+220)%440-220)
- local pool=math.clamp((math.noise(along/154,across/290,2.8)+.04)*2,0,1)
- local width=23+pool*36+math.noise(u/64,v/64,1.5)*6
- local shore=delta-width
+ local shore,pool
+ if revision>=6 then
+  local d,w=drainage.river(x,z)
+  -- Widen connected stretches into basins without adding isolated patches.
+  pool=math.clamp((math.noise(u/192,v/192,6.37)-.09)*2.8,0,1)
+  pool=pool*pool*(3-2*pool)
+  shore=d-math.max(13,w*1.32+pool*42+math.noise(u/45,v/45,2.3)*4)
+ else
+  local along=u+.27*v
+  local across=v-.27*u
+  local bend=math.noise(along/224,4.31,seed%101)*113+math.noise(along/82,2.1,7.8)*19
+  local delta=math.abs((across+bend+220)%440-220)
+  pool=math.clamp((math.noise(along/154,across/290,2.8)+.04)*2,0,1)
+  local width=23+pool*36+math.noise(u/64,v/64,1.5)*6
+  shore=delta-width
+ end
  local k=key(cx,cz)
  local extra=plan.deep and plan.deep.extra
  local landing=plan.sites[k] or (extra and extra[k]) or deepLayout:gate(cx,cz)
@@ -193,8 +205,9 @@ function Caves.height(x,z)
  local u,v=x+seed%8191,z+math.floor(seed/8191)%8191
  local hub=model:hub(cx,cz)
  local distance=math.sqrt((x-hub.x*4)^2+(z-hub.z*4)^2)
- if History.versionAt(layout,"cave",cx,cz)>=5 then
-  return gorge(x,z,cx,cz,u,v,frozen,rim,distance)
+ local revision=History.versionAt(layout,"cave",cx,cz)
+ if revision>=5 then
+  return gorge(x,z,cx,cz,u,v,frozen,rim,distance,revision)
  end
  local field=math.abs(math.noise(u/94,v/94,8.37)+.12*math.noise(u/29,v/29,4.9))
  -- A dry landing also protects the return path from deep ladders.
@@ -378,7 +391,7 @@ local function rivers(parent,grid,x0,z0)
 end
 -- Paired facets share a ridge. Bury the wide end in the terrain and
 -- keep the silhouette clear of the walking surface and ladders.
-local function spire(parent,origin,length,radius,hanging,lit)
+local function spire(parent,origin,length,radius,hanging,lit,clearance)
  local frame=origin*CFrame.Angles(0,0,hanging and math.pi or 0)
  for side=-1,1,2 do
   local p=Instance.new("WedgePart")
@@ -393,13 +406,20 @@ local function spire(parent,origin,length,radius,hanging,lit)
   p.CanTouch=false
   p.CanQuery=false
   p.Parent=parent
+  if hanging and side==1 then
+   p.Material=Enum.Material.Neon
+   p.Color=Color3.fromRGB(37,106,124)
+  end
   if lit and side==1 then
+   local tip=Instance.new("Attachment")
+   tip.Position=Vector3.new(0,length*.45,radius*.46)
+   tip.Parent=p
    local glow=Instance.new("PointLight")
    glow.Color=Color3.fromRGB(73,234,238)
-   glow.Range=29
-   glow.Brightness=1.8
+   glow.Range=math.clamp(clearance-length+16,23,60)
+   glow.Brightness=1.25
    glow.Shadows=false
-   glow.Parent=p
+   glow.Parent=tip
   end
  end
 end
@@ -407,7 +427,7 @@ end
 local function frost(parent,cx,cz)
  local rng=Random.new(bit32.bxor(seed,cx*73856093,cz*19349663))
  local hub=model:hub(cx,cz)
- local clusters,foot=0,false
+ local clusters,foot,lit=0,false,false
  for attempt=1,14 do
   local x,z=cx*64+rng:NextInteger(2,13)*4+2,cz*64+rng:NextInteger(2,13)*4+2
   local y,h,cold,ice=Caves.height(x,z)
@@ -422,7 +442,8 @@ local function frost(parent,cx,cz)
   end
   local at=CFrame.new(x,hanging and y+h+2 or y-1.7,z)*CFrame.Angles(0,rng:NextNumber(0,6.28),0)
   local radius=length*.24
-  spire(parent,at,length,radius,hanging,clusters==0)
+  spire(parent,at,length,radius,hanging,hanging and not lit,h)
+  lit=lit or hanging
   spire(parent,at*CFrame.new(radius*.68,0,0)*CFrame.Angles(.14,.65,-.23),length*.68,radius*.67,hanging,false)
   clusters+=1
   if clusters==3 then break end

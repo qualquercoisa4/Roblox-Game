@@ -280,17 +280,23 @@ local Visibility=require(RS:WaitForChild("VisibilityRules"))
 local Run=game:GetService("RunService")
 player.CameraMinZoomDistance=Visibility.CameraMin
 player.CameraMaxZoomDistance=Visibility.CameraMax
+-- Preserve the separate catacomb lighting. Cave navigation relies on equipment.
 local lamp
 local function caveLight()
- local which=player:GetAttribute("WildsLayer") or "surface"
- local deep=which=="deep"; local below=which~="surface"
  if lamp then lamp:Destroy(); lamp=nil end
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- if below and root then
-  lamp=Instance.new("PointLight"); lamp.Name="CaveVision"; lamp.Color=if deep then Color3.fromRGB(152,197,255) else Color3.fromRGB(187,199,205); lamp.Brightness=if deep then 1.8 else 1.25; lamp.Range=if deep then 60 else 40; lamp.Shadows=false; lamp.Parent=root
+ if player:GetAttribute("WildsCatacomb") and root then
+  lamp=Instance.new("PointLight")
+  lamp.Name="CaveVision"
+  lamp.Color=Color3.fromRGB(187,199,205)
+  lamp.Brightness=1.25
+  lamp.Range=40
+  lamp.Shadows=false
+  lamp.Parent=root
  end
  refresh()
 end
+player:GetAttributeChangedSignal("WildsCatacomb"):Connect(caveLight)
 local sky=Lighting:FindFirstChildOfClass("Sky")
 if not sky then sky=Instance.new("Sky"); sky.Name="WildsSky"; sky.Parent=Lighting end
 sky.StarCount=3000; sky.MoonAngularSize=0; sky.CelestialBodiesShown=false
@@ -311,6 +317,29 @@ end
 atmosphere.Parent=Lighting
 local fogStart,fogEnd=Visibility.SurfaceStart,Visibility.CaveEnd
 local density=if supportsStart then .58 else .26
+-- Fog does not cover the sky behind gaps in streamed terrain. Enclose
+-- the camera just beyond the opaque distance with six local black faces.
+local backdrop=Instance.new("Model")
+backdrop.Name="CaveBackground"
+local function face(size,offset)
+ local part=Instance.new("Part")
+ part.Anchored=true
+ part.CanCollide=false
+ part.CanTouch=false
+ part.CanQuery=false
+ part.CastShadow=false
+ part.Material=Enum.Material.Neon
+ part.Color=Color3.new(0,0,0)
+ part.Size=size
+ part.Position=offset
+ part.Parent=backdrop
+end
+for _,d in ipairs({-1,1}) do
+ face(Vector3.new(1,514,514),Vector3.new(256*d,0,0))
+ face(Vector3.new(514,1,514),Vector3.new(0,256*d,0))
+ face(Vector3.new(514,514,1),Vector3.new(0,0,256*d))
+end
+backdrop.WorldPivot=CFrame.new()
 local lastLayer
 local function visibility(dt)
  local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
@@ -326,10 +355,16 @@ local function visibility(dt)
    clearance=math.max(0,sample.Y-Vector2.new(root.Position.X-sample.X,root.Position.Z-sample.Z).Magnitude)
   end
  end
+ if below and camera then
+  backdrop:PivotTo(CFrame.new(camera.CFrame.Position))
+  if backdrop.Parent~=workspace then backdrop.Parent=workspace end
+ elseif backdrop.Parent then
+  backdrop.Parent=nil
+ end
  if lastLayer~=which then
   atmosphere.Parent=if below then nil else Lighting
   if below then
-   Lighting.FogColor=if deep then Color3.fromRGB(19,31,51) elseif which=="cave" and player:GetAttribute("FrozenCave") then Color3.fromRGB(10,46,76) else Color3.new(0,0,0)
+   Lighting.FogColor=Color3.new(0,0,0)
    fogStart,fogEnd=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
    Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
   else
@@ -341,7 +376,9 @@ local function visibility(dt)
  local alpha=1-math.exp(-dt*1.8)
  if below then
   local a,b=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
-  fogStart+=(a-fogStart)*alpha; fogEnd+=(b-fogEnd)*alpha
+  -- Contract immediately at stream boundaries and expand gradually.
+  fogEnd=math.min(b,fogEnd+(b-fogEnd)*alpha)
+  fogStart=math.min(a,fogStart+(a-fogStart)*alpha)
   Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
  else
   local start,target=Visibility.surface(clearance,offset)
@@ -374,25 +411,28 @@ workspace:GetAttributeChangedSignal("WildsElapsed"):Connect(function() elapsed=w
 local function lighting()
  local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
  local hour=Cycle.hour(seconds)
- Lighting.ClockTime=hour
  local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"
+ Lighting.ClockTime=if which=="cave" or deep then frames[1][1] else hour
  -- Suppress the default moon disk at night (and all celestial bodies underground).
  -- Preserve the visible sun during the day; sky stars and the lighting cycle are independent.
  local showSun=not below and hour>=5.5 and hour<=18.5
  if sky.CelestialBodiesShown~=showSun then sky.CelestialBodiesShown=showSun end
  if below then
-  Lighting.Ambient=if deep then C(71,91,129) else C(28,30,34); Lighting.OutdoorAmbient=if deep then C(40,58,89) else C(19,23,27); Lighting.Brightness=if deep then 1.25 else .75; Lighting.ExposureCompensation=if deep then -.08 else -.35
-  Lighting.ColorShift_Top=C(0,0,0); rays.Enabled=false
-  if which=="cave" and player:GetAttribute("FrozenCave") then
-   Lighting.FogColor=C(10,46,76)
-   if lamp then lamp.Color=C(142,225,236); lamp.Brightness=.9 end
-   Lighting.Ambient=C(35,72,94)
-   Lighting.OutdoorAmbient=C(17,45,66)
-   Lighting.ExposureCompensation=-.16
+  Lighting.FogColor=C(0,0,0)
+  Lighting.ColorShift_Top=C(0,0,0)
+  rays.Enabled=false
+  if which=="catacomb" then
+   Lighting.Ambient=C(28,30,34)
+   Lighting.OutdoorAmbient=C(19,23,27)
+   Lighting.Brightness=.75
+   Lighting.ExposureCompensation=-.35
   else
-   if lamp and which=="cave" then lamp.Color=C(187,199,205); lamp.Brightness=1.25 end
-   Lighting.FogColor=if deep then C(19,31,51) else C(0,0,0)
+   local midnight=frames[1]
+   Lighting.Ambient=midnight[2]
+   Lighting.OutdoorAmbient=midnight[3]
+   Lighting.Brightness=midnight[4]
+   Lighting.ExposureCompensation=midnight[5]
   end
   return
  end

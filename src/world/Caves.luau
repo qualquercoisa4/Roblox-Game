@@ -106,7 +106,9 @@ function Caves.plan(record)
  end
  return result,not previous or choice~=nil
 end
-function Caves.init(record,travel,ensure)
+local surfaceBiome
+function Caves.init(record,travel,ensure,biome)
+ surfaceBiome=biome
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  Minerals.init(record)
  assert(plan.version==1,"Unsupported cave layout version")
@@ -121,9 +123,45 @@ end
 function Caves.valid(x,z) return Layout.inside(layout.bounds,x,z) end
 function Caves.has(x,z) return entries[key(x,z)]~=nil end
 function Caves.entries() return entries end
+local LEVEL=-256
+function Caves.frozen(x,z)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ return Caves.valid(cx,cz) and History.versionAt(layout,"cave",cx,cz)>=4 and surfaceBiome(x,z)=="snow"
+end
+
+-- World-space fields keep the channels continuous across streamed chunk edges.
+-- Return the walkable floor, headroom, biome flag and channel flag.
 function Caves.height(x,z)
+ local cx,cz=math.floor(x/64),math.floor(z/64)
+ if not Caves.valid(cx,cz) or History.versionAt(layout,"cave",cx,cz)<4 then
+  local f,h=model:sample(x/4,z/4)
+  return BASE+f*4,h*4,false,false
+ end
+ local frozen=surfaceBiome(x,z)=="snow"
+ local u,v=x+seed%8191,z+math.floor(seed/8191)%8191
+ local field=math.abs(math.noise(u/94,v/94,8.37)+.12*math.noise(u/29,v/29,4.9))
+ local hub=model:hub(cx,cz)
+ local distance=math.sqrt((x-hub.x*4)^2+(z-hub.z*4)^2)
+ -- A dry landing also protects the return path from deep ladders.
+ local shore=math.max((field-(if frozen then .355 else .064))*74,12-distance)
+ if frozen then
+  -- Intersecting winding ridges provide narrow crossings over broad ice.
+  local a=math.abs(math.sin(u*.032+1.6*math.noise(u/144,v/112,1.1)))
+  local b=math.abs(math.sin(v*.028+1.5*math.noise(u/120,v/156,2.9)))
+  shore=math.max(shore,(.14-math.min(a,b))*33)
+ end
+ local river=shore<0
+ local bed=LEVEL+(if river then (if frozen then 0 else -2.4) else .8+math.min(shore*.27,2.4))
+ if frozen then
+  local roof=-204+math.noise(u/52,v/52,3.23)*12+math.noise(u/13,v/13,5.7)*5
+  return bed,roof-bed,true,river
+ end
  local f,h=model:sample(x/4,z/4)
- return BASE+f*4,h*4
+ local weight=math.clamp(1-shore/26,0,1)
+ local ground=BASE+f*4
+ ground+=(bed-ground)*weight
+ -- Carve a low gallery with dry banks even where the old field was solid.
+ return ground,math.max(h*4,math.clamp(1-shore/10,0,1)*18),false,river
 end
 function Caves.safeCenter(cx,cz)
  local hub=model:hub(cx,cz)
@@ -256,16 +294,48 @@ function Caves.gate(cx,cz)
  if gates[k]==nil and plan.sites[k] then ensureSurface(cx,cz) end
  return gates[k] or nil
 end
+-- Greedy rectangles avoid one replicated part per voxel.
+local function rivers(parent,grid,x0,z0)
+ for z=1,N do
+  for x=1,N do
+   local kind=grid[z][x]
+   if not kind then continue end
+   local w,h=1,1
+   while grid[z][x+w]==kind do w+=1 end
+   while z+h<=N do
+    local full=true
+    for i=x,x+w-1 do if grid[z+h][i]~=kind then full=false; break end end
+    if not full then break end
+    h+=1
+   end
+   for j=z,z+h-1 do for i=x,x+w-1 do grid[j][i]=nil end end
+   local px,pz=x0+(x-1+w/2)*4,z0+(z-1+h/2)*4
+   if kind=="ice" then
+    local ice=Water.createIce(parent,px,pz,LEVEL,w*4,h*4)
+    ice.Color=Color3.fromRGB(82,171,208)
+    ice.Reflectance=.06
+   else
+    Water.create(parent,px,pz,LEVEL,4,{width=w*4,length=h*4,depth=4,color=Color3.fromRGB(38,113,132),transparency=.26})
+   end
+  end
+ end
+end
 function Caves.generate(cx,cz)
  if not Caves.valid(cx,cz) or Caves.has(cx,cz) then return end
  local x0,z0=cx*64,cz*64
+ local grid=table.create(N)
+ for z=1,N do grid[z]=table.create(N) end
  local mats,occ=table.create(N),table.create(N)
  for x=1,N do
   local mx,ox=table.create(NY),table.create(NY); mats[x],occ[x]=mx,ox
   for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
   for z=1,N do
-   local floor,clearance=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
+   local floor,clearance,frozen,river=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
    local roof=floor+clearance
+   if river then
+    grid[z][x]=if frozen then "ice" else "water"
+    if frozen then floor-=4 end
+   end
    for y=1,NY do
     local bottom=MIN+(y-1)*4
     -- Rock outside the opening, smooth fractional floor and ceiling.
@@ -275,7 +345,7 @@ function Caves.generate(cx,cz)
     elseif bottom+4<=floor or bottom>=roof then solid=1
     elseif bottom>=floor and bottom+4<=roof then solid=0
     else solid=1-empty end
-    mx[y][z]=if solid<=.01 then Enum.Material.Air else Enum.Material.Rock
+    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif frozen then (if bottom>=floor+4 then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
     ox[y][z]=solid
    end
   end
@@ -283,6 +353,7 @@ function Caves.generate(cx,cz)
  local region=Region3.new(Vector3.new(x0,MIN,z0),Vector3.new(x0+64,MAX,z0+64)):ExpandToGrid(4)
  terrain:WriteVoxels(region,4,mats,occ)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
+ rivers(f,grid,x0,z0)
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
  Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)

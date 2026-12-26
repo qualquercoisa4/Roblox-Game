@@ -69,13 +69,15 @@ Run.PreSimulation:Connect(function(dt)
  if not char then return end
  hum=hum or char:FindFirstChildOfClass("Humanoid")
  root=root or char:FindFirstChild("HumanoidRootPart")
- if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsFlying") or player:GetAttribute("WildsLayer")~="surface" then
+ local layer=player:GetAttribute("WildsLayer")
+ if not hum or not root or hum.Health<=0 or not workspace:GetAttribute("WorldReady") or not player:GetAttribute("WildsSpawnReady") or player:GetAttribute("WildsTransition") or player:GetAttribute("WildsFlying") or (layer~="surface" and layer~="cave") then
   if swimming then stop() end
   sliding=nil; return
  end
  if os.clock()>=nextSample then
   nextSample=os.clock()+.08
-  surface,depth=Water.sample(root.Position)
+  -- Shallow cave streams are fordable. Only surface water supports swimming.
+  if layer=="surface" then surface,depth=Water.sample(root.Position) else surface,depth=nil,nil end
   local minDepth=if swimming then 2.25 else 3.2
   local height=if swimming then 2.4 else 1
   local wet=surface and depth>=minDepth and root.Position.Y<=surface+height and os.clock()>=suppressUntil

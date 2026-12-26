@@ -63,12 +63,12 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate,enableManekita)
   local i=(offset+j*23)%49
   local x=cx*64+(1.7+i%7*2.1+rng:NextNumber(-.15,.15))*4
   local z=cz*64+(1.7+math.floor(i/7)*2.1+rng:NextNumber(-.15,.15))*4
-  local y,h=height(x,z)
+  local y,h,_,wet=height(x,z)
   local clear=(x-hub.x*4)^2+(z-hub.z*4)^2>11.6^2
-  if clear and h>11.6 and count<wanted then
+  if clear and not wet and h>11.6 and count<wanted then
    local good=true
    for _,d in ipairs({{-2,0},{2,0},{0,-2},{0,2}}) do
-    local f,c=height(x+d[1],z+d[2]); if c<10 or math.abs(f-y)>2 then good=false end
+    local f,c,_,bank=height(x+d[1],z+d[2]); if bank or c<10 or math.abs(f-y)>2 then good=false end
    end
    if good then
     local kind=Ore.kind(rng:NextInteger(0,100)); count+=1

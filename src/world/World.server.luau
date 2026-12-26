@@ -336,6 +336,8 @@ local function updateVisibility(p,position,which)
  local valid=chunksFor(which).valid
  local has=chunksFor(which).has
  local clearance=Visibility.clearance(position.X,position.Z,CHUNK,has,valid)
+ local frozen=which=="cave" and Caves.frozen(position.X,position.Z)
+ if p:GetAttribute("FrozenCave")~=frozen then p:SetAttribute("FrozenCave",frozen) end
  local last=p:GetAttribute("WildsFogSample")
  if not last or last.Y~=clearance or math.abs(last.X-position.X)+math.abs(last.Z-position.Z)>6 then
   p:SetAttribute("WildsFogSample",Vector3.new(position.X,clearance,position.Z))
@@ -493,7 +495,7 @@ local function start(player,record)
  local campsChanged=Camps.init(record,function() survivalRevision+=1 end); Chunk.setCamps(Camps.sites())
  local desertChanged=Desert.init(record,function() survivalRevision+=1 end)
  if ruinsChanged then lastPos=copy(record.position) end
-	Caves.init(record,travel,Chunk.generate)
+	Caves.init(record,travel,Chunk.generate,Chunk.biome)
  local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
  Caves.setDeepDecorator(Deep.decorateNormal)
  Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)

@@ -1,7 +1,7 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=9,cave=3,deep=2}}
+local H={Current={surface=9,cave=4,deep=2}}
 -- Revision 7 migrates only unprotected surface chunks, unlike revisions 5/6.
 local function target(layout,which) return H.Current[which] end
 local names={"surface","cave","deep"}
@@ -80,12 +80,9 @@ function H.refresh(record)
  pos(record.position,2)
  local king=record.forestKing or {}
  for _,group in ipairs({king.craters or {},king.sacred or {}}) do for _,site in pairs(group) do pos(site.p,2) end end
- for _,member in pairs(record.members or {}) do
-  pos(member.position,2)
-  for _,k in ipairs((member.achievements or {}).visited or {}) do local x,z=coords(k); if x then H.note(l,"surface",x,z,1) end end
-  local m=member.cartography
+ local function protectMap(m,layers)
   if type(m)=="table" and type(m.step)=="number" and m.step>0 and m.step<=256 then
-   for _,which in ipairs(names) do
+   for _,which in ipairs(layers) do
     for k,tile in pairs(m[which] or {}) do
      local tx,tz=coords(k)
      if tx and type(tile)=="string" then
@@ -101,6 +98,12 @@ function H.refresh(record)
     end
    end
   end
+ end
+ protectMap(record.sharedMap,{"cave"})
+ for _,member in pairs(record.members or {}) do
+  pos(member.position,2)
+  for _,k in ipairs((member.achievements or {}).visited or {}) do local x,z=coords(k); if x then H.note(l,"surface",x,z,1) end end
+  protectMap(member.cartography,names)
  end
  for _,group in ipairs({record.buildings or {},record.benches or {},record.drops or {}}) do
   for _,entry in pairs(group) do pos(entry.p,2) end

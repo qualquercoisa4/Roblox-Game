@@ -76,8 +76,7 @@ Run.PreSimulation:Connect(function(dt)
  end
  if os.clock()>=nextSample then
   nextSample=os.clock()+.08
-  -- Shallow cave streams are fordable. Only surface water supports swimming.
-  if layer=="surface" then surface,depth=Water.sample(root.Position) else surface,depth=nil,nil end
+  surface,depth=Water.sample(root.Position)
   local minDepth=if swimming then 2.25 else 3.2
   local height=if swimming then 2.4 else 1
   local wet=surface and depth>=minDepth and root.Position.Y<=surface+height and os.clock()>=suppressUntil

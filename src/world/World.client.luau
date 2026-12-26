@@ -329,7 +329,7 @@ local function visibility(dt)
  if lastLayer~=which then
   atmosphere.Parent=if below then nil else Lighting
   if below then
-   Lighting.FogColor=if deep then Color3.fromRGB(19,31,51) elseif which=="cave" and player:GetAttribute("FrozenCave") then Color3.fromRGB(18,66,107) else Color3.new(0,0,0)
+   Lighting.FogColor=if deep then Color3.fromRGB(19,31,51) elseif which=="cave" and player:GetAttribute("FrozenCave") then Color3.fromRGB(10,46,76) else Color3.new(0,0,0)
    fogStart,fogEnd=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
    Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
   else
@@ -385,11 +385,13 @@ local function lighting()
   Lighting.Ambient=if deep then C(71,91,129) else C(28,30,34); Lighting.OutdoorAmbient=if deep then C(40,58,89) else C(19,23,27); Lighting.Brightness=if deep then 1.25 else .75; Lighting.ExposureCompensation=if deep then -.08 else -.35
   Lighting.ColorShift_Top=C(0,0,0); rays.Enabled=false
   if which=="cave" and player:GetAttribute("FrozenCave") then
-   Lighting.FogColor=C(18,66,107)
-   Lighting.Ambient=C(48,86,118)
-   Lighting.OutdoorAmbient=C(31,62,94)
+   Lighting.FogColor=C(10,46,76)
+   if lamp then lamp.Color=C(142,225,236); lamp.Brightness=.9 end
+   Lighting.Ambient=C(35,72,94)
+   Lighting.OutdoorAmbient=C(17,45,66)
    Lighting.ExposureCompensation=-.16
   else
+   if lamp and which=="cave" then lamp.Color=C(187,199,205); lamp.Brightness=1.25 end
    Lighting.FogColor=if deep then C(19,31,51) else C(0,0,0)
   end
   return

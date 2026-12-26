@@ -1,7 +1,7 @@
 -- Persistent per-layer exploration and immutable migration snapshots.
 local Layout=if script then require(script.Parent:WaitForChild("WorldLayout")) else require("./WorldLayout")
 local Bits=if script then require(script.Parent:WaitForChild("TreeBits")) else require("./TreeBits")
-local H={Current={surface=9,cave=4,deep=2}}
+local H={Current={surface=9,cave=5,deep=2}}
 -- Revision 7 migrates only unprotected surface chunks, unlike revisions 5/6.
 local function target(layout,which) return H.Current[which] end
 local names={"surface","cave","deep"}

@@ -216,6 +216,10 @@ local function layerGround(x,z,which)
  if Layers.underground(which) then
   local floor,clearance=chunksFor(which).height(x,z)
   local hit=workspace:Raycast(Vector3.new(x,floor+math.min(7,clearance*.5),z),Vector3.new(0,-16,0),terrainParams)
+  if which=="cave" then
+   local ice=Water.iceAt(Vector3.new(x,floor,z))
+   if ice then return ice end
+  end
   return if hit then hit.Position.Y else floor
  end
  return ground(x,z)
@@ -377,7 +381,7 @@ local function loadPlayer(player)
  end
  local buildY=Survival.prepareBuildings(position,which)
  if buildY and buildY>groundY then groundY=buildY end
- local sea,depth; if which=="surface" then sea,depth=Water.sample(position) end
+ local sea,depth; if which=="surface" or which=="cave" then sea,depth=Water.sample(position) end
  local y=if sea and depth>=3 then math.max(sea-.5,position.Y-2) else groundY+1
  if not player.Parent then return end
  local joinPosition=Vector3.new(position.X,y,position.Z)

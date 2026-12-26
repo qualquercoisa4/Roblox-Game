@@ -83,7 +83,9 @@ function Water.sample(pos)
  local y=Water.surfaceAt(pos)
  if not y then return nil end
  -- A tile can overlap the beach, but solid terrain above sea is never water.
- local hit=workspace:Raycast(Vector3.new(pos.X,y+128,pos.Z),Vector3.new(0,-192,0),ray)
+ -- Start below the cave roof when measuring the submerged bed.
+ local lift=if y < -180 then 3 else 128
+ local hit=workspace:Raycast(Vector3.new(pos.X,y+lift,pos.Z),Vector3.new(0,-192,0),ray)
  if not hit then return nil end
  local depth=y-hit.Position.Y
  if depth<=.15 then return nil end

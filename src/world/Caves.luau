@@ -106,12 +106,13 @@ function Caves.plan(record)
  end
  return result,not previous or choice~=nil
 end
-local surfaceBiome
+local surfaceBiome,deepLayout
 function Caves.init(record,travel,ensure,biome)
  surfaceBiome=biome
  seed=record.seed; layout=record.layout; plan=record.cavePlan
  Minerals.init(record)
  assert(plan.version==1,"Unsupported cave layout version")
+ deepLayout=Mixed.deep(seed,layout)
  model=Mixed.normal(seed,record.width/8,layout)
  if plan.starter then
   workspace:SetAttribute("StarterCaveX",plan.starter.x)
@@ -129,6 +130,53 @@ function Caves.frozen(x,z)
  return Caves.valid(cx,cz) and History.versionAt(layout,"cave",cx,cz)>=4 and surfaceBiome(x,z)=="snow"
 end
 
+-- Revision 5. A signed distance to a single winding axis per watershed
+-- keeps the channel connected. Noise varies its width and opens lake basins.
+local function gorge(x,z,cx,cz,u,v,frozen,rim,distance)
+ local f,h=model:sample(x/4,z/4)
+ local base,room=BASE+f*4,h*4
+ local along=u+.27*v
+ local across=v-.27*u
+ local bend=math.noise(along/224,4.31,seed%101)*113+math.noise(along/82,2.1,7.8)*19
+ local delta=math.abs((across+bend+220)%440-220)
+ local pool=math.clamp((math.noise(along/154,across/290,2.8)+.04)*2,0,1)
+ local width=23+pool*36+math.noise(u/64,v/64,1.5)*6
+ local shore=delta-width
+ local k=key(cx,cz)
+ local extra=plan.deep and plan.deep.extra
+ local landing=plan.sites[k] or (extra and extra[k]) or deepLayout:gate(cx,cz)
+ if landing then shore=math.max(shore,15-distance) end
+ local wet=shore<0 and rim==1
+ local bank=math.clamp(1-math.max(shore,0)/34,0,1)
+ bank=bank*bank*(3-2*bank)
+ local ground=base+(LEVEL+1.1+math.clamp(shore,0,22)*.21-base)*bank
+ local open=math.max(room,math.clamp(1-shore/19,0,1)*23*rim)
+ if not frozen then
+  if wet then
+   local depth=math.min(15+pool*7,1.4-shore*.83)
+   return LEVEL-depth,open+depth,false,true,depth
+  end
+  return ground,open,false,false,0
+ end
+ -- Retain the connected tunnel network through the bases of buttresses.
+ local mass=math.noise(u/86,v/86,4.97)+.29*math.noise(u/30,v/30,1.7)
+ local ribs=math.abs(math.noise(u/28,v/28,7.6))
+ local vault=math.clamp(.66+mass*1.53-ribs*.36,0,1)
+ local shelf=math.noise(u/59,v/59,9.3)*13+math.noise(u/21,v/21,2.47)*2.8
+ ground=ground+(1-bank)*(shelf+math.max(0,.48-vault)*17)
+ if wet then ground=LEVEL end
+ local roof=math.min(MAX-9,LEVEL+13+vault*46+math.noise(u/18,v/18,5.7)*10)
+ local arch=math.max(0,roof-ground)*math.clamp(vault*4,0,1)
+ local gap=math.max(open,arch*rim)
+ if landing then gap=math.max(gap,math.clamp((21-distance)/9,0,1)*22*rim) end
+ -- Narrow hanging ice ribs leave the ladder shaft and routes below clear.
+ if gap>34 and distance>14 then
+  local ridge=math.abs(math.noise(x/65,z/65,seed%127+.44))
+  gap=gap-math.min(gap-16,math.max(0,1-ridge*8)^2*24)
+ end
+ return ground,math.min(MAX-8-ground,gap),true,wet,0
+end
+
 -- World-space fields keep the channels continuous across streamed chunk edges.
 -- Return the walkable floor, headroom, biome flag and channel flag.
 function Caves.height(x,z)
@@ -143,9 +191,12 @@ function Caves.height(x,z)
  local rim=math.clamp((edge-2)/10,0,1)
  local frozen=surfaceBiome(x,z)=="snow"
  local u,v=x+seed%8191,z+math.floor(seed/8191)%8191
- local field=math.abs(math.noise(u/94,v/94,8.37)+.12*math.noise(u/29,v/29,4.9))
  local hub=model:hub(cx,cz)
  local distance=math.sqrt((x-hub.x*4)^2+(z-hub.z*4)^2)
+ if History.versionAt(layout,"cave",cx,cz)>=5 then
+  return gorge(x,z,cx,cz,u,v,frozen,rim,distance)
+ end
+ local field=math.abs(math.noise(u/94,v/94,8.37)+.12*math.noise(u/29,v/29,4.9))
  -- A dry landing also protects the return path from deep ladders.
  local shore=math.max((field-(if frozen then .46 else .064))*74,12-distance)
  if frozen then
@@ -316,17 +367,72 @@ local function rivers(parent,grid,x0,z0)
    local px,pz=x0+(x-1+w/2)*4,z0+(z-1+h/2)*4
    if kind=="ice" then
     local ice=Water.createIce(parent,px,pz,LEVEL,w*4,h*4)
-    ice.Color=Color3.fromRGB(82,171,208)
-    ice.Reflectance=.06
+    ice.Material=Enum.Material.Ice
+    ice.Color=Color3.fromRGB(18,68,79)
+    ice.Reflectance=.12
    else
-    Water.create(parent,px,pz,LEVEL,4,{width=w*4,length=h*4,depth=4,color=Color3.fromRGB(38,113,132),transparency=.26})
+    Water.create(parent,px,pz,LEVEL,4,{width=w*4,length=h*4,depth=28,color=Color3.fromRGB(18,75,83),transparency=.32})
    end
   end
  end
 end
+-- Paired facets share a ridge. Bury the wide end in the terrain and
+-- keep the silhouette clear of the walking surface and ladders.
+local function spire(parent,origin,length,radius,hanging,lit)
+ local frame=origin*CFrame.Angles(0,0,hanging and math.pi or 0)
+ for side=-1,1,2 do
+  local p=Instance.new("WedgePart")
+  p.Name="GlacialShard"
+  p.Size=Vector3.new(radius*.87,length,radius)
+  p.CFrame=frame*CFrame.new(0,length*.5,side*radius*.5)*CFrame.Angles(0,side==1 and math.pi or 0,0)
+  p.Color=side==1 and Color3.fromRGB(55,141,166) or Color3.fromRGB(116,208,214)
+  p.Material=Enum.Material.Ice
+  p.Anchored=true
+  p.CastShadow=false
+  p.CanCollide=false
+  p.CanTouch=false
+  p.CanQuery=false
+  p.Parent=parent
+  if lit and side==1 then
+   local glow=Instance.new("PointLight")
+   glow.Color=Color3.fromRGB(73,234,238)
+   glow.Range=29
+   glow.Brightness=1.8
+   glow.Shadows=false
+   glow.Parent=p
+  end
+ end
+end
+
+local function frost(parent,cx,cz)
+ local rng=Random.new(bit32.bxor(seed,cx*73856093,cz*19349663))
+ local hub=model:hub(cx,cz)
+ local clusters,foot=0,false
+ for attempt=1,14 do
+  local x,z=cx*64+rng:NextInteger(2,13)*4+2,cz*64+rng:NextInteger(2,13)*4+2
+  local y,h,cold,ice=Caves.height(x,z)
+  if not cold or h<19 or (x-hub.x*4)^2+(z-hub.z*4)^2<17^2 then continue end
+  local hanging=ice or foot or (clusters==0 and h>=32)
+  local length=math.min(h-12,rng:NextNumber(10,29))
+  if not hanging then
+   local _,near=Caves.height(x+8,z+4)
+   if near>18 and attempt<10 then continue end
+   foot=true
+   length=math.min(length,12)
+  end
+  local at=CFrame.new(x,hanging and y+h+2 or y-1.7,z)*CFrame.Angles(0,rng:NextNumber(0,6.28),0)
+  local radius=length*.24
+  spire(parent,at,length,radius,hanging,clusters==0)
+  spire(parent,at*CFrame.new(radius*.68,0,0)*CFrame.Angles(.14,.65,-.23),length*.68,radius*.67,hanging,false)
+  clusters+=1
+  if clusters==3 then break end
+ end
+end
+
 function Caves.generate(cx,cz)
  if not Caves.valid(cx,cz) or Caves.has(cx,cz) then return end
  local x0,z0=cx*64,cz*64
+ local hasFrost=false
  local grid=table.create(N)
  for z=1,N do grid[z]=table.create(N) end
  local mats,occ=table.create(N),table.create(N)
@@ -335,6 +441,7 @@ function Caves.generate(cx,cz)
   for y=1,NY do mx[y]=table.create(N); ox[y]=table.create(N) end
   for z=1,N do
    local floor,clearance,frozen,river=Caves.height(x0+(x-.5)*4,z0+(z-.5)*4)
+   hasFrost=hasFrost or frozen
    local roof=floor+clearance
    if river then
     grid[z][x]=if frozen then "ice" else "water"
@@ -349,7 +456,7 @@ function Caves.generate(cx,cz)
     elseif bottom+4<=floor or bottom>=roof then solid=1
     elseif bottom>=floor and bottom+4<=roof then solid=0
     else solid=1-empty end
-    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif frozen then (if bottom>=floor+4 then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
+    mx[y][z]=if solid<=.01 then Enum.Material.Air elseif frozen then (if bottom>=floor+4 or clearance<12 or river then Enum.Material.Glacier else Enum.Material.Snow) else Enum.Material.Rock
     ox[y][z]=solid
    end
   end
@@ -358,6 +465,7 @@ function Caves.generate(cx,cz)
  terrain:WriteVoxels(region,4,mats,occ)
  local f=Instance.new("Folder"); f.Name=key(cx,cz); f.Parent=folder
  rivers(f,grid,x0,z0)
+ if History.versionAt(layout,"cave",cx,cz)>=5 and hasFrost then frost(f,cx,cz) end
  entries[key(cx,cz)]={x=cx,z=cz,folder=f}
  local gate=Caves.gate(cx,cz)
  Minerals.populate(cx,cz,f,Caves.height,model:hub(cx,cz),gate~=nil,History.versionAt(layout,"cave",cx,cz)>=3)

@@ -37,6 +37,54 @@ function C.pushFactor(character,now)
   or (falling>impact and now-falling<3) or now-impact<.3 then return .5 end
  return 1
 end
+-- Impact speeds are studs/second, applied as mass-scaled impulses after a real hit.
+-- Do not alter WalkSpeed, network ownership, hunger, poison or passive damage.
+C.Impact={
+ cave_slime={9,6},slime={13,8},abyss_slime={27,13},
+ mirmex={16,9},nicteris={14,8},soliscorpius={14,8},
+ claw={24,12},skeleton={18,9},frozen_skeleton={18,9},
+ boar={26,5},carnivore={23,11},bee={8,5},
+ snowball={11,7},crystal={19,9},mummy={24,12},rockfall={19,10},
+ arrow={12,7},magic={15,8},slash={17,9},melee={16,8},dagger={10,6},maul={25,12},
+}
+-- Use one shared implementation for both normal monsters and PvP.
+function C.damageImpact(hum,damage,origin,push,lift,direction)
+ if not hum or hum.Health<=0 or damage<=0 then return 0 end
+ local character=if typeof(hum)=="Instance" and hum:IsA("Humanoid") then hum.Parent else nil
+ local player=character and game:GetService("Players"):GetPlayerFromCharacter(character)
+ if player and (player:GetAttribute("WildsGameMode")=="free" or player:GetAttribute("WildsTransition")) then return 0 end
+ local before=hum.Health
+ hum:TakeDamage(damage)
+ local dealt=math.max(0,before-hum.Health)
+ if dealt<=0 or hum.Health<=0 or not player or player.Character~=character or not push or push<=0 then return dealt end
+ local root=character:FindFirstChild("HumanoidRootPart")
+ if not root or not root:IsA("BasePart") or root.Anchored or not root:IsDescendantOf(workspace) or character:GetAttribute("WildsKingGrabbed") then return dealt end
+ local delta=direction or (root.Position-origin)
+ local flat=Vector3.new(delta.X,0,delta.Z)
+ if flat.Magnitude<.05 then
+  delta=root.CFrame.LookVector
+  flat=Vector3.new(-delta.X,0,-delta.Z)
+ end
+ if flat.Magnitude<.05 then flat=Vector3.zAxis end
+ local dir=flat.Unit
+ local stamp=workspace:GetServerTimeNow()
+ local factor=C.pushFactor(character,stamp)
+ local speed=push*factor
+ local velocity=root.AssemblyLinearVelocity
+ local along=velocity:Dot(dir)
+ -- Cancel momentum toward the attacker, then push away. Cap repeated boosts
+ -- so overlapping hits cannot turn a character into an uncontrolled projectile.
+ local desired=math.min(46,math.max(along+speed,speed*.65))
+ local horizontal=math.max(0,desired-along)
+ local vertical=math.max(0,math.min((lift or 0)*factor,27-velocity.Y))
+ character:SetAttribute("WildsImpactUntil",stamp+.24)
+ root:ApplyImpulse((dir*horizontal+Vector3.yAxis*vertical)*root.AssemblyMass)
+ return dealt
+end
+function C.profileImpact(hum,damage,origin,profile,direction)
+ local v=C.Impact[profile] or C.Impact.melee
+ return C.damageImpact(hum,damage,origin,v[1],v[2],direction)
+end
 function C.plantHost(seed,cx,cz,ix,iz)
  local n=(seed+cx*73856093+cz*19349663+ix*83492791+iz*49979687)%2147483647
  n=(n*48271)%2147483647

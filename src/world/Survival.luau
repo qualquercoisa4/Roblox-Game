@@ -553,7 +553,7 @@ local function tickArrows(dt)
    if a.p.Parent then
     if mob then local e=Creatures.targets()[mob]; if e and e.layer==a.layer and e.hp>0 then local before=e.hp; if Creatures.hit(mob,a.damage,a.origin,a.p,a.weapon) then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=math.min(before,a.damage),dead=before<=a.damage,kind=e.kind}},a.p.UserId) end end
     elseif other and other~=a.p and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==a.layer and not other:GetAttribute("WildsTransition") then
-     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; hum:TakeDamage(a.damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8))); if hum.Health<before then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
+     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; Combat.profileImpact(hum,a.damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8)),a.pos,"arrow",a.v); if hum.Health<before then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
     end
    end
   end
@@ -670,7 +670,7 @@ local function tickOrbs(dt)
     if e and e.layer==a.layer and e.hp>0 then local before=e.hp; if Creatures.hit(mob,a.damage,a.origin,a.p,a.weapon) then amount=math.min(before,a.damage); dead=before<=a.damage; kind=e.kind end end
    elseif other and other~=a.p and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==a.layer and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") then
     local h=model and model:FindFirstChildOfClass("Humanoid")
-    if h and h.Health>0 then local before=h.Health; h:TakeDamage(a.damage*(1-math.clamp(model:GetAttribute("WildsDefense") or 0,0,.8))); amount=before-h.Health; dead=h.Health<=0; kind="player"; if dead and amount>0 then Achievements.record(a.p,"pvp") end end
+    if h and h.Health>0 then local before=h.Health; Combat.profileImpact(h,a.damage*(1-math.clamp(model:GetAttribute("WildsDefense") or 0,0,.8)),pos,if crystal then "slash" else "magic",a.dir); amount=before-h.Health; dead=h.Health<=0; kind="player"; if dead and amount>0 then Achievements.record(a.p,"pvp") end end
    end
    pos=hit.Position
    if amount>0 then
@@ -776,7 +776,7 @@ local function tickWaves(dt)
      local ch=other.Character; local hr=ch and ch:FindFirstChild("HumanoidRootPart"); local hum=ch and ch:FindFirstChildOfClass("Humanoid")
      if other~=w.p and hr and hum and hum.Health>0 and other:GetAttribute("WildsLayer")==w.layer and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") then
       local damage=eligible(hr.Position,other,ch,0)
-      if damage then local before=hum.Health; hum:TakeDamage(damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8))); if hum.Health<before then table.insert(hits,{at=hr.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}); if w.weapon=="abissalite_maul" and math.abs(damage-Items.Maul.WaveDamage*(w.factor or 1))<.001 then Achievements.record(w.p,"maul_wave") end; if hum.Health<=0 then Achievements.record(w.p,"pvp") end end end
+      if damage then local before=hum.Health; Combat.profileImpact(hum,damage*(1-math.clamp(ch:GetAttribute("WildsDefense") or 0,0,.8)),w.center,"maul"); if hum.Health<before then table.insert(hits,{at=hr.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}); if w.weapon=="abissalite_maul" and math.abs(damage-Items.Maul.WaveDamage*(w.factor or 1))<.001 then Achievements.record(w.p,"maul_wave") end; if hum.Health<=0 then Achievements.record(w.p,"pvp") end end end
      end
     end
    end
@@ -980,7 +980,7 @@ local function attack(target,aim,ammo)
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
     for other in pairs(contexts) do
-     if other~=currentContext().player and other.Parent and not other:GetAttribute("WildsTransition") and other:GetAttribute("WildsLayer")==layer then
+     if other~=currentContext().player and other.Parent and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") and other:GetAttribute("WildsLayer")==layer then
       local ch=other.Character; local h=ch and ch:FindFirstChildOfClass("Humanoid"); local part=ch and ch:FindFirstChild("HumanoidRootPart")
       if h and h.Health>0 and part and canHit(ch,part.Position) then table.insert(targets,{hum=h,model=ch}) end
      end
@@ -993,7 +993,7 @@ local function attack(target,aim,ammo)
    elseif item=="abissalite_sword" then castCrystalSlash(attacker,c,origin+Vector3.new(0,.15,0),flatForward,c:GetAttribute("WildsSwingSide")) end
    for _,t in ipairs(targets) do
     if t.hum then
-     local before=t.hum.Health; local at=t.model:GetPivot().Position; t.hum:TakeDamage(share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)))
+     local before=t.hum.Health; local at=t.model:GetPivot().Position; Combat.profileImpact(t.hum,share*(1-math.clamp(t.model:GetAttribute("WildsDefense") or 0,0,.8)),origin,if string.find(item,"dagger",1,true) then "dagger" else "melee")
      if t.hum.Health<before then if item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end; table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(currentContext().player,"pvp") end
     else

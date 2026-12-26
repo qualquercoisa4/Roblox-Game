@@ -74,6 +74,11 @@ Run.PreSimulation:Connect(function(dt)
   if swimming then stop() end
   sliding=nil; return
  end
+ -- Do not let swimming constraints or the ice controller erase a combat impulse.
+ if (char:GetAttribute("WildsImpactUntil") or 0)>workspace:GetServerTimeNow() then
+  if swimming then stop() end
+  sliding=nil; nextSample=0; return
+ end
  if os.clock()>=nextSample then
   nextSample=os.clock()+.08
   surface,depth=Water.sample(root.Position)

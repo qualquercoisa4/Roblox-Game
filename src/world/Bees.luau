@@ -218,7 +218,7 @@ function B.tick(dt,contexts)
   if (e.pos-hr.Position).Magnitude<2.5 and clear(e.pos,hr.Position,q) then
    e.stungAt=now
    if e.p:GetAttribute("WildsGameMode")~="free" then
-    local defense=math.clamp(c:GetAttribute("WildsDefense") or 0,0,.8); h:TakeDamage(cfg.WildSting*(1-defense))
+    local defense=math.clamp(c:GetAttribute("WildsDefense") or 0,0,.8); Combat.profileImpact(h,cfg.WildSting*(1-defense),e.pos,"bee")
     local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx","beeSting",e.pos) end
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end
     state.untilAt=now+cfg.PoisonTime; c:SetAttribute("WildsPoisonUntil",workspace:GetServerTimeNow()+cfg.PoisonTime)

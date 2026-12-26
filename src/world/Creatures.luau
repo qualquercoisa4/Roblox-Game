@@ -317,7 +317,7 @@ local function tickPlant(m,e,players,now,dt)
   if (pos-at).Magnitude<=5.5 and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0)
    and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and sight(at,pos,{m,e.host},p.char) then
    p.p:SetAttribute("WildsMobHitUntil",now+plantCfg.Contact)
-   p.hum:TakeDamage(Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0))
+   Combat.profileImpact(p.hum,Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0),at,"carnivore")
    e.bitingUntil=now+.18
   end
  end
@@ -451,14 +451,14 @@ local function candidate(p,players,kind,early)
  end
  return false
 end
-local function attack(e,m,victim,damage,now,reach)
+local function attack(e,m,victim,damage,now,reach,profile,direction)
  if not victim or victim.p:GetAttribute("WildsGameMode")=="free" then return false end
  local delta=victim.root.Position-e.root.Position
  if planar(delta).Magnitude>reach or math.abs(delta.Y)>5 or not sight(e.root.Position,victim.root.Position,{m},victim.char) then return false end
  if now<(victim.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  victim.p:SetAttribute("WildsMobHitUntil",now+.85)
- victim.hum:TakeDamage(damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)))
- return true
+ local dealt=Combat.profileImpact(victim.hum,damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)),e.root.Position,profile or e.kind,direction)
+ return dealt>0
 end
 local function boar(e,m,victim,players,dt,now)
  local pos=e.root.Position
@@ -512,8 +512,8 @@ local function boar(e,m,victim,players,dt,now)
  move(e,dt,if e.recoil>0 then e.velocity else dir*speed+Vector3.new(0,e.velocity.Y,0),players)
  if state=="charge" and e.recoil<=0 and speed>0 then
   for _,p in ipairs(players) do
-   if attack(e,m,p,5,now,4.5) then
-    if not p.ally then p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass*Combat.pushFactor(p.root.Parent,workspace:GetServerTimeNow())) end; e.state="recover"; e.timer=1.45; break
+   if attack(e,m,p,5,now,4.5,"boar",dir) then
+    e.state="recover"; e.timer=1.45; break
    end
   end
  end
@@ -641,7 +641,7 @@ local function updateShots(dt,players,now)
    for _,victim in ipairs(players) do
     if victim.layer==s.layer and hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
      victim.p:SetAttribute("WildsMobHitUntil",now+.85)
-     victim.hum:TakeDamage(s.damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
+     Combat.profileImpact(victim.hum,s.damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)),s.p.Position,if s.layer=="deep" then "crystal" else "snowball",s.v); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
     end
    end
   end
@@ -884,7 +884,7 @@ local function hunt(e,m,v,players,dt,now)
   local age=now-e.strike
   if age>=.48 and not e.snapped then
    e.snapped=true
-   if unit(goal-e.root.Position):Dot(e.dir)>.35 then attack(e,m,v,11,now,6) end
+   if unit(goal-e.root.Position):Dot(e.dir)>.35 then attack(e,m,v,11,now,6,"claw") end
   end
   if age<.95 then return "snap" end
   e.strike=nil
@@ -1033,8 +1033,7 @@ local function tickLandingWaves(dt,players,now)
     local wall=if (to-from).Magnitude>.01 then workspace:Raycast(from,to-from,q) else nil
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
-     v.hum:TakeDamage(w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
-     if not v.ally then v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass*Combat.pushFactor(v.root.Parent,workspace:GetServerTimeNow())) end
+     Combat.damageImpact(v.hum,w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)),w.center,w.push,w.lift)
     end
    elseif dist<previous-2.5 then w.hit[v.p]=true end
   end
@@ -1140,7 +1139,7 @@ function M.tick(contexts)
      local near=p.root.Position-e.root.Position
      if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 8 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); Combat.profileImpact(p.hum,(if abyss then 26 elseif cave then 2 else 4)*rules.damage*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8)),e.root.Position,e.kind); e.hit=true; break end
      end
     end
    end

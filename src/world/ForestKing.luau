@@ -170,9 +170,8 @@ local function hurt(v,kind,at,knock)
  if kind~="grab" and d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65)
  local damage=math.floor(DM[kind]*DM_SCALE[e.rank]+.5)
- v.h:TakeDamage(damage*(1-math.clamp(v.c:GetAttribute("WildsDefense") or 0,0,.8)))
- if knock and v.h.Health>0 then v.root:ApplyImpulse((unit(flat(v.root.Position-at))*knock+V(0,knock*.6,0))*v.root.AssemblyMass*Combat.pushFactor(v.root.Parent,workspace:GetServerTimeNow())) end
- return true
+ local dealt=Combat.damageImpact(v.h,damage*(1-math.clamp(v.c:GetAttribute("WildsDefense") or 0,0,.8)),at,knock or 0,(knock or 0)*.6)
+ return dealt>0
 end
 local function area(list,kind,at,radius,knock)
  for _,v in ipairs(list) do if flat(v.root.Position-at).Magnitude<radius and math.abs(v.root.Position.Y-at.Y)<10.4 then hurt(v,kind,at,knock) end end

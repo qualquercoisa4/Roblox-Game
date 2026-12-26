@@ -353,6 +353,146 @@ local function destroy(state)
  state.rig=nil; state.flash=nil; state.fill=nil; state.label=nil
  if state.bar then state.bar:Destroy(); state.bar=nil end
 end
+local native={mirmex=true,nicteris=true,soliscorpius=true}
+local function fauna(model,kind,high)
+ local V,C,A,H=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
+ local bat=kind=="nicteris"
+ local ant=kind=="mirmex"
+ local parts,rest,frames,bones={},{},{},{}
+ local bone=0
+ local function capture()
+  for _,p in ipairs(model:GetChildren()) do
+   if not rest[p] then
+    table.insert(parts,p); rest[p]=p.CFrame; bones[p]=bone
+   end
+  end
+ end
+ local function shell(center,size,color)
+  if high then
+   G.ellipsoid(model,C(center),size,H(color),6,3,.05)
+  else
+   local p=Instance.new("Part")
+   p.Shape=Enum.PartType.Ball; p.Size=size; p.CFrame=C(center); p.Color=H(color)
+   p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false; p.CastShadow=false; p.Parent=model
+  end
+ end
+ local function piece(cf,size,color,glow,wedge)
+  local p=Instance.new(wedge and "WedgePart" or "Part")
+  p.Size=size; p.CFrame=cf; p.Color=H(color)
+  p.Material=glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
+  p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false; p.Parent=model
+ end
+ local function bar(a,b,w,col,tip,light)
+  piece(CFrame.lookAt((a+b)*.5,b),V(w,w,(a-b).Magnitude+.04),col,light,tip)
+ end
+ if bat then
+  shell(V(0,1.03,.24),V(2.2,2.08,2.5),"357399")
+  shell(V(0,1.5,-.84),V(2.38,1.96,1.85),"66b6da")
+  piece(C(0,1.16,-1.63),V(.69,.35,.37),"285877")
+  piece(C(0,.96,-1.47),V(.87,.31,.36),"163550")
+ elseif ant then
+  shell(V(0,1.6,1.67),V(2.55,2.5,2.94),"268655")
+  shell(V(0,1.59,0),V(2.09,1.84,2.34),"5caa39")
+  shell(V(0,1.67,-1.56),V(2.52,2.16,2.22),"409c47")
+  bar(V(0,2.23,0),V(0,3,.4),.47,"9cd954",true)
+ else
+  shell(V(0,1,.52),V(2.69,1.81,4.8),"995326")
+  shell(V(0,1.07,-1.12),V(2.68,1.66,2.33),"ce8334")
+  for i=0,2 do
+   piece(C(0,1.54-i*.07,.02+i*.62),V(1.86-i*.17,.42,.55),i==1 and "ad6027" or "d99042")
+  end
+ end
+ capture()
+ for _,s in ipairs({-1,1}) do
+  local function v(x,y,z) return V(s*x,y,z) end
+  local function rod(a,b,w,col,tip) bar(a,b,w,col,tip) end
+  bone=0
+  local eye=C(bat and v(.47,1.54,-1.57) or ant and v(.62,1.8,-2.36) or v(.5,1.17,-1.98))*A(0,-s*.45,s*.32)
+  piece(eye,V(.61,.38,.21),bat and "245678" or ant and "174737" or "67311e")
+  piece(eye*C(0,0,-.09),V(.46,ant and .3 or .19,.13),bat and "9fffff" or "ffbd32",true)
+  if bat then
+   piece(C(v(.72,2.36,-.81))*A(0,0,-s*.31),V(.59,1.41,.8),"81d5f3",false,true)
+   rod(v(.3,1.13,-1.72),v(.28,.7,-1.68),.15,"d9ffff",true)
+   rod(v(.46,.66,.48),v(.54,.06,.94),.24,"306284")
+   capture()
+   bone=s
+   local shoulder,wrist,tip=v(.61,1.45,0),v(2.75,3.06,-.34),v(5.9,3.89,.25)
+   local edge={shoulder,v(1.38,.79,1.02),v(3.17,.31,1.16),v(3.62,1.26,.82),v(4.94,1.53,.97),v(4.87,2.55,.64),tip,v(4.12,3.79,-.15)}
+   for i=1,#edge do
+    G.triangle(model,wrist,edge[i],edge[i%#edge+1],H(({"317da6","419bc5","58b9dc","62c1e1","76d4ec","90def3","65c0df","4298c0"})[i]))
+   end
+   for _,i in ipairs({1,3,5,8}) do rod(wrist,edge[i],i==1 and .26 or .13,"337aa6") end
+   rod(edge[8],tip,.13,"91e5ff")
+   rod(wrist,v(2.8,3.65,-.4),.23,"a0eeff",true)
+  else
+   if ant then
+    rod(v(.45,2.35,-1.86),v(.75,3.26,-2.22),.15,"408035")
+    rod(v(.75,3.26,-2.22),v(.88,3,-3.01),.14,"86c743")
+    rod(v(.88,3,-3.01),v(.93,2.59,-3.31),.13,"297747")
+    rod(v(.58,1.4,-2.15),v(.71,1.13,-2.97),.39,"176665")
+    rod(v(.71,1.13,-2.97),v(.27,1,-3.42),.28,"bde797",true)
+    if high then rod(v(.53,2.08,.24),v(.88,2.7,.7),.31,"83c84a",true) end
+   else
+    rod(v(.32,.87,-1.91),v(.17,.62,-2.53),.23,"723619",true)
+    capture()
+    bone=2*s
+    rod(v(.9,1,-1.21),v(2.24,1.13,-1.68),.42,"a35925")
+    rod(v(2.24,1.13,-1.68),v(2.07,.94,-2.6),.5,"bf712e")
+    shell(v(2,.95,-2.89),V(1.52,1.45,2.11),"de8928")
+    rod(v(2,1.23,-3.35),v(1.81,1.07,-4.41),.44,"8c481b",true)
+    rod(v(2,.68,-3.35),v(1.81,.53,-4.42),.39,"733916",true)
+   end
+   capture()
+   for i=1,(ant and 3 or 4) do
+    bone=s*(i%2==0 and 1 or -1)
+    local z=(i-(ant and 2 or 2.5))*.75
+    local knee=v(1.91,ant and 1.73 or 1.36,z*1.85)
+    local ankle=v(2.43,.12,z*2.16)
+    rod(v(.67,ant and 1.41 or .82,z),knee,.26,ant and "347337" or "89441f")
+    rod(knee,ankle,.23,ant and "61aa3b" or "c67a32")
+    if high then rod(ankle,ankle+v(.34,-.04,-.17),.16,ant and "206c46" or "7f401d") end
+    capture()
+   end
+  end
+  capture()
+ end
+ if not ant and not bat then
+  bone=3
+  local links={V(0,1,1.85),V(0,1.69,2.71),V(0,2.53,3),V(0,3.4,2.94),V(0,4.09,2.36),V(0,4.34,1.46),V(0,4.06,.58)}
+  for i=1,6 do bar(links[i],links[i+1],.83-i*.04,i%2==0 and "a35728" or "c77833") end
+  bar(links[7],V(0,3.41,.16),.43,"ffa324",true,true)
+  capture()
+  bone=4
+  for i=1,7 do piece(A(0,i*.9,0)*C(1,.01,0)*A(.22,0,.31),V(.6,.36,.77),"d6a257") end
+  capture()
+ end
+ return {draw=function(e,base,motion,now)
+  local t=now+e.seed
+  local hidden=motion=="hidden"
+  local rise=motion=="rise" and math.clamp((now-(e.model:GetAttribute("RiseAt") or now))/.85,0,1) or 1
+  local snap=motion=="snap" and math.clamp((now-(e.model:GetAttribute("SnapAt") or now))/.95,0,1) or 1
+  local lunge=math.max(0,1-math.abs(snap-.55)*5)
+  local stride=motion=="walk" and math.sin(t*14) or 0
+  local body=base*C(0,.045*math.sin(t*4)-(hidden and 6 or 5*(1-rise)^2),0)
+  if motion=="hang" then body=base*C(0,2.65,0)*A(0,0,math.pi) end
+  local poses={[0]=body,[3]=body*A(0,.12*math.sin(t*3),0),[4]=base*C(0,(hidden or rise<.6) and .04 or -3,0)}
+  for _,s in ipairs({-1,1}) do
+   local pivot=C(s*.61,1.45,0)
+   local flap=motion=="hang" and 1.26 or .49*math.sin(t*13)-.3
+   poses[s]=bat and body*pivot*A(0,0,s*flap)*pivot:Inverse() or body*C(0,math.max(0,s*stride)*.21,s*stride*.29)
+   poses[2*s]=body*C(0,.44*math.sin(snap*math.pi),-lunge)*A(0,s*(lunge*.42-.19*math.sin(snap*math.pi*2)),0)
+  end
+  for i,p in ipairs(parts) do
+   local mound=bones[p]==4
+   local invisible=(mound and not hidden and rise>=.6) or (not mound and hidden)
+   local alpha=invisible and 1 or 0
+   if p.Transparency~=alpha then p.Transparency=alpha end
+   frames[i]=poses[bones[p]]*rest[p]
+  end
+  workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
+ end}
+end
+
 local function build(state,high)
  destroy(state)
  local m=Instance.new("Model"); m.Name=state.kind.."Art"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
@@ -361,7 +501,8 @@ local function build(state,high)
  local item=Selection.creature(state.model,state.kind); state.skin=item and item.id
  local useMesh=not item and not state.model:GetAttribute("SoulAlly") and (state.model:GetAttribute("AllyScale") or 1)==1
  state.rig=nil
- if useMesh then
+ if native[state.kind] then state.rig=fauna(m,state.kind,high)
+ elseif useMesh then
   local suffix=if high then "_high" else "_low"
   if state.kind=="carnivore" and Bank.available("minor","Carnivore"..suffix) then
    state.rig=makeCarnivore(m,high,function(name,parent) return Bank.clone("minor","Carnivore"..suffix,name,CFrame.identity,parent,false) end)
@@ -408,7 +549,7 @@ local function add(m)
  if not m:IsA("Model") or states[m] then return end
  local root=m:FindFirstChild("CreatureRoot")
  local kind=m:GetAttribute("CreatureKind")
- if root and (kind=="carnivore" or kind=="cave_slime" or kind=="abyss_slime" or kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then
+ if root and (native[kind] or kind=="carnivore" or kind=="cave_slime" or kind=="abyss_slime" or kind=="slime" or kind=="hare" or kind=="boar" or kind=="skeleton" or kind=="frozen_skeleton" or kind=="penguin") then
   local variant=m:GetAttribute("FurVariant") or .4
   states[m]={model=m,root=root,kind=kind,variant=variant,pose=root.CFrame,phase=0,
    stride=0,bank=0,velocity=Vector3.zero,seed=2*math.pi*variant}
@@ -487,7 +628,8 @@ Run.RenderStepped:Connect(function(dt)
   e.bar.Enabled=type(hp)=="number" and type(max)=="number" and hp<max and hp>0 and age<6
   if e.bar.Enabled then e.fill.Size=UDim2.fromScale(math.clamp(hp/max,0,1),1); e.label.Text=string.format("%g / %g",math.floor(hp*10+.5)/10,max) end
   local rig=e.rig
-  if e.kind=="carnivore" then animateCarnivore(e,rig,motion,dt,now); if rig.baked then Baked.pose(rig) end
+  if rig.draw then rig.draw(e,base,motion,now)
+  elseif e.kind=="carnivore" then animateCarnivore(e,rig,motion,dt,now); if rig.baked then Baked.pose(rig) end
   elseif e.kind=="cave_slime" or e.kind=="abyss_slime" then animateUnderground(e,rig,base,motion,dt,now)
   elseif e.kind=="slime" then
    local scale=gelScale(e,base,motion,dt,now)*(e.visualScale or 1)

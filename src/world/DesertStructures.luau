@@ -31,7 +31,7 @@ local function createChest(site,rng)
  slots[5]={id="wood",n=rng:NextInteger(8,16)}
  slots[6]={id="treasure_map",n=1}
  slots[7]={id="coal",n=rng:NextInteger(2,4)}
- if Random.new(site.cx*713+site.cz*151+record.seed):NextNumber()<.35 then slots[8]={id="heart_necklace",n=1} end
+ if Random.new(site.cx*713+site.cz*151+record.seed):NextInteger(1,100)<=35 then slots[8]={id="heart_necklace",n=1} end
  Buildings.addGenerated(site.id..":chest",{kind="chest",p={site.x+1,site.y+.28,site.z-9},angle=0,layer="surface",mount="floor",ruin=site.id,slots=slots})
 end
 local function ruin(cx,cz)
@@ -84,7 +84,7 @@ local function cacheChest(site,rng)
  slots[2]={id="iron_ore",n=rng:NextInteger(4,8)}
  slots[3]={id="wood",n=rng:NextInteger(6,10)}
  slots[4]={id="leather",n=rng:NextInteger(1,3)}
- if Random.new(site.cx*713+site.cz*151+record.seed):NextNumber()<.35 then slots[8]={id="heart_necklace",n=1} end
+ if Random.new(site.cx*713+site.cz*151+record.seed):NextInteger(1,100)<=35 then slots[8]={id="heart_necklace",n=1} end
  Buildings.addGenerated(site.id..":chest",{kind="chest",p={site.x,site.y+.28,site.z},angle=0,layer="surface",mount="floor",ruin=site.id,slots=slots})
 end
 function D.init(r,onDirty)

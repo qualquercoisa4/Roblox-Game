@@ -1,6 +1,6 @@
 # 0.1.103 — Difficulty and Forest King damage
 
-- Private Devlog only. Both Rojo builds and 21 Luau suites passed locally. Live playtesting pending.
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52133184363) confirmed for commit `8567f5d`. Lobby version 88 and survival version 105. Both Rojo builds and 21 Luau suites passed locally. Live playtesting pending.
 - Replaces 0.1.102 mitigation. Each DEF absorbs 0.40 / 0.48 / 0.54 / 0.60 damage. No percentage cap. Positive hits deal at least 1, while zero-damage actions stay harmless.
 - Forest King pursuit base damage rises from 30 to 36 and grab from 38 to 42. At 200 HP with 25 DEF, pursuit takes 17 / 9 / 8 / 7 hits to defeat a player without healing. Heavy attacks and the five-projectile volley retain their damage.
 

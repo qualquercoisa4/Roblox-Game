@@ -1,6 +1,7 @@
 local A={
  categories={"Construções","Armaduras","Armas","Criaturas","Efeitos"},
  tiers={"Madeira","Ferro","Ouro"},
+ rankHex={"C6D4DC","6FFF98","60BAFF","CD8BFF","FFCB43","FF5178"},
  ranks={"Comum","Incomum","Raro","Épico","Lendário","Mítico"},
  prices={50,100,200},
  scale=10000, weights={{6000,2500,1000,400,99,1},{3500,3500,2000,800,195,5},{1500,2500,3500,2000,490,10}},

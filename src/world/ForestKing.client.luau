@@ -327,7 +327,6 @@ end
 local gui=Instance.new("ScreenGui"); gui.Name="ForestKingHUD"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=false; gui.DisplayOrder=14; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
 local bg=Instance.new("Frame"); bg.AnchorPoint=Vector2.new(.5,0); bg.Position=UDim2.new(.5,0,0,4); bg.Size=UDim2.new(.56,0,0,46); bg.BackgroundColor3=UI.ink; bg.BorderSizePixel=0; bg.Parent=gui
 local size=Instance.new("UISizeConstraint"); size.MaxSize=Vector2.new(570,46); size.MinSize=Vector2.new(220,46); size.Parent=bg
-UI.rule(bg,UDim2.fromOffset(0,0),UDim2.new(1,0,0,2),UI.brass)
 local bar=Instance.new("Frame"); bar.Position=UDim2.fromOffset(5,22); bar.Size=UDim2.new(1,-10,0,18); bar.BackgroundColor3=Color3.fromRGB(54,26,23); bar.BorderSizePixel=0; bar.Parent=bg
 local lost=Instance.new("Frame"); lost.BackgroundColor3=C(218,145,68); lost.BorderSizePixel=0; lost.Parent=bar
 local fill=Instance.new("Frame"); fill.Size=UDim2.fromScale(1,1); fill.BackgroundColor3=Color3.fromRGB(174,48,42); fill.BorderSizePixel=0; fill.Parent=bar

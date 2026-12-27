@@ -39,7 +39,7 @@ end
 function C.addDefinitions(definitions)
  for _,v in ipairs(C.ordered) do
   local base=definitions[v.base]; assert(base and base.kind=="placeable")
-  local d=table.clone(base); d.name=v.name; d.model=v.id; d.buildBase=v.base; d.buildSkin=v.skin
+  local d=table.clone(base); d.name=v.name; d.model=v.id; d.buildBase=v.base; d.buildSkin=v.skin; d.rarity=A.items[v.skin].rank
   d.description="Peça independente do conjunto "..A.items[v.skin].name..". Mesmos encaixes e resistência da peça original."
   definitions[v.id]=d
  end

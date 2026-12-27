@@ -17,35 +17,50 @@ local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layers=require(RS:WaitForChild("LayerRules"))
 local Achievements=require(script.Parent:WaitForChild("Achievements"))
+local Relics=require(script.Parent.Relics)
+local collected,players
+local covers={
+ frozen={"Segure uma tocha por 5 s","Baú Congelado"},
+ rooted={"Cortar com machado de ferro","Baú Enraizado"},
+ petrified={"Quebrar com picareta","Baú Fossilizado"},
+}
 local function chestMilestones(p,e)
+ if e.variant then Achievements.record(p,"find_"..e.variant); return end
+ if e.mine then Achievements.record(p,if e.camp then "camp_mine" else "mine_chest"); return end
  if e.camp then Achievements.record(p,"camp_visit"); Achievements.record(p,"camp_chest") end
- if e.ruin then
+ if e.ruin and not e.mine then
   Achievements.record(p,"snow_ruin")
   Achievements.record(p,"ruin_chest")
   if require(script.Parent.Cartography).marked(p,e.ruin) then Achievements.record(p,"marked_treasure") end
  end
 end
 local B={}
-local records,folder,player,allowed,dirty,notify
+local records,folder,allowed,dirty,notify
 local worldSeed,landscapePixels
 local live,index={},{}
 local doorTweens={}
 local openChests={}
-function B.setPlayer(p) player=p end
-function B.removePlayer(p) openChests[p]=nil end
+local sleepers,occupied={},{}
+local actors=setmetatable({}, {__mode="kv"})
+function B.setPlayer(p) actors[coroutine.running()]=p end
+local function currentActor()
+ return assert(actors[coroutine.running()],"Missing building actor")
+end
+function B.removePlayer(p) B.wake(p); openChests[p]=nil end
 local count=0
 local MAX=2500
 local function pos(e) return Vector3.new(e.p[1],e.p[2],e.p[3]) end
 local function cell(p) return math.floor(p.X/64)..":"..math.floor(p.Z/64) end
-local function indexAdd(id,e) local k=cell(pos(e)); index[k]=index[k] or {}; index[k][id]=true end
-local function indexRemove(id,e) local k=cell(pos(e)); if index[k] then index[k][id]=nil end end
+local Sites=require(script.Parent.MapSites)
+local function indexAdd(id,e) Sites.building(id,e); local k=cell(pos(e)); index[k]=index[k] or {}; index[k][id]=true end
+local function indexRemove(id,e) Sites.building(id,e,true); local k=cell(pos(e)); if index[k] then index[k][id]=nil end end
 local function near(e,reach)
- local h=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- return h and e.layer==(player:GetAttribute("WildsLayer") or "surface") and (pos(e)-h.Position).Magnitude<=reach
+ local h=currentActor().Character and currentActor().Character:FindFirstChild("HumanoidRootPart")
+ return h and e.layer==(currentActor():GetAttribute("WildsLayer") or "surface") and (pos(e)-h.Position).Magnitude<=reach
 end
 local function prompt(part,action,object,fn)
  local p=Instance.new("ProximityPrompt"); p.ActionText=action; p.ObjectText=object; p.MaxActivationDistance=18; p.RequiresLineOfSight=true; p.Parent=part
- p.Triggered:Connect(function(who) if allowed(who) then local previous=player; player=who; fn(); player=previous end end)
+ p.Triggered:Connect(function(who) if allowed(who) then B.setPlayer(who); fn() end end)
 end
 local function door(m,e,animate)
  local leaf=m:FindFirstChild("DoorLeaf"); if not leaf then return end
@@ -128,7 +143,66 @@ local function wallCollider(m)
  box:SetAttribute("Invisible",true); box.Parent=m
  for _,p in ipairs(solids) do p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end
 end
-local function spawn(id,e)
+local function held(p)
+ local c=players[p]
+ local inv=c and c.inventory
+ local s=inv and inv.slots[inv.selected]
+ return s and s.id
+end
+local function clearPath(p,e,m)
+ local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+ local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if not h or h.Health<=0 or not hr or (hr.Position-pos(e)).Magnitude>12 or p:GetAttribute("WildsLayer")~=e.layer then return false end
+ local q=RaycastParams.new()
+ q.FilterDescendantsInstances={p.Character,m}
+ q.RespectCanCollide=true
+ return not workspace:Raycast(hr.Position,pos(e)+Vector3.yAxis*1.5-hr.Position,q)
+end
+local function uncover(e,m)
+ Relics.fx(e.variant,pos(e)+Vector3.yAxis*1.5)
+ e.locked=nil
+ m:SetAttribute("ChestCover",nil)
+ local prompt=m.PrimaryPart:FindFirstChildOfClass("ProximityPrompt")
+ if prompt then prompt.ActionText="Abrir" end
+ dirty()
+end
+local function interact(id,e,m)
+ local p=currentActor()
+ if not allowed(currentActor()) or live[id]~=m or not near(e,18) then return end
+ if e.locked then
+  local tool=held(p)
+  if not ChestRules.cuts(e.variant,tool,Items.Definitions[tool]) or not clearPath(p,e,m) then
+   notify(p,"notice",covers[e.variant][1]); return
+  end
+  p.Character:SetAttribute("WildsSwingKind","tool")
+  p.Character:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
+  uncover(e,m)
+ end
+ if openChests[p]~=id then
+  openChests[p]=id
+  chestMilestones(p,e)
+  notify(p,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,p)))
+ end
+end
+local heat=setmetatable({},{__mode="k"})
+local function thaw(contexts)
+ for id,m in pairs(live) do
+  local e=records[id]
+  if not e or not e.locked or e.variant~="frozen" then continue end
+  local times=heat[m] or {}
+  heat[m]=times
+  local now=os.clock()
+  for p in pairs(times) do if not contexts[p] then times[p]=nil end end
+  for p in pairs(contexts) do
+   local tool=held(p)
+   if (tool=="torch" or tool=="colored_torch") and allowed(p) and clearPath(p,e,m) then
+    times[p]=times[p] or now
+    if now-times[p]>=5 then uncover(e,m); heat[m]=nil; break end
+   else times[p]=nil end
+  end
+ end
+end
+local function spawn(id,e,placed)
  if live[id] then return end
  local ruinWall=e.ruin and (e.kind=="stone_wall" or e.kind=="stone_doorframe")
  local m=Shapes.make(e.kind,nil,if ruinWall then e.angle or 0 else nil,e.height); m.Name=id
@@ -136,7 +210,7 @@ local function spawn(id,e)
  -- Only compress validated catalog poses. Retain custom repaints and
  -- inverted saves verbatim. Clients reconstruct the original on load failure.
  if e.height then m:SetAttribute("PillarHeight",e.height) end
- if not e.height and not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
+ if Shapes.canonical(e.kind)~="wood_roof" and not e.height and not ruinWall and not e.inverted and (not skin or m:GetAttribute("AtelierSkin")==skin.id)
   and Bank.available("construction","build_"..e.kind) then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   compact(m)
@@ -157,7 +231,31 @@ local function spawn(id,e)
  end end
  if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
+ if e.kind:match("^trophy_fish_") then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  m:AddTag("FishPlaque")
+ end
+ if e.kind=="antique_clock" then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  m:AddTag("WildsClock")
+ end
  m.Parent=folder; live[id]=m
+ if e.kind=="cooking_pot" then B.showDish(id,e.dish) end
+ if e.kind=="merchant_station" then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  local counter=m.PrimaryPart
+  counter:SetAttribute("Origin",m:GetPivot()*CFrame.new(0,0,.75))
+  if placed then counter:SetAttribute("Arrival",workspace:GetServerTimeNow()) end
+  counter:AddTag("WildsMerchant")
+  local q=Instance.new("ProximityPrompt")
+  q.ObjectText="Mercador"; q.ActionText="Negociar"; q.KeyboardKeyCode=Enum.KeyCode.F
+  q.RequiresLineOfSight=false; q.MaxActivationDistance=11; q.Parent=counter
+  q.Triggered:Connect(function(who)
+   if not allowed(who) or live[id]~=m then return end
+   B.setPlayer(who)
+   if near(e,14) then notify(who,"merchantOpen",id) end
+  end)
+ end
  if e.kind=="campfire" and m.PrimaryPart then
   local s=Instance.new("Sound"); s.Name="WildsCampfireSFX"; s.SoundId="rbxassetid://9112780462"; s.PlaybackSpeed=1; s.Volume=.19; s.Looped=true; s.RollOffMode=Enum.RollOffMode.InverseTapered; s.RollOffMinDistance=5; s.RollOffMaxDistance=36; s.Parent=m.PrimaryPart; s:Play()
  end
@@ -188,16 +286,28 @@ local function spawn(id,e)
    local audio=RS:FindFirstChild("SurvivalEvent"); if audio then audio:FireAllClients("sfx",if e.kind=="wood_gate" then "gate" else "door",pos(e)) end
   end) end
  elseif e.kind=="chest" then
-  prompt(m.PrimaryPart,"Abrir","Baú",function()
-   if near(e,18) and live[id] and openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end
-  end)
+  local cover=covers[e.variant]
+  if e.locked then
+   m:SetAttribute("ChestCover",e.variant)
+   m:SetAttribute("CoverFrame",CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0))
+   m:AddTag("CoveredChest")
+  end
+  prompt(m.PrimaryPart,if e.locked then cover[1] else "Abrir",if cover then cover[2] else "Baú",function() interact(id,e,m) end)
  end
 end
-function B.init(record,p,canEdit,onDirty,send)
- records=record.buildings or {}; record.buildings=records; player=p; allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
+function B.init(record,p,canEdit,onDirty,send,contexts)
+ players=contexts
+ collected=record.layout.collected or {}
+ record.layout.collected=collected
+ for id,e in pairs(record.buildings or {}) do
+  if type(e)=="table" and (collected[id] or ChestRules.depleted(e)) then
+   collected[id]=1; record.buildings[id]=nil; onDirty()
+  end
+ end
+ records=record.buildings or {}; record.buildings=records; B.setPlayer(p); allowed=canEdit; dirty=onDirty; notify=send; worldSeed=record.seed
  for _,e in pairs(records) do if e.kind=="painting_landscape" and type(e.paintingPixels)=="string" and #e.paintingPixels==1040 then landscapePixels=e.paintingPixels; break end end
  folder=Instance.new("Folder"); folder.Name="PlacedBuildings"; folder.Parent=workspace
- for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); if not e.ruin then count+=1 end end end
+ for id,e in pairs(records) do if type(e)=="table" and Shapes.isPiece(e.kind) and type(e.p)=="table" and #e.p==3 then indexAdd(id,e); if not e.ruin and not e.variant then count+=1 end end end
 end
 local lastSignature
 local wanted,queue={},{}
@@ -209,12 +319,27 @@ local function nearbyIds(position,layer,radius)
  return out
 end
 function B.addGenerated(id,e)
- if records[id] then return false end
- records[id]=e; indexAdd(id,e); if not e.ruin then count+=1 end; return true
+ if records[id] or collected[id] then return false end
+ if e.kind=="chest" and not e.fished then e.generated=true end
+ records[id]=e; indexAdd(id,e); if not e.ruin and not e.variant then count+=1 end; return true
+end
+function B.landChest(hr,slots)
+ local ray=RaycastParams.new()
+ ray.FilterDescendantsInstances={hr.Parent}
+ ray.RespectCanCollide=true
+ local p=hr.Position-Vector3.yAxis*3
+ for _,offset in ipairs({hr.CFrame.RightVector*4,-hr.CFrame.RightVector*4,-hr.CFrame.LookVector*4,Vector3.zero}) do
+  local hit=workspace:Raycast(hr.Position+offset,-Vector3.yAxis*9,ray)
+  if hit and hit.Normal.Y>.65 and not workspace:Raycast(hr.Position,offset,ray) then p=hit.Position; break end
+ end
+ local id=Http:GenerateGUID(false)
+ local e={kind="chest",p={p.X,p.Y,p.Z},angle=0,layer=currentActor():GetAttribute("WildsLayer") or "surface",slots=slots,fished=true}
+ B.addGenerated(id,e)
+ spawn(id,e,true)
 end
 function B.removeGenerated(id,ruin)
  local e=records[id]; if not e or e.ruin~=ruin then return false end
- indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end
+ indexRemove(id,e); records[id]=nil; if not e.ruin and not e.variant then count-=1 end
  if live[id] then live[id]:Destroy(); live[id]=nil end
  return true
 end
@@ -233,6 +358,7 @@ function B.prepare(position,layer)
  if hit and hit.Normal.Y>.55 then return hit.Position.Y end
 end
 function B.tickAll(contexts)
+ thaw(contexts)
  local sig={}; local roots={}; local active={}
  for p in pairs(contexts) do
   local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -252,31 +378,124 @@ function B.tickAll(contexts)
  end
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
 end
+function B.showDish(id,dish)
+ local pot=live[id]
+ if not pot then return end
+ if dish and Items.Definitions[dish.output] then
+  local cost=dish.cost
+  if not cost then
+   for _,r in ipairs(require(RS:WaitForChild("FoodRules")).dishes) do
+    if r.output==dish.output then cost=r.cost; break end
+   end
+  end
+  local ids={}
+  for item in pairs(cost or {}) do table.insert(ids,item) end
+  table.sort(ids)
+  pot:SetAttribute("Ingredients",table.concat(ids,","))
+  pot:SetAttribute("CookSeconds",dish.seconds)
+  pot:SetAttribute("RoastAt",dish.finish)
+  pot:SetAttribute("Roast",dish.output)
+  pot:AddTag("ActivePot")
+ else
+  pot:RemoveTag("ActivePot")
+  for _,key in ipairs({"Ingredients","CookSeconds","Roast","RoastAt"}) do pot:SetAttribute(key,nil) end
+ end
+end
+function B.pot(id)
+ local e=type(id)=="string" and records[id]
+ if e and e.kind=="cooking_pot" and live[id] and near(e,20) then return e end
+end
+function B.merchantNear(id)
+ local e=type(id)=="string" and records[id]
+ return e and e.kind=="merchant_station" and live[id] and near(e,14)
+end
 function B.tick(root)
- local id=openChests[player]
+ local id=openChests[currentActor()]
  if not id then return end
  local e=records[id]
  if not e or not live[id] or not near(e,20) then
-  openChests[player]=nil; notify(player,"chestState",id,nil)
+  openChests[currentActor()]=nil; notify(currentActor(),"chestState",id,nil)
  end
 end
 function B.closeChest()
- openChests[player]=nil
+ openChests[currentActor()]=nil
 end
 local function aim(point)
  if typeof(point)~="Vector3" or point.X~=point.X or point.Y~=point.Y or point.Z~=point.Z then return nil end
- local char=player.Character; local head=char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
+ local char=currentActor().Character; local head=char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
  if not head or (head.Position-point).Magnitude>27 then return nil end
  local delta=point-head.Position; if delta.Magnitude<.05 then return nil end
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={char}; q.IgnoreWater=true
  local hit=workspace:Raycast(head.Position,delta.Unit*(delta.Magnitude+.65),q)
  if hit and (hit.Position-point).Magnitude<=2 then return hit end
 end
+function B.crusherTarget(point,expected)
+ if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
+ if m==expected and e and e.kind=="crusher" and live[id]==m and near(e,12) then return m end
+end
+function B.bedSpawn(id)
+ local e=id and records[id]
+ if e and e.kind=="bed" then return pos(e)+Vector3.new(0,2.25,0),e.layer end
+end
+function B.wake(p)
+ local s=sleepers[p]
+ if not s then return end
+ sleepers[p]=nil; occupied[s.id]=nil
+ s.health:Disconnect()
+ p:SetAttribute("WildsSleeping",false)
+ local h,r=s.hum,s.root
+ if r.Parent then
+  if h.Health>0 and p.Character==r.Parent then
+   r.CFrame=s.stand; r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero
+  end
+  r.Anchored=false
+ end
+ if h.Parent then h.PlatformStand=false; h.AutoRotate=s.rotate end
+end
+function B.sleep(point)
+ local p=currentActor()
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
+ local id=m and m.Name; local e=id and records[id]
+ if not e or e.kind~="bed" or live[id]~=m or not near(e,14) then return nil,"Aproxime-se da cama." end
+ if occupied[id] then return nil,"Cama ocupada." end
+ local c=p.Character; local h=c:FindFirstChildOfClass("Humanoid"); local r=c:FindFirstChild("HumanoidRootPart")
+ if sleepers[p] or not h or h.Health<=0 or h.Sit or h.PlatformStand or not r or r.Anchored
+  or p:GetAttribute("WildsFlying") or c:GetAttribute("WildsKingGrabbed") then return nil end
+ local frame=CFrame.new(pos(e))*CFrame.Angles(0,e.angle,0)
+ local s={id=id,root=r,hum=h,rotate=h.AutoRotate,stand=frame*CFrame.new(0,2.25+math.max(3,h.HipHeight+r.Size.Y/2),0)}
+ sleepers[p]=s; occupied[id]=p
+ h.AutoRotate=false; h.PlatformStand=true
+ r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero; r.Anchored=true
+ -- Local +Z is the foot of the bed. Turn the face up and the head toward the pillow.
+ r.CFrame=frame*CFrame.new(0,2.25+r.Size.Z/2,0)*CFrame.Angles(0,math.pi,0)*CFrame.Angles(math.pi/2,0,0)
+ local last=h.Health
+ s.health=h.HealthChanged:Connect(function(hp)
+  if hp<last then B.wake(p) end
+  last=hp
+ end)
+ p:SetAttribute("WildsSleeping",true)
+ return id
+end
+function B.sleeping(p)
+ local s=sleepers[p]
+ if not s then return false end
+ if not live[s.id] or not s.root.Anchored or s.root.Parent~=p.Character or s.hum.Health<=0 then B.wake(p); return false end
+ return true
+end
+function B.openPot(point)
+ local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
+ local id=m and m.Name
+ local e=id and B.pot(id)
+ if not e or live[id]~=m or not near(e,18) then return false end
+ notify(currentActor(),"potOpen",id,e.dish or false)
+ return true
+end
 function B.openChest(point)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- if openChests[player]~=id then openChests[player]=id; chestMilestones(player,e); notify(player,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,player))) end; return true
+ interact(id,e,m); return true
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
@@ -293,9 +512,10 @@ function B.place(k,point,options)
  local variant=Kit.items[k]; if variant then k=variant.base end
  if count>=MAX or not Shapes.isPiece(k) or type(options)~="table" then return false end
  local hit=aim(point); if not hit then return false end
- local layer=player:GetAttribute("WildsLayer") or "surface"
- local c=Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,layer,options.height)
+ local layer=currentActor():GetAttribute("WildsLayer") or "surface"
+ local c=Rules.candidate(currentActor().Character,k,hit,options.step,options.inverted==true,layer,options.height)
  if not c then return false end
+ if c.support and records[c.support.Name] and ChestRules.natural(records[c.support.Name]) then return false end
  local x,z=math.floor(c.p.X/64),math.floor(c.p.Z/64)
  if Layers.underground(layer) then
   local gen=if layer=="deep" then Deep else Caves
@@ -319,25 +539,27 @@ function B.place(k,point,options)
   e.paintingPixels=landscapePixels
  end
  if k=="colored_torch" then e.torchColor=Random.new():NextInteger(1,#Shapes.TorchColors) end
- records[id]=e; indexAdd(id,e); count+=1; spawn(id,e)
+ records[id]=e; indexAdd(id,e); count+=1; spawn(id,e,true)
+ if e.support and records[e.support] and records[e.support].kind=="rug" then Achievements.record(currentActor(),"on_rug") end
  if Fence.is(e.kind) then refreshFences(id,e) end
  return true,c.p
 end
 function B.stationCandidate(k,point,options)
  local hit=aim(point); if not hit or type(options)~="table" then return nil end
- return Rules.candidate(player.Character,k,hit,options.step,options.inverted==true,player:GetAttribute("WildsLayer") or "surface")
+ return Rules.candidate(currentActor().Character,k,hit,options.step,options.inverted==true,currentActor():GetAttribute("WildsLayer") or "surface")
 end
 function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
- if m~=expected or not e or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
+ if m~=expected or not e or ChestRules.natural(e) or e.fished or e.dish or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
  return Kit.id(e.skin,e.kind) or e.kind
 end
 function B.demolish(point,canDrop,expected)
  if not B.demolitionTarget(point,expected) then return nil end
  local m=expected; local id=m.Name; local e=records[id]
+ if occupied[id] then return nil end
  for childId,other in pairs(records) do
-  if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall") then return nil end
+  if childId~=id and other.support==id and ((e.kind=="chest" and other.kind=="chest") or other.mount=="wall" or other.mount=="ceiling" or e.kind=="rug" or other.kind=="bed" or other.kind=="rug") then return nil end
  end
  local loot={{id=Kit.id(e.skin,e.kind) or e.kind,n=1}}
  if e.glazed then table.insert(loot,{id="glass",n=1}) end
@@ -345,30 +567,109 @@ function B.demolish(point,canDrop,expected)
  if not canDrop(#loot) then return nil end
  for childId,other in pairs(records) do if other.support==id then other.support=nil; if live[childId] then live[childId]:SetAttribute("BuildSupport",nil) end end end
  for who,openedId in pairs(openChests) do if openedId==id then openChests[who]=nil; notify(who,"chestState",id,nil) end end
- indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end; m:Destroy(); live[id]=nil
+ indexRemove(id,e); records[id]=nil; if not e.ruin and not e.variant then count-=1 end; m:Destroy(); live[id]=nil
  if Fence.is(e.kind) then for otherId,other in pairs(fenceNeighbors(e)) do rebuildFence(otherId,other) end end
  return loot,pos(e)+Vector3.new(0,1.4,0)
 end
 local function chest(id)
  local e=type(id)=="string" and records[id]
- if e and openChests[player]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
+ if e and openChests[currentActor()]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
+end
+-- Use the saved spatial index, including chests outside the render radius.
+-- Reward containers have private contents and must never participate.
+local reach=2*require(RS:WaitForChild("WorldScale")).ChunkStuds
+function B.supplies()
+ local player=currentActor()
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ local totals,list={},{}
+ if not root then return totals,list end
+ local at=root.Position
+ for id in pairs(nearbyIds(at,player:GetAttribute("WildsLayer") or "surface",2)) do
+  local e=records[id]
+  if e.kind~="chest" or e.locked or e.fished or e.rewards or not e.slots then continue end
+  local distance=(pos(e)-at).Magnitude
+  if distance>reach then continue end
+  table.insert(list,{id=id,distance=distance,slots=e.slots})
+  for _,s in ipairs(e.slots) do if s then totals[s.id]=(totals[s.id] or 0)+s.n end end
+ end
+ table.sort(list,function(a,b) if a.distance==b.distance then return a.id<b.id end; return a.distance<b.distance end)
+ return totals,list
+end
+local function retire(id,e)
+ if not ChestRules.depleted(e) then return false end
+ collected[id]=1
+ for p,k in pairs(openChests) do
+  if k==id then openChests[p]=nil; notify(p,"chestSpent",id) end
+ end
+ local m=live[id]
+ if m then
+  live[id]=nil
+  for _,v in ipairs(m:GetDescendants()) do
+   if v:IsA("BasePart") then v.CanCollide=false; v.CanQuery=false
+   elseif v:IsA("ProximityPrompt") then v.Enabled=false end
+  end
+  m:SetAttribute("FadeStart",workspace:GetServerTimeNow())
+  m:AddTag("SpentChest")
+  game:GetService("Debris"):AddItem(m,1.2)
+ end
+ B.removeGenerated(id,e.ruin)
+ dirty()
+ return true
+end
+local function broadcast(id)
+ for who,k in pairs(openChests) do
+  if k==id and who.Parent then notify(who,"chestState",id,records[id].slots) end
+ end
+end
+function B.sortChest(id)
+ local e=chest(id)
+ if not e or e.rewards then return false end
+ ChestRules.sort(Items,e.slots,1); broadcast(id); return true
+end
+function B.quickStack(bag)
+ local _,list=B.supplies()
+ local changed=false
+ for _,e in ipairs(list) do
+  if ChestRules.depositMatching(Items,bag,e.slots) then broadcast(e.id); changed=true end
+ end
+ return changed
+end
+function B.withdraw(list,needed)
+ if not next(needed) then return end
+ for _,e in ipairs(list) do
+  if ChestRules.withdraw(e.slots,needed) and not retire(e.id,records[e.id]) then broadcast(e.id) end
+ end
 end
 function B.chestState(id)
- local e=chest(id); return e and ChestRules.contents(e,player)
+ local e=chest(id); return e and ChestRules.contents(e,currentActor())
 end
 function B.transfer(id,bag,options)
  local e=chest(id)
  if not e then return false end
  if e.rewards then
-  if not ChestRules.claim(Items,bag,e,player,options) then return false end
-  Achievements.record(player,"ruin_accessory")
+  if not ChestRules.claim(Items,bag,e,currentActor(),options) then return false end
+  Achievements.record(currentActor(),"ruin_accessory")
+  retire(id,e)
   return true
  end
  local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
- local accessory=e.ruin and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
+ local accessory=e.ruin and not e.mine and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
  if not ChestRules.transfer(Items,bag,e.slots,options) then return false end
- if accessory then Achievements.record(player,"ruin_accessory") end
- for who,openedId in pairs(openChests) do if openedId==id and who~=player and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
+ if item and not options.deposit and not options.internal then Relics.obtain(currentActor(),item.id) end
+ if accessory then Achievements.record(currentActor(),"ruin_accessory") end
+ if retire(id,e) then return true end
+ if e.fished then
+  local empty=true
+  for _,s in pairs(e.slots) do if s then empty=false; break end end
+  if empty then
+   for who,k in pairs(openChests) do
+    if k==id then openChests[who]=nil; notify(who,"chestState",id,nil) end
+   end
+   B.removeGenerated(id,nil)
+   return true
+  end
+ end
+ for who,openedId in pairs(openChests) do if openedId==id and who~=currentActor() and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
  return true
 end
 function B.fireFor(who,id)
@@ -392,7 +693,7 @@ end
 function B.lit(at)
  for id in pairs(nearbyIds(at,Layers.fromY(at.Y),1)) do
   local e=records[id]
-  if (Shapes.isTorch(e.kind) or e.kind=="campfire") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 else 26) then return true end
+  if (Shapes.isTorch(e.kind) or e.kind=="campfire" or e.kind=="chandelier") and (pos(e)-at).Magnitude<(if e.kind=="campfire" then 35 elseif e.kind=="chandelier" then 34 else 26) then return true end
  end
  return false
 end

@@ -20,9 +20,7 @@ local function audio(key,at)
 end
 local V=Vector3.new
 local SCALE=30.25/19.25
-local HP={1000,1500,2000,3000}
-local DM={pursuit=24,slam=44,direct=52,roll=36,spit=22,charge=42,grab=30}
-local DM_SCALE={.60,1,1.15,1.30}
+local HP={1100,1650,2200,3300}
 local data,dirty,live,allowed,loot,e,folder
 local shots={}
 local rng=Random.new()
@@ -161,7 +159,7 @@ local function hurt(v,kind,at,knock)
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.RespectCanCollide=true; q.IgnoreWater=true
   local origin=at+V(0,2,0); local d=v.root.Position-origin
   if d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
-  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65); v.h:TakeDamage(math.floor(DM[kind]*DM_SCALE[e.rank]+.5)); return true
+  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65); v.h:TakeDamage(Combat.kingDamage(kind,e.rank)); return true
  end
  if not v or not v.root.Parent or v.p.Character~=v.c or v.h.Health<=0 or not allowed(v.p) or v.p:GetAttribute("WildsGameMode")=="free" then return false end
  if os.clock()<(v.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
@@ -169,10 +167,9 @@ local function hurt(v,kind,at,knock)
  local origin=at+V(0,2,0); local d=v.root.Position-origin
  if kind~="grab" and d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65)
- local damage=math.floor(DM[kind]*DM_SCALE[e.rank]+.5)
- v.h:TakeDamage(damage*(1-math.clamp(v.c:GetAttribute("WildsDefense") or 0,0,.8)))
- if knock and v.h.Health>0 then v.root:ApplyImpulse((unit(flat(v.root.Position-at))*knock+V(0,knock*.6,0))*v.root.AssemblyMass*Combat.pushFactor(v.root.Parent,workspace:GetServerTimeNow())) end
- return true
+ local damage=Combat.kingDamage(kind,e.rank)
+ local dealt=Combat.damageImpact(v.h,damage,at,knock or 0,(knock or 0)*.6)
+ return dealt>0
 end
 local function area(list,kind,at,radius,knock)
  for _,v in ipairs(list) do if flat(v.root.Position-at).Magnitude<radius and math.abs(v.root.Position.Y-at.Y)<10.4 then hurt(v,kind,at,knock) end end
@@ -268,6 +265,7 @@ function B.tick(contexts,dt)
  if allyTargets then for _,v in ipairs(allyTargets()) do if v.layer=="surface" then table.insert(combatList,{p=v.p,c=v.char,root=v.root,h=v.hum,ally=true}) end end end
  tickShots(dt,combatList)
  local now=workspace:GetServerTimeNow(); local t=now-e.started; local id=e.clip
+ if id~="death" then for _,v in ipairs(list) do if (v.root.Position-e.pos).Magnitude<=220 then v.p:SetAttribute("BossCombat",now+.6) end end end
  local target,distance=nearest(e.pos,list,220)
  local rooted=(e.rootedUntil or 0)>os.clock() and (id=="idle" or id=="walk" or id=="charge")
  local beforeRoot=e.pos

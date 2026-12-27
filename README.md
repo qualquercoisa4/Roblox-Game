@@ -1,3 +1,185 @@
+# 0.1.107 — Hanging fruit and memorials
+
+- [Private Devlog validation and publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52165148032) passed for `ddfa70c`. Survival version 109, lobby version 90. Production unchanged.
+- Fix the vine orientation call that interrupted local fruit rendering before parenting the model.
+- Three persistent memorial silhouettes, cut gemstones and wildflowers. Style derives from the grave ID without additional save data. Studio visual and mobile performance checks pending.
+
+# 0.1.106 — Discovery, cave vines and grave recovery
+
+- [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52164246159) confirmed for `0d627c6`. Survival version 108 and lobby version 90. Automated validation passed, including grave transfers, loan safeguards, expiry, map discovery and depletion. Production promotion pending creator approval.
+- Seven map filters control discovered sites, passages, treasure, resources, stations, graves and players. Replaces the 0.1.105 chest compass.
+- Personal Primordial Fruit grows on cave vines, including the starter chamber on old saves. Existing cave harvest keys remain valid.
+- Survival difficulty determines what stays in each private grave. Two hours of active play, warnings at ten and one minute, partial recovery and Cataclysm loan protection. Respawn at full health and half hunger. Three new journal achievements.
+- Studio checks pending for touch, simultaneous players, visual placement and frame cost.
+
+# 0.1.105 — Cave treasure distribution and visibility
+
+- [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52140129014) confirmed for `7df4880`. Survival version 107 and lobby version 89. Both Rojo builds and 33 local Luau suites passed.
+- Spread cave caches across suitable junctions while retaining the desert quota. Existing worlds keep placed chests, partial inventories and spent IDs. A one-time pass fills missing quota slots in safe unvisited chunks.
+- The cave minimap indicates the nearest remaining treasure of the current biome within 80 metres. A red X follows its bearing at the map edge and the title shows horizontal distance. Glowing motes mark covered lids.
+- In five Small world simulations the worst sampled horizontal distance to a rooted chest dropped from about 1,579 to 702 studs. These are distances from tropical chunk centres outside the protected test strip. Live Roblox testing is pending.
+
+# 0.1.104 — Watchtowers, shelters and cave treasures
+
+- [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52138546391) confirmed for `ffcf41a`. Lobby version 89 and survival version 106. Both Rojo builds and 33 local Luau suites passed. Live visual, performance, PC, mobile and multiplayer testing in Roblox remains pending.
+- Forest watchtowers, riverside fishing cabins and snowy shelters use a one-time additive placement pass on unvisited sites. Each cave biome uses the desert cache quota and standard chest. Hold a torch within 12 studs for 5 seconds, use an iron axe on roots or use a pickaxe on sandstone.
+- Six exploration accessories have unique wearable models, effects and translated guide entries. Use G or the Return button to channel the ring. Hold jump while falling to glide. Absolute cooldown deadlines travel with each member’s saved inventory.
+- Empty natural chests close for all viewers, dissolve and leave only a collected ID. Individual crypt rewards wait for the final claimant. Player storage remains permanent.
+- Added twelve journal achievements and PT, EN and ES entries. New regression suites cover five terrain seeds, protected chunks, quotas, depletion on reload, multiplayer transfers, interrupted thawing, models, controls and cooldowns.
+
+# 0.1.103 — Difficulty and Forest King damage
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52133184363) confirmed for commit `8567f5d`. Lobby version 88 and survival version 105. Both Rojo builds and 21 Luau suites passed locally. Live playtesting pending.
+- Replaces 0.1.102 mitigation. Each DEF absorbs 0.40 / 0.48 / 0.54 / 0.60 damage. No percentage cap. Positive hits deal at least 1, while zero-damage actions stay harmless.
+- Forest King pursuit base damage rises from 30 to 36 and grab from 38 to 42. At 200 HP with 25 DEF, pursuit takes 17 / 9 / 8 / 7 hits to defeat a player without healing. Heavy attacks and the five-projectile volley retain their damage.
+
+# 0.1.102 — Armor and fishing progression
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52130964939) confirmed for commit `2f7991a`. Lobby version 88 and survival version 104. Both Rojo builds and 21 Luau suites passed. Live playtesting pending.
+- Armor absorbs at most 65% per hit, including PvP. At 25 defense a raw 30 hit now deals 15.71 / 17.50 / 18.89 / 20 across increasing difficulties, before considering enemy difficulty multipliers.
+- Fishing keeps 49 bites per 100 rolls. With common bait, wood / iron / abissalite offer 0 / 2 / 3 weapon rolls per 100 instead of 4 each. Excellent bait raises these to 0 / 4 / 5 instead of 9. Common bait chest rolls fall from 10 to 4. Fish absorb the difference.
+- Piranha daggers now deal 7 every 0.28s (35 theoretical single-target DPS with bites, between iron and ruby). Tide trident base damage drops from 19 to 14 and glow staff from 21 to 15, retaining their extra projectiles.
+
+# 0.1.101 — Fishing arsenal, sea guardian and turning pages
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52124758172) confirmed for commit `be85ae6`. Lobby version 87 and survival version 103.
+- The Angler’s Book now turns in both directions, with a shaded fold, gilded trim and reduced-motion support. The first book award retires its bonus roll per player in that world. Existing books in inventory seed the saved flag.
+- Harp seals surface with a tapered spotted body, paddling foreflippers and a paired swimming tail.
+- Forward thrusts, two trident fish, a line of seven fossil spires, three glacial arrows per ammunition unit with a half-second slow, piranha bites and three descending orbs with 150% combined base damage. Server simulation controls impacts.
+- Leviathan's Scroll inherits the old tropical cave trident ID. The guardian marks targets, fires bolts and can lift and throw small ground enemies into others.
+- Private Devlog only. Local Luau compilation, both Rojo builds and fishing suites checked. Live Studio visuals and mobile performance remain unverified.
+
+# 0.1.100 — Ice fishing and the Angler’s Book
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52117750357) confirmed for commit `d4f7f02`. Lobby version 86 and survival version 102.
+- Surface revision 10 reserves seeded 8 × 8 fishing pools in deep, level stretches of new snowy rivers. Protected chunks retain historical ice. The pool has a solid landing strip and a jump assist. Cold slows movement by 30% for ten seconds after immersion.
+- [Seal model study](docs/foca.png) shows the front projection. Nearby seal pups surface periodically, blink and dive around approaching swimmers.
+- Each landed reward has an independent 5% chance to include the Angler’s Book. Seven habitat pages and a complete 28-fish spread reveal confirmed catches from this version onward, including catches before finding the book.
+- Local coverage, migration and journal checks passed. Both places built. The existing crypt test lacks a service mock. Live swimming physics, device performance and appearance need Studio review.
+
+# 0.1.99 — Cooking pots, healing and mana
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52050433738) confirmed for commit `cb85147`. Lobby version 85 and survival version 101.
+- Empty pots have a black basin. Nearby pots fill with liquid and show one floating model per ingredient type, then the result until collection. The menu defaults to recipes supported by the bag and nearby supplies.
+- Forge a flask from one abissalite at the anvil. Brew healing or mana with 5, 10 or 15 berries and a flask. Medium brews add one matching mineral. Large healing uses five abissalite and one manekita. Large mana uses six manekita.
+- Each tier restores 25, 75 or 150 up to the current cap. Both potion families share sickness for 25, 40 or 60 seconds. Meal, poison and sickness badges show signs, arrival order and timed details.
+- Local flask, recipe, model and server consumption checks passed. The existing crypt encounter fixture still lacks a service mock. In-game visuals and touch controls need live review.
+
+# 0.1.98 — Flush fish reliefs
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52048996593) confirmed for commit `efd55c4`. Lobby version 84 and survival version 100.
+- Plaques display the outward half of each fish with its center plane seated on the wood. Both tail lobes and the full lateral profile remain visible. Checked the 28 species and wall placement locally. Studio visual review pending.
+
+# 0.1.97 — Wall-mounted fish trophies
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52048440684) confirmed for commit `6c3d0df`. Lobby version 83 and survival version 99. Production unchanged.
+- Craft any of the 28 raw fish with four wood and one iron bar at the bench. The resulting trophy inherits the fish's rarity and mounts like a painting on either face of a wood or stone wall.
+- Each walnut plaque has iron straps, colored inlays and one to four diamond studs. The client fits the original 3D fish to the plaque and displays nearby catches.
+- Crafting and wall placement checks passed for every species. The existing crypt encounter fixture still fails on its missing service mock. In-game visuals and mobile performance need review.
+
+# 0.1.96 — Fish silhouettes and meals
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52046763204) confirmed for commit `08e8acb`. Lobby version 82 and survival version 98. Production unchanged.
+- [Compare all 28 fish](docs/peixes.png) in a side projection of the model geometry, before trophy scaling and lighting. Species have individual body sections, jaws, tails, fins and markings.
+- Raw and roasted fish use the same display scale across campfires, nearby cooking pots and two-handed eating. Cooked rare, epic and legendary catches grant the existing 3%, 6% and 10% meal bonuses for two minutes. Stronger active buffs keep their remaining time.
+- Both places built. Geometry, scale, pose and meal checks passed. The existing crypt encounter test still fails on its missing service mock. Studio lighting, hand contact and mobile performance need live review.
+
+# 0.1.95 — Trophy fish
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52045754358) confirmed for commit `094bfbb`. Lobby version 81 and survival version 97. Production unchanged.
+- Rare, epic and legendary raw catches use progressively larger two-handed displays with forked tails, shimmering scales and pearl particles. Upper tiers have biome-specific fins and legendary fish cast a soft light. Hooked fish scale by tier.
+- Both places built. Fishing tests covered 21 trophy designs, palm anchors and requested scale factors. Studio pose and performance review pending.
+
+# 0.1.94 — Fishing weapon effects, river plants and item rarity
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52043577277) confirmed for commit `e1a3383`. Lobby version 80 and survival version 96. Production unchanged.
+- Piranha daggers now slash with both hands. Spears and tridents trace their thrusts, the fossil maul sends out an amber impact ring, and the bow and staff have distinct projectile trails.
+- River plants vary by depth and biome. Shallows have cattails, floating lily clusters have layered flowers, and submerged grasses sway. Local rendering stays capped on mobile and desktop.
+- All 444 item definitions have one of six rarities. Item names use the shared palette across inventory, crafting, shops, pickups and the Atelier. Tooltips also spell out the rarity.
+- Added 16 achievements for a total of 232. Fishing across seven environments, cooking catches and fighting with fishing weapons count toward the journal. Corrected the cave respawn countdown after a kill.
+- Both Rojo places built. 27 of 28 local tests passed, including the new weapon effects, rarity and achievement checks. The existing crypt encounter test lacks a ReplicatedStorage mock. In-game visuals and device performance still need review.
+
+# 0.1.93 — Fishing motion and river habitats
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52041339696) confirmed for commit `0f5df2d`. Lobby version 79 and survival version 95. Production unchanged.
+- The survival place now loads the shared character actions. Rods flex through a two-handed cast, reeling and landing. Spears and tridents thrust. Fishing daggers, maul, bow and staff use their weapon actions.
+- Fish run out against a red line and weave when reeled in. Six seconds without successful reeling lets a catch escape. The pull button has no frame.
+- Craft the fisher helmet, vest and boots at the bench. All three give 7 defense and slow the wearer's ambient hostile spawn timers by 40%. Wildlife, bosses and scripted encounters keep their existing timing.
+- Local shoals, swaying plants, water lilies and underwater camera effects have bounded rendering budgets. In-game motion, visuals and device performance still need review.
+- Both Rojo places built. Verified the action source inside the survival place. Fishing motion, idle escape and equipment tests passed. The existing crypt encounter fixture lacks a ReplicatedStorage mock and fails on the previous revision too.
+
+# 0.1.92 — Fishing and merchant exchanges
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52038144659) confirmed for commit `3cc51e0`. Lobby version 78 and survival version 94.
+- Private Devlog. Craft a wood rod at the bench with 5 wood and 2 thread. Forge iron with 4 bars and 1 chain or abissalite with 5 crystals and 1 hook. Roll intervals are 5, 2.5 and 1 seconds after landing.
+- Trade 5 iron bars for 50 coins. Common, good and excellent bait cost 20, 50 and 100 coins. The best available bait is consumed on a bite. Good and excellent bait promote a successful roll one tier with 25% and 50% probability.
+- Tap or click water. Hold PUXAR! when something bites and release during red-line splashes. Swapping away cancels. Cast on the liquid edges of frozen rivers for snow fish. Tropical caves have their own pool. All 28 species cook over fire or in pots.
+- Local Luau checks and both Rojo builds passed. In-game visual, multiplayer and device performance review is pending. Production remains unchanged.
+
+# 0.1.91 — Pixel vitals and equipment portrait
+
+- Private Devlog only. Ten partially filled pixel symbols per stat with numeric values, twilight colors and a raised amber hotbar selection.
+- Equipment surrounds a local character snapshot. Inventory tools sit above the items. The world selector uses stepped landscapes behind its illustrations.
+- Luau compilation and a small sprite check passed. In-game visual review on desktop, controller and mobile is pending.
+
+# 0.1.90 — Simplified lobby and survival interface
+
+- Private Devlog only. Removed decorative frames, corner brackets, tab underlines, button bevels, animated shine and loading ornaments. Kept progress indicators, achievement dependencies and controller focus.
+- World selection uses the game illustrations on one background. Inventory tabs are grouped together. Hotbar selection lifts the item, recipe lists emphasize ingredients, and the wake action uses a single label.
+- Reviewed Xbox Accessibility Guideline 101, Game Accessibility Guidelines on color cues and Nielsen Norman Group guidance on visual hierarchy. Local Luau compilation and a source audit passed. Live mobile, desktop and controller review pending.
+
+# 0.1.89 — Roof joints, interface and Collections
+
+- Private Devlog only. Wooden decks now fill their structural depth across the full span, including saved builds. Pillars snap to the underside within 0.35 studs. The old thin roof mesh is bypassed.
+- Updated lobby, inventory, hotbar, status meters, clock, sleep control and achievements. Wake up with Levantar or jump.
+- 77 new achievements bring the total to 216. Collections groups the new objectives separately from Journey. Pressure Core now explains its source and drop chances. Existing earned IDs are retained.
+- Local checks covered Luau compilation, achievement order, icons, recipes, furniture placement and measured roof contact. Live visual, mobile and multiplayer checks pending.
+
+# 0.1.88 — Home furnishings
+
+- Private Devlog only. The loom makes beds, upholstered armchairs and woven rugs. The anvil makes antique clocks and chandeliers.
+- Click or tap an unoccupied bed to save a personal respawn point in this world. Jump or use Levantar to wake. Damage interrupts sleep. Time advances at 12× while all active players sleep. Removed or obstructed beds fall back to the world spawn.
+- Antique clocks have moving hands and display 24-hour world time under the objective tracker within 32 studs. Armchairs include a Roblox seat. Rugs support furniture, and chandeliers hang under ceilings with warm light.
+- Focused checks covered recipe stations, sleep voting, model construction and simulated furniture placement. Live Roblox testing of poses, co-op respawn, lighting and mobile layout remains pending.
+
+# 0.1.87 — Batch cooking and meal buffs
+
+- Private Devlog only. Click or tap the cooking pot to open it. Cook up to five cuts of the same meat together in the original 4, 5 or 6 seconds. The recipe and collection buttons show the batch size. Saved single dishes still yield one item.
+- Berry soup, meat skewers (any cooked meat and one red berry) and meat feasts (one of each cooked meat and two red berries) grant 3%, 6% and 10% respectively for two minutes. They improve health and mana regeneration, attack speed, movement and jump height. A weaker meal preserves the stronger effect and its original expiry.
+- Tap the food icon below the last visible meter to check the bonus and time remaining. Tap again anywhere to dismiss the details or wait three seconds.
+- Local checks cover batch sizes, storage withdrawals and meal priority. Live HUD, touch and multiplayer verification pending.
+
+# 0.1.86 — Primordial fruits and the cooking pot
+
+- Private Devlog only. Each player can harvest every Primordial Fruit site once per world. One is by spawn. Further fruit grows in caves. The three distinct fruits grant +10 maximum health (200 cap), +2 hunger (40 cap) or +20 mana (200 cap). Limits and harvests persist with each member.
+- Build a cooking pot at the workbench with 5 iron bars and 8 stone. It cooks three meats, berry soup, Hunger Fruit and Arcane Fruit in 4–18 seconds. A single pending dish stays with the pot until collected. Ingredients can come from chests within two chunks.
+- Strong Boots cost 10 ancestral wood and a Forest Heart. Double-tap a direction to dash with a two-second cooldown. Heart Necklaces in new forest camp and desert chests shorten the regeneration interval from six to four seconds.
+- Incoming combat damage loses DEF divided by 2.5, 2, 1.5 or 1 in difficulty order, down to zero. Monsters and the Forest King are rebalanced. After victory monsters hit harder and new spawns have more health.
+- Each damaging participant has a personal Sacred Fruit, Forest Heart and weapon. The player's fruit glows. Felling reserves unclaimed rewards for their owners, including offline players.
+- Focused Luau checks cover defense, progression, cooking, crafting and personal rewards. In-game art, touch controls, co-op and combat tuning still need live verification.
+
+# 0.1.85 — Frozen encounters, trading and nearby storage
+
+- Private Devlog only. Frozen merchants appear outside the reported camera view on suitable ground 19–42 studs away. A roll occurs every two seconds. After ten seconds the search skips its chance roll until it finds a valid location. Leaving the area lets a new encounter start. Each player can complete one rescue per world under the new system.
+- Use Negociar at a station to compare three offers next to the backpack. Five iron bars earn 50 gold coins, stacked up to 9,999.
+- Inventory stars persist across saves and protect stacks from sorting, quick stacking and discarding. Backpack sorting preserves the hotbar. Quick stacking only deposits into chests already containing that item.
+- Smart crafting spends bag ingredients first. Both storage actions use ordinary chests within 128 studs on the same layer, excluding personal rewards. Manual interaction distances are unchanged.
+- Local Luau compilation, simulated encounter and focused trading and storage checks passed. Live camera, art, co-op and touch verification pending.
+
+# 0.1.84 — Underground camps and the frozen merchant
+
+- Private Devlog only. Mining camps use the expedition tent with a low mast, tools and a persistent cave supply chest. Sites use unvisited, dry cave floors outside mine routes and entrances.
+- Hold a torch within 11 studs for about five seconds to free the R15 merchant in a snowy cave. Heat and rescue state persist. The rescuer gets an owner-only station drop.
+- Place the station on suitable terrain or a floor. Trade two coal for six torches or four iron ore for one iron bar. Payments and rewards commit together.
+- Local Luau compilation and the focused barter/save test passed. R15 posing, lighting, live co-op and mobile performance still need in-game review.
+
+# 0.1.83 — Abandoned mines (private Devlog)
+
+- Cave revision 9 adds 3, 6 or 12 saved routes in new Small, Medium or Large worlds. Older saves use only available unprotected corridors. Orange map lines appear during exploration.
+- Choose a direction at a station. A friend can board during the four-second departure delay. Jump to leave. Fast carts damage creatures and opposing players in PvP. Loot is generated once per station.
+- Equip the old lantern for a warm light, the sandbag for a second jump, skates for ice traction or the frog amulet for poison and acid immunity. Increased combat knockback.
+- Local checks cover Luau compilation, mine layouts and cave migration. Roblox multiplayer, visual and mobile checks pending. Production remains on the approved release.
+
 # 0.1.82 — Private survival regression fix
 
 - Handle missing armor sets in Atelier cosmetic selection and isolate equipment refresh errors from the survival loop that controls sprint, crouch and item drops.

@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=11
+A.version=13
 A.nodes={
  {id="journey",level=1,name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",level=1,name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -79,8 +79,8 @@ A.nodes={
  {id="plant_tree",level=2,name="Um novo começo",description="Plante uma semente de árvore no solo.",goal="Plante uma árvore",target=1,icon="tree_seed",parents={"tree"},x=2,y=3},
  {id="boar",level=2,name="Presas na areia",description="Derrote um javali.",goal="Derrote um javali",target=1,icon="boar_raw",parents={"desert_visit"},x=5,y=9},
  {id="cave_slime",level=2,name="Pequenos, mas muitos",description="Derrote slimes nas cavernas.",goal="Derrote slimes da caverna",target=5,icon="slime_gel",parents={"cave"},x=6,y=8},
- {id="abyss_slime",level=4,name="Pressão das profundezas",description="Derrote um Slime Abissal.",goal="Derrote um Slime Abissal",target=1,icon="abyss_gel",parents={"deep_enter"},x=15,y=8},
- {id="pressure_core",level=4,name="Coração sob pressão",description="Obtenha um Núcleo de pressão.",goal="Colete um Núcleo de pressão",target=1,icon="pressure_core",parents={"abyss_slime"},x=16,y=8},
+ {id="abyss_slime",level=4,name="Pressão das profundezas",description="Procure o Slime Abissal nas Cavernas Profundas e derrote-o.",goal="Derrote um Slime Abissal",target=1,icon="abyss_gel",parents={"deep_enter"},x=15,y=8},
+ {id="pressure_core",level=4,name="Coração sob pressão",description="Nas Cavernas Profundas, derrote Slimes Abissais e recolha o núcleo que pode cair. Chance por abate de 18% no Explorador e Sobrevivente, 25% no Implacável e 33% no Cataclismo.",goal="Colete o núcleo de um Slime Abissal",target=1,icon="pressure_core",parents={"abyss_slime"},x=16,y=8},
  {id="bow_craft",level=2,name="À distância",description="Fabrique um arco de madeira.",goal="Fabrique um arco",target=1,icon="wood_bow",parents={"bench"},x=5,y=13},
  {id="arrow_craft",level=2,name="Munição artesanal",description="Fabrique flechas de pedra.",goal="Fabrique flechas de pedra",target=16,icon="arrow_stone",parents={"rock"},x=7,y=13},
  {id="bow_shot",level=2,name="Corda esticada",description="Dispare uma flecha com o arco.",goal="Dispare uma flecha",target=1,icon="wood_bow",parents={"bow_craft"},x=6,y=13},
@@ -112,10 +112,10 @@ A.nodes={
  {id="miniature_craft",level=4,name="Uma presença estranha",description="Fabrique a Miniatura Estranha na bancada.",goal="Fabrique a Miniatura Estranha",target=1,icon="strange_miniature",parents={"forest_core","pressure_core"},x=17,y=16},
  {id="king_summon",level=4,name="O despertar do rei",description="Plante a Miniatura Estranha na floresta.",goal="Invoque o Forest King",target=1,icon="strange_miniature",parents={"miniature_craft"},x=18,y=16},
  {id="forest_king",level=5,name="O rei caiu",description="Participe da derrota do Forest King causando dano nele.",goal="Derrote o Forest King",target=1,icon="strange_miniature",parents={"king_summon"},x=19,y=16},
- {id="sacred_fruit_collect",level=5,name="Paciência sagrada",description="Obtenha a fruta madura da Árvore Sagrada.",goal="Obtenha uma Fruta Sagrada",target=1,icon="sacred_fruit",parents={"forest_king"},x=20,y=17},
+ {id="sacred_fruit_collect",level=5,name="Paciência sagrada",description="Cause dano ao Forest King e colha sua fruta na Árvore Sagrada após um dia ou recolha-a ao derrubar a árvore.",goal="Obtenha uma Fruta Sagrada",target=1,icon="sacred_fruit",parents={"forest_king"},x=20,y=17},
  {id="sacred_fruit_eat",level=5,name="Além dos limites",description="Coma a Fruta Sagrada e libere o quarto acessório.",goal="Desbloqueie o quarto acessório",target=1,icon="sacred_fruit",parents={"sacred_fruit_collect"},x=21,y=17},
  {id="sacred_fell",level=5,name="Legado do rei",description="Derrube a Árvore Sagrada.",goal="Derrube uma Árvore Sagrada",target=1,icon="ancestral_wood",parents={"forest_king"},x=20,y=16},
- {id="forest_heart",level=5,name="Essência ancestral",description="Recolha o Coração da Floresta.",goal="Obtenha o Coração da Floresta",target=1,icon="forest_heart",parents={"sacred_fell"},x=21,y=16},
+ {id="forest_heart",level=5,name="Essência ancestral",description="Cause dano ao Forest King. Após a vitória, derrube a Árvore Sagrada e recolha seu coração.",goal="Obtenha o Coração da Floresta",target=1,icon="forest_heart",parents={"sacred_fell"},x=21,y=16},
  {id="ancestral_sword",level=5,name="A lâmina do rei",description="Obtenha a Espada de Madeira.",goal="Obtenha a Espada de Madeira",target=1,icon="ancestral_sword",parents={"sacred_fell"},x=21,y=18},
  {id="ancestral_fists",level=5,name="A força das raízes",description="Obtenha os Punhos Ancestrais.",goal="Obtenha os Punhos Ancestrais",target=1,icon="ancestral_fists",parents={"sacred_fell"},x=21,y=19},
  {id="tree_launcher",level=5,name="Artilharia da floresta",description="Obtenha o Lança Árvores.",goal="Obtenha o Lança Árvores",target=1,icon="tree_launcher",parents={"sacred_fell"},x=21,y=20},
@@ -141,6 +141,114 @@ A.nodes={
  {id="first_night",name="Até o amanhecer",description="Sobreviva do anoitecer ao amanhecer sem morrer.",goal="Sobreviva do anoitecer ao amanhecer sem morrer",target=1,icon="torch",parents={"journey"},x=1,y=26,level=2},
  {id="all_biomes",name="Todos os horizontes",description="Visite floresta, praia, deserto, neve, selva e as duas cavernas.",goal="Visite floresta, praia, deserto, neve, selva e as duas cavernas",target=7,icon="starter_pickaxe",parents={"journey"},x=2,y=26,level=5},
  {id="plant_ten",name="Bosque particular",description="Plante dez árvores.",goal="Plante dez árvores",target=10,icon="tree_seed",parents={"plant_tree"},x=3,y=3,level=2},
+ {id="place_bed",journal=true,level=2,name="Meu canto",description="Faça uma cama no tear e coloque-a no chão.",goal="Faça uma cama no tear e coloque-a no chão",target=1,icon="bed",parents={"loom_place"},x=4,y=27},
+ {id="sleep",journal=true,level=2,name="Bons sonhos",description="Clique na cama para salvar seu renascimento.",goal="Clique na cama para salvar seu renascimento",target=1,icon="bed",parents={"place_bed"},x=5,y=27},
+ {id="place_armchair",journal=true,level=2,name="Pés para o alto",description="Coloque uma poltrona feita no tear.",goal="Coloque uma poltrona feita no tear",target=1,icon="armchair",parents={"loom_place"},x=6,y=27},
+ {id="place_rug",journal=true,level=2,name="Ponto a ponto",description="Estenda um tapete no chão.",goal="Estenda um tapete no chão",target=1,icon="rug",parents={"loom_place"},x=7,y=27},
+ {id="on_rug",journal=true,level=2,name="Sala montada",description="Coloque um móvel sobre o tapete.",goal="Coloque um móvel sobre o tapete",target=1,icon="wood_table",parents={"place_rug"},x=8,y=27},
+ {id="place_antique_clock",journal=true,level=2,name="Tique-taque",description="Forje e posicione um Relógio Antigo.",goal="Forje e posicione um Relógio Antigo",target=1,icon="antique_clock",parents={"anvil_place"},x=9,y=27},
+ {id="place_chandelier",journal=true,level=2,name="À luz das velas",description="Pendure um lustre sob o teto.",goal="Pendure um lustre sob o teto",target=1,icon="chandelier",parents={"anvil_place"},x=10,y=27},
+ {id="place_wood_pillar",journal=true,level=2,name="De pé",description="Fixe a base e confirme a altura de um pilar de madeira.",goal="Fixe a base e confirme a altura de um pilar de madeira",target=1,icon="wood_pillar",parents={"foundation"},x=11,y=27},
+ {id="place_cooking_pot",journal=true,level=2,name="Fogo baixo",description="Faça uma panela na bancada e coloque-a no chão.",goal="Faça uma panela na bancada e coloque-a no chão",target=1,icon="cooking_pot",parents={"bench"},x=12,y=27},
+ {id="batch",journal=true,level=2,name="Mesa para cinco",description="Recolha cinco carnes do mesmo tipo de uma só vez na panela.",goal="Recolha cinco carnes do mesmo tipo de uma só vez na panela",target=1,icon="hare_cooked",parents={"place_cooking_pot"},x=13,y=27},
+ {id="dish_berry_soup",journal=true,level=2,name="Caldo rubro",description="Cozinhe quatro frutas vermelhas e recolha a sopa.",goal="Cozinhe quatro frutas vermelhas e recolha a sopa",target=1,icon="berry_soup",parents={"place_cooking_pot"},x=4,y=28},
+ {id="dish_meat_skewer",journal=true,level=2,name="No espeto",description="Recolha o espetinho feito com carne assada e fruta vermelha.",goal="Recolha o espetinho feito com carne assada e fruta vermelha",target=1,icon="meat_skewer",parents={"place_cooking_pot"},x=5,y=28},
+ {id="dish_meat_feast",journal=true,level=2,name="Mesa farta",description="Recolha o banquete de lebre, javali, pinguim e duas frutas vermelhas.",goal="Recolha o banquete de lebre, javali, pinguim e duas frutas vermelhas",target=1,icon="meat_feast",parents={"dish_meat_skewer"},x=6,y=28},
+ {id="well_fed",journal=true,level=2,name="Barriga cheia",description="Coma o banquete de carne.",goal="Coma o banquete de carne",target=1,icon="meat_feast",parents={"dish_meat_feast"},x=7,y=28},
+ {id="pick_fruit",journal=true,level=2,name="Primeira colheita",description="Colha uma Fruta Primordial numa caverna.",goal="Colha uma Fruta Primordial numa caverna",target=1,icon="primordial_fruit",parents={"journey"},x=8,y=28},
+ {id="eat_primordial_fruit",journal=true,level=2,name="Mais um coração",description="Coma uma Fruta Primordial para aumentar sua vida máxima.",goal="Coma uma Fruta Primordial para aumentar sua vida máxima",target=1,icon="primordial_fruit",parents={"pick_fruit"},x=9,y=28},
+ {id="eat_hunger_fruit",journal=true,level=2,name="Apetite de lobo",description="Coma a fruta feita com uma Primordial e três carnes assadas.",goal="Coma a fruta feita com uma Primordial e três carnes assadas",target=1,icon="hunger_fruit",parents={"pick_fruit"},x=10,y=28},
+ {id="eat_arcane_fruit",journal=true,level=2,name="Reserva mágica",description="Coma a fruta feita com uma Primordial, manekita e rubi.",goal="Coma a fruta feita com uma Primordial, manekita e rubi",target=1,icon="arcane_fruit",parents={"pick_fruit"},x=11,y=28},
+ {id="mine_chest",journal=true,level=2,name="Turno da noite",description="Abra um baú junto aos trilhos de uma mina abandonada.",goal="Abra um baú junto aos trilhos de uma mina abandonada",target=1,icon="old_lantern",parents={"cave"},x=12,y=28},
+ {id="camp_mine",journal=true,level=2,name="Última escavação",description="Abra o baú de um acampamento de mineração subterrâneo.",goal="Abra o baú de um acampamento de mineração subterrâneo",target=1,icon="torch",parents={"cave"},x=13,y=28},
+ {id="cart",journal=true,level=2,name="Bilhete de ida",description="Embarque num carrinho de mina.",goal="Embarque num carrinho de mina",target=1,icon="iron_bar",parents={"cave"},x=4,y=29},
+ {id="rescue",journal=true,level=2,name="Degelo",description="Segure uma tocha perto do mercador congelado até o gelo derreter.",goal="Segure uma tocha perto do mercador congelado até o gelo derreter",target=1,icon="torch",parents={"snow_visit"},x=5,y=29},
+ {id="place_merchant_station",journal=true,level=2,name="Loja aberta",description="Posicione a estação deixada pelo mercador.",goal="Posicione a estação deixada pelo mercador",target=1,icon="merchant_station",parents={"rescue"},x=6,y=29},
+ {id="trade",journal=true,level=2,name="Bom negócio",description="Conclua uma troca na estação do mercador.",goal="Conclua uma troca na estação do mercador",target=1,icon="gold_coin",parents={"place_merchant_station"},x=7,y=29},
+ {id="dash",journal=true,level=2,name="Arrancada",description="Equipe as Botas Fortes e toque duas vezes na mesma direção.",goal="Equipe as Botas Fortes e toque duas vezes na mesma direção",target=1,icon="strong_boots",parents={"forest_heart"},x=8,y=29},
+ {id="crush",journal=true,level=2,name="Tempo em pó",description="Selecione um fóssil e clique no triturador.",goal="Selecione um fóssil e clique no triturador",target=1,icon="fossil",parents={"cave"},x=9,y=29},
+ {id="favorite",journal=true,level=2,name="Guarda bem",description="Marque uma pilha da mochila como favorita.",goal="Marque uma pilha da mochila como favorita",target=1,icon="chest",parents={"bench"},x=10,y=29},
+ {id="quickStack",journal=true,level=2,name="Tudo no lugar",description="Guarde itens com o atalho perto de um baú que já tenha esse item.",goal="Guarde itens com o atalho perto de um baú que já tenha esse item",target=1,icon="chest",parents={"chest"},x=11,y=29},
+ {id="smart",journal=true,level=2,name="Braço comprido",description="Fabrique algo usando materiais de um baú a até dois chunks.",goal="Fabrique algo usando materiais de um baú a até dois chunks",target=1,icon="bench",parents={"chest"},x=12,y=29},
+ {id="wear_sand_bag",journal=true,level=2,name="Saco de Areia",description="Equipe Saco de Areia.",goal="Equipe Saco de Areia",target=1,icon="sand_bag",parents={"accessory_wear"},x=13,y=29},
+ {id="wear_ice_skates",journal=true,level=2,name="Patins de Gelo",description="Equipe Patins de Gelo.",goal="Equipe Patins de Gelo",target=1,icon="ice_skates",parents={"accessory_wear"},x=4,y=30},
+ {id="wear_old_lantern",journal=true,level=2,name="Lanterna Velha",description="Equipe Lanterna Velha.",goal="Equipe Lanterna Velha",target=1,icon="old_lantern",parents={"accessory_wear"},x=5,y=30},
+ {id="wear_frog_amulet",journal=true,level=2,name="Amuleto de Glândula de Sapo",description="Equipe Amuleto de Glândula de Sapo.",goal="Equipe Amuleto de Glândula de Sapo",target=1,icon="frog_amulet",parents={"accessory_wear"},x=6,y=30},
+ {id="wear_heart_necklace",journal=true,level=2,name="Colar de Coração",description="Equipe Colar de Coração.",goal="Equipe Colar de Coração",target=1,icon="heart_necklace",parents={"accessory_wear"},x=7,y=30},
+ {id="wear_ancient_skull",journal=true,level=2,name="Crânio antigo",description="Equipe Crânio antigo.",goal="Equipe Crânio antigo",target=1,icon="ancient_skull",parents={"armor_wear"},x=8,y=30},
+ {id="wear_bronze_bracelet",journal=true,level=2,name="Pulseira de bronze",description="Equipe Pulseira de bronze.",goal="Equipe Pulseira de bronze",target=1,icon="bronze_bracelet",parents={"accessory_wear"},x=9,y=30},
+ {id="wear_sunglasses",journal=true,level=2,name="Óculos escuros",description="Equipe Óculos escuros.",goal="Equipe Óculos escuros",target=1,icon="sunglasses",parents={"accessory_wear"},x=10,y=30},
+ {id="wear_tank_top",journal=true,level=2,name="Regata",description="Equipe Regata.",goal="Equipe Regata",target=1,icon="tank_top",parents={"accessory_wear"},x=11,y=30},
+ {id="wear_flip_flops",journal=true,level=2,name="Chinelos de dedo",description="Equipe Chinelos de dedo.",goal="Equipe Chinelos de dedo",target=1,icon="flip_flops",parents={"accessory_wear"},x=12,y=30},
+ {id="make_crusher",journal=true,level=2,name="Triturador",description="Fabrique Triturador na bancada.",goal="Fabrique Triturador na bancada",target=1,icon="crusher",parents={"bench"},x=13,y=30},
+ {id="make_thread",journal=true,level=2,name="Linha",description="Fabrique Linha no tear.",goal="Fabrique Linha no tear",target=1,icon="thread",parents={"loom_place"},x=4,y=31},
+ {id="make_iron_chain",journal=true,level=2,name="Corrente de ferro",description="Fabrique Corrente de ferro na bigorna.",goal="Fabrique Corrente de ferro na bigorna",target=1,icon="iron_chain",parents={"anvil_place"},x=5,y=31},
+ {id="make_iron_hook",journal=true,level=2,name="Gancho de ferro",description="Fabrique Gancho de ferro na bigorna.",goal="Fabrique Gancho de ferro na bigorna",target=1,icon="iron_hook",parents={"anvil_place"},x=6,y=31},
+ {id="make_iron_flail",journal=true,level=2,name="Mangual de ferro",description="Fabrique Mangual de ferro na bigorna.",goal="Fabrique Mangual de ferro na bigorna",target=1,icon="iron_flail",parents={"anvil_place"},x=7,y=31},
+ {id="make_climbing_hook",journal=true,level=2,name="Gancho de escalada",description="Fabrique Gancho de escalada na bigorna.",goal="Fabrique Gancho de escalada na bigorna",target=1,icon="climbing_hook",parents={"anvil_place"},x=8,y=31},
+ {id="make_ruby_daggers",journal=true,level=2,name="Adagas de Rubi",description="Fabrique Adagas de Rubi na bigorna.",goal="Fabrique Adagas de Rubi na bigorna",target=1,icon="ruby_daggers",parents={"anvil_place"},x=9,y=31},
+ {id="make_frost_staff",journal=true,level=2,name="Cajado de Geada",description="Fabrique Cajado de Geada na bancada.",goal="Fabrique Cajado de Geada na bancada",target=1,icon="frost_staff",parents={"bench"},x=10,y=31},
+ {id="make_abyss_staff",journal=true,level=2,name="Orbe Abissal",description="Fabrique Orbe Abissal na bigorna.",goal="Fabrique Orbe Abissal na bigorna",target=1,icon="abyss_staff",parents={"anvil_place"},x=11,y=31},
+ {id="make_heavy_helmet",journal=true,level=2,name="Elmo de ferro pesado",description="Fabrique Elmo de ferro pesado na bigorna.",goal="Fabrique Elmo de ferro pesado na bigorna",target=1,icon="heavy_helmet",parents={"anvil_place"},x=12,y=31},
+ {id="make_heavy_chestplate",journal=true,level=2,name="Peitoral de ferro pesado",description="Fabrique Peitoral de ferro pesado na bigorna.",goal="Fabrique Peitoral de ferro pesado na bigorna",target=1,icon="heavy_chestplate",parents={"anvil_place"},x=13,y=31},
+ {id="make_heavy_leggings",journal=true,level=2,name="Perneiras de ferro pesado",description="Fabrique Perneiras de ferro pesado na bigorna.",goal="Fabrique Perneiras de ferro pesado na bigorna",target=1,icon="heavy_leggings",parents={"anvil_place"},x=4,y=32},
+ {id="make_scrap_hood",journal=true,level=2,name="Capuz de gambiarra",description="Fabrique Capuz de gambiarra no tear.",goal="Fabrique Capuz de gambiarra no tear",target=1,icon="scrap_hood",parents={"loom_place"},x=5,y=32},
+ {id="make_scrap_mantle",journal=true,level=2,name="Manto de gambiarra",description="Fabrique Manto de gambiarra no tear.",goal="Fabrique Manto de gambiarra no tear",target=1,icon="scrap_mantle",parents={"loom_place"},x=6,y=32},
+ {id="make_scrap_boots",journal=true,level=2,name="Botas de gambiarra",description="Fabrique Botas de gambiarra no tear.",goal="Fabrique Botas de gambiarra no tear",target=1,icon="scrap_boots",parents={"loom_place"},x=7,y=32},
+ {id="make_witch_hat",journal=true,level=2,name="Chapéu de bruxo improvisado",description="Fabrique Chapéu de bruxo improvisado no tear.",goal="Fabrique Chapéu de bruxo improvisado no tear",target=1,icon="witch_hat",parents={"loom_place"},x=8,y=32},
+ {id="make_witch_mantle",journal=true,level=2,name="Manto de gambiarra mística",description="Fabrique Manto de gambiarra mística no tear.",goal="Fabrique Manto de gambiarra mística no tear",target=1,icon="witch_mantle",parents={"loom_place"},x=9,y=32},
+ {id="make_witch_boots",journal=true,level=2,name="Botas de gambiarra mística",description="Fabrique Botas de gambiarra mística no tear.",goal="Fabrique Botas de gambiarra mística no tear",target=1,icon="witch_boots",parents={"loom_place"},x=10,y=32},
+ {id="make_leaf_hood",journal=true,level=2,name="Capuz de folhagens",description="Fabrique Capuz de folhagens no tear.",goal="Fabrique Capuz de folhagens no tear",target=1,icon="leaf_hood",parents={"loom_place"},x=11,y=32},
+ {id="make_scout_vest",journal=true,level=2,name="Colete de batedor",description="Fabrique Colete de batedor no tear.",goal="Fabrique Colete de batedor no tear",target=1,icon="scout_vest",parents={"loom_place"},x=12,y=32},
+ {id="make_light_boots",journal=true,level=2,name="Botas leves",description="Fabrique Botas leves no tear.",goal="Fabrique Botas leves no tear",target=1,icon="light_boots",parents={"loom_place"},x=13,y=32},
+ {id="make_bone_mask",journal=true,level=2,name="Máscara de ossos",description="Fabrique Máscara de ossos no tear.",goal="Fabrique Máscara de ossos no tear",target=1,icon="bone_mask",parents={"loom_place"},x=4,y=33},
+ {id="make_necro_mantle",journal=true,level=2,name="Manto de ossos",description="Fabrique Manto de ossos no tear.",goal="Fabrique Manto de ossos no tear",target=1,icon="necro_mantle",parents={"loom_place"},x=5,y=33},
+ {id="make_necro_boots",journal=true,level=2,name="Botas de ossos",description="Fabrique Botas de ossos no tear.",goal="Fabrique Botas de ossos no tear",target=1,icon="necro_boots",parents={"loom_place"},x=6,y=33},
+ {id="make_improvised_staff",journal=true,level=2,name="Cajado de Gambiarra",description="Fabrique Cajado de Gambiarra na bancada.",goal="Fabrique Cajado de Gambiarra na bancada",target=1,icon="improvised_staff",parents={"bench"},x=7,y=33},
+ {id="make_bone_daggers",journal=true,level=2,name="Adagas de Osso",description="Fabrique Adagas de Osso na bancada.",goal="Fabrique Adagas de Osso na bancada",target=1,icon="bone_daggers",parents={"bench"},x=8,y=33},
+ {id="make_stone_maul",journal=true,level=2,name="Marreta de Pedra",description="Fabrique Marreta de Pedra na bancada.",goal="Fabrique Marreta de Pedra na bancada",target=1,icon="stone_maul",parents={"bench"},x=9,y=33},
+ {id="make_dead_grimoire",journal=true,level=2,name="Grimório dos Mortos",description="Fabrique Grimório dos Mortos na bancada.",goal="Fabrique Grimório dos Mortos na bancada",target=1,icon="dead_grimoire",parents={"bench"},x=10,y=33},
+ {id="make_strong_boots",journal=true,level=2,name="Botas Fortes",description="Fabrique Botas Fortes na bancada.",goal="Fabrique Botas Fortes na bancada",target=1,icon="strong_boots",parents={"bench"},x=11,y=33},
+ {id="make_wood_table",journal=true,level=2,name="Mesa de madeira",description="Fabrique Mesa de madeira na bancada.",goal="Fabrique Mesa de madeira na bancada",target=1,icon="wood_table",parents={"bench"},x=12,y=33},
+ {id="make_wood_chair",journal=true,level=2,name="Cadeira de madeira",description="Fabrique Cadeira de madeira na bancada.",goal="Fabrique Cadeira de madeira na bancada",target=1,icon="wood_chair",parents={"bench"},x=13,y=33},
+ {id="make_wood_roof",journal=true,level=2,name="Telhado de madeira",description="Fabrique Telhado de madeira na bancada.",goal="Fabrique Telhado de madeira na bancada",target=1,icon="wood_roof",parents={"bench"},x=4,y=34},
+ {id="make_wood_window",journal=true,level=2,name="Parede com janela",description="Fabrique Parede com janela na bancada.",goal="Fabrique Parede com janela na bancada",target=1,icon="wood_window",parents={"bench"},x=5,y=34},
+ {id="make_wood_wall",journal=true,level=2,name="Parede de madeira",description="Fabrique Parede de madeira na bancada.",goal="Fabrique Parede de madeira na bancada",target=1,icon="wood_wall",parents={"bench"},x=6,y=34},
+ {id="make_wood_door",journal=true,level=2,name="Parede com porta",description="Fabrique Parede com porta na bancada.",goal="Fabrique Parede com porta na bancada",target=1,icon="wood_door",parents={"bench"},x=7,y=34},
+ {id="make_wood_ramp",journal=true,level=2,name="Rampa de madeira",description="Fabrique Rampa de madeira na bancada.",goal="Fabrique Rampa de madeira na bancada",target=1,icon="wood_ramp",parents={"bench"},x=8,y=34},
+ {id="make_wood_stairs",journal=true,level=2,name="Escada de madeira",description="Fabrique Escada de madeira na bancada.",goal="Fabrique Escada de madeira na bancada",target=1,icon="wood_stairs",parents={"bench"},x=9,y=34},
+ {id="make_wood_triangle",journal=true,level=2,name="Parede triangular",description="Fabrique Parede triangular na bancada.",goal="Fabrique Parede triangular na bancada",target=1,icon="wood_triangle",parents={"bench"},x=10,y=34},
+ {id="make_wood_rod",journal=true,level=2,name="Linha na água",description="Fabrique uma vara de madeira.",goal="Fabrique uma vara de madeira.",target=1,icon="wood_rod",parents={"make_thread"},x=0,y=35},
+ {id="make_iron_rod",journal=true,level=3,name="Ferro e corrente",description="Forje uma vara de ferro.",goal="Forje uma vara de ferro.",target=1,icon="iron_rod",parents={"make_wood_rod"},x=1,y=35},
+ {id="make_abissalite_rod",journal=true,level=5,name="Um segundo de espera",description="Forje uma vara de abissalita.",goal="Forje uma vara de abissalita.",target=1,icon="abissalite_rod",parents={"make_iron_rod"},x=2,y=35},
+ {id="first_fish",journal=true,level=2,name="Fisgou!",description="Pesque seu primeiro peixe.",goal="Pesque seu primeiro peixe.",target=1,icon="fish_forest_1",parents={"bench"},x=3,y=35},
+ {id="fish_25",journal=true,level=4,name="Rede cheia",description="Pesque 25 peixes.",goal="Pesque 25 peixes.",target=25,icon="fish_beach_2",parents={"first_fish"},x=4,y=35},
+ {id="fish_legend",journal=true,level=5,name="História de pescador",description="Pesque um peixe lendário.",goal="Pesque um peixe lendário.",target=1,icon="fish_snow_4",parents={"first_fish"},x=5,y=35},
+ {id="fish_cave",journal=true,level=3,name="Onde o sol não chega",description="Pesque um peixe no subterrâneo.",goal="Pesque um peixe no subterrâneo.",target=1,icon="fish_cave_3",parents={"first_fish"},x=6,y=35},
+ {id="fish_tour",journal=true,level=6,name="Sete águas",description="Pesque peixes nos sete ambientes aquáticos.",goal="Pesque peixes nos sete ambientes aquáticos.",target=7,icon="fish_grotto_4",parents={"first_fish"},x=7,y=35},
+ {id="fish_chest",journal=true,level=3,name="Tesouro encharcado",description="Recupere um baú com a vara de pesca.",goal="Recupere um baú com a vara de pesca.",target=1,icon="chest",parents={"first_fish"},x=0,y=36},
+ {id="fish_weapon",journal=true,level=4,name="Pesca pesada",description="Fisgue e recolha uma arma exclusiva.",goal="Fisgue e recolha uma arma exclusiva.",target=1,icon="tide_trident",parents={"first_fish"},x=1,y=36},
+ {id="fish_hunter",journal=true,level=5,name="Dentes de piranha",description="Derrote 10 monstros comuns com armas de pesca.",goal="Derrote 10 monstros comuns com armas de pesca.",target=10,icon="piranha_daggers",parents={"fish_weapon"},x=2,y=36},
+ {id="fish_meal",journal=true,level=3,name="Do rio ao prato",description="Asse 5 peixes na fogueira ou na panela.",goal="Asse 5 peixes na fogueira ou na panela.",target=5,icon="fish_desert_3_cooked",parents={"first_fish"},x=3,y=36},
+ {id="fisher_set",journal=true,level=3,name="Pronto para a maré",description="Vista as três peças do kit do pescador.",goal="Vista as três peças do kit do pescador.",target=1,icon="fisher_helmet",parents={"first_fish"},x=4,y=36},
+ {id="trade_ten",journal=true,level=3,name="Cliente da casa",description="Conclua 10 trocas com o mercador.",goal="Conclua 10 trocas com o mercador.",target=10,icon="gold_coin",parents={"trade"},x=5,y=36},
+ {id="night_patrol",journal=true,level=4,name="Patrulha noturna",description="Derrote 15 esqueletos à noite, incluindo os congelados.",goal="Derrote 15 esqueletos à noite, incluindo os congelados.",target=15,icon="bone",parents={"first_night"},x=6,y=36},
+ {id="grove_50",journal=true,level=4,name="Floresta de amanhã",description="Plante 50 árvores.",goal="Plante 50 árvores.",target=50,icon="tree_seed",parents={"plant_ten"},x=7,y=36},
+ {id="find_broken_hourglass",journal=true,level=4,name="Ampulheta Quebrada",description="Obtenha Ampulheta Quebrada.",goal="Obtenha Ampulheta Quebrada.",target=1,icon="broken_hourglass",parents={"journey"},x=0,y=37},
+ {id="find_rusty_magnet",journal=true,level=3,name="Ímã Enferrujado",description="Obtenha Ímã Enferrujado.",goal="Obtenha Ímã Enferrujado.",target=1,icon="rusty_magnet",parents={"journey"},x=1,y=37},
+ {id="find_return_ring",journal=true,level=4,name="Anel do Retorno",description="Obtenha Anel do Retorno.",goal="Obtenha Anel do Retorno.",target=1,icon="return_ring",parents={"journey"},x=2,y=37},
+ {id="find_ghost_feather",journal=true,level=4,name="Pena Fantasma",description="Obtenha Pena Fantasma.",goal="Obtenha Pena Fantasma.",target=1,icon="ghost_feather",parents={"journey"},x=3,y=37},
+ {id="find_scavenger_bag",journal=true,level=3,name="Bolsa do Catador",description="Obtenha Bolsa do Catador.",goal="Obtenha Bolsa do Catador.",target=1,icon="scavenger_bag",parents={"journey"},x=4,y=37},
+ {id="find_symbiotic_seed",journal=true,level=4,name="Semente Simbiótica",description="Obtenha Semente Simbiótica.",goal="Obtenha Semente Simbiótica.",target=1,icon="symbiotic_seed",parents={"journey"},x=5,y=37},
+ {id="find_watchtower",journal=true,level=3,name="Torre de Vigia Abandonada",description="Descubra Torre de Vigia Abandonada.",goal="Descubra Torre de Vigia Abandonada.",target=1,icon="ghost_feather",parents={"journey"},x=6,y=37},
+ {id="find_fishing_hut",journal=true,level=3,name="Cabana de Pescador",description="Descubra Cabana de Pescador.",goal="Descubra Cabana de Pescador.",target=1,icon="rusty_magnet",parents={"journey"},x=7,y=37},
+ {id="find_shelter",journal=true,level=3,name="Refúgio de Exploradores",description="Descubra Refúgio de Exploradores.",goal="Descubra Refúgio de Exploradores.",target=1,icon="return_ring",parents={"journey"},x=0,y=38},
+ {id="find_frozen",journal=true,level=3,name="Baú Congelado",description="Abra Baú Congelado.",goal="Abra Baú Congelado.",target=1,icon="chest",parents={"journey"},x=1,y=38},
+ {id="find_rooted",journal=true,level=3,name="Baú Enraizado",description="Abra Baú Enraizado.",goal="Abra Baú Enraizado.",target=1,icon="chest",parents={"journey"},x=2,y=38},
+ {id="find_petrified",journal=true,level=3,name="Baú Fossilizado",description="Abra Baú Fossilizado.",goal="Abra Baú Fossilizado.",target=1,icon="chest",parents={"journey"},x=3,y=38},
+ {id="first_death",journal=true,level=1,name="De volta à vida",description="Morra pela primeira vez.",goal="Morra pela primeira vez.",target=1,icon="bone",parents={"journey"},x=4,y=38},
+ {id="grave_recovery",journal=true,level=2,name="Achados e perdidos",description="Recupere um item da sua lápide.",goal="Recupere um item da sua lápide.",target=1,icon="chest",parents={"first_death"},x=5,y=38},
+ {id="last_grain",journal=true,level=4,name="O último grão",description="Sobreviva a um golpe fatal com a Ampulheta Quebrada.",goal="Sobreviva a um golpe fatal com a Ampulheta Quebrada.",target=1,icon="broken_hourglass",parents={"journey"},x=6,y=38},
 }
 local v2={
  {id="journey",target=1,parents={}},
@@ -288,6 +396,13 @@ function A.add(state,id,amount)
  if state.pinned and done[state.pinned] then state.pinned=if state.auto then A.next(state,state.pinned) else false end
  return true,completed
 end
+-- Only a landed fish advances the habitat ledger. Repeated catches do not add new zones.
+function A.fished(state,zone)
+ local key="caught_in_"..zone
+ if state.progress[key] then return false,{} end
+ state.progress[key]=1
+ return A.add(state,"fish_tour",1)
+end
 function A.visit(state,key)
  if state.progress.chunks>=50 or type(key)~="string" or #key>24 or not key:match("^%-?%d+:%-?%d+$") or table.find(state.visited,key) then return false,{} end
  table.insert(state.visited,key)
@@ -325,6 +440,10 @@ function A.outfit(state,g,record)
  local function grant(id)
   if record then record(id) else A.add(state,id,1) end
  end
+ for _,id in pairs(g) do
+  if type(id)=="string" and A.byId["wear_"..id] and not state.earned["wear_"..id] then grant("wear_"..id) end
+ end
+ if g.head=="fisher_helmet" and g.chest=="fisher_vest" and g.legs=="fisher_boots" then grant("fisher_set") end
  if g.head=="iron_helmet" and g.chest=="iron_chestplate" and g.legs=="iron_leggings" then grant("full_iron") end
  local count=0
  for i=1,4 do if g["accessory"..i] then count+=1 end end

@@ -9,6 +9,11 @@ local dark=Color3.fromHex("#765035")
 local pale=Color3.fromHex("#b48a58")
 local colors={Color3.fromHex("#aa8052"),Color3.fromHex("#b58a59"),Color3.fromHex("#987046"),Color3.fromHex("#a67a4c")}
 B.sizes={
+ bed=Vector3.new(4.8,3.4,8),armchair=Vector3.new(4.4,5.2,4),
+ rug=Vector3.new(10,.2,8),antique_clock=Vector3.new(3.6,8.4,2.4),chandelier=Vector3.new(4.8,3.6,4.8),
+ cooking_pot=Vector3.new(5,4,5),
+ merchant_station=Vector3.new(10,10,7),
+ crusher=Vector3.new(1.4,1.2,1.4)*S,
  wood_fence=Vector3.new(.2,1.25,.2)*S,wood_gate=Vector3.new(1.5,1.25,.22)*S,
  loom=Vector3.new(1.45,1.45,.85)*S,painting_landscape=Vector3.new(1.5,1.02,.14)*S,painting_sunset=Vector3.new(1.5,1.02,.14)*S,
  wood_foundation=Vector3.new(3.2,.70,3.2)*S,wood_wall=Vector3.new(3.2,2.8,.18)*S,
@@ -18,6 +23,12 @@ B.sizes={
  wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
  wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
  campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,colored_torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+local plaques={}
+local Fishing=require(RS:WaitForChild("FishingRules"))
+for _,v in ipairs(Fishing and Fishing.plaques or {}) do
+ plaques[v.id]=v
+ B.sizes[v.id]=Vector3.new(3.45+1.28*v.tier,2.18+.81*v.tier,.4)
+end
 B.stone={}
 for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","triangle","pillar","stairs","ramp"}) do
  local canonical=if k=="doorframe" then "wood_door" else "wood_"..k
@@ -33,7 +44,7 @@ function B.colorTorch(m,index)
 end
 function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" and k~="loom" end
 function B.isFence(k) return Fence.is(k) end
-function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
+function B.isPainting(k) return plaques[k]~=nil or k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon,ruinAngle,pillarHeight)
  local variant=Kit.items[kind]
@@ -73,9 +84,8 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   for _,z in ipairs({-1.43,0,1.43}) do box("Crossbeam",0,.37,z,3.17,.28,.25,dark) end
   for _,x in ipairs({-1.34,1.34}) do for _,z in ipairs({-1.34,1.34}) do box("Foot",x,.28,z,.28,.56,.28,dark) end end
  elseif kind=="wood_roof" then
-  for i=0,9 do box("Board",0,.135,-1.44+i*.32,3.2,.13,.32,plank(i)) end
-  for _,x in ipairs({-1.4,1.4}) do box("Beam",x,.05,0,.19,.1,3.16,dark) end
-  for _,z in ipairs({-1.4,1.4}) do box("Beam",0,.05,z,3.16,.1,.18,dark) end
+  -- BuildOrigin is the bearing plane, including the space between the joists.
+  for i=0,9 do box("Board",0,.10,-1.44+i*.32,3.2,.20,.32,plank(i)) end
  elseif kind=="wood_wall" or kind=="wood_door" or kind=="wood_window" then
   local function section(x,y,w,h)
    local n=math.ceil(h/(if stone then .46 else .28))
@@ -134,6 +144,36 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   local fabric=box("WovenCloth",0,.91,.08,.88,.05,.55,Color3.fromRGB(199,180,143)); fabric.Material=Enum.Material.Fabric
   for i=0,11 do local thread=box("Thread",-.49+i*.089,1.14,-.11,.014,.45,.015,Color3.fromRGB(222,207,177)); thread.Material=Enum.Material.Fabric; thread:SetAttribute("Decor",true) end
   box("Shuttle",.16,.98,.10,.50,.05,.10,pale)
+ elseif plaques[kind] then
+  local v=plaques[kind]
+  local w,h=B.sizes[kind].X/S,B.sizes[kind].Y/S
+  local rim=Color3.fromHex("45281E")
+  local iron=Color3.fromHex("67717C")
+  local trim=Color3.fromHex(({"C6D4DC","60BAFF","CD8BFF","FFCB43"})[v.tier])
+  box("Walnut",0,h/2,0,w-.14,h,.1,rim)
+  box("Bevel",0,h/2,0,w,h-.16,.096,rim)
+  for i=-2,2 do
+   local width=w-(if math.abs(i)==2 then .21 else .065)
+   local plankFace=box("Grain",0,h/2+i*(h-.07)/5,.057,width,(h-.07)/5-.006,.025,if i%2==0 then dark else Color3.fromHex("885333"))
+   if i==0 then m:SetAttribute("PlaqueFace",plankFace.CFrame.Z+plankFace.Size.Z*.5) end
+  end
+  local function diamond(name,x,y,z,r)
+   local part=box(name,x,y,z,r,r,.025,trim)
+   part.Material=Enum.Material.Metal
+   part.CFrame*=CFrame.Angles(0,0,math.pi/4)
+  end
+  for _,side in ipairs({-1,1}) do
+   local x=side*(w/2-.116)
+   box("Band",x,h/2,.077,.065,h-.10,.025,iron).Material=Enum.Material.Metal
+   box("Inlay",0,h/2+side*(h/2-.044),.076,w-.32,.013,.014,trim).Material=Enum.Material.Metal
+   for _,y in ipairs({.114,h-.114}) do
+    diamond("Rivet",x,y,.098,.042)
+   end
+  end
+  for i=1,v.tier do
+   diamond("Star",(i-(v.tier+1)/2)*.082,.089,.089,.043)
+  end
+  if icon then require(RS:WaitForChild("FishingArt")).mount(m,kind,CFrame.identity) end
  elseif B.isPainting(kind) then
   box("Backing",0,.51,0,1.50,1.02,.14,dark)
   for _,x in ipairs({-.70,.70}) do box("Frame",x,.51,.085,.10,1.02,.07,pale) end
@@ -156,6 +196,100 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Top",0,.92,0,1.70,.13,1.05,wood)
   for _,x in ipairs({-.68,.68}) do for _,z in ipairs({-.36,.36}) do box("Leg",x,.44,z,.14,.88,.14,dark) end end
   box("Surface",0,.99,0,1.78,.06,1.13,pale)
+ elseif kind=="bed" or kind=="armchair" or kind=="rug" then
+  local wine=Color3.fromHex("#823c37"); local red=Color3.fromHex("#b65b42")
+  local linen=Color3.fromHex("#eedcb4"); local ochre=Color3.fromHex("#deb164")
+  local function cloth(name,x,y,z,w,h,d,col)
+   local b=box(name,x,y,z,w,h,d,col); b.Material=Enum.Material.Fabric; return b
+  end
+  if kind=="rug" then
+   cloth("Weave",0,.017,0,2.5,.034,1.82,wine)
+   cloth("Field",0,.036,0,2.18,.008,1.51,red)
+   for _,s in ipairs({-1,1}) do
+    cloth("Selvage",1.12*s,.038,0,.03,.01,1.62,ochre)
+    cloth("Border",0,.038,s*.8,2.26,.01,.03,ochre)
+    for i=-6,6 do cloth("Fringe",i*.18,.014,.95*s,.084,.025,.1,linen) end
+   end
+   for i=-1,1 do
+    for j,col in ipairs({ochre,wine,linen}) do
+     local d=.64-j*.14
+     cloth("Medallion",i*.69,.041+j*.002,0,d,.004,d,col).CFrame*=CFrame.Angles(0,math.pi/4,0)
+    end
+   end
+  elseif kind=="bed" then
+   box("Frame",0,.26,0,1.15,.16,1.94,dark)
+   box("Headboard",0,.56,-.94,1.12,.48,.1,wood)
+   box("Crest",0,.8,-.94,1.16,.07,.11,pale)
+   cloth("Mattress",0,.39,0,1.08,.18,1.8,linen)
+   cloth("Quilt",0,.45,.265,1.13,.16,1.3,wine)
+   cloth("Fold",0,.52,-.31,1.14,.065,.19,red)
+   cloth("Pillow",0,.54,-.63,.84,.14,.37,linen)
+   for _,s in ipairs({-1,1}) do
+    for _,z in ipairs({-.91,.91}) do
+     local h=if z<0 then .85 else .44
+     box("Post",.535*s,h/2,z,.13,h,.14,dark)
+     box("Cap",.535*s,h-.04,z,.135,.045,.15,ochre)
+    end
+    cloth("Hem",.445*s,.535,.35,.035,.015,1.1,ochre)
+   end
+   cloth("Band",0,.54,.72,1.13,.02,.065,ochre)
+  else
+   box("Frame",0,.285,0,1.03,.17,.92,dark)
+   cloth("Cushion",0,.455,.06,.81,.19,.79,red)
+   cloth("Back",0,.82,-.37,1.04,.95,.23,wine)
+   cloth("Tuft",0,.94,-.245,.82,.62,.1,red)
+   for _,s in ipairs({-1,1}) do
+    for _,z in ipairs({-.36,.36}) do box("Foot",s*.42,.13,z,.13,.26,.13,wood) end
+    cloth("Arm",s*.46,.53,.04,.18,.46,.87,wine)
+    box("Rail",s*.46,.77,.04,.18,.065,.89,pale)
+    for _,y in ipairs({.89,1.09}) do box("Button",s*.19,y,-.19,.047,.047,.025,ochre) end
+   end
+   if not icon then local seat=box("Sit",0,.57,.09,.69,.08,.66,wood,0,"Seat",math.pi); seat.Transparency=1; seat:SetAttribute("Invisible",true) end
+  end
+ elseif kind=="antique_clock" then
+  local brass=Color3.fromHex("#dca85a"); local ink=Color3.fromHex("#39271f")
+  box("Case",0,1,0,.72,1.9,.48,dark)
+  box("Plinth",0,.1,0,.9,.2,.6,wood)
+  box("Cornice",0,1.94,0,.9,.13,.6,wood)
+  box("Crown",0,2.045,0,.7,.105,.5,pale)
+  box("Recess",0,.764,.245,.49,1.02,.02,ink)
+  for _,s in ipairs({-1,1}) do box("Fluting",s*.315,1,.25,.06,1.71,.055,pale) end
+  local function circle(name,y,z,d,col)
+   local b=box(name,0,y,z,.024,d,d,col); b.Shape=Enum.PartType.Cylinder
+   b.CFrame*=CFrame.Angles(0,math.pi/2,0); b.Material=Enum.Material.Metal
+  end
+  circle("Bezel",1.57,.253,.61,brass)
+  circle("Dial",1.57,.268,.54,Color3.fromHex("#f7e6bd"))
+  for i=1,12 do
+   local a=i*math.pi/6
+   box("Tick",.22*math.sin(a),1.57+.22*math.cos(a),.283,.018,if i%3==0 then .065 else .034,.014,ink).CFrame*=CFrame.Angles(0,0,-a)
+  end
+  for i,name in ipairs({"Hour","Minute"}) do
+   local len=if i==1 then .14 else .2
+   local hand=box(name,0,1.57,.283+.009*i,.021,len,.012,ink)
+   hand.CFrame*=CFrame.Angles(0,0,if i==1 then -.52 else 1.05)*CFrame.new(0,len/2*S,0)
+  end
+  box("Rod",0,.91,.27,.024,.71,.024,brass)
+  circle("Pendulum",.53,.27,.29,brass)
+ elseif kind=="chandelier" then
+  local iron=Color3.fromHex("#493e35"); local gold=Color3.fromHex("#cf9647")
+  box("Canopy",0,.86,0,.32,.08,.32,iron)
+  box("Stem",0,.5,0,.06,.76,.06,gold)
+  local hub=box("Hub",0,.145,0,.21,.23,.21,iron)
+  box("Finial",0,.044,0,.11,.088,.11,gold)
+  for i=0,3 do
+   local a=i*math.pi/2; local x,z=.49*math.sin(a),.49*math.cos(a)
+   box("Arm",x/2,.15,z/2,.07,.065,.51,iron,0,nil,a)
+   box("Cup",x,.2,z,.18,.095,.18,gold)
+   box("Wax",x,.31,z,.1,.18,.1,Color3.fromHex("#ffeabb"))
+   local flame=box("Flame",x,.45,z,.068,.116,.068,Color3.fromHex("#ffb64a"))
+   flame.Material=Enum.Material.Neon; flame.CFrame*=CFrame.Angles(0,.5,.28)
+  end
+  if not icon then
+   local light=Instance.new("PointLight"); light.Color=Color3.fromHex("#ffca85")
+   light.Range=34; light.Brightness=1.65; light:SetAttribute("WildsBaseBrightness",1.65)
+   light.Parent=hub; game:GetService("CollectionService"):AddTag(light,"WildsManagedLight")
+  end
  elseif kind=="wood_chair" then
   box("Seat",0,.54,0,.76,.10,.76,wood)
   for _,x in ipairs({-.24,.24}) do
@@ -169,6 +303,92 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Lid",0,.62,0,1.14,.18,.98,pale)
   for _,x in ipairs({-.43,.43}) do box("Band",x,.35,0,.09,.70,1,dark) end
   box("Latch",0,.47,.50,.19,.20,.055,Color3.fromHex("#beaa75"))
+ elseif kind=="cooking_pot" then
+  local iron=Color3.fromRGB(60,64,70)
+  local function disc(name,y,h,d,col)
+   local b=box(name,0,y,0,h,d,d,col)
+   b.Shape=Enum.PartType.Cylinder; b.CFrame*=CFrame.Angles(0,0,math.pi/2); b.Material=Enum.Material.Metal
+   return b
+  end
+  disc("Kettle",.42,.09,.92,iron)
+  disc("Basin",.466,.015,.87,Color3.fromRGB(10,9,13))
+  for i=1,16 do
+   local a=i*math.pi/8
+   local x,z=math.sin(a),math.cos(a)
+   box("IronWall",x*.44,.621,z*.44,.19,.39,.06,iron,0,nil,a).Material=Enum.Material.Metal
+   box("Rim",x*.46,.83,z*.46,.201,.08,.08,Color3.fromRGB(120,119,109),0,nil,a).Material=Enum.Material.Metal
+  end
+  disc("Embers",.21,.14,.74,Color3.fromRGB(255,126,43)).Material=Enum.Material.Neon
+  for i=1,9 do
+   local a=i*math.pi*2/9
+   box("Stone",.5*math.sin(a),.13,.5*math.cos(a),.33,.26,.23,Color3.fromRGB(99,95,86),0,nil,a).Material=Enum.Material.Slate
+  end
+  for _,s in ipairs({-1,1}) do
+   box("Handle",s*.53,.69,0,.21,.08,.28,iron).Material=Enum.Material.Metal
+   box("Leg",s*.32,.32,0,.12,.33,.13,iron)
+  end
+ elseif kind=="merchant_station" then
+  local olive=Color3.fromRGB(108,110,69)
+  local gold=Color3.fromRGB(223,164,55)
+  local paper=Color3.fromRGB(231,209,159)
+  local function prop(...)
+   local p=box(...); p:SetAttribute("Decor",true); return p
+  end
+  box("Counter",0,.76,-.5,2.14,.12,.64,pale)
+  for i=-6,6 do
+   box("Board",i*.147,.4,-.67,.143,.65,.08,plank(i))
+   for _,s in ipairs({-1,1}) do
+    box("Shingle",i*.18,2.14,s*.42,.177,.09,1.06,if math.abs(i)==6 then olive else plank(i),s*.59)
+   end
+  end
+  box("Ridge",0,2.44,0,2.4,.12,.15,dark)
+  for _,s in ipairs({-1,1}) do
+   box("Foot",s*.94,.06,0,.18,.12,1.66,dark)
+   for _,z in ipairs({-.58,.58}) do
+    box("Post",s*.94,.99,z,.13,1.89,.13,dark)
+    box("Brace",s*.79,1.7,z,.09,.51,.1,wood).CFrame*=CFrame.Angles(0,0,-s*.72)
+   end
+   box("Lintel",0,1.86,s*.59,2.2,.12,.12,wood)
+   box("Cross",s*.62,.4,-.73,.09,.79,.07,dark).CFrame*=CFrame.Angles(0,0,s*.76)
+  end
+  box("Sill",0,.12,-.71,1.91,.11,.12,dark)
+  for i=0,2 do prop("Crate",-.57,.86+i*.065,-.49,.46,.056,.44,plank(i)) end
+  for i=1,3 do
+   prop("Gem",-.84+i*.13,1.02,-.5,.15,.16,.16,({olive,gold,Color3.fromRGB(85,221,237)})[i],.55,nil,i).Material=Enum.Material.Glass
+   for j=1,i do
+    local coin=prop("Coin",.14+i*.135,.82+j*.028,-.59,.027,.13,.13,gold)
+    coin.Shape=Enum.PartType.Cylinder; coin.CFrame*=CFrame.Angles(0,0,math.pi/2); coin.Material=Enum.Material.Metal
+   end
+  end
+  prop("Scroll",0,.89,-.48,.47,.13,.13,paper,0,nil,.44).Shape=Enum.PartType.Cylinder
+  prop("Cord",0,.89,-.48,.055,.14,.14,dark,0,nil,.44).Shape=Enum.PartType.Cylinder
+  prop("Chain",-.93,1.69,-.81,.024,.3,.024,dark)
+  prop("Lamp",-.93,1.42,-.81,.17,.24,.17,Color3.fromRGB(255,205,119)).Material=Enum.Material.Neon
+  for _,y in ipairs({1.29,1.55}) do prop("Cap",-.93,y,-.81,.22,.04,.22,dark) end
+  prop("Box",1.04,.27,.04,.4,.51,.49,wood)
+  for _,y in ipairs({.07,.49}) do prop("Band",1.04,y,.04,.42,.07,.51,dark) end
+  prop("Pick",1.06,.36,-.36,.048,.81,.048,wood).CFrame*=CFrame.Angles(0,0,.32)
+  prop("Iron",.95,.71,-.36,.41,.06,.09,Color3.fromRGB(97,100,93)).CFrame*=CFrame.Angles(0,0,.32)
+  for i=1,8 do
+   local a=i*math.pi/4
+   prop("Rope",1.08+.108*math.cos(a),.26+.13*math.sin(a),-.44,.043,.113,.065,pale).CFrame*=CFrame.Angles(0,0,a)
+  end
+  prop("Banner",-.6,1.58,-.76,.31,.45,.024,paper)
+  for i=1,3 do prop("Seal",-.6,1.47+i*.054,-.78,.16,.033,.02,gold) end
+ elseif kind=="crusher" then
+  local metal=Color3.fromRGB(65,62,58)
+  local brass=Color3.fromRGB(207,142,66)
+  box("StoneBase",0,.19,0,1.3,.38,1.2,Color3.fromRGB(105,103,95)).Material=Enum.Material.Slate
+  box("Housing",0,.52,0,1.26,.48,1.14,metal).Material=Enum.Material.Metal
+  for _,sign in ipairs({-1,1}) do
+   local roller=box("Roller",0,.79,sign*.20,1.13,.39,.39,brass)
+   roller.Shape=Enum.PartType.Cylinder; roller.Material=Enum.Material.Metal
+   box("Hopper",0,1.01,sign*.49,1.21,.34,.10,metal,sign*.40).Material=Enum.Material.Metal
+   box("Side",sign*.63,.85,0,.10,.68,1.20,brass).Material=Enum.Material.Metal
+   box("Outlet",0,.52,sign*.58,.72,.18,.035,Color3.fromRGB(22,18,16)).Material=Enum.Material.Metal
+   local mana=box("Manekita",sign*.47,.56,.59,.15,.20,.06,Color3.fromRGB(112,173,198))
+   mana.Material=Enum.Material.Neon; mana:SetAttribute("Decor",true)
+  end
  elseif kind=="campfire" then
   local rocks={Color3.fromRGB(104,109,100),Color3.fromRGB(128,125,112),Color3.fromRGB(91,95,88)}
   for i=0,9 do

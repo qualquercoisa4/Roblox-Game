@@ -14,10 +14,7 @@ local function label(text,y,height,font)
  local l=Instance.new("TextLabel"); l.Size=UDim2.new(.9,0,0,height); l.Position=UDim2.new(.05,0,.5,y); l.BackgroundTransparency=1; l.TextColor3=Color3.fromRGB(241,229,197); l.Font=UI.body; l.TextSize=font; l.TextWrapped=true; l.Text=text; l.Parent=root; return l
 end
 local title=label("BLANK WILDS",-138,36,29); title.Font=UI.title; title.TextColor3=UI.brass
-local trail=Motion.trail(root,UDim2.fromScale(.5,.5))
-trail.Visible=false
 local map=Instance.new("Frame"); map.AnchorPoint=Vector2.new(.5,.5); map.Position=UDim2.fromScale(.5,.5); map.Size=UDim2.fromOffset(144,144); map.BackgroundColor3=UI.paper; map.BorderSizePixel=0; map.Parent=root
-local edge=Instance.new("UIStroke"); edge.Color=UI.edge; edge.Transparency=.32; edge.Parent=map
 local cells={}
 for z=-5,5 do for x=-5,5 do
  local c=Instance.new("Frame"); c.Size=UDim2.fromOffset(11,11); c.Position=UDim2.fromOffset(6+(x+5)*12,6+(z+5)*12); c.BorderSizePixel=0; c.BackgroundColor3=UI.recess; c.Parent=map
@@ -58,7 +55,8 @@ local function update()
  local nextMode=if travel then "travel" elseif initial then "load" else ""
  if nextMode~=mode then
   mode=nextMode; serial+=1; local id=serial
-  trail.Visible=mode=="travel"
+  title.Position=UDim2.new(.05,0,.5,if travel then -41 else -138)
+  status.Position=UDim2.new(.05,0,.5,if travel then 3 else 86)
   if tween then tween:Cancel() end
   if mode~="" then
    local was=gui.Enabled; gui.Enabled=true

@@ -39,20 +39,26 @@ function R.restore(rec,safe,born,p)
  return true
 end
 function R.plan(catalog,rec,ripe)
- local rows={{key="wood",item="ancestral_wood",n=24},{key="heart",item="forest_heart",n=1}}
+ local rows={{key="wood",item="ancestral_wood",n=24}}
  local users={}
  for uid in pairs(rec.rewards or {}) do
   if type(uid)=="string" and tonumber(uid) and tonumber(uid)>0 then table.insert(users,uid) end
  end
  table.sort(users,function(a,b) return tonumber(a)<tonumber(b) end)
  if #users==0 then
+  table.insert(rows,{key="heart",item="forest_heart",n=1})
   table.insert(rows,{key="weapon",item=R.weapon(catalog,rec.weapon),n=1})
  else
   for _,uid in ipairs(users) do
+   table.insert(rows,{key="heart_"..uid,item="forest_heart",n=1,owner=tonumber(uid)})
+   -- Felling before ripening must not destroy an offline contributor's share.
+   if not rec.fruitTaken and not (rec.fruitClaims or {})[uid] then
+    table.insert(rows,{key="fruit_"..uid,item="sacred_fruit",n=1,owner=tonumber(uid)})
+   end
    table.insert(rows,{key="weapon_"..uid,item=R.weapon(catalog,rec.rewards[uid]),n=1,owner=tonumber(uid)})
   end
  end
- if ripe then table.insert(rows,{key="fruit",item="sacred_fruit",n=1}) end
+ if ripe and #users==0 then table.insert(rows,{key="fruit",item="sacred_fruit",n=1}) end
  return rows
 end
 function R.siteFree(p,buildings,benches,plants)

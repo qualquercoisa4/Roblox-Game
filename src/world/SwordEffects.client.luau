@@ -57,7 +57,12 @@ local ivory={C(186,219,168),C(255,246,218)}
 local iron={C(119,178,218),C(234,252,255)}
 local crystal={C(234,93,218),C(113,228,255)}
 local sap={C(107,200,111),C(255,226,137)}
+local frost={C(75,171,255),C(212,254,255)}
+local lagoon={C(37,219,197),C(204,255,237)}
+local amber={C(202,119,55),C(255,222,145)}
 local palettes={
+ piranha_daggers={C(232,50,62),C(255,201,159)},
+ angler_spear=amber,tide_trident=frost,vine_trident={C(56,198,121),C(221,255,157)},
  sword=ivory, stone_sword={C(175,188,168),C(255,229,192)}, iron_sword=iron, iron_daggers=iron, bone_daggers=iron, ruby_daggers={C(255,78,116),C(255,190,206)},
  abissalite_sword=crystal, ancestral_sword=sap, wooden_stakes=sap,
 }
@@ -88,7 +93,14 @@ local function makeArc()
   beam.Parent=node
   return beam
  end
- return {node=node,a=a,b=b,wash=stroke(true),edge=stroke(false)}
+ local forks={}
+ for _,side in ipairs({-1,1}) do
+  local beam=stroke(false)
+  local from,to=Instance.new("Attachment",node),Instance.new("Attachment",node)
+  beam.Attachment0=from; beam.Attachment1=to
+  table.insert(forks,{beam=beam,from=from,to=to,side=side})
+ end
+ return {node=node,a=a,b=b,wash=stroke(true),edge=stroke(false),forks=forks}
 end
 
 local function rubySparks(hr,direction,side)
@@ -124,19 +136,27 @@ local function slash(c,hr,held,def,start,aim,side,distance)
  e.side=side or 1
  e.first=own and distance<5.5
  e.dual=def.dual
- e.dagger=def.model=="iron_daggers" or def.model=="bone_daggers" or def.model=="ruby_daggers"
+ e.thrustReach=def.reach or 7.7
+ e.thrust=def.model=="angler_spear" or def.model=="tide_trident" or def.model=="vine_trident"
+ e.fork=e.thrust and def.model~="angler_spear"
+ e.piranha=def.model=="piranha_daggers"
+ e.dagger=e.piranha or def.model=="iron_daggers" or def.model=="bone_daggers" or def.model=="ruby_daggers"
  e.impact=def.impact or .12
  e.duration=math.max(e.impact+.06,Items.meleeInterval(def)*.92)
  e.contact=start+e.impact
  e.pre=e.impact*.57
  e.post=math.min(e.duration-e.impact,e.pre*.70)
  e.mid=Gait.cut(e.impact,e.impact,e.duration)
- e.tail=if def.model=="ruby_daggers" then .13 elseif e.dagger then .105 elseif def.dual then .08 elseif def.model=="abissalite_sword" then .105 else .135
+ e.tail=if e.piranha then .145 elseif def.model=="ruby_daggers" then .13 elseif e.dagger then .105 elseif def.dual then .08 elseif def.model=="abissalite_sword" then .105 else .135
  e.radius=(if e.first then 1.65 elseif def.dual then 3.15 else 4.5)
- e.width=(if def.model=="ruby_daggers" then .52 elseif def.dual then .32 else .66)*(if e.first then .55 else 1)
+ e.width=(if e.piranha then .48 elseif def.model=="ruby_daggers" then .52 elseif def.dual then .32 else .66)*(if e.first then .55 else 1)
  local palette=palettes[def.model]
  e.wash.Color=ColorSequence.new(palette[1],palette[2])
  e.edge.Color=ColorSequence.new(palette[2],C(255,255,242))
+ for _,f in ipairs(e.forks) do
+  f.beam.Color=if e.piranha then ColorSequence.new(palette[1],palette[2]) else e.edge.Color
+  f.beam.CurveSize0=0; f.beam.CurveSize1=0
+ end
  if def.model=="ruby_daggers" then rubySparks(hr,e.dir,e.side) end
  e.active=true
 end
@@ -156,6 +176,7 @@ local function updateArc(e,now,camera)
  if t>=e.post+e.tail or not camera or not c or e.held.Parent~=c or c:GetAttribute("WildsStealth") then
   e.wash.Enabled=false
   e.edge.Enabled=false
+  for _,f in ipairs(e.forks) do f.beam.Enabled=false end
   e.root,e.held,e.active=nil,nil,false
   return
  end
@@ -170,16 +191,47 @@ local function updateArc(e,now,camera)
   local at=e.root.Position+V(0,if e.dagger then .88 elseif e.dual then .53 else 1.23,0)+e.dir*.55
   e.node.CFrame=CFrame.lookAt(at,at+e.dir)*CFrame.Angles(.14,0,(if e.dagger then .29 elseif e.dual then .48 elseif e.side==1 then .38 else .13)*e.side)
  end
- e.a.CFrame=sweepPoint(a,e.radius,e.side)
- e.b.CFrame=sweepPoint(b,e.radius,e.side)
- local curve=(4/3)*e.radius*math.tan(math.abs(a-b)*.25)
+ local curve=0
+ if e.thrust then
+  -- Follow the forward thrust. Only tridents leave a pair of shorter outside streaks.
+  local length=if e.first then 2.9 else e.thrustReach
+  e.node.CFrame=if e.first then camera.CFrame*CFrame.new(.3,-.42,-1)
+   else CFrame.lookAt(e.root.Position+V(0,.33,0),e.root.Position+V(0,.33,0)+e.dir)
+  local function point(progress,x)
+   return CFrame.new(x,.22*(1-progress),-length*(.24+.76*progress))
+  end
+  e.a.CFrame=point(back,0); e.b.CFrame=point(front,0)
+  if e.fork and not Gui.ReducedMotionEnabled then
+   for _,f in ipairs(e.forks) do
+    local x=f.side*(if e.first then .19 else .47)
+    f.from.CFrame=point(back,x*.55); f.to.CFrame=point(front*.94,x)
+    f.beam.Width0=.014; f.beam.Width1=.135*(front-back)
+    f.beam.Enabled=true
+   end
+  end
+ else
+  e.a.CFrame=sweepPoint(a,e.radius,e.side)
+  e.b.CFrame=sweepPoint(b,e.radius,e.side)
+  curve=(4/3)*e.radius*math.tan(math.abs(a-b)*.25)
+  -- A shorter inner cut follows the piranha blade like a second tooth.
+  if e.piranha and not Gui.ReducedMotionEnabled then
+   local f=e.forks[1]
+   local radius=e.radius*.83
+   f.from.CFrame=sweepPoint(a,radius,e.side)
+   f.to.CFrame=sweepPoint(a+(b-a)*.72,radius,e.side)
+   local bend=(4/3)*radius*math.tan(math.abs(a-b)*.18)
+   f.beam.CurveSize0=bend; f.beam.CurveSize1=bend
+   f.beam.Width0=.01; f.beam.Width1=.1*(front-back)
+   f.beam.Enabled=true
+  end
+ end
  local width=e.width*math.min(1,(front-back)*1.75)
  e.wash.CurveSize0=curve
  e.wash.CurveSize1=curve
  e.edge.CurveSize0=curve
  e.edge.CurveSize1=curve
  e.wash.Width0=width*.09
- e.wash.Width1=width
+ e.wash.Width1=if e.thrust then width*.62 else width
  e.edge.Width0=width*.02
  e.edge.Width1=width*.24
  e.wash.Enabled=not Gui.ReducedMotionEnabled
@@ -272,7 +324,7 @@ local function makeWave()
  return e
 end
 
-local function shockwave(center,stamp,ancestral)
+local function shockwave(center,stamp,ancestral,weapon)
  local camera=workspace.CurrentCamera
  if typeof(center)~="Vector3" or not camera or (center-camera.CFrame.Position).Magnitude>110 then return end
  local e=acquire(waves,5,makeWave)
@@ -280,7 +332,7 @@ local function shockwave(center,stamp,ancestral)
  e.center=center
  e.start=if type(stamp)=="number" then stamp else workspace:GetServerTimeNow()
  e.active=true
- local palette=if ancestral then sap else crystal
+ local palette=if weapon=="fossil_maul" then amber elseif ancestral then sap else crystal
  for i,p in ipairs(e.parts) do p.Color=palette[if e.folds[i] then 1 else 2] end
  Shards.emit(center,{colors=palette,size=V(.22,.44,1.04),neon=true,life=.58,gravity=70,speed=14},15,V(0,7,0))
 end
@@ -336,8 +388,8 @@ for i=0,3 do
  marks[i+1]=p
 end
 local markerAt=-10
-event.OnClientEvent:Connect(function(kind,hits,attackerId,stamp,ancestral)
- if kind=="sfx" and hits=="heavy" then shockwave(attackerId,stamp,ancestral); return end
+event.OnClientEvent:Connect(function(kind,hits,attackerId,stamp,ancestral,weapon)
+ if kind=="sfx" and hits=="heavy" then shockwave(attackerId,stamp,ancestral,weapon); return end
  if kind~="combatHits" or type(hits)~="table" then return end
  local own=attackerId==player.UserId
  local killed=false
@@ -372,6 +424,9 @@ end
 -- Flash at the moving visual socket, once per authored release. These are
 -- casting cues only, independent from the server-confirmed hit effects.
 local casts={
+ glacial_bow={stamp="WildsBowAt",socket="NockedTip",colors=frost,small=true},
+ glow_staff={stamp="WildsMagicAt",socket="RubyCore",delay=.1,colors=lagoon},
+ fossil_maul={stamp="WildsMaulAt",socket="PressureCore",colors=amber},
  bee_scroll={stamp="WildsBeeCastAt",socket="AmberSeal",delay=.15,colors={C(255,176,42),C(255,247,152)}},
  autoseeder={stamp="WildsBeeCastAt",socket="SeedGem",delay=.15,colors=sap},
  ruby_staff={stamp="WildsMagicAt",socket="RubyCore",delay=.085,colors={C(255,85,143),C(255,212,220)}},
@@ -387,15 +442,15 @@ local function cast(c,held,kind,state,now)
  local stamp=c:GetAttribute(cue.stamp)
  if type(stamp)~="number" or state[cue.stamp]==stamp then return end
  local delay=cue.delay or 0
- if kind=="wood_bow" then delay=c:GetAttribute("WildsBowDuration") or Items.Bow.Draw
- elseif kind=="abissalite_maul" then delay=(c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup)*.68 end
+ if kind=="wood_bow" or kind=="glacial_bow" then delay=c:GetAttribute("WildsBowDuration") or Items.Bow.Draw
+ elseif kind=="abissalite_maul" or kind=="fossil_maul" then delay=(c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup)*.68 end
  local age=now-stamp-delay
  if age<0 then return end
  state[cue.stamp]=stamp
  if age>.24 or c:GetAttribute("WildsStealth") then return end
  local socket=held:FindFirstChild(cue.socket)
  local pos=if socket and socket:IsA("BasePart") then socket.Position else held:GetPivot().Position
- local colors=if cue.small and c:GetAttribute("WildsBowAmmo")=="arrow_abissalite" then crystal else cue.colors
+ local colors=if kind~="glacial_bow" and cue.small and c:GetAttribute("WildsBowAmmo")=="arrow_abissalite" then crystal else cue.colors
  Shards.emit(pos,{colors=colors,size=V(.05,.12,.59),life=.21,speed=10,neon=true,rays=true},if cue.small then 4 else 7,nil,if cue.small then .62 else 1)
  if not cue.small then
   Shards.emit(pos,{colors=colors,size=V(.12,.15,.30),life=.48,speed=3,neon=true},5,V(0,2.5,0))
@@ -404,7 +459,7 @@ end
 
 local roasted,burnt=C(121,66,35),C(45,31,23)
 local function cooking(held,elapsed,now)
- local meat=held:FindFirstChild("Meat")
+ local meat=held:FindFirstChild("Meat") or held:FindFirstChild("Spine")
  if not meat or not meat:IsA("BasePart") then return end
  local e=tinted[meat]
  if not e then

@@ -16,6 +16,7 @@ local recipes={
  {id="iron_daggers",output="iron_daggers",station="anvil",cost={iron_bar=4,wood=2}},
  {id="ruby_staff",output="ruby_staff",station="anvil",cost={ruby=6,abissalite=4,pressure_core=1}},
  {id="wood_crossbow",output="wood_crossbow",station="bench",cost={wood_bow=1,wood=8,iron_bar=3}},
+ {id="crusher",output="crusher",station="bench",cost={stone=5,iron_bar=5,manekita=2}},
  {id="furnace",output="furnace",station="bench",cost={stone=10}},
  {id="wood_hammer",output="wood_hammer",count=1,station="hand",cost={wood=6}},
  {id="stone_hammer",output="stone_hammer",count=1,station="bench",cost={wood=3,stone=6}},
@@ -86,7 +87,26 @@ local recipes={
  {id="bone_daggers",output="bone_daggers",station="bench",cost={bone=6,wood=2,leather=1}},
  {id="stone_maul",output="stone_maul",station="bench",cost={stone=14,wood=5,leather=2}},
  {id="dead_grimoire",output="dead_grimoire",station="bench",cost={bone=12,leather=4,wood=6,slime_gel=5}},
+ {id="strong_boots",output="strong_boots",station="bench",cost={ancestral_wood=10,forest_heart=1}},
+ {id="bed",output="bed",station="loom",cost={wood=14,fur=6,leather=2}},
+ {id="armchair",output="armchair",station="loom",cost={wood=8,fur=4,leather=3}},
+ {id="rug",output="rug",station="loom",cost={fur=5,leather=2}},
+ {id="antique_clock",output="antique_clock",station="anvil",cost={wood=12,iron_bar=4,glass=1}},
+ {id="chandelier",output="chandelier",station="anvil",cost={iron_bar=5,torch=4}},
+ {id="cooking_pot",output="cooking_pot",station="bench",cost={iron_bar=5,stone=8}},
+ {id="fisher_helmet",output="fisher_helmet",station="bench",cost={leather=2,thread=3,iron_hook=1}},
+ {id="fisher_vest",output="fisher_vest",station="bench",cost={leather=5,thread=4,iron_chain=1}},
+ {id="fisher_boots",output="fisher_boots",station="bench",cost={leather=3,thread=2,slime_gel=3}},
+ {id="wood_rod",output="wood_rod",station="bench",cost={wood=5,thread=2}},
+ {id="iron_rod",output="iron_rod",station="anvil",cost={iron_bar=4,iron_chain=1}},
+ {id="abissalite_rod",output="abissalite_rod",station="anvil",cost={abissalite=5,iron_hook=1}},
 }
 
-return Kit.addRecipes(recipes)
+Kit.addRecipes(recipes)
+local Fishing=if script then require(script.Parent:WaitForChild("FishingRules")) else require("./FishingRules")
+for _,v in ipairs(Fishing.plaques) do
+ table.insert(recipes,{id=v.id,output=v.id,station="bench",cost={[v.fish]=1,wood=4,iron_bar=1}})
+end
+table.insert(recipes,{id="glass_flask",output="glass_flask",station="anvil",cost={abissalite=1}})
+return recipes
 

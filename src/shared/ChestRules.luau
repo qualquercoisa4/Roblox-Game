@@ -17,7 +17,7 @@ function C.transfer(items,bag,chest,opt)
  local limitTo=if internal then 27 elseif deposit then 27 else #bag.slots
  local function valid(i,n) return type(i)=="number" and i%1==0 and i>=1 and i<=n end
  if not valid(from,limitFrom) or (to~=nil and not valid(to,limitTo)) or (internal and (not to or from==to)) then return false end
- local s=origin[from]; if not s or not items.Definitions[s.id] then return false end
+ local s=origin[from]; if not s or s.temporary or (to and dest[to] and dest[to].temporary) or not items.Definitions[s.id] then return false end
  local remaining=if opt.half==true then math.floor(s.n/2) else s.n
  local initial=remaining; if remaining<=0 then return false end
  if to and dest[to] and dest[to].id~=s.id then
@@ -38,6 +38,52 @@ function C.transfer(items,bag,chest,opt)
  if initial==remaining then return false end
  bag.revision+=1; return true
 end
+function C.sort(items,slots,first)
+ local counts,ids={},{}
+ for i=first,#slots do
+  local s=slots[i]
+  if s and not s.temporary and not s.favorite then
+   if not counts[s.id] then table.insert(ids,s.id); counts[s.id]=0 end
+   counts[s.id]+=s.n; slots[i]=false
+  end
+ end
+ table.sort(ids,function(a,b)
+  local x,y=items.Definitions[a],items.Definitions[b]
+  if x.kind~=y.kind then return x.kind<y.kind end
+  if x.name==y.name then return a<b end
+  return x.name<y.name
+ end)
+ local i=first
+ for _,id in ipairs(ids) do
+  while counts[id]>0 do
+   while slots[i] do i+=1 end
+   local n=math.min(counts[id],items.Definitions[id].max)
+   slots[i]={id=id,n=n}; counts[id]-=n; i+=1
+  end
+ end
+end
+
+function C.depositMatching(items,bag,slots)
+ local present={}
+ for _,s in ipairs(slots) do if s then present[s.id]=true end end
+ local changed=false
+ for i,s in ipairs(bag.slots) do
+  if s and not s.temporary and not s.favorite and present[s.id] and C.transfer(items,bag,slots,{from=i,deposit=true}) then changed=true end
+ end
+ return changed
+end
+
+function C.withdraw(slots,needed)
+ local changed=false
+ for i,s in ipairs(slots) do
+  if s and (needed[s.id] or 0)>0 then
+   local n=math.min(needed[s.id],s.n)
+   s.n-=n; needed[s.id]-=n; changed=true
+   if s.n==0 then slots[i]=false end
+  end
+ end
+ return changed
+end
 function C.contents(e,p)
  if not e.rewards then return e.slots end
  local slots=table.create(27,false)
@@ -50,5 +96,20 @@ function C.claim(items,bag,e,p,options)
  if not C.transfer(items,bag,C.contents(e,p),options) then return false end
  e.rewards[tostring(p.UserId)]=nil
  return true
+end
+function C.natural(e)
+ return e.kind=="chest" and (e.generated or e.camp or e.mine or e.ruin or e.variant or e.rewards)~=nil
+end
+function C.depleted(e)
+ if not C.natural(e) then return false end
+ if e.rewards then return next(e.rewards)==nil end
+ if not e.slots then return false end
+ for _,slot in pairs(e.slots) do if slot then return false end end
+ return true
+end
+function C.cuts(variant,id,d)
+ if not d or d.kind~="tool" then return false end
+ if variant=="rooted" then return id:match("_axe$")~=nil and (d.power or 0)>=3 end
+ return variant=="petrified" and id:match("_pickaxe$")~=nil
 end
 return C

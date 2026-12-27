@@ -29,7 +29,6 @@ local function plaque(w,h,x,y)
  f.Text=""
  f.Parent=gui
  UI.square(f)
- local rim=Instance.new("UIStroke"); rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; rim.Color=UI.edge; rim.Parent=f
  return f
 end
 local function emerald(parent,size)
@@ -60,7 +59,6 @@ counter.Text="…"
 if lobby then
  counter.BackgroundTransparency=1; counter.TextStrokeColor3=UI.ink; counter.TextStrokeTransparency=.08
  counter.Font=Enum.Font.SourceSansBold; counter.TextSize=20
- local rim=counter:FindFirstChildOfClass("UIStroke"); if rim then rim.Enabled=false end
 end
 local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,26); pad.Parent=counter
 local icon=Art.icon(counter,"gem",counter.ZIndex+1); icon.Size=UDim2.fromOffset(28,28); icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.new(0,-7,.5,0)

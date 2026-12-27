@@ -11,6 +11,7 @@ local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
+local Fishing=require(RS:WaitForChild("FishingRules"))
 local M={}
 local function audio(key,at)
  local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx",key,at) end
@@ -21,6 +22,8 @@ local rules=Difficulty.get(mode)
 local rank=rules.rank
 local rng=Random.new()
 local live,timers={},{}
+local nextNativeSpawn=0
+local NATIVE_CAP=12
 local folder,loot,dirty
 local soulCapture,allyTargets
 function M.setSoulHooks(capture,targets) soulCapture,allyTargets=capture,targets end
@@ -66,16 +69,22 @@ local function sight(from,to,exclude,target)
  return not hit or (target and hit.Instance:IsDescendantOf(target))
 end
 -- Anchored, server-authoritative collider; rendering never relies on sleeping rigid bodies.
+local natives={
+ mirmex={"Mirmex",20,Vector3.new(3,2.6,4)},
+ nicteris={"Nicteris Cristallou",14,Vector3.new(2.6,2.3,2.5)},
+ soliscorpius={"Soliscorpius",24,Vector3.new(3.4,2.2,4)},
+}
 local function spawn(kind,at,buried)
+ local spec=natives[kind]
  local cave=kind=="cave_slime"; local abyss=kind=="abyss_slime"; local slime=kind=="slime"; local skeletal=kind=="skeleton" or kind=="frozen_skeleton"
- local m=Instance.new("Model"); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m.Name=if cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
- local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(12,8.6,12) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
+ local m=Instance.new("Model"); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m.Name=if spec then spec[1] elseif cave then "CaveSlime" elseif abyss then "AbyssSlime" elseif slime then "ForestSlime" elseif kind=="boar" then "DesertBoar" elseif kind=="frozen_skeleton" then "FrozenSkeleton" elseif kind=="skeleton" then "ForestSkeleton" elseif kind=="penguin" then "Penguin" else "Hare"
+ local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=if spec then spec[3] elseif cave then Vector3.new(1.9,1.65,1.9) elseif abyss then Vector3.new(12,8.6,12) elseif slime then Vector3.new(3.08,2.68,3.08) elseif kind=="boar" then Vector3.new(2.9,4.2,4.9) elseif skeletal then Vector3.new(3.2,6.2,2.5) elseif kind=="penguin" then Vector3.new(2.88,4.72,2.6) else Vector3.new(1.84,2.56,1.84)
  root.Transparency=1; root.CanCollide=false; root.CanQuery=true; root.CanTouch=false; root.Anchored=true
  root.CFrame=CFrame.new(at+Vector3.new(0,root.Size.Y/2,0)); root.Parent=m
- local hp=if cave then 8 elseif abyss then 140 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
- if kind~="hare" and kind~="penguin" then hp=Difficulty.enemyHealth(mode,hp) end
+ local hp=if spec then spec[2] elseif cave then 8 elseif abyss then 140 elseif slime then 15 elseif kind=="boar" then 16 elseif kind=="frozen_skeleton" then 20 elseif skeletal then 24 elseif kind=="penguin" then 4 else 9
+ if kind~="hare" and kind~="penguin" then hp=Difficulty.enemyHealth(mode,hp*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.08)) end
  m.PrimaryPart=root; m:SetAttribute("CreatureKind",kind); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp)
- local layer=if cave then "cave" elseif abyss then "deep" else "surface"
+ local layer=if cave or spec then "cave" elseif abyss then "deep" else "surface"
  m:SetAttribute("CreatureLayer",layer)
  local ore=if cave and rng:NextNumber()<.4 then ({"stone","coal","iron_ore"})[rng:NextInteger(1,3)] else nil
  if ore then m:SetAttribute("ContainedOre",ore) end
@@ -237,7 +246,7 @@ local function spawnPlant(tree,cx,cz)
  local m=Instance.new("Model"); m.Name="JungleCarnivore"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
  local root=Instance.new("Part"); root.Name="CreatureRoot"; root.Size=Vector3.new(5.2,4.8,5.2); root.Transparency=1; root.Anchored=true; root.CanCollide=false; root.CanTouch=false; root.CanQuery=true
  root.CFrame=CFrame.lookAt(rest,rest+out); root.Parent=m; m.PrimaryPart=root
- local hp=Difficulty.enemyHealth(mode,plantCfg.Health)
+ local hp=Difficulty.enemyHealth(mode,plantCfg.Health*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.08))
  m:SetAttribute("CreatureKind","carnivore"); m:SetAttribute("CreatureLayer","surface"); m:SetAttribute("Health",hp); m:SetAttribute("MaxHealth",hp); m:SetAttribute("PlantAnchor",anchor); m:SetAttribute("Motion","idle")
  live[m]={kind="carnivore",layer="surface",root=root,hp=hp,host=tree,cx=cx,cz=cz,anchor=anchor,base=base,rest=rest,feet=rest-Vector3.new(0,2.4,0),dir=out,velocity=Vector3.zero,grounded=false,timer=0,recoil=0,alert=0,state="idle",untilAt=0}
  plants[tree]=m; m.Parent=folder
@@ -309,7 +318,7 @@ local function tickPlant(m,e,players,now,dt)
   if (pos-at).Magnitude<=5.5 and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0)
    and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and sight(at,pos,{m,e.host},p.char) then
    p.p:SetAttribute("WildsMobHitUntil",now+plantCfg.Contact)
-   p.hum:TakeDamage(Combat.plantDamage(rules.damage,p.char:GetAttribute("WildsDefense") or 0))
+   Combat.profileImpact(p.hum,Combat.enemyDamage(Combat.plantDamage(rules.damage)),at,"carnivore",nil,e)
    e.bitingUntil=now+.18
   end
  end
@@ -342,7 +351,7 @@ local function scanPlants(players,now)
  end
 end
 function M.hit(m,amount,origin,attacker,weapon)
- local e=live[m]; if not e or e.hp<=0 or amount<=0 then return false end
+ local e=live[m]; if not e or e.state=="hidden" or e.state=="rise" or e.hp<=0 or amount<=0 then return false end
  if e.kind=="mummy" then
   if attacker then e.contributors[tostring(attacker.UserId)]=true end
   e.hp=math.max(0,e.hp-amount);m:SetAttribute("Health",e.hp);m:SetAttribute("HitAt",workspace:GetServerTimeNow())
@@ -359,7 +368,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  end
  local firstHit=e.hp==(m:GetAttribute("MaxHealth") or e.hp)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
- e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; local frost=weapon=="frost_staff"; if frost then e.frostUntil=os.clock()+.5 elseif e.kind~="abyss_slime" then e.timer=0 end
+ e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; local frost=weapon=="frost_staff" or weapon=="glacial_bow"; if frost then e.frostUntil=os.clock()+.5 elseif e.kind~="abyss_slime" then e.timer=0 end
  if not frost and e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end
  local away=unit(planar(e.root.Position-origin))
  local timid=e.kind=="hare" or e.kind=="penguin"
@@ -372,7 +381,7 @@ function M.hit(m,amount,origin,attacker,weapon)
   local toward=planar(origin-e.root.Position); if toward.Magnitude>.01 then e.dir=toward.Unit end
  else e.dir=away end
  if e.kind=="abyss_slime" then e.recoil=0 else
-  e.velocity=away*(if timid then 10.8 else 27)+Vector3.new(0,if timid then 4.8 else 12,0); e.grounded=false; e.hit=true
+  e.velocity=away*(if timid then 17 else 34)+Vector3.new(0,if timid then 8 else 16,0); e.grounded=false; e.hit=true
  end
  end
  if rank>=3 and (e.kind=="hare" or e.kind=="penguin" or e.kind=="cave_slime") then
@@ -385,10 +394,25 @@ function M.hit(m,amount,origin,attacker,weapon)
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
   local at=e.root.Position
+  if natives[e.kind] then
+   for player,t in pairs(timers) do
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if root and player:GetAttribute("WildsLayer")=="cave" and (root.Position-at).Magnitude<100 then
+     t.nativeNext=math.max(t.nativeNext or 0,10)
+    end
+   end
+  end
   if attacker and soulCapture then soulCapture(attacker,e.kind,at) end
   if e.kind=="abyss_slime" then audio("abyssDeath",at) elseif e.kind=="slime" or e.kind=="cave_slime" then audio("slimeDeath",at) elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then audio("skeletonDeath",at) end
-  if attacker then Achievements.record(attacker,e.kind) end
-  if e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
+  if attacker then
+   Achievements.record(attacker,e.kind)
+   if not timid and Fishing.weapons[weapon] then Achievements.record(attacker,"fish_hunter") end
+   if (e.kind=="skeleton" or e.kind=="frozen_skeleton") and workspace:GetAttribute("WildsNight") then
+    Achievements.record(attacker,"night_patrol")
+   end
+  end
+  if natives[e.kind] then loot(({mirmex="leather",nicteris="snowball",soliscorpius="fossil"})[e.kind],1,at)
+  elseif e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
   elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<rules.coreChance then loot("pressure_core",1,at-Vector3.new(1,0,0)) end
   elseif e.kind=="slime" then loot("slime_gel",rng:NextInteger(1,3),at)
   elseif e.kind=="boar" then loot("boar_tusk",rng:NextInteger(1,2),at+Vector3.new(.4,0,0)); loot("boar_raw",2,at); loot("leather",rng:NextInteger(1,2),at); if rng:NextNumber()<.7 then loot("fur",1,at) end
@@ -434,14 +458,14 @@ local function candidate(p,players,kind,early)
  end
  return false
 end
-local function attack(e,m,victim,damage,now,reach)
+local function attack(e,m,victim,damage,now,reach,profile,direction)
  if not victim or victim.p:GetAttribute("WildsGameMode")=="free" then return false end
  local delta=victim.root.Position-e.root.Position
  if planar(delta).Magnitude>reach or math.abs(delta.Y)>5 or not sight(e.root.Position,victim.root.Position,{m},victim.char) then return false end
  if now<(victim.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  victim.p:SetAttribute("WildsMobHitUntil",now+.85)
- victim.hum:TakeDamage(damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8)))
- return true
+ local dealt=Combat.profileImpact(victim.hum,Combat.enemyDamage(damage*rules.damage),e.root.Position,profile or e.kind,direction,e)
+ return dealt>0
 end
 local function boar(e,m,victim,players,dt,now)
  local pos=e.root.Position
@@ -495,8 +519,8 @@ local function boar(e,m,victim,players,dt,now)
  move(e,dt,if e.recoil>0 then e.velocity else dir*speed+Vector3.new(0,e.velocity.Y,0),players)
  if state=="charge" and e.recoil<=0 and speed>0 then
   for _,p in ipairs(players) do
-   if attack(e,m,p,5,now,4.5) then
-    if not p.ally then p.root:ApplyImpulse((dir*26+Vector3.new(0,5,0))*p.root.AssemblyMass*Combat.pushFactor(p.root.Parent,workspace:GetServerTimeNow())) end; e.state="recover"; e.timer=1.45; break
+   if attack(e,m,p,5,now,4.5,"boar",dir) then
+    e.state="recover"; e.timer=1.45; break
    end
   end
  end
@@ -624,7 +648,7 @@ local function updateShots(dt,players,now)
    for _,victim in ipairs(players) do
     if victim.layer==s.layer and hit.Instance:IsDescendantOf(victim.char) and victim.p:GetAttribute("WildsGameMode")~="free" and now>=(victim.p:GetAttribute("WildsMobHitUntil") or 0) then
      victim.p:SetAttribute("WildsMobHitUntil",now+.85)
-     victim.hum:TakeDamage(s.damage*rules.damage*(1-math.clamp(victim.char:GetAttribute("WildsDefense") or 0,0,.8))); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
+     Combat.profileImpact(victim.hum,Combat.enemyDamage(s.damage*rules.damage),s.p.Position,if s.layer=="deep" then "crystal" else "snowball",s.v); if s.slow then victim.char:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+2.5) end; break
     end
    end
   end
@@ -702,6 +726,247 @@ local function penguin(e,m,victim,players,dt)
  move(e,dt,velocity+Vector3.new(0,e.velocity.Y,0),players)
  return if moving and e.state=="slide" and ice then "slide" elseif moving then (if e.state=="flee" then "flee" else "walk") else "idle"
 end
+local function nativeAt(g)
+ if Caves.tropical(g.X,g.Z) then return "mirmex" end
+ if Caves.frozen(g.X,g.Z) then return "nicteris" end
+ if Caves.sandstone(g.X,g.Z) then return "soliscorpius" end
+end
+
+local function placeNative(kind,g)
+ local _,h,_,wet=Caves.height(g.X,g.Z)
+ if h<(if kind=="nicteris" then 10 else 6) or (wet and kind~="nicteris") then return false end
+ local roof
+ if kind=="nicteris" then
+  roof=workspace:Raycast(g+Vector3.yAxis*3,Vector3.yAxis*(h+6),surfaceRay)
+  if not roof or roof.Normal.Y>-.5 or roof.Position.Y-g.Y<8 then return false end
+ end
+ local e=spawn(kind,g)
+ local m=e.root.Parent
+ if roof then
+  e.roost=roof.Position-Vector3.yAxis*1.6
+  e.root.CFrame=CFrame.new(e.roost)
+  e.state="hang"
+ elseif kind=="soliscorpius" then
+  e.state="hidden"; e.root.CanQuery=false
+ end
+ m:SetAttribute("Motion",e.state or "idle")
+ return true
+end
+
+-- Terrain crawlers track a point of contact and a surface normal. This keeps
+-- their body and legs aligned to ramps, walls and convex ledges.
+local function tangent(v,n)
+ return v-n*v:Dot(n)
+end
+local function crawlPose(e,feet,n,heading)
+ local f=tangent(heading,n)
+ if f.Magnitude<.05 then f=tangent(e.root.CFrame.LookVector,n) end
+ if f.Magnitude<.05 then f=tangent(Vector3.yAxis,n) end
+ if f.Magnitude<.05 then f=tangent(Vector3.xAxis,n) end
+ e.dir=f.Unit; e.crawlNormal=n; e.feet=feet
+ local pos=feet+n*(e.root.Size.Y*.5+.18)
+ e.root.CFrame=CFrame.lookAt(pos,pos+e.dir,n)
+end
+local function crawl(e,goal,speed,players,dt,now)
+ -- All crawlers use bounded local casts; no pathfinding jobs or terrain scans.
+ if now<(e.crawlNext or 0) then return e.crawlMoving==true end
+ local elapsed=math.clamp(now-(e.crawlLast or now-dt),.025,.12)
+ e.crawlNext=now+.085; e.crawlLast=now
+ local n=e.crawlNormal or Vector3.yAxis
+ local feet=e.feet
+ local half=e.root.Size.Y*.5+.18
+ local excluded={folder}; for _,p in ipairs(players) do table.insert(excluded,p.char) end
+ moveQuery.FilterDescendantsInstances=excluded
+ if not e.crawlNormal then
+  local hit=workspace:Raycast(feet+Vector3.yAxis*2,Vector3.yAxis*-5,surfaceRay)
+  if hit then feet=hit.Position; n=hit.Normal end
+  crawlPose(e,feet,n,e.dir)
+ end
+ if speed<=0 then e.crawlMoving=false; return false end
+ local toward=goal-e.root.Position
+ local heading=tangent(toward,n)
+ -- Keep climbing toward the top when the target is behind a steep face.
+ if math.abs(n.Y)<.55 and toward:Dot(n)<-.5 and toward.Y>=-2 then
+  local up=tangent(Vector3.yAxis,n)
+  if up.Magnitude>.15 then heading=heading+up.Unit*math.max(2,heading.Magnitude*.65) end
+ end
+ if heading.Magnitude<.15 then
+  -- A player directly above/below the creature needs a vertical route.
+  heading=tangent(Vector3.yAxis*(if toward.Y<0 then -1 else 1),n)
+  if heading.Magnitude<.15 then heading=tangent(e.dir,n) end
+ end
+ if heading.Magnitude<.05 then e.crawlMoving=false; return false end
+ heading=heading.Unit
+ local length=math.min(speed*elapsed,math.max(.25,toward.Magnitude))
+ local function try(dir)
+  local ahead=feet+dir*length
+  local hit=workspace:Raycast(feet+n*half,dir*(length+half+.25),surfaceRay)
+  local newFeet,newN,newDir
+  if hit and hit.Normal:Dot(dir)<-.32 and hit.Normal:Dot(n)<.8 then
+   -- Concave corner: lift the front onto the wall/ramp in front of us.
+   newFeet=hit.Position; newN=hit.Normal
+   newDir=tangent(-n,newN)
+   if newDir.Magnitude<.05 then newDir=tangent(dir,newN) end
+   -- Floor-to-wall transitions must head up, not into the ground.
+   if newDir:Dot(n)<0 then newDir=-newDir end
+  else
+   local support=workspace:Raycast(ahead+n*(half+1),-n*(half+2.5),surfaceRay)
+   if support and support.Normal:Dot(n)>.12 then
+    newFeet=support.Position; newN=support.Normal; newDir=tangent(dir,newN)
+   else
+    -- Convex edge: feel around the lip (also lets them descend a ledge).
+    local edge=workspace:Raycast(ahead-n*.8+dir*.18,-dir*(length+1.6),surfaceRay)
+    if edge and edge.Normal:Dot(dir)>.15 then
+     newFeet=edge.Position; newN=edge.Normal; newDir=tangent(-n,newN)
+    end
+   end
+  end
+  if not newFeet or not newN or (newFeet-feet).Magnitude>length+half+1.4 then return false end
+  local center=newFeet+newN*half
+  if center.Y<=-320 or center.Y>=-184 or not Caves.has(math.floor(center.X/64),math.floor(center.Z/64)) then return false end
+  local travel=center-e.root.Position
+  -- Only attach to natural terrain; solid constructions remain obstacles.
+  if travel.Magnitude>.02 and workspace:Spherecast(e.root.Position,.58,travel,moveQuery) then return false end
+  crawlPose(e,newFeet,newN,newDir or dir)
+  return true
+ end
+ if e.kind=="mirmex" and toward.Magnitude>7 and n.Y>.65 then
+  if e.timer<=0 then e.timer=rng:NextNumber(.4,.85); e.turn=rng:NextNumber(-.55,.55) end
+  local side=n:Cross(heading)
+  heading=(heading+side*(e.turn or 0)).Unit
+ end
+ local moved=try(heading)
+ if not moved then
+  local side=n:Cross(heading).Unit
+  local sign=e.crawlSide or 1
+  moved=try((heading+side*sign*.9).Unit)
+  if not moved then moved=try((heading-side*sign*.9).Unit); e.crawlSide=-sign end
+ end
+ e.crawlMoving=moved
+ return moved
+end
+
+local function hunt(e,m,v,players,dt,now)
+ local pos=e.root.Position
+ local goal=v.root.Position
+ local delta=planar(goal-pos)
+ local d=delta.Magnitude
+ local dir=unit(delta)
+ local bat=e.kind=="nicteris"
+ local claw=e.kind=="soliscorpius"
+ local range=if e.state=="hidden" then 24 elseif bat then 48 else 52
+ local sees=(goal-pos).Magnitude<range*detection(v) and sight(pos,goal,{folder},v.char)
+ if sees then e.alert=8; e.lastSeen=goal elseif not bat and e.state~="hidden" and (goal-pos).Magnitude<22*detection(v) then
+  -- Nearby players on a higher ledge are tracked around cover.
+  e.alert=math.max(e.alert,3); e.lastSeen=goal
+ end
+ if e.state=="hidden" then
+  if not sees then return "hidden" end
+  e.state="rise"; e.ready=now+.85; e.dir=dir
+  m:SetAttribute("RiseAt",workspace:GetServerTimeNow())
+ end
+ if e.state=="rise" then
+  if now<e.ready then return "rise" end
+  e.state=nil; e.root.CanQuery=true
+ end
+ if bat then
+  if e.state=="hang" and e.alert<=0 then return "hang" end
+  e.state=nil
+  local target=if e.alert>0 then (e.lastSeen or goal)+Vector3.yAxis*(.35*math.sin(now*5)) else e.roost
+  local path=target-pos
+  if e.alert<=0 and path.Magnitude<.4 then e.state="hang"; e.root.CFrame=CFrame.new(e.roost); return "hang" end
+  local step=unit(path)*math.min(path.Magnitude,dt*(if (e.frostUntil or 0)>now then 11 else 15))
+  local exclude={folder}
+  for _,p in ipairs(players) do table.insert(exclude,p.char) end
+  moveQuery.FilterDescendantsInstances=exclude
+  if step.Magnitude>.001 and not workspace:Spherecast(pos,.8,step,moveQuery) then
+   pos+=step
+  end
+  e.dir=dir; e.feet=pos-Vector3.yAxis*1.15
+  e.root.CFrame=CFrame.lookAt(pos,pos+dir)
+  if (goal-pos).Magnitude<3.2 then attack(e,m,v,6,now,3.2) end
+  return "fly"
+ end
+ if e.strike then
+  local age=now-e.strike
+  if age>=.48 and not e.snapped then
+   e.snapped=true
+   if unit(goal-e.root.Position):Dot(e.dir)>.35 then attack(e,m,v,11,now,6,"claw") end
+  end
+  if age<.95 then return "snap" end
+  e.strike=nil
+ end
+ if e.recoil>0 then crawl(e,goal,0,players,dt,now); return "hurt" end
+ if claw and sees and (goal-pos).Magnitude<5.8 and now>=(e.nextSnap or 0) then
+  e.strike=now; e.nextSnap=now+2.7; e.snapped=false; e.dir=dir
+  crawlPose(e,e.feet,e.crawlNormal or Vector3.yAxis,goal-pos)
+  m:SetAttribute("SnapAt",workspace:GetServerTimeNow())
+  return "snap"
+ end
+ local moving=e.alert>0 and (goal-pos).Magnitude>2.4
+ local speed=if claw then 8 else 11
+ if (e.frostUntil or 0)>now then speed*=.8 end
+ local walked=crawl(e,e.lastSeen or goal,if moving then speed else 0,players,dt,now)
+ if (goal-e.root.Position).Magnitude<3.6 then attack(e,m,v,if claw then 5 else 7,now,3.5) end
+ return if walked then "walk" else "idle"
+end
+
+-- Native encounters have their own replenishment clock, independent of slime packs.
+local function nativeEncounter(p,players,kind,limit)
+ if limit<=0 then return 0 end
+ local center=p.root.Position
+ local made=0
+ local q=OverlapParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude
+ q.FilterDescendantsInstances={folder}; q.RespectCanCollide=true
+ local start=rng:NextNumber(0,math.pi*2)
+ for attempt=1,32 do
+  local angle=start+attempt*2.399963
+  local radius=rng:NextNumber(17,if kind=="soliscorpius" then 34 else 43)
+  local sample=center+rotated(Vector3.zAxis,angle)*radius
+  local x,z=sample.X,sample.Z
+  if not Caves.has(math.floor(x/64),math.floor(z/64)) or nativeAt(sample)~=kind then continue end
+  local y,h,_,wet=Caves.height(x,z)
+  local bat=kind=="nicteris"
+  if h<(if bat then 10 else 6) or (wet and not bat) or math.abs(y-center.Y)>20 then continue end
+  local hit=workspace:Raycast(Vector3.new(x,y+math.min(8,h*.5),z),Vector3.new(0,-18,0),surfaceRay)
+  -- Bat roosts are valid over frozen channels, including the ice tiles.
+  local g=hit and hit.Position or nil
+  if bat and wet then
+   local ice=Water.iceAt(Vector3.new(x,y,z))
+   g=Vector3.new(x,ice or y,z)
+  elseif not bat then g=surface(sample,false,kind)
+  elseif not hit or hit.Normal.Y<.43 then continue end
+  if not g then continue end
+  local clear=true
+  for _,other in ipairs(players) do
+   if other.layer=="cave" and planar(other.root.Position-g).Magnitude<16 then clear=false; break end
+  end
+  if not clear then continue end
+  for _,e in pairs(live) do
+   if e.layer=="cave" and not e.deadAt and planar(e.root.Position-g).Magnitude< (if natives[e.kind] then 9 else 5) then clear=false; break end
+  end
+  if not clear then continue end
+  if not bat then
+   -- An actual collision-sized volume, clear of the ground and decorative foliage.
+   local size=natives[kind][3]*.78
+   for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(g+Vector3.yAxis*(size.Y*.5+.6)),size,q)) do
+    if part.CanCollide then clear=false; break end
+   end
+   if not clear then continue end
+  end
+  -- Prefer nearby reachable ground. A second pass permits enemies in open rooms;
+  -- a camera-facing check would starve wide, unobstructed caves.
+  if not bat and attempt<=16 and not sight(g+Vector3.yAxis*1.7,center,{folder},p.char) then continue end
+  -- Do not materialize an exposed ground creature directly in front of a player.
+  if kind=="mirmex" and attempt<=20 and sight(center,g+Vector3.yAxis*1.5,{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-center)))>.65 then continue end
+  if placeNative(kind,g) then
+   made+=1
+   if made>=limit then break end
+  end
+ end
+ return made
+end
+
 local function undergroundGroup(p,players,kind,limit)
  if limit<=0 then return 0 end
  local large=kind=="abyss_slime"
@@ -724,12 +989,13 @@ local function undergroundGroup(p,players,kind,limit)
   if g then
    if sight(p.root.Position,g+Vector3.new(0,2,0),{p.char,folder}) and p.root.CFrame.LookVector:Dot(unit(planar(g-p.root.Position)))>.35 then continue end
    if large then spawn(kind,g); return 1 end
+   if nativeAt(g) then continue end
    local spots={g}; local wanted=math.min(limit,if rank==1 then rng:NextInteger(2,3) elseif rank>=3 then rng:NextInteger(4,6) else rng:NextInteger(3,5))
    for j=1,22 do
     if #spots>=wanted then break end
     local d=rotated(Vector3.zAxis,rng:NextNumber(-math.pi,math.pi))*rng:NextNumber(4,11)
     local at=candidateAt(g+d)
-    if at then local clear=true; for _,other in ipairs(spots) do if (at-other).Magnitude<3.5 then clear=false; break end end; if clear then table.insert(spots,at) end end
+    if at and not nativeAt(at) then local clear=true; for _,other in ipairs(spots) do if (at-other).Magnitude<3.5 then clear=false; break end end; if clear then table.insert(spots,at) end end
    end
    if #spots>=math.min(if rank==1 then 2 else 3,limit) then for _,at in ipairs(spots) do spawn(kind,at) end; return #spots end
   end
@@ -774,8 +1040,7 @@ local function tickLandingWaves(dt,players,now)
     local wall=if (to-from).Magnitude>.01 then workspace:Raycast(from,to-from,q) else nil
     if not raised and sameFloor and not wall and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) then
      v.p:SetAttribute("WildsMobHitUntil",now+.85)
-     v.hum:TakeDamage(w.damage*(1-math.clamp(v.char:GetAttribute("WildsDefense") or 0,0,.8)))
-     if not v.ally then v.root:ApplyImpulse((unit(off)*w.push+Vector3.new(0,w.lift,0))*v.root.AssemblyMass*Combat.pushFactor(v.root.Parent,workspace:GetServerTimeNow())) end
+     Combat.damageImpact(v.hum,Combat.enemyDamage(w.damage),w.center,w.push,w.lift)
     end
    elseif dist<previous-2.5 then w.hit[v.p]=true end
   end
@@ -792,7 +1057,7 @@ function M.tick(contexts)
  if allyTargets then for _,v in ipairs(allyTargets()) do table.insert(allPlayers,v) end end
  updateShots(dt,allPlayers,now)
  tickLandingWaves(dt,allPlayers,now)
- local ns,nh,nb,nk,np,nf,nc,na=0,0,0,0,0,0,0,0
+ local ns,nh,nb,nk,np,nf,nc,na,nn=0,0,0,0,0,0,0,0,0
  local night=workspace:GetAttribute("WildsNight")==true
  for m,e in pairs(live) do
   if e.kind=="forest_king" or e.kind=="mummy" then continue end
@@ -801,23 +1066,28 @@ function M.tick(contexts)
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,if e.crypt then e.inArena() else allPlayers,e.layer)
   if e.crypt and not victim then continue end
   local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
-  local g=surface(pos,false,e.kind)
+  local g=if natives[e.kind] then (Caves.has(math.floor(pos.X/64),math.floor(pos.Z/64)) and e.feet or nil) else surface(pos,false,e.kind)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
   -- while airborne over an already loaded chunk so the next landing can resolve.
   if not g and e.kind=="slime" and not e.grounded and Chunk.has(math.floor(pos.X/64),math.floor(pos.Z/64)) then g=e.feet end
-  if not victim or distance>(if slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
-  if cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
+  if not victim or distance>(if natives[e.kind] then 112 elseif slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
+  if natives[e.kind] then nn+=1 elseif cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   if (e.rootedUntil or 0)>now then
    e.velocity=Vector3.zero; e.hit=true
    if m:GetAttribute("Motion")~="idle" then m:SetAttribute("Motion","idle") end
    continue
   end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
+  if natives[e.kind] then
+   local action=hunt(e,m,victim,allPlayers,dt,now)
+   if m:GetAttribute("Motion")~=action then m:SetAttribute("Motion",action) end
+   continue
+  end
   local delta=victim.root.Position-pos
   local motion="idle"; local desired=e.velocity
   -- Brief recoil deceleration for small prey; no prolonged sliding during stun.
   if (e.kind=="hare" or e.kind=="penguin") and e.recoil>0 then
-   local damp=math.exp(-dt*13); e.velocity=Vector3.new(e.velocity.X*damp,e.velocity.Y,e.velocity.Z*damp)
+   local damp=math.exp(-dt*6); e.velocity=Vector3.new(e.velocity.X*damp,e.velocity.Y,e.velocity.Z*damp)
    move(e,dt,e.velocity,players); m:SetAttribute("Motion","hurt"); continue
   end
   if e.kind=="boar" then motion=boar(e,m,victim,players,dt,now)
@@ -876,7 +1146,7 @@ function M.tick(contexts)
      local near=p.root.Position-e.root.Position
      if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 8 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); p.hum:TakeDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage*(1-math.clamp(p.char:GetAttribute("WildsDefense") or 0,0,.8))); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); Combat.profileImpact(p.hum,Combat.enemyDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage),e.root.Position,e.kind,nil,e); e.hit=true; break end
      end
     end
    end
@@ -914,7 +1184,9 @@ function M.tick(contexts)
   local t=timers[p.p] or {slime=if reduced then 70 else 28,hare=rng:NextNumber(3.5,6),boar=if reduced then 24 else 5,skeleton=if reduced then 35 else 12}; timers[p.p]=t
   local night=workspace:GetAttribute("WildsNight")==true
   if t.night~=night then t.night=night; t.slime=math.min(t.slime,if night then 8 else 28); t.hare=if night then math.max(t.hare,12) else math.min(t.hare,5) end
-  if early>0 then t.slime-=dt*early; t.boar-=dt*early; t.skeleton-=dt*early end; t.hare-=dt
+  -- Slow this player's ambient monster timers without suppressing wildlife or encounters.
+  local hostileDt=dt*early*(p.char:GetAttribute("WildsMonsterRate") or 1)
+  if early>0 then t.slime-=hostileDt; t.boar-=dt*early; t.skeleton-=hostileDt end; t.hare-=dt
   local biome=Chunk.biome(p.root.Position.X,p.root.Position.Z)
   t.penguin=(t.penguin or 2)-dt
   if t.penguin<=0 then
@@ -935,7 +1207,7 @@ function M.tick(contexts)
    local chance=(if night then .95 else .82)*(if Buildings.lit(p.root.Position) then .5 else 1)
    if not night and ns<12 and count<(if reduced then 1 elseif night then 6 else 4) and rng:NextNumber()<chance then if candidate(p,players,"slime",reduced) then ns+=1 else t.slime=math.min(t.slime,if reduced then 28 else 8) end end
   end
-  t.frozen=(t.frozen or (if reduced then 24 else 3))-dt*early
+  t.frozen=(t.frozen or (if reduced then 24 else 3))-hostileDt
   if early>0 and night and biome=="snow" and t.frozen<=0 then
    t.frozen=rng:NextNumber(10,18)/rules.spawn
    local count=0; for _,e in pairs(live) do if e.kind=="frozen_skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<100 then count+=1 end end
@@ -951,18 +1223,44 @@ function M.tick(contexts)
   if p.ally then continue end
   if p.layer=="surface" then continue end
   local t=timers[p.p] or {slime=28,hare=5,boar=5,skeleton=12}; timers[p.p]=t
+  local hostileDt=dt*(p.char:GetAttribute("WildsMonsterRate") or 1)
+  local species=if p.layer=="cave" then nativeAt(p.root.Position) else nil
+  if species then
+   t.nativeNext=(t.nativeNext or 4)-hostileDt
+   if t.nativeNext<=0 and now>=nextNativeSpawn then
+    local nearby=0
+    for _,e in pairs(live) do
+     if natives[e.kind] and not e.deadAt and planar(e.root.Position-p.root.Position).Magnitude<100 then nearby+=1 end
+    end
+    local target=if rank==1 then 2 elseif rank==2 then 3 elseif rank==3 then 4 else 5
+    local quota=math.min(target-nearby,NATIVE_CAP-nn,28-nc-nn,1)
+    if quota>0 then
+     local n=nativeEncounter(p,allPlayers,species,quota); nn+=n
+     t.nativeNext=if n==0 then 6 else rng:NextNumber(12,18)
+     -- Shared across players and biomes: one successful spawn per four seconds at most.
+     nextNativeSpawn=now+(if n==0 then 1 else 4)
+    else t.nativeNext=5 end
+   end
+   -- The specialized monsters dominate these biomes; slime packs keep their ordinary habitat.
+   continue
+  end
   local beginner=p.layer=="cave" and onboarding(p.p)<1
-  t.underground=(t.underground or (if beginner then 20 else 4))-dt*(if beginner then .4 else 1)
+  t.underground=(t.underground or (if beginner then 20 else 4))-hostileDt*(if beginner then .4 else 1)
   if t.underground<=0 then
    local large=p.layer=="deep"; local kind=if large then "abyss_slime" else "cave_slime"
-   local count=0; for _,e in pairs(live) do if e.kind==kind and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<110 then count+=1 end end
+   local count=0
+   for _,e in pairs(live) do
+    if e.kind==kind and not e.deadAt and (if large then (e.root.Position-p.root.Position).Magnitude else planar(e.root.Position-p.root.Position).Magnitude)<110 then
+     count+=1
+    end
+   end
    if large then
     t.underground=rng:NextNumber(32,48)/rules.spawn
     if na<4 and count<1 then local n=undergroundGroup(p,allPlayers,kind,1); na+=n; if n==0 then t.underground=8 end end
    else
     t.underground=rng:NextNumber(14,23)/rules.spawn
     local limit=if beginner then 2 else 8
-    if nc<24 and count<limit then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,limit-count)); nc+=n; if n==0 then t.underground=if beginner then 15 else 5 end end
+    if nc<24 and nc+nn<28 and count<limit then local n=undergroundGroup(p,allPlayers,kind,math.min(24-nc,28-nc-nn,limit-count)); nc+=n; if n==0 then t.underground=if beginner then 15 else 5 end end
    end
   end
  end

@@ -12,6 +12,11 @@
       }
     },
     "ServerScriptService": {
+      "Frontier": {"$path": "src/world/Frontier.luau"},
+      "GraveRules": {"$path": "src/world/GraveRules.luau"},
+      "Graves": {"$path": "src/world/Graves.luau"},
+      "MapSites": {"$path": "src/world/MapSites.luau"},
+      "Relics": {"$path": "src/world/Relics.luau"},
       "World": {
         "$path": "src/world/World.server.luau"
       },
@@ -42,6 +47,7 @@
       "Coast": {
         "$path": "src/world/Coast.luau"
       },
+      "Fishing": { "$path": "src/world/Fishing.luau" },
       "Survival": {
         "$path": "src/world/Survival.luau"
       },
@@ -51,6 +57,8 @@
       "CatalogAssets": {
         "$path": "src/world/CatalogAssets.luau"
       },
+      "MineLayout": {"$path": "src/world/MineLayout.luau"},
+      "Mines": {"$path": "src/world/Mines.luau"},
       "Caves": {
         "$path": "src/world/Caves.luau"
       },
@@ -111,6 +119,7 @@
       "AncestralCombat": {
         "$path": "src/world/AncestralCombat.luau"
       },
+      "Expeditions": {"$path":"src/world/Expeditions.luau"},
       "Camps": {
         "$path": "src/world/Camps.luau"
       },
@@ -144,6 +153,8 @@
         "WorldHUD": {
           "$path": "src/world/World.client.luau"
         },
+        "AquaticLife": { "$path": "src/world/AquaticLife.client.luau" },
+        "FishingFX": { "$path": "src/world/FishingFX.client.luau" },
         "SurvivalUI": {
           "$path": "src/world/Survival.client.luau"
         },
@@ -159,6 +170,7 @@
         "SwordEffects": {
           "$path": "src/world/SwordEffects.client.luau"
         },
+        "MerchantArt": {"$path":"src/world/MerchantArt.client.luau"},
         "CreatureArt": {
           "$path": "src/world/CreatureArt.client.luau"
         },
@@ -207,9 +219,12 @@
         "CharacterMotion": {
           "$path": "src/shared/CharacterMotion.client.luau",
           "Actions": {
-            "$path": "src/world/CharacterActions.luau"
+            "$path": "src/shared/CharacterActions.luau"
           }
         },
+        "MapIcons": {"$path": "src/world/MapIcons.luau"},
+        "GraveView": {"$path": "src/world/GraveView.luau"},
+        "RelicFX": {"$path": "src/world/RelicFX.client.luau"},
         "CampCurtains": {
           "$path": "src/world/CampCurtains.client.luau"
         },
@@ -280,6 +295,8 @@
       "WorldScale": {
         "$path": "src/shared/WorldScale.luau"
       },
+      "FishingRules": { "$path": "src/shared/FishingRules.luau" },
+      "FishingArt": { "$path": "src/shared/FishingArt.luau" },
       "Items": {
         "$path": "src/shared/Items.luau"
       },

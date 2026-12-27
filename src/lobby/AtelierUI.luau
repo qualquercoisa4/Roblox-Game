@@ -19,7 +19,8 @@ end)
 local UI={}
 local H=Color3.fromHex
 local ink,tile,cream,mint,gold,muted=Style.ink,Style.tile,Style.cream,H("A6CBA2"),Style.brass,Style.muted
-local palette={H("C6D4DC"),H("6FFF98"),H("60BAFF"),H("CD8BFF"),H("FFCB43"),H("FF5178")}
+local palette={}
+for rank,hex in ipairs(A.rankHex) do palette[rank]=H(hex) end
 local trims={H("F2A55F"),H("D4E8F7"),gold}
 local U=UDim2.fromOffset
 -- Declare before button() so its callbacks close over this local state.
@@ -32,10 +33,6 @@ local function rect(parent,x,y,w,h,color,r,class)
  -- Flat silhouettes: reserve geometry for the actual 3D showcases.
  q.Parent=parent
  return q
-end
-local function rim(obj,col,opacity)
- local s=Instance.new("UIStroke"); s.Color=col; s.Transparency=opacity or .5
- s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; s.Parent=obj
 end
 local function fade(obj,a,b,angle)
  local g=Instance.new("UIGradient"); g.Color=ColorSequence.new(a,b); g.Rotation=angle or 90; g.Parent=obj
@@ -83,7 +80,6 @@ shade.Size=UDim2.fromScale(1,1); shade.BackgroundTransparency=.17; shade.Active=
 local paper=rect(shade,0,0,1,1,ink,18)
 paper.AnchorPoint=Vector2.new(.5,.5); paper.Position=UDim2.fromScale(.5,.5)
 local scale=Instance.new("UIScale"); scale.Parent=paper
-Style.rule(paper,U(0,0),UDim2.new(1,0,0,3),gold)
 local root=rect(paper,0,0,1,1)
 local data,onExit,pack
 local category,boxIndex,bag=1,nil,false
@@ -226,10 +222,10 @@ local function inspect(item,paid)
   local gem=rect(reveal,W/2+(j-(item.rank+1)/2)*14-3,rankY+36,6,6,color)
   gem.Rotation=45
  end
- label(reveal,item.name,14,B-130,W-28,35,28,cream)
+ label(reveal,item.name,14,B-130,W-28,35,28,color)
  label(reveal,item.target,12,B-95,W-24,23,16,color)
  local slot=rect(reveal,W-181,8,116,40,ink,10)
- rim(slot,mint); label(slot,"Inventário",0,0,116,40,16,mint)
+ label(slot,"Inventário",0,0,116,40,16,mint)
  if not paid then slot.Visible=false end
  local yaw,drag=0,nil
  local track=input.InputBegan:Connect(function(io)
@@ -414,7 +410,7 @@ local function offer()
   end)
   rect(row,1,7,4,step-19,col,2)
   if j<6 then
-   label(row,item.name.."   ›",13,3,width-115,(step-9)*.51,16,cream,true)
+   label(row,item.name.."   ›",13,3,width-115,(step-9)*.51,16,col,true)
    label(row,item.target,13,(step-6)*.51,width-110,(step-9)*.46,13,muted,true)
    label(row,A.ranks[j],width-95,4,88,17,13,col)
   else

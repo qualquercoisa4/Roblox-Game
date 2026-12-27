@@ -134,7 +134,7 @@ local function onCharacter(c)
    if stealth and not lastStealth then SFX.play("cloakReady") end
    lastBoost=boost; lastStealth=stealth
    local held=c:FindFirstChild("WildsHeld")
-   local hasLantern=c:FindFirstChild("WildsLantern")~=nil or (held and held:GetAttribute("Kind")=="abissalite_lantern")
+   local hasLantern=c:FindFirstChild("WildsLantern")~=nil or (held and (held:GetAttribute("Kind")=="abissalite_lantern" or held:GetAttribute("Kind")=="old_lantern"))
    setLantern(hasLantern==true and lantern.IsLoaded and not player:GetAttribute("WildsTransition"))
    task.wait(.08)
   end

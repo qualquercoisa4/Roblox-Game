@@ -1,4 +1,5 @@
 local R=require(script.Parent.CryptRules)
+local Combat=require(game:GetService("ReplicatedStorage"):WaitForChild("CombatRules"))
 local Creatures=require(script.Parent.Creatures)
 local Buildings=require(script.Parent.Buildings)
 local Dead=require(script.Parent.Necromancy)
@@ -121,8 +122,10 @@ local function build()
  light(lid,32); if won then lid.Position=atWorld(tomb+V(0,.36,7)) end
  for _,x in ipairs({-44,24,53}) do light(part("Skylight",V(x,-14,-64),V(5,.4,5),gold,false),45) end
 end
-local function hurt(p,h,n)
- if p:GetAttribute("WildsGameMode")~="free" then h:TakeDamage(n) end
+local function hurt(p,h,n,origin,profile)
+ if p:GetAttribute("WildsGameMode")~="free" then
+  if profile then Combat.profileImpact(h,n,origin,profile) else Combat.raw(h,n) end
+ end
 end
 local function burst(at)
  local p=part("ScarabLight",localAt(at),V(.3,.3,.3),gold,false)
@@ -277,7 +280,7 @@ local function rockfall(m,center)
     local h=c and c:FindFirstChildOfClass("Humanoid")
     if not hit[p] and r and h and p:GetAttribute("WildsLayer")=="surface" and chamber(r.Position) and ((r.Position-atWorld(at))*V(1,0,1)).Magnitude<=4 then
      hit[p]=true
-     hurt(p,h,18*(1-(c:GetAttribute("WildsDefense") or 0)))
+     hurt(p,h,Combat.enemyDamage(18),atWorld(at),"rockfall")
     end
    end
   end)
@@ -300,7 +303,7 @@ local function fight(dt,now,targets,playerTarget)
    local v=e.target;e.swing=nil
    local ray=RaycastParams.new();ray.RespectCanCollide=true;ray.FilterType=Enum.RaycastFilterType.Include;ray.FilterDescendantsInstances={world}
    if v.root.Parent and (v.root.Position-root.Position).Magnitude<7.5 and not workspace:Raycast(root.Position,v.root.Position-root.Position,ray) then
-    hurt(v.p,v.hum,12*(1-(v.char:GetAttribute("WildsDefense") or 0)))
+    hurt(v.p,v.hum,Combat.enemyDamage(12),root.Position,"mummy")
    end
   end
   return
@@ -381,6 +384,7 @@ local function start()
    local v=localAt(r.Position)
    if math.abs(v.Z+64)>70 or v.X< -66 or v.X>250 or v.Y>5 or v.Y< -75 then states[p]=nil;continue end
    if chamber(r.Position) then
+    if not won then p:SetAttribute("BossCombat",workspace:GetServerTimeNow()+.6) end
     if not won and not boss and not returning and not awakening then awakening=true;task.spawn(awaken) end
     table.insert(targets,{p=p,root=r,hum=hum,char=c,layer="surface"})
    end

@@ -98,6 +98,7 @@ function B.place(player,point,turn,kind,candidate)
  local id=Http:GenerateGUID(false)
  records[id]={p={pos.X,pos.Y,pos.Z},angle=angle,kind=kind}
  if kind=="furnace" then records[id].state=F.new() end
+ require(script.Parent.MapSites).bench(id,records[id])
  spawn(id,records[id])
  return true,if kind=="furnace" then "Fornalha posicionada." elseif kind=="anvil" then "Bigorna posicionada." elseif kind=="loom" then "Tear posicionado." else "Bancada posicionada.",pos
 end
@@ -126,7 +127,7 @@ function B.demolish(player,point,canDrop,expected)
    for _,v in ipairs({{F.input(s),s.ore+(if s.remaining>0 then 1 else 0)},{F.output(s),s.output},{"wood",s.wood},{"coal",s.coal},{"charcoal",s.charcoal}}) do if v[2]>0 then table.insert(loot,{id=v[1],n=v[2]}) end end
   end
   if not canDrop(#loot) then return nil end
-  local p=cf(e).Position; m:Destroy(); live[id]=nil; records[id]=nil
+  local p=cf(e).Position; m:Destroy(); live[id]=nil; records[id]=nil; require(script.Parent.MapSites).bench(id,nil)
   return loot,p+Vector3.new(0,1.4,0)
  end
 end

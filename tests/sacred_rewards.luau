@@ -6,9 +6,16 @@ local personal=R.personal(Items,contributors,{["10"]={warrior=80},["20"]={mage=2
 assert(personal["10"]=="ancestral_sword" and personal["20"]=="rooter" and personal["30"]=="autoseeder" and not personal["40"])
 local rec={rewards=personal,weapon="ancestral_sword",rewardRevision=R.Revision}
 local rows=R.plan(Items,rec,true)
-assert(#rows==6 and rows[3].owner==10 and rows[4].owner==20 and rows[5].owner==30 and rows[6].item=="sacred_fruit")
-assert(rows[3].key~=rows[4].key and rows[3].item~=rows[4].item)
-assert(#R.plan(Items,rec,false)==5)
+assert(#rows==10 and #R.plan(Items,rec,false)==10)
+local seen={}
+for _,r in ipairs(rows) do
+ assert(not seen[r.key]); seen[r.key]=true
+ if r.item~="ancestral_wood" then assert(r.owner and personal[tostring(r.owner)]) end
+end
+for uid in pairs(personal) do assert(seen["heart_"..uid] and seen["fruit_"..uid] and seen["weapon_"..uid]) end
+rec.fruitClaims={["20"]=true}
+assert(#R.plan(Items,rec,true)==9)
+for _,r in ipairs(R.plan(Items,rec,true)) do assert(r.key~="fruit_20") end
 local drop={rewardOwner=20}
 assert(not Inv.rewardEligible(drop,10) and Inv.rewardEligible(drop,20))
 assert(not Inv.discardEligible(drop,10,30,true) and Inv.discardEligible(drop,20,0,true))

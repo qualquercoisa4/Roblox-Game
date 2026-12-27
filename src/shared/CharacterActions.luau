@@ -180,6 +180,29 @@ local function twoHand(c,joints,held,center,shaft,face,spacing,weight)
  end
  return true
 end
+-- Propagate the loaded curve from the handle up to the last line guide.
+-- The tip attachment belongs to that guide, so the line follows the bend.
+local function flexRod(held,joints,bend,turn)
+ local data=gripGeometry(held)
+ if not data then return end
+ local grip=held.PrimaryPart:FindFirstChildWhichIsA("Weld")
+ if not grip then return end
+ local bends={CFrame.identity}
+ for i=2,6 do
+  local pivot=CFrame.new(0,.54+(i-1)*.69,-.022*(i-1)^2)
+  bends[i]=bends[i-1]*pivot*CFrame.Angles(-bend*i/6,0,0)*pivot:Inverse()
+ end
+ joints.reelAngle=((joints.reelAngle or 0)+turn)%(2*math.pi)
+ local reel=CFrame.new(0,.26,-.24)
+ local crank=reel*CFrame.Angles(joints.reelAngle,0,0)*reel:Inverse()
+ for _,entry in ipairs(data.parts) do
+  local weld=entry.weld
+  local part=weld.Part1
+  if not part or not weld.Parent then continue end
+  local transform=if part.Name=="ReelCrank" then crank else bends[part:GetAttribute("RodJoint")]
+  if transform then Rig.grip(weld,grip.C0*transform*entry.relative,1) end
+ end
+end
 local function arcAxes(yaw,elevation)
  local a,b=math.rad(yaw),math.rad(elevation)
  local shaft=Vector3.new(math.sin(a)*math.cos(b),math.sin(b),-math.cos(a)*math.cos(b))
@@ -190,18 +213,18 @@ end
 -- ready stances are authored separately; no imported Action clip fights the arms.
 local function normalTool(kind)
  if not kind then return false end
- return kind=="sword" or kind=="stone_sword" or kind=="iron_sword" or kind=="ancestral_sword" or kind=="abissalite_sword"
+ return kind=="angler_spear" or kind=="tide_trident" or kind=="vine_trident" or kind=="sword" or kind=="stone_sword" or kind=="iron_sword" or kind=="ancestral_sword" or kind=="abissalite_sword"
   or kind=="axe" or kind=="stone_axe" or kind=="iron_axe" or kind=="pickaxe" or kind=="stone_pickaxe" or kind=="iron_pickaxe"
-  or kind=="wood_hammer" or kind=="stone_hammer" or kind=="iron_hammer" or (kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers") or kind=="wooden_stakes"
+  or kind=="wood_hammer" or kind=="stone_hammer" or kind=="iron_hammer" or (kind=="piranha_daggers" or kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers") or kind=="wooden_stakes"
 end
 local function carrySupport(c,joints,held,kind)
  local w=joints.ready
  if w<.015 or not held then clearSupport(joints,"carryIK"); return end
- if (kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers") or kind=="wooden_stakes" then
+ if (kind=="piranha_daggers" or kind=="iron_daggers" or kind=="bone_daggers" or kind=="ruby_daggers") or kind=="wooden_stakes" then
   clearSupport(joints,"carryIK"); poseJoint(joints.arm,13,0,9,w*.84); poseJoint(joints.ls,13,0,-9,w*.84); poseJoint(joints.elbow,33,0,0,w*.86); poseJoint(joints.le,33,0,0,w*.86); return
  end
  -- Quiet relaxed ready stance: upper arm near torso, forearm forward.
- local heavy=(kind=="abissalite_maul" or kind=="stone_maul")
+ local heavy=(kind=="fossil_maul" or kind=="abissalite_maul" or kind=="stone_maul")
  local breath=math.sin(joints.idle)*1.6
  poseJoint(joints.arm,(if heavy then 16 else 23)+breath,8,-10,w*.92)
  poseJoint(joints.elbow,(if heavy then 49 else 56)-breath,0,0,w*.95)
@@ -211,7 +234,7 @@ local function carrySupport(c,joints,held,kind)
  local target=primary:FindFirstChild("WildsCarryGrip")
  if not target then
   target=Instance.new("Attachment"); target.Name="WildsCarryGrip"
-  if (kind=="abissalite_maul" or kind=="stone_maul") then
+  if (kind=="fossil_maul" or kind=="abissalite_maul" or kind=="stone_maul") then
    local a=primary:FindFirstChild("MaulSupportGrip"); target.CFrame=if a and a:IsA("Attachment") then a.CFrame else CFrame.new(0,.48,0)
   else
    -- The original grip is authoritative; use a short support point rather
@@ -293,7 +316,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  local now=workspace:GetServerTimeNow()
  local heavyAt=c:GetAttribute("WildsMaulAt") or -100
  local heavyDuration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
- local heavyActive=(heldKind=="abissalite_maul" or heldKind=="stone_maul") and now-heavyAt<heavyDuration+.55
+ local heavyActive=(heldKind=="fossil_maul" or heldKind=="abissalite_maul" or heldKind=="stone_maul") and now-heavyAt<heavyDuration+.55
  local running=locomotion and joints.run>.30 and speed>10
  if joints.held~=maul then
   Actions.clear(joints)
@@ -303,12 +326,47 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  end
  joints.equipTime=(joints.equipTime or 0)+dt
  local draw=ease(joints.equipTime/.16)
- local carrying=(normalTool(heldKind) or (heldKind=="abissalite_maul" or heldKind=="stone_maul")) and not heavyActive and locomotion and not running and not crouching
+ local carrying=(normalTool(heldKind) or (heldKind=="fossil_maul" or heldKind=="abissalite_maul" or heldKind=="stone_maul")) and not heavyActive and locomotion and not running and not crouching
  joints.ready=Gait.follow(joints.ready or 0,if carrying then 1 else 0,18,dt)
  if heavyActive then clearSupport(joints,"carryIK") end
- if (heldKind=="abissalite_maul" or heldKind=="stone_maul") and not heavyActive then carrySupport(c,joints,maul,heldKind) end
- if heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
+ if (heldKind=="fossil_maul" or heldKind=="abissalite_maul" or heldKind=="stone_maul") and not heavyActive then carrySupport(c,joints,maul,heldKind) end
+ if heldKind~="glacial_bow" and heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
+ local rest=heldKind and maul:GetAttribute("FishRest")
+ if rest and maul.PrimaryPart then
+  local spine=maul.PrimaryPart
+  local torso=torsoFrame(c,joints)
+  local weld=spine:FindFirstChildWhichIsA("Weld")
+  if torso and weld then
+   local eat=c:GetAttribute("WildsEatingAt")
+   local pose=rest
+   if eat then
+    local phase=math.clamp((now-eat)/(c:GetAttribute("WildsEatDuration") or 1.65),0,1)
+    local lift=ease(phase*7)*(1-ease((phase-.88)*9))
+    local bite=math.floor(phase*4)
+    if joints.eatStamp~=eat then joints.eatStamp=eat; joints.eatBites=0 end
+    if bite>joints.eatBites and bite<4 then joints.eatBites=bite; biteCrumbs(c,heldKind) end
+    pose=rest:Lerp(CFrame.new(0,.48+.14*math.cos(phase*8*math.pi),-.99)*CFrame.Angles(.44,0,.04),lift)
+    poseJoint(joints.neck,-20,0,0,lift)
+   elseif c:GetAttribute("WildsCooking") then
+    local t=now-(c:GetAttribute("WildsCookingAt") or now)
+    pose=rest:Lerp(CFrame.new(0,-.62,-1.72)*CFrame.Angles(1.18+.14*math.sin(3*t),0,0),ease(t/.32))
+    poseJoint(joints.neck,-19,0,0,draw)
+   end
+   weld.C0=pose
+   for _,side in ipairs({-1,1}) do
+    local palm=spine:FindFirstChild(if side==1 then "PalmR" else "PalmL")
+    if palm then
+     local point=(torso*weld.C0*palm.CFrame).Position
+     local rot=torso.Rotation*CFrame.Angles(math.rad(96),side*.32,side*1.35)
+     if not armSolve(c,joints,side==1,point,rot,draw) then
+      poseJoint(if side==1 then joints.arm else joints.ls,72,0,-side*16,draw)
+     end
+    end
+   end
+   return
+  end
+ end
  if heldKind=="iron_flail" then
   local phase=c:GetAttribute("WildsFlailPhase")
   local start=c:GetAttribute("WildsFlailChargeAt")
@@ -393,7 +451,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   end
   return
  end
- if (heldKind=="abissalite_maul" or heldKind=="stone_maul") then
+ if (heldKind=="fossil_maul" or heldKind=="abissalite_maul" or heldKind=="stone_maul") then
   local stamp=c:GetAttribute("WildsMaulAt"); local duration=c:GetAttribute("WildsMaulDuration") or Items.Maul.Windup
   local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
   local active=t>=0 and t<duration+.55
@@ -423,7 +481,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   return
  end
  local bow=maul
- if bow and (heldKind=="bee_scroll" or heldKind=="dead_grimoire" or heldKind=="autoseeder") then
+ if bow and (heldKind=="bee_scroll" or heldKind=="vine_trident" or heldKind=="dead_grimoire" or heldKind=="autoseeder") then
   local at=c:GetAttribute("WildsBeeCastAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local charge=if t>=0 and t<.55 then ease(t/.11)*(1-ease((t-.22)/.33)) else 0
   local send=if t>=0 and t<.55 then ease((t-.10)/.10)*(1-ease((t-.27)/.28)) else 0
@@ -439,7 +497,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   poseJoint(joints.neck,-3*charge+5*send,6*charge-9*send,0,.65*cast)
   return
  end
- if bow and (heldKind=="ruby_staff" or heldKind=="improvised_staff" or heldKind=="frost_staff" or heldKind=="rooter") then
+ if bow and (heldKind=="glow_staff" or heldKind=="ruby_staff" or heldKind=="improvised_staff" or heldKind=="frost_staff" or heldKind=="rooter") then
   local at=c:GetAttribute("WildsMagicAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local prep=if t>=0 and t<.5 then ease(t/.09)*(1-ease((t-.12)/.10)) else 0
   local push=if t>=0 and t<.5 then ease(t/.10)*(1-ease((t-.18)/.32)) else 0
@@ -486,7 +544,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   poseJoint(joints.waist,9*kick,-8,-4*math.sin(load*math.pi),lift*.75)
   return
  end
- if bow and bow:GetAttribute("Kind")=="wood_bow" then
+ if bow and (heldKind=="glacial_bow" or heldKind=="wood_bow") then
   local stamp=c:GetAttribute("WildsBowAt"); local duration=c:GetAttribute("WildsBowDuration") or .72
   local t=if type(stamp)=="number" then workspace:GetServerTimeNow()-stamp else 100
   local drawing=t>=0 and t<duration; local release=t>=duration and t<duration+.22
@@ -518,6 +576,14 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local duration=c:GetAttribute("WildsEatDuration") or 1.65
   local interval=duration/4
   if t>=0 and t<duration then
+   if heldKind and Items.Definitions[heldKind] and Items.Definitions[heldKind].potion then
+    local sip=ease(t/.24)*(1-ease((t-duration+.2)/.2))
+    poseJoint(joints.arm,48,28,-17,sip)
+    poseJoint(joints.elbow,115,0,0,sip)
+    poseJoint(joints.rw,22,0,-14,sip)
+    poseJoint(joints.neck,13,-9,0,sip)
+    return
+   end
    if joints.eatStamp~=eat then joints.eatStamp=eat; joints.eatBites=0 end
    local bite=math.min(3,math.floor(t/interval))
    if bite>joints.eatBites then joints.eatBites=bite; biteCrumbs(c,heldKind) end
@@ -530,6 +596,35 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
    poseJoint(joints.neck,-11+6*lift,-10,3,blend*.83)
    return
   end
+ end
+ local cast=c:GetAttribute("FishCastAt")
+ if cast and heldKind and heldKind:match("_rod$") then
+  local t=now-cast
+  local wind=ease(t/.26)-ease((t-.26)/.19)
+  local follow=ease((t-.28)/.17)*(1-ease((t-.45)/.31))
+  local pull=if c:GetAttribute("FishPull") then math.sin(t*12) else 0
+  local jerk=if c:GetAttribute("FishFight") then math.sin(t*29)*4 else 0
+  local lift=c:GetAttribute("FishLift")
+  local raise=if lift then ease((now-lift)/.26) else 0
+  local aim=hr.CFrame:PointToObjectSpace(c:GetAttribute("FishTarget") or hr.Position)
+  local turn=math.clamp(-aim.X*2,-32,32)
+  local w=ease(t/.16)
+  local reel=if c:GetAttribute("FishPull") then 1 else 0
+  local grip=Vector3.new(.32,.09,-1.22)
+   +Vector3.new(.18,1.32,1.45)*wind+Vector3.new(-.17,-.17,-.48)*follow
+   +Vector3.new(0,.1*pull+.46*raise,.16*reel+.21*raise)
+  local shaft=arcAxes(-turn,31+119*wind-25*follow+jerk+pull*6+42*raise)
+  poseJoint(joints.waist,-5+21*wind-11*follow+12*raise,turn*.53+19*wind-8*follow,2*pull,w)
+  poseJoint(joints.neck,-5*wind+6*follow,-turn*.25,0,w*.7)
+  if not twoHand(c,joints,maul,grip,shaft,Vector3.xAxis,.46,w) then
+   poseJoint(joints.arm,25+108*wind-17*follow+5*pull+jerk+44*raise,turn,-9,w)
+   poseJoint(joints.elbow,10+24*wind+6*pull,0,0,w)
+   poseJoint(joints.ls,48+pull*7,-15,21,w)
+   poseJoint(joints.le,33+pull*11,0,0,w)
+  end
+  local strain=if c:GetAttribute("FishFight") then .107+.009*jerk else .046*reel
+  flexRod(maul,joints,strain+.05*wind-.058*follow+.04*raise,dt*reel*11)
+  return
  end
  if c:GetAttribute("WildsCooking") then
   local t=now-(c:GetAttribute("WildsCookingAt") or now)
@@ -559,7 +654,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
    return
   end
   if heldKind and locomotion then
-   local light=heldKind=="torch" or heldKind=="colored_torch" or heldKind=="abissalite_lantern"
+   local light=heldKind=="torch" or heldKind=="colored_torch" or heldKind=="abissalite_lantern" or heldKind=="old_lantern"
    local w=draw*(if light then .91 else .63)
    poseJoint(joints.arm,if light then 27 else 14,0,if light then 19 else 7,w)
    poseJoint(joints.elbow,if light then 48 else 35,0,0,w)
@@ -583,7 +678,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  if kind=="sword" then elapsed*=c:GetAttribute("WildsUseFactor") or 1 end
  local validSword=kind=="sword" and weapon and weapon.kind=="weapon" and not weapon.ranged and not weapon.magic and not weapon.summon and not weapon.slam and weapon.model==heldKind
  local toolFactor=c:GetAttribute("WildsToolFactor") or 1
- local validTool=kind=="tool" and not (heldKind=="sword" or heldKind:find("sword",1,true) or (heldKind=="iron_daggers" or heldKind=="bone_daggers" or heldKind=="ruby_daggers") or heldKind=="wooden_stakes")
+ local validTool=kind=="tool" and not (heldKind=="sword" or heldKind:find("sword",1,true) or (heldKind=="piranha_daggers" or heldKind=="iron_daggers" or heldKind=="bone_daggers" or heldKind=="ruby_daggers") or heldKind=="wooden_stakes")
  local duration=if validSword then math.max((weapon.impact or .12)+.06,(weapon.interval or .58)*.92) else .68/toolFactor
  local attacking=(validSword or validTool) and elapsed>=0 and elapsed<duration
  if not attacking then
@@ -601,7 +696,22 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local recoverStart=math.min(duration-.035,impact+duration*.17)
   local recover=ease((elapsed-recoverStart)/math.max(.035,duration-recoverStart))
   local w=(1-recover)*ease(elapsed/math.max(.042,impact*.43))
-  if weapon.dual then
+  if heldKind=="angler_spear" or heldKind=="tide_trident" or heldKind=="vine_trident" then
+   -- Load at the hip, thrust through the contact frame, then retract.
+   local jab=ease((elapsed-impact*.42)/(impact*.58))
+   local reach=jab*(1-recover)
+   local load=prep*(1-jab)
+   local grip=Vector3.new(.28,.03,-.91)+Vector3.new(.24,-.26,.71)*load
+    +Vector3.new(-.24,.24,-1.14)*reach
+   local shaft=arcAxes(5*side*load,16+8*load-17*reach)
+   poseJoint(joints.waist,5*load-15*reach,20*load-18*reach,0,w)
+   poseJoint(joints.neck,7*reach,-9*load+7*reach,0,w*.73)
+   if not twoHand(c,joints,held,grip,shaft,Vector3.xAxis,.68,w) then
+    poseJoint(joints.arm,28+56*reach-20*load,-15*load,-9,w)
+    poseJoint(joints.elbow,50-46*reach,0,0,w)
+    poseJoint(joints.ls,42+35*reach,0,18,w)
+   end
+  elseif weapon.dual then
    -- Mirrored sword-like cross-body cuts, one hand at a time.
    -- Preserve the separate ancestral stakes pose.
    local right=side==1

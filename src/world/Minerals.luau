@@ -63,12 +63,12 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate,enableManekita)
   local i=(offset+j*23)%49
   local x=cx*64+(1.7+i%7*2.1+rng:NextNumber(-.15,.15))*4
   local z=cz*64+(1.7+math.floor(i/7)*2.1+rng:NextNumber(-.15,.15))*4
-  local y,h=height(x,z)
+  local y,h,_,wet=height(x,z)
   local clear=(x-hub.x*4)^2+(z-hub.z*4)^2>11.6^2
-  if clear and h>11.6 and count<wanted then
+  if clear and not wet and h>11.6 and count<wanted then
    local good=true
    for _,d in ipairs({{-2,0},{2,0},{0,-2},{0,2}}) do
-    local f,c=height(x+d[1],z+d[2]); if c<10 or math.abs(f-y)>2 then good=false end
+    local f,c,_,bank=height(x+d[1],z+d[2]); if bank or c<10 or math.abs(f-y)>2 then good=false end
    end
    if good then
     local kind=Ore.kind(rng:NextInteger(0,100)); count+=1
@@ -90,10 +90,67 @@ function Minerals.populate(cx,cz,parent,height,hub,hasGate,enableManekita)
   rock(parent,kind,Vector3.new(site.x,ground+.08,site.z),cx,cz,site.i,Random.new(site.i+seed%100000),"cave")
  end
 end
+function Minerals.depleted(cx,cz,i) return Ore.has(exhausted,cx,cz,i) end
 function Minerals.mine(m)
  local cx=m:GetAttribute("CX")
  if m:GetAttribute("Layer")=="surface" then cx="s"..cx end
  return Ore.mark(exhausted,cx,m:GetAttribute("CZ"),m:GetAttribute("Site"))
 end
-return Minerals
 
+local function block(model,name,cf,size,color,material,solid)
+ local p=Instance.new("Part")
+ p.Name=name; p.Anchored=true; p.CanTouch=false; p.CanCollide=solid
+ p.CFrame=cf; p.Size=size; p.Color=color; p.Material=material
+ p.CastShadow=solid; p.Parent=model
+ return p
+end
+
+local function fossil(parent,cx,cz,i,hit)
+ local m=Instance.new("Model")
+ m.Name="Ore_"..cx.."_"..cz.."_"..i
+ local at=hit.Position+hit.Normal*.32
+ local cf=CFrame.lookAt(at,at+hit.Normal)
+ m.PrimaryPart=block(m,"Core",cf,Vector3.new(3.5,3,.95),Color3.fromRGB(136,77,48),Enum.Material.Sandstone,true)
+ for j=0,10 do
+  local a=j*.63; local r=1.16-j*.098
+  block(m,"Shell",cf*CFrame.Angles(0,0,a)*CFrame.new(r,0,-.52),Vector3.new(.32,r*.65+.12,.24),Color3.fromRGB(247,215,162),Enum.Material.Limestone,false)
+ end
+ m:SetAttribute("OreKind","fossil"); m:SetAttribute("Layer","cave")
+ m:SetAttribute("CX",cx); m:SetAttribute("CZ",cz); m:SetAttribute("Site",i)
+ m:SetAttribute("HitsRemaining",Ore.Defs.fossil.hp)
+ m.Parent=parent
+end
+
+function Minerals.sandstone(cx,cz,parent,height,hub)
+ local rng=Random.new(bit32.bxor(seed,cx*17431,cz*91357,7253))
+ local x0,z0=cx*64,cz*64
+ local hx,hz=hub.x*4,hub.z*4
+ -- Keep the original random stream for existing fossil site IDs.
+ rng:NextNumber()
+ -- Fixed ray IDs keep depleted seams stable regardless of the other hits.
+ local sites={}
+ for i=0,35 do
+  local x,z=x0+7+i%6*10,z0+7+math.floor(i/6)*10
+  local a=rng:NextNumber(0,math.pi*2)
+  local y,h,_,_,_,strata=height(x,z)
+  if not strata or h<10 then continue end
+  for j=0,2 do
+   local angle=a+j*2.0944
+   local hit=workspace:Raycast(Vector3.new(x,y+3.4,z),Vector3.new(math.cos(angle)*14,0,math.sin(angle)*14),ray)
+   if not hit or hit.Material~=Enum.Material.Sandstone or math.abs(hit.Normal.Y)>.65 then continue end
+   local p=hit.Position
+   if math.abs(p.X-x0-32)>29 or math.abs(p.Z-z0-32)>29 or (p.X-hx)^2+(p.Z-hz)^2<121 then continue end
+   local _,_,_,_,_,wall=height(p.X,p.Z)
+   if not wall then continue end
+   local clear=true
+   for _,q in ipairs(sites) do if (q-p).Magnitude<7 then clear=false; break end end
+   if clear then
+    table.insert(sites,p)
+    if not Ore.has(exhausted,cx,cz,50+i) then fossil(parent,cx,cz,50+i,hit) end
+    break
+   end
+  end
+  if #sites>=9 then break end
+ end
+end
+return Minerals

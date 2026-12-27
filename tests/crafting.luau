@@ -100,7 +100,7 @@ assert(Inv.defense(Items,armorInv)==0)
 assert(Inv.add(Items,armorInv,"iron_helmet",1)==1)
 assert(not Inv.equip(Items,armorInv,4,"chest"))
 assert(Inv.equip(Items,armorInv,4,"head") and armorInv.gear.head=="iron_helmet" and not armorInv.slots[4])
-assert(math.abs(Inv.defense(Items,armorInv)-.03)<.0001)
+assert(math.abs(Inv.defense(Items,armorInv)-3)<.0001)
 local reload=Inv.new(Items,armorInv)
 assert(reload.gear.head=="iron_helmet" and Inv.unequip(Items,reload,"head",4))
 assert(reload.slots[4].id=="iron_helmet" and not reload.gear.head)
@@ -114,6 +114,27 @@ assert(not Ach.completed(oldLedger).anvil_craft)
 print("Iron equipment transactions and achievement retention passed")
 
 local Cycle=require("../src/shared/WorldCycle")
+do
+ local asleep={a=true}
+ local function sleeping(p) return asleep[p] end
+ assert(Cycle.rate({},sleeping)==1 and Cycle.rate({a=true},sleeping)==12)
+ local party={a=true,b=true}
+ assert(Cycle.rate(party,sleeping)==1)
+ asleep.b=true
+ assert(Cycle.rate(party,sleeping)==12)
+ asleep.a=nil
+ assert(Cycle.rate(party,sleeping)==1)
+ local stations={bed="loom",rug="loom",armchair="loom",antique_clock="anvil",chandelier="anvil"}
+ for _,recipe in ipairs(Recipes) do
+  if stations[recipe.output] then
+   assert(recipe.station==stations[recipe.output] and Items.Definitions[recipe.output].kind=="placeable")
+   for item in pairs(recipe.cost) do assert(Items.Definitions[item],item) end
+   stations[recipe.output]=nil
+  end
+ end
+ assert(next(stations)==nil)
+ print("Furniture recipes and cooperative sleep passed")
+end
 assert(Cycle.hour(0)==6 and Cycle.hour(300)==18 and Cycle.hour(450)==0 and Cycle.hour(600)==6)
 assert(not Cycle.night(299.9) and Cycle.night(300) and not Cycle.night(600))
 assert(Cycle.stage(0,0)==0 and Cycle.stage(60,0)==1 and Cycle.stage(600,0)==10 and Cycle.stage(1199,0)==19 and Cycle.stage(1200,0)==20)
@@ -397,7 +418,7 @@ assert(Combat.plantEligible(20,3,false,false))
 assert(not Combat.plantEligible(20,3,true,false))
 assert(not Combat.plantEligible(25,3,false,false))
 assert(not Combat.plantEligible(10,3,false,true))
-assert(Combat.plantDamage(1,0)==30 and Combat.plantDamage(1,.5)==15)
+assert(Combat.plantDamage(1)==30 and Combat.afterArmor(30,10,"survivor")==25.2)
 assert(Items.Bee.Range==28 and Items.Bee.MarkRelease==32 and Items.Bee.Seek==70)
 local hosts=0
 for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do
@@ -443,7 +464,7 @@ assert(Inv.amount(double,"coal")==1)
 do
  local G=require("../src/shared/GemRules")
  local profile=G.profile(nil)
- assert(#Ach.nodes==139)
+ assert(#Ach.nodes==247)
  for _,node in ipairs(Ach.nodes) do assert(node.level>=1 and node.level<=10 and G.value(node,"explorer")>0) end
  local old=Ach.new({version=10,earned={forest_king=true,retired=true,plant_tree=true},progress={wood=10}})
  Ach.restoreExtras(old,{upgraded=true,gear={head="iron_helmet",chest="iron_chestplate",legs="iron_leggings",accessory1="a",accessory2="b",accessory4="c"}},{treasures={ruin={1,2}}})
@@ -546,7 +567,7 @@ do
 local I=require("../src/shared/Items")
 local Inv=require("../src/shared/Inventory")
 local Recipes=require("../src/shared/Recipes")
-local expected={iron=.13,heavy=.25,rogue=.10,mage=.08,hunter=.07,necro=.04}
+local expected={fisher=7,iron=13,heavy=25,rogue=10,mage=8,hunter=7,necro=4}
 local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
 for _,key in ipairs(I.ArmorOrder) do
  if key=="desert" then continue end
@@ -556,6 +577,7 @@ for _,key in ipairs(I.ArmorOrder) do
  for _,slot in ipairs({"head","chest","legs"}) do assert(I.canEquip(s[slot],slot)); local found=false; for _,r in ipairs(Recipes) do if r.output==s[slot] then found=true; for id in pairs(r.cost) do assert(I.Definitions[id],id) end end end; assert(found,s[slot]) end
 end
 local function stats(k) local s=I.ArmorSets[k]; return I.gearStats({head=s.head,chest=s.chest,legs=s.legs}) end
+near(stats("fisher").monsterRate,.6); near(I.gearStats({head="fisher_helmet",legs="fisher_boots"}).monsterRate,1)
 near(stats("heavy").smasher,1.15); near(I.smasherDamage(22,"iron_flail",1.1),24.2); near(I.smasherDamage(40,"ancestral_fists",1.1),44); near(I.smasherDamage(12,"iron_sword",1.1),12)
 near(stats("rogue").detection,.75); near(stats("mage").mana,1.4); near(stats("hunter").ammo,.2); near(stats("hunter").cadence,1.1); near(stats("rogue").move,1.1); assert(stats("necro").minions==1)
 assert(I.sparesAmmo(.1,.099) and not I.sparesAmmo(.1,.1) and not I.sparesAmmo(0,0))

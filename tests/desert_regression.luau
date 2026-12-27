@@ -83,6 +83,7 @@ assert(D.init(record))
 local d=record.layout.desertStructures
 assert(d.ruins[1].id==r.id and d.caches[1].id==c.id and Rules.farFromRuins(d.caches[1].x,d.caches[1].z,d.ruins))
 assert(record.buildings[c.id..":chest"].slots[1]==false)
+modules.MapSites={init=function() end,sync=function() end}
 local map=loadModule("Cartography")
 local player={Character={FindFirstChild=function() return {Position={X=0,Z=0}} end}}
 d.crypts={{id="a",x=100,z=0},{id="b",x=300,z=0},{id="c",x=0,z=0,won=true}}

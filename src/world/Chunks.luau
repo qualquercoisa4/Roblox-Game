@@ -62,7 +62,7 @@ end
 local function waterStrips(parent,cx,cz,height)
  -- Merge equal-height ice cells in both dimensions. Opaque slabs prevent visible internal
  -- faces and retain the exact liquid water elevation and full-depth solid collision.
- local grid,tints={},{}
+ local grid,tints,deep={},{},{}
  local function tint(x,z)
   if not natural or not Chunk.land(math.floor(x/64),math.floor(z/64)) then return 0 end
   local sum=0
@@ -72,12 +72,41 @@ local function waterStrips(parent,cx,cz,height)
   return sum
  end
  for iz=0,15 do
-  grid[iz]={}; tints[iz]={}
+  grid[iz]={}; tints[iz]={}; deep[iz]={}
   for ix=0,15 do
    local x,z=cx*64+ix*4+2,cz*64+iz*4+2
-   local level=wetLevel(x,z,height(x,z))
+   local bed=height(x,z)
+   local level=wetLevel(x,z,bed)
+   deep[iz][ix]=level and level-bed>=4
    grid[iz][ix]=if level and Chunk.land(cx,cz) and natural and natural.protect(x,z)>=.55 and natural.biome(x,z)=="snow" then -level else level
    tints[iz][ix]=if level and grid[iz][ix]>0 then tint(x,z) else 0
+  end
+ end
+ -- Reserve a level 2x2 pool and two solid cells along one exit.
+ -- Keep the outer cell ring intact at every chunk boundary.
+ if History.versionAt(layout,"surface",cx,cz)>=10 then
+  local rng=Random.new(ancestralSeed+cx*73856093+cz*19349663)
+  local chosen,n=nil,0
+  for z=1,13 do for x=1,13 do
+   local v=grid[z][x]
+   if not v or v>=0 or grid[z][x+1]~=v or grid[z+1][x]~=v or grid[z+1][x+1]~=v then continue end
+   if not (deep[z][x] and deep[z][x+1] and deep[z+1][x] and deep[z+1][x+1]) then continue end
+   for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
+    local i,j=x+.5+dir.X*1.5,z+.5+dir.Z*1.5
+    if grid[math.floor(j)][math.floor(i)]==v and grid[math.ceil(j)][math.ceil(i)]==v then
+     n+=1
+     if rng:NextInteger(1,n)==1 then chosen={x=x,z=z,y=-v,dir=dir} end
+     break
+    end
+   end
+  end end
+  if chosen and rng:NextNumber()<.78 then
+   local x,z=chosen.x,chosen.z
+   for j=z,z+1 do for i=x,x+1 do grid[j][i]=nil end end
+   local pool=Water.create(parent,cx*64+x*4+4,cz*64+z*4+4,chosen.y,8,{zone="snow",width=8,length=8,depth=24,color=Color3.fromRGB(26,104,141),transparency=.18})
+   pool:SetAttribute("IceExit",chosen.dir)
+   pool:SetAttribute("SealPhase",rng:NextNumber(0,32))
+   pool:AddTag("IcePool")
   end
  end
  for iz=0,15 do for ix=0,15 do
@@ -95,7 +124,13 @@ local function waterStrips(parent,cx,cz,height)
    for z=iz,iz+h-1 do for x=ix,ix+w-1 do grid[z][x]=nil end end
    local x,z=cx*64+ix*4+w*2,cz*64+iz*4+h*2
    if code<0 then Water.createIce(parent,x,z,-code,w*4,h*4)
-   else Water.create(parent,x,z,code,4,{width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150):Lerp(Color3.fromRGB(47,126,82),grade/9),transparency=.23}) end
+   else
+    local zone=Chunk.biome(x,z)
+    -- Liquid margins of frozen rivers carry the snow species.
+    for _,v in ipairs({Vector2.new(8,0),Vector2.new(-8,0),Vector2.new(0,8),Vector2.new(0,-8)}) do
+     if Chunk.biome(x+v.X,z+v.Y)=="snow" then zone="snow"; break end
+    end
+    Water.create(parent,x,z,code,4,{zone=zone,width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150):Lerp(Color3.fromRGB(47,126,82),grade/9),transparency=.23}) end
   end
  end end
 end
@@ -173,6 +208,11 @@ function Chunk.mapSample(x,z)
  return biome,h,wet
 end
 -- Pure terrain sample for the small deterministic landscape painting. No chunk generation.
+function Chunk.riverAt(x,z)
+ if not natural then return false end
+ local d,w=natural.river(x,z)
+ return d<w
+end
 function Chunk.paintSample(x,z)
  local h=Chunk.height(x,z); local cx,cz=math.floor(x/64),math.floor(z/64)
  local land=Chunk.land(cx,cz); local biome=if land then Chunk.biome(x,z) else "beach"
@@ -275,6 +315,7 @@ local function decorateAncestral(cx,cz,entry)
  local hit=workspace:Raycast(Vector3.new(site.x,Chunk.height(site.x,site.z)+20,site.z),Vector3.new(0,-40,0),ancestralRay)
  if not hit or hit.Normal.Y<.62 then return end
  local tree=Art.ancestralTree(CFrame.new(hit.Position-Vector3.new(0,.1,0)))
+ require(script.Parent.MapSites).ancestral(id,site)
  tree.Name=id; tree:SetAttribute("ArtOnly",nil); tree:SetAttribute("AncestralTree",true); tree:SetAttribute("TreeHealth",60)
  -- No ordinary vegetation removal: old tree IDs and saved constructions stay intact.
  tree.Parent=entry.folder
@@ -295,7 +336,7 @@ local function generate(cx,cz)
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do
      if obj:IsA("Model") or obj:IsA("BasePart") then local p=obj:GetPivot().Position; local name=string.lower(obj.Name)
-      if math.abs(p.X-s.x)<20 and math.abs(p.Z-s.z)<20 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and not obj:GetAttribute("PlantedStage") and not name:find("tree_p_",1,true) and (name:find("tree") or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
+      if math.abs(p.X-s.x)<20 and math.abs(p.Z-s.z)<20 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and not obj:GetAttribute("PlantedStage") and not name:find("tree_p_",1,true) and (name:find("tree") or (s.kind and name:find("pine")) or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
      end
     end end
    end end

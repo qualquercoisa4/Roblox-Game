@@ -2,6 +2,7 @@
 local M={Tile=16,SurfaceRadius=128,CaveRadius=64,MiniSpan=320,MaxZoom=12,Unknown="."}
 M.Empty=string.rep(M.Unknown,256)
 M.Palette={
+ R={225,139,62},
  A={55,145,91},B={39,126,78},C={31,106,66},D={24,86,56},
  a={105,153,87},b={92,136,77},c={79,120,71},d={66,103,62},
  e={201,164,96},f={186,152,89},g={168,138,81},h={151,123,72},

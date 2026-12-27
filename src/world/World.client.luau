@@ -17,73 +17,57 @@ end
 local loading=label(overlay,"Gerando terreno...",UDim2.fromScale(.9,.3),UDim2.fromScale(.05,.35),26)
 local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
-local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); healthBox.Position=UDim2.fromOffset(12,52); healthBox.BackgroundColor3=Color3.fromRGB(42,29,29); healthBox.Parent=gui
-local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(162,65,49); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
-local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2; healthText.AutoLocalize=false
-local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
-local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(173,118,51); hungerFill.Parent=hungerBox
-local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2; hungerText.AutoLocalize=false
-local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
-local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(68,126,155); manaFill.Parent=manaBox
-local manaText=label(manaBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); manaText.ZIndex=2
-
-for _,spec in ipairs({{healthBox,healthText,"heart"},{hungerBox,hungerText,"food"},{manaBox,manaText,"mana"}}) do
- local box,text=spec[1],spec[2]
- box.BorderSizePixel=0
- text.Position=UDim2.fromOffset(18,0); text.Size=UDim2.new(1,-20,1,0)
- UI.vitalIcon(box,spec[3])
-end
-
--- The numbers update immediately. A light strip marks the amount just lost
--- or gained. Reuse the same strip and let small passive ticks pass quietly.
-local function meter(fill,text,loss,gain)
- local strip=Instance.new("Frame")
- strip.Name="Change"; strip.BackgroundColor3=loss; strip.BorderSizePixel=0
- strip.Size=UDim2.fromScale(0,1); strip.ZIndex=1; strip.Parent=fill.Parent
- fill.ZIndex=2; text.ZIndex=3; text.TextStrokeTransparency=.63
- UI.rule(fill,UDim2.new(0,0,1,-2),UDim2.new(1,0,0,2),UI.ink,2).BackgroundTransparency=.55
- local last,animation
- return function(fraction,reset)
-  if last==fraction and not reset then return end
-  local delta=fraction-(last or fraction)
-  last=fraction
-  local size=UDim2.fromScale(fraction,1)
-  if animation then animation:Cancel(); animation=nil end
-  if reset or math.abs(delta)<.015 or not fill.Parent.Visible or GuiService.ReducedMotionEnabled then
-   fill.Size=size; strip.Size=size
-  elseif delta<0 then
-   strip.BackgroundColor3=loss
-   fill.Size=size
-   animation=Motion.tween(strip,.53,{Size=size})
-  else
-   strip.BackgroundColor3=gain
-   strip.Size=size
-   animation=Motion.tween(fill,.32,{Size=size})
+-- Ten symbols always span the current maximum. Numeric values remain exact.
+local function meter(kind,y)
+ local box=Instance.new("Frame"); box.Name=kind; box.BackgroundColor3=UI.ink
+ box.BackgroundTransparency=.13; box.BorderSizePixel=0; box.Position=UDim2.fromOffset(12,y)
+ box.Size=UDim2.fromOffset(246,24); box.Parent=gui
+ local text=label(box,"",UDim2.new(0,68,1,0),UDim2.new(1,-73,0,0),14)
+ text.AutoLocalize=false; text.TextXAlignment=Enum.TextXAlignment.Right
+ local symbols={}
+ for i=1,10 do
+  local art,paint=UI.sprite(box,kind)
+  symbols[i]={art=art,paint=paint}
+ end
+ local function layout()
+  local small=box.AbsoluteSize.Y<21
+  local step=if small then math.clamp(math.floor((box.AbsoluteSize.X-66)/10),7,10) else 17
+  local side=if small then step-1 else 14
+  for i,v in ipairs(symbols) do
+   v.art.Size=UDim2.fromOffset(side,side)
+   v.art.Position=UDim2.new(0,5+math.floor((i-.5)*step),.5,0)
   end
  end
+ box:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout); layout()
+ local last
+ return box,text,function(fraction,reset)
+  local amount=math.ceil(math.clamp(fraction,0,1)*70)
+  for i,v in ipairs(symbols) do v.paint(math.clamp(amount-(i-1)*7,0,7)) end
+  if last and not reset and last-fraction>.04 and not GuiService.ReducedMotionEnabled then
+   box.BackgroundColor3=Color3.fromRGB(97,44,59)
+   Motion.tween(box,.32,{BackgroundColor3=UI.ink})
+  end
+  last=fraction
+ end
 end
-local healthMeter=meter(healthFill,healthText,Color3.fromRGB(255,177,111),Color3.fromRGB(147,206,117))
-local hungerMeter=meter(hungerFill,hungerText,Color3.fromRGB(224,130,61),Color3.fromRGB(246,215,117))
-local manaMeter=meter(manaFill,manaText,Color3.fromRGB(139,216,248),Color3.fromRGB(146,224,228))
+local healthBox,healthText,healthMeter=meter("heart",52)
+local hungerBox,hungerText,hungerMeter=meter("food",80)
+local manaBox,manaText,manaMeter=meter("mana",108)
 local function drawMana()
+ local maximum=player:GetAttribute("MaxMana") or 50
  local n=player:GetAttribute("WildsMana") or 50
- manaMeter(math.clamp(n/50,0,1)); manaText.Text=string.format("%.0f / 50",n)
+ manaMeter(math.clamp(n/maximum,0,1)); manaText.Text=string.format("%.0f / %d",n,maximum)
  manaBox.Visible=healthBox.Visible and player:GetAttribute("WildsManaUnlocked")==true
 end
-player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
-local poisonText=label(gui,"Envenenado",UDim2.fromOffset(146,18),UDim2.fromOffset(12,136),12); poisonText.TextColor3=Color3.fromRGB(155,232,96); poisonText.Visible=false
-poisonText:GetPropertyChangedSignal("Visible"):Connect(function()
- if not poisonText.Visible then return end
- poisonText.TextColor3=Color3.fromRGB(232,255,172)
- Motion.tween(poisonText,.7,{TextColor3=Color3.fromRGB(155,232,96)})
-end)
+player:GetAttributeChangedSignal("MaxMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
 local function drawHunger()
+ local maximum=player:GetAttribute("MaxHunger") or 20
  local h=player:GetAttribute("WildsHunger") or 20
- hungerMeter(math.clamp(h/20,0,1))
- hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(173,118,51)
- hungerText.Text=string.format("%.0f / 20",h)
+ hungerMeter(math.clamp(h/maximum,0,1))
+ hungerText.TextColor3=if h<5 then Color3.fromRGB(255,148,118) else UI.cream
+ hungerText.Text=string.format("%.0f / %d",h,maximum)
 end
-player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
+player:GetAttributeChangedSignal("MaxHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
 local function health(c)
  local h=c:WaitForChild("Humanoid",10); if not h then return end
  local initial=true
@@ -98,6 +82,71 @@ end
 player.CharacterAdded:Connect(health); if player.Character then task.spawn(health,player.Character) end
 local UIS=game:GetService("UserInputService")
 local Language=require(RS:WaitForChild("Language"))
+do
+ local Food=require(RS:WaitForChild("FoodRules"))
+ local px=UDim2.fromOffset
+ local badges={}
+ local selected,expires
+ local tip=Instance.new("Frame")
+ tip.Name="EffectDetails"; tip.Size=px(228,80); tip.ZIndex=9
+ tip.BackgroundColor3=UI.paper; tip.BorderSizePixel=0; tip.Visible=false; tip.Parent=gui
+ local title=label(tip,"",px(212,24),px(8,3),15)
+ title.TextColor3=UI.brass; title.ZIndex=10; title.TextXAlignment=Enum.TextXAlignment.Left
+ local description=label(tip,"",px(212,48),px(8,26),13)
+ description.Font=UI.body; description.ZIndex=10; description.TextXAlignment=Enum.TextXAlignment.Left
+ local function make(id,glyph,color,sign)
+  local b=Instance.new("TextButton")
+  b.Name=id; b.Text=""; b.Size=px(40,32); b.ZIndex=6
+  b.BackgroundColor3=color; b.Visible=false; b.BorderSizePixel=0; b.Parent=gui
+  local icon=UI.vitalIcon(b,glyph); icon.Position=UDim2.new(0,5,.5,-1); icon.ZIndex=7
+  for _,pixel in ipairs(icon:GetChildren()) do pixel.ZIndex=7 end
+  local symbol=label(b,sign,px(18,26),px(20,1),18); symbol.ZIndex=8
+  local timer=Instance.new("Frame"); timer.BackgroundColor3=UI.brass; timer.BorderSizePixel=0
+  timer.Position=UDim2.new(0,0,1,-3); timer.ZIndex=7; timer.Parent=b
+  badges[id]={button=b,timer=timer}
+  b.Activated:Connect(function()
+   selected=if selected==id then nil else id
+   expires=os.clock()+5
+  end)
+ end
+ make("Meal","food",UI.moss,"+")
+ make("Potion","flask",Color3.fromHex("873F65"),"−")
+ make("Cold","snowflake",Color3.fromHex("296F99"),"−")
+ make("Poison","skull",Color3.fromHex("52752D"),"−")
+ local function update()
+  local now=workspace:GetServerTimeNow()
+  local meal=Food.meals[player:GetAttribute("Meal")]
+  local active={}
+  local function add(id,source,untilKey,duration,name,info)
+   local finish=source and source:GetAttribute(untilKey)
+   local entry=badges[id]
+   entry.button.Visible=healthBox.Visible and finish~=nil and finish>now
+   if not entry.button.Visible then return end
+   local start=source:GetAttribute(id.."At") or finish-duration
+   entry.timer.Size=UDim2.new(math.clamp((finish-now)/(if id=="Potion" then math.max(.01,finish-start) else duration),0,1),0,0,3)
+   table.insert(active,{id=id,start=start,left=math.ceil(finish-now),name=name,info=info})
+  end
+  add("Meal",meal and player,"MealUntil",120,if meal then Language.text(meal.name).." +"..meal.percent.."%" else "","Regeneração de vida e mana, velocidade de ataque e movimento, altura do pulo.")
+  add("Potion",player,"PotionUntil",60,Language.text("Enjoo de poção"),"Impede beber poções de cura e de mana.")
+  add("Cold",player,"ColdUntil",10,Language.text("Com frio"),"Movimento 30% mais lento. Pule para sair do buraco.")
+  add("Poison",player.Character,"WildsPoisonUntil",5,Language.text("Envenenado"),"Você perde 1 de vida por segundo.")
+  table.sort(active,function(a,b) return a.start<b.start end)
+  local bar=if manaBox.Visible then manaBox else hungerBox
+  local x,y=bar.Position.X.Offset,bar.Position.Y.Offset+bar.Size.Y.Offset+5
+  local open=false
+  for i,e in ipairs(active) do
+   badges[e.id].button.Position=px(x+(i-1)*44,y)
+   if selected==e.id and os.clock()<expires then
+    open=true; tip.Position=px(x,y+36)
+    title.Text=string.format("%s   %d:%02d",e.name,math.floor(e.left/60),e.left%60)
+    description.Text=Language.text(e.info)
+   end
+  end
+  tip.Visible=open
+  if not open then selected=nil end
+ end
+ task.spawn(function() while gui.Parent do update(); task.wait(.1) end end)
+end
 local Teleport=game:GetService("TeleportService")
 local menuOpen,settingsOpen,waiting=false,false,false
 local showTitle=not UIS.TouchEnabled
@@ -122,10 +171,8 @@ local shade=Instance.new("Frame"); shade.Name="PauseOverlay"; shade.Size=UDim2.f
 shade.BackgroundTransparency=.3; shade.Active=true; shade.Visible=false; shade.ZIndex=20; shade.Parent=gui
 local panel=Instance.new("Frame"); panel.AnchorPoint=Vector2.new(.5,.5); panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.78,.88); panel.BackgroundColor3=UI.paper; panel.ZIndex=21; panel.Parent=shade; round(panel,10)
-UI.rule(panel,UDim2.fromOffset(0,0),UDim2.new(1,0,0,3),UI.brass,22)
 local limit=Instance.new("UISizeConstraint"); limit.MaxSize=Vector2.new(390,354); limit.Parent=panel
-local outline=Instance.new("UIStroke"); outline.Color=UI.edge; outline.Thickness=1.7; outline.Parent=panel
-local heading=label(panel,"Pausa",UDim2.new(1,-22,.15,0),UDim2.fromOffset(11,3),25); heading.ZIndex=22; heading.Font=UI.title; heading.TextColor3=UI.brass; heading.TextXAlignment=Enum.TextXAlignment.Left
+local heading=label(panel,"Pausa",UDim2.new(1,-22,.15,0),UDim2.fromOffset(11,3),25); heading.ZIndex=22; heading.Font=UI.title; heading.TextColor3=UI.cream; heading.TextXAlignment=Enum.TextXAlignment.Left
 local sub=label(panel,"O mundo continua ativo enquanto este menu está aberto.",UDim2.new(1,-24,.12,0),UDim2.new(0,12,.14,0),11); sub.ZIndex=22
 local actions=Instance.new("Frame"); actions.Size=UDim2.new(1,-28,.63,0); actions.Position=UDim2.new(0,14,.27,0); actions.BackgroundTransparency=1; actions.ZIndex=22; actions.Parent=panel
 local resume=button(actions,"Continuar",UDim2.new(1,0,.22,0),UDim2.fromScale(0,0),UI.moss)
@@ -221,11 +268,10 @@ local function mobileLayout()
  if not UIS.TouchEnabled then return end
  local size=gui.AbsoluteSize; local v=HUD.mobile(size.X,size.Y)
  for i,box in ipairs({healthBox,hungerBox,manaBox}) do
-  box.Size=UDim2.fromOffset(v.barWidth,v.barHeight)
+  box.Size=UDim2.fromOffset(math.clamp(math.floor(size.X*.45),136,166),v.barHeight)
   box.Position=UDim2.fromOffset(8,v.barTop+(i-1)*(v.barHeight+v.barGap))
  end
- for _,label in ipairs({healthText,hungerText,manaText}) do label.TextSize=v.font end
- poisonText.Size=UDim2.fromOffset(v.barWidth,15); poisonText.Position=UDim2.fromOffset(8,v.barTop+3*(v.barHeight+v.barGap)); poisonText.TextSize=10
+ for _,label in ipairs({healthText,hungerText,manaText}) do label.TextSize=math.max(11,v.font) end
  header.Size=UDim2.new(.43,0,0,22); header.Position=UDim2.new(.285,0,0,4); header.TextSize=11; header.TextWrapped=false; header.TextTruncate=Enum.TextTruncate.AtEnd
  pause.TextSize=17; notice.TextSize=11; saveStatus.TextSize=10
 end
@@ -246,7 +292,7 @@ local names={Small="Pequeno",Medium="Médio",Large="Grande"}
 local function refresh()
 	local n=workspace:GetAttribute("WorldName") or "Blank Wilds"
 	local s=names[workspace:GetAttribute("WorldSize")] or ""
-	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then "Cavernas" else s)
+	header.Text=if UIS.TouchEnabled then n else n.."\n"..(if player:GetAttribute("WildsLayer")=="deep" then "Cavernas Profundas" elseif player:GetAttribute("WildsLayer")=="cave" then (if player:GetAttribute("TropicalCave") then "Cavernas Tropicais" elseif player:GetAttribute("SandstoneCave") then "Cavernas de Arenito" elseif player:GetAttribute("FrozenCave") then "Cavernas Gélidas" else "Cavernas") else s)
 	loading.Text=n.."\n"..(workspace:GetAttribute("GenerationStatus") or "Gerando terreno...")
 	local err=workspace:GetAttribute("GenerationError")
 	if err then loading.Text ..= "\n\n"..err; loading.TextSize=15 else loading.TextSize=26 end
@@ -254,7 +300,7 @@ local function refresh()
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen")
  header.Visible=showTitle and not player:GetAttribute("WildsKingHUD") and not overlay.Visible and not blocked and not menuOpen
  healthBox.Visible=not overlay.Visible and not menuOpen and not blocked and workspace:GetAttribute("WorldReady")==true
- hungerBox.Visible=healthBox.Visible; drawMana(); poisonText.Visible=healthBox.Visible and player.Character~=nil and (player.Character:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow()
+ hungerBox.Visible=healthBox.Visible; drawMana()
  pause.Visible=not overlay.Visible and not blocked
  notice.Visible=not blocked and not menuOpen
  saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and not UIS.TouchEnabled and saveStatus.Text~="Salvo" and saveStatus.Text~="Saved"
@@ -280,17 +326,23 @@ local Visibility=require(RS:WaitForChild("VisibilityRules"))
 local Run=game:GetService("RunService")
 player.CameraMinZoomDistance=Visibility.CameraMin
 player.CameraMaxZoomDistance=Visibility.CameraMax
+-- Preserve the separate catacomb lighting. Cave navigation relies on equipment.
 local lamp
 local function caveLight()
- local which=player:GetAttribute("WildsLayer") or "surface"
- local deep=which=="deep"; local below=which~="surface"
  if lamp then lamp:Destroy(); lamp=nil end
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- if below and root then
-  lamp=Instance.new("PointLight"); lamp.Name="CaveVision"; lamp.Color=if deep then Color3.fromRGB(152,197,255) else Color3.fromRGB(187,199,205); lamp.Brightness=if deep then 1.8 else 1.25; lamp.Range=if deep then 60 else 40; lamp.Shadows=false; lamp.Parent=root
+ if player:GetAttribute("WildsCatacomb") and root then
+  lamp=Instance.new("PointLight")
+  lamp.Name="CaveVision"
+  lamp.Color=Color3.fromRGB(187,199,205)
+  lamp.Brightness=1.25
+  lamp.Range=40
+  lamp.Shadows=false
+  lamp.Parent=root
  end
  refresh()
 end
+player:GetAttributeChangedSignal("WildsCatacomb"):Connect(caveLight)
 local sky=Lighting:FindFirstChildOfClass("Sky")
 if not sky then sky=Instance.new("Sky"); sky.Name="WildsSky"; sky.Parent=Lighting end
 sky.StarCount=3000; sky.MoonAngularSize=0; sky.CelestialBodiesShown=false
@@ -311,6 +363,29 @@ end
 atmosphere.Parent=Lighting
 local fogStart,fogEnd=Visibility.SurfaceStart,Visibility.CaveEnd
 local density=if supportsStart then .58 else .26
+-- Fog does not cover the sky behind gaps in streamed terrain. Enclose
+-- the camera just beyond the opaque distance with six local black faces.
+local backdrop=Instance.new("Model")
+backdrop.Name="CaveBackground"
+local function face(size,offset)
+ local part=Instance.new("Part")
+ part.Anchored=true
+ part.CanCollide=false
+ part.CanTouch=false
+ part.CanQuery=false
+ part.CastShadow=false
+ part.Material=Enum.Material.Neon
+ part.Color=Color3.new(0,0,0)
+ part.Size=size
+ part.Position=offset
+ part.Parent=backdrop
+end
+for _,d in ipairs({-1,1}) do
+ face(Vector3.new(1,514,514),Vector3.new(256*d,0,0))
+ face(Vector3.new(514,1,514),Vector3.new(0,256*d,0))
+ face(Vector3.new(514,514,1),Vector3.new(0,0,256*d))
+end
+backdrop.WorldPivot=CFrame.new()
 local lastLayer
 local function visibility(dt)
  local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
@@ -326,10 +401,16 @@ local function visibility(dt)
    clearance=math.max(0,sample.Y-Vector2.new(root.Position.X-sample.X,root.Position.Z-sample.Z).Magnitude)
   end
  end
+ if below and camera then
+  backdrop:PivotTo(CFrame.new(camera.CFrame.Position))
+  if backdrop.Parent~=workspace then backdrop.Parent=workspace end
+ elseif backdrop.Parent then
+  backdrop.Parent=nil
+ end
  if lastLayer~=which then
   atmosphere.Parent=if below then nil else Lighting
   if below then
-   Lighting.FogColor=if deep then Color3.fromRGB(19,31,51) else Color3.new(0,0,0)
+   Lighting.FogColor=Color3.new(0,0,0)
    fogStart,fogEnd=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
    Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
   else
@@ -341,7 +422,9 @@ local function visibility(dt)
  local alpha=1-math.exp(-dt*1.8)
  if below then
   local a,b=(if deep then Visibility.deep else Visibility.cave)(clearance,offset)
-  fogStart+=(a-fogStart)*alpha; fogEnd+=(b-fogEnd)*alpha
+  -- Contract immediately at stream boundaries and expand gradually.
+  fogEnd=math.min(b,fogEnd+(b-fogEnd)*alpha)
+  fogStart=math.min(a,fogStart+(a-fogStart)*alpha)
   Lighting.FogEnd=fogEnd; Lighting.FogStart=fogStart
  else
   local start,target=Visibility.surface(clearance,offset)
@@ -372,19 +455,42 @@ local frames={
 local stamp=os.clock(); local elapsed=workspace:GetAttribute("WildsElapsed") or 0
 workspace:GetAttributeChangedSignal("WildsElapsed"):Connect(function() elapsed=workspace:GetAttribute("WildsElapsed") or 0; stamp=os.clock() end)
 local function lighting()
- local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65) else 0)
+ local seconds=elapsed+(if workspace:GetAttribute("WorldReady") then math.min(os.clock()-stamp,.65)*(workspace:GetAttribute("WildsTimeRate") or 1) else 0)
  local hour=Cycle.hour(seconds)
- Lighting.ClockTime=hour
  local which=if player:GetAttribute("WildsCatacomb") then "catacomb" else (player:GetAttribute("WildsLayer") or "surface")
  local deep=which=="deep"; local below=which~="surface"
+ Lighting.ClockTime=if which=="cave" or deep then frames[1][1] else hour
  -- Suppress the default moon disk at night (and all celestial bodies underground).
  -- Preserve the visible sun during the day; sky stars and the lighting cycle are independent.
  local showSun=not below and hour>=5.5 and hour<=18.5
  if sky.CelestialBodiesShown~=showSun then sky.CelestialBodiesShown=showSun end
  if below then
-  Lighting.Ambient=if deep then C(71,91,129) else C(28,30,34); Lighting.OutdoorAmbient=if deep then C(40,58,89) else C(19,23,27); Lighting.Brightness=if deep then 1.25 else .75; Lighting.ExposureCompensation=if deep then -.08 else -.35
-  Lighting.ColorShift_Top=C(0,0,0); rays.Enabled=false
-  Lighting.FogColor=if deep then C(19,31,51) else C(0,0,0)
+  local lush=which=="cave" and player:GetAttribute("TropicalCave")
+  Lighting.FogColor=if lush then C(14,35,18) elseif which=="cave" and player:GetAttribute("SandstoneCave") then C(35,19,12) else C(0,0,0)
+  Lighting.ColorShift_Top=C(0,0,0)
+  rays.Enabled=false
+  if lush then
+   Lighting.Ambient=C(35,52,32)
+   Lighting.OutdoorAmbient=C(44,63,39)
+   Lighting.Brightness=.58
+   Lighting.ExposureCompensation=-.22
+  elseif which=="cave" and player:GetAttribute("SandstoneCave") then
+   Lighting.Ambient=C(44,31,24)
+   Lighting.OutdoorAmbient=C(51,37,29)
+   Lighting.Brightness=.52
+   Lighting.ExposureCompensation=-.29
+  elseif which=="catacomb" then
+   Lighting.Ambient=C(28,30,34)
+   Lighting.OutdoorAmbient=C(19,23,27)
+   Lighting.Brightness=.75
+   Lighting.ExposureCompensation=-.35
+  else
+   local midnight=frames[1]
+   Lighting.Ambient=midnight[2]
+   Lighting.OutdoorAmbient=midnight[3]
+   Lighting.Brightness=midnight[4]
+   Lighting.ExposureCompensation=midnight[5]
+  end
   return
  end
  local a,b=frames[1],frames[#frames]
@@ -405,6 +511,9 @@ local function lighting()
  atmosphere.Offset=.035
 
 end
+player:GetAttributeChangedSignal("TropicalCave"):Connect(refresh)
+player:GetAttributeChangedSignal("SandstoneCave"):Connect(refresh)
+player:GetAttributeChangedSignal("FrozenCave"):Connect(refresh)
 player:GetAttributeChangedSignal("WildsLayer"):Connect(function() caveLight(); lighting() end)
 player:GetAttributeChangedSignal("WildsCatacomb"):Connect(lighting)
 player.CharacterAdded:Connect(function(c) task.spawn(function() c:WaitForChild("HumanoidRootPart",10); caveLight(); lighting() end) end)
@@ -414,5 +523,4 @@ Language.bind(gui)
 -- The main world name is preserved; only its second-line label is localized.
 
 -- Status uses a single lightweight timer, not a new per-effect loop.
-task.spawn(function() while gui.Parent do local c=player.Character; poisonText.Visible=healthBox.Visible and c~=nil and (c:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow(); task.wait(.15) end end)
 

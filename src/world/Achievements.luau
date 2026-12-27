@@ -14,6 +14,9 @@ end
 function A.add(p,saved,inventory,cartography)
  local state=Rules.new(saved)
  states[p]=state
+ for _,slot in pairs(inventory and inventory.slots or {}) do
+  if slot and slot.id=="fisher_book" then state.progress.angler_fisher_book=1 end
+ end
  if not workspace:GetAttribute("WildsFreeWorld") then Rules.restoreExtras(state,inventory,cartography) end
  Account.enter(p,state.earned)
  local done={}
@@ -36,6 +39,37 @@ function A.record(p,id,amount)
    for _,earned in ipairs(extra) do table.insert(new,earned) end
   end
  end
+ if changed then send(p,new) end
+end
+function A.claimBook(p)
+ local state=states[p]
+ if not state or state.progress.angler_fisher_book==1 then return false end
+ state.progress.angler_fisher_book=1
+ return true
+end
+function A.journal(p)
+ local seen={fisher_book=true}
+ local state=states[p]
+ if state then
+  for key,value in pairs(state.progress) do
+   local id=key:match("^angler_(.+)$")
+   if id and value>0 then seen[id]=true end
+  end
+ end
+ return seen
+end
+function A.catch(p,item,zone,tier)
+ local ledger=states[p]
+ if ledger then ledger.progress["angler_"..(if item=="chest" then zone.."_chest" else item)]=1 end
+ local state=states[p]
+ if not state or workspace:GetAttribute("WildsFreeWorld") then return end
+ if item=="chest" then A.record(p,"fish_chest"); return end
+ if not tier then A.record(p,"fish_weapon"); return end
+ A.record(p,"first_fish")
+ A.record(p,"fish_25")
+ if tier==4 then A.record(p,"fish_legend") end
+ if zone=="cave" or zone=="grotto" then A.record(p,"fish_cave") end
+ local changed,new=Rules.fished(state,zone)
  if changed then send(p,new) end
 end
 function A.outfit(p,gear)

@@ -15,6 +15,7 @@ function P.init(record,onDirty)
  if type(d)~="table" then d={} end
  d.craters=d.craters or {}; d.sacred=d.sacred or {}
  record.forestKing=d; data=d; dirty=onDirty; worldRecord=record
+ workspace:SetAttribute("KingDefeated",next(d.sacred)~=nil)
  local changed=false
  for _,rec in pairs(d.sacred) do
   if rec.fruitAt==nil then rec.fruitAt=(record.worldTime or 0)+Cycle.Day; changed=true end
@@ -91,11 +92,16 @@ function P.decorate(cx,cz,entry)
     query.FilterDescendantsInstances=exclusions
     local safe=true
     for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos+V(0,8,0)),V(5.2,16,5.2),query)) do if part.CanCollide then safe=false; break end end
-    if Rewards.restore(rec,safe,workspace:GetServerTimeNow(),{pos.X,pos.Y,pos.Z}) then at=pos; dirty() end
+    if Rewards.restore(rec,safe,workspace:GetServerTimeNow(),{pos.X,pos.Y,pos.Z}) then at=pos; require(script.Parent.MapSites).tree(id,rec); dirty() end
    end
   end
   if not rec.felled and math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
    local m=Instance.new("Model"); m.Name="SacredTree_"..id; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m:SetAttribute("SacredTree",true); m:SetAttribute("Born",rec.born); m:SetAttribute("FruitAt",rec.fruitAt); m:SetAttribute("FruitTaken",rec.fruitTaken==true); m:SetAttribute("TreeHealth",72)
+   local owners={}
+   for uid in pairs(rec.rewards or {}) do table.insert(owners,uid) end
+   table.sort(owners)
+   m:SetAttribute("FruitOwners",table.concat(owners,","))
+   for uid in pairs(rec.fruitClaims or {}) do m:SetAttribute("Picked_"..uid,true) end
    local root=part(m,"SacredRoot",V(4.8,16,4.8),CFrame.new(at+V(0,8,0)),Color3.fromRGB(192,161,108),Enum.Material.Wood)
    root.Transparency=1; root.CanCollide=true; root.CanQuery=true; root.PivotOffset=CFrame.new(0,-8,0); m.PrimaryPart=root; m.Parent=folder
    game:GetService("CollectionService"):AddTag(m,"WildsSacredTree")
@@ -111,7 +117,9 @@ function P.crater(id,at,entries)
  end
 end
 function P.victory(id,at,entry,weapon,personal)
+ workspace:SetAttribute("KingDefeated",true)
  if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65,fruitAt=elapsed()+3.65+7+Cycle.Day,weapon=Rewards.weapon(Items,weapon),rewards=personal or {},rewardRevision=Rewards.Revision}; dirty() end
+ require(script.Parent.MapSites).tree(id,data.sacred[id])
  data.active=nil; dirty()
  -- The marker is created after the death pose; saved sites also restore on chunk load.
  task.delay(3.65,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)
@@ -125,15 +133,22 @@ function P.lookup(model)
  return rec,id
 end
 function P.ripe(rec) return not rec.fruitTaken and elapsed()>=(rec.fruitAt or math.huge) end
-function P.harvest(model)
+function P.harvest(model,player)
  local rec=P.lookup(model)
  if not rec or not P.ripe(rec) then return false end
+ if next(rec.rewards or {}) then
+  local id=tostring(player.UserId)
+  rec.fruitClaims=rec.fruitClaims or {}
+  if not rec.rewards[id] or rec.fruitClaims[id] then return false end
+  rec.fruitClaims[id]=true; model:SetAttribute("Picked_"..id,true)
+  for uid in pairs(rec.rewards) do if not rec.fruitClaims[uid] then dirty(); return true end end
+ end
  rec.fruitTaken=true; model:SetAttribute("FruitTaken",true); dirty(); return true
 end
 function P.fell(model)
  local rec,id=P.lookup(model)
  if not rec then return nil end
- rec.felled=true; model:SetAttribute("FellingAt",workspace:GetServerTimeNow()); dirty()
+ rec.felled=true; require(script.Parent.MapSites).tree(id,rec); model:SetAttribute("FellingAt",workspace:GetServerTimeNow()); dirty()
  return rec,id
 end
 return P

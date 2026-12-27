@@ -64,6 +64,13 @@ jobs:
           /tmp/lune-bin/lune run tests/tree_bits.luau
           /tmp/lune-bin/lune run tests/cave_layout.luau
           /tmp/lune-bin/lune run tests/crafting.luau
+          /tmp/lune-bin/lune run tests/progression.luau
+          /tmp/lune-bin/lune run tests/fishing.luau
+          /tmp/lune-bin/lune run tests/fishing_motion.luau
+          /tmp/lune-bin/lune run tests/fish_trophies.luau
+          /tmp/lune-bin/lune run tests/ice_fishing.luau
+          /tmp/lune-bin/lune run tests/potions.luau
+          /tmp/lune-bin/lune run tests/fishing_polish.luau
           /tmp/lune-bin/lune run tests/furnace.luau
           /tmp/lune-bin/lune run tests/forest_king_motion.luau
           /tmp/lune-bin/lune run tests/character_gait.luau
@@ -72,6 +79,8 @@ jobs:
           /tmp/lune-bin/lune run tests/fists_motion.luau
           /tmp/lune-bin/lune run tests/crypt_entrance.luau
           /tmp/lune-bin/lune run tests/desert_regression.luau
+          /tmp/lune-bin/lune run tests/frontier.luau
+          /tmp/lune-bin/lune run tests/relics.luau
           /tmp/lune-bin/lune run deploy/capture_construction_catalog.luau --test-colliders
           python3 tests/check_construction_bank.py
       - name: Install Rojo

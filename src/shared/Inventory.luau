@@ -13,7 +13,7 @@ function Inventory.new(catalog,saved)
     local id=if catalog.resolve then catalog.resolve(s.id) else s.id
     local d=catalog.Definitions[id]
     assert(d and type(s.n)=="number" and s.n%1==0 and s.n>=1 and s.n<=d.max,"Invalid saved item")
-    inv.slots[i]={id=id,n=s.n}
+    inv.slots[i]={id=id,n=s.n,temporary=if s.temporary==true and (id=="starter_sword" or id=="starter_pickaxe" or id=="starter_axe") then true else nil,favorite=if s.favorite==true then true else nil}
    end
   end
   if type(saved.gear)=="table" then
@@ -47,7 +47,7 @@ end
 function Inventory.move(catalog,inv,a,b,split)
  if not catalog.validIndex(a,inv) or not catalog.validIndex(b,inv) or a==b then return false end
  local s,t=inv.slots[a],inv.slots[b]
- if not s then return false end
+ if not s or s.temporary or (t and t.temporary) then return false end
  local max=catalog.Definitions[s.id].max
  if split then
   if s.n<2 or (t and t.id~=s.id) then return false end
@@ -58,6 +58,7 @@ function Inventory.move(catalog,inv,a,b,split)
  elseif t and t.id==s.id and max>1 then
   local n=math.min(s.n,max-t.n)
   if n<=0 then return false end
+  if s.favorite then t.favorite=true end
   t.n+=n; s.n-=n
   if s.n==0 then inv.slots[a]=false end
  else inv.slots[a],inv.slots[b]=t,s end
@@ -102,12 +103,12 @@ function Inventory.defense(catalog,inv)
   local d=id and catalog.Definitions[id]
   if d and d.slot==key then total+=d.defense or 0 end
  end
- return math.clamp(total,0,.8)
+ return total
 end
 function Inventory.take(catalog,inv,i)
  if not catalog.validIndex(i,inv) then return nil end
  local s=inv.slots[i]
- if not s then return nil end
+ if not s or s.favorite or s.temporary then return nil end
  inv.slots[i]=false; inv.revision+=1
  return s
 end
@@ -118,18 +119,28 @@ function Inventory.select(inv,i)
 end
 function Inventory.amount(inv,id)
  local n=0
- for _,s in ipairs(inv.slots) do if s and s.id==id then n+=s.n end end
+ for _,s in ipairs(inv.slots) do if s and not s.temporary and s.id==id then n+=s.n end end
  return n
 end
 function Inventory.consume(inv,id,n)
  if type(n)~="number" or n<=0 or n%1~=0 or Inventory.amount(inv,id)<n then return false end
- for i,s in ipairs(inv.slots) do if s and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
+ for i,s in ipairs(inv.slots) do if s and not s.temporary and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
  inv.revision+=1; return true
+end
+-- Simulate the whole exchange first. A payment can free the only slot.
+function Inventory.barter(catalog,inv,offer)
+ local trial={slots={},revision=inv.revision}
+ for i,s in ipairs(inv.slots) do trial.slots[i]=if s then table.clone(s) else false end
+ if not Inventory.consume(trial,offer[1],offer[2]) then return false,"Materiais insuficientes." end
+ if Inventory.add(catalog,trial,offer[3],offer[4])~=offer[4] then return false,"Inventário cheio." end
+ inv.slots=trial.slots; inv.revision=trial.revision
+ return true
 end
 -- Coal and charcoal are interchangeable only as crafting ingredients.
 function Inventory.recipeAmount(inv,id)
- if id=="coal" or id=="charcoal" then return Inventory.amount(inv,"coal")+Inventory.amount(inv,"charcoal") end
- return Inventory.amount(inv,id)
+ local extra=inv.nearby or {}
+ if id=="coal" or id=="charcoal" then return Inventory.amount(inv,"coal")+Inventory.amount(inv,"charcoal")+(extra.coal or 0)+(extra.charcoal or 0) end
+ return Inventory.amount(inv,id)+(extra[id] or 0)
 end
 function Inventory.recipeVisible(inv,recipe)
  for id in pairs(recipe.cost) do if Inventory.recipeAmount(inv,id)>0 then return true end end
@@ -137,7 +148,7 @@ function Inventory.recipeVisible(inv,recipe)
 end
 function Inventory.canCraft(catalog,inv,recipe)
  local draft=Inventory.new(catalog,inv)
- return Inventory.craft(catalog,draft,recipe)==true
+ return Inventory.craft(catalog,draft,recipe,inv.nearby)==true
 end
 function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
  local near=recipe.station=="hand" or stations[recipe.station]==true
@@ -145,26 +156,32 @@ function Inventory.recipeStatus(catalog,inv,recipe,stations,showUnavailable)
  local ok=Inventory.canCraft(catalog,inv,recipe)
  return ok or showUnavailable==true,ok
 end
-function Inventory.craft(catalog,inv,recipe)
- local cost={}
+-- Plan withdrawals without touching a chest until the output fits the bag.
+function Inventory.craft(catalog,inv,recipe,nearby,deferOutput)
+ local cost,withdraw={},{}
  for id,n in pairs(recipe.cost) do
   local key=if id=="charcoal" then "coal" else id
   cost[key]=(cost[key] or 0)+n
  end
- for id,n in pairs(cost) do if Inventory.recipeAmount(inv,id)<n then return false,"Materiais insuficientes." end end
  local draft=Inventory.new(catalog,inv)
  for id,n in pairs(cost) do
-  -- Prefer charcoal to conserve mined coal. Allow a single recipe to mix both stacks.
-  if id=="coal" then
-   local use=math.min(n,Inventory.amount(draft,"charcoal"))
-   if use>0 then Inventory.consume(draft,"charcoal",use); n-=use end
+  local choices=if id=="coal" then {"charcoal","coal"} else {id}
+  for _,k in ipairs(choices) do
+   local use=math.min(n,Inventory.amount(draft,k))
+   if use>0 then Inventory.consume(draft,k,use); n-=use end
   end
-  if n>0 and not Inventory.consume(draft,id,n) then return false,"Materiais insuficientes." end
+  if nearby and n>0 then
+   for _,k in ipairs(choices) do
+    local use=math.min(n,nearby[k] or 0)
+    if use>0 then withdraw[k]=use; n-=use end
+   end
+  end
+  if n>0 then return false,"Materiais insuficientes." end
  end
  local count=recipe.count or 1
- if Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end
+ if not deferOutput and Inventory.add(catalog,draft,recipe.output,count)~=count then return false,"Inventário cheio." end
  inv.slots=draft.slots; inv.revision+=1
- return true
+ return true,nil,withdraw
 end
 function Inventory.rewardEligible(drop,userId)
  return drop.rewardOwner==nil or drop.rewardOwner==userId

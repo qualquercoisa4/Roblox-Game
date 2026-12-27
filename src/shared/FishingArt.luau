@@ -97,16 +97,22 @@ function Art.make(kind,icon,make)
   for i=1,6 do
    local b=V(0,.54+i*.69,-.022*i*i)
    local r=.18-i*.019
-   link(m,a,b,r,col)
-   piece(m,"Guide",V(r+.06,.085,r+.06),C(b),if i%2==0 then gold else ink)
+   local shaft=link(m,a,b,r,col)
+   local guide=piece(m,"Guide",V(r+.06,.085,r+.06),C(b),if i%2==0 then gold else ink)
+   shaft:SetAttribute("RodJoint",i)
+   guide:SetAttribute("RodJoint",i)
+   if i==6 then
+    local tip=Instance.new("Attachment"); tip.Name="LineTip"; tip.Parent=guide
+   end
    a=b
   end
-  local endPoint=Instance.new("Attachment"); endPoint.Name="LineTip"; endPoint.Position=a; endPoint.Parent=grip
   for i=-1,1 do
    local p=piece(m,"Reel",V(.12,.43,.43),C(i*.11,.26,-.24),if i==0 then pearl else col,Enum.Material.Metal)
    p.Shape=Enum.PartType.Cylinder
   end
-  link(m,V(.18,.26,-.24),V(.36,.41,-.24),.09,gold)
+  local crank=link(m,V(.18,.26,-.24),V(.36,.41,-.24),.09,gold)
+  crank.Name="ReelCrank"
+  piece(m,"ReelCrank",V(.145,.12,.12),C(.4,.41,-.24),ink)
   if icon then link(m,a,a-V(0,1.7,0),.039,pearl); link(m,a-V(0,1.7,0),a-V(.22,1.51,0),.085,gold) end
  else
   local col=if kind=="vine_trident" then hex("42D381") elseif kind=="tide_trident" then hex("43BFFF") else pearl

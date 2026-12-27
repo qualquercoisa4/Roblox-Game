@@ -74,12 +74,13 @@ end
 
 function G.landing(speed,airTime)
  if airTime<.09 then return 0 end
- -- One arm sweeps from the outer shoulder across the chest.
+ return G.smooth((speed-9)/43)
+end
+
+-- One arm sweeps from the outer shoulder across the chest.
 function G.daggerCut(prep,strike,recover)
  local load=prep*(1-strike); local cut=strike*(1-recover)
  return 26+37*load+27*cut, -64*load+67*cut, 12+29*load-24*cut, 48+23*load-32*cut, -22*load+39*cut
-end
-return G.smooth((speed-9)/43)
 end
 
 function G.compression(time)

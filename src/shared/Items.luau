@@ -133,6 +133,9 @@ Items.Definitions={
  iron_axe={name="Machado de ferro",kind="tool",max=1,model="iron_axe",power=3},
  iron_sword={name="Espada de ferro",kind="weapon",max=1,model="iron_sword",damage=12},
  iron_hammer={name="Martelo de ferro",kind="tool",max=1,model="iron_hammer"},
+ fisher_helmet={name="Capacete do Pescador",kind="armor",max=1,model="fisher_helmet",slot="head",defense=2},
+ fisher_vest={name="Peitoral do Pescador",kind="armor",max=1,model="fisher_vest",slot="chest",defense=3},
+ fisher_boots={name="Botas do Pescador",kind="armor",max=1,model="fisher_boots",slot="legs",defense=2},
  iron_helmet={name="Capacete de ferro",kind="armor",max=1,model="iron_helmet",slot="head",defense=3},
  iron_chestplate={name="Peitoral de ferro",kind="armor",max=1,model="iron_chestplate",slot="chest",defense=4},
  iron_leggings={name="Perneiras de ferro",kind="armor",max=1,model="iron_leggings",slot="legs",defense=3},
@@ -251,6 +254,7 @@ function Items.soulStats(kind)
 end
 function Items.bowDamage(bow,arrow) local b,a=Items.Definitions[bow],Items.Definitions[arrow]; return if b and b.ranged and a and a.kind=="ammo" then b.damage+a.damage else nil end
 Items.ArmorSets={
+ fisher={name="Kit do Pescador",bonus="−40% na frequência de monstros",head="fisher_helmet",chest="fisher_vest",legs="fisher_boots"},
  desert={name="Conjunto do deserto",bonus="+20% de velocidade na areia",head="sunglasses",chest="tank_top",legs="flip_flops"},
  iron={name="Armadura de ferro",bonus="+3 DEF",head="iron_helmet",chest="iron_chestplate",legs="iron_leggings"},
  heavy={name="Ferro pesado",bonus="+15% de dano Smasher e -50% de repulsão recebida durante ataques pesados",head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"},
@@ -259,7 +263,7 @@ Items.ArmorSets={
  hunter={name="Roupa de caçador",bonus="20% de chance de poupar munição e +10% de cadência com arcos e bestas",head="leaf_hood",chest="scout_vest",legs="light_boots"},
  necro={name="Conjunto de ossos",bonus="+1 lacaio ativo",head="bone_mask",chest="necro_mantle",legs="necro_boots"},
 }
-Items.ArmorOrder={"iron","heavy","rogue","mage","hunter","necro","desert"}
+Items.ArmorOrder={"iron","heavy","rogue","mage","hunter","necro","desert","fisher"}
 local armorSetByItem={}
 for key,s in pairs(Items.ArmorSets) do for _,slot in ipairs({"head","chest","legs"}) do armorSetByItem[s[slot]]=key end end
 function Items.armorSet(id) return armorSetByItem[id] end
@@ -278,7 +282,7 @@ function Items.gearStats(gear)
  for _,slot in ipairs({"head","chest","legs"}) do local d=Items.Definitions[gear[slot]]; if d and d.slot==slot then defense+=d.defense or 0 end end
  local active=nil; for _,key in ipairs(Items.ArmorOrder) do if Items.setCount(gear,key)==3 then active=key; break end end
  if active=="iron" then defense+=3 end
- return {defense=defense,set=active,move=1+(if active=="rogue" then .1 else 0)+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.15 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.4 else 1,cadence=if active=="hunter" then 1.1 else 1,ammo=if active=="hunter" then .2 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
+ return {defense=defense,set=active,monsterRate=if active=="fisher" then .6 else 1,move=1+(if active=="rogue" then .1 else 0)+(if bracelet then .10 else 0)+(if gear.legs=="flip_flops" then .15 else 0),sand=if active=="desert" then .20 else 0,use=if gear.chest=="tank_top" then 1.05 else 1,bracelet=bracelet,smasher=if active=="heavy" then 1.15 else 1,detection=if active=="rogue" then .75 else 1,mana=if active=="mage" then 1.4 else 1,cadence=if active=="hunter" then 1.1 else 1,ammo=if active=="hunter" then .2 else 0,minions=extra+(if active=="necro" then 1 else 0),crown=crown,curse=curse}
 end
 function Items.moveSpeed(stats,onSand) return stats.move+(if onSand then stats.sand else 0) end
 function Items.smasherDamage(amount,weapon,factor)

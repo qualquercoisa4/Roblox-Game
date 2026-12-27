@@ -567,7 +567,7 @@ do
 local I=require("../src/shared/Items")
 local Inv=require("../src/shared/Inventory")
 local Recipes=require("../src/shared/Recipes")
-local expected={iron=13,heavy=25,rogue=10,mage=8,hunter=7,necro=4}
+local expected={fisher=7,iron=13,heavy=25,rogue=10,mage=8,hunter=7,necro=4}
 local function near(a,b) assert(math.abs(a-b)<.000001, tostring(a).." != "..tostring(b)) end
 for _,key in ipairs(I.ArmorOrder) do
  if key=="desert" then continue end
@@ -577,6 +577,7 @@ for _,key in ipairs(I.ArmorOrder) do
  for _,slot in ipairs({"head","chest","legs"}) do assert(I.canEquip(s[slot],slot)); local found=false; for _,r in ipairs(Recipes) do if r.output==s[slot] then found=true; for id in pairs(r.cost) do assert(I.Definitions[id],id) end end end; assert(found,s[slot]) end
 end
 local function stats(k) local s=I.ArmorSets[k]; return I.gearStats({head=s.head,chest=s.chest,legs=s.legs}) end
+near(stats("fisher").monsterRate,.6); near(I.gearStats({head="fisher_helmet",legs="fisher_boots"}).monsterRate,1)
 near(stats("heavy").smasher,1.15); near(I.smasherDamage(22,"iron_flail",1.1),24.2); near(I.smasherDamage(40,"ancestral_fists",1.1),44); near(I.smasherDamage(12,"iron_sword",1.1),12)
 near(stats("rogue").detection,.75); near(stats("mage").mana,1.4); near(stats("hunter").ammo,.2); near(stats("hunter").cadence,1.1); near(stats("rogue").move,1.1); assert(stats("necro").minions==1)
 assert(I.sparesAmmo(.1,.099) and not I.sparesAmmo(.1,.1) and not I.sparesAmmo(0,0))

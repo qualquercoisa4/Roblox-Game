@@ -148,6 +148,7 @@
         "WorldHUD": {
           "$path": "src/world/World.client.luau"
         },
+        "AquaticLife": { "$path": "src/world/AquaticLife.client.luau" },
         "FishingFX": { "$path": "src/world/FishingFX.client.luau" },
         "SurvivalUI": {
           "$path": "src/world/Survival.client.luau"
@@ -213,7 +214,7 @@
         "CharacterMotion": {
           "$path": "src/shared/CharacterMotion.client.luau",
           "Actions": {
-            "$path": "src/world/CharacterActions.luau"
+            "$path": "src/shared/CharacterActions.luau"
           }
         },
         "CampCurtains": {

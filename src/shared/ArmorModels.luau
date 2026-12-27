@@ -556,9 +556,55 @@ function A.relics(c,crown,curse)
  if curse and torso then relic(m,torso,torso.Size,"cursed_necklace") end
  m.Parent=c
 end
+local function fisherShell(parent,limb,size,style)
+ local box,_,rod,tri,_,ring,band,cap=sculpt(parent,limb,size)
+ local navy,teal,ochre,rope,brass=C(29,49,61),C(40,107,110),C(226,143,48),C(246,218,161),C(207,163,77)
+ if style=="head" then
+  local brim=ring(.18,.78,.81,0,-.04,10)
+  local crown=ring(.35,.56,.6,0,0,10)
+  local top=ring(.61,.44,.47,0,0,10)
+  band("OilskinBrim",brim,crown,ochre,fabric)
+  band("Hat",crown,top,teal,fabric)
+  cap("Crown",top,V(0,.66,0),teal,fabric)
+  band("Ribbon",ring(.33,.58,.62,0,0,10),ring(.42,.54,.58,0,0,10),navy,fabric)
+  for j,a in ipairs(brim) do rod("BrimCord",a,brim[j%10+1],.026,rope,fabric) end
+  rod("Hook",V(.4,.48,-.4),V(.4,.31,-.51),.034,brass,metal)
+  rod("Barb",V(.4,.31,-.51),V(.32,.37,-.56),.034,brass,metal)
+  tri("Fly",V(.39,.43,-.45),V(.49,.71,-.39),V(.53,.54,-.34),ochre,fabric)
+ elseif style=="chest" then
+  box("Smock",0,0,0,1.045,1.01,1.07,navy)
+  for _,side in ipairs({-1,1}) do
+   box("Vest",side*.285,.02,-.53,.43,.93,.18,teal)
+   box("Binding",side*.076,.02,-.64,.035,.92,.045,rope)
+   box("Strap",side*.34,.28,-.65,.12,.43,.065,ochre,fabric,0,0,side*9)
+   box("TacklePocket",side*.286,-.21,-.68,.35,.29,.22,navy)
+   box("Flap",side*.286,-.13,-.795,.36,.12,.04,ochre,fabric,-8)
+   box("Snap",side*.286,-.15,-.826,.045,.045,.04,brass,metal)
+   box("Shoulder",side*.34,.49,0,.25,.09,1.14,teal)
+  end
+  for i=-1,1 do box("Clasp",0,i*.18,-.67,.17,.044,.055,brass,metal) end
+  rod("FloatStem",V(-.19,.12,-.77),V(-.19,.38,-.77),.04,rope,fabric)
+  box("Cork",-.19,.22,-.77,.065,.095,.13,C(243,81,54),matte)
+ elseif style=="shoulder" then
+  box("Sleeve",0,.18,0,1.07,.59,1.09,teal)
+  box("Cuff",0,-.11,0,1.09,.09,1.11,ochre)
+ elseif style=="leg" and (not limb or not limb.Name:find("Upper")) then
+  local r6=limb and not limb.Name:find("Lower")
+  box("Wader",0,if r6 then -.26 else -.04,0,1.06,if r6 then .46 else .91,1.08,teal)
+  box("BootRim",0,if r6 then -.06 else .37,0,1.14,.11,1.15,ochre)
+  box("Buckle",0,if r6 then -.1 else .31,-.59,.26,.105,.06,brass,metal)
+  if r6 then box("Sole",0,-.46,-.1,1.12,.11,1.34,navy,matte) end
+ elseif style=="boot" then
+  box("Shoe",0,0,-.025,1.09,1.04,1.12,teal)
+  box("Toe",0,-.09,-.44,1.1,.8,.38,navy,matte,7)
+  box("Tread",0,-.47,-.045,1.13,.24,1.22,navy,matte)
+  box("Welt",0,-.35,-.045,1.14,.08,1.23,ochre)
+ end
+end
 local function shell(parent,limb,size,style,id)
  local set=Items.armorSet(id)
  if id=="ancient_skull" then relic(parent,limb,size,id)
+ elseif set=="fisher" then fisherShell(parent,limb,size,style)
  elseif set=="desert" then desertShell(parent,limb,size,style,id)
  elseif set=="iron" then ironShell(parent,limb,size,style,false)
  elseif palettes[set] then customShell(parent,limb,size,style,set) end

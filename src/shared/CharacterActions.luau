@@ -180,6 +180,29 @@ local function twoHand(c,joints,held,center,shaft,face,spacing,weight)
  end
  return true
 end
+-- Propagate the loaded curve from the handle up to the last line guide.
+-- The tip attachment belongs to that guide, so the line follows the bend.
+local function flexRod(held,joints,bend,turn)
+ local data=gripGeometry(held)
+ if not data then return end
+ local grip=held.PrimaryPart:FindFirstChildWhichIsA("Weld")
+ if not grip then return end
+ local bends={CFrame.identity}
+ for i=2,6 do
+  local pivot=CFrame.new(0,.54+(i-1)*.69,-.022*(i-1)^2)
+  bends[i]=bends[i-1]*pivot*CFrame.Angles(-bend*i/6,0,0)*pivot:Inverse()
+ end
+ joints.reelAngle=((joints.reelAngle or 0)+turn)%(2*math.pi)
+ local reel=CFrame.new(0,.26,-.24)
+ local crank=reel*CFrame.Angles(joints.reelAngle,0,0)*reel:Inverse()
+ for _,entry in ipairs(data.parts) do
+  local weld=entry.weld
+  local part=weld.Part1
+  if not part or not weld.Parent then continue end
+  local transform=if part.Name=="ReelCrank" then crank else bends[part:GetAttribute("RodJoint")]
+  if transform then Rig.grip(weld,grip.C0*transform*entry.relative,1) end
+ end
+end
 local function arcAxes(yaw,elevation)
  local a,b=math.rad(yaw),math.rad(elevation)
  local shaft=Vector3.new(math.sin(a)*math.cos(b),math.sin(b),-math.cos(a)*math.cos(b))
@@ -534,7 +557,8 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  local cast=c:GetAttribute("FishCastAt")
  if cast and heldKind and heldKind:match("_rod$") then
   local t=now-cast
-  local wind=ease(t/.27)-ease((t-.27)/.18)
+  local wind=ease(t/.26)-ease((t-.26)/.19)
+  local follow=ease((t-.28)/.17)*(1-ease((t-.45)/.31))
   local pull=if c:GetAttribute("FishPull") then math.sin(t*12) else 0
   local jerk=if c:GetAttribute("FishFight") then math.sin(t*29)*4 else 0
   local lift=c:GetAttribute("FishLift")
@@ -542,11 +566,21 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local aim=hr.CFrame:PointToObjectSpace(c:GetAttribute("FishTarget") or hr.Position)
   local turn=math.clamp(-aim.X*2,-32,32)
   local w=ease(t/.16)
-  poseJoint(joints.arm,25+108*wind+5*pull+jerk+44*raise,turn,-9,w)
-  poseJoint(joints.elbow,10+24*wind+6*pull,0,0,w)
-  poseJoint(joints.waist,-7+19*wind+9*raise,turn*.6,0,w)
-  poseJoint(joints.ls,48+pull*7,-15,21,w)
-  poseJoint(joints.le,33+pull*11,0,0,w)
+  local reel=if c:GetAttribute("FishPull") then 1 else 0
+  local grip=Vector3.new(.32,.09,-1.22)
+   +Vector3.new(.18,1.32,1.45)*wind+Vector3.new(-.17,-.17,-.48)*follow
+   +Vector3.new(0,.1*pull+.46*raise,.16*reel+.21*raise)
+  local shaft=arcAxes(-turn,31+119*wind-25*follow+jerk+pull*6+42*raise)
+  poseJoint(joints.waist,-5+21*wind-11*follow+12*raise,turn*.53+19*wind-8*follow,2*pull,w)
+  poseJoint(joints.neck,-5*wind+6*follow,-turn*.25,0,w*.7)
+  if not twoHand(c,joints,maul,grip,shaft,Vector3.xAxis,.46,w) then
+   poseJoint(joints.arm,25+108*wind-17*follow+5*pull+jerk+44*raise,turn,-9,w)
+   poseJoint(joints.elbow,10+24*wind+6*pull,0,0,w)
+   poseJoint(joints.ls,48+pull*7,-15,21,w)
+   poseJoint(joints.le,33+pull*11,0,0,w)
+  end
+  local strain=if c:GetAttribute("FishFight") then .107+.009*jerk else .046*reel
+  flexRod(maul,joints,strain+.05*wind-.058*follow+.04*raise,dt*reel*11)
   return
  end
  if c:GetAttribute("WildsCooking") then
@@ -619,7 +653,22 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local recoverStart=math.min(duration-.035,impact+duration*.17)
   local recover=ease((elapsed-recoverStart)/math.max(.035,duration-recoverStart))
   local w=(1-recover)*ease(elapsed/math.max(.042,impact*.43))
-  if weapon.dual then
+  if heldKind=="angler_spear" or heldKind=="tide_trident" or heldKind=="vine_trident" then
+   -- Load at the hip, thrust through the contact frame, then retract.
+   local jab=ease((elapsed-impact*.42)/(impact*.58))
+   local reach=jab*(1-recover)
+   local load=prep*(1-jab)
+   local grip=Vector3.new(.28,.03,-.91)+Vector3.new(.24,-.26,.71)*load
+    +Vector3.new(-.24,.24,-1.14)*reach
+   local shaft=arcAxes(5*side*load,16+8*load-17*reach)
+   poseJoint(joints.waist,5*load-15*reach,20*load-18*reach,0,w)
+   poseJoint(joints.neck,7*reach,-9*load+7*reach,0,w*.73)
+   if not twoHand(c,joints,held,grip,shaft,Vector3.xAxis,.68,w) then
+    poseJoint(joints.arm,28+56*reach-20*load,-15*load,-9,w)
+    poseJoint(joints.elbow,50-46*reach,0,0,w)
+    poseJoint(joints.ls,42+35*reach,0,18,w)
+   end
+  elseif weapon.dual then
    -- Mirrored sword-like cross-body cuts, one hand at a time.
    -- Preserve the separate ancestral stakes pose.
    local right=side==1

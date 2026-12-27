@@ -111,6 +111,15 @@ for _=1,150 do
  tick(.1)
 end
 assert(received==1 and paid==1 and not ctx.fishing)
+cast(); tick(6)
+local stamp=c.FishCastAt
+for _=1,57 do tick(.1) end
+assert(ctx.fishing and not c.FishFight and received==1)
+F.pull(ctx,true,stamp); tick(.1)
+F.pull(ctx,false,stamp); tick(.4)
+assert(ctx.fishing and c.FishReeled>0)
+tick(R.escapeSeconds)
+assert(not ctx.fishing and c.FishEscapedCast==stamp and received==1 and paid==2)
 cast(); tick(6); slot=nil; tick(.1)
 assert(not ctx.fishing and received==1)
 print("Fishing tables, bait, merchant, rods, dishes, snap, cancel and single delivery passed")

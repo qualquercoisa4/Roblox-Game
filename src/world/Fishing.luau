@@ -93,11 +93,17 @@ function F.tick(ctx,root,slot,changed,deliver)
   if not tier then return end
   if not Inv.consume(ctx.inventory,id,1) then F.stop(ctx); return end
   s.tier=tier
+  s.lastReel=now
   s.item=if tier==6 then Rules.waters[s.zone].weapon elseif tier==5 then "chest" else Rules.id(s.zone,tier)
   s.duration=1.5+tier*.58+(root.Position-s.target).Magnitude*.035
   s.switch=now+rng:NextNumber(.8,1.65)
   char:SetAttribute("FishCatch",s.item)
   changed()
+  return
+ end
+ if now-s.lastReel>=Rules.escapeSeconds then
+  char:SetAttribute("FishEscapedCast",s.start)
+  F.stop(ctx)
   return
  end
  if now>=s.switch then
@@ -113,6 +119,7 @@ function F.tick(ctx,root,slot,changed,deliver)
  else
   s.tension=math.max(0,s.tension-dt*(if s.pull then .15 else 1.25))
   if s.pull then
+   s.lastReel=now
    s.progress=math.min(1,s.progress+dt/s.duration)
    char:SetAttribute("FishReeled",s.progress)
    if s.progress>=1 then s.lift=now; char:SetAttribute("FishLift",now) end

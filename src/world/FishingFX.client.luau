@@ -18,17 +18,20 @@ button.Size=UDim2.fromOffset(164,60); button.Text="PUXAR!"; button.Font=Enum.Fon
 button.TextSize=26; button.TextColor3=hex("FFF0B4"); button.BackgroundColor3=hex("215861")
 button.Visible=false; button.Parent=gui
 Instance.new("UICorner",button).CornerRadius=UDim.new(0,14)
-local rim=Instance.new("UIStroke",button)
-rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; rim.Color=hex("F9BC60"); rim.Thickness=3
+button.AutoButtonColor=false; button.BorderSizePixel=0
 require(RS:WaitForChild("Language")).bind(gui)
 local press,stamp
 local function release()
- if press then remote:FireServer("pullRod",false,stamp); press=nil end
+ if press then
+  remote:FireServer("pullRod",false,stamp); press=nil
+  Tween:Create(button,TweenInfo.new(.13),{Size=UDim2.fromOffset(164,60),BackgroundColor3=hex("215861")}):Play()
+ end
 end
 button.InputBegan:Connect(function(input)
  if press or not stamp then return end
  if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then
   press=input; remote:FireServer("pullRod",true,stamp)
+  Tween:Create(button,TweenInfo.new(.09),{Size=UDim2.fromOffset(153,56),BackgroundColor3=hex("31797A")}):Play()
  end
 end)
 UIS.InputEnded:Connect(function(input)
@@ -90,28 +93,47 @@ local function render(c,hr,tip,at,target,now,dt)
  local item=c:GetAttribute("FishCatch")
  local lift=c:GetAttribute("FishLift")
  local wet=c:GetAttribute("FishWet")
- local t=math.clamp((age-.34)/.51,0,1)
- local pos=tip.WorldPosition:Lerp(target,t)+V(0,20*t*(1-t),0)
+ local t=math.clamp((age-.4)/.45,0,1)
+ if t>0 and not r.launch then r.launch=tip.WorldPosition end
+ local pos=(r.launch or tip.WorldPosition):Lerp(target,t)+V(0,20*t*(1-t),0)
  if t>=1 and wet then
   if not r.landed or (item and not r.prize) then splash(target,18); r.landed=true end
   r.progress+=((c:GetAttribute("FishReeled") or 0)-r.progress)*(1-math.exp(-17*dt))
-  local nextPos=target:Lerp(V(hr.Position.X,target.Y,hr.Position.Z),r.progress)
-  -- Stay at the last wet point when the player is several studs up the bank.
-  if not r.sample or (nextPos-r.sample).Magnitude>.26 then
-   r.sample=nextPos
-   local y=Water.sample(nextPos)
-   if y then r.water=V(nextPos.X,y,nextPos.Z) end
+  local toward=V(hr.Position.X,target.Y,hr.Position.Z)-target
+  local forward=if toward.Magnitude>.01 then toward.Unit else Vector3.zAxis
+  local side=forward:Cross(Vector3.yAxis)
+  local base=target+toward*r.progress
+  local strain=fight and not lift
+  local rhythm=age*4.3+.52*math.sin(age*2.8)
+  local gain=1-math.exp(-dt*8)
+  r.back=(r.back or 0)+((if strain then 3.3 else 0)-(r.back or 0))*gain
+  local sweep=if pull and not strain then 1.85*math.sin(rhythm) elseif strain then .56*math.sin(age*14) else 0
+  r.sway=(r.sway or 0)+(sweep-(r.sway or 0))*gain
+  -- Check each excursion against the real shoreline. Keep cosmetic runs separate from server progress.
+  if now>=(r.probe or 0) and not lift then
+   r.probe=now+.055
+   local function wetPoint(at)
+    local y,depth=Water.sample(at)
+    if y and depth>.32 and math.abs(y-target.Y)<1.5 then return V(at.X,y,at.Z) end
+   end
+   r.anchor=wetPoint(base) or r.anchor or target
+   local offset=side*r.sway-forward*r.back
+   r.water=wetPoint(r.anchor+offset) or wetPoint(r.anchor+offset*.43) or r.anchor
   end
-  pos=r.water or target
-  if fight and now>r.nextSplash then splash(pos,12); r.nextSplash=now+.22 end
+  r.at=(r.at or target):Lerp(r.water or target,1-math.exp(-dt*21))
+  pos=r.at
+  if strain and now>r.nextSplash then splash(pos,12); r.nextSplash=now+.22
+  elseif pull and now>r.nextSplash then splash(pos,2); r.nextSplash=now+.46 end
   pos+=V(0,.1*math.sin(age*5),0)
-  if fight then pos+=V(.19*math.sin(age*34),.17*math.sin(age*30),.22*math.cos(age*28)) end
+  if strain then pos+=V(.11*math.sin(age*34),.21*math.sin(age*30),.14*math.cos(age*28)) end
   if item and not r.prize then
    r.prize=Models.make(item,true)
    for _,p in ipairs(r.prize:GetDescendants()) do
     if p:IsA("BasePart") then p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false end
    end
    r.prize:ScaleTo(if item=="chest" then .55 elseif item:match("^fish_") then 1.15 else .48)
+   r.tail=r.prize:FindFirstChild("Tail")
+   if r.tail then r.tailPivot=r.prize:GetPivot():ToObjectSpace(r.tail:GetPivot()) end
    r.prize.Parent=workspace
   end
   if lift then
@@ -120,26 +142,45 @@ local function render(c,hr,tip,at,target,now,dt)
    pos=pos:Lerp(into,u)+V(0,16*u*(1-u),0)
   end
   if r.prize then
-   local spin=if lift then (now-lift)*8 elseif fight then math.sin(age*26)*.65 else .08*math.sin(age*6)
-   r.prize:PivotTo(C(pos-V(0,if lift then 0 elseif item=="chest" then 1.45 else .31,0))*CFrame.Angles(0,spin,spin*.45))
+   if r.tail then
+    local heading=if strain then -forward+side*.48*math.cos(age*14) else forward+side*.63*math.cos(rhythm)
+    local roll=if lift then (now-lift)*9 elseif strain then .66*math.sin(age*24) else .15*math.sin(rhythm)
+    local facing=CFrame.lookAlong(Vector3.zero,heading)*CFrame.Angles(0,-math.pi/2,0)
+    r.facing=if r.facing then r.facing:Lerp(facing,1-math.exp(-dt*11)) else facing
+    local pose=C(pos)*r.facing*CFrame.Angles(roll,0,if lift then -.78 else .12)*C(.74,-.19,0)
+    r.prize:PivotTo(pose)
+    r.tail:PivotTo(pose*r.tailPivot*CFrame.Angles(0,.61*math.sin(age*(if strain then 32 else 16)),0))
+   else
+    local spin=if lift then (now-lift)*8 elseif fight then math.sin(age*26)*.65 else .08*math.sin(age*6)
+    r.prize:PivotTo(C(pos-V(0,if lift then 0 elseif item=="chest" then 1.45 else .31,0))*CFrame.Angles(0,spin,spin*.45))
+   end
   end
  end
  r.model:PivotTo(C(pos))
- r.line.Color=ColorSequence.new(if fight then hex("FF3531") else hex("FFF2CD"))
- r.line.Width0=if fight and not lift then .082 else .045
+ local warning=fight and not lift
+ local pulse=if warning and pull then .5+.5*math.sin(age*33) else 0
+ r.line.Color=ColorSequence.new(if warning then hex("FF2020"):Lerp(hex("FF9949"),pulse*.6) else hex("FFF2CD"))
+ r.line.Width0=if warning then .085+.046*pulse else .045
+ r.line.Width1=r.line.Width0*.85
  r.line.CurveSize0=if pull or fight then 0 else .65
 end
 
 local shoal={}
 local function spawnFish(origin)
+ local leader=if #shoal>0 and rng:NextNumber()<.68 then shoal[rng:NextInteger(1,#shoal)] else nil
+ if leader and leader.flee then leader=nil end
  local pos=origin+V(rng:NextNumber(-34,34),0,rng:NextNumber(-34,34))
+ if leader then pos=leader.pos+V(rng:NextNumber(-4,4),0,rng:NextNumber(-4,4)) end
+ for _,other in ipairs(shoal) do if (other.pos-pos).Magnitude<1.7 then return end end
  local y,depth,zone=Water.sample(pos)
  if not y or depth<1 or not Rules.waters[zone] or (pos-origin).Magnitude<8 then return end
  local roll=rng:NextInteger(1,100)
  local tier=if roll<=52 then 1 elseif roll<=80 then 2 elseif roll<=94 then 3 else 4
  local model=Models.make(Rules.id(zone,tier),true)
  model:ScaleTo(.69+.18*tier)
- local f={model=model,pos=V(pos.X,y-.36,pos.Z),yaw=rng:NextNumber(0,6.28),life=24,check=0}
+ local dive=math.min(depth*.45,rng:NextNumber(.38,2.5))
+ local f={model=model,pos=V(pos.X,y-dive,pos.Z),yaw=if leader then leader.yaw else rng:NextNumber(0,6.28),
+  life=rng:NextNumber(19,35),check=0,dive=dive,surface=y,pace=rng:NextNumber(1.15,2.24)}
  f.tail=model.Tail; f.pivot=model:GetPivot():ToObjectSpace(f.tail:GetPivot())
  model.Parent=workspace
  table.insert(shoal,f)
@@ -159,16 +200,29 @@ local function swim(origin,now,dt,people)
     end
    end
   end
-  f.yaw+=math.sin(now*1.35+i)*dt*.52
+  if not f.flee then
+   local steer=0
+   for _,other in ipairs(shoal) do
+    if other==f or other.flee then continue end
+    local d=other.pos-f.pos
+    if d.Magnitude>9 then continue end
+    local toward=math.sin(math.atan2(d.Z,d.X)-f.yaw)
+    steer+=math.sin(other.yaw-f.yaw)*.66+toward*(if d.Magnitude<2.1 then -3 else .56)
+   end
+   f.yaw+=dt*(math.clamp(steer,-1.8,1.8)+math.sin(now*1.35+i)*.52)
+  end
   local dir=V(math.cos(f.yaw),0,math.sin(f.yaw))
-  local speed=if f.flee then 9 else 1.65
+  local speed=if f.flee then 9 else f.pace*(1+.21*math.sin(now*2+i))
   if now>=f.check then
    f.check=now+.13
    local y,depth=Water.sample(f.pos+dir*(speed*.14+.64))
-   f.blocked=not y or depth<.83 or math.abs(y-f.pos.Y)>.9
+   f.blocked=not y or depth<.91 or math.abs(y-f.surface)>.9
+   if not f.blocked then f.surface=y; f.toY=y-math.min(depth*.45,f.dive) end
    if f.blocked then f.yaw+=2.35 end
   end
-  if not f.blocked then f.pos+=dir*speed*dt end
+  if not f.blocked then
+   f.pos+=dir*speed*dt+V(0,(f.toY-f.pos.Y)*math.min(1,dt*7),0)
+  end
   local pose=CFrame.lookAlong(f.pos+V(0,.08*math.sin(now*3+i),0),dir)*CFrame.Angles(0,-math.pi/2,0)
   f.model:PivotTo(pose)
   f.tail:PivotTo(pose*f.pivot*CFrame.Angles(0,.42*math.sin(now*(if f.flee then 27 else 10)+i),0))
@@ -197,7 +251,23 @@ Run.Heartbeat:Connect(function(dt)
  end
  for c,r in pairs(rigs) do
   if not r.live then
-   if r.prize and r.line.Width0>.06 then
+   if r.prize and c:GetAttribute("FishEscapedCast")==r.stamp then
+    local at=r.prize:GetPivot()
+    splash(r.model:GetPivot().Position,14)
+    local escaped=r.prize
+    r.prize=nil
+    task.spawn(function()
+     local start=os.clock()
+     local parts=escaped:GetDescendants()
+     repeat
+      local u=math.min(1,(os.clock()-start)/.48)
+      escaped:PivotTo(at*C(-4*u,-u*1.5,0)*CFrame.Angles(0,math.sin(16*u)*.23,0))
+      for _,p in ipairs(parts) do if p:IsA("BasePart") then p.LocalTransparencyModifier=u end end
+      Run.Heartbeat:Wait()
+     until u>=1
+     escaped:Destroy()
+    end)
+   elseif r.prize and r.line.Width0>.06 then
     splash(r.model:GetPivot().Position,21)
     local tip=r.line.Attachment0
     if tip and tip.Parent then
@@ -215,7 +285,7 @@ Run.Heartbeat:Connect(function(dt)
  end
  elapsed+=dt
  if root and elapsed>=1/30 then
-  if now>=nextSpawn and #shoal<(if UIS.TouchEnabled then 4 else 7) then
+  if now>=nextSpawn and #shoal<(if UIS.TouchEnabled then 6 else 10) then
    nextSpawn=now+.32
    for _=1,4 do local n=#shoal; spawnFish(root.Position); if #shoal>n then break end end
   end

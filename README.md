@@ -1,3 +1,11 @@
+# 0.1.93 — Fishing motion and river habitats
+
+- The survival place now loads the shared character actions. Rods flex through a two-handed cast, reeling and landing. Spears and tridents thrust. Fishing daggers, maul, bow and staff use their weapon actions.
+- Fish run out against a red line and weave when reeled in. Six seconds without successful reeling lets a catch escape. The pull button has no frame.
+- Craft the fisher helmet, vest and boots at the bench. All three give 7 defense and slow the wearer's ambient hostile spawn timers by 40%. Wildlife, bosses and scripted encounters keep their existing timing.
+- Local shoals, swaying plants, water lilies and underwater camera effects have bounded rendering budgets. In-game motion, visuals and device performance still need review.
+- Both Rojo places built. Verified the action source inside the survival place. Fishing motion, idle escape and equipment tests passed. The existing crypt encounter fixture lacks a ReplicatedStorage mock and fails on the previous revision too.
+
 # 0.1.92 — Fishing and merchant exchanges
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52038144659) confirmed for commit `3cc51e0`. Lobby version 78 and survival version 94.

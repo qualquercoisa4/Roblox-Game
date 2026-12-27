@@ -1177,7 +1177,9 @@ function M.tick(contexts)
   local t=timers[p.p] or {slime=if reduced then 70 else 28,hare=rng:NextNumber(3.5,6),boar=if reduced then 24 else 5,skeleton=if reduced then 35 else 12}; timers[p.p]=t
   local night=workspace:GetAttribute("WildsNight")==true
   if t.night~=night then t.night=night; t.slime=math.min(t.slime,if night then 8 else 28); t.hare=if night then math.max(t.hare,12) else math.min(t.hare,5) end
-  if early>0 then t.slime-=dt*early; t.boar-=dt*early; t.skeleton-=dt*early end; t.hare-=dt
+  -- Slow this player's ambient monster timers without suppressing wildlife or encounters.
+  local hostileDt=dt*early*(p.char:GetAttribute("WildsMonsterRate") or 1)
+  if early>0 then t.slime-=hostileDt; t.boar-=dt*early; t.skeleton-=hostileDt end; t.hare-=dt
   local biome=Chunk.biome(p.root.Position.X,p.root.Position.Z)
   t.penguin=(t.penguin or 2)-dt
   if t.penguin<=0 then
@@ -1198,7 +1200,7 @@ function M.tick(contexts)
    local chance=(if night then .95 else .82)*(if Buildings.lit(p.root.Position) then .5 else 1)
    if not night and ns<12 and count<(if reduced then 1 elseif night then 6 else 4) and rng:NextNumber()<chance then if candidate(p,players,"slime",reduced) then ns+=1 else t.slime=math.min(t.slime,if reduced then 28 else 8) end end
   end
-  t.frozen=(t.frozen or (if reduced then 24 else 3))-dt*early
+  t.frozen=(t.frozen or (if reduced then 24 else 3))-hostileDt
   if early>0 and night and biome=="snow" and t.frozen<=0 then
    t.frozen=rng:NextNumber(10,18)/rules.spawn
    local count=0; for _,e in pairs(live) do if e.kind=="frozen_skeleton" and not e.deadAt and (e.root.Position-p.root.Position).Magnitude<100 then count+=1 end end
@@ -1214,10 +1216,11 @@ function M.tick(contexts)
   if p.ally then continue end
   if p.layer=="surface" then continue end
   local t=timers[p.p] or {slime=28,hare=5,boar=5,skeleton=12}; timers[p.p]=t
+  local hostileDt=dt*(p.char:GetAttribute("WildsMonsterRate") or 1)
   local species=if p.layer=="cave" then nativeAt(p.root.Position) else nil
   if species then
-   if not t.nativeNext then t.nativeNext=now+4 end
-   if now>=t.nativeNext and now>=nextNativeSpawn then
+   t.nativeNext=(t.nativeNext or 4)-hostileDt
+   if t.nativeNext<=0 and now>=nextNativeSpawn then
     local nearby=0
     for _,e in pairs(live) do
      if natives[e.kind] and not e.deadAt and planar(e.root.Position-p.root.Position).Magnitude<100 then nearby+=1 end
@@ -1226,16 +1229,16 @@ function M.tick(contexts)
     local quota=math.min(target-nearby,NATIVE_CAP-nn,28-nc-nn,1)
     if quota>0 then
      local n=nativeEncounter(p,allPlayers,species,quota); nn+=n
-     t.nativeNext=now+(if n==0 then 6 else rng:NextNumber(12,18))
+     t.nativeNext=if n==0 then 6 else rng:NextNumber(12,18)
      -- Shared across players and biomes: one successful spawn per four seconds at most.
      nextNativeSpawn=now+(if n==0 then 1 else 4)
-    else t.nativeNext=now+5 end
+    else t.nativeNext=5 end
    end
    -- The specialized monsters dominate these biomes; slime packs keep their ordinary habitat.
    continue
   end
   local beginner=p.layer=="cave" and onboarding(p.p)<1
-  t.underground=(t.underground or (if beginner then 20 else 4))-dt*(if beginner then .4 else 1)
+  t.underground=(t.underground or (if beginner then 20 else 4))-hostileDt*(if beginner then .4 else 1)
   if t.underground<=0 then
    local large=p.layer=="deep"; local kind=if large then "abyss_slime" else "cave_slime"
    local count=0

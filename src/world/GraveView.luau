@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local event=RS:WaitForChild("GraveEvent")
 local action=RS:WaitForChild("SurvivalEvent")
 local lang=require(RS.Language)
+local Geo=require(RS:WaitForChild("FacetedGeometry"))
 local player=game.Players.LocalPlayer
 local Tween=game:GetService("TweenService")
 local V,F=Vector3.new,CFrame.new
@@ -19,15 +20,54 @@ local function make(id,g)
   v.Parent=m
   return v
  end
- piece(0,.16,0,2.7,.35,1.55,"394449")
- piece(0,.44,0,2.3,.28,1.26,"718183")
- local slab=piece(0,1.49,0,1.94,1.95,.7,"536470")
- piece(0,2.53,0,1.49,.45,.7,"819299")
+ -- Stable per grave across stream-ins and sessions.
+ local style=(tonumber(id:sub(1,4),16) or 0)%3
+ local gem=({"92FBE6","FFBD89","CAB4FF"})[style+1]
+ local stone=({"526778","886561","5D5880"})[style+1]
+ local trim=({"94ACBB","D6AB84","AAA3CC"})[style+1]
+ local function facet(a,b,c,hex)
+  Geo.triangle(m,g.at+a,g.at+b,g.at+c,Color3.fromHex(hex))
+ end
+ piece(0,.15,0,2.75,.32,1.64,"35434B")
+ piece(0,.37,0,2.48,.19,1.42,trim)
+ piece(0,.55,0,2.24,.22,1.18,stone)
+ local slab=piece(0,1.44,0,1.72,1.68,.68,stone)
+ if style==0 then
+  -- Chamfered crest
+  piece(0,2.43,0,1.14,.46,.68,trim)
+  for _,s in ipairs({-1,1}) do piece(.57*s,2.28,0,.54,.54,.67,trim,math.pi/4) end
+ elseif style==1 then
+  -- Tiny gabled shrine
+  piece(0,2.34,0,1.98,.18,.88,trim)
+  piece(0,2.46,0,.78,.78,.65,stone,math.pi/4)
+  for _,s in ipairs({-1,1}) do piece(.48*s,2.72,0,1.27,.17,.92,trim,-s*.58) end
+ else
+  -- Crescent horns
+  for _,s in ipairs({-1,1}) do
+   piece(.71*s,2.37,0,.34,.68,.7,trim,-s*.36)
+   piece(.89*s,2.69,0,.21,.35,.43,trim,-s*.41)
+  end
+  piece(0,2.58,0,.38,.38,.38,gem,math.pi/4,Enum.Material.Neon)
+ end
  for _,s in ipairs({-1,1}) do
-  piece(s*.80,2.45,0,.43,.44,.69,"819299",math.pi*.25)
-  piece(0,1.65,s*.36,.69,.69,.08,"253242",math.pi*.25)
-  piece(0,1.65,s*.42,.36,.36,.08,"A3FAEB",math.pi*.25,Enum.Material.Neon)
-  piece(s*.79,.67,.28,.64,.19,.7,"668452",s*.24,Enum.Material.Grass)
+  piece(.79*s,1.43,0,.14,1.61,.76,trim)
+  piece(0,1.73,s*.35,.74,.74,.07,"273040",math.pi/4)
+  piece(0,1.73,s*.40,.54,.54,.07,"DCAF63",math.pi/4)
+  piece(0,1.73,s*.45,.37,.37,.11,gem,math.pi/4,Enum.Material.Neon)
+  for i=0,1 do piece(0,1.10-i*.16,s*.35,.82-i*.34,.055,.05,trim) end
+  -- Moss, pointed leaves and four-petal wildflowers at opposite corners.
+  local base=V(.83*s,.71,.46*s)
+  piece(base.X,.67,base.Z,.74,.18,.52,"607943",s*.12,Enum.Material.Grass)
+  for _,d in ipairs({-1,1}) do
+   local tip=base+V(.48*d,.37,.12*s)
+   local ridge=base+V(.18*d,.25,.21*s)
+   facet(base,tip,ridge,"96B957")
+   facet(base,ridge,base+V(.07*d,.41,.12*s),"679653")
+   for _,t in ipairs({-1,1}) do
+    piece(base.X+d*.09,.94+t*.09,.71*s,.16,.16,.09,if s==1 then gem else "FFF1D5",math.pi/4)
+   end
+  end
+  piece(base.X,.94,.77*s,.13,.13,.11,"F5B84F",math.pi/4)
  end
  local q=Instance.new("ProximityPrompt")
  q.ActionText=lang.text("Recuperar itens"); q.KeyboardKeyCode=Enum.KeyCode.F

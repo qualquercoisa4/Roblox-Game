@@ -1,3 +1,8 @@
+# 0.1.107 — Hanging fruit and memorials
+
+- Fix the vine orientation call that interrupted local fruit rendering before parenting the model.
+- Three persistent memorial silhouettes, cut gemstones and wildflowers. Style derives from the grave ID without additional save data. Studio visual and mobile performance checks pending.
+
 # 0.1.106 — Discovery, cave vines and grave recovery
 
 - [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52164246159) confirmed for `0d627c6`. Survival version 108 and lobby version 90. Automated validation passed, including grave transfers, loan safeguards, expiry, map discovery and depletion. Production promotion pending creator approval.

@@ -163,7 +163,7 @@ do
    local point=at+V(.45*math.sin(t*5),1.22+height*t,.26*math.sin(t*9))
    local vine=Instance.new("Part")
    vine.Anchored=true; vine.CanCollide=false; vine.CanTouch=false; vine.CanQuery=false; vine.CastShadow=false
-   vine.Size=V(.17,.19,(point-tip).Magnitude+.09); vine.CFrame=F.lookAt((tip+point)/2,point)
+   vine.Size=V(.17,.19,(point-tip).Magnitude+.09); vine.CFrame=CFrame.lookAt((tip+point)/2,point)
    vine.Color=Color3.fromHex("567039"); vine.Material=Enum.Material.Wood; vine.Parent=fruit
    if i<=3 or i==n then
     local side=if i%2==0 then 1 else -1

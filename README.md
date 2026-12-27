@@ -1,3 +1,9 @@
+# 0.1.91 — Pixel vitals and equipment portrait
+
+- Private Devlog only. Ten partially filled pixel symbols per stat with numeric values, twilight colors and a raised amber hotbar selection.
+- Equipment surrounds a local character snapshot. Inventory tools sit above the items. The world selector uses stepped landscapes behind its illustrations.
+- Luau compilation and a small sprite check passed. In-game visual review on desktop, controller and mobile is pending.
+
 # 0.1.90 — Simplified lobby and survival interface
 
 - Private Devlog only. Removed decorative frames, corner brackets, tab underlines, button bevels, animated shine and loading ornaments. Kept progress indicators, achievement dependencies and controller focus.

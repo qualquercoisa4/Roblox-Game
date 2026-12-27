@@ -52,6 +52,19 @@ function M.mount(gui,onChoice,onClose)
   local tile=fill(hit,"Tile",UI.ink,34); tile.AnchorPoint=Vector2.new(.5,.5); tile.Position=UDim2.fromScale(.5,.5); tile.Size=UDim2.new(1,-8,1,-8)
   local tileScale=Instance.new("UIScale"); tileScale.Parent=tile
   local art=fill(tile,"Art",opt.base,35); art.BackgroundTransparency=1
+  -- A stepped horizon behind the existing world illustrations.
+  local heights=({
+   {5,5,4,3,3,2,2,2,3,4,4,5},
+   {3,4,6,5,4,3,2,2,3,5,6,4},
+   {6,6,4,4,2,2,2,3,3,5,5,5},
+  })[i]
+  art.BackgroundTransparency=0
+  art.BackgroundColor3=opt.base:Lerp(opt.accent,.28)
+  for x,h in ipairs(heights) do
+   local hill=fill(art,"Horizon",opt.base,35)
+   hill.Position=UDim2.fromScale((x-1)/12,1-h/16)
+   hill.Size=UDim2.fromScale(1/12,h/16)
+  end
   illustration(art,i,opt.key,36)
   local heading=label(tile,opt.name,38,23); heading.Font=UI.action; heading.TextColor3=UI.cream
   local detail=label(tile,opt.detail,38,15); detail.Font=UI.body; detail.TextColor3=UI.muted
@@ -59,7 +72,8 @@ function M.mount(gui,onChoice,onClose)
    local pressed=hit.GuiState==Enum.GuiState.Press
    local focused=hit.GuiState==Enum.GuiState.Hover or GuiService.SelectedObject==hit
    Motion.tween(tileScale,.12,{Scale=if pressed then .96 elseif focused then 1.025 else 1})
-  Motion.tween(tile,.13,{BackgroundColor3=if focused or pressed then UI.paper else UI.ink})
+  Motion.tween(art,.13,{BackgroundColor3=opt.base:Lerp(opt.accent,if focused or pressed then .55 else .28)})
+   Motion.tween(tile,.13,{BackgroundColor3=if focused or pressed then UI.paper else UI.ink})
   end
   hit:GetPropertyChangedSignal("GuiState"):Connect(feedback); hit.SelectionGained:Connect(feedback); hit.SelectionLost:Connect(feedback)
   hit.Activated:Connect(function()

@@ -67,9 +67,9 @@ local function button(parent,txt,pos,size,color)
 end
 local HUD=require(RS:WaitForChild("HUDLayout"))
 local root=Instance.new("Frame")
-root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .67 else .83,0,0,54)
+root.AnchorPoint=Vector2.new(.5,1); root.Position=UDim2.new(.5,0,1,-12); root.Size=UDim2.new(if UIS.TouchEnabled then .67 else .83,0,0,56)
 root.BackgroundTransparency=1; root.Parent=gui
-local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(640,60); sizeLimit.Parent=root
+local sizeLimit=Instance.new("UISizeConstraint"); sizeLimit.MaxSize=Vector2.new(504,60); sizeLimit.Parent=root
 local bar=Instance.new("Frame"); bar.Size=UDim2.fromScale(1,1); bar.BackgroundTransparency=1; bar.Parent=root; corner(bar,5)
 -- Full modal, styled after the original Blank Pixel inventory. Fixed logical coordinates;
 -- UIScale fits the entire panel to safe screen space without reflowing touch targets.
@@ -88,7 +88,7 @@ do
  backing.BackgroundColor3=UI.paper; backing.BorderSizePixel=0; backing.Parent=bag
 end
 local heading=label(bag,"Inventário",UDim2.fromOffset(0,0),UDim2.fromOffset(198,34),27); heading.Font=UI.title; heading.TextColor3=C.text; heading.TextXAlignment=Enum.TextXAlignment.Left
-local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(900,34); tabs.Position=UDim2.fromOffset(0,40); tabs.BackgroundTransparency=1; tabs.Parent=bag
+local tabs=Instance.new("Frame"); tabs.Size=UDim2.fromOffset(650,34); tabs.Position=UDim2.fromOffset(200,0); tabs.BackgroundTransparency=1; tabs.Parent=bag
 local bagTab=button(tabs,"Equipamento",UDim2.fromScale(0,0),UDim2.new(.2,-4,1,0))
 local craftTab=button(tabs,"Fabricação",UDim2.fromScale(.2,0),UDim2.new(.2,-4,1,0))
 local furnaceTab=button(tabs,"Fornalha",UDim2.fromScale(.6,0),UDim2.new(.2,-4,1,0))
@@ -106,16 +106,68 @@ local gear=Instance.new("Frame"); gear.Name="Equipment"; gear.Position=UDim2.fro
 local gearTitle=label(gear,"Equipamentos",UDim2.fromOffset(0,0),UDim2.fromOffset(430,22),15,C.gold); gearTitle.TextXAlignment=Enum.TextXAlignment.Left
 for i,name in ipairs({"Cabeça","Peito","Pernas","Acessório 1","Acessório 2","Acessório 3","Acessório 4"}) do
  local col=if i<=3 then 0 else 1; local row=if i<=3 then i-1 else i-4
- local x=col*220; local y=31+row*52
- local caption=label(gear,name,UDim2.fromOffset(x,y),UDim2.fromOffset(146,50),14); caption.TextXAlignment=Enum.TextXAlignment.Left
- local cell=Instance.new("TextButton"); cell.Text=""; cell.AutoButtonColor=false; cell.Size=UDim2.fromOffset(47,47); cell.Position=UDim2.fromOffset(x+150,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear
- local mark=label(cell,"—",UDim2.fromScale(0,0),UDim2.fromScale(1,1),15,C.muted); mark.TextTransparency=.4
+ local x=if col==0 then 0 else 291; local y=29+row*54
+ local caption=label(gear,name,UDim2.fromOffset(if col==0 then 0 else x+54,y),UDim2.fromOffset(86,47),14,C.muted)
+ caption.TextXAlignment=if col==0 then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+ local cell=Instance.new("TextButton"); cell.Text=""; cell.AutoButtonColor=false; cell.Size=UDim2.fromOffset(47,47); cell.Position=UDim2.fromOffset(if col==0 then 94 else x,y); cell.BackgroundColor3=C.slot; cell.BackgroundTransparency=.25; cell.BorderSizePixel=0; cell.Parent=gear
+ local mark=UI.sprite(cell,({"helmet","chest","legs"})[i] or "charm")
+ mark.Size=UDim2.fromOffset(21,21); mark.Position=UDim2.fromScale(.5,.5)
+ local lock
+ if i==7 then
+  lock=UI.sprite(cell,"lock"); lock.Size=mark.Size; lock.Position=mark.Position
+ end
  do
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-4); view.Position=UDim2.fromOffset(2,2); view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(207,211,205); view.LightColor=Color3.fromRGB(248,245,230); view.Parent=cell
-  gearCells[Items.GearSlots[i]]={cell=cell,mark=mark,view=view}
+  gearCells[Items.GearSlots[i]]={cell=cell,mark=mark,view=view,lock=lock}
  end
 end
-local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,192),UDim2.fromOffset(210,58),12,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Left; gearHint.TextYAlignment=Enum.TextYAlignment.Top; gearHint.TextWrapped=true
+local gearHint=label(gear,"Selecione ou arraste um equipamento.",UDim2.fromOffset(0,194),UDim2.fromOffset(283,56),14,C.muted); gearHint.TextXAlignment=Enum.TextXAlignment.Right; gearHint.TextYAlignment=Enum.TextYAlignment.Top; gearHint.TextWrapped=true
+-- Snapshot only while the equipment page is open.
+do
+ local view=Instance.new("ViewportFrame")
+ view.Name="Portrait"; view.BackgroundTransparency=1
+ view.Size=UDim2.fromOffset(140,166); view.Position=UDim2.fromOffset(146,24)
+ view.Ambient=Color3.fromRGB(172,177,213); view.LightColor=Color3.fromRGB(255,229,187)
+ view.LightDirection=Vector3.new(1,-1,-1); view.Parent=gear
+ local camera=Instance.new("Camera"); camera.FieldOfView=32; camera.Parent=view; view.CurrentCamera=camera
+ local scene=Instance.new("WorldModel"); scene.Parent=view
+ local ticket=0
+ local function update()
+  ticket+=1
+  local current=ticket
+  if not bag.Visible or not gear.Visible then scene:ClearAllChildren(); return end
+  task.delay(.15,function()
+   if ticket~=current or not view.Parent then return end
+   local character=player.Character
+   if not character then return end
+   local old=character.Archivable
+   character.Archivable=true
+   local ok,copy=pcall(character.Clone,character)
+   character.Archivable=old
+   if not ok or not copy then return end
+   local root=copy:FindFirstChild("HumanoidRootPart")
+   if not root then copy:Destroy(); return end
+   for _,obj in ipairs(copy:GetDescendants()) do
+    if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") or obj:IsA("LayerCollector")
+      or obj:IsA("ParticleEmitter") or obj:IsA("Sound") or obj.Name=="WildsHeld" then
+     obj:Destroy()
+    elseif obj:IsA("BasePart") then
+     obj.Anchored=true; obj.CanCollide=false; obj.LocalTransparencyModifier=0
+    elseif obj:IsA("Humanoid") then
+     obj.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+    end
+   end
+   local center=root.Position-Vector3.new(0,.2,0)
+   camera.CFrame=CFrame.lookAt(center+root.CFrame.LookVector*12+root.CFrame.RightVector*3+Vector3.yAxis,center)
+   scene:ClearAllChildren(); copy.Parent=scene
+  end)
+ end
+ bag:GetPropertyChangedSignal("Visible"):Connect(update)
+ gear:GetPropertyChangedSignal("Visible"):Connect(update)
+ player.CharacterAppearanceLoaded:Connect(update)
+ player:GetPropertyChangedSignal("Character"):Connect(update)
+ gear:GetAttributeChangedSignal("Outfit"):Connect(update)
+end
 local hint=label(bag,"Selecione um espaço e toque em outro, ou arraste.",UDim2.fromOffset(0,344),UDim2.fromOffset(900,23),13,C.muted); hint.TextXAlignment=Enum.TextXAlignment.Left
 local divide=button(bag,"Dividir pilha",UDim2.fromOffset(0,374),UDim2.fromOffset(215,34))
 local discard=button(bag,"Descartar seleção",UDim2.fromOffset(225,374),UDim2.fromOffset(215,34),UI.danger)
@@ -123,7 +175,8 @@ local transferButton=button(bag,"Transferir",UDim2.fromOffset(450,374),UDim2.fro
 local closeFooter=button(bag,"Fechar",UDim2.fromOffset(675,374),UDim2.fromOffset(225,34))
 local bagButton=button(root,"Mochila [E]",UDim2.new(1,-78,0,-68),UDim2.fromOffset(78,66)); Art.attach(bagButton,"bag","tile",16,14)
 local itemName=label(root,"",UDim2.new(0,0,0,-30),UDim2.new(1,-88,0,25),13)
-itemName.TextXAlignment=Enum.TextXAlignment.Left
+itemName.TextXAlignment=Enum.TextXAlignment.Center
+itemName.Font=UI.title; itemName.TextSize=17; itemName.Position=UDim2.new(0,78,0,-31); itemName.Size=UDim2.new(1,-156,0,25)
 local notice=label(gui,"",UDim2.new(.15,0,.20,0),UDim2.new(.7,0,0,30),15,C.gold)
 notice.TextStrokeTransparency=.45
 local noticeSerial=0
@@ -187,13 +240,13 @@ for i=1,Items.ExpandedSlots do
  local row=if i<=hotbarSize then 0 else math.floor((i-hotbarSize-1)/hotbarSize)
  local cell=Instance.new("TextButton"); cell.Name="Slot"..i; cell.Text=""; cell.AutoButtonColor=false
  if i<=hotbarSize then
-  cell.Position=UDim2.new(j/hotbarSize,3,0,3); cell.Size=UDim2.new(1/hotbarSize,-6,1,-6)
+  cell.Position=UDim2.new(j/hotbarSize,2,0,2); cell.Size=UDim2.new(1/hotbarSize,-4,1,-4)
  else
   local rowCount=math.min(hotbarSize,backpackSize-row*hotbarSize)
   local left=(hotbarSize-rowCount)*.5
   cell.Position=UDim2.new((left+j)/hotbarSize,3,0,row*rowHeight+3); cell.Size=UDim2.new(1/hotbarSize,-6,0,rowHeight-6)
  end
- cell.BackgroundColor3=UI.recess
+ cell.BackgroundColor3=UI.tile; cell.BackgroundTransparency=.09
  cell.Parent=parent; corner(cell,3)
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.new(1,-4,1,-5); view.Position=UDim2.fromOffset(2,2)
  view.BackgroundTransparency=1; view.Active=false; view.Ambient=Color3.fromRGB(213,211,198); view.LightColor=Color3.fromRGB(255,244,215); view.LightDirection=Vector3.new(-1,-1,-1)
@@ -243,9 +296,10 @@ local function refresh()
   g.mark.Visible=not id; g.cell.BackgroundTransparency=if id then 0 else .25
   if key=="accessory4" then
    g.cell.Active=gearState.accessory4~=nil
-   g.mark.Text=if gearState.accessory4==nil then "Bloq." else "—"
+   g.lock.Visible=not g.cell.Active; g.mark.Visible=g.cell.Active and not id
   end
  end
+ gear:SetAttribute("Outfit",table.concat({tostring(gearState.head),tostring(gearState.chest),tostring(gearState.legs)},"/"))
  local stats=Items.gearStats(gearState)
  local best,n=nil,0; for _,key in ipairs(Items.ArmorOrder) do local count=Items.setCount(gearState,key); if count>n then best,n=key,count end end
  gearHint.Text=tostring(stats.defense).." DEF"
@@ -266,9 +320,12 @@ local function refresh()
    c.active=active; c.moving=moving
    c.key.TextColor3=if active or moving then UI.cream else UI.muted
    c.key.Font=if active then UI.title else UI.body
-   local lift=if moving then 6 elseif active then 4 else 0
+   local lift=if moving or active then 2 else 0
    Motion.tween(c.view,.1,{Position=UDim2.fromOffset(2,2-lift)})
-   Motion.tween(c.cell,.1,{BackgroundColor3=if moving then Color3.fromRGB(112,79,42) elseif active then UI.moss else UI.recess})
+   if i<=hotbarSize then
+    Motion.tween(c.cell,.1,{Position=UDim2.new((i-1)/hotbarSize,2,0,if active then -3 else 2)})
+   end
+   Motion.tween(c.cell,.1,{BackgroundColor3=if moving then UI.moss elseif active then Color3.fromRGB(152,90,45) else UI.tile})
   end
  end
  count.Text=used.." / "..(#slots-hotbarSize).." espaços"
@@ -276,7 +333,7 @@ local function refresh()
  local s=slots[source or selected]
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  itemName.Visible=not open
- if itemName.Text~="" then itemName.TextStrokeTransparency=.6 end
+ if itemName.Text~="" then itemName.TextStrokeTransparency=.18 end
  hint.Text=if source and slots[source] then Items.Definitions[slots[source].id].name.."  ×"..slots[source].n.."  ·  "..(if split then "Escolha o destino de meia pilha" else "Escolha o destino") else "Selecione ou arraste um item para organizar."
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
@@ -332,7 +389,7 @@ local function request(action,a,b)
 end
 do
  local function tool(text,x,width,action)
-  local b=button(bag,text,UDim2.fromOffset(x,0),UDim2.fromOffset(width,34))
+  local b=button(bag,text,UDim2.fromOffset(x,43),UDim2.fromOffset(width,31))
   b.BackgroundTransparency=1; b.TextSize=15; b.TextColor3=UI.muted
   b.Activated:Connect(function()
    if pending then return end
@@ -342,10 +399,10 @@ do
   end)
   return b
  end
- storage.star=tool("★ Favoritar",202,140,"favorite")
- tool("Organizar mochila",348,157,"sortBag")
- tool("Guardar nos baús",511,180,"quickStack")
- storage.sort=tool("Organizar baú",697,153,"sortChest")
+ storage.star=tool("★ Favoritar",0,124,"favorite")
+ tool("Organizar mochila",128,150,"sortBag")
+ tool("Guardar nos baús",282,159,"quickStack")
+ storage.sort=tool("Organizar baú",738,162,"sortChest")
  storage.sort.Visible=false
 end
 local craft=Instance.new("Frame")
@@ -654,7 +711,7 @@ refreshCraft=function()
  pot.draw(); merchant.draw()
  local shown={bagTab,craftTab}; if pot.id then table.insert(shown,pot.tab) end; if merchant.id then table.insert(shown,merchant.tab) end; if furnaceId then table.insert(shown,furnaceTab) end; if chestTab.Visible then table.insert(shown,chestTab) end; if free then table.insert(shown,freeTab) end
  local current=({bag=bagTab,craft=craftTab,pot=pot.tab,merchant=merchant.tab,chest=chestTab,furnace=furnaceTab,free=freeTab})[tab]
- local width=math.min(152,900/#shown)
+ local width=math.min(152,650/#shown)
  for i,b in ipairs(shown) do
   local active=b==current
   b.Position=UDim2.fromOffset((i-1)*width,0); b.Size=UDim2.fromOffset(width-4,34)

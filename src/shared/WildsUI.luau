@@ -1,19 +1,19 @@
 local U={}
 local rgb=Color3.fromRGB
--- Warm neutrals for surfaces. Reserve color for state and game objects.
-U.ink=rgb(23,24,23)
-U.paper=rgb(39,40,37)
-U.tile=rgb(60,61,55)
-U.recess=rgb(27,28,26)
-U.edge=rgb(100,101,89)
-U.brass=rgb(247,202,125)
-U.cream=rgb(249,246,234)
-U.muted=rgb(202,202,189)
-U.moss=rgb(51,90,68)
-U.danger=rgb(130,54,48)
+-- Twilight inventory, sunlit selection and herb-green actions.
+U.ink=rgb(19,20,37)
+U.paper=rgb(36,39,65)
+U.tile=rgb(57,66,102)
+U.recess=rgb(25,28,49)
+U.edge=rgb(104,116,153)
+U.brass=rgb(255,207,110)
+U.cream=rgb(255,250,228)
+U.muted=rgb(194,205,232)
+U.moss=rgb(43,99,82)
+U.danger=rgb(142,56,66)
 U.body=Enum.Font.SourceSans
-U.action=Enum.Font.SourceSansSemibold
-U.title=Enum.Font.SourceSansBold
+U.action=Enum.Font.SourceSansBold
+U.title=Enum.Font.ArialBold
 function U.square(o)
  o.BorderSizePixel=0
 end
@@ -49,5 +49,48 @@ function U.vitalIcon(parent,kind)
   end
  end
  return art
+end
+-- Each run is one flat pixel strip. Only changed symbols repaint.
+local sprites={
+ heart={"0110110","1232121","1322221","1222221","0122210","0012100","0001000"},
+ food={"0001110","0012321","0013221","0012210","0111100","3300000","0300000"},
+ mana={"0003000","0013100","1113211","0122210","0012100","0121210","0100010"},
+ helmet={"0111110","1222221","1222221","1111111","1200021","1100011"},
+ chest={"1100011","1211121","1222221","0122210","0122210","0111110"},
+ legs={"1111111","1222221","1221221","1210121","1210121","1110111"},
+ charm={"0003000","0012100","0123210","1232221","0122210","0012100","0001000"},
+ lock={"0011100","0100010","0100010","1222221","1221221","1221221","0111110"},
+}
+local palettes={
+ heart={rgb(167,42,66),rgb(253,85,94),rgb(255,195,158)},
+ food={rgb(157,75,31),rgb(245,154,56),rgb(255,232,165)},
+ mana={rgb(81,102,215),rgb(92,182,255),rgb(206,245,255)},
+}
+function U.sprite(parent,kind)
+ local art=Instance.new("Frame")
+ art.Name=kind; art.Size=UDim2.fromOffset(14,14); art.AnchorPoint=Vector2.new(.5,.5)
+ art.BackgroundTransparency=1; art.ZIndex=parent.ZIndex+1; art.Parent=parent
+ local colors=palettes[kind] or {U.edge,U.muted,U.cream}
+ local runs={}
+ for y,row in ipairs(sprites[kind]) do
+  local x=1
+  while x<=#row do
+   local tone=tonumber(row:sub(x,x)); local last=x
+   while row:sub(last+1,last+1)==tostring(tone) do last+=1 end
+   if tone>0 then
+    local part=pixel(art,UDim2.fromScale((x-1)/7,(y-1)/7),UDim2.fromScale((last-x+1)/7,1/7),colors[tone],art.ZIndex+1)
+    table.insert(runs,{part=part,tone=tone,y=y})
+   end
+   x=last+1
+  end
+ end
+ local level
+ return art,function(rows)
+  if level==rows then return end
+  level=rows
+  for _,r in ipairs(runs) do
+   r.part.BackgroundColor3=if r.y>7-rows then colors[r.tone] else U.tile
+  end
+ end
 end
 return U

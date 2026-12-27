@@ -17,54 +17,42 @@ end
 local loading=label(overlay,"Gerando terreno...",UDim2.fromScale(.9,.3),UDim2.fromScale(.05,.35),26)
 local header=label(gui,"",UDim2.new(.52,0,0,52),UDim2.new(.24,0,0,8),18)
 header.TextStrokeTransparency=.4
-local healthBox=Instance.new("Frame"); healthBox.Size=UDim2.fromOffset(146,24); healthBox.Position=UDim2.fromOffset(12,52); healthBox.BackgroundColor3=Color3.fromRGB(42,29,29); healthBox.Parent=gui
-local healthFill=Instance.new("Frame"); healthFill.Size=UDim2.fromScale(1,1); healthFill.BackgroundColor3=Color3.fromRGB(162,65,49); healthFill.BorderSizePixel=0; healthFill.Parent=healthBox
-local healthText=label(healthBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); healthText.ZIndex=2; healthText.AutoLocalize=false
-local hungerBox=Instance.new("Frame"); hungerBox.Size=healthBox.Size; hungerBox.Position=UDim2.fromOffset(12,80); hungerBox.BackgroundColor3=Color3.fromRGB(53,38,23); hungerBox.Parent=gui
-local hungerFill=Instance.new("Frame"); hungerFill.BorderSizePixel=0; hungerFill.BackgroundColor3=Color3.fromRGB(136,88,35); hungerFill.Parent=hungerBox
-local hungerText=label(hungerBox,"20 / 20",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); hungerText.ZIndex=2; hungerText.AutoLocalize=false
-local manaBox=Instance.new("Frame"); manaBox.Size=healthBox.Size; manaBox.Position=UDim2.fromOffset(12,108); manaBox.BackgroundColor3=Color3.fromRGB(24,38,65); manaBox.Visible=false; manaBox.Parent=gui
-local manaFill=Instance.new("Frame"); manaFill.BorderSizePixel=0; manaFill.BackgroundColor3=Color3.fromRGB(68,126,155); manaFill.Parent=manaBox
-local manaText=label(manaBox,"50 / 50",UDim2.fromScale(1,1),UDim2.fromScale(0,0),14); manaText.ZIndex=2
-
-for _,spec in ipairs({{healthBox,healthText,"heart"},{hungerBox,hungerText,"food"},{manaBox,manaText,"mana"}}) do
- local box,text=spec[1],spec[2]
- box.BorderSizePixel=0
- text.Position=UDim2.fromOffset(18,0); text.Size=UDim2.new(1,-20,1,0)
- UI.vitalIcon(box,spec[3])
- text.TextStrokeColor3=UI.ink; text.TextStrokeTransparency=.65
-end
-
--- The numbers update immediately. A light strip marks the amount just lost
--- or gained. Reuse the same strip and let small passive ticks pass quietly.
-local function meter(fill,text,loss,gain)
- local strip=Instance.new("Frame")
- strip.Name="Change"; strip.BackgroundColor3=loss; strip.BorderSizePixel=0
- strip.Size=UDim2.fromScale(0,1); strip.ZIndex=1; strip.Parent=fill.Parent
- fill.ZIndex=2; text.ZIndex=3; text.TextStrokeTransparency=.63
- local last,animation
- return function(fraction,reset)
-  if last==fraction and not reset then return end
-  local delta=fraction-(last or fraction)
-  last=fraction
-  local size=UDim2.fromScale(fraction,1)
-  if animation then animation:Cancel(); animation=nil end
-  if reset or math.abs(delta)<.015 or not fill.Parent.Visible or GuiService.ReducedMotionEnabled then
-   fill.Size=size; strip.Size=size
-  elseif delta<0 then
-   strip.BackgroundColor3=loss
-   fill.Size=size
-   animation=Motion.tween(strip,.53,{Size=size})
-  else
-   strip.BackgroundColor3=gain
-   strip.Size=size
-   animation=Motion.tween(fill,.32,{Size=size})
+-- Ten symbols always span the current maximum. Numeric values remain exact.
+local function meter(kind,y)
+ local box=Instance.new("Frame"); box.Name=kind; box.BackgroundColor3=UI.ink
+ box.BackgroundTransparency=.13; box.BorderSizePixel=0; box.Position=UDim2.fromOffset(12,y)
+ box.Size=UDim2.fromOffset(246,24); box.Parent=gui
+ local text=label(box,"",UDim2.new(0,68,1,0),UDim2.new(1,-73,0,0),14)
+ text.AutoLocalize=false; text.TextXAlignment=Enum.TextXAlignment.Right
+ local symbols={}
+ for i=1,10 do
+  local art,paint=UI.sprite(box,kind)
+  symbols[i]={art=art,paint=paint}
+ end
+ local function layout()
+  local small=box.AbsoluteSize.Y<21
+  local step=if small then math.clamp(math.floor((box.AbsoluteSize.X-66)/10),7,10) else 17
+  local side=if small then step-1 else 14
+  for i,v in ipairs(symbols) do
+   v.art.Size=UDim2.fromOffset(side,side)
+   v.art.Position=UDim2.new(0,5+math.floor((i-.5)*step),.5,0)
   end
  end
+ box:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout); layout()
+ local last
+ return box,text,function(fraction,reset)
+  local amount=math.ceil(math.clamp(fraction,0,1)*70)
+  for i,v in ipairs(symbols) do v.paint(math.clamp(amount-(i-1)*7,0,7)) end
+  if last and not reset and last-fraction>.04 and not GuiService.ReducedMotionEnabled then
+   box.BackgroundColor3=Color3.fromRGB(97,44,59)
+   Motion.tween(box,.32,{BackgroundColor3=UI.ink})
+  end
+  last=fraction
+ end
 end
-local healthMeter=meter(healthFill,healthText,Color3.fromRGB(255,177,111),Color3.fromRGB(147,206,117))
-local hungerMeter=meter(hungerFill,hungerText,Color3.fromRGB(224,130,61),Color3.fromRGB(246,215,117))
-local manaMeter=meter(manaFill,manaText,Color3.fromRGB(139,216,248),Color3.fromRGB(146,224,228))
+local healthBox,healthText,healthMeter=meter("heart",52)
+local hungerBox,hungerText,hungerMeter=meter("food",80)
+local manaBox,manaText,manaMeter=meter("mana",108)
 local function drawMana()
  local maximum=player:GetAttribute("MaxMana") or 50
  local n=player:GetAttribute("WildsMana") or 50
@@ -82,7 +70,7 @@ local function drawHunger()
  local maximum=player:GetAttribute("MaxHunger") or 20
  local h=player:GetAttribute("WildsHunger") or 20
  hungerMeter(math.clamp(h/maximum,0,1))
- hungerFill.BackgroundColor3=if (player:GetAttribute("WildsAttackFactor") or 1)<1 then Color3.fromRGB(181,77,36) else Color3.fromRGB(136,88,35)
+ hungerText.TextColor3=if h<5 then Color3.fromRGB(255,148,118) else UI.cream
  hungerText.Text=string.format("%.0f / %d",h,maximum)
 end
 player:GetAttributeChangedSignal("MaxHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsHunger"):Connect(drawHunger); player:GetAttributeChangedSignal("WildsAttackFactor"):Connect(drawHunger); drawHunger()
@@ -271,10 +259,10 @@ local function mobileLayout()
  if not UIS.TouchEnabled then return end
  local size=gui.AbsoluteSize; local v=HUD.mobile(size.X,size.Y)
  for i,box in ipairs({healthBox,hungerBox,manaBox}) do
-  box.Size=UDim2.fromOffset(v.barWidth,v.barHeight)
+  box.Size=UDim2.fromOffset(math.clamp(math.floor(size.X*.45),136,166),v.barHeight)
   box.Position=UDim2.fromOffset(8,v.barTop+(i-1)*(v.barHeight+v.barGap))
  end
- for _,label in ipairs({healthText,hungerText,manaText}) do label.TextSize=v.font end
+ for _,label in ipairs({healthText,hungerText,manaText}) do label.TextSize=math.max(11,v.font) end
  poisonText.Size=UDim2.fromOffset(v.barWidth,15); poisonText.Position=UDim2.fromOffset(8,v.barTop+3*(v.barHeight+v.barGap)); poisonText.TextSize=10
  header.Size=UDim2.new(.43,0,0,22); header.Position=UDim2.new(.285,0,0,4); header.TextSize=11; header.TextWrapped=false; header.TextTruncate=Enum.TextTruncate.AtEnd
  pause.TextSize=17; notice.TextSize=11; saveStatus.TextSize=10

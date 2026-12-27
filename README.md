@@ -1,5 +1,6 @@
 # 0.1.98 — Flush fish reliefs
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52048996593) confirmed for commit `efd55c4`. Lobby version 84 and survival version 100.
 - Plaques display the outward half of each fish with its center plane seated on the wood. Both tail lobes and the full lateral profile remain visible. Checked the 28 species and wall placement locally. Studio visual review pending.
 
 # 0.1.97 — Wall-mounted fish trophies

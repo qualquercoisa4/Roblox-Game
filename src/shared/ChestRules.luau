@@ -97,4 +97,19 @@ function C.claim(items,bag,e,p,options)
  e.rewards[tostring(p.UserId)]=nil
  return true
 end
+function C.natural(e)
+ return e.kind=="chest" and (e.generated or e.camp or e.mine or e.ruin or e.variant or e.rewards)~=nil
+end
+function C.depleted(e)
+ if not C.natural(e) then return false end
+ if e.rewards then return next(e.rewards)==nil end
+ if not e.slots then return false end
+ for _,slot in pairs(e.slots) do if slot then return false end end
+ return true
+end
+function C.cuts(variant,id,d)
+ if not d or d.kind~="tool" then return false end
+ if variant=="rooted" then return id:match("_axe$")~=nil and (d.power or 0)>=3 end
+ return variant=="petrified" and id:match("_pickaxe$")~=nil
+end
 return C

@@ -265,6 +265,7 @@ function B.tick(contexts,dt)
  if allyTargets then for _,v in ipairs(allyTargets()) do if v.layer=="surface" then table.insert(combatList,{p=v.p,c=v.char,root=v.root,h=v.hum,ally=true}) end end end
  tickShots(dt,combatList)
  local now=workspace:GetServerTimeNow(); local t=now-e.started; local id=e.clip
+ if id~="death" then for _,v in ipairs(list) do if (v.root.Position-e.pos).Magnitude<=220 then v.p:SetAttribute("BossCombat",now+.6) end end end
  local target,distance=nearest(e.pos,list,220)
  local rooted=(e.rootedUntil or 0)>os.clock() and (id=="idle" or id=="walk" or id=="charge")
  local beforeRoot=e.pos

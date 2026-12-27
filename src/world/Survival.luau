@@ -49,6 +49,7 @@ local lastStation=0
 local dropCount=0
 local MAX_DROPS=3500
 local started=false
+local Relics=require(script.Parent.Relics)
 local contexts={}
 -- Roblox dispatches events in separate coroutines. Never copy mutable state
 -- into a shared player slot across a yield or a delayed combat callback.
@@ -172,6 +173,10 @@ local function armor()
  ArmorModels.relics(c,stats.crown,stats.curse)
  if not cloak then clearStealth(c); if contexts[currentContext().player] then contexts[currentContext().player].cloakTime=0 end end
  local ok,err=pcall(function() ArmorModels.apply(c,currentContext().inventory.gear,Account.selected(currentContext().player,2,stats.set)) end); if not ok then warn("Armor fit:",err) end
+ for i=1,4 do
+  local id=currentContext().inventory.gear["accessory"..i]
+  c:SetAttribute("Charm"..i,if Items.Definitions[id] and Items.Definitions[id].relic then id else nil)
+ end
  c:SetAttribute("StrongBoots",equipped("strong_boots"))
  c:SetAttribute("HeartNecklace",equipped("heart_necklace"))
  c:SetAttribute("SandJump",equipped("sand_bag"))
@@ -270,7 +275,7 @@ local function pickupTick()
   local h=char and char:FindFirstChildOfClass("Humanoid")
   local hr=char and char:FindFirstChild("HumanoidRootPart")
   if p.Parent and h and h.Health>0 and hr and allowed(p) then
-   active[p]={pos=hr.Position,inv=c.inventory,layer=p:GetAttribute("WildsLayer") or "surface"}
+   active[p]={char=char,range=if Relics.worn(c,"rusty_magnet") then 36 else 12,pos=hr.Position,inv=c.inventory,layer=p:GetAttribute("WildsLayer") or "surface"}
   end
  end
  local changed={}
@@ -280,7 +285,7 @@ local function pickupTick()
   local layer=Layers.fromY(origin.Y)
   local visible=false
 
-  local target,dist=nil,12
+  local target,dist=nil,36
   local thrown=throws[id]
   local flying=thrown and now<thrown.start+thrown.duration
   if thrown and not flying then throws[id]=nil end
@@ -290,14 +295,14 @@ local function pickupTick()
    if c.layer==layer then
     local offset=origin-c.pos; local squared=offset:Dot(offset)
     if squared<=96*96 and Inv.rewardEligible(d,p.UserId) then visible=true end
-    local distance=if squared<=12*12 then math.sqrt(squared) else math.huge
-    if eligible and not flying and distance<=12 and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
+    local distance=if squared<=c.range*c.range then math.sqrt(squared) else math.huge
+    if eligible and not flying and distance<=c.range and Relics.reaches(c,origin) and cachedCapacity(d.id,c.inv)>0 and (not target or distance<dist or (distance==dist and p.UserId<target.UserId)) then target,dist=p,distance end
    end
   end
   local current=magnets[id]
   if current then
    local c=active[current.player]
-   if c and not flying and Inv.rewardEligible(d,current.player.UserId) and d.discardOwner~=current.player.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 and cachedCapacity(d.id,c.inv)>0 then
+   if c and not flying and Inv.rewardEligible(d,current.player.UserId) and d.discardOwner~=current.player.UserId and c.layer==layer and Relics.reaches(c,origin) and cachedCapacity(d.id,c.inv)>0 then
     target=current.player; dist=(origin-c.pos).Magnitude
    else
     magnets[id]=nil; current=nil
@@ -321,9 +326,11 @@ local function pickupTick()
     end
     if current and target and now>=current.start+current.duration then
      local c=active[target]
-     if c and Inv.rewardEligible(d,target.UserId) and d.discardOwner~=target.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 then
+     if c and Inv.rewardEligible(d,target.UserId) and d.discardOwner~=target.UserId and c.layer==layer and Relics.reaches(c,origin) then
       local n=Inv.add(Items,c.inv,d.id,d.n)
       if n>0 then
+       Relics.obtain(target,d.id)
+       if c.range==36 then Relics.fx("rusty_magnet",c.pos) end
        if d.id=="fisher_book" then Achievements.claimBook(target) end
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
@@ -446,7 +453,7 @@ local function impact(tree,entry,hr)
  if tree:GetAttribute("GroveTree") then
   if not Minerals.mine(tree) then return end
   damage[id]=nil
-  addDrop(id.."_wood","wood",dropsTotal,q+Vector3.yAxis,os.time())
+  addDrop(id.."_wood","wood",dropsTotal+Relics.bonus(currentContext(),q),q+Vector3.yAxis,os.time())
   tree:Destroy(); onDirty()
   remote:FireAllClients("sfx","woodBreak",q)
   return
@@ -468,6 +475,7 @@ local function impact(tree,entry,hr)
  end
  -- Record felling and all drops before any yielding, so shutdown cannot duplicate the tree.
  if not Edits.fell(entry.x,entry.z,id,{q.X,q.Y,q.Z}) then return end
+ if not stage and not tree:GetAttribute("PlantedTree") and not id:lower():find("tree_p_",1,true) then dropsTotal+=Relics.bonus(currentContext(),q) end
  Edits.stump(entry.folder,id,{q.X,q.Y,q.Z})
  for i=1,3 do
   local amount=math.floor(dropsTotal/3)+(if i<=dropsTotal%3 then 1 else 0)
@@ -550,14 +558,14 @@ local function mine(m,def)
  end
  if kind=="abissalite" or kind=="ruby" then
   local at=Deep.mineCrystal(m,def.power)
-  if at then damage[id]=nil; addDrop(id.."_crystal",kind,Random.new():NextInteger(rule.min,rule.max),at,os.time()); Achievements.record(currentContext().player,if kind=="ruby" then "ruby_mine" else "abissalite_mine"); if kind=="abissalite" then Achievements.record(currentContext().player,"deep_crystal") end; onDirty() end
+  if at then damage[id]=nil; addDrop(id.."_crystal",kind,Random.new():NextInteger(rule.min,rule.max)+Relics.bonus(currentContext(),at),at,os.time()); Achievements.record(currentContext().player,if kind=="ruby" then "ruby_mine" else "abissalite_mine"); if kind=="abissalite" then Achievements.record(currentContext().player,"deep_crystal") end; onDirty() end
   return
  end
  if not Minerals.mine(m) then return end
  if kind=="iron_ore" then Achievements.record(currentContext().player,"iron") end
  local p=m:GetPivot().Position+Vector3.new(0,1,0)
  local rng=Random.new()
- addDrop(id.."_ore",kind,rng:NextInteger(rule.min,rule.max),p,os.time())
+ addDrop(id.."_ore",kind,rng:NextInteger(rule.min,rule.max)+(if kind=="fossil" then 0 else Relics.bonus(currentContext(),p)),p,os.time())
  if kind~="stone" and kind~="fossil" then addDrop(id.."_stone","stone",1,p+Vector3.new(.5,0,0),os.time()) end
  damage[id]=nil; m:Destroy(); onDirty()
 end
@@ -1263,7 +1271,7 @@ local function tickHunger(p)
  c.hunger=math.max(0,c.hunger-spent*Difficulty.get(difficulty).hunger)
  if c.hunger<=0 then
   c.starveTime=(c.starveTime or 0)+dt; c.healTime=0
-  if c.starveTime>=6 then c.starveTime=0; local amount=Difficulty.starvation(difficulty,hum.Health,hum.MaxHealth); if amount>0 then hum:TakeDamage(amount) end end
+  if c.starveTime>=6 then c.starveTime=0; local amount=Difficulty.starvation(difficulty,hum.Health,hum.MaxHealth); if amount>0 then Combat.raw(hum,amount) end end
  else
   c.starveTime=0
   if now>=(c.healDelay or now) and hum.Health<hum.MaxHealth and hum.Health>0 then
@@ -1850,7 +1858,8 @@ end
 function Survival.init(record,p,canEdit,dirty)
  allowed=canEdit; onDirty=dirty
  Benches.init(record,function(who,id) if selectPlayer(who) then openFurnace(who,id) end end)
- Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end)
+ Relics.init(contexts,canEdit,dirty)
+ Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end,contexts)
  drops=record.drops or {}
  for id,e in pairs(drops) do
   if type(e.id)=="string" then e.id=Items.resolve(e.id) end
@@ -1874,7 +1883,8 @@ function Survival.add(p,saved,savedHunger)
  if contexts[p] then return end
  local limits=Items.limits(saved and saved.limits)
  p:SetAttribute("MaxHunger",limits.hunger); p:SetAttribute("MaxMana",limits.mana)
- contexts[p]={bed=saved and saved.bed,limits=limits,fruitSites=saved and saved.fruitSites or {},player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=math.clamp(tonumber(savedHunger) or limits.hunger,0,limits.hunger),mana=limits.mana,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
+ contexts[p]={deadlines=saved and saved.deadlines or {},bed=saved and saved.bed,limits=limits,fruitSites=saved and saved.fruitSites or {},player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=math.clamp(tonumber(savedHunger) or limits.hunger,0,limits.hunger),mana=limits.mana,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
+ for id,t in pairs(contexts[p].deadlines) do p:SetAttribute(id.."Ready",t) end
  for id in pairs(contexts[p].fruitSites) do p:SetAttribute("PickedFruit_"..id,true) end
  hungerChanged(p,contexts[p])
  local function attached(c) if selectPlayer(p) then attachCharacter(c) end end
@@ -1890,7 +1900,7 @@ function Survival.remove(p)
  Fishing.stop(c)
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
 
- return {bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
+ return {deadlines=c.deadlines,bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
 end
 function Survival.bedSpawn(p)
  local c=contexts[p]
@@ -1998,7 +2008,7 @@ function Survival.hungerSnapshot()
 end
 function Survival.snapshot()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={deadlines=c.deadlines,bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
  return out,drops
 end
 return Survival

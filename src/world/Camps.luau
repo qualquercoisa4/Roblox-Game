@@ -143,6 +143,7 @@ end
 M.mining=art
 function M.tick(players)
  local now=os.clock(); if now-lastTick<.25 or not folder then return end; lastTick=now
+ require(script.Parent.Frontier).tick(players)
  for _,s in ipairs(sites) do
   local near,trigger=false,false; local at=V(s.x,s.y,s.z)
   for p in pairs(players) do

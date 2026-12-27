@@ -32,6 +32,7 @@ local function createChest(site,rng)
  slots[6]={id="treasure_map",n=1}
  slots[7]={id="coal",n=rng:NextInteger(2,4)}
  if Random.new(site.cx*713+site.cz*151+record.seed):NextInteger(1,100)<=35 then slots[8]={id="heart_necklace",n=1} end
+ slots[10]={id="broken_hourglass",n=1}
  Buildings.addGenerated(site.id..":chest",{kind="chest",p={site.x+1,site.y+.28,site.z-9},angle=0,layer="surface",mount="floor",ruin=site.id,slots=slots})
 end
 local function ruin(cx,cz)
@@ -90,6 +91,16 @@ end
 function D.init(r,onDirty)
  record=r; dirty=onDirty; byChunk={}
  local old=r.layout.desertStructures
+ -- Upgrade only intact loot, once. Never recreate missing or emptied chests.
+ if old and not old.hourglasses then
+  for _,s in ipairs(old.ruins or {}) do
+   local chest=r.buildings[s.id..":chest"]
+   local slots=chest and chest.slots
+   if slots and slots[1] and slots[3] and slots[4] and slots[5] and slots[6] and slots[6].id=="treasure_map" and slots[7] and not slots[10] then
+    slots[10]={id="broken_hourglass",n=1}
+   end
+  end
+ end
  if old and old.version==Rules.Version then
   sites=old.ruins;crypts=old.crypts;caches=old.caches or {}
   for _,site in ipairs(crypts) do reserve(site,true) end
@@ -195,7 +206,9 @@ function D.init(r,onDirty)
  folder=Instance.new("Folder");folder.Name="WildsCatacombs";folder.Parent=workspace
  Chunk.setDesertDecorator(D.decorate)
  Crypt.relics(folder)
- return not old or old.version~=Rules.Version
+ local upgraded=not old or not old.hourglasses
+ r.layout.desertStructures.hourglasses=true
+ return upgraded or old.version~=Rules.Version
 end
 function D.decorate(cx,cz,entry)
  local site=byChunk[key(cx,cz)]

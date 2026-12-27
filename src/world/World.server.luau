@@ -339,6 +339,11 @@ local function commandTeleport(p,x,y,z,which,spawnCommand)
  passageReady[p]=nil; transitioning=false; if p.Parent then p:SetAttribute("WildsTransition",false) end
  return if ok then "Teleport complete." else "Destination unavailable or blocked."
 end
+require(script.Parent.Relics).home=function(p)
+ local bed,layerName=Survival.bedSpawn(p)
+ local dest=bed or spawn.Position
+ return commandTeleport(p,dest.X,dest.Y+3,dest.Z,layerName or "surface",false)=="Teleport complete."
+end
 local function updateVisibility(p,position,which)
  local valid=chunksFor(which).valid
  local has=chunksFor(which).has
@@ -480,6 +485,7 @@ local function start(player,record)
  workspace:SetAttribute("WildsWorldOwner",ownerId)
  workspace:SetAttribute("WildsFreeWorld",record.freeWorld==true)
  workspace:SetAttribute("WildsGameMode",if record.freeWorld and record.gameMode=="free" then "free" else "survival")
+ local historyChanged=History.prepare(record)
  Survival.init(record,player,function(who)
   return acquired and not released and not closing and not busy[who] and not who:GetAttribute("WildsTransition") and os.time()<leaseUntil-5 and workspace:GetAttribute("WorldReady")==true and readyPlayers[who]==true and who:GetAttribute("WildsSpawnReady")==true
 	end,function() survivalRevision+=1 end)
@@ -488,7 +494,6 @@ local function start(player,record)
 	workspace:SetAttribute("WorldSize",record.size)
 	workspace:SetAttribute("WorldSeed",record.seed)
 	workspace:SetAttribute("WorldId",worldId)
-	local historyChanged=History.prepare(record)
  local layout,changed=Layout.enableNatural(record)
 	record.layout=layout
  changed=Layout.enableSnow(record) or changed or historyChanged
@@ -522,6 +527,7 @@ local function start(player,record)
  local deepChanged=Deep.init(record,Caves,function(who,g,below,source) travel(who,g.cx,g.cz,below,source,g) end,function() survivalRevision+=1 end)
  changed=require(script.Parent.Mines).init(record,Caves,Deep) or changed
  changed=Expeditions.init(record,Caves,Deep,function() survivalRevision+=1 end,Survival.merchantReward) or changed
+ changed=require(script.Parent.Frontier).init(record,Caves,Deep,Camps.sites()) or changed
  Caves.setDeepDecorator(Deep.decorateNormal)
  Cartography.init(record,ownerId,function(p) return readyPlayers[p]==true and p:GetAttribute("WildsSpawnReady")==true end)
  FreeMode.init({ready=function(p) return readyPlayers[p] and p:GetAttribute("WildsSpawnReady") and not transitioning and not closing and not released and not busy[p] and not saving end,owner=function(p) return p.UserId==ownerId end,dirty=function() survivalRevision+=1 end,setMode=function(p,value) local uid=tostring(p.UserId); members[uid]=members[uid] or {}; members[uid].gameMode=value; members[uid].flying=false end,reveal=Cartography.reveal,give=Survival.give,teleport=commandTeleport,loaded=function(p,pos) local x,z=math.floor(pos.X/64),math.floor(pos.Z/64); return chunksFor(p:GetAttribute("WildsLayer")).has(x,z) end})

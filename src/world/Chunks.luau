@@ -208,6 +208,11 @@ function Chunk.mapSample(x,z)
  return biome,h,wet
 end
 -- Pure terrain sample for the small deterministic landscape painting. No chunk generation.
+function Chunk.riverAt(x,z)
+ if not natural then return false end
+ local d,w=natural.river(x,z)
+ return d<w
+end
 function Chunk.paintSample(x,z)
  local h=Chunk.height(x,z); local cx,cz=math.floor(x/64),math.floor(z/64)
  local land=Chunk.land(cx,cz); local biome=if land then Chunk.biome(x,z) else "beach"
@@ -330,7 +335,7 @@ local function generate(cx,cz)
     local entry=active.entries()[cx..":"..cz]
     if entry then for _,obj in ipairs(entry.folder:GetChildren()) do
      if obj:IsA("Model") or obj:IsA("BasePart") then local p=obj:GetPivot().Position; local name=string.lower(obj.Name)
-      if math.abs(p.X-s.x)<20 and math.abs(p.Z-s.z)<20 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and not obj:GetAttribute("PlantedStage") and not name:find("tree_p_",1,true) and (name:find("tree") or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
+      if math.abs(p.X-s.x)<20 and math.abs(p.Z-s.z)<20 and not obj:GetAttribute("AncestralTree") and not obj:GetAttribute("PlantedTree") and not obj:GetAttribute("PlantedStage") and not name:find("tree_p_",1,true) and (name:find("tree") or (s.kind and name:find("pine")) or name:find("grass") or name:find("bush") or name:find("fern")) and not name:find("planted") then obj:Destroy() end
      end
     end end
    end end

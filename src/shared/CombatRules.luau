@@ -75,7 +75,11 @@ function C.impactEase(t)
  return 1-(1-t)^2
 end
 -- Use one shared implementation for both normal monsters and PvP.
-function C.damageImpact(hum,damage,origin,push,lift,direction)
+function C.raw(hum,n,enemy)
+ if C.intercept and typeof(hum)=="Instance" and hum.Parent then n=C.intercept(hum,n,enemy) end
+ if n>0 then hum:TakeDamage(n) end
+end
+function C.damageImpact(hum,damage,origin,push,lift,direction,enemy)
  if not hum or hum.Health<=0 or damage<=0 then return 0 end
  local character=if typeof(hum)=="Instance" and hum:IsA("Humanoid") then hum.Parent else nil
  local player=character and game:GetService("Players"):GetPlayerFromCharacter(character)
@@ -85,7 +89,7 @@ function C.damageImpact(hum,damage,origin,push,lift,direction)
   if damage<=0 then return 0 end
  end
  local before=hum.Health
- hum:TakeDamage(damage)
+ C.raw(hum,damage,enemy)
  local dealt=math.max(0,before-hum.Health)
  if dealt<=0 or hum.Health<=0 or not player or player.Character~=character or not push or push<=0 then return dealt end
  local root=character:FindFirstChild("HumanoidRootPart")
@@ -115,10 +119,10 @@ function C.damageImpact(hum,damage,origin,push,lift,direction)
  end
  return dealt
 end
-function C.profileImpact(hum,damage,origin,profile,direction)
+function C.profileImpact(hum,damage,origin,profile,direction,enemy)
  if (profile=="acid" or profile=="poison") and hum and hum.Parent and hum.Parent:GetAttribute("FrogAmulet") then return 0 end
  local v=C.Impact[profile] or C.Impact.melee
- return C.damageImpact(hum,damage,origin,v[1],v[2],direction)
+ return C.damageImpact(hum,damage,origin,v[1],v[2],direction,enemy)
 end
 function C.plantHost(seed,cx,cz,ix,iz)
  local n=(seed+cx*73856093+cz*19349663+ix*83492791+iz*49979687)%2147483647

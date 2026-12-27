@@ -124,7 +124,7 @@ local function build()
 end
 local function hurt(p,h,n,origin,profile)
  if p:GetAttribute("WildsGameMode")~="free" then
-  if profile then Combat.profileImpact(h,n,origin,profile) else h:TakeDamage(n) end
+  if profile then Combat.profileImpact(h,n,origin,profile) else Combat.raw(h,n) end
  end
 end
 local function burst(at)
@@ -384,6 +384,7 @@ local function start()
    local v=localAt(r.Position)
    if math.abs(v.Z+64)>70 or v.X< -66 or v.X>250 or v.Y>5 or v.Y< -75 then states[p]=nil;continue end
    if chamber(r.Position) then
+    if not won then p:SetAttribute("BossCombat",workspace:GetServerTimeNow()+.6) end
     if not won and not boss and not returning and not awakening then awakening=true;task.spawn(awaken) end
     table.insert(targets,{p=p,root=r,hum=hum,char=c,layer="surface"})
    end

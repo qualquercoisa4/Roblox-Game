@@ -709,6 +709,60 @@ function Models.make(kind,icon)
   root.CFrame*=CFrame.Angles(0,0,math.pi/2)
   p("Broth",Vector3.new(.06,1.0,1.0),0,.24,0,Color3.fromRGB(166,34,65),Enum.Material.Glass,Enum.PartType.Cylinder).CFrame*=CFrame.Angles(0,0,math.pi/2)
   for i=1,4 do p("Berry",Vector3.new(.15,.14,.15),.3*math.cos(i*2),.3,.26*math.sin(i*2),Color3.fromRGB(240,74,72),Enum.Material.SmoothPlastic) end
+ elseif Items.Definitions[kind] and Items.Definitions[kind].relic then
+  local function gem(n,x,y,w,h,d,tint,angle,z,mat)
+   local piece=p(n,Vector3.new(w,h,d),x,y,z or 0,Color3.fromHex(tint),mat or Enum.Material.Metal)
+   piece.CFrame*=CFrame.Angles(0,0,angle or 0)
+   root=root or piece
+   return piece
+  end
+  local glow=Enum.Material.Neon
+  if kind=="broken_hourglass" then
+   for _,s in ipairs({-1,1}) do
+    gem("Brass rim",0,s*.63,.94,.13,.52,"BC8139",s*.06)
+    gem("Broken pillar",s*.38,s*.23,.075,.69,.12,"794430",s*.08)
+    gem("Glass",0,s*.3,.44,.44,.36,"8EE7E3",.785,0,Enum.Material.Glass).Transparency=.36
+    gem("Sand",0,s*.36,.32,.11,.37,"FFCE66",0,-.02,glow)
+   end
+   gem("Grain",.04,-.08,.06,.08,.08,"FFE486",.45,-.2,glow)
+  elseif kind=="rusty_magnet" then
+   gem("Yoke",0,-.44,.65,.24,.29,"803C29")
+   for _,s in ipairs({-1,1}) do
+    gem("Elbow",s*.34,-.31,.26,.4,.3,"AD512E",-s*.68)
+    gem("Pole",s*.44,.1,.25,.68,.3,"B24D32")
+    gem("Oxide",s*.43,.18*s,.16,.13,.32,"6E422A",.28)
+    gem("Tip",s*.44,.51,.27,.23,.31,"AEC8D4")
+   end
+  elseif kind=="return_ring" then
+   for i=0,9 do local a=i*math.pi/5
+    gem("Band",.42*math.sin(a),.42*math.cos(a),.34,.11,.17,"EDB552",-a)
+   end
+   gem("Setting",0,.46,.37,.37,.22,"926535",.785)
+   gem("Rift",0,.48,.25,.25,.28,"AE82FF",.785,0,glow)
+  elseif kind=="ghost_feather" then
+   gem("Quill",0,0,.06,1.56,.08,"CAEFFF",-.26)
+   for i=-3,4 do for _,s in ipairs({-1,1}) do
+    if i==-1 and s==1 then continue end
+    local f=1-.14*math.abs(i)
+    gem("Barb",i*.04+s*.14*f,i*.15+.08,.113,.44*f,.07,if s==1 then "88E4FF" else "DBFCFF",-.26-s*.68,0,glow).Transparency=.17
+   end end
+  elseif kind=="scavenger_bag" then
+   gem("Hide",0,-.05,1,.88,.55,"8B5436",0,0,Enum.Material.Fabric)
+   gem("Flap",0,.17,1.05,.4,.61,"CB894C")
+   for _,s in ipairs({-1,1}) do
+    gem("Strap",s*.31,0,.12,1,.65,"543B2A")
+    gem("Buckle",s*.31,-.1,.2,.19,.68,"E9BF68")
+   end
+   gem("Pocket",0,-.23,.4,.33,.72,"A46937")
+  else
+   gem("Kernel",0,-.16,.64,.64,.48,"806434",.785)
+   gem("Heart",0,-.16,.39,.39,.53,"9EF55E",.785,0,glow)
+   for _,s in ipairs({-1,1}) do
+    gem("Leaf",s*.23,.41,.24,.59,.16,if s==1 then "60BF58" else "378055",-s*.94)
+    gem("Vein",s*.18,.38,.04,.44,.18,"BAF77F",-s*.94)
+    gem("Root",s*.19,-.58,.065,.35,.09,"B48954",s*.48)
+   end
+  end
  elseif kind=="heart_necklace" then
   root=p("Gem",Vector3.new(.46,.46,.19),0,-.31,0,Color3.fromRGB(228,48,75),Enum.Material.Glass)
   root.CFrame*=CFrame.Angles(0,0,.785)

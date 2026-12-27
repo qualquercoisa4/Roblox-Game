@@ -40,7 +40,7 @@ function mobs.cryptSkeleton(at)
 end
 local function connect(self,f) self.fn=f;return {Disconnect=function() end} end
 local hb={Connect=connect}
-local services={Players={PlayerRemoving={Connect=connect},GetPlayers=function() return players end},RunService={Heartbeat=hb},TweenService=tween,Debris={AddItem=function() end}}
+local services={ReplicatedStorage={WaitForChild=function() return require("../src/shared/CombatRules") end},Players={PlayerRemoving={Connect=connect},GetPlayers=function() return players end},RunService={Heartbeat=hb},TweenService=tween,Debris={AddItem=function() end}}
 local modules={CryptRules=require("../src/world/CryptRules"),Creatures=mobs,Necromancy={targets=function() return {} end}}
 local env={game={GetService=function(_,k) return services[k] end,ReplicatedStorage={FindFirstChild=function() return {FireAllClients=function(_,_,k) log(k) end} end}},workspace={WildsCreatures={},GetServerTimeNow=function() return now end},script={Parent=modules},require=function(v) return v end,task={spawn=function(f,...) f(...) end,wait=function(t) now+=t or .05 end},os={clock=function() return now end},Instance={new=obj},TweenInfo={new=function() end}}
 for _,k in ipairs({"Vector3","CFrame","Color3","ColorSequence","NumberRange","Vector2","Enum"}) do env[k]=rb[k] end

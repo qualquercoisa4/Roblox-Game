@@ -1480,6 +1480,8 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
     setOpen(false); gui.Enabled=ready(); showNotice("Não foi possível abrir o baú. Tente novamente.")
    end
   else remote:FireServer("chestClose") end
+ elseif kind=="chestSpent" then
+  if a==chestId then setOpen(false); refresh() end
  elseif kind=="chestState" then
   if a==chestId then
    chestSlots=if type(b)=="table" then ChestRules.copy(b) else nil

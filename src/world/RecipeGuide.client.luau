@@ -102,6 +102,11 @@ local function choose(id)
  heading.Text=itemName(id).."  ·  "..Lang.text("Receitas")
  detailHead.TextColor3=C.text; detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
  local list=Rules.forMaterial(unlockedRecipes(),Items,id)
+ if Items.Definitions[id].relic then
+  detailHead.Text=itemName(id)
+  local help=label(ingredients,Lang.text(Items.Definitions[id].description),UDim2.fromOffset(0,0),UDim2.new(1,-8,0,130),14,C.text)
+  help.TextWrapped=true; help.TextTruncate=Enum.TextTruncate.None; help.TextYAlignment=Enum.TextYAlignment.Top
+ end
  if #list==0 then
   local empty=label(results,Lang.text("Nenhuma receita usa este item."),UDim2.fromOffset(0,0),UDim2.new(1,-8,0,50),13,C.muted); empty.TextWrapped=true; return
  end

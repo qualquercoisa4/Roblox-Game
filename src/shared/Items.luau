@@ -17,6 +17,12 @@ function Items.limits(saved)
 end
 Items.Definitions={
  strong_boots={name="Botas Fortes",model="strong_boots",kind="accessory",max=1,description="Toque duas vezes na mesma direção para avançar. Recarga de 2 s."},
+ broken_hourglass={name="Ampulheta Quebrada",model="broken_hourglass",kind="accessory",max=1,rarity=4,relic=true,description="Ruínas do deserto. Sobreviva com 1 HP e 1 s de imunidade a cada 5 min."},
+ rusty_magnet={name="Ímã Enferrujado",model="rusty_magnet",kind="accessory",max=1,rarity=3,relic=true,description="Cabana de pescador. Triplica a coleta à vista."},
+ return_ring={name="Anel do Retorno",model="return_ring",kind="accessory",max=1,rarity=4,relic=true,description="Refúgio. Use G ou toque em Retornar. Fique imóvel e sem dano por 5 s. Recarga de 3 min. Bloqueado contra chefes."},
+ ghost_feather={name="Pena Fantasma",model="ghost_feather",kind="accessory",max=1,rarity=4,relic=true,description="Torre de vigia. Segure o pulo na queda para planar por 4 s por voo."},
+ scavenger_bag={name="Bolsa do Catador",model="scavenger_bag",kind="accessory",max=1,rarity=3,relic=true,description="Refúgio. 25% de chance de extrair uma madeira, pedra ou minério extra."},
+ symbiotic_seed={name="Semente Simbiótica",model="symbiotic_seed",kind="accessory",max=1,rarity=4,relic=true,description="Cavernas tropicais. Prende o agressor corpo a corpo por 2 s a cada 12 s. Chefes são imunes."},
  heart_necklace={name="Colar de Coração",model="heart_necklace",kind="accessory",max=1,description="Regenera vida a cada 4 s em vez de 6 s."},
  primordial_fruit={name="Fruta Primordial",model="primordial_fruit",kind="food",hunger=0,max=99,description="+10 de vida máxima neste mundo, até 200."},
  hunger_fruit={name="Fruta de Fome",model="hunger_fruit",kind="food",hunger=2,max=99,description="+2 de fome máxima neste mundo, até 40."},

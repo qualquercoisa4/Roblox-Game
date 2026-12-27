@@ -12,6 +12,8 @@
       }
     },
     "ServerScriptService": {
+      "Frontier": {"$path": "src/world/Frontier.luau"},
+      "Relics": {"$path": "src/world/Relics.luau"},
       "World": {
         "$path": "src/world/World.server.luau"
       },
@@ -217,6 +219,7 @@
             "$path": "src/shared/CharacterActions.luau"
           }
         },
+        "RelicFX": {"$path": "src/world/RelicFX.client.luau"},
         "CampCurtains": {
           "$path": "src/world/CampCurtains.client.luau"
         },

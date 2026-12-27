@@ -318,7 +318,7 @@ local function tickPlant(m,e,players,now,dt)
   if (pos-at).Magnitude<=5.5 and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0)
    and not plantWet(p) and p.p:GetAttribute("WildsGameMode")~="free" and sight(at,pos,{m,e.host},p.char) then
    p.p:SetAttribute("WildsMobHitUntil",now+plantCfg.Contact)
-   Combat.profileImpact(p.hum,Combat.enemyDamage(Combat.plantDamage(rules.damage)),at,"carnivore")
+   Combat.profileImpact(p.hum,Combat.enemyDamage(Combat.plantDamage(rules.damage)),at,"carnivore",nil,e)
    e.bitingUntil=now+.18
   end
  end
@@ -464,7 +464,7 @@ local function attack(e,m,victim,damage,now,reach,profile,direction)
  if planar(delta).Magnitude>reach or math.abs(delta.Y)>5 or not sight(e.root.Position,victim.root.Position,{m},victim.char) then return false end
  if now<(victim.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
  victim.p:SetAttribute("WildsMobHitUntil",now+.85)
- local dealt=Combat.profileImpact(victim.hum,Combat.enemyDamage(damage*rules.damage),e.root.Position,profile or e.kind,direction)
+ local dealt=Combat.profileImpact(victim.hum,Combat.enemyDamage(damage*rules.damage),e.root.Position,profile or e.kind,direction,e)
  return dealt>0
 end
 local function boar(e,m,victim,players,dt,now)
@@ -1146,7 +1146,7 @@ function M.tick(contexts)
      local near=p.root.Position-e.root.Position
      if p.layer==e.layer and p.p:GetAttribute("WildsGameMode")~="free" and planar(near).Magnitude<(if abyss then 8 elseif cave then 2.7 else 3.5) and math.abs(near.Y)<(if abyss then 6 else 4.5) and sight(e.root.Position,p.root.Position,{m},p.char) then
       local untilTime=p.p:GetAttribute("WildsMobHitUntil") or 0
-      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); Combat.profileImpact(p.hum,Combat.enemyDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage),e.root.Position,e.kind); e.hit=true; break end
+      if now>=untilTime then p.p:SetAttribute("WildsMobHitUntil",now+.85); Combat.profileImpact(p.hum,Combat.enemyDamage((if abyss then 26 elseif cave then 2 else 4)*rules.damage),e.root.Position,e.kind,nil,e); e.hit=true; break end
      end
     end
    end

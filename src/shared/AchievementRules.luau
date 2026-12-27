@@ -234,6 +234,18 @@ A.nodes={
  {id="trade_ten",journal=true,level=3,name="Cliente da casa",description="Conclua 10 trocas com o mercador.",goal="Conclua 10 trocas com o mercador.",target=10,icon="gold_coin",parents={"trade"},x=5,y=36},
  {id="night_patrol",journal=true,level=4,name="Patrulha noturna",description="Derrote 15 esqueletos à noite, incluindo os congelados.",goal="Derrote 15 esqueletos à noite, incluindo os congelados.",target=15,icon="bone",parents={"first_night"},x=6,y=36},
  {id="grove_50",journal=true,level=4,name="Floresta de amanhã",description="Plante 50 árvores.",goal="Plante 50 árvores.",target=50,icon="tree_seed",parents={"plant_ten"},x=7,y=36},
+ {id="find_broken_hourglass",journal=true,level=4,name="Ampulheta Quebrada",description="Obtenha Ampulheta Quebrada.",goal="Obtenha Ampulheta Quebrada.",target=1,icon="broken_hourglass",parents={"journey"},x=0,y=37},
+ {id="find_rusty_magnet",journal=true,level=3,name="Ímã Enferrujado",description="Obtenha Ímã Enferrujado.",goal="Obtenha Ímã Enferrujado.",target=1,icon="rusty_magnet",parents={"journey"},x=1,y=37},
+ {id="find_return_ring",journal=true,level=4,name="Anel do Retorno",description="Obtenha Anel do Retorno.",goal="Obtenha Anel do Retorno.",target=1,icon="return_ring",parents={"journey"},x=2,y=37},
+ {id="find_ghost_feather",journal=true,level=4,name="Pena Fantasma",description="Obtenha Pena Fantasma.",goal="Obtenha Pena Fantasma.",target=1,icon="ghost_feather",parents={"journey"},x=3,y=37},
+ {id="find_scavenger_bag",journal=true,level=3,name="Bolsa do Catador",description="Obtenha Bolsa do Catador.",goal="Obtenha Bolsa do Catador.",target=1,icon="scavenger_bag",parents={"journey"},x=4,y=37},
+ {id="find_symbiotic_seed",journal=true,level=4,name="Semente Simbiótica",description="Obtenha Semente Simbiótica.",goal="Obtenha Semente Simbiótica.",target=1,icon="symbiotic_seed",parents={"journey"},x=5,y=37},
+ {id="find_watchtower",journal=true,level=3,name="Torre de Vigia Abandonada",description="Descubra Torre de Vigia Abandonada.",goal="Descubra Torre de Vigia Abandonada.",target=1,icon="ghost_feather",parents={"journey"},x=6,y=37},
+ {id="find_fishing_hut",journal=true,level=3,name="Cabana de Pescador",description="Descubra Cabana de Pescador.",goal="Descubra Cabana de Pescador.",target=1,icon="rusty_magnet",parents={"journey"},x=7,y=37},
+ {id="find_shelter",journal=true,level=3,name="Refúgio de Exploradores",description="Descubra Refúgio de Exploradores.",goal="Descubra Refúgio de Exploradores.",target=1,icon="return_ring",parents={"journey"},x=0,y=38},
+ {id="find_frozen",journal=true,level=3,name="Baú Congelado",description="Abra Baú Congelado.",goal="Abra Baú Congelado.",target=1,icon="chest",parents={"journey"},x=1,y=38},
+ {id="find_rooted",journal=true,level=3,name="Baú Enraizado",description="Abra Baú Enraizado.",goal="Abra Baú Enraizado.",target=1,icon="chest",parents={"journey"},x=2,y=38},
+ {id="find_petrified",journal=true,level=3,name="Baú Fossilizado",description="Abra Baú Fossilizado.",goal="Abra Baú Fossilizado.",target=1,icon="chest",parents={"journey"},x=3,y=38},
 }
 local v2={
  {id="journey",target=1,parents={}},

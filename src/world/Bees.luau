@@ -263,6 +263,7 @@ function B.tick(dt,contexts)
   local c,hr,h=get(e.p)
   if not hr or c~=e.char or layer(e.p)~="surface" or (not e.stungAt and e.age>25) then forget(e); e.model:Destroy(); table.remove(wild,i); continue end
   local q=params(c)
+  if (e.rootedUntil or 0)>now then continue end
   if e.stungAt then
    if now>=e.stungAt+1 then table.remove(wild,i); finishSwarm(e,q) end
    continue
@@ -278,7 +279,7 @@ function B.tick(dt,contexts)
   if (e.pos-hr.Position).Magnitude<2.5 and clear(e.pos,hr.Position,q) then
    e.stungAt=now
    if e.p:GetAttribute("WildsGameMode")~="free" then
-    Combat.profileImpact(h,Combat.enemyDamage(cfg.WildSting),e.pos,"bee")
+    Combat.profileImpact(h,Combat.enemyDamage(cfg.WildSting),e.pos,"bee",nil,e)
     local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx","beeSting",e.pos) end
     if c:GetAttribute("FrogAmulet") then continue end
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end
@@ -291,7 +292,7 @@ function B.tick(dt,contexts)
   local c,hr,h=get(p)
   if not hr or c~=state.char or c:GetAttribute("FrogAmulet") or now>=state.untilAt or p:GetAttribute("WildsGameMode")=="free" then
    if state.char.Parent then state.char:SetAttribute("WildsPoisonUntil",nil) end; poison[p]=nil
-  elseif now>=state.next then state.next+=1; h:TakeDamage(cfg.PoisonDamage) end
+  elseif now>=state.next then state.next+=1; Combat.raw(h,cfg.PoisonDamage) end
  end
  local function tickBee(p,e,c,hr)
   e.age+=dt; local q=params(c); local origin=hr.Position

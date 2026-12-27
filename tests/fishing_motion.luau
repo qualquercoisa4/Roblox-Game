@@ -84,7 +84,27 @@ local artSource=fs.readFile("src/shared/FishingArt.luau"):gsub("m:ScaleTo%(s%)",
 local geo=run("src/shared/FacetedGeometry.luau","unused")
 local art=luau.load("local G,Items,Rules,Vector3,CFrame,Color3,Instance,Enum,ColorSequence,NumberRange,NumberSequence,NumberSequenceKeypoint=...\n"..artSource:sub(artSource:find("local Art=",1,true),-1))(
  geo,Items,Fishing,R.Vector3,R.CFrame,R.Color3,R.Instance,R.Enum,R.ColorSequence,R.NumberRange,R.NumberSequence,R.NumberSequenceKeypoint)
+local silhouettes={}
 for _,zone in ipairs(Fishing.order) do
+ for tier=1,4 do
+  local id=Fishing.id(zone,tier)
+  local raw=art.make(id,true)
+  local signature={}
+  for _,p in ipairs(raw:GetDescendants()) do
+   if p:IsA("WedgePart") then table.insert(signature,tostring(p.CFrame.Position)) end
+  end
+  local shape=table.concat(signature,"/")
+  assert(#signature>20 and not silhouettes[shape],id)
+  silhouettes[shape]=true
+  local cooked=Items.Definitions[id.."_cooked"]
+  local roast=art.make(cooked.model,true)
+  assert(art.scale(cooked)==art.scale(Items.Definitions[id]))
+  if tier>1 then
+   art.trophy(roast,cooked)
+   assert(roast:GetAttribute("Scale")==art.scale(cooked) and roast.Spine.PalmR)
+   assert(not roast.Spine:FindFirstChild("PearlDust"))
+  end
+ end
  local scale=1
  for tier=2,4 do
   local id=Fishing.id(zone,tier)
@@ -98,3 +118,17 @@ for _,zone in ipairs(Fishing.order) do
  end
 end
 print("21 trophy models, support anchors, size progression and lighting passed")
+part.FindFirstChild=get
+part.PalmR={CFrame=C(1,-.74,0)}
+part.PalmL={CFrame=C(-1,-.74,0)}
+held.FishRest=C(0,-.14,-1.54)
+c.WildsCooking=true; c.WildsCookingAt=100
+pose("fish_snow_4",.4)
+assert(weld.C0.Y<-.5)
+c.WildsCooking=nil; c.WildsEatingAt=100
+pose("fish_snow_4_cooked",.38)
+assert(weld.C0.Y>.4)
+c.WildsEatingAt=nil
+pose("fish_snow_4_cooked",2)
+assert(weld.C0==held.FishRest)
+print("Two-handed campfire, bite and return poses passed")

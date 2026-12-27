@@ -168,6 +168,7 @@ local function spawn(id,e,placed)
   m:AddTag("WildsClock")
  end
  m.Parent=folder; live[id]=m
+ if e.kind=="cooking_pot" then B.showDish(id,e.dish) end
  if e.kind=="merchant_station" then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   local counter=m.PrimaryPart
@@ -290,6 +291,19 @@ function B.tickAll(contexts)
   table.sort(queue,function(a,b) return distances[a]>distances[b] end)
  end
  for _=1,6 do local id=table.remove(queue); if not id then break end; if wanted[id] and records[id] and not live[id] then spawn(id,records[id]) end end
+end
+function B.showDish(id,dish)
+ local pot=live[id]
+ if not pot then return end
+ if dish and type(dish.output)=="string" and dish.output:match("^fish_") then
+  pot:SetAttribute("RoastAt",dish.finish)
+  pot:SetAttribute("Roast",dish.output)
+  pot:AddTag("FishPot")
+ else
+  pot:RemoveTag("FishPot")
+  pot:SetAttribute("Roast",nil)
+  pot:SetAttribute("RoastAt",nil)
+ end
 end
 function B.pot(id)
  local e=type(id)=="string" and records[id]

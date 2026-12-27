@@ -108,7 +108,7 @@ local function equipUnsafe()
   secondary:SetAttribute("Kind",kind)
  end
  local hand=c and (if kind=="wood_bow" or kind=="glacial_bow" then c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm") else c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
- local trophy=c and kind and d.fish and d.cooksTo and d.tierFish>=2
+ local trophy=c and kind and d.fish and d.tierFish>=2
  if trophy then hand=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") end
  if kind and currentContext().equipped and currentContext().equipped:GetAttribute("Kind")==kind and currentContext().equipped:GetAttribute("AtelierSkin")==skinId and currentContext().rig==c and Models.healthy(currentContext().equipped,hand,kind) then return end
  if currentContext().equipped then currentContext().equipped:Destroy(); currentContext().equipped=nil end
@@ -1362,7 +1362,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      Achievements.record(p,"dish_"..e.dish.output)
      if Items.Definitions[e.dish.output].fish then Achievements.record(p,"fish_meal",count) end
      if count==5 then Achievements.record(p,"batch") end
-     e.dish=nil; onDirty(); equip()
+     e.dish=nil; Buildings.showDish(a,nil); onDirty(); equip()
     else message("Inventário cheio.") end
    elseif not e.dish and type(b)=="number" and b==b and Food.dishes[b] then
     local dish=Food.dishes[b]
@@ -1372,6 +1372,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
      local ok,_,needed=Inv.craft(Items,inv,{cost=cost,output=dish.output},totals,true)
      if ok then
       e.dish={output=dish.output,count=count,finish=workspace:GetServerTimeNow()+dish.seconds,seconds=dish.seconds}
+      Buildings.showDish(a,e.dish)
       Buildings.withdraw(list,needed); onDirty(); equip()
      else message("Materiais insuficientes.") end
     else message("Materiais insuficientes.") end

@@ -47,6 +47,10 @@ local Fishing=if script then require(script.Parent:WaitForChild("FishingRules"))
 for _,zone in ipairs(Fishing.order) do
  for i=1,4 do
   local id=Fishing.id(zone,i)
+  if i>1 then
+   local meal=Fishing.mealByTier[i]
+   F.meals[id.."_cooked"]=F.meals[meal]
+  end
   table.insert(F.dishes,{output=id.."_cooked",seconds=3+i,batch=id,cost={[id]=1}})
  end
 end

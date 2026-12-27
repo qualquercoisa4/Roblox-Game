@@ -332,11 +332,28 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  if (heldKind=="fossil_maul" or heldKind=="abissalite_maul" or heldKind=="stone_maul") and not heavyActive then carrySupport(c,joints,maul,heldKind) end
  if heldKind~="glacial_bow" and heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
- if heldKind and heldKind:match("^fish_%a+_[234]$") and maul.PrimaryPart then
+ local rest=heldKind and maul:GetAttribute("FishRest")
+ if rest and maul.PrimaryPart then
   local spine=maul.PrimaryPart
   local torso=torsoFrame(c,joints)
   local weld=spine:FindFirstChildWhichIsA("Weld")
   if torso and weld then
+   local eat=c:GetAttribute("WildsEatingAt")
+   local pose=rest
+   if eat then
+    local phase=math.clamp((now-eat)/(c:GetAttribute("WildsEatDuration") or 1.65),0,1)
+    local lift=ease(phase*7)*(1-ease((phase-.88)*9))
+    local bite=math.floor(phase*4)
+    if joints.eatStamp~=eat then joints.eatStamp=eat; joints.eatBites=0 end
+    if bite>joints.eatBites and bite<4 then joints.eatBites=bite; biteCrumbs(c,heldKind) end
+    pose=rest:Lerp(CFrame.new(0,.48+.14*math.cos(phase*8*math.pi),-.99)*CFrame.Angles(.44,0,.04),lift)
+    poseJoint(joints.neck,-20,0,0,lift)
+   elseif c:GetAttribute("WildsCooking") then
+    local t=now-(c:GetAttribute("WildsCookingAt") or now)
+    pose=rest:Lerp(CFrame.new(0,-.62,-1.72)*CFrame.Angles(1.18+.14*math.sin(3*t),0,0),ease(t/.32))
+    poseJoint(joints.neck,-19,0,0,draw)
+   end
+   weld.C0=pose
    for _,side in ipairs({-1,1}) do
     local palm=spine:FindFirstChild(if side==1 then "PalmR" else "PalmL")
     if palm then

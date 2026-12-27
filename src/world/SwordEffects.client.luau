@@ -458,7 +458,7 @@ end
 
 local roasted,burnt=C(121,66,35),C(45,31,23)
 local function cooking(held,elapsed,now)
- local meat=held:FindFirstChild("Meat")
+ local meat=held:FindFirstChild("Meat") or held:FindFirstChild("Spine")
  if not meat or not meat:IsA("BasePart") then return end
  local e=tinted[meat]
  if not e then

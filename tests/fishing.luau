@@ -47,6 +47,18 @@ for _,zone in ipairs(R.order) do
   local cooked=Items.Definitions[id].cooksTo
   assert(Food.replace(Items,inv,4,id,cooked))
   assert(Items.Definitions[cooked].hunger)
+  assert(not Food.meals[id])
+  if tier==1 then assert(not Food.meals[cooked])
+  else
+   local meal,expires=Food.meal(nil,nil,cooked,10)
+   assert(meal==cooked and expires==130)
+   assert(Food.meals[meal].percent==({0,3,6,10})[tier])
+   assert(Items.Definitions[cooked].description)
+   if tier>2 then
+    local kept,untilTime=Food.meal(meal,expires,R.id(zone,2).."_cooked",20)
+    assert(kept==meal and untilTime==expires)
+   end
+  end
   local found=false
   for _,dish in ipairs(Food.dishes) do
    if dish.output==cooked then

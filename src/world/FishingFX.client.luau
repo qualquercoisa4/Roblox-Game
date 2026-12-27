@@ -231,6 +231,38 @@ local function swim(origin,now,dt,people)
   end
  end
 end
+-- The fish lies across the rim. Only nearby pots need a local display.
+local Items=require(RS:WaitForChild("Items"))
+local Art=require(RS:WaitForChild("FishingArt"))
+local pots={}
+local nextPot=0
+local function showPots(origin,now)
+ local seen={}
+ local count=0
+ for _,pot in ipairs(game:GetService("CollectionService"):GetTagged("FishPot")) do
+  local id=pot:GetAttribute("Roast")
+  local at=pot:GetAttribute("RoastAt")
+  local center=pot:GetAttribute("BuildOrigin")
+  if center and id and at and count<4 and (origin-center).Magnitude<48 then
+   count+=1
+   if now<at then id=id:gsub("_cooked$","") end
+   seen[pot]=true
+   local old=pots[pot]
+   if not old or old.Name~=id then
+    if old then old:Destroy() end
+    local model=Models.make(id,true)
+    model:ScaleTo(Art.scale(Items.Definitions[id]))
+    local stew=pot:FindFirstChild("Stew",true)
+    local surface=if stew then stew.Position else center+V(0,3.48,0)
+    model:PivotTo(C(surface+V(0,.21,0))*CFrame.Angles(0,pot:GetAttribute("BuildAngle") or 0,0)*CFrame.Angles(math.pi/2,0,0))
+    model.Parent=workspace; pots[pot]=model
+   end
+  end
+ end
+ for pot,model in pairs(pots) do
+  if not seen[pot] then model:Destroy(); pots[pot]=nil end
+ end
+end
 local elapsed,nextSpawn=0,0
 Run.Heartbeat:Connect(function(dt)
  local now=workspace:GetServerTimeNow()
@@ -284,6 +316,7 @@ Run.Heartbeat:Connect(function(dt)
   else r.live=false end
  end
  elapsed+=dt
+ if root and now>=nextPot then nextPot=now+.32; showPots(root.Position,now) end
  if root and elapsed>=1/30 then
   if now>=nextSpawn and #shoal<(if UIS.TouchEnabled then 6 else 10) then
    nextSpawn=now+.32

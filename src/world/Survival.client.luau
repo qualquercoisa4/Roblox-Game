@@ -677,7 +677,7 @@ do
   collect.TextColor3=if done then C.text else Items.color(pot.job.output)
   collect.Text=(if done then Language.text("Recolher") else Language.text(Items.Definitions[pot.job.output].name))..quantity
   status.Text=if done then "Pronto!" else "Cozinhando..."
-  renderModel(output,if done then pot.job.output else nil)
+  renderModel(output,if done then pot.job.output else pot.job.output:match("^(fish_%a+_%d)_cooked$"))
  end
  function pot.draw()
   pot.tab.Visible=pot.id~=nil

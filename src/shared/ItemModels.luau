@@ -845,8 +845,12 @@ function Models.attach(kind,limb,offset,name,skin)
  local m=if template then template:Clone() else Models.make(kind)
  m.Name=name
  if skin then require(RS:WaitForChild("CosmeticVisuals")).weapon(m,skin) end
- local catch=kind:match("^fish_%a+_[234]$") and Items.Definitions[kind]
- if catch and name=="WildsHeld" then FishingArt.trophy(m,catch) end
+ local def=Items.Definitions[kind]
+ local trophy=def and def.fish and def.tierFish>=2 and name=="WildsHeld"
+ if trophy then
+  FishingArt.trophy(m,def)
+  m:SetAttribute("FishRest",offset)
+ end
  local mode=m:GetAttribute("AttachmentMode")
  if mode=="grip" then
   local a=limb:FindFirstChild("RightGripAttachment")
@@ -872,8 +876,9 @@ function Models.attach(kind,limb,offset,name,skin)
  m.Parent=character or limb.Parent
  for _,p in ipairs(m:GetDescendants()) do
   if p:IsA("BasePart") then
-   local weld=Instance.new("Weld"); weld.Part0=limb; weld.Part1=p
-   weld.C0=limb.CFrame:ToObjectSpace(p.CFrame); weld.C1=CFrame.identity; weld.Parent=p
+   local anchor=if trophy and p~=m.PrimaryPart then m.PrimaryPart else limb
+   local weld=Instance.new("Weld"); weld.Part0=anchor; weld.Part1=p
+   weld.C0=anchor.CFrame:ToObjectSpace(p.CFrame); weld.C1=CFrame.identity; weld.Parent=p
    p.Anchored=false; p.Massless=true; p.CanCollide=false; p.CanTouch=false; p.CanQuery=false
   end
  end

@@ -1,6 +1,6 @@
 # 0.1.104 — Watchtowers, shelters and cave treasures
 
-- Private Devlog only. Pending live PC, mobile and multiplayer testing in Roblox.
+- [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52138546391) confirmed for `ffcf41a`. Lobby version 89 and survival version 106. Both Rojo builds and 33 local Luau suites passed. Live visual, performance, PC, mobile and multiplayer testing in Roblox remains pending.
 - Forest watchtowers, riverside fishing cabins and snowy shelters use a one-time additive placement pass on unvisited sites. Each cave biome uses the desert cache quota and standard chest. Hold a torch within 12 studs for 5 seconds, use an iron axe on roots or use a pickaxe on sandstone.
 - Six exploration accessories have unique wearable models, effects and translated guide entries. Use G or the Return button to channel the ring. Hold jump while falling to glide. Absolute cooldown deadlines travel with each member’s saved inventory.
 - Empty natural chests close for all viewers, dissolve and leave only a collected ID. Individual crypt rewards wait for the final claimant. Player storage remains permanent.

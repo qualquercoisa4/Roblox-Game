@@ -27,6 +27,8 @@
       "ItemModels": {
         "$path": "src/shared/ItemModels.luau"
       },
+      "FishingRules": { "$path": "src/shared/FishingRules.luau" },
+      "FishingArt": { "$path": "src/shared/FishingArt.luau" },
       "Items": {
         "$path": "src/shared/Items.luau"
       },

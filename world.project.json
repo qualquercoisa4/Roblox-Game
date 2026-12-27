@@ -42,6 +42,7 @@
       "Coast": {
         "$path": "src/world/Coast.luau"
       },
+      "Fishing": { "$path": "src/world/Fishing.luau" },
       "Survival": {
         "$path": "src/world/Survival.luau"
       },
@@ -147,6 +148,7 @@
         "WorldHUD": {
           "$path": "src/world/World.client.luau"
         },
+        "FishingFX": { "$path": "src/world/FishingFX.client.luau" },
         "SurvivalUI": {
           "$path": "src/world/Survival.client.luau"
         },
@@ -284,6 +286,8 @@
       "WorldScale": {
         "$path": "src/shared/WorldScale.luau"
       },
+      "FishingRules": { "$path": "src/shared/FishingRules.luau" },
+      "FishingArt": { "$path": "src/shared/FishingArt.luau" },
       "Items": {
         "$path": "src/shared/Items.luau"
       },

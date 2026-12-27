@@ -16,6 +16,7 @@ local Caves=require(script.Parent:WaitForChild("Caves"))
 local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layers=require(RS:WaitForChild("LayerRules"))
 local Survival={}
+local Fishing=require(script.Parent:WaitForChild("Fishing"))
 local Minerals=require(script.Parent:WaitForChild("Minerals"))
 local Ore=require(RS:WaitForChild("OreRules"))
 local Recipes=require(RS:WaitForChild("Recipes"))
@@ -98,7 +99,7 @@ local function equipUnsafe()
  if ctx.crossbow and (kind~="wood_crossbow" or ctx.crossbow.char~=c or ctx.crossbow.layer~=(currentContext().player:GetAttribute("WildsLayer") or "surface")) then ctx.crossbow=nil; if c then c:SetAttribute("WildsCrossbowReadyAt",nil); c:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local left=c and (c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm"))
  local secondary=c and c:FindFirstChild("WildsHeldLeft")
- local dual=kind=="bone_daggers" or kind=="ruby_daggers" or kind=="iron_daggers" or kind=="wooden_stakes" or kind=="ancestral_fists"
+ local dual=kind=="piranha_daggers" or kind=="bone_daggers" or kind=="ruby_daggers" or kind=="iron_daggers" or kind=="wooden_stakes" or kind=="ancestral_fists"
  local skin=kind and Account.selected(currentContext().player,3,kind)
  local skinId=skin and skin.id or nil
  if secondary and (not dual or secondary:GetAttribute("Kind")~=kind or secondary:GetAttribute("AtelierSkin")~=skinId or not Models.healthy(secondary,left,kind)) then secondary:Destroy(); secondary=nil end
@@ -106,11 +107,11 @@ local function equipUnsafe()
   secondary=Models.attach(kind,left,if kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-left.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(8)),"WildsHeldLeft",skin)
   secondary:SetAttribute("Kind",kind)
  end
- local hand=c and (if kind=="wood_bow" then c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm") else c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
+ local hand=c and (if kind=="wood_bow" or kind=="glacial_bow" then c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm") else c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
  if kind and currentContext().equipped and currentContext().equipped:GetAttribute("Kind")==kind and currentContext().equipped:GetAttribute("AtelierSkin")==skinId and currentContext().rig==c and Models.healthy(currentContext().equipped,hand,kind) then return end
  if currentContext().equipped then currentContext().equipped:Destroy(); currentContext().equipped=nil end
  if not kind or not hand then return end
- currentContext().equipped=Models.attach(kind,hand,if kind=="wood_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) elseif kind=="wood_crossbow" or kind=="tree_launcher" then CFrame.new(0,-hand.Size.Y*.32,-.12) elseif kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld",skin)
+ currentContext().equipped=Models.attach(kind,hand,if kind=="wood_bow" or kind=="glacial_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) elseif kind=="wood_crossbow" or kind=="tree_launcher" then CFrame.new(0,-hand.Size.Y*.32,-.12) elseif kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld",skin)
  currentContext().equipped:SetAttribute("Kind",kind); currentContext().rig=c
 end
 local function equip()
@@ -1068,7 +1069,7 @@ local function tickHunger(p)
   hum.JumpPower=c.jumpPower*math.sqrt(factor); hum.JumpHeight=c.jumpHeight*factor
   c.jumpFactor=factor
  end
- if not c.manaUnlocked and (Inv.amount(currentContext().inventory,"frost_staff")>0 or Inv.amount(currentContext().inventory,"improvised_staff")>0 or Inv.amount(currentContext().inventory,"ruby_staff")>0 or Inv.amount(currentContext().inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
+ if not c.manaUnlocked and (Inv.amount(currentContext().inventory,"frost_staff")>0 or Inv.amount(currentContext().inventory,"improvised_staff")>0 or Inv.amount(currentContext().inventory,"glow_staff")>0 or Inv.amount(currentContext().inventory,"ruby_staff")>0 or Inv.amount(currentContext().inventory,"rooter")>0 or Achievements.hasProgress(p,"ruby_staff_craft")) then c.manaUnlocked=true; onDirty() end
  if c.manaUnlocked then if now-(c.manaSpent or -100)>=Items.Magic.RegenDelay then c.mana=math.min(c.limits.mana,(c.mana or Items.Magic.Max)+Items.Magic.Regen*factor*(hum.Parent:GetAttribute("WildsManaRegenFactor") or 1)*dt) end; manaUpdate(p,c) end
  if c.crossbow and (p:GetAttribute("WildsTransition") or c.crossbow.char~=p.Character or Inv.amount(currentContext().inventory,c.crossbow.ammo)<1) then c.crossbow=nil; if p.Character then p.Character:SetAttribute("WildsCrossbowReadyAt",nil); p.Character:SetAttribute("WildsCrossbowLoadAt",nil) end end
  local free=p:GetAttribute("WildsGameMode")=="free"
@@ -1261,6 +1262,12 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  end
  if action=="wake" then Buildings.wake(p); return end
  if not started or not allowed or not allowed(p) or Buildings.sleeping(p) then if ack then send(ack) end; return end
+ if action=="pullRod" then Fishing.pull(contexts[p],a,b); return end
+ if action=="castRod" then
+  local d,slot=selected()
+  if d and d.rod and usable() and not eating[p] and not cooking[p] then Fishing.cast(contexts[p],root(),slot,a,message) end
+  return
+ end
  if action=="flailStart" or action=="flailRelease" or action=="flailCancel" then
   if action=="flailCancel" then Flail.cancelCharge(p); return end
   local d,slot=selected()
@@ -1289,7 +1296,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  if action=="cookKeep" then return end
  if action=="sacred" then if usable() and typeof(a)=="Instance" and a:IsA("Model") then sacredAction(a) end; return end
  if action=="grappleRelease" then if type(a)=="number" then Proto.releaseGrapple(p,a) end; return end
- if action=="attack" then if cooking[p] or eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b,c); return end
+ if action=="attack" then if contexts[p].fishing or cooking[p] or eating[p] then return end; if not usable() then return end; attack(if typeof(a)=="Instance" then a else nil,b,c); return end
  if action=="chestClose" then Buildings.closeChest(); return end
  if action=="furnaceClose" then if a==nil or contexts[p].furnaceSession==a then contexts[p].furnaceSession=nil end; return end
  local now=os.clock()
@@ -1708,6 +1715,7 @@ end
 function Survival.remove(p)
  Flail.clear(p); Dead.remove(p); Proto.remove(p)
  local c=contexts[p]; if not c then return nil end
+ Fishing.stop(c)
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
 
  return {bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
@@ -1734,6 +1742,24 @@ function Survival.start()
    for p in pairs(contexts) do
     if p.Parent and selectPlayer(p) and usable() then
      tickHunger(p); tickEat(p); tickCook(p)
+     if contexts[p].fishing then
+      local _,slot=selected()
+      Fishing.tick(contexts[p],not Buildings.sleeping(p) and root(),slot,function()
+       onDirty(); send()
+      end,function(item,zone,hr)
+       if item=="chest" then
+        Buildings.landChest(hr,require(RS.FishingRules).loot(zone,Random.new()))
+       elseif Inv.add(Items,contexts[p].inventory,item,1)==0 then
+        if dropCount<MAX_DROPS then
+         addDrop(Http:GenerateGUID(false),item,1,hr.Position,os.time(),p.UserId)
+        else
+         local slots=table.create(27,false); slots[1]={id=item,n=1}
+         Buildings.landChest(hr,slots)
+        end
+       end
+       onDirty(); equip(); send()
+      end)
+     end
      if os.clock()-currentContext().lastRepair>=.5 then
       currentContext().lastRepair=os.clock()
       local ok,err=pcall(function() repairBackpack(p.Character); armor(); equip() end)
@@ -1751,7 +1777,7 @@ function Survival.start()
       if id and (id~=currentContext().lastFurnaceId or signature~=currentContext().lastFurnaceSignature) then currentContext().lastFurnaceId,currentContext().lastFurnaceSignature=id,signature; remote:FireClient(p,"furnace",id,state) end
      end
     else
-     if contexts[p] then contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") or not p:GetAttribute("WildsSpawnReady") then
+     if contexts[p] then Fishing.stop(contexts[p]); contexts[p].hungerTick=os.clock(); if not root() or p:GetAttribute("WildsTransition") or not p:GetAttribute("WildsSpawnReady") then
       if cooking[p] then stopCook(p) end; if eating[p] then stopEat(p) end
       contexts[p].furnaceSession=nil
       local c=contexts[p]; c.sprint=false; c.crouch=false; c.cloakTime=0; c.trailTime=0

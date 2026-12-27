@@ -43,6 +43,13 @@ F.dishes={
  {output="meat_skewer",seconds=7,cost={red_berry=1},meat=1},
  {output="meat_feast",seconds=12,cost={hare_cooked=1,boar_cooked=1,penguin_cooked=1,red_berry=2}},
 }
+local Fishing=if script then require(script.Parent:WaitForChild("FishingRules")) else require("./FishingRules")
+for _,zone in ipairs(Fishing.order) do
+ for i=1,4 do
+  local id=Fishing.id(zone,i)
+  table.insert(F.dishes,{output=id.."_cooked",seconds=3+i,batch=id,cost={[id]=1}})
+ end
+end
 -- Prefer meat already in hand, then fill any remainder from nearby storage.
 function F.ingredients(inv,bag,totals,dish)
  local cost=table.clone(dish.cost)

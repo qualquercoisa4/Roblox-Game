@@ -95,7 +95,13 @@ local function waterStrips(parent,cx,cz,height)
    for z=iz,iz+h-1 do for x=ix,ix+w-1 do grid[z][x]=nil end end
    local x,z=cx*64+ix*4+w*2,cz*64+iz*4+h*2
    if code<0 then Water.createIce(parent,x,z,-code,w*4,h*4)
-   else Water.create(parent,x,z,code,4,{width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150):Lerp(Color3.fromRGB(47,126,82),grade/9),transparency=.23}) end
+   else
+    local zone=Chunk.biome(x,z)
+    -- Liquid margins of frozen rivers carry the snow species.
+    for _,v in ipairs({Vector2.new(8,0),Vector2.new(-8,0),Vector2.new(0,8),Vector2.new(0,-8)}) do
+     if Chunk.biome(x+v.X,z+v.Y)=="snow" then zone="snow"; break end
+    end
+    Water.create(parent,x,z,code,4,{zone=zone,width=w*4,length=h*4,depth=24,color=Color3.fromRGB(58,139,150):Lerp(Color3.fromRGB(47,126,82),grade/9),transparency=.23}) end
   end
  end end
 end

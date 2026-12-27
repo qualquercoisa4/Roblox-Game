@@ -1,3 +1,10 @@
+# 0.1.92 — Fishing and merchant exchanges
+
+- Private Devlog. Craft a wood rod at the bench with 5 wood and 2 thread. Forge iron with 4 bars and 1 chain or abissalite with 5 crystals and 1 hook. Roll intervals are 5, 2.5 and 1 seconds after landing.
+- Trade 5 iron bars for 50 coins. Common, good and excellent bait cost 20, 50 and 100 coins. The best available bait is consumed on a bite. Good and excellent bait promote a successful roll one tier with 25% and 50% probability.
+- Tap or click water. Hold PUXAR! when something bites and release during red-line splashes. Swapping away cancels. Cast on the liquid edges of frozen rivers for snow fish. Tropical caves have their own pool. All 28 species cook over fire or in pots.
+- Local Luau checks and both Rojo builds passed. In-game visual, multiplayer and device performance review is pending. Production remains unchanged.
+
 # 0.1.91 — Pixel vitals and equipment portrait
 
 - Private Devlog only. Ten partially filled pixel symbols per stat with numeric values, twilight colors and a raised amber hotbar selection.

@@ -542,7 +542,7 @@ do
  merchant.tab=button(tabs,"Trocas",px(0,0),px(0,0))
  merchant.tab.Visible=false
  local panel=Instance.new("Frame")
- panel.Name="Merchant"; panel.Size=px(435,250); panel.Position=px(465,83)
+ panel.Name="Merchant"; panel.Size=px(435,299); panel.Position=px(465,54)
  panel.BackgroundColor3=UI.recess; panel.BorderSizePixel=0; panel.Visible=false; panel.Parent=bag
  merchant.panel=panel
  local name=label(panel,"Mercador",px(13,1),px(220,30),24,C.gold)
@@ -573,7 +573,7 @@ do
   merchant.rows[i]={row=row,arrow=arrow,amount=amount}
   row.Activated:Connect(function() merchant.index=i; SFX.play("select"); refresh() end)
  end
- merchant.confirm=button(panel,"Confirmar troca",px(9,204),px(417,37),UI.moss)
+ merchant.confirm=button(panel,"Confirmar troca",px(9,253),px(417,37),UI.moss)
  merchant.confirm.TextSize=16
  merchant.confirm.Activated:Connect(function()
   if merchant.id and tab=="merchant" and not pending and merchant.confirm.Active then request("barter",merchant.id,merchant.index) end
@@ -619,7 +619,7 @@ do
  for i,dish in ipairs(Food.dishes) do
   local row=Instance.new("Frame"); row.BackgroundTransparency=1; row.BorderSizePixel=0
   row.Position=px(0,(i-1)*67); row.Size=px(425,62); row.Parent=list
-  renderModel(icon(row,3,3,54),dish.output)
+  local view=icon(row,3,3,54)
   local title=label(row,"",px(61,3),px(250,22),16,C.gold); title.TextXAlignment=Enum.TextXAlignment.Left
   local cost=label(row,"",px(61,25),px(252,36),12); cost.TextXAlignment=Enum.TextXAlignment.Left
   local cook=button(row,"Cozinhar",px(320,11),px(96,40),UI.moss)
@@ -630,8 +630,21 @@ do
    v.TextScaled=true
    local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=if v==cost then 12 else 15; limit.Parent=v
   end
-  rows[i]={title=title,cost=cost,cook=cook}
+  rows[i]={title=title,cost=cost,cook=cook,view=view}
  end
+ -- Keep offscreen pot recipes out of the mobile viewport budget.
+ local function visibleRecipes()
+  local first=math.floor(list.CanvasPosition.Y/67)
+  for i,row in ipairs(rows) do
+   local visible=panel.Visible and list.Visible and i>=first and i<=first+6
+   if visible and not row.loaded then renderModel(row.view,Food.dishes[i].output)
+   elseif not visible and row.loaded then row.view:ClearAllChildren() end
+   row.loaded=visible
+  end
+ end
+ list:GetPropertyChangedSignal("CanvasPosition"):Connect(visibleRecipes)
+ panel:GetPropertyChangedSignal("Visible"):Connect(visibleRecipes)
+ list:GetPropertyChangedSignal("Visible"):Connect(visibleRecipes)
  local progress=Instance.new("Frame"); progress.BackgroundColor3=UI.recess; progress.Size=UDim2.fromScale(1,1)
  progress.BorderSizePixel=0; progress.Parent=panel
  local status=label(progress,"Cozinhando...",px(0,8),px(435,32),25,C.gold); status.Font=UI.title
@@ -1236,6 +1249,13 @@ local function useWorld(screen)
   return
  end
  local clicked=getPoint(screen)
+ local held=slots[selected]
+ if held and Items.Definitions[held.id].rod then
+  local ray=workspace.CurrentCamera:ViewportPointToRay(screen.X,screen.Y)
+  local target=require(RS.WaterSurface).aim(ray,if clicked then clicked.Distance else 180)
+  remote:FireServer("castRod",target or (clicked and clicked.Position))
+  return
+ end
  local target=targetAt(screen); local slot=slots[selected]; local def=slot and Items.Definitions[slot.id]
  if clicked and not (slot and BuildModels.isHammer(slot.id)) then
   local node=clicked.Instance

@@ -94,6 +94,9 @@ local recipes={
  {id="antique_clock",output="antique_clock",station="anvil",cost={wood=12,iron_bar=4,glass=1}},
  {id="chandelier",output="chandelier",station="anvil",cost={iron_bar=5,torch=4}},
  {id="cooking_pot",output="cooking_pot",station="bench",cost={iron_bar=5,stone=8}},
+ {id="wood_rod",output="wood_rod",station="bench",cost={wood=5,thread=2}},
+ {id="iron_rod",output="iron_rod",station="anvil",cost={iron_bar=4,iron_chain=1}},
+ {id="abissalite_rod",output="abissalite_rod",station="anvil",cost={abissalite=5,iron_hook=1}},
 }
 
 return Kit.addRecipes(recipes)

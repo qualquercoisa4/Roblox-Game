@@ -237,6 +237,20 @@ function B.addGenerated(id,e)
  if records[id] then return false end
  records[id]=e; indexAdd(id,e); if not e.ruin then count+=1 end; return true
 end
+function B.landChest(hr,slots)
+ local ray=RaycastParams.new()
+ ray.FilterDescendantsInstances={hr.Parent}
+ ray.RespectCanCollide=true
+ local p=hr.Position-Vector3.yAxis*3
+ for _,offset in ipairs({hr.CFrame.RightVector*4,-hr.CFrame.RightVector*4,-hr.CFrame.LookVector*4,Vector3.zero}) do
+  local hit=workspace:Raycast(hr.Position+offset,-Vector3.yAxis*9,ray)
+  if hit and hit.Normal.Y>.65 and not workspace:Raycast(hr.Position,offset,ray) then p=hit.Position; break end
+ end
+ local id=Http:GenerateGUID(false)
+ local e={kind="chest",p={p.X,p.Y,p.Z},angle=0,layer=currentActor():GetAttribute("WildsLayer") or "surface",slots=slots,fished=true}
+ B.addGenerated(id,e)
+ spawn(id,e,true)
+end
 function B.removeGenerated(id,ruin)
  local e=records[id]; if not e or e.ruin~=ruin then return false end
  indexRemove(id,e); records[id]=nil; if not e.ruin then count-=1 end
@@ -426,7 +440,7 @@ end
 function B.demolitionTarget(point,expected)
  if typeof(expected)~="Instance" or not expected:IsA("Model") then return nil end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
- if m~=expected or not e or e.dish or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
+ if m~=expected or not e or e.fished or e.dish or (e.rewards and next(e.rewards)) or live[id]~=m or not near(e,30) then return nil end
  return Kit.id(e.skin,e.kind) or e.kind
 end
 function B.demolish(point,canDrop,expected)
@@ -461,7 +475,7 @@ function B.supplies()
  local at=root.Position
  for id in pairs(nearbyIds(at,player:GetAttribute("WildsLayer") or "surface",2)) do
   local e=records[id]
-  if e.kind~="chest" or e.rewards or not e.slots then continue end
+  if e.kind~="chest" or e.fished or e.rewards or not e.slots then continue end
   local distance=(pos(e)-at).Magnitude
   if distance>reach then continue end
   table.insert(list,{id=id,distance=distance,slots=e.slots})
@@ -508,6 +522,17 @@ function B.transfer(id,bag,options)
  local item=type(options)=="table" and type(options.from)=="number" and e.slots[options.from]
  local accessory=e.ruin and not e.mine and type(options)=="table" and not options.deposit and not options.internal and item and Items.Definitions[item.id] and Items.Definitions[item.id].kind=="accessory"
  if not ChestRules.transfer(Items,bag,e.slots,options) then return false end
+ if e.fished then
+  local empty=true
+  for _,s in pairs(e.slots) do if s then empty=false; break end end
+  if empty then
+   for who,k in pairs(openChests) do
+    if k==id then openChests[who]=nil; notify(who,"chestState",id,nil) end
+   end
+   B.removeGenerated(id,nil)
+   return true
+  end
+ end
  if accessory then Achievements.record(currentActor(),"ruin_accessory") end
  for who,openedId in pairs(openChests) do if openedId==id and who~=currentActor() and who.Parent then local hr=who.Character and who.Character:FindFirstChild("HumanoidRootPart"); if hr and (hr.Position-pos(e)).Magnitude<=20 and e.layer==(who:GetAttribute("WildsLayer") or "surface") then notify(who,"chestState",id,e.slots) end end end
  return true

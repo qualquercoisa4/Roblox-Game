@@ -1,0 +1,66 @@
+local F={}
+F.rods={wood_rod=5,iron_rod=2.5,abissalite_rod=1}
+F.baits={"bait_common","bait_good","bait_great"}
+F.order={"forest","beach","desert","snow","jungle","cave","grotto"}
+-- Name, body, fins, silhouette. Keep the dish order stable across client and server.
+F.waters={
+ forest={weapon="angler_spear",loot={"wood","red_berry","fur","arrow_stone"},
+  {"Lambari","989BAB","ED5734"},{"Carpa","B99755","806525"},{"Dourado","FFB52E","ED7614"},{"Peixe Ancestral","398E76","FFDC69","crest"}},
+ beach={weapon="tide_trident",loot={"glass","thread","iron_hook","arrow_iron"},
+  {"Sardinha","B1C3DB","697A9C"},{"Atum","325BA2","162F68"},{"Peixe-Espada","4757A4","222D6C","sword"},{"Peixe Real","993FEB","FFAD28","crest"}},
+ desert={weapon="fossil_maul",loot={"bone","fossil","iron_ore","coal"},
+  {"Peixe de Oásis","C69C70","90633D"},{"Bagre do Deserto","966451","CA9775","cat"},{"Peixe Dourado","FFB113","EB7611"},{"Peixe Solar","FF6711","FFDC28","crest"}},
+ snow={weapon="glacial_bow",loot={"snowball","manekita","fur","arrow_tusk"},
+  {"Truta","A16F83","664B61"},{"Salmão","DB4E58","792E46"},{"Peixe Cristalino","3975D9","A0EFFF","crest"},{"Peixe Glacial","63B7F3","CCFFFF","crest"}},
+ jungle={weapon="piranha_daggers",loot={"vine","honey","bee_stinger","leather"},
+  {"Piranha","574A51","ED4531","tooth"},{"Tucunaré","BAA320","534D14","bars"},{"Enguia Elétrica","7148BD","BF87FF","eel"},{"Peixe Primordial","148D74","5FFFAF","crest"}},
+ cave={weapon="glow_staff",loot={"coal","iron_ore","iron_chain","slime_gel"},
+  {"Peixe Cego","ECAAC6","D97897","blind"},{"Bagre Pálido","B4A6BC","E3D6E0","cat"},{"Peixe Luminoso","0189DA","30EFFF","glow"},{"Peixe Fantasma","5895CA","A8E7FF","glow"}},
+ grotto={weapon="vine_trident",loot={"vine","slime_gel","honey","iron_bar"},
+  {"Tetra de Musgo","548E79","D0EE77"},{"Bagre de Jade","178D6F","70DCD0","cat"},{"Enguia de Néon","157B93","40FFD0","eel"},{"Guardião da Gruta","37678C","DEFF76","crest"}},
+}
+F.weapons={
+ angler_spear={name="Lança de Pescador",damage=15,reach=11,interval=.68},
+ tide_trident={name="Tridente",damage=19,reach=10,interval=.78},
+ fossil_maul={name="Marreta Fóssil",damage=24,slam=true},
+ glacial_bow={name="Arco Glacial",damage=8,ranged=true},
+ piranha_daggers={name="Adagas de Piranha",damage=10,interval=.26,impact=.06,reach=7.4,vertical=5.5,dual=true},
+ glow_staff={name="Cajado Luminescente",damage=21,magic=true},
+ vine_trident={name="Tridente de Cipós",damage=17,reach=10,interval=.61},
+}
+function F.id(zone,tier) return "fish_"..zone.."_"..tier end
+function F.define(defs)
+ for i,id in ipairs({"wood_rod","iron_rod","abissalite_rod"}) do
+  defs[id]={name="Vara de pesca de "..({"madeira","ferro","abissalita"})[i],kind="tool",max=1,model=id,rod=F.rods[id],
+   description="Sorteio a cada "..F.rods[id].." s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."}
+  local bait=F.baits[i]
+  defs[bait]={name="Isca "..({"comum","boa","ótima"})[i],kind="material",max=99,model=bait,bait=i,
+   description=({"Consumida ao fisgar.","25% de chance de melhorar a captura.","50% de chance de melhorar a captura."})[i]}
+ end
+ for id,data in pairs(F.weapons) do
+  local d=table.clone(data)
+  d.kind="weapon"; d.model=id; d.max=1; d.description="Arma exclusiva da pesca."
+  defs[id]=d
+ end
+ for zone,pool in pairs(F.waters) do
+  for i,species in ipairs(pool) do
+   local id=F.id(zone,i)
+   defs[id]={name=species[1],kind="food",max=99,model=id,cooksTo=id.."_cooked",fish=species,tierFish=i}
+   defs[id.."_cooked"]={name=species[1].." • assado",kind="food",max=99,model=id.."_cooked",hunger=3+i*2,fish=species,tierFish=i}
+  end
+ end
+end
+function F.roll(n,quality,bonus)
+ if n<=25 or n>=75 then return nil end
+ local tier=if n<=40 then 1 elseif n<=50 then 2 elseif n<=55 then 3 elseif n<=60 then 4 elseif n<=70 then 5 else 6
+ if bonus<=25*(quality-1) then return math.min(6,tier+1) end
+ return tier
+end
+function F.loot(zone,rng)
+ local slots=table.create(27,false)
+ slots[1]={id="gold_coin",n=rng:NextInteger(8,30)}
+ local choices=table.clone(F.waters[zone].loot)
+ for i=2,4 do slots[i]={id=table.remove(choices,rng:NextInteger(1,#choices)),n=rng:NextInteger(1,3)} end
+ return slots
+end
+return F

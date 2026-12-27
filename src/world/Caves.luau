@@ -440,7 +440,7 @@ local function rivers(parent,grid,x0,z0)
     ice.Color=Color3.fromRGB(18,68,79)
     ice.Reflectance=.12
    else
-    Water.create(parent,px,pz,LEVEL,4,{width=w*4,length=h*4,depth=28,color=Color3.fromRGB(18,75,83),transparency=.32})
+    Water.create(parent,px,pz,LEVEL,4,{zone=if Caves.tropical(px,pz) then "grotto" else "cave",width=w*4,length=h*4,depth=28,color=Color3.fromRGB(18,75,83),transparency=.32})
    end
   end
  end

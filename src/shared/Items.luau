@@ -1,8 +1,9 @@
 local Items={}
 Items.MerchantOffers={
  {"iron_bar",5,"gold_coin",50},
- {"coal",2,"torch",6},
- {"iron_ore",4,"iron_bar",1},
+ {"gold_coin",20,"bait_common",1},
+ {"gold_coin",50,"bait_good",1},
+ {"gold_coin",100,"bait_great",1},
 }
 local Kit=if script then require(script.Parent:WaitForChild("ConstructionCatalog")) else require("./ConstructionCatalog")
 Items.Boosts={
@@ -180,6 +181,8 @@ Items.Definitions={
  chest={name="Baú",kind="placeable",max=64,model="chest"},
  torch={name="Tocha",kind="placeable",max=64,model="torch"},
 }
+local Fishing=if script then require(script.Parent:WaitForChild("FishingRules")) else require("./FishingRules")
+Fishing.define(Items.Definitions)
 Kit.addDefinitions(Items.Definitions)
 Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
 function Items.cloakAlpha(original) return math.max(original,.7) end

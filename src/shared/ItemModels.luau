@@ -157,7 +157,10 @@ local function ancestral(kind,icon)
  end
  m.PrimaryPart=root; return m
 end
+local FishingArt=require(RS:WaitForChild("FishingArt"))
 function Models.make(kind,icon)
+ local fishModel=FishingArt.make(kind,icon,Models.make)
+ if fishModel then return fishModel end
  if kind=="stone_maul" then
   local m=Instance.new("Model"); m.Name=kind
   local gray=Color3.fromRGB(111,116,108); local pale=Color3.fromRGB(157,160,148)

@@ -4,6 +4,56 @@ local Teleport=game:GetService("TeleportService")
 local player=Players.LocalPlayer
 local L={}
 local dict={
+ ["PUXAR!"]={"PULL!","¡TIRA!"},
+ ["Compre uma isca com o mercador."]={"Buy bait from the merchant.","Compra cebo al mercader."},
+ ["Vara de pesca de madeira"]={"Wooden fishing rod","Caña de pescar de madera"},
+ ["Vara de pesca de ferro"]={"Iron fishing rod","Caña de pescar de hierro"},
+ ["Vara de pesca de abissalita"]={"Abissalite fishing rod","Caña de pescar de abisalita"},
+ ["Isca comum"]={"Common bait","Cebo común"},
+ ["Isca boa"]={"Good bait","Cebo bueno"},
+ ["Isca ótima"]={"Excellent bait","Cebo excelente"},
+ ["Consumida ao fisgar."]={"Consumed on a bite.","Se consume al picar."},
+ ["Arma exclusiva da pesca."]={"Exclusive fishing weapon.","Arma exclusiva de pesca."},
+ ["Lança de Pescador"]={"Angler's Spear","Lanza de pescador"},
+ ["Tridente"]={"Trident","Tridente"},
+ ["Marreta Fóssil"]={"Fossil Maul","Mazo fósil"},
+ ["Arco Glacial"]={"Glacial Bow","Arco glacial"},
+ ["Adagas de Piranha"]={"Piranha Daggers","Dagas de piraña"},
+ ["Cajado Luminescente"]={"Luminous Staff","Báculo luminoso"},
+ ["Tridente de Cipós"]={"Vine Trident","Tridente de lianas"},
+ ["Lambari"]={"Tetra","Mojarra"},
+ ["Carpa"]={"Carp","Carpa"},
+ ["Dourado"]={"Dorado","Dorado"},
+ ["Peixe Ancestral"]={"Ancestral Fish","Pez ancestral"},
+ ["Sardinha"]={"Sardine","Sardina"},
+ ["Atum"]={"Tuna","Atún"},
+ ["Peixe-Espada"]={"Swordfish","Pez espada"},
+ ["Peixe Real"]={"Royal Fish","Pez real"},
+ ["Peixe de Oásis"]={"Oasis Fish","Pez de oasis"},
+ ["Bagre do Deserto"]={"Desert Catfish","Bagre del desierto"},
+ ["Peixe Dourado"]={"Goldfish","Pez dorado"},
+ ["Peixe Solar"]={"Sunfish","Pez solar"},
+ ["Truta"]={"Trout","Trucha"},
+ ["Salmão"]={"Salmon","Salmón"},
+ ["Peixe Cristalino"]={"Crystal Fish","Pez cristalino"},
+ ["Peixe Glacial"]={"Glacial Fish","Pez glacial"},
+ ["Piranha"]={"Piranha","Piraña"},
+ ["Tucunaré"]={"Peacock Bass","Pavón"},
+ ["Enguia Elétrica"]={"Electric Eel","Anguila eléctrica"},
+ ["Peixe Primordial"]={"Primordial Fish","Pez primordial"},
+ ["Peixe Cego"]={"Blind Fish","Pez ciego"},
+ ["Bagre Pálido"]={"Pale Catfish","Bagre pálido"},
+ ["Peixe Luminoso"]={"Glowing Fish","Pez luminoso"},
+ ["Peixe Fantasma"]={"Ghost Fish","Pez fantasma"},
+ ["Tetra de Musgo"]={"Moss Tetra","Tetra de musgo"},
+ ["Bagre de Jade"]={"Jade Catfish","Bagre de jade"},
+ ["Enguia de Néon"]={"Neon Eel","Anguila de neón"},
+ ["Guardião da Gruta"]={"Grotto Guardian","Guardián de la gruta"},
+ ["25% de chance de melhorar a captura."]={"25% chance to upgrade the catch.","25% de probabilidad de mejorar la captura."},
+ ["50% de chance de melhorar a captura."]={"50% chance to upgrade the catch.","50% de probabilidad de mejorar la captura."},
+ ["Sorteio a cada 5 s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."]={"Roll every 5 s. Uses your best bait first. Release when the line turns red.","Sorteo cada 5 s. Usa primero el mejor cebo. Suelta cuando el sedal se ponga rojo."},
+ ["Sorteio a cada 2.5 s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."]={"Roll every 2.5 s. Uses your best bait first. Release when the line turns red.","Sorteo cada 2.5 s. Usa primero el mejor cebo. Suelta cuando el sedal se ponga rojo."},
+ ["Sorteio a cada 1 s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."]={"Roll every 1 s. Uses your best bait first. Release when the line turns red.","Sorteo cada 1 s. Usa primero el mejor cebo. Suelta cuando el sedal se ponga rojo."},
  ["Equipamento"]={"Equipment","Equipo"},
  ["Faça uma cama no tear e coloque-a no chão"]={"Place a bed made at the loom","Coloca una cama hecha en el telar"},
  ["Clique na cama para salvar seu renascimento"]={"Click the bed to set your respawn point","Pulsa la cama para guardar tu reaparición"},
@@ -729,6 +779,8 @@ function L.text(s)
  local idx=if lang=="en" then 1 elseif lang=="es" then 2 else nil
  if not idx then return s end
  local d=dict[s]; if d then return d[idx] end
+ local fish=s:match("^(.-) • assado$")
+ if fish then return L.text(fish)..(if idx==1 then " • grilled" else " • a la parrilla") end
  if s:sub(-1)=="." and dict[s:sub(1,-2)] then return dict[s:sub(1,-2)][idx].."." end
  local item=s:match("^Equipe (.+)$")
  if item then return (if idx==1 then "Equip " else "Equipa ")..L.text(item:gsub("%.$","")) end

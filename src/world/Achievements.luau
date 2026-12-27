@@ -38,7 +38,20 @@ function A.record(p,id,amount)
  end
  if changed then send(p,new) end
 end
+function A.journal(p)
+ local seen={fisher_book=true}
+ local state=states[p]
+ if state then
+  for key,value in pairs(state.progress) do
+   local id=key:match("^angler_(.+)$")
+   if id and value>0 then seen[id]=true end
+  end
+ end
+ return seen
+end
 function A.catch(p,item,zone,tier)
+ local ledger=states[p]
+ if ledger then ledger.progress["angler_"..(if item=="chest" then zone.."_chest" else item)]=1 end
  local state=states[p]
  if not state or workspace:GetAttribute("WildsFreeWorld") then return end
  if item=="chest" then A.record(p,"fish_chest"); return end

@@ -111,6 +111,7 @@ do
  end
  make("Meal","food",UI.moss,"+")
  make("Potion","flask",Color3.fromHex("873F65"),"−")
+ make("Cold","snowflake",Color3.fromHex("296F99"),"−")
  make("Poison","skull",Color3.fromHex("52752D"),"−")
  local function update()
   local now=workspace:GetServerTimeNow()
@@ -127,6 +128,7 @@ do
   end
   add("Meal",meal and player,"MealUntil",120,if meal then Language.text(meal.name).." +"..meal.percent.."%" else "","Regeneração de vida e mana, velocidade de ataque e movimento, altura do pulo.")
   add("Potion",player,"PotionUntil",60,Language.text("Enjoo de poção"),"Impede beber poções de cura e de mana.")
+  add("Cold",player,"ColdUntil",10,Language.text("Com frio"),"Movimento 30% mais lento. Pule para sair do buraco.")
   add("Poison",player.Character,"WildsPoisonUntil",5,Language.text("Envenenado"),"Você perde 1 de vida por segundo.")
   table.sort(active,function(a,b) return a.start<b.start end)
   local bar=if manaBox.Visible then manaBox else hungerBox

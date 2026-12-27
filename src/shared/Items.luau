@@ -186,6 +186,7 @@ Items.Definitions={
 }
 local Fishing=if script then require(script.Parent:WaitForChild("FishingRules")) else require("./FishingRules")
 Fishing.define(Items.Definitions)
+Items.Definitions.fisher_book={name="Livro do Pescador",kind="usable",max=1,model="fisher_book",rarity=4,description="Registra as descobertas de pesca de cada bioma."}
 Items.Definitions.glass_flask={name="Frasco de vidro",kind="material",max=99,model="glass_flask",rarity=2,description="Recipiente para preparar poções na panela."}
 Items.Potions={}
 for _,resource in ipairs({"heal","mana"}) do

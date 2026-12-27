@@ -1065,7 +1065,7 @@ local function hungerChanged(p,c)
  if p:GetAttribute("WildsHunger")~=h then p:SetAttribute("WildsHunger",h) end
  local factor=attackFactor(p)
  if p:GetAttribute("WildsAttackFactor")~=factor then p:SetAttribute("WildsAttackFactor",factor) end
- local move=Food.moveFactor(c.hunger)*mealFactor(c)
+ local move=Food.moveFactor(c.hunger)*mealFactor(c)*(if c.chilled then .7 else 1)
  if p:GetAttribute("WildsMoveFactor")~=move then p:SetAttribute("WildsMoveFactor",move) end
 end
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
@@ -1092,7 +1092,13 @@ local function tickHunger(p)
  if free then c.hunger=c.limits.hunger; hungerChanged(p,c); hum.Health=hum.MaxHealth end
  if c.hungerChar~=p.Character then c.hungerChar=p.Character; c.healDelay=now+8; c.lastHp=hum.Health; c.healTime=0; c.starveTime=0; c.lastState=nil end
  if hum.Health<(c.lastHp or hum.Health) then c.healDelay=now+8; c.healTime=0 end
- local sea,depth=Water.sample(hr.Position)
+ local sea,depth,_,pool=Water.sample(hr.Position)
+ local stamp=workspace:GetServerTimeNow()
+ if pool and hr.Position.Y<=sea+2.2 and (p:GetAttribute("ColdUntil") or 0)<stamp+9.5 then
+  if (p:GetAttribute("ColdUntil") or 0)<=stamp then p:SetAttribute("ColdAt",stamp) end
+  p:SetAttribute("ColdUntil",stamp+10)
+ end
+ c.chilled=(p:GetAttribute("ColdUntil") or 0)>stamp
  local swimming=sea~=nil and depth>=3 and hr.Position.Y<=sea+2
  local velocity=hr.AssemblyLinearVelocity; local moving=Vector3.new(velocity.X,0,velocity.Z).Magnitude>1
  local char=p.Character; local cfg=Items.Accessory
@@ -1120,7 +1126,7 @@ local function tickHunger(p)
  local frost=(char:GetAttribute("WildsFrostUntil") or 0)>workspace:GetServerTimeNow()
  local sand=hum.FloorMaterial==Enum.Material.Sand and not swimming and not p:GetAttribute("WildsFlying")
  local gearSpeed=Items.moveSpeed({move=char:GetAttribute("WildsGearMove") or 1,sand=char:GetAttribute("WildsSandMove") or 0},sand)
- local speed=factor*gearSpeed*(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
+ local speed=factor*gearSpeed*(if c.chilled then .7 else 1)*(if crouch then cfg.Crouch elseif sprinting then cfg.Run else cfg.Walk)*Food.moveFactor(c.hunger)*bootFactor*(if frost and not free then .65 else 1)*(if Flail.charging(p) then Items.Flail.MoveFactor else 1)
  if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
  if free then return end
  local state=hum:GetState()
@@ -1418,6 +1424,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local d,slot=selected()
   if not slot or not d or d.kind~="usable" then return end
   if d.potion then startCook(); return end
+  if slot.id=="fisher_book" then remote:FireClient(p,"anglerGuide",Achievements.journal(p)); return end
   if slot.id=="recipe_book" then Achievements.record(p,"read_book"); remote:FireClient(p,"recipeGuide",currentContext().inventory.slots); return end
   if slot.id=="improved_backpack" then
    if not Inv.upgradeBackpack(Items,currentContext().inventory,currentContext().inventory.selected) then message("Mochila já reforçada."); return end
@@ -1796,8 +1803,15 @@ function Survival.start()
          Buildings.landChest(hr,slots)
         end
        end
-       onDirty(); equip(); send()
        Achievements.catch(p,item,zone,Items.Definitions[item].tierFish)
+       if math.random(100)<=5 and Inv.add(Items,contexts[p].inventory,"fisher_book",1)==0 then
+        if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),"fisher_book",1,hr.Position,os.time(),p.UserId)
+        else
+         local slots=table.create(27,false); slots[1]={id="fisher_book",n=1}
+         Buildings.landChest(hr,slots)
+        end
+       end
+       onDirty(); equip(); send()
       end)
      end
      if os.clock()-currentContext().lastRepair>=.5 then

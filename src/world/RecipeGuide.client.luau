@@ -134,11 +134,76 @@ local function redraw()
   if previousRecipe then for _,r in ipairs(Rules.forMaterial(unlockedRecipes(),Items,previous)) do if r.id==previousRecipe then showDetails(r); break end end end
  end
 end
+local fishing=require(RS:WaitForChild("FishingRules"))
+local journal=frame(panel,"Angler",UDim2.fromOffset(10,43),UDim2.new(1,-20,1,-52),C.panel)
+journal.Visible=false
+local pageName=label(journal,"",UDim2.new(.18,0,0,0),UDim2.new(.64,0,0,34),17,C.gold)
+pageName.TextXAlignment=Enum.TextXAlignment.Center
+local prev=button(journal,"◀",UDim2.fromOffset(3,1),UDim2.new(.15,0,0,32))
+local nextPage=button(journal,"▶",UDim2.new(.85,-3,0,1),UDim2.new(.15,0,0,32))
+local grid=frame(journal,"Catches",UDim2.fromOffset(3,37),UDim2.new(1,-6,1,-40),C.panel)
+local page,known=1,{}
+local zones={"Floresta","Praia / Mar","Deserto","Neve","Selva","Cavernas","Cavernas Tropicais","Todos os peixes"}
+local function drawJournal()
+ grid:ClearAllChildren()
+ local all=page==#zones
+ local cols=if all then 7 else 4
+ local rows=if all then 4 else 2
+ local found,total=0,0
+ local function card(id,key)
+  local visible=known[key or id]==true
+  if visible then found+=1 end
+  local x,y=total%cols,math.floor(total/cols)
+  total+=1
+  local tile=frame(grid,id,UDim2.new(x/cols,2,y/rows,2),UDim2.new(1/cols,-4,1/rows,-4),if visible then Color3.fromHex("E7D2A1") else Color3.fromHex("AA997A"))
+  local d=Items.Definitions[id]
+  local cap=label(tile,if visible then Lang.text(d.name) else "???",UDim2.fromScale(.025,.74),UDim2.fromScale(.95,.23),14,C.shade)
+  cap.TextXAlignment=Enum.TextXAlignment.Center; cap.TextScaled=true
+  local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=16; limit.Parent=cap
+  local view=Instance.new("ViewportFrame")
+  view.Size=UDim2.fromScale(.94,.72); view.Position=UDim2.fromScale(.03,.02)
+  view.BackgroundTransparency=1; view.Ambient=Color3.fromRGB(210,208,196); view.Parent=tile
+  local m=Models.make(d.model,true)
+  if not visible then
+   for _,p in ipairs(m:GetDescendants()) do
+    if p:IsA("BasePart") then
+     p.Color=Color3.new(); p.Material=Enum.Material.SmoothPlastic; p.Reflectance=0
+     if p.Transparency<1 then p.Transparency=0 end
+    elseif p:IsA("Light") or p:IsA("ParticleEmitter") or p:IsA("Decal") or p:IsA("SurfaceGui") then p:Destroy() end
+   end
+  end
+  m:PivotTo(CFrame.identity); m.Parent=view
+  local cf,size=m:GetBoundingBox()
+  local camera=Instance.new("Camera"); camera.FieldOfView=32; camera.Parent=view; view.CurrentCamera=camera
+  local function fit()
+   local aspect=math.max(.05,view.AbsoluteSize.X/math.max(1,view.AbsoluteSize.Y))
+   camera.CFrame=CFrame.new(cf.Position+Vector3.new(0,0,size.Z*.5+math.max(size.Y,size.X/aspect)*1.96))
+  end
+  view:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit); fit()
+ end
+ if all then
+  for tier=1,4 do for _,zone in ipairs(fishing.order) do card(fishing.id(zone,tier)) end end
+ else
+  local zone=fishing.order[page]
+  for tier=1,4 do card(fishing.id(zone,tier)) end
+  card(fishing.waters[zone].weapon)
+  card("chest",zone.."_chest")
+  card("fisher_book")
+ end
+ pageName.Text=page.." / "..#zones.."    "..Lang.text(zones[page]).."    "..found.."/"..total
+ pageName.TextScaled=true
+end
+local function flip(step)
+ page=(page-1+step)%#zones+1; SFX.play("select"); drawJournal()
+end
+prev.Activated:Connect(function() flip(-1) end)
+nextPage.Activated:Connect(function() flip(1) end)
 local function allowed()
  return workspace:GetAttribute("WorldReady") and player:GetAttribute("WildsSpawnReady") and not player:GetAttribute("WildsTransition") and not player:GetAttribute("WildsMenuOpen") and not player:GetAttribute("WildsMapOpen") and not player:GetAttribute("WildsAchievementsOpen") and not player:GetAttribute("WildsTerminalOpen")
 end
 local function shut()
  if not gui.Enabled then return end
+ grid:ClearAllChildren(); journal.Visible=false
  gui.Enabled=false; player:SetAttribute("WildsRecipeGuideOpen",false); player:SetAttribute("WildsInventoryOpen",false); SFX.play("bagClose")
  clear(materials); clear(results); clear(ingredients); materialButtons={}; resultButtons={}; chosen=nil; selectedRecipe=nil
 end
@@ -150,9 +215,15 @@ for _,name in ipairs({"WildsSpawnReady","WildsTransition","WildsMenuOpen","Wilds
 workspace:GetAttributeChangedSignal("WorldReady"):Connect(function() if not allowed() then shut() end end)
 player.CharacterRemoving:Connect(shut)
 remote.OnClientEvent:Connect(function(kind,a)
- if kind=="recipeGuide" and type(a)=="table" and allowed() and not player:GetAttribute("WildsInventoryOpen") then
+ if kind=="anglerGuide" and type(a)=="table" and allowed() and not player:GetAttribute("WildsInventoryOpen") then
+  known=a; page=1; left.Visible=false; right.Visible=false; journal.Visible=true
+  title.Text=Lang.text("Livro do Pescador")
+  player:SetAttribute("WildsRecipeGuideOpen",true); player:SetAttribute("WildsInventoryOpen",true)
+  gui.Enabled=true; SFX.play("bagOpen"); drawJournal()
+ elseif kind=="recipeGuide" and type(a)=="table" and allowed() and not player:GetAttribute("WildsInventoryOpen") then
+  title.Text=Lang.text("Livro de Receitas"); left.Visible=true; right.Visible=true
   slots=a; player:SetAttribute("WildsRecipeGuideOpen",true); player:SetAttribute("WildsInventoryOpen",true); gui.Enabled=true; SFX.play("bagOpen"); redraw()
- elseif kind=="state" and gui.Enabled and type(a)=="table" then
+ elseif kind=="state" and not journal.Visible and gui.Enabled and type(a)=="table" then
   local nextTotals=Rules.materials(a,Items); local changed=false
   for id,n in pairs(nextTotals) do if totals[id]~=n then changed=true; break end end
   if not changed then for id in pairs(totals) do if nextTotals[id]==nil then changed=true; break end end end

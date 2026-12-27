@@ -762,12 +762,19 @@ function Models.make(kind,icon)
   for _,x in ipairs({-.66,.66}) do p("Roll",Vector3.new(.13,.13,1.06),x,0,0,Color3.fromRGB(163,131,84),Enum.Material.Wood) end
   for i=1,4 do local line=p("Trail",Vector3.new(.10,.018,.045),-.43+i*.16,.055,-.24+math.sin(i)*.16,Color3.fromRGB(107,94,66),Enum.Material.SmoothPlastic); line.CFrame*=CFrame.Angles(0,i*.5,0) end
   for _,a in ipairs({-.75,.75}) do local mark=p("TreasureX",Vector3.new(.30,.025,.07),.34,.057,.19,Color3.fromRGB(171,45,38),Enum.Material.SmoothPlastic); mark.CFrame*=CFrame.Angles(0,a,0) end
- elseif kind=="recipe_book" then
+ elseif kind=="recipe_book" or kind=="fisher_book" then
   root=p("Pages",Vector3.new(1.13,.27,1.42),0,0,0,Color3.fromRGB(225,207,166),Enum.Material.Fabric)
-  for _,y in ipairs({-.17,.17}) do p("Cover",Vector3.new(1.24,.08,1.55),0,y,0,Color3.fromRGB(81,60,39),Enum.Material.Fabric) end
+  for _,y in ipairs({-.17,.17}) do p("Cover",Vector3.new(1.24,.08,1.55),0,y,0,if kind=="fisher_book" then Color3.fromHex("116071") else Color3.fromRGB(81,60,39),Enum.Material.Fabric) end
   p("Spine",Vector3.new(.15,.40,1.55),-.57,0,0,Color3.fromRGB(60,43,30),Enum.Material.Fabric)
   p("GoldPlate",Vector3.new(.55,.025,.65),.10,.22,0,Color3.fromRGB(175,139,76),Enum.Material.Metal)
+  if kind=="fisher_book" then
+   local teal=Color3.fromHex("124154")
+   p("Fish",Vector3.new(.29,.04,.18),.06,.25,0,teal,Enum.Material.SmoothPlastic)
+   p("Fin",Vector3.new(.13,.04,.13),.26,.25,0,teal,Enum.Material.SmoothPlastic).CFrame*=CFrame.Angles(0,.785,0)
+   p("Eye",Vector3.new(.05,.02,.05),-.025,.28,0,Color3.fromHex("FFE5A3"),Enum.Material.Metal)
+  else
   for _,z in ipairs({-.24,0,.24}) do p("RecipeLine",Vector3.new(.34,.03,.035),.10,.24,z,Color3.fromRGB(80,59,37),Enum.Material.SmoothPlastic) end
+  end
  elseif kind=="patches" then
   root=p("Cloth",Vector3.new(.82,.09,.75),0,0,0,Color3.fromRGB(138,112,79),Enum.Material.Fabric)
   local cloth=p("Patch",Vector3.new(.67,.08,.62),.12,.07,.09,Color3.fromRGB(104,118,81),Enum.Material.Fabric); cloth.CFrame*=CFrame.Angles(0,.39,0)

@@ -13,6 +13,7 @@ local swimming=false
 local nextSample=0
 local surface,depth
 local suppressUntil=0
+local climb
 local sliding
 local sandUsed,lastRequest,lastDust=false,0,0
 local function burst(ice)
@@ -41,7 +42,7 @@ local function stop()
  swimming=false; surface=nil; depth=nil
 end
 local function bind(c)
- stop(); char=c; sandUsed=false; lastRequest=0
+ stop(); climb=nil; char=c; sandUsed=false; lastRequest=0
  impact=nil; impactUntil=0; lastImpactStamp=-math.huge
  hum=c and c:FindFirstChildOfClass("Humanoid")
  root=c and c:FindFirstChild("HumanoidRootPart")
@@ -126,6 +127,21 @@ UIS.JumpRequest:Connect(function()
   burst(false)
   return
  end
+ if root and hum and hum.Health>0 and not root.Anchored and now>=suppressUntil then
+  local y,_,_,pool=Water.sample(root.Position)
+  if pool and root.Position.Y<=y+2.2 then
+   local dir=pool:GetAttribute("IceExit")
+   local landing=pool.Position+dir*6
+   climb={landing=landing,level=y,untilAt=now+.85}
+   if swimming then stop() end
+   suppressUntil=now+.8
+   local up=math.sqrt(2*workspace.Gravity*(math.max(0,y-root.Position.Y)+7))
+   -- Clear the vertical ice face before moving sideways.
+   hum:ChangeState(Enum.HumanoidStateType.Freefall)
+   root.AssemblyLinearVelocity=Vector3.yAxis*up
+   return
+  end
+ end
  if not swimming or not root or not depth or depth>7 then return end
  local v=root.AssemblyLinearVelocity
  stop(); suppressUntil=os.clock()+.55
@@ -159,6 +175,17 @@ Run.PreSimulation:Connect(function(dt)
  if layer~="surface" and layer~="cave" then
   if swimming then stop() end
   sliding=nil; return
+ end
+ if climb then
+  local v=root.AssemblyLinearVelocity
+  local height=root.Position.Y-climb.level
+  if os.clock()>climb.untilAt or root.Anchored or (height<3 and v.Y<0) then climb=nil
+  elseif height>hum.HipHeight+root.Size.Y*.5+.2 then
+   local delta=(climb.landing-root.Position)*Vector3.new(1,0,1)
+   local lateral=delta*13
+   if lateral.Magnitude>34 then lateral=lateral.Unit*34 end
+   root.AssemblyLinearVelocity=Vector3.yAxis*v.Y+lateral
+  end
  end
  if os.clock()>=nextSample then
   nextSample=os.clock()+.08

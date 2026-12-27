@@ -62,7 +62,7 @@ end
 local function waterStrips(parent,cx,cz,height)
  -- Merge equal-height ice cells in both dimensions. Opaque slabs prevent visible internal
  -- faces and retain the exact liquid water elevation and full-depth solid collision.
- local grid,tints={},{}
+ local grid,tints,deep={},{},{}
  local function tint(x,z)
   if not natural or not Chunk.land(math.floor(x/64),math.floor(z/64)) then return 0 end
   local sum=0
@@ -72,12 +72,41 @@ local function waterStrips(parent,cx,cz,height)
   return sum
  end
  for iz=0,15 do
-  grid[iz]={}; tints[iz]={}
+  grid[iz]={}; tints[iz]={}; deep[iz]={}
   for ix=0,15 do
    local x,z=cx*64+ix*4+2,cz*64+iz*4+2
-   local level=wetLevel(x,z,height(x,z))
+   local bed=height(x,z)
+   local level=wetLevel(x,z,bed)
+   deep[iz][ix]=level and level-bed>=4
    grid[iz][ix]=if level and Chunk.land(cx,cz) and natural and natural.protect(x,z)>=.55 and natural.biome(x,z)=="snow" then -level else level
    tints[iz][ix]=if level and grid[iz][ix]>0 then tint(x,z) else 0
+  end
+ end
+ -- Reserve a level 2x2 pool and two solid cells along one exit.
+ -- Keep the outer cell ring intact at every chunk boundary.
+ if History.versionAt(layout,"surface",cx,cz)>=10 then
+  local rng=Random.new(ancestralSeed+cx*73856093+cz*19349663)
+  local chosen,n=nil,0
+  for z=1,13 do for x=1,13 do
+   local v=grid[z][x]
+   if not v or v>=0 or grid[z][x+1]~=v or grid[z+1][x]~=v or grid[z+1][x+1]~=v then continue end
+   if not (deep[z][x] and deep[z][x+1] and deep[z+1][x] and deep[z+1][x+1]) then continue end
+   for _,dir in ipairs({Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis}) do
+    local i,j=x+.5+dir.X*1.5,z+.5+dir.Z*1.5
+    if grid[math.floor(j)][math.floor(i)]==v and grid[math.ceil(j)][math.ceil(i)]==v then
+     n+=1
+     if rng:NextInteger(1,n)==1 then chosen={x=x,z=z,y=-v,dir=dir} end
+     break
+    end
+   end
+  end end
+  if chosen and rng:NextNumber()<.78 then
+   local x,z=chosen.x,chosen.z
+   for j=z,z+1 do for i=x,x+1 do grid[j][i]=nil end end
+   local pool=Water.create(parent,cx*64+x*4+4,cz*64+z*4+4,chosen.y,8,{zone="snow",width=8,length=8,depth=24,color=Color3.fromRGB(26,104,141),transparency=.18})
+   pool:SetAttribute("IceExit",chosen.dir)
+   pool:SetAttribute("SealPhase",rng:NextNumber(0,32))
+   pool:AddTag("IcePool")
   end
  end
  for iz=0,15 do for ix=0,15 do

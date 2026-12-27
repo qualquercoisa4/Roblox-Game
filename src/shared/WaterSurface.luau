@@ -65,23 +65,23 @@ end
 local function surfaceAt(pos,ice)
  local bucket=cells[key(math.floor(pos.X/CELL),math.floor(pos.Z/CELL))]
  if not bucket then return nil end
- local best,zone
+ local best,zone,tile
  for p in pairs(bucket) do
   if p:IsDescendantOf(workspace) and (p:GetAttribute("WildsIce")==true)==ice then
    local localPos=p.CFrame:PointToObjectSpace(pos)
    if math.abs(localPos.X)<=p.Size.X*.5+.01 and math.abs(localPos.Z)<=p.Size.Z*.5+.01 then
     local y=p:GetAttribute("SurfaceY") or p.Position.Y+p.Size.Y*.5
     local maxDepth=p:GetAttribute("MaxDepth") or 40
-    if pos.Y<=y+5 and pos.Y>=y-maxDepth-4 and (not best or y>best) then best=y; zone=p:GetAttribute("FishZone") end
+    if pos.Y<=y+5 and pos.Y>=y-maxDepth-4 and (not best or y>best) then best=y; zone=p:GetAttribute("FishZone"); tile=p end
    end
   end
  end
- return best,zone
+ return best,zone,tile
 end
 function Water.surfaceAt(pos) return (surfaceAt(pos,false)) end
 function Water.iceAt(pos) return (surfaceAt(pos,true)) end
 function Water.sample(pos)
- local y,zone=surfaceAt(pos,false)
+ local y,zone,tile=surfaceAt(pos,false)
  if not y then return nil end
  -- A tile can overlap the beach, but solid terrain above sea is never water.
  -- Start below the cave roof when measuring the submerged bed.
@@ -90,7 +90,7 @@ function Water.sample(pos)
  if not hit then return nil end
  local depth=y-hit.Position.Y
  if depth<=.15 then return nil end
- return y,depth,zone
+ return y,depth,zone,if tile:GetAttribute("IceExit") then tile else nil
 end
 -- Non-queryable river strips cannot be hit by the normal mouse ray.
 function Water.aim(ray,limit)

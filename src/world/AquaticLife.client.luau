@@ -234,3 +234,77 @@ Run.Heartbeat:Connect(function(dt)
   for key,expires in pairs(checked) do if expires<=now then checked[key]=nil end end
  end
 end)
+
+-- A curious harp seal surfaces on a shared clock. The rig is purely local.
+local function sealPup()
+ local m=Instance.new("Model"); m.Name="HarpSeal"
+ local eyes={}
+ local function oval(pos,size,tint,detail)
+  G.ellipsoid(m,C(pos),size,hex(tint),detail or 6,if detail then 5 else 3,.045)
+ end
+ oval(V(0,-.88,.21),V(1.65,1.8,1.44),"9AABBC",8)
+ oval(V(0,0,0),V(2.04,1.71,1.82),"D6E1DF",10)
+ for _,s in ipairs({-1,1}) do
+  oval(V(s*.215,-.19,-.77),V(.63,.48,.42),"FFF3DB")
+  oval(V(s*.62,-.12,-.62),V(.32,.15,.12),"EFADA3")
+  local eye=Instance.new("Model"); eye.Name="Eye"; eye.Parent=m
+  local pos=V(s*.405,.085,-.794)
+  G.ellipsoid(eye,C(pos),V(.30,.355,.22),hex("132235"),7,4,.02)
+  G.ellipsoid(eye,C(pos+V(-.043,.065,-.098)),V(.096,.105,.05),hex("FFFFFF"),5,3,0)
+  eye.WorldPivot=C(pos); table.insert(eyes,{model=eye,pos=pos})
+  stem(m,pos-V(.101,0,0),pos+V(.101,.008,0),.04,hex("20323F"))
+  for j=-1,1 do
+   stem(m,V(s*.32,-.19+j*.052,-.96),V(s*(.96-.08*j*j),-.18+j*.18,-1.03),.016,hex("626777"))
+  end
+  stem(m,V(0,-.20,-1),V(.09*s,-.25,-.994),.026,hex("413E47"))
+  stem(m,V(.09*s,-.25,-.994),V(.17*s,-.2,-.987),.023,hex("413E47"))
+ end
+ oval(V(0,-.092,-.987),V(.31,.19,.165),"263242")
+ stem(m,V(0,-.12,-1),V(0,-.2,-1),.025,hex("413E47"))
+ m.WorldPivot=C(); m.Parent=workspace
+ return {model=m,eyes=eyes}
+end
+local seals={}
+local scanAt=0
+Run.Heartbeat:Connect(function(dt)
+ local now=workspace:GetServerTimeNow()
+ if now>=scanAt then
+  scanAt=now+.3
+  local char=Players.LocalPlayer.Character
+  local root=char and char:FindFirstChild("HumanoidRootPart")
+  local near={}
+  if root then
+   for _,pool in ipairs(game:GetService("CollectionService"):GetTagged("IcePool")) do
+    local t=(now+(pool:GetAttribute("SealPhase") or 0))%32
+    if t<9 and (root.Position-pool.Position).Magnitude<58 then
+     local safe=true
+     for _,p in ipairs(Players:GetPlayers()) do
+      local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+      if hr and (hr.Position-pool.Position).Magnitude<4.8 then safe=false; break end
+     end
+     if safe then near[pool]=true end
+    end
+   end
+  end
+  for pool in pairs(near) do
+   if not seals[pool] then seals[pool]=sealPup() end
+  end
+  for pool,v in pairs(seals) do v.hide=not near[pool] end
+ end
+ for pool,v in pairs(seals) do
+  local t=(now+(pool:GetAttribute("SealPhase") or 0))%32
+  v.rise=math.clamp((v.rise or 0)+dt*(if v.hide then -2.6 else 1.45),0,1)
+  if v.rise==0 or not pool.Parent then v.model:Destroy(); seals[pool]=nil; continue end
+  local lift=v.rise*v.rise*(3-2*v.rise)
+  local at=pool.Position-pool:GetAttribute("IceExit")*1.85+V(0,-2+lift*2.54+.07*math.sin(t*3),0)
+  local frame=CFrame.lookAt(at,V(pool.Position.X,at.Y,pool.Position.Z))*A(-.12,.54*math.sin(t*1.1),.18*math.sin(t*2))
+  v.model:PivotTo(frame)
+  local blink=t%3.7<.14
+  if v.blink~=blink then
+   v.blink=blink
+   for _,eye in ipairs(v.eyes) do
+    for _,p in ipairs(eye.model:GetChildren()) do p.Transparency=if blink then 1 else 0 end
+   end
+  end
+ end
+end)

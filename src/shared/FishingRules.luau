@@ -21,11 +21,11 @@ F.waters={
 }
 F.weapons={
  angler_spear={description="Estocada longa e estreita para a frente.",name="Lança de Pescador",damage=15,impact=.21,reach=16,vertical=5.5,interval=.68},
- tide_trident={description="Perfura e dispara dois peixes contra inimigos à frente.",name="Tridente",damage=19,impact=.25,reach=15,vertical=5.5,interval=.78},
+ tide_trident={description="Perfura e dispara dois peixes contra inimigos à frente.",name="Tridente",damage=14,impact=.25,reach=15,vertical=5.5,interval=.78},
  fossil_maul={description="Ergue uma fileira de rochas a partir do impacto.",name="Marreta Fóssil",damage=24,slam=true},
  glacial_bow={description="Gasta uma flecha e divide o dano entre três. Cada acerto desacelera por 0,5 s.",name="Arco Glacial",damage=8,ranged=true},
- piranha_daggers={description="Cada golpe chama piranhas para morder o alvo.",name="Adagas de Piranha",damage=10,interval=.26,impact=.06,reach=7.4,vertical=5.5,dual=true},
- glow_staff={description="Três orbes caem sobre a mira e dividem 150% do dano.",name="Cajado Luminescente",damage=21,magic=true},
+ piranha_daggers={description="Cada golpe chama piranhas para morder o alvo.",name="Adagas de Piranha",damage=7,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true},
+ glow_staff={description="Três orbes caem sobre a mira e dividem 150% do dano.",name="Cajado Luminescente",damage=15,magic=true},
  vine_trident={description="Marca um alvo e invoca um leviatã que arremessa inimigos uns contra os outros.",name="Leviathan's Scroll",damage=17,summon=true},
 }
 function F.id(zone,tier) return "fish_"..zone.."_"..tier end
@@ -43,7 +43,7 @@ function F.define(defs)
  end
  for i,id in ipairs({"wood_rod","iron_rod","abissalite_rod"}) do
   defs[id]={name="Vara de pesca de "..({"madeira","ferro","abissalita"})[i],kind="tool",max=1,model=id,rod=F.rods[id],
-   description="Sorteio a cada "..F.rods[id].." s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."}
+   description="Sorteio a cada "..F.rods[id].." s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."..(if i==1 then " Não pesca armas." else "")}
   local bait=F.baits[i]
   defs[bait]={name="Isca "..({"comum","boa","ótima"})[i],kind="material",max=99,model=bait,bait=i,
    description=({"Consumida ao fisgar.","25% de chance de melhorar a captura.","50% de chance de melhorar a captura."})[i]}
@@ -63,10 +63,13 @@ function F.define(defs)
   end
  end
 end
-function F.roll(n,quality,bonus)
+-- Keep 49 bites per 100 rolls. Better rods unlock more weapon slots.
+local weaponSlots={wood_rod=0,iron_rod=2,abissalite_rod=3}
+function F.roll(n,quality,bonus,rod)
  if n<=25 or n>=75 then return nil end
- local tier=if n<=40 then 1 elseif n<=50 then 2 elseif n<=55 then 3 elseif n<=60 then 4 elseif n<=70 then 5 else 6
- if bonus<=25*(quality-1) then return math.min(6,tier+1) end
+ local slots=weaponSlots[rod] or 0
+ local tier=if n<=40 then 1 elseif n<=52 then 2 elseif n<=62 then 3 elseif n<=70-slots then 4 elseif n<=74-slots then 5 else 6
+ if bonus<=25*(quality-1) then return math.min(if slots==0 then 5 else 6,tier+1) end
  return tier
 end
 function F.loot(zone,rng)

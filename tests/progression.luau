@@ -2,9 +2,22 @@ local Items=require("../src/shared/Items")
 local Inv=require("../src/shared/Inventory")
 local Food=require("../src/shared/FoodRules")
 local Combat=require("../src/shared/CombatRules")
-for level,absorbed in pairs({explorer=4,survivor=5,relentless=10/1.5,cataclysm=10}) do
+for level,absorbed in pairs({explorer=10/1.75,survivor=5,relentless=10/2.25,cataclysm=4}) do
  assert(math.abs(Combat.afterArmor(30,10,level)-(30-absorbed))<1e-6)
- assert(Combat.afterArmor(2,10,level)==0)
+ assert(math.abs(Combat.afterArmor(2,10,level)-.7)<1e-6)
+ assert(Combat.afterArmor(0,25,level)==0)
+end
+local Difficulty=require("../src/shared/DifficultyRules")
+for _,base in ipairs({2,5,10,15,30,60}) do
+ for defense=0,30 do
+  local previous=0
+  for _,mode in ipairs(Difficulty.Order) do
+   local raw=base*Difficulty.get(mode).damage
+   local hit=Combat.afterArmor(raw,defense,mode)
+   assert(hit>previous and hit>=raw*.35 and hit<=raw)
+   previous=hit
+  end
+ end
 end
 local a,b=Items.limits(),Items.limits()
 for _,boost in pairs(Items.Boosts) do

@@ -24,9 +24,10 @@ C.Plant={Health=48,Damage=30,Range=24,Speed=12,Contact=1.2,MarkRange=28,MarkRele
 function C.plantEligible(distance,vertical,wet,free)
  return not wet and not free and distance<=C.Plant.Range and math.abs(vertical)<=18
 end
-local divisors={explorer=2.5,survivor=2,relentless=1.5,cataclysm=1}
+-- Cap mitigation so rapid attacks still matter against heavy gear.
+local divisors={explorer=1.75,survivor=2,relentless=2.25,cataclysm=2.5}
 function C.afterArmor(damage,defense,difficulty)
- return math.max(0,damage-math.max(0,defense)/(divisors[difficulty] or 2))
+ return math.max(0,damage*.35,damage-math.max(0,defense)/(divisors[difficulty] or 2))
 end
 function C.enemyDamage(value)
  return value*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.12)+3

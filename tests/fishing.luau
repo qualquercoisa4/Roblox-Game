@@ -6,14 +6,21 @@ local Recipes=require("../src/shared/Recipes")
 local fs=require("@lune/fs")
 local luau=require("@lune/luau")
 local V=require("@lune/roblox").Vector3
-local counts=table.create(7,0)
-for n=1,100 do
- local tier=R.roll(n,1,1) or 7
- counts[tier]+=1
+for rod,slots in pairs({wood_rod=0,iron_rod=2,abissalite_rod=3}) do
+ for quality=1,3 do
+  local counts=table.create(7,0)
+  for n=1,100 do
+   for bonus=1,100 do
+    local tier=R.roll(n,quality,bonus,rod) or 7
+    counts[tier]+=1
+   end
+  end
+  assert(counts[7]==5100)
+  assert(counts[6]==(if slots==0 then 0 else slots*100+100*(quality-1)))
+  if quality==1 then assert(counts[5]==400 and counts[4]==(8-slots)*100) end
+ end
 end
-assert(table.concat(counts,",")=="15,10,5,5,10,4,51")
-assert(R.roll(26,2,25)==2 and R.roll(26,2,26)==1 and R.roll(26,3,50)==2)
-assert(R.roll(75,3,1)==nil and R.roll(25,3,1)==nil and R.roll(74,3,1)==6)
+assert(R.roll(26,2,25,"wood_rod")==2 and R.roll(26,2,26,"wood_rod")==1)
 local bag=I.new(Items)
 I.add(Items,bag,"iron_bar",5)
 assert(#Items.MerchantOffers==4 and I.barter(Items,bag,Items.MerchantOffers[1]))

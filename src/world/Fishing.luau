@@ -89,7 +89,7 @@ function F.tick(ctx,root,slot,changed,deliver)
   s.nextRoll=math.max(s.nextRoll+interval,now+interval-.1)
   local id,quality=bait(ctx.inventory)
   if not id then F.stop(ctx); return end
-  local tier=Rules.roll(rng:NextInteger(1,100),quality,rng:NextInteger(1,100))
+  local tier=Rules.roll(rng:NextInteger(1,100),quality,rng:NextInteger(1,100),slot.id)
   if not tier then return end
   if not Inv.consume(ctx.inventory,id,1) then F.stop(ctx); return end
   s.tier=tier

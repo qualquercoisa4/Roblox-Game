@@ -1,6 +1,7 @@
 # 0.1.107 — Hanging fruit and memorials
 
-- [Private Devlog validation and publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52165148032) passed for `ddfa70c`. Survival version 109, lobby version 90. Production unchanged.
+- [Production release](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52165860921) confirmed for `0e3a4a5` after creator approval. Survival revision 118 and lobby revision 107. Automated validation passed.
+- [Private Devlog validation and publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52165148032) passed for `ddfa70c`. Survival version 109, lobby version 90.
 - Fix the vine orientation call that interrupted local fruit rendering before parenting the model.
 - Three persistent memorial silhouettes, cut gemstones and wildflowers. Style derives from the grave ID without additional save data. Studio visual and mobile performance checks pending.
 

@@ -1,5 +1,6 @@
 # 0.1.96 — Fish silhouettes and meals
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52046763204) confirmed for commit `08e8acb`. Lobby version 82 and survival version 98. Production unchanged.
 - [Compare all 28 fish](docs/peixes.png) in a side projection of the model geometry, before trophy scaling and lighting. Species have individual body sections, jaws, tails, fins and markings.
 - Raw and roasted fish use the same display scale across campfires, nearby cooking pots and two-handed eating. Cooked rare, epic and legendary catches grant the existing 3%, 6% and 10% meal bonuses for two minutes. Stronger active buffs keep their remaining time.
 - Both places built. Geometry, scale, pose and meal checks passed. The existing crypt encounter test still fails on its missing service mock. Studio lighting, hand contact and mobile performance need live review.

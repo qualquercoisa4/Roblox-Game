@@ -1,5 +1,6 @@
 # 0.1.93 — Fishing motion and river habitats
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52041339696) confirmed for commit `0f5df2d`. Lobby version 79 and survival version 95. Production unchanged.
 - The survival place now loads the shared character actions. Rods flex through a two-handed cast, reeling and landing. Spears and tridents thrust. Fishing daggers, maul, bow and staff use their weapon actions.
 - Fish run out against a red line and weave when reeled in. Six seconds without successful reeling lets a catch escape. The pull button has no frame.
 - Craft the fisher helmet, vest and boots at the bench. All three give 7 defense and slow the wearer's ambient hostile spawn timers by 40%. Wildlife, bosses and scripted encounters keep their existing timing.

@@ -38,6 +38,18 @@ function A.record(p,id,amount)
  end
  if changed then send(p,new) end
 end
+function A.catch(p,item,zone,tier)
+ local state=states[p]
+ if not state or workspace:GetAttribute("WildsFreeWorld") then return end
+ if item=="chest" then A.record(p,"fish_chest"); return end
+ if not tier then A.record(p,"fish_weapon"); return end
+ A.record(p,"first_fish")
+ A.record(p,"fish_25")
+ if tier==4 then A.record(p,"fish_legend") end
+ if zone=="cave" or zone=="grotto" then A.record(p,"fish_cave") end
+ local changed,new=Rules.fished(state,zone)
+ if changed then send(p,new) end
+end
 function A.outfit(p,gear)
  if states[p] and not workspace:GetAttribute("WildsFreeWorld") then
   Rules.outfit(states[p],gear,function(id) A.record(p,id) end)

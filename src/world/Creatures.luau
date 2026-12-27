@@ -11,6 +11,7 @@ local Achievements=require(script.Parent:WaitForChild("Achievements"))
 local Difficulty=require(RS:WaitForChild("DifficultyRules"))
 local Combat=require(RS:WaitForChild("CombatRules"))
 local Edits=require(script.Parent:WaitForChild("Edits"))
+local Fishing=require(RS:WaitForChild("FishingRules"))
 local M={}
 local function audio(key,at)
  local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx",key,at) end
@@ -397,13 +398,19 @@ function M.hit(m,amount,origin,attacker,weapon)
    for player,t in pairs(timers) do
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if root and player:GetAttribute("WildsLayer")=="cave" and (root.Position-at).Magnitude<100 then
-     t.nativeNext=math.max(t.nativeNext or 0,os.clock()+10)
+     t.nativeNext=math.max(t.nativeNext or 0,10)
     end
    end
   end
   if attacker and soulCapture then soulCapture(attacker,e.kind,at) end
   if e.kind=="abyss_slime" then audio("abyssDeath",at) elseif e.kind=="slime" or e.kind=="cave_slime" then audio("slimeDeath",at) elseif e.kind=="skeleton" or e.kind=="frozen_skeleton" then audio("skeletonDeath",at) end
-  if attacker then Achievements.record(attacker,e.kind) end
+  if attacker then
+   Achievements.record(attacker,e.kind)
+   if not timid and Fishing.weapons[weapon] then Achievements.record(attacker,"fish_hunter") end
+   if (e.kind=="skeleton" or e.kind=="frozen_skeleton") and workspace:GetAttribute("WildsNight") then
+    Achievements.record(attacker,"night_patrol")
+   end
+  end
   if natives[e.kind] then loot(({mirmex="leather",nicteris="snowball",soliscorpius="fossil"})[e.kind],1,at)
   elseif e.kind=="cave_slime" then loot("slime_gel",1,at); if e.ore then loot(e.ore,rng:NextInteger(1,2),at+Vector3.new(.3,0,0)) end
   elseif e.kind=="abyss_slime" then loot("abissalite",rng:NextInteger(3,6),at); loot("abyss_gel",rng:NextInteger(2,4),at+Vector3.new(1,0,0)); if rng:NextNumber()<rules.coreChance then loot("pressure_core",1,at-Vector3.new(1,0,0)) end

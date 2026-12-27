@@ -1,3 +1,11 @@
+# 0.1.94 — Fishing weapon effects, river plants and item rarity
+
+- Piranha daggers now slash with both hands. Spears and tridents trace their thrusts, the fossil maul sends out an amber impact ring, and the bow and staff have distinct projectile trails.
+- River plants vary by depth and biome. Shallows have cattails, floating lily clusters have layered flowers, and submerged grasses sway. Local rendering stays capped on mobile and desktop.
+- All 444 item definitions have one of six rarities. Item names use the shared palette across inventory, crafting, shops, pickups and the Atelier. Tooltips also spell out the rarity.
+- Added 16 achievements for a total of 232. Fishing across seven environments, cooking catches and fighting with fishing weapons count toward the journal. Corrected the cave respawn countdown after a kill.
+- Both Rojo places built. 27 of 28 local tests passed, including the new weapon effects, rarity and achievement checks. The existing crypt encounter test lacks a ReplicatedStorage mock. In-game visuals and device performance still need review.
+
 # 0.1.93 — Fishing motion and river habitats
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52041339696) confirmed for commit `0f5df2d`. Lobby version 79 and survival version 95. Production unchanged.

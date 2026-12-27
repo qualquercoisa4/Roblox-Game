@@ -19,7 +19,8 @@ end)
 local UI={}
 local H=Color3.fromHex
 local ink,tile,cream,mint,gold,muted=Style.ink,Style.tile,Style.cream,H("A6CBA2"),Style.brass,Style.muted
-local palette={H("C6D4DC"),H("6FFF98"),H("60BAFF"),H("CD8BFF"),H("FFCB43"),H("FF5178")}
+local palette={}
+for rank,hex in ipairs(A.rankHex) do palette[rank]=H(hex) end
 local trims={H("F2A55F"),H("D4E8F7"),gold}
 local U=UDim2.fromOffset
 -- Declare before button() so its callbacks close over this local state.
@@ -221,7 +222,7 @@ local function inspect(item,paid)
   local gem=rect(reveal,W/2+(j-(item.rank+1)/2)*14-3,rankY+36,6,6,color)
   gem.Rotation=45
  end
- label(reveal,item.name,14,B-130,W-28,35,28,cream)
+ label(reveal,item.name,14,B-130,W-28,35,28,color)
  label(reveal,item.target,12,B-95,W-24,23,16,color)
  local slot=rect(reveal,W-181,8,116,40,ink,10)
  label(slot,"Inventário",0,0,116,40,16,mint)
@@ -409,7 +410,7 @@ local function offer()
   end)
   rect(row,1,7,4,step-19,col,2)
   if j<6 then
-   label(row,item.name.."   ›",13,3,width-115,(step-9)*.51,16,cream,true)
+   label(row,item.name.."   ›",13,3,width-115,(step-9)*.51,16,col,true)
    label(row,item.target,13,(step-6)*.51,width-110,(step-9)*.46,13,muted,true)
    label(row,A.ranks[j],width-95,4,88,17,13,col)
   else

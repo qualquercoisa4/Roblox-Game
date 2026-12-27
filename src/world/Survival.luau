@@ -68,8 +68,8 @@ end
 local function send(ack)
  if currentContext().player and currentContext().player.Parent and currentContext().inventory then remote:FireClient(currentContext().player,"state",currentContext().inventory.slots,currentContext().inventory.selected,currentContext().inventory.revision,ack,currentContext().inventory.gear) end
 end
-local function message(text)
- if currentContext().player and currentContext().player.Parent then remote:FireClient(currentContext().player,"notice",text) end
+local function message(text,id)
+ if currentContext().player and currentContext().player.Parent then remote:FireClient(currentContext().player,"notice",text,id) end
 end
 local function root()
  local c=currentContext().player and currentContext().player.Character
@@ -339,9 +339,7 @@ local function pickupTick()
   if p.Parent then
    remote:FireClient(p,"state",inv.slots,inv.selected,inv.revision,nil,inv.gear)
    remote:FireClient(p,"sfx","pickup")
-   local parts={}
-   for id,n in pairs(loot) do table.insert(parts,"+"..n.." "..Items.Definitions[id].name) end
-   table.sort(parts); remote:FireClient(p,"notice",table.concat(parts," · "))
+   remote:FireClient(p,"pickupNames",loot)
   end
  end
 end
@@ -617,7 +615,16 @@ local function fireBow(target,aim,preferred)
   local shoot=dir
   if part and part:IsA("BasePart") and part:IsDescendantOf(workspace) then local d=part.Position-start; if d.Magnitude>1 and d.Magnitude<=170 and d.Unit:Dot(dir)>.88 then shoot=d.Unit end end
   local model=Models.make(ammo); model.Name="FlyingArrow"; model:PivotTo(CFrame.lookAt(start,start+shoot)); model.Parent=workspace
-  if ammo=="arrow_abissalite" then local pp=model.PrimaryPart; local a=Instance.new("Attachment"); a.Position=Vector3.new(0,.12,0); a.Parent=pp; local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-.12,0); b.Parent=pp; local t=Instance.new("Trail"); t.Attachment0=a; t.Attachment1=b; t.Color=ColorSequence.new(Color3.fromRGB(92,223,255),Color3.fromRGB(244,90,220)); t.LightEmission=1; t.Lifetime=.24; t.FaceCamera=true; t.WidthScale=NumberSequence.new(1,0); t.Transparency=NumberSequence.new(0,1); t.Parent=pp end
+  if bow=="glacial_bow" then
+   local pp=model.PrimaryPart
+   local a,b=Instance.new("Attachment",pp),Instance.new("Attachment",pp)
+   a.Position=Vector3.new(0,.11,0); b.Position=-a.Position
+   local trail=Instance.new("Trail")
+   trail.Attachment0=a; trail.Attachment1=b; trail.FaceCamera=true
+   trail.Color=ColorSequence.new(Color3.fromHex("EAFFFF"),Color3.fromHex("4596F9"))
+   trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.07,1)
+   trail.LightEmission=.82; trail.Lifetime=.16; trail.Parent=pp
+  elseif ammo=="arrow_abissalite" then local pp=model.PrimaryPart; local a=Instance.new("Attachment"); a.Position=Vector3.new(0,.12,0); a.Parent=pp; local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-.12,0); b.Parent=pp; local t=Instance.new("Trail"); t.Attachment0=a; t.Attachment1=b; t.Color=ColorSequence.new(Color3.fromRGB(92,223,255),Color3.fromRGB(244,90,220)); t.LightEmission=1; t.Lifetime=.24; t.FaceCamera=true; t.WidthScale=NumberSequence.new(1,0); t.Transparency=NumberSequence.new(0,1); t.Parent=pp end
   table.insert(arrows,{p=p,char=c,layer=layer,model=model,origin=start,pos=start,v=shoot*cfg.Speed,life=cfg.Life,gravity=cfg.Gravity,ammo=ammo,weapon=bow,damage=Items.bowDamage(bow,ammo)})
   Achievements.record(p,"bow_shot"); if bow=="wood_crossbow" then Achievements.record(p,"crossbow_shot") end; onDirty(); send()
  end)
@@ -628,9 +635,9 @@ local function manaUpdate(p,ctx)
  if p:GetAttribute("WildsMana")~=amount then p:SetAttribute("WildsMana",amount) end
  if p:GetAttribute("WildsManaUnlocked")~= (ctx.manaUnlocked==true) then p:SetAttribute("WildsManaUnlocked",ctx.manaUnlocked==true) end
 end
-local function magicBurst(at,crystal,unstable)
- local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if unstable then Color3.fromRGB(145,208,239) elseif crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
- game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*(if unstable then 2.1 elseif crystal then 2.4 else 6),Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
+local function magicBurst(at,crystal,unstable,luminous)
+ local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if luminous then Color3.fromRGB(91,255,225) elseif unstable then Color3.fromRGB(145,208,239) elseif crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
+ game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*(if luminous then 3.4 elseif unstable then 2.1 elseif crystal then 2.4 else 6),Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
 end
 -- Unstable mana follows a smooth irregular curve; acquire only forward, visible monsters.
 local function steerMana(a,dt,cfg)
@@ -702,7 +709,7 @@ local function tickOrbs(dt)
   a.remaining-=step; a.pos=pos
   if crystal then a.model:PivotTo(CFrame.lookAt(pos,pos+a.dir)*CFrame.Angles(0,0,a.tilt)) else a.model:PivotTo(CFrame.new(pos)) end
   if finish or a.remaining<=.001 then
-   if a.weapon~="frost_staff" and a.weapon~="abyss_staff" and (not crystal or a.hits>0) then magicBurst(pos,crystal,unstable) end
+   if a.weapon~="frost_staff" and a.weapon~="abyss_staff" and (not crystal or a.hits>0) then magicBurst(pos,crystal,unstable,a.weapon=="glow_staff") end
    a.model:Destroy(); table.remove(orbs,i)
   end
  end
@@ -755,6 +762,12 @@ local function castMagic(aim)
  local a=Instance.new("Attachment"); a.Position=Vector3.new(0,.45,0); a.Parent=core; local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-.45,0); b.Parent=core
  local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b; trail.Color=if unstable then ColorSequence.new(Color3.fromRGB(187,232,250),Color3.fromRGB(73,150,199)) else ColorSequence.new(Color3.fromRGB(255,175,216),Color3.fromRGB(222,40,108)); trail.Lifetime=if unstable then .23 else .32; trail.FaceCamera=true; trail.LightEmission=1; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.1,1); trail.Parent=core
  local light=Instance.new("PointLight"); light.Color=if unstable then Color3.fromRGB(117,185,225) else Color3.fromRGB(255,74,134); light.Range=if unstable then 5 else 12; light.Brightness=if unstable then .45 else 1.5; light.Parent=core
+ if weapon=="glow_staff" then
+  m.Name="LagoonPearl"; core.Color=Color3.fromHex("D8FFF1"); core.Size=Vector3.one*.68
+  shell.Color=Color3.fromHex("20D2C1"); shell.Transparency=.68; shell.Size=Vector3.one*1.18
+  trail.Color=ColorSequence.new(core.Color,Color3.fromHex("2199C3")); trail.Lifetime=.19
+  light.Color=shell.Color; light.Brightness=.83; light.Range=8
+ end
  m:PivotTo(CFrame.new(pos)); m.Parent=workspace
  c:SetAttribute("WildsMagicAim",dir); c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
  table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=m,origin=pos,pos=pos,dir=dir,remaining=cfg.Range,hits=0,damage=def.damage,weapon=weapon,exclude={c,m},heading=dir,age=0,seed=Random.new():NextNumber(0,6.28)})
@@ -762,8 +775,8 @@ end
 local waves={}
 -- Ship only the contact time and origin. Nearby clients draw the wave while
 -- the server continues to resolve the original wave at its original speed.
-local function groundEffect(center,ancestral)
- remote:FireAllClients("sfx","heavy",center,workspace:GetServerTimeNow(),ancestral==true)
+local function groundEffect(center,ancestral,weapon)
+ remote:FireAllClients("sfx","heavy",center,workspace:GetServerTimeNow(),ancestral==true,weapon)
 end
 local function waveVisible(w,at,target)
  local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={w.char,workspace:FindFirstChild("WildsCreatures") or w.char}; q.IgnoreWater=true; q.RespectCanCollide=true
@@ -822,7 +835,7 @@ local function slam(weapon)
   local hit=workspace:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-12,0),q)
   if not hit or hit.Normal.Y<.5 then return end
   local center=hit.Position+Vector3.new(0,.14,0)
-  if weapon=="stone_maul" then remote:FireAllClients("stoneMaulImpact",center); remote:FireAllClients("sfx","stoneHit",center) else groundEffect(center) end; table.insert(waves,{p=p,char=c,layer=layer,center=center,age=0,hit={},weapon=weapon,factor=c:GetAttribute("WildsSmasherFactor") or 1})
+  if weapon=="stone_maul" then remote:FireAllClients("stoneMaulImpact",center); remote:FireAllClients("sfx","stoneHit",center) else groundEffect(center,false,weapon) end; table.insert(waves,{p=p,char=c,layer=layer,center=center,age=0,hit={},weapon=weapon,factor=c:GetAttribute("WildsSmasherFactor") or 1})
   tickWaves(0)
  end)
 end
@@ -1227,7 +1240,7 @@ local function tickCook(p)
  if state.stage==0 and now-state.start>=Food.Cook then
   local index,ref=Food.replace(Items,currentContext().inventory,state.index,state.raw,state.cooked)
   if not index then message("Sem espaço para a carne cozida."); stopCook(p); return end
-  state.output=index; state.slot=ref; state.stage=1; Achievements.record(p,"cook"); onDirty(); equip(); send()
+  state.output=index; state.slot=ref; state.stage=1; Achievements.record(p,"cook"); if Items.Definitions[state.raw].fish then Achievements.record(p,"fish_meal") end; onDirty(); equip(); send()
   remote:FireClient(p,"cookReady")
  elseif state.stage==1 and now-state.start>=Food.Burn then
   local index=Food.replace(Items,currentContext().inventory,state.output,state.cooked,"charcoal")
@@ -1291,7 +1304,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if c.crouch then c.sprint=false else c.cloakTime=0; if p.Character then p.Character:SetAttribute("WildsCrouching",false); clearStealth(p.Character) end end
   return
  end
- if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-currentContext().lastAction>.15 and p:GetAttribute("WildsGameMode")=="free" then currentContext().lastAction=os.clock(); local n=Survival.give(p,a,Items.Definitions[a].max); if n>0 then message(Items.Definitions[a].name.." × "..n) else message("Inventário cheio.") end end; return end
+ if action=="freeGive" then if type(a)=="string" and Items.Definitions[a] and os.clock()-currentContext().lastAction>.15 and p:GetAttribute("WildsGameMode")=="free" then currentContext().lastAction=os.clock(); local n=Survival.give(p,a,Items.Definitions[a].max); if n>0 then message(Items.Definitions[a].name.." × "..n,a) else message("Inventário cheio.") end end; return end
  if action=="cancelFood" then stopEat(p); stopCook(p); return end
  if action=="cookStop" then stopCook(p); return end
  if action=="cookKeep" then return end
@@ -1345,6 +1358,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if capacity(e.dish.output,inv)>=count then
      Inv.add(Items,inv,e.dish.output,count)
      Achievements.record(p,"dish_"..e.dish.output)
+     if Items.Definitions[e.dish.output].fish then Achievements.record(p,"fish_meal",count) end
      if count==5 then Achievements.record(p,"batch") end
      e.dish=nil; onDirty(); equip()
     else message("Inventário cheio.") end
@@ -1371,7 +1385,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   end
   if offer and inv.revision==c and not eating[p] and not cooking[p] then
    local ok,err=Inv.barter(Items,inv,offer)
-   if ok then Achievements.record(p,"trade"); onDirty(); equip(); message("Troca realizada!") else message(err) end
+   if ok then Achievements.record(p,"trade"); Achievements.record(p,"trade_ten"); onDirty(); equip(); message("Troca realizada!") else message(err) end
   end
   send(ack); return
  end
@@ -1472,7 +1486,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
       if BuildModels.canonical(recipe.output)=="wood_foundation" then Achievements.record(currentContext().player,"foundation_craft",recipe.count or 1) end
       if Items.recipeCategory(recipe.output)=="construction" then Achievements.record(currentContext().player,"pieces",recipe.count or 1); if (Items.Definitions[recipe.output].buildBase or recipe.output):sub(1,6)=="stone_" then Achievements.record(currentContext().player,"stone_build",recipe.count or 1) end end
      end
-     onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name)
+     onDirty(); equip(); message("Fabricado: "..Items.Definitions[recipe.output].name,recipe.output)
     else remote:FireClient(currentContext().player,"sfx","invalid"); message(err) end
     break
    end
@@ -1509,7 +1523,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if Edits.plant(cx,cz,"Tree_P_"..Http:GenerateGUID(false),{pos.X,pos.Y-.1,pos.Z},entry.folder,rng:NextInteger(1,4),rng:NextNumber(0,2*math.pi)) then
    slot.n-=1; if slot.n<=0 then currentContext().inventory.slots[currentContext().inventory.selected]=false end
    remote:FireAllClients("plant",nil,pos,slot.id,currentContext().player.UserId)
-   currentContext().inventory.revision+=1; Achievements.record(currentContext().player,"plant_tree"); Achievements.record(currentContext().player,"plant_ten"); onDirty(); equip(); message("Semente plantada.")
+   currentContext().inventory.revision+=1; Achievements.record(currentContext().player,"plant_tree"); Achievements.record(currentContext().player,"grove_50"); Achievements.record(currentContext().player,"plant_ten"); onDirty(); equip(); message("Semente plantada.")
   else message("Limite de árvores plantadas atingido.") end
   send(ack)
  elseif action=="clearStump" then
@@ -1673,7 +1687,7 @@ function Minerals.crush(p,m)
  onDirty(); equip()
  remote:FireAllClients("sfx","stoneBreak",m.PrimaryPart.Position,"stone",hr.Position)
  Achievements.record(p,"crush")
- message("Triturador +1 "..Items.Definitions[id].name)
+ message("Triturador +1 "..Items.Definitions[id].name,id)
 end
 
 function Survival.init(record,p,canEdit,dirty)
@@ -1759,6 +1773,7 @@ function Survival.start()
         end
        end
        onDirty(); equip(); send()
+       Achievements.catch(p,item,zone,Items.Definitions[item].tierFish)
       end)
      end
      if os.clock()-currentContext().lastRepair>=.5 then

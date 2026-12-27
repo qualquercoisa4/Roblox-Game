@@ -180,7 +180,9 @@ itemName.Font=UI.title; itemName.TextSize=17; itemName.Position=UDim2.new(0,78,0
 local notice=label(gui,"",UDim2.new(.15,0,.20,0),UDim2.new(.7,0,0,30),15,C.gold)
 notice.TextStrokeTransparency=.45
 local noticeSerial=0
-local function showNotice(t)
+local function showNotice(t,id,rich)
+ notice.RichText=rich==true
+ notice.TextColor3=if id then Items.color(id) else C.gold
  if type(t)=="string" and (t:find("insuficiente") or t:find("inválid") or t:find("incompatível") or t:find("cheio") or t:find("Aproxime%-se") or t:find("^Sem ")) then SFX.play("invalid") end
  noticeSerial+=1; local n=noticeSerial; notice.Text=t; Motion.enter(notice)
  task.delay(2.5,function() if noticeSerial==n then notice.Text="" end end)
@@ -229,7 +231,7 @@ local function renderModel(view,id)
   warn("Inventory icon:",id,err)
   view:ClearAllChildren()
   if id then
-   local fallback=label(view,Items.Definitions[id] and Items.Definitions[id].name or tostring(id),UDim2.fromScale(0,0),UDim2.fromScale(1,1),9,C.text)
+   local fallback=label(view,Items.Definitions[id] and Items.Definitions[id].name or tostring(id),UDim2.fromScale(0,0),UDim2.fromScale(1,1),9,Items.color(id))
    fallback.TextScaled=true
   end
  end
@@ -331,9 +333,11 @@ local function refresh()
  count.Text=used.." / "..(#slots-hotbarSize).." espaços"
  if open then layoutInventory() end
  local s=slots[source or selected]
+ itemName.TextColor3=if s then Items.color(s.id) else C.text
  itemName.Text=if s then Items.Definitions[s.id].name else ""
  itemName.Visible=not open
  if itemName.Text~="" then itemName.TextStrokeTransparency=.18 end
+ hint.TextColor3=if source and slots[source] then Items.color(slots[source].id) else C.muted
  hint.Text=if source and slots[source] then Items.Definitions[slots[source].id].name.."  ×"..slots[source].n.."  ·  "..(if split then "Escolha o destino de meia pilha" else "Escolha o destino") else "Selecione ou arraste um item para organizar."
  divide.BackgroundColor3=if split then Color3.fromRGB(110,105,65) else C.slot
  if refreshCraft and open then refreshCraft() end
@@ -432,6 +436,7 @@ do
   local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(56,56); view.Position=UDim2.fromOffset(3,10); view.BackgroundTransparency=1; view.Parent=row
   view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(view) end)
   local name=label(row,Items.Definitions[recipe.output].name..(if (recipe.count or 1)>1 then " ×"..recipe.count else ""),UDim2.fromOffset(63,3),UDim2.new(1,-166,0,20),15); name.Font=UI.action; name.TextXAlignment=Enum.TextXAlignment.Left
+  name.TextColor3=Items.color(recipe.output)
   local station=label(row,({hand="À mão",bench="Bancada",anvil="Bigorna",loom="Tear"})[recipe.station] or recipe.station,UDim2.fromOffset(63,24),UDim2.new(1,-166,0,15),12,C.muted); station.TextXAlignment=Enum.TextXAlignment.Left
   local cost=label(row,"",UDim2.fromOffset(63,40),UDim2.new(1,-166,0,33),12); cost.TextXAlignment=Enum.TextXAlignment.Left
   cost.RichText=true; cost.AutoLocalize=false; cost:SetAttribute("WildsNoTranslate",true)
@@ -526,7 +531,7 @@ for _,id in ipairs(ids) do
  local row=Instance.new("Frame"); row.Size=UDim2.new(1,-7,0,43); row.BackgroundColor3=C.base; row.Parent=catalog
  local view=Instance.new("ViewportFrame"); view.Size=UDim2.fromOffset(42,42); view.BackgroundTransparency=1; view.Parent=row
  renderModel(view,id)
- local name=label(row,def.name.." · "..id,UDim2.fromOffset(45,0),UDim2.new(1,-143,1,0),13); name.TextXAlignment=Enum.TextXAlignment.Left
+ local name=label(row,def.name.." · "..id,UDim2.fromOffset(45,0),UDim2.new(1,-143,1,0),13,Items.color(id)); name.TextXAlignment=Enum.TextXAlignment.Left
  local add=button(row,"Adicionar",UDim2.new(1,-94,0,4),UDim2.fromOffset(91,35))
  add.Activated:Connect(function() if open and tab=="free" and player:GetAttribute("WildsGameMode")=="free" then remote:FireServer("freeGive",id) end end)
  rows[id]=row
@@ -562,12 +567,12 @@ do
   local row=button(panel,"",px(9,51+(i-1)*49),px(417,44))
   icon(row,o[1],4,2,40); icon(row,o[3],227,2,40)
   local cost=label(row,Items.Definitions[o[1]].name,px(47,2),px(137,19),14)
-  cost.TextXAlignment=Enum.TextXAlignment.Left
+  cost.TextXAlignment=Enum.TextXAlignment.Left; cost.TextColor3=Items.color(o[1])
   local amount=label(row,"",px(47,21),px(128,19),14,C.muted)
   amount.TextXAlignment=Enum.TextXAlignment.Left
   local arrow=label(row,"→",px(188,0),px(38,44),23,C.gold)
   local item=label(row,Items.Definitions[o[3]].name,px(272,2),px(139,19),14)
-  item.TextXAlignment=Enum.TextXAlignment.Left
+  item.TextXAlignment=Enum.TextXAlignment.Left; item.TextColor3=Items.color(o[3])
   local qty=label(row,"× "..o[4],px(272,21),px(130,19),15,C.gold)
   qty.TextXAlignment=Enum.TextXAlignment.Left
   merchant.rows[i]={row=row,arrow=arrow,amount=amount}
@@ -622,6 +627,7 @@ do
   local view=icon(row,3,3,54)
   local title=label(row,"",px(61,3),px(250,22),16,C.gold); title.TextXAlignment=Enum.TextXAlignment.Left
   local cost=label(row,"",px(61,25),px(252,36),12); cost.TextXAlignment=Enum.TextXAlignment.Left
+  cost.RichText=true; cost:SetAttribute("WildsNoTranslate",true)
   local cook=button(row,"Cozinhar",px(320,11),px(96,40),UI.moss)
   cook.Activated:Connect(function()
    if pot.id and not pending and not pot.job then request("pot",pot.id,i) end
@@ -668,6 +674,7 @@ do
   if pot.done==done then return end
   pot.done=done; collect.Active=done; collect.BackgroundColor3=if done then UI.moss else C.slot
   local quantity=if (pot.job.count or 1)>1 then " ×"..pot.job.count else ""
+  collect.TextColor3=if done then C.text else Items.color(pot.job.output)
   collect.Text=(if done then Language.text("Recolher") else Language.text(Items.Definitions[pot.job.output].name))..quantity
   status.Text=if done then "Pronto!" else "Cozinhando..."
   renderModel(output,if done then pot.job.output else nil)
@@ -684,13 +691,14 @@ do
    local r=rows[i]; local parts={}
    local cost,count=Food.ingredients(Inv,bagState,storage.nearby,dish)
    local meal=Food.meals[dish.output]
+   r.title.TextColor3=Items.color(dish.output)
    r.title.Text=Language.text(Items.Definitions[dish.output].name).."  ·  "..dish.seconds.." s"..(if meal then "  +"..meal.percent.."%" else "")
    local enough=cost~=nil
    for id,n in pairs(dish.cost) do
     if dish.batch then n=count end
     local have=Inv.recipeAmount(bagState,id)
     if have<n then enough=false end
-    table.insert(parts,Language.text(Items.Definitions[id].name).." "..have.."/"..n)
+    table.insert(parts,Items.coloredName(id,Language.text(Items.Definitions[id].name)).." "..have.."/"..n)
    end
    if dish.meat then table.insert(parts,Language.text("Carnes assadas").." "..(Inv.recipeAmount(bagState,"hare_cooked")+Inv.recipeAmount(bagState,"penguin_cooked")+Inv.recipeAmount(bagState,"boar_cooked")).."/"..dish.meat) end
    table.sort(parts)
@@ -744,6 +752,7 @@ refreshCraft=function()
  if refreshChest then refreshChest(chestMode) end
  if chestMode then hint.Text="Arraste ou toque para transferir." end
  if machine then
+  hint.TextColor3=C.muted
   hint.Text=if source then "Escolha ingrediente ou combustível." elseif furnaceSource then "Escolha um espaço ou toque novamente para retirar." else "Toque ou arraste os itens para a fornalha."
   drawFurnace()
  end
@@ -770,8 +779,7 @@ refreshCraft=function()
      local have=Inv.recipeAmount(bagState,id); local met=have>=n
      if not met then enough=false end
      local name=if id=="coal" or id=="charcoal" then Language.text("Carvão ou carvão vegetal") else Language.text(Items.Definitions[id].name)
-     name=name:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
-     table.insert(costs,{name=name,text='<font color="'..(if met then "#F9F6EA" else "#F0A28D")..'">'..name.." "..have.."/"..n..'</font>'})
+     table.insert(costs,{name=name,text=Items.coloredName(id,name)..' <font color="'..(if met then "#F9F6EA" else "#F0A28D")..'">'..have.."/"..n..'</font>'})
     end
     table.sort(costs,function(a,b) return a.name<b.name end)
     local parts={}; for _,cost in ipairs(costs) do parts[#parts+1]=cost.text end
@@ -930,6 +938,7 @@ UIS.InputChanged:Connect(function(input)
  if (p-pointer.initial).Magnitude>9 then
   pointer.drag=true
   suppressUntil=os.clock()+.20
+  ghost.TextColor3=Items.color(pointer.item or slots[pointer.index].id)
   ghost.Text=Items.Definitions[pointer.item or slots[pointer.index].id].name
   ghost.Position=UDim2.fromOffset(p.X+8,p.Y+8); ghost.Visible=true
  end
@@ -1001,7 +1010,7 @@ local function cycleAmmo()
  for n=1,#Items.Arrows do local id=Items.Arrows[(i+n-1)%#Items.Arrows+1]; if ammoCount(id)>0 then ammoPreference=id; break end end
 end
 ammoButton.Activated:Connect(cycleAmmo)
-Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then if s.id=="tree_launcher" then ammoButton.Text="Madeira ×"..ammoCount("wood"); return end; local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
+Run.RenderStepped:Connect(function() local s=slots[selected]; ammoButton.Visible=ready() and not open and s and Items.Definitions[s.id] and Items.Definitions[s.id].ranged or false; if ammoButton.Visible then if s.id=="tree_launcher" then ammoButton.TextColor3=Items.color("wood"); ammoButton.Text="Madeira ×"..ammoCount("wood"); return end; local ch=player.Character; local readyAt=ch and ch:GetAttribute("WildsCrossbowReadyAt"); local cross=s.id=="wood_crossbow"; local id=if cross and readyAt then ch:GetAttribute("WildsBowAmmo") else chosenAmmo(); ammoButton.TextColor3=Items.color(id); local prefix=if cross then (if not readyAt then "Carregar · " elseif workspace:GetServerTimeNow()<readyAt then "Carregando... · " else "Disparar · ") else ""; ammoButton.Text=prefix..(if id and Items.Definitions[id] then Items.Definitions[id].name.." ×"..ammoCount(id)..(if UIS.TouchEnabled or readyAt then "" else " [Q]") else "Sem flechas") end end)
 local function attack(target,screen)
  if slots[selected] and slots[selected].id=="iron_flail" then return end
  if not ready() or open then return end
@@ -1407,7 +1416,7 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
   end
  elseif kind=="demolishConfirm" then
   if ready() and not open and slots[selected] and BuildModels.isHammer(slots[selected].id) and typeof(c)=="Instance" and c.Parent then
-   confirmToken=a; confirmKind.Text=Items.Definitions[b] and Items.Definitions[b].name or tostring(b); highlight.Adornee=c; highlight.Enabled=true; confirmationGui.Enabled=true
+   confirmToken=a; confirmKind.TextColor3=Items.color(b); confirmKind.Text=Items.Definitions[b] and Items.Definitions[b].name or tostring(b); highlight.Adornee=c; highlight.Enabled=true; confirmationGui.Enabled=true
    task.delay(20,function() if confirmToken==a then dismissDemolition(true) end end)
   else remote:FireServer("demolishCancel") end
  elseif kind=="supplies" then
@@ -1472,7 +1481,13 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
  elseif kind=="cookStart" then if heldUse then cookStart=os.clock(); cookedReady=false else remote:FireServer("cookStop") end
  elseif kind=="cookReady" then cookedReady=true; SFX.play("craftReady")
  elseif kind=="cookEnd" then heldUse=false; useInput=nil; useSerial+=1; cookStart=nil; cookLabel.Visible=false
- elseif kind=="notice" then showNotice(a)
+ elseif kind=="pickupNames" then
+  local parts={}
+  for id,n in pairs(a) do
+   table.insert(parts,"+"..n.." "..Items.coloredName(id,Language.text(Items.Definitions[id].name)))
+  end
+  table.sort(parts); showNotice(table.concat(parts," · "),nil,true)
+ elseif kind=="notice" then showNotice(a,b)
  elseif kind=="hit" and typeof(a)=="Instance" and a.Parent then
   local trunk=a:FindFirstChild("Trunk") or a.PrimaryPart
   if not trunk then return end
@@ -1531,6 +1546,9 @@ end)
 -- Item information on mouse hover and stationary touch. Independent of drag and transfer UI.
 local tooltip=Instance.new("Frame"); tooltip.Name="ItemTooltip"; tooltip.BackgroundColor3=C.base; tooltip.BackgroundTransparency=.03; tooltip.Size=UDim2.fromOffset(260,120); tooltip.Visible=false; tooltip.ZIndex=70; tooltip.Parent=gui; corner(tooltip,7)
 local tipText=label(tooltip,"",UDim2.fromOffset(9,6),UDim2.new(1,-18,1,-12),13,C.text); tipText.TextXAlignment=Enum.TextXAlignment.Left; tipText.TextYAlignment=Enum.TextYAlignment.Top; tipText.ZIndex=71; tipText.RichText=true; tipText.AutoLocalize=false; tipText:SetAttribute("WildsNoTranslate",true)
+local tipAccent=Instance.new("Frame")
+tipAccent.Position=UDim2.fromOffset(0,8); tipAccent.Size=UDim2.new(0,3,1,-16)
+tipAccent.BorderSizePixel=0; tipAccent.ZIndex=71; tipAccent.Parent=tooltip
 local tipOwner,tipTouch,tipStart
 local tipSerial=0
 local function hideTip() tipSerial+=1; tooltip.Visible=false; tipOwner=nil; tipTouch=nil end
@@ -1539,8 +1557,9 @@ local function showTip(owner,id,pos)
  local info=Items.info(id)
  if not info then hideTip(); return end
  local lines={}; for _,v in ipairs(info.lines) do table.insert(lines,Language.text(v)) end
- tipText.Text='<font color="#e5c271"><b>'..Language.text(info.name)..'</b></font>\n'..table.concat(lines,"\n").."\n"..Language.text(info.description)
- local h=math.clamp(45+#lines*17+math.ceil(#info.description/32)*16,100,220)
+ tipAccent.BackgroundColor3=Items.color(id)
+ tipText.Text='<font size="15"><b>'..Items.coloredName(id,Language.text(info.name))..'</b></font>\n'..Items.coloredName(id,"◆  "..Language.text(Items.Ranks[info.rarity]))..'\n' ..table.concat(lines,"\n").."\n"..Language.text(info.description)
+ local h=math.clamp(67+#lines*17+math.ceil(#info.description/32)*16,115,265)
  local width=math.min(270,gui.AbsoluteSize.X-12)
  tooltip.Size=UDim2.fromOffset(width,h)
  tooltip.Position=UDim2.fromOffset(math.clamp(pos.X+12,6,math.max(6,gui.AbsoluteSize.X-width-6)),math.clamp(pos.Y-h-10,6,math.max(6,gui.AbsoluteSize.Y-h-6)))

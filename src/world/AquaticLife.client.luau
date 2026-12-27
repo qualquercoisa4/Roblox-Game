@@ -7,7 +7,7 @@ local Water=require(RS:WaitForChild("WaterSurface"))
 local G=require(RS:WaitForChild("FacetedGeometry"))
 local V,C,A,hex=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local mobile=game:GetService("UserInputService").TouchEnabled
-local budget=if mobile then 12 else 22
+local budget=if mobile then 9 else 16
 local patches={}
 local palettes={
  forest={"226F50","9CCE62","92CFC2"},jungle={"13685B","70DD65","75CCA6"},
@@ -15,51 +15,100 @@ local palettes={
  beach={"126765","79CE8F","75C5E6"},cave={"15435D","4FCEC9","619ED8"},
  grotto={"145964","67F6A9","64D4CE"},
 }
+local function stem(model,a,b,width,color)
+ local p=Instance.new("Part")
+ p.Name="Stem"; p.Color=color; p.Material=Enum.Material.SmoothPlastic
+ p.Size=V(width,width,(a-b).Magnitude)
+ p.CFrame=CFrame.lookAt((a+b)*.5,b,Vector3.xAxis)
+ p.Anchored=true; p.CastShadow=false; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false
+ p.Parent=model
+end
+
+-- A raised midrib splits each leaf into a shadow plane and a lit plane.
+local function leaf(model,base,axis,tip,halfWidth,color)
+ local fold=base:Lerp(tip,.52)+V(0,.085,0)
+ local shoulder=fold-axis*.047
+ local side=axis:Cross(Vector3.yAxis)*halfWidth
+ local left,right=shoulder+side,shoulder-side
+ local pale=color:Lerp(hex("DDDF87"),.18)
+ G.triangle(model,base,left,fold,color)
+ G.triangle(model,base,fold,right,pale)
+ G.triangle(model,fold,left,tip,color:Lerp(pale,.43))
+ G.triangle(model,fold,tip,right,pale)
+end
+
 local function meadow(zone,bed,depth,rng)
  local colors=palettes[zone] or palettes.forest
  local base,tip=hex(colors[1]),hex(colors[2])
  local model=Instance.new("Model")
- model.Name="RiverGrass"
- local cave=zone=="grotto" or zone=="cave"
- local reeds=depth<1.6 and not cave and zone~="beach"
- local blades=if mobile then 4 else 6
+ local shore=depth<1.65 and (zone=="forest" or zone=="jungle" or zone=="desert")
+ model.Name=if shore then "Cattails" else "Ribbonweed"
+ local spread=if shore then .8 else .55
+ local blades=if mobile then 5 else 8
+ local phase=rng:NextNumber(0,6.28)
  for i=1,blades do
-  local angle=i*2.4
-  local cf=A(0,angle,0)*C(0,-.09,rng:NextNumber(.05,.45))
-  local function point(x,y,z) return cf:PointToWorldSpace(V(x,y,z)) end
-  local height=math.min(if reeds then 2.45 else depth*.93,3.9)*rng:NextNumber(.62,1)
-  local width=if reeds then .078 else rng:NextNumber(.12,.23)
-  local a,b=point(-width,0,0),point(width,0,0)
-  local l,r=point(-width*.75,height*.6,.16),point(width*.75,height*.6,.16)
-  local endPoint=point(.06,height,.35+.09*height)
-  local green=base:Lerp(tip,rng:NextNumber(.06,.44))
-  G.triangle(model,a,b,l,green)
-  G.triangle(model,b,r,l,green:Lerp(tip,.22))
-  local leaf=G.triangle(model,l,r,endPoint,tip:Lerp(green,.32))
-  if cave and leaf and i%2==0 then
-   leaf[4].Material=Enum.Material.Neon; leaf[5].Material=Enum.Material.Neon
+  local angle=i*2.4+phase
+  local axis=V(math.cos(angle),0,math.sin(angle))
+  local start=axis*rng:NextNumber(.05,spread)-V(0,.13,0)
+  local height=if shore then depth+rng:NextNumber(.38,1.38) else math.min(3.7,depth*.88)*rng:NextNumber(.54,1)
+  local reach=axis*rng:NextNumber(.37,1.04)
+  local bend=V(.36,0,.14)*(if shore then .32 else height*.72)
+  local peak=start+V(0,height,0)+reach+bend
+  local center=start+V(0,height*.63,0)+reach*.31+bend*.27
+  local side=V(-axis.Z,0,axis.X)*(if shore then .081 else .148)
+  local green=base:Lerp(tip,rng:NextNumber(.09,.42))
+  local ridge=center+axis*.062
+  G.triangle(model,start,center-side,ridge,base)
+  G.triangle(model,start,ridge,center+side,green)
+  G.triangle(model,center-side,peak,ridge,green)
+  G.triangle(model,center+side,ridge,peak,green:Lerp(tip,.42))
+ end
+ if shore then
+  for i=1,rng:NextInteger(2,4) do
+   local p=V((i-2)*.34,-.14,rng:NextNumber(-.32,.32))
+   local dir=V(rng:NextNumber(-.18,.18),1,rng:NextNumber(-.1,.1)).Unit
+   local top=p+dir*(depth+rng:NextNumber(1.42,2.25))
+   stem(model,p,top+dir*.58,.045,hex("91A45A"))
+   stem(model,top,top+dir*.44,.14,hex("82482F"))
+   stem(model,top+dir*.41,top+dir*.48,.125,hex("CE965B"))
   end
  end
- model.WorldPivot=C()
- model:PivotTo(C(bed))
+ model.WorldPivot=C(); model:PivotTo(C(bed))
  return model
 end
-local function lily(rng,at)
- local model=Instance.new("Model")
- model.Name="WaterLily"
- local radius=rng:NextNumber(.63,1.02)
- local center=V(0,.08,0)
+
+local function pad(model,center,radius,angle,color)
+ local function rim(i)
+  local t=angle+i*math.pi/5
+  return center+V(math.cos(t)*radius,.02+.018*math.sin(3*t),math.sin(t)*radius*.87)
+ end
  for j=1,9 do
-  local a=j*math.pi/5
-  local b=a+math.pi/5
-  G.triangle(model,center,V(math.sin(a),0,math.cos(a))*radius,V(math.sin(b),0,math.cos(b))*radius,
-   if j%2==1 then hex("508B51") else hex("63A563"))
+  local a,b=rim(j),rim(j+1)
+  G.triangle(model,center,a,b,color:Lerp(hex("B7D773"),.06*(j%3)))
+  if j%3==1 then
+   local vein=center:Lerp(a,.81)
+   G.triangle(model,center+V(0,.015,0),vein+V(0,.016,0),vein:Lerp(b,.064)+V(0,.016,0),hex("97C575"))
+  end
  end
- for j=1,7 do
-  local cf=A(0,j*math.pi*2/7,0)
-  G.triangle(model,center,cf*V(-.13,.31,.22),cf*V(.14,.33,.24),if j%2==0 then hex("FFB0BF") else hex("FFE1D7"))
+end
+local function lily(rng,at)
+ local model=Instance.new("Model"); model.Name="WaterLily"
+ local radius=rng:NextNumber(.62,.87)
+ pad(model,V(0,0,0),radius,.14,hex("3C8055"))
+ pad(model,V(-radius*1.43,.015,radius*.54),radius*.58,2.4,hex("639852"))
+ if not mobile then pad(model,V(radius*1.14,.028,radius*.68),radius*.47,4.1,hex("417A52")) end
+ if rng:NextNumber()<.68 then
+  local center=V(-.13,.044,-.06)
+  local petals=if mobile then 6 else 10
+  for j=1,petals do
+   local inner=j>petals*.6
+   local angle=if inner then (j-1)*math.pi*.5+.46 else j*math.pi/(if mobile then 2 else 3)
+   local axis=V(math.sin(angle),0,math.cos(angle))
+   local peak=center+axis*(if inner then .25 else .445)+V(0,if inner then .31 else .16,0)
+   leaf(model,center,axis,peak,.126,if inner then hex("FFF2DB") else hex("EF94AC"))
+  end
+  stem(model,center,center+V(0,.17,0),.094,hex("FFC64A"))
  end
- G.ellipsoid(model,C(0,.23,0),V(.24,.2,.24),hex("FFD566"),4,2)
  model.WorldPivot=C(); model:PivotTo(C(at))
  return model
 end
@@ -73,9 +122,17 @@ local function probe(x,z,origin,now)
  local y,depth,zone=Water.sample(q)
  if not y or depth<.62 or depth>26 then return end
  local top=V(q.X,y,q.Z)
- for _,p in ipairs(patches) do if (p.at-top).Magnitude<4 then return end end
- local flower=(zone=="forest" or zone=="jungle" or zone=="desert") and depth>1.25 and rng:NextNumber()<.27
- local at=if flower then top+V(0,.045,0) else top-V(0,depth,0)
+ for _,p in ipairs(patches) do if (p.top-top).Magnitude<4 then return end end
+ local flower=(zone=="forest" or zone=="jungle" or zone=="desert") and depth>1.65 and depth<5 and rng:NextNumber()<.44
+ -- A floating rosette must fit in the water, even along a curved bank.
+ if flower then
+  for i=0,5 do
+   local a=i*math.pi/3
+   local y2=Water.sample(top+V(1.65*math.sin(a),0,1.65*math.cos(a)))
+   if not y2 or math.abs(y-y2)>.04 then flower=false; break end
+  end
+ end
+ local at=if flower then top+V(0,.062,0) else top-V(0,depth,0)
  local model=if flower then lily(rng,at) else meadow(zone,at,depth,rng)
  local parts=model:GetChildren()
  for _,p in ipairs(parts) do p.LocalTransparencyModifier=1 end
@@ -159,8 +216,8 @@ Run.Heartbeat:Connect(function(dt)
   end
   if distance<34 then
    local wave=math.sin(now*1.46+p.phase)
-   p.model:PivotTo(if p.flower then C(p.at+V(0,.024*wave,0))*A(0,p.phase,.025*wave)
-    else C(p.at)*A(.055*wave,p.phase,.096*math.sin(now*1.82+p.phase)))
+   p.model:PivotTo(if p.flower then C(p.at+V(0,.012*wave,0))*A(0,p.phase,.012*wave)
+    else C(p.at)*A(.023*wave,p.phase,.046*math.sin(now*1.35+p.phase)))
   end
  end
  if #patches<budget then

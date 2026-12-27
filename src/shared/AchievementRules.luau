@@ -1,6 +1,6 @@
 -- Ordered, stable IDs. Progress is cumulative and independent per player/world.
 local A={}
-A.version=12
+A.version=13
 A.nodes={
  {id="journey",level=1,name="Uma nova jornada",description="O mundo está à sua espera.",goal="Entre em um mundo",target=1,icon="starter_sword",parents={},x=0,y=5},
  {id="tree",level=1,name="Raízes do começo",description="Use o machado inicial para derrubar uma árvore.",goal="Derrube uma árvore",target=1,icon="starter_axe",parents={"journey"},x=1,y=5},
@@ -218,6 +218,22 @@ A.nodes={
  {id="make_wood_ramp",journal=true,level=2,name="Rampa de madeira",description="Fabrique Rampa de madeira na bancada.",goal="Fabrique Rampa de madeira na bancada",target=1,icon="wood_ramp",parents={"bench"},x=8,y=34},
  {id="make_wood_stairs",journal=true,level=2,name="Escada de madeira",description="Fabrique Escada de madeira na bancada.",goal="Fabrique Escada de madeira na bancada",target=1,icon="wood_stairs",parents={"bench"},x=9,y=34},
  {id="make_wood_triangle",journal=true,level=2,name="Parede triangular",description="Fabrique Parede triangular na bancada.",goal="Fabrique Parede triangular na bancada",target=1,icon="wood_triangle",parents={"bench"},x=10,y=34},
+ {id="make_wood_rod",journal=true,level=2,name="Linha na água",description="Fabrique uma vara de madeira.",goal="Fabrique uma vara de madeira.",target=1,icon="wood_rod",parents={"make_thread"},x=0,y=35},
+ {id="make_iron_rod",journal=true,level=3,name="Ferro e corrente",description="Forje uma vara de ferro.",goal="Forje uma vara de ferro.",target=1,icon="iron_rod",parents={"make_wood_rod"},x=1,y=35},
+ {id="make_abissalite_rod",journal=true,level=5,name="Um segundo de espera",description="Forje uma vara de abissalita.",goal="Forje uma vara de abissalita.",target=1,icon="abissalite_rod",parents={"make_iron_rod"},x=2,y=35},
+ {id="first_fish",journal=true,level=2,name="Fisgou!",description="Pesque seu primeiro peixe.",goal="Pesque seu primeiro peixe.",target=1,icon="fish_forest_1",parents={"bench"},x=3,y=35},
+ {id="fish_25",journal=true,level=4,name="Rede cheia",description="Pesque 25 peixes.",goal="Pesque 25 peixes.",target=25,icon="fish_beach_2",parents={"first_fish"},x=4,y=35},
+ {id="fish_legend",journal=true,level=5,name="História de pescador",description="Pesque um peixe lendário.",goal="Pesque um peixe lendário.",target=1,icon="fish_snow_4",parents={"first_fish"},x=5,y=35},
+ {id="fish_cave",journal=true,level=3,name="Onde o sol não chega",description="Pesque um peixe no subterrâneo.",goal="Pesque um peixe no subterrâneo.",target=1,icon="fish_cave_3",parents={"first_fish"},x=6,y=35},
+ {id="fish_tour",journal=true,level=6,name="Sete águas",description="Pesque peixes nos sete ambientes aquáticos.",goal="Pesque peixes nos sete ambientes aquáticos.",target=7,icon="fish_grotto_4",parents={"first_fish"},x=7,y=35},
+ {id="fish_chest",journal=true,level=3,name="Tesouro encharcado",description="Recupere um baú com a vara de pesca.",goal="Recupere um baú com a vara de pesca.",target=1,icon="chest",parents={"first_fish"},x=0,y=36},
+ {id="fish_weapon",journal=true,level=4,name="Pesca pesada",description="Fisgue e recolha uma arma exclusiva.",goal="Fisgue e recolha uma arma exclusiva.",target=1,icon="tide_trident",parents={"first_fish"},x=1,y=36},
+ {id="fish_hunter",journal=true,level=5,name="Dentes de piranha",description="Derrote 10 monstros comuns com armas de pesca.",goal="Derrote 10 monstros comuns com armas de pesca.",target=10,icon="piranha_daggers",parents={"fish_weapon"},x=2,y=36},
+ {id="fish_meal",journal=true,level=3,name="Do rio ao prato",description="Asse 5 peixes na fogueira ou na panela.",goal="Asse 5 peixes na fogueira ou na panela.",target=5,icon="fish_desert_3_cooked",parents={"first_fish"},x=3,y=36},
+ {id="fisher_set",journal=true,level=3,name="Pronto para a maré",description="Vista as três peças do kit do pescador.",goal="Vista as três peças do kit do pescador.",target=1,icon="fisher_helmet",parents={"first_fish"},x=4,y=36},
+ {id="trade_ten",journal=true,level=3,name="Cliente da casa",description="Conclua 10 trocas com o mercador.",goal="Conclua 10 trocas com o mercador.",target=10,icon="gold_coin",parents={"trade"},x=5,y=36},
+ {id="night_patrol",journal=true,level=4,name="Patrulha noturna",description="Derrote 15 esqueletos à noite, incluindo os congelados.",goal="Derrote 15 esqueletos à noite, incluindo os congelados.",target=15,icon="bone",parents={"first_night"},x=6,y=36},
+ {id="grove_50",journal=true,level=4,name="Floresta de amanhã",description="Plante 50 árvores.",goal="Plante 50 árvores.",target=50,icon="tree_seed",parents={"plant_ten"},x=7,y=36},
 }
 local v2={
  {id="journey",target=1,parents={}},
@@ -365,6 +381,13 @@ function A.add(state,id,amount)
  if state.pinned and done[state.pinned] then state.pinned=if state.auto then A.next(state,state.pinned) else false end
  return true,completed
 end
+-- Only a landed fish advances the habitat ledger. Repeated catches do not add new zones.
+function A.fished(state,zone)
+ local key="caught_in_"..zone
+ if state.progress[key] then return false,{} end
+ state.progress[key]=1
+ return A.add(state,"fish_tour",1)
+end
 function A.visit(state,key)
  if state.progress.chunks>=50 or type(key)~="string" or #key>24 or not key:match("^%-?%d+:%-?%d+$") or table.find(state.visited,key) then return false,{} end
  table.insert(state.visited,key)
@@ -405,6 +428,7 @@ function A.outfit(state,g,record)
  for _,id in pairs(g) do
   if type(id)=="string" and A.byId["wear_"..id] and not state.earned["wear_"..id] then grant("wear_"..id) end
  end
+ if g.head=="fisher_helmet" and g.chest=="fisher_vest" and g.legs=="fisher_boots" then grant("fisher_set") end
  if g.head=="iron_helmet" and g.chest=="iron_chestplate" and g.legs=="iron_leggings" then grant("full_iron") end
  local count=0
  for i=1,4 do if g["accessory"..i] then count+=1 end end

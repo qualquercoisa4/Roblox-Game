@@ -191,6 +191,36 @@ Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMu
 function Items.cloakAlpha(original) return math.max(original,.7) end
 Items.Legacy={frost_charm="excavation_gloves"}
 function Items.resolve(id) if type(id)~="string" then return id end; return Items.Legacy[id] or id end
+-- Use the Atelier rank order for both the equipment UI and build-kit variants.
+local Atelier=if script then require(script.Parent:WaitForChild("Atelier")) else require("./Atelier")
+Items.Ranks=Atelier.ranks
+Items.RankHex=Atelier.rankHex
+local ranks={
+ [2]="iron_ore iron_bar iron_chain iron_hook bait_good glass honey boar_tusk leather bee_stinger gold_coin patches meat_skewer berry_soup arrow_iron iron_pickaxe iron_axe iron_hammer iron_sword iron_daggers wood_bow bone_daggers stone_maul cooking_pot anvil loom furnace colored_torch crusher bed recipe_book antique_clock chandelier painting_landscape painting_sunset",
+ [3]="bait_great iron_rod climbing_hook iron_flail improvised_staff wood_crossbow arrow_tusk meat_feast manekita fossil ruby treasure_map improved_backpack trail_boots sand_bag frog_amulet ice_skates bronze_bracelet old_lantern sunglasses tank_top flip_flops",
+ [4]="abissalite abissalite_rod abyss_gel arrow_abissalite ruby_daggers frost_staff bee_scroll dead_grimoire abissalite_sword merchant_station excavation_gloves old_cloak heart_necklace abissalite_lantern ancient_skull torn_grimoire strange_miniature",
+ [5]="abissalite_maul ruby_staff abyss_staff pressure_core primordial_fruit hunger_fruit arcane_fruit cursed_necklace thorn_crown strong_boots ancestral_wood forest_core",
+ [6]="ancestral_sword ancestral_fists wooden_stakes tree_launcher autoseeder rooter sacred_fruit forest_heart",
+}
+local fishRanks={1,3,4,5}
+for id,d in pairs(Items.Definitions) do
+ if d.fish then d.rarity=fishRanks[d.tierFish]
+ elseif Fishing.weapons[id] then d.rarity=5
+ elseif d.kind=="armor" then d.rarity=if id:match("^iron_") or id:match("^scrap_") then 2 else 3
+ else d.rarity=d.rarity or 1 end
+end
+for rank,group in pairs(ranks) do
+ for id in group:gmatch("%S+") do Items.Definitions[id].rarity=rank end
+end
+function Items.rank(id)
+ local d=Items.Definitions[Items.resolve(id)]
+ return if d then d.rarity else 1
+end
+function Items.color(id) return Color3.fromHex(Items.RankHex[Items.rank(id)]) end
+function Items.coloredName(id,name)
+ local escaped=name:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
+ return '<font color="#'..Items.RankHex[Items.rank(id)]..'">'..escaped..'</font>'
+end
 Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk","arrow_abissalite"}
 Items.Bow={Draw=.54,Cooldown=.75,Speed=100,Gravity=34,Life=3.2}
 Items.FastArrow={Draw=.27,Cooldown=.48,Speed=170,Gravity=19,Life=2.6}
@@ -328,7 +358,7 @@ function Items.info(id)
   elseif d.kind=="placeable" then description="Peça de construção que pode ser posicionada no mundo."
   else description="Item utilizado na sobrevivência e fabricação." end
  end
- return {name=d.name,lines=lines,description=description}
+ return {name=d.name,rarity=d.rarity,lines=lines,description=description}
 end
 Items.GearSlots={"head","chest","legs","accessory1","accessory2","accessory3","accessory4"}
 Items.RewardOrder={"warrior","tank","ranged","assassin","mage","summoner"}

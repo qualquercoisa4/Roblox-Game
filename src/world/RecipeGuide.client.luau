@@ -72,6 +72,7 @@ local function showDetails(recipe)
  selectedRecipe=recipe
  clear(ingredients)
  for r,b in pairs(resultButtons) do b.BackgroundColor3=if r==recipe.id then UI.moss else C.base end
+ detailHead.TextColor3=Items.color(recipe.output)
  detailHead.Text=itemName(recipe.output).."  ×"..(recipe.count or 1)
  station.Text=Lang.text("Estação necessária")..": "..Lang.text(stationNames[recipe.station] or recipe.station)
  local keys={}
@@ -81,7 +82,7 @@ local function showDetails(recipe)
   local need=recipe.cost[id]; local fuel=id=="coal" or id=="charcoal"; local have=if fuel then (totals.coal or 0)+(totals.charcoal or 0) else (totals[id] or 0)
   local row=frame(ingredients,"Ingredient",UDim2.fromOffset(0,0),UDim2.new(1,-7,0,26),C.panel); row.LayoutOrder=i
   icon(row,id,22)
-  label(row,if fuel then Lang.text("Carvão ou carvão vegetal") else itemName(id),UDim2.fromOffset(30,0),UDim2.new(1,-104,1,0),12)
+  label(row,if fuel then Lang.text("Carvão ou carvão vegetal") else itemName(id),UDim2.fromOffset(30,0),UDim2.new(1,-104,1,0),12,Items.color(id))
   local q=label(row,tostring(have).." / "..tostring(need),UDim2.new(1,-70,0,0),UDim2.fromOffset(62,26),12,if have>=need then C.green else Color3.fromRGB(237,154,130)); q.TextXAlignment=Enum.TextXAlignment.Right
  end
  if recipe.fuel then
@@ -92,8 +93,9 @@ local function choose(id)
  chosen=id; selectedRecipe=nil; resultButtons={}
  for key,b in pairs(materialButtons) do b.BackgroundColor3=if key==id then UI.moss else C.base end
  clear(results); clear(ingredients)
+ heading.TextColor3=Items.color(id)
  heading.Text=itemName(id).."  ·  "..Lang.text("Receitas")
- detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
+ detailHead.TextColor3=C.text; detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
  local list=Rules.forMaterial(unlockedRecipes(),Items,id)
  if #list==0 then
   local empty=label(results,Lang.text("Nenhuma receita usa este item."),UDim2.fromOffset(0,0),UDim2.new(1,-8,0,50),13,C.muted); empty.TextWrapped=true; return
@@ -101,7 +103,7 @@ local function choose(id)
  for i,r in ipairs(list) do
   local row=button(results,"",UDim2.fromOffset(0,0),UDim2.new(1,-7,0,42)); row.LayoutOrder=i; row.BackgroundColor3=C.base
   icon(row,r.output,36)
-  label(row,itemName(r.output).."  ×"..(r.count or 1),UDim2.fromOffset(44,2),UDim2.new(1,-50,0,22),13)
+  label(row,itemName(r.output).."  ×"..(r.count or 1),UDim2.fromOffset(44,2),UDim2.new(1,-50,0,22),13,Items.color(r.output))
   label(row,Lang.text(stationNames[r.station] or r.station),UDim2.fromOffset(44,23),UDim2.new(1,-50,0,16),11,C.muted)
   resultButtons[r.id]=row; row.Activated:Connect(function() SFX.play("select"); showDetails(r) end)
  end
@@ -111,14 +113,14 @@ local function redraw()
  totals=Rules.materials(slots,Items)
  local previous=chosen; local previousRecipe=selectedRecipe and selectedRecipe.id
  clear(materials); clear(results); clear(ingredients); materialButtons={}; resultButtons={}; chosen=nil; selectedRecipe=nil
- heading.Text=Lang.text("Selecione um material"); detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
+ heading.Text=Lang.text("Selecione um material"); detailHead.TextColor3=C.text; detailHead.Text=Lang.text("Selecione uma receita"); station.Text=""
  local keys={}
  for id in pairs(totals) do keys[#keys+1]=id end
  table.sort(keys,function(a,b) return itemName(a)<itemName(b) end)
  for i,id in ipairs(keys) do
   local row=button(materials,"",UDim2.fromOffset(0,0),UDim2.new(1,-7,0,42)); row.LayoutOrder=i; row.BackgroundColor3=C.base
   icon(row,id,36)
-  label(row,itemName(id),UDim2.fromOffset(44,2),UDim2.new(1,-50,0,22),12)
+  label(row,itemName(id),UDim2.fromOffset(44,2),UDim2.new(1,-50,0,22),12,Items.color(id))
   label(row,"×"..totals[id],UDim2.fromOffset(44,23),UDim2.new(1,-50,0,16),11,C.muted)
   materialButtons[id]=row; row.Activated:Connect(function() SFX.play("select"); choose(id) end)
  end

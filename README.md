@@ -1,6 +1,7 @@
 # 0.1.106 — Discovery, cave vines and grave recovery
 
-- Private Devlog only. Seven map filters control discovered sites, passages, treasure, resources, stations, graves and players. Replaces the 0.1.105 chest compass.
+- [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52164246159) confirmed for `0d627c6`. Survival version 108 and lobby version 90. Automated validation passed, including grave transfers, loan safeguards, expiry, map discovery and depletion. Production promotion pending creator approval.
+- Seven map filters control discovered sites, passages, treasure, resources, stations, graves and players. Replaces the 0.1.105 chest compass.
 - Personal Primordial Fruit grows on cave vines, including the starter chamber on old saves. Existing cave harvest keys remain valid.
 - Survival difficulty determines what stays in each private grave. Two hours of active play, warnings at ten and one minute, partial recovery and Cataclysm loan protection. Respawn at full health and half hunger. Three new journal achievements.
 - Studio checks pending for touch, simultaneous players, visual placement and frame cost.

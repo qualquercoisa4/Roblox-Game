@@ -1,5 +1,6 @@
 # 0.1.100 — Ice fishing and the Angler’s Book
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52117750357) confirmed for commit `d4f7f02`. Lobby version 86 and survival version 102.
 - Surface revision 10 reserves seeded 8 × 8 fishing pools in deep, level stretches of new snowy rivers. Protected chunks retain historical ice. The pool has a solid landing strip and a jump assist. Cold slows movement by 30% for ten seconds after immersion.
 - [Seal model study](docs/foca.png) shows the front projection. Nearby seal pups surface periodically, blink and dive around approaching swimmers.
 - Each landed reward has an independent 5% chance to include the Angler’s Book. Seven habitat pages and a complete 28-fish spread reveal confirmed catches from this version onward, including catches before finding the book.

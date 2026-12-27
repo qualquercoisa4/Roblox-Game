@@ -1,5 +1,6 @@
 # 0.1.101 — Fishing arsenal, sea guardian and turning pages
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52124758172) confirmed for commit `be85ae6`. Lobby version 87 and survival version 103.
 - The Angler’s Book now turns in both directions, with a shaded fold, gilded trim and reduced-motion support. The first book award retires its bonus roll per player in that world. Existing books in inventory seed the saved flag.
 - Harp seals surface with a tapered spotted body, paddling foreflippers and a paired swimming tail.
 - Forward thrusts, two trident fish, a line of seven fossil spires, three glacial arrows per ammunition unit with a half-second slow, piranha bites and three descending orbs with 150% combined base damage. Server simulation controls impacts.

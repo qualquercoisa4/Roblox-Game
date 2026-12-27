@@ -1,6 +1,6 @@
 # 0.1.102 — Armor and fishing progression
 
-- Private Devlog only. Local checks passed for both Rojo builds and 21 Luau suites. Live playtesting pending.
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52130964939) confirmed for commit `2f7991a`. Lobby version 88 and survival version 104. Both Rojo builds and 21 Luau suites passed. Live playtesting pending.
 - Armor absorbs at most 65% per hit, including PvP. At 25 defense a raw 30 hit now deals 15.71 / 17.50 / 18.89 / 20 across increasing difficulties, before considering enemy difficulty multipliers.
 - Fishing keeps 49 bites per 100 rolls. With common bait, wood / iron / abissalite offer 0 / 2 / 3 weapon rolls per 100 instead of 4 each. Excellent bait raises these to 0 / 4 / 5 instead of 9. Common bait chest rolls fall from 10 to 4. Fish absorb the difference.
 - Piranha daggers now deal 7 every 0.28s (35 theoretical single-target DPS with bites, between iron and ruby). Tide trident base damage drops from 19 to 14 and glow staff from 21 to 15, retaining their extra projectiles.

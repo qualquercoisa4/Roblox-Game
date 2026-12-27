@@ -131,7 +131,7 @@ local function render(c,hr,tip,at,target,now,dt)
    for _,p in ipairs(r.prize:GetDescendants()) do
     if p:IsA("BasePart") then p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.CastShadow=false end
    end
-   r.prize:ScaleTo(if item=="chest" then .55 elseif item:match("^fish_") then 1.15 else .48)
+   r.prize:ScaleTo(if item=="chest" then .55 elseif item:match("^fish_") then .72+.38*(tonumber(item:sub(-1)) or 1) else .48)
    r.tail=r.prize:FindFirstChild("Tail")
    if r.tail then r.tailPivot=r.prize:GetPivot():ToObjectSpace(r.tail:GetPivot()) end
    r.prize.Parent=workspace

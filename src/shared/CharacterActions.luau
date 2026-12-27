@@ -332,6 +332,24 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
  if (heldKind=="fossil_maul" or heldKind=="abissalite_maul" or heldKind=="stone_maul") and not heavyActive then carrySupport(c,joints,maul,heldKind) end
  if heldKind~="glacial_bow" and heldKind~="wood_bow" then clearSupport(joints,"bowIK") end
  if heldKind~="wood_crossbow" then clearSupport(joints,"crossIK") end
+ if heldKind and heldKind:match("^fish_%a+_[234]$") and maul.PrimaryPart then
+  local spine=maul.PrimaryPart
+  local torso=torsoFrame(c,joints)
+  local weld=spine:FindFirstChildWhichIsA("Weld")
+  if torso and weld then
+   for _,side in ipairs({-1,1}) do
+    local palm=spine:FindFirstChild(if side==1 then "PalmR" else "PalmL")
+    if palm then
+     local point=(torso*weld.C0*palm.CFrame).Position
+     local rot=torso.Rotation*CFrame.Angles(math.rad(96),side*.32,side*1.35)
+     if not armSolve(c,joints,side==1,point,rot,draw) then
+      poseJoint(if side==1 then joints.arm else joints.ls,72,0,-side*16,draw)
+     end
+    end
+   end
+   return
+  end
+ end
  if heldKind=="iron_flail" then
   local phase=c:GetAttribute("WildsFlailPhase")
   local start=c:GetAttribute("WildsFlailChargeAt")

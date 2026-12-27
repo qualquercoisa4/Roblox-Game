@@ -56,6 +56,79 @@ local function fish(m,d)
  end
 end
 
+-- Keep the display silhouette and palm anchors in the same coordinate system.
+local scales={1,1.95,2.75,4.15}
+local function trophy(m,d)
+ local tier=d.tierFish
+ local s=scales[tier]
+ local zone=d.model:match("^fish_(%a+)_")
+ local form=d.fish[4]
+ local slim=form=="eel"
+ if slim then s*=.85 elseif form=="sword" then s*=.78 end
+ local h=if slim then .37 else .69
+ local body,fin=hex(d.fish[2]),hex(d.fish[3])
+ local shine=fin:Lerp(pearl,.45)
+ local accent=if tier==4 then fin else body:Lerp(pearl,.66)
+ local tail=m.Tail
+ local base=if slim then 1.01 else .704
+ for _,side in ipairs({-1,1}) do
+  -- Forked tail with a contrasting leading edge.
+  local tip=V(base+.58+.09*tier,side*h*(.58+.1*tier),0)
+  G.triangle(tail,V(base-.06,0,0),tip,V(base+.47,side*.05,0),fin)
+  G.triangle(tail,V(base-.06,0,0),tip,V(base+.37,side*h*.38,.018*side),shine)
+  local z=.23*side
+  local cheek=if slim then -.63 else -.43
+  G.triangle(m,V(cheek,.11,z*.86),V(cheek+.11,-.04,z),V(cheek,-h*.27,z*.77),accent)
+  G.triangle(m,V(-.23,0,z),V(.32,-h*.62,side*.36),V(.11,-.04,z*1.22),shine)
+  for i=1,tier do
+   local x=(i-1)*.15-.13
+   local y=h*(.01-.08*math.sin(i*1.4))
+   local p=C(x,y,z*(1.05-x*x))*CFrame.Angles(0,0,.785)
+   piece(m,"Opal",V(.065,.065,.035),p,accent,if tier>=3 then Enum.Material.Neon else Enum.Material.Metal)
+  end
+ end
+ if tier>=3 then
+  -- Ice spires, sun rays, long spectral streamers and swept royal sails.
+  local rays=({snow=5,desert=7,cave=3,beach=4,jungle=4,forest=3,grotto=5})[zone]
+  local sweep=({snow=.09,desert=.02,cave=.69,beach=.39,jungle=.32,forest=.48,grotto=.19})[zone]
+  for i=1,rays do
+   local u=(i-1)/(rays-1)
+   local x=-.39+.78*u
+   local height=.56+.46*math.sin(math.pi*(u+.13))
+   if zone=="snow" or zone=="grotto" then height+=.17*(i%2) end
+   local a=V(x,h*.32,0)
+   local tip=V(x+sweep+(u-.5)*.23,h*height,0)
+   local mid=V(x+.15,h*.52,.015)
+   G.triangle(m,a,tip,mid,fin)
+   G.triangle(m,mid,tip,V(x+.27,h*.23,0),body:Lerp(fin,.51))
+   link(m,a,tip,.018,shine).Material=Enum.Material.Neon
+  end
+ end
+ m:ScaleTo(s)
+ local span=math.min(1.16,.41*s)
+ for _,side in ipairs({-1,1}) do
+  local a=Instance.new("Attachment")
+  a.Name=if side==1 then "PalmR" else "PalmL"
+  a.Position=V(side*span,-h*s*.38,-.07*s)
+  a.Parent=m.PrimaryPart
+ end
+ local glints=Instance.new("ParticleEmitter")
+ glints.Name="PearlDust"; glints.Texture="rbxasset://textures/particles/sparkles_main.dds"
+ glints.Color=ColorSequence.new(shine,fin)
+ glints.LightEmission=.85; glints.Rate=({0,2,6,12})[tier]
+ glints.Lifetime=NumberRange.new(.55,1.15); glints.Speed=NumberRange.new(.35,1)
+ glints.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.42,.12*tier),NumberSequenceKeypoint.new(1,0)})
+ glints.RotSpeed=NumberRange.new(-55,55)
+ local volume=m.PrimaryPart
+ volume.Size=V(s*1.5,h*s*.8,s*.51)
+ glints.Parent=volume
+ if tier==4 then
+  local light=Instance.new("PointLight")
+  light.Color=fin; light.Range=6; light.Brightness=.48; light.Parent=volume
+ end
+end
+Art.trophy=trophy
+
 local variants={
  fossil_maul={"abissalite_maul","805338","E7D3A4"},
  piranha_daggers={"iron_daggers","9B3038","F9E9D5"},

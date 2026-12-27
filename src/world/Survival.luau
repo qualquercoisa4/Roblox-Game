@@ -108,10 +108,12 @@ local function equipUnsafe()
   secondary:SetAttribute("Kind",kind)
  end
  local hand=c and (if kind=="wood_bow" or kind=="glacial_bow" then c:FindFirstChild("LeftHand") or c:FindFirstChild("Left Arm") else c:FindFirstChild("RightHand") or c:FindFirstChild("Right Arm"))
+ local trophy=c and kind and d.fish and d.cooksTo and d.tierFish>=2
+ if trophy then hand=c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso") end
  if kind and currentContext().equipped and currentContext().equipped:GetAttribute("Kind")==kind and currentContext().equipped:GetAttribute("AtelierSkin")==skinId and currentContext().rig==c and Models.healthy(currentContext().equipped,hand,kind) then return end
  if currentContext().equipped then currentContext().equipped:Destroy(); currentContext().equipped=nil end
  if not kind or not hand then return end
- currentContext().equipped=Models.attach(kind,hand,if kind=="wood_bow" or kind=="glacial_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) elseif kind=="wood_crossbow" or kind=="tree_launcher" then CFrame.new(0,-hand.Size.Y*.32,-.12) elseif kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld",skin)
+ currentContext().equipped=Models.attach(kind,hand,if trophy then CFrame.new(-.05*d.tierFish,-.14,-.74-.2*d.tierFish)*CFrame.Angles(0,0,-.055) elseif kind=="wood_bow" or kind=="glacial_bow" then CFrame.new(0,-hand.Size.Y*.32,-.12)*CFrame.Angles(math.rad(-78),0,0) elseif kind=="wood_crossbow" or kind=="tree_launcher" then CFrame.new(0,-hand.Size.Y*.32,-.12) elseif kind=="ancestral_fists" then CFrame.identity else CFrame.new(0,-hand.Size.Y*.36,-.18)*CFrame.Angles(math.rad(-78),0,math.rad(-8)),"WildsHeld",skin)
  currentContext().equipped:SetAttribute("Kind",kind); currentContext().rig=c
 end
 local function equip()

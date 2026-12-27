@@ -845,6 +845,8 @@ function Models.attach(kind,limb,offset,name,skin)
  local m=if template then template:Clone() else Models.make(kind)
  m.Name=name
  if skin then require(RS:WaitForChild("CosmeticVisuals")).weapon(m,skin) end
+ local catch=kind:match("^fish_%a+_[234]$") and Items.Definitions[kind]
+ if catch and name=="WildsHeld" then FishingArt.trophy(m,catch) end
  local mode=m:GetAttribute("AttachmentMode")
  if mode=="grip" then
   local a=limb:FindFirstChild("RightGripAttachment")

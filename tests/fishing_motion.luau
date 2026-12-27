@@ -79,3 +79,22 @@ for _,slot in ipairs({"head","chest","legs"}) do
  assert(model.PrimaryPart and #model:GetDescendants()>5)
 end
 print("Survival rig drew all rods and weapons, fisher armor geometry built")
+-- Lune lacks Model:ScaleTo. Capture the requested scale before welding.
+local artSource=fs.readFile("src/shared/FishingArt.luau"):gsub("m:ScaleTo%(s%)",'m:SetAttribute("Scale",s)')
+local geo=run("src/shared/FacetedGeometry.luau","unused")
+local art=luau.load("local G,Items,Rules,Vector3,CFrame,Color3,Instance,Enum,ColorSequence,NumberRange,NumberSequence,NumberSequenceKeypoint=...\n"..artSource:sub(artSource:find("local Art=",1,true),-1))(
+ geo,Items,Fishing,R.Vector3,R.CFrame,R.Color3,R.Instance,R.Enum,R.ColorSequence,R.NumberRange,R.NumberSequence,R.NumberSequenceKeypoint)
+for _,zone in ipairs(Fishing.order) do
+ local scale=1
+ for tier=2,4 do
+  local id=Fishing.id(zone,tier)
+  local m=art.make(id,true)
+  art.trophy(m,Items.Definitions[id])
+  assert(m:GetAttribute("Scale")>scale,id)
+  scale=m:GetAttribute("Scale")
+  assert(m.Spine.PalmL.Position.X<0 and m.Spine.PalmR.Position.X>0)
+  assert(m.Spine.PearlDust.Rate>0)
+  assert((m.Spine:FindFirstChildWhichIsA("PointLight")~=nil)==(tier==4))
+ end
+end
+print("21 trophy models, support anchors, size progression and lighting passed")

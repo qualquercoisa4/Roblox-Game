@@ -63,13 +63,88 @@ local function underground(kind,cx,cz,caves,deep)
   if wet or h<10 or math.abs(y-floor)>1.3 or Mines.reserved(x+dx,z+dz) then return end
   y=math.max(floor,y)
  end end
- return chest(kind,cx,cz,x,y,z,0,true)
+ return {x,y,z}
 end
+-- A spent chest still occupies a quota slot. The two ledgers can overlap
+-- during recovery, so count each deterministic ID only once.
+local function existing(record)
+ local occupied={rooted={},frozen={},petrified={}}
+ for _,ledger in ipairs({record.buildings or {},record.layout.collected or {}}) do
+  for id in pairs(ledger) do
+   local kind,x,z=id:match("^(%a+):(%-?%d+):(%-?%d+)$")
+   if occupied[kind] then occupied[kind][id]={tonumber(x),tonumber(z)} end
+  end
+ end
+ return occupied
+end
+
+local function distributeCaves(record,pool,kind,occupied,caves,deep)
+ local needed=Desert.quota(#pool)
+ for _ in pairs(occupied) do needed-=1 end
+ if needed<=0 then return end
+ local l,plan=record.layout,record.cavePlan
+ local candidates,available={},{}
+ for _,p in ipairs(pool) do
+  local x,z=p[1],p[2]
+  local k=x..":"..z
+  if math.abs(x)+math.abs(z)<3 or Layout.seen(l.generationHistory.layers.cave,x,z)
+   or plan.sites[k] or (plan.expeditions or {})[k] or occupied[kind..":"..k] then continue end
+  p.distance=256
+  available[x]=available[x] or {}
+  available[x][z]=true
+  table.insert(candidates,p)
+ end
+ -- Prefer junctions with surrounding biome on all sides over isolated tips.
+ for _,p in ipairs(candidates) do
+  local weight=0
+  for dx=-5,5 do
+   local row=available[p[1]+dx]
+   if not row then continue end
+   for dz=-5,5 do
+    if row[p[2]+dz] then weight+=1 end
+   end
+  end
+  p.weight=(weight+32)^2
+ end
+ -- Farthest-first traversal. Keep the minimum distance incrementally and
+ -- sample cave geometry only when a candidate could improve the selection.
+ local function include(site)
+  for _,p in ipairs(candidates) do
+   p.distance=math.min(p.distance,(p[1]-site[1])^2+(p[2]-site[2])^2)
+  end
+ end
+ for _,site in pairs(occupied) do include(site) end
+ local checks=0
+ while needed>0 do
+  local best
+  for _,p in ipairs(candidates) do
+   if p.distance==0 or (best and p.distance*p.weight<=best.distance*best.weight) then continue end
+   if not p.at then
+    checks+=1
+    if checks%128==0 then task.wait() end
+    p.at=underground(kind,p[1],p[2],caves,deep)
+    if not p.at then p.distance=0; continue end
+   end
+   best=p
+  end
+  if not best then break end
+  local at=best.at
+  if chest(kind,best[1],best[2],at[1],at[2],at[3],0,true) then
+   History.note(l,"cave",best[1],best[2],0)
+   include(best)
+   needed-=1
+   if needed%16==0 then task.wait() end
+  else best.distance=0 end
+ end
+end
+
 function F.init(record,caves,deep,camps)
  local l=record.layout
- local changed=not l.frontier
+ local changed=not l.frontier or not l.caveCacheRevision
+ sites=l.frontier or {}
  if changed then
   History.refresh(record)
+  local occupied=existing(record)
   local rng=Random.new(record.seed+89341)
   local pools={snow={},forest={},jungle={},desert={}}
   local b=l.bounds
@@ -80,30 +155,32 @@ function F.init(record,caves,deep,camps)
    end
    if cx%16==0 then task.wait() end
   end
-  local function distribute(pool,kind,count,cave)
-   local layer=if cave then "cave" else "surface"
+  local function distributeSurface(pool,kind,count)
    for i,p in ipairs(pool) do
     if count<=0 then break end
     if i%128==0 then task.wait() end
     local cx,cz=p[1],p[2]
     local k=cx..":"..cz
-    if math.abs(cx)+math.abs(cz)<3 or Layout.seen(l.generationHistory.layers[layer],cx,cz)
+    if math.abs(cx)+math.abs(cz)<3 or Layout.seen(l.generationHistory.layers.surface,cx,cz)
      or record.cavePlan.sites[k] or (record.cavePlan.expeditions or {})[k]
-     or (not cave and (Layout.seen(l,cx,cz) or Layout.patchAt(l,cx,cz))) then continue end
-    local ok=if cave then underground(kind,cx,cz,caves,deep) else cabin(kind,cx,cz)
-    if ok then History.note(l,layer,cx,cz,0); count-=1 end
+     or Layout.seen(l,cx,cz) or Layout.patchAt(l,cx,cz) then continue end
+    if cabin(kind,cx,cz) then History.note(l,"surface",cx,cz,0); count-=1 end
    end
   end
   for _,biome in ipairs({"forest","snow","desert","jungle"}) do
    local pool=pools[biome]
    for i=#pool,2,-1 do local j=rng:NextInteger(1,i); pool[i],pool[j]=pool[j],pool[i] end
-   local target=({Small=2,Medium=3,Large=5,Colossal=7})[record.size] or 2
-   if biome=="forest" then distribute(pool,"fishing_hut",target,false); distribute(pool,"watchtower",target,false)
-   elseif biome=="snow" then distribute(pool,"shelter",target,false) end
-   if variants[biome] then distribute(pool,variants[biome],Desert.quota(#pool),true) end
+   if not l.frontier then
+    local target=({Small=2,Medium=3,Large=5,Colossal=7})[record.size] or 2
+    if biome=="forest" then distributeSurface(pool,"fishing_hut",target); distributeSurface(pool,"watchtower",target)
+    elseif biome=="snow" then distributeSurface(pool,"shelter",target) end
+   end
+   local kind=variants[biome]
+   if kind then distributeCaves(record,pool,kind,occupied[kind],caves,deep) end
   end
   l.frontier=sites
- else sites=l.frontier end
+  l.caveCacheRevision=2
+ end
  local clear=table.clone(camps)
  for _,s in ipairs(sites) do table.insert(clear,s) end
  Chunk.setCamps(clear)

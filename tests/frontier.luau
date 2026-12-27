@@ -63,6 +63,36 @@ for _,seed in ipairs({12345,5673,89231,716,3382}) do
  print(seed,counts)
  for biome,kind in pairs({snow="frozen",jungle="rooted",desert="petrified"}) do assert(counts[kind]==Rules.quota(totals[biome])) end
  assert(counts.watchtower and counts.shelter and counts.fishing_hut)
+ local roots={}
+ for id,e in pairs(record.buildings) do
+  if e.variant=="rooted" then table.insert(roots,id) end
+ end
+ table.sort(roots)
+ local worst=0
+ for x=-20,31 do for z=-32,31 do
+  local px,pz=x*64+32,z*64+32
+  if chunks.biome(px,pz)~="jungle" then continue end
+  local nearest=math.huge
+  for _,id in ipairs(roots) do
+   local at=record.buildings[id].p
+   nearest=math.min(nearest,(at[1]-px)^2+(at[3]-pz)^2)
+  end
+  worst=math.max(worst,math.sqrt(nearest))
+ end end
+ print("Largest tropical gap",seed,math.ceil(worst))
+ assert(worst<800)
+ -- Simulate a partially populated 0.1.104 save. Only one slot is missing.
+ record.layout.caveCacheRevision=nil
+ record.layout.collected={[roots[1]]=1}
+ record.buildings[roots[1]]=nil
+ record.buildings[roots[2]]=nil
+ local kept=record.buildings[roots[3]]
+ kept.slots[1]=false
+ local before=counts.rooted
+ assert(load("Frontier").init(record,caves,deep,{}))
+ assert(counts.rooted==before+1 and not record.buildings[roots[1]])
+ assert(record.buildings[roots[3]]==kept and not kept.slots[1])
+ assert(counts.shelter==2 and counts.fishing_hut==2 and counts.watchtower==2)
  local key=next(record.buildings)
  record.buildings[key]=nil
  assert(not load("Frontier").init(record,caves,deep,{}) and not record.buildings[key])
@@ -104,7 +134,8 @@ end
 deps.AddItem=noop
 local actors={}
 local function player()
- local p={Parent=true,GetAttribute=function() return "cave" end,Character={FindFirstChild=function() return {Position=rb.Vector3.new()} end,
+ local p={Parent=true,WildsLayer="cave",FrozenCave=true,
+  GetAttribute=function(self,key) return self[key] end,SetAttribute=function(self,key,v) self[key]=v end,Character={FindFirstChild=function() return {Position=rb.Vector3.new()} end,
   FindFirstChildOfClass=function() return {Health=100} end}}
  actors[p]={inventory={slots={{id="torch"}},selected=1}}
  return p
@@ -117,6 +148,7 @@ B.init(save,a,function() return true end,noop,notify,actors)
 local frozen={kind="chest",variant="frozen",locked=true,layer="cave",angle=0,p={0,0,0},slots={{id="fur",n=1}}}
 assert(B.addGenerated("f",frozen))
 B.tickAll(actors); B.tickAll(actors)
+assert(a.WildsCaveTreasure and b.WildsCaveTreasure)
 trigger(a);assert(a.last=="notice" and not B.chestState("f") and not B.supplies().fur)
 clock=4.9;B.tickAll(actors);assert(frozen.locked)
 actors[a].inventory.selected=2; actors[b].inventory.selected=2
@@ -128,7 +160,21 @@ trigger(a);trigger(b);assert(a.last=="chestOpen" and b.last=="chestOpen")
 local bag={slots={false},revision=0}
 assert(B.transfer("f",bag,{from=1}) and bag.slots[1].id=="fur")
 assert(a.last=="chestSpent" and b.last=="chestSpent" and not save.buildings.f and save.layout.collected.f==1)
+B.tickAll(actors);assert(not a.WildsCaveTreasure and not b.WildsCaveTreasure)
 B.setPlayer(a);assert(not B.transfer("f",bag,{from=1}))
 B=server(); B.init(save,a,function() return true end,noop,notify,actors)
 assert(not B.addGenerated("f",frozen))
 print("Interrupted thaw, concurrent viewers and persistent depletion passed")
+
+a.FrozenCave=nil; a.TropicalCave=true
+local function rooted(x)
+ return {kind="chest",variant="rooted",locked=true,layer="cave",angle=0,p={x,0,0},slots={{id="vine",n=1}}}
+end
+assert(B.addGenerated("rooted:5:0",rooted(321)))
+B.tickAll(actors);assert(not a.WildsCaveTreasure)
+assert(B.addGenerated("rooted:4:0",rooted(300)))
+B.tickAll(actors);assert(a.WildsCaveTreasure.X==300 and not b.WildsCaveTreasure)
+assert(B.addGenerated("rooted:-1:0",rooted(-27)))
+B.tickAll(actors);assert(a.WildsCaveTreasure.X==-27)
+a.WildsLayer="surface";B.tickAll(actors);assert(not a.WildsCaveTreasure)
+print("Cave treasure range, biome, nearest target and layer change passed")

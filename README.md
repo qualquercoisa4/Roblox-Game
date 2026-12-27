@@ -1,3 +1,9 @@
+# 0.1.105 — Cave treasure distribution and visibility
+
+- Spread cave caches across suitable junctions while retaining the desert quota. Existing worlds keep placed chests, partial inventories and spent IDs. A one-time pass fills missing quota slots in safe unvisited chunks.
+- The cave minimap indicates the nearest remaining treasure of the current biome within 80 metres. A red X follows its bearing at the map edge and the title shows horizontal distance. Glowing motes mark covered lids.
+- In five Small world simulations the worst sampled horizontal distance to a rooted chest dropped from about 1,579 to 702 studs. These are distances from tropical chunk centres outside the protected test strip. Live Roblox testing is pending.
+
 # 0.1.104 — Watchtowers, shelters and cave treasures
 
 - [Private Devlog publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52138546391) confirmed for `ffcf41a`. Lobby version 89 and survival version 106. Both Rojo builds and 33 local Luau suites passed. Live visual, performance, PC, mobile and multiplayer testing in Roblox remains pending.

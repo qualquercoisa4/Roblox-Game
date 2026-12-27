@@ -57,6 +57,15 @@ local function cover(m)
  local kind,cf=m:GetAttribute("ChestCover"),m:GetAttribute("CoverFrame")
  if not kind or not cf or m:FindFirstChild("Shell") then return end
  local shell=Instance.new("Folder"); shell.Name="Shell"; shell.Parent=m
+ -- A small cluster of rising motes outlines the lid in dark foliage.
+ local mote=part(shell,cf*F(0,3.6,0),V(3,.1,2),colors[kind])
+ mote.Transparency=1
+ local sparks=Instance.new("ParticleEmitter")
+ sparks.Color=ColorSequence.new(mote.Color,Color3.fromHex("FFEDAB"))
+ sparks.LightEmission=1; sparks.LightInfluence=0; sparks.Rate=5
+ sparks.Lifetime=NumberRange.new(1.2,2); sparks.Speed=NumberRange.new(1,2.2)
+ sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(.35,.45),NumberSequenceKeypoint.new(1,0)})
+ sparks.Parent=mote
  if kind=="frozen" then
   for i=-1,1 do
    local p=part(shell,cf*F(i*1.55,1.5,0)*CFrame.Angles(.07*i,0,-.12*i),V(1.95,3.55,4.55),"9ADFFF",Enum.Material.Ice)

@@ -246,7 +246,7 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  glyph.ZIndex=if kind=="treasure" then 20 elseif kind=="own" then 19 elseif kind=="other" then 18 else 16
  glyph.Rotation=if kind=="gate" or kind=="exit" or kind=="treasure" then 0 else math.deg(math.atan2(dx,-dz))
  glyph.TextColor3=if kind=="treasure" then Color3.fromRGB(255,72,65) elseif kind=="exit" then Color3.fromRGB(105,231,255) elseif kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
- title.Text=name; title.Visible=full and (kind=="exit" or (kind=="other" and name~="" and zoom>=2))
+ title.Text=name; title.Visible=full and (id=="caveTreasure" or kind=="exit" or (kind=="other" and name~="" and zoom>=2))
 end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
@@ -263,7 +263,23 @@ local function renderMarkers(origin,span)
   if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
  end
  if ownLayer()==selected then
-  if selected=="deep" then
+  if selected=="cave" then
+   local cache=p:GetAttribute("WildsCaveTreasure")
+   if typeof(cache)=="Vector3" then
+    local x,z=cache.X,cache.Z
+    if not full then
+     -- Clip the bearing to the minimap border while the chest is offscreen.
+     local at=ownPosition()
+     local dx,dz=x-at.X,z-at.Y
+     local t=1
+     if dx~=0 then t=math.min(t,(origin.X+span.X*(if dx>0 then .93 else .07)-at.X)/dx) end
+     if dz~=0 then t=math.min(t,(origin.Y+span.Y*(if dz>0 then .93 else .07)-at.Y)/dz) end
+     x,z=at.X+dx*math.max(0,t),at.Y+dz*math.max(0,t)
+    end
+    local name=if p:GetAttribute("TropicalCave") then "Baú Enraizado" elseif p:GetAttribute("FrozenCave") then "Baú Congelado" else "Baú Fossilizado"
+    marker("caveTreasure",Language.text(name),x,z,0,-1,"treasure",origin,span)
+   end
+  elseif selected=="deep" then
    local exit=p:GetAttribute("WildsDeepExit")
    if typeof(exit)=="Vector3" then
     -- Clamp to the map edge if the exit is outside the current view.
@@ -289,7 +305,11 @@ task.spawn(function() while not step do if ready() then event:FireServer("sync")
 local acc=0
 Run.RenderStepped:Connect(function(dt)
  local exit=p:GetAttribute("WildsDeepExit")
- if ownLayer()=="deep" and typeof(exit)=="Vector3" then
+ local cache=p:GetAttribute("WildsCaveTreasure")
+ if ownLayer()=="cave" and selected=="cave" and typeof(cache)=="Vector3" then
+  local distance=math.floor((Vector2.new(cache.X,cache.Z)-ownPosition()).Magnitude/4+.5)
+  miniTitle.Text=string.format("X %s %d m",Language.text("Baú"),distance)
+ elseif ownLayer()=="deep" and typeof(exit)=="Vector3" then
   local at=ownPosition(); local distance=math.floor((Vector2.new(exit.X,exit.Z)-at).Magnitude/4+.5)
   miniTitle.Text=string.format("↑ %s %d m",Language.text("Saída"),distance)
  else miniTitle.Text=Language.text(if UIS.TouchEnabled then "Mapa" else "Mapa [M]") end

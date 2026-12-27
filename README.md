@@ -1,5 +1,6 @@
 # 0.1.108 — Combat, cave chests and hunger
 
+- [Private validation and publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52177843809) confirmed for `2da691a`. Survival version 110, lobby version 91. Production unchanged.
 - Private Devlog balance pass. Daggers reach 11 studs with a wider arc. Faster flail charge deals 6 damage every 0.55 seconds to nearby exposed creatures. Minimum throw range increased to 12.
 - Bows, crossbows and the tree launcher compensate for gravity when aiming near visible creatures. Projectiles still collide in flight.
 - Match cave chest tool and torch checks to the interaction range. Validate the actual model and line of sight on the server.

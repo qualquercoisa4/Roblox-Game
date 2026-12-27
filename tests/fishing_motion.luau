@@ -132,3 +132,25 @@ c.WildsEatingAt=nil
 pose("fish_snow_4_cooked",2)
 assert(weld.C0==held.FishRest)
 print("Two-handed campfire, bite and return poses passed")
+-- Compare both side projections before fitting the relief to its board.
+local build=luau.load("local G,Items,Rules,Vector3,CFrame,Color3,Instance,Enum=...\n"..artSource:sub(artSource:find("local Art=",1,true),-1):gsub("return Art\n$","return fish\n"))(
+ geo,Items,Fishing,R.Vector3,R.CFrame,R.Color3,R.Instance,R.Enum)
+for _,v in ipairs(Fishing.plaques) do
+ local half=R.Instance.new("Model")
+ build(half,Items.Definitions[v.fish],true)
+ local full=art.make(v.fish,true)
+ local function profile(m)
+  local lo,hi=math.huge,-math.huge
+  for _,p in ipairs(m:GetDescendants()) do
+   if p:IsA("BasePart") then
+    if m==half then assert(p.CFrame.Z>=-.0001,v.id.." rear facet "..p.Name) end
+    lo=math.min(lo,p.CFrame.X); hi=math.max(hi,p.CFrame.X)
+   end
+  end
+  return lo,hi
+ end
+ local a,b=profile(full)
+ local x,y=profile(half)
+ assert(a==x and b==y and #half:GetDescendants()<#full:GetDescendants(),v.id)
+end
+print("28 forward halves retain head and tail")

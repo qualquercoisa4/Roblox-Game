@@ -154,7 +154,8 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   box("Bevel",0,h/2,0,w,h-.16,.096,rim)
   for i=-2,2 do
    local width=w-(if math.abs(i)==2 then .21 else .065)
-   box("Grain",0,h/2+i*(h-.07)/5,.057,width,(h-.07)/5-.006,.025,if i%2==0 then dark else Color3.fromHex("885333"))
+   local plankFace=box("Grain",0,h/2+i*(h-.07)/5,.057,width,(h-.07)/5-.006,.025,if i%2==0 then dark else Color3.fromHex("885333"))
+   if i==0 then m:SetAttribute("PlaqueFace",plankFace.CFrame.Z+plankFace.Size.Z*.5) end
   end
   local function diamond(name,x,y,z,r)
    local part=box(name,x,y,z,r,r,.025,trim)

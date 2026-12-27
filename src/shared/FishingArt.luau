@@ -55,7 +55,9 @@ local profiles={
   {1.12,.21,.13,.13,-.63,.04,.42,.21,.23,"ribbon"},
   {.73,.45,.34,.33,-.34,.02,.56,.45,.36,"guardian"}},
 }
-local function fish(m,d)
+local function fish(m,d,mounted)
+ -- The plaque is the XY midplane. Keep only the exposed (+Z) flank.
+ local flanks=if mounted then {1} else {-1,1}
  local tier=d.tierFish
  local raw=d.cooksTo~=nil
  local zone=d.model:match("^fish_(%a+)_")
@@ -73,7 +75,7 @@ local function fish(m,d)
  local function ring(x,y,u,b,z)
   local nextRing={V(x,y+u,0),V(x,y,z),V(x,y-b,0),V(x,y,-z)}
   if prev then
-   for i=1,4 do
+   for i=1,(if mounted then 2 else 4) do
     local j=i%4+1
     local shade=if i==2 or i==3 then pale else body
     G.triangle(m,prev[i],prev[j],nextRing[i],shade)
@@ -111,9 +113,11 @@ local function fish(m,d)
    G.triangle(fan,tip,pivot+V(notch,0,0),pivot+V(reach,side*spread*.57,0),fin)
   end
   local inner=pivot+V(notch,0,0)
-  local ridge=pivot+V(reach*.64,side*spread*.25,.035*side)
+  local ridge=pivot+V(reach*.64,side*spread*.25,if mounted then .035 else .035*side)
   G.triangle(fan,pivot,tip,ridge,fin); G.triangle(fan,ridge,tip,inner,bright)
   G.triangle(fan,pivot,ridge,inner,body)
+  -- Both lobes of the tail belong to the silhouette.
+  if mounted and side<0 then continue end
   local z=side*w
   local eye=V(shoulder-(l+shoulder)*.23,back*.17,z*(if snout then .74 else .63))
   if k~="blind" then
@@ -165,7 +169,7 @@ local function fish(m,d)
    if k=="glacier" then blade(x,-.14,x+.24,-.47+i*.04,.18) end
   end
  elseif k=="dragon" or k=="guardian" then
-  for _,s in ipairs({-1,1}) do
+  for _,s in ipairs(flanks) do
    local a=V(shoulder,back*.58,s*w*.35)
    local b=a+V(-.16,.24,s*.19)
    ray(a,b,.068,fin); ray(b,b+V(.27,.23,s*.07),.048,bright)
@@ -181,7 +185,7 @@ local function fish(m,d)
   for i=-2,2 do blade(i*.14-.11,.29,i*.22,.92-.13*math.abs(i),.18) end
   blade(-.21,-.23,.42,-.86,.43)
  elseif k=="mantis" then
-  for _,s in ipairs({-1,1}) do
+  for _,s in ipairs(flanks) do
    for i=0,3 do
     G.triangle(m,V(-.46+i*.18,.08,s*.21),V(.05+i*.25,.48-i*.1,s*(.76-i*.07)),V(-.25+i*.18,0,s*.27),if i%2==0 then bright else fin)
    end
@@ -325,13 +329,16 @@ end
 function Art.mount(parent,kind,origin)
  local def=Items.Definitions[kind]
  if not def or not def.mountedFish then return end
- local model=Art.make(def.mountedFish,true)
+ local model=Instance.new("Model")
+ model.Name=def.mountedFish
+ fish(model,Items.Definitions[def.mountedFish],true)
  local size=require(RS:WaitForChild("BuildModels")).sizes[kind]
  local center,extent=model:GetBoundingBox()
  local scale=math.min((size.X-1.36)/extent.X,(size.Y-1)/extent.Y)
  model:ScaleTo(scale)
- local target=V(0,size.Y*.53,.36+extent.Z*scale*.32)
- model:PivotTo(origin*C(target-center.Position*scale))
+ -- Center only in the plane of the board. Z=0 must meet the wood.
+ local face=parent:GetAttribute("PlaqueFace")
+ model:PivotTo(origin*C(-center.X*scale,size.Y*.53-center.Y*scale,face))
  model.Parent=parent
  return model
 end

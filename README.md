@@ -1,5 +1,6 @@
 # 0.1.95 — Trophy fish
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52045754358) confirmed for commit `094bfbb`. Lobby version 81 and survival version 97. Production unchanged.
 - Rare, epic and legendary raw catches use progressively larger two-handed displays with forked tails, shimmering scales and pearl particles. Upper tiers have biome-specific fins and legendary fish cast a soft light. Hooked fish scale by tier.
 - Both places built. Fishing tests covered 21 trophy designs, palm anchors and requested scale factors. Studio pose and performance review pending.
 

@@ -23,6 +23,12 @@ B.sizes={
  wood_pillar=Vector3.new(.64,2.8,.64)*S,wood_table=Vector3.new(1.78,1.02,1.13)*S,
  wood_chair=Vector3.new(.76,1.26,.76)*S,chest=Vector3.new(1.14,.71,1)*S,
  campfire=Vector3.new(1.25,.48,1.25)*S,torch=Vector3.new(.18,.94,.18)*S,colored_torch=Vector3.new(.18,.94,.18)*S,bench=Vector3.new(1.25,.99,.75)*S,furnace=Vector3.new(1.2,.97,.78)*S,anvil=Vector3.new(1.4,.62,.7)*S}
+local plaques={}
+local Fishing=require(RS:WaitForChild("FishingRules"))
+for _,v in ipairs(Fishing and Fishing.plaques or {}) do
+ plaques[v.id]=v
+ B.sizes[v.id]=Vector3.new(3.45+1.28*v.tier,2.18+.81*v.tier,.4)
+end
 B.stone={}
 for _,k in ipairs({"foundation","wall","roof","door","doorframe","window","triangle","pillar","stairs","ramp"}) do
  local canonical=if k=="doorframe" then "wood_door" else "wood_"..k
@@ -38,7 +44,7 @@ function B.colorTorch(m,index)
 end
 function B.isPiece(k) return B.sizes[k]~=nil and k~="bench" and k~="furnace" and k~="anvil" and k~="loom" end
 function B.isFence(k) return Fence.is(k) end
-function B.isPainting(k) return k=="painting_landscape" or k=="painting_sunset" end
+function B.isPainting(k) return plaques[k]~=nil or k=="painting_landscape" or k=="painting_sunset" end
 function B.isHammer(k) return k=="wood_hammer" or k=="stone_hammer" or k=="iron_hammer" end
 function B.make(kind,icon,ruinAngle,pillarHeight)
  local variant=Kit.items[kind]
@@ -138,6 +144,35 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
   local fabric=box("WovenCloth",0,.91,.08,.88,.05,.55,Color3.fromRGB(199,180,143)); fabric.Material=Enum.Material.Fabric
   for i=0,11 do local thread=box("Thread",-.49+i*.089,1.14,-.11,.014,.45,.015,Color3.fromRGB(222,207,177)); thread.Material=Enum.Material.Fabric; thread:SetAttribute("Decor",true) end
   box("Shuttle",.16,.98,.10,.50,.05,.10,pale)
+ elseif plaques[kind] then
+  local v=plaques[kind]
+  local w,h=B.sizes[kind].X/S,B.sizes[kind].Y/S
+  local rim=Color3.fromHex("45281E")
+  local iron=Color3.fromHex("67717C")
+  local trim=Color3.fromHex(({"C6D4DC","60BAFF","CD8BFF","FFCB43"})[v.tier])
+  box("Walnut",0,h/2,0,w-.14,h,.1,rim)
+  box("Bevel",0,h/2,0,w,h-.16,.096,rim)
+  for i=-2,2 do
+   local width=w-(if math.abs(i)==2 then .21 else .065)
+   box("Grain",0,h/2+i*(h-.07)/5,.057,width,(h-.07)/5-.006,.025,if i%2==0 then dark else Color3.fromHex("885333"))
+  end
+  local function diamond(name,x,y,z,r)
+   local part=box(name,x,y,z,r,r,.025,trim)
+   part.Material=Enum.Material.Metal
+   part.CFrame*=CFrame.Angles(0,0,math.pi/4)
+  end
+  for _,side in ipairs({-1,1}) do
+   local x=side*(w/2-.116)
+   box("Band",x,h/2,.077,.065,h-.10,.025,iron).Material=Enum.Material.Metal
+   box("Inlay",0,h/2+side*(h/2-.044),.076,w-.32,.013,.014,trim).Material=Enum.Material.Metal
+   for _,y in ipairs({.114,h-.114}) do
+    diamond("Rivet",x,y,.098,.042)
+   end
+  end
+  for i=1,v.tier do
+   diamond("Star",(i-(v.tier+1)/2)*.082,.089,.089,.043)
+  end
+  if icon then require(RS:WaitForChild("FishingArt")).mount(m,kind,CFrame.identity) end
  elseif B.isPainting(kind) then
   box("Backing",0,.51,0,1.50,1.02,.14,dark)
   for _,x in ipairs({-.70,.70}) do box("Frame",x,.51,.085,.10,1.02,.07,pale) end

@@ -29,8 +29,18 @@ F.weapons={
  vine_trident={name="Tridente de Cipós",damage=17,impact=.19,reach=10,interval=.61},
 }
 function F.id(zone,tier) return "fish_"..zone.."_"..tier end
+F.plaques={}
+for _,zone in ipairs(F.order) do
+ for tier=1,4 do
+  local fish=F.id(zone,tier)
+  table.insert(F.plaques,{id="trophy_"..fish,fish=fish,tier=tier})
+ end
+end
 F.mealByTier={[2]="berry_soup",[3]="meat_skewer",[4]="meat_feast"}
 function F.define(defs)
+ for _,v in ipairs(F.plaques) do
+  defs[v.id]={kind="placeable",model=v.id,max=16,mountedFish=v.fish,description="Pendure o peixe em uma parede de madeira ou pedra."}
+ end
  for i,id in ipairs({"wood_rod","iron_rod","abissalite_rod"}) do
   defs[id]={name="Vara de pesca de "..({"madeira","ferro","abissalita"})[i],kind="tool",max=1,model=id,rod=F.rods[id],
    description="Sorteio a cada "..F.rods[id].." s. Usa primeiro a melhor isca disponível. Solte ao ver a linha vermelha."}
@@ -47,6 +57,7 @@ function F.define(defs)
   for i,species in ipairs(pool) do
    local id=F.id(zone,i)
    defs[id]={name=species[1],kind="food",max=99,model=id,cooksTo=id.."_cooked",fish=species,tierFish=i}
+   defs["trophy_"..id].name="Troféu • "..species[1]
    local meal=defs[F.mealByTier[i]]
    defs[id.."_cooked"]={description=meal and meal.description,name=species[1].." • assado",kind="food",max=99,model=id.."_cooked",hunger=3+i*2,fish=species,tierFish=i}
   end

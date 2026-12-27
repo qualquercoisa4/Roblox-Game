@@ -321,4 +321,18 @@ function Art.make(kind,icon,make)
  end
  return m
 end
+-- Fit the complete side profile, including asymmetric bills and tail streamers.
+function Art.mount(parent,kind,origin)
+ local def=Items.Definitions[kind]
+ if not def or not def.mountedFish then return end
+ local model=Art.make(def.mountedFish,true)
+ local size=require(RS:WaitForChild("BuildModels")).sizes[kind]
+ local center,extent=model:GetBoundingBox()
+ local scale=math.min((size.X-1.36)/extent.X,(size.Y-1)/extent.Y)
+ model:ScaleTo(scale)
+ local target=V(0,size.Y*.53,.36+extent.Z*scale*.32)
+ model:PivotTo(origin*C(target-center.Position*scale))
+ model.Parent=parent
+ return model
+end
 return Art

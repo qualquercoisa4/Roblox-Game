@@ -60,6 +60,7 @@ local dict={
  ["Adagas de Piranha"]={"Piranha Daggers","Dagas de piraña"},
  ["Cajado Luminescente"]={"Luminous Staff","Báculo luminoso"},
  ["Tridente de Cipós"]={"Vine Trident","Tridente de lianas"},
+ ["Pendure o peixe em uma parede de madeira ou pedra."]={"Hang the fish on a wood or stone wall.","Cuelga el pez en una pared de madera o piedra."},
  ["Lambari"]={"Tetra","Mojarra"},
  ["Carpa"]={"Carp","Carpa"},
  ["Dourado"]={"Dorado","Dorado"},
@@ -818,6 +819,8 @@ function L.text(s)
  local idx=if lang=="en" then 1 elseif lang=="es" then 2 else nil
  if not idx then return s end
  local d=dict[s]; if d then return d[idx] end
+ local species=s:match("^Troféu • (.+)$")
+ if species then return (if idx==1 then "Trophy • " else "Trofeo • ")..L.text(species) end
  local fish=s:match("^(.-) • assado$")
  if fish then return L.text(fish)..(if idx==1 then " • grilled" else " • a la parrilla") end
  if s:sub(-1)=="." and dict[s:sub(1,-2)] then return dict[s:sub(1,-2)][idx].."." end

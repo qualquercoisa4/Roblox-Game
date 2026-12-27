@@ -102,5 +102,10 @@ local recipes={
  {id="abissalite_rod",output="abissalite_rod",station="anvil",cost={abissalite=5,iron_hook=1}},
 }
 
-return Kit.addRecipes(recipes)
+Kit.addRecipes(recipes)
+local Fishing=if script then require(script.Parent:WaitForChild("FishingRules")) else require("./FishingRules")
+for _,v in ipairs(Fishing.plaques) do
+ table.insert(recipes,{id=v.id,output=v.id,station="bench",cost={[v.fish]=1,wood=4,iron_bar=1}})
+end
+return recipes
 

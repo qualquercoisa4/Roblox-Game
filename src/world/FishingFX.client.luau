@@ -234,6 +234,21 @@ end
 -- The fish lies across the rim. Only nearby pots need a local display.
 local Items=require(RS:WaitForChild("Items"))
 local Art=require(RS:WaitForChild("FishingArt"))
+-- Only the woodwork replicates. Rebuild each nearby catch once per stream.
+local plaques={}
+local function showPlaques(origin)
+ local seen={}
+ for _,board in ipairs(game:GetService("CollectionService"):GetTagged("FishPlaque")) do
+  local p=board:GetAttribute("BuildOrigin")
+  if p and (origin-p).Magnitude<110 then
+   seen[board]=true
+   if not plaques[board] then plaques[board]=Art.mount(board,board:GetAttribute("BuildKind"),board:GetPivot()) end
+  end
+ end
+ for board,model in pairs(plaques) do
+  if not seen[board] then model:Destroy(); plaques[board]=nil end
+ end
+end
 local pots={}
 local nextPot=0
 local function showPots(origin,now)
@@ -316,7 +331,7 @@ Run.Heartbeat:Connect(function(dt)
   else r.live=false end
  end
  elapsed+=dt
- if root and now>=nextPot then nextPot=now+.32; showPots(root.Position,now) end
+ if root and now>=nextPot then nextPot=now+.32; showPots(root.Position,now); showPlaques(root.Position) end
  if root and elapsed>=1/30 then
   if now>=nextSpawn and #shoal<(if UIS.TouchEnabled then 6 else 10) then
    nextSpawn=now+.32

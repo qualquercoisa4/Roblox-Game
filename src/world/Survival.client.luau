@@ -219,7 +219,7 @@ local function renderModelUnsafe(view,id)
  local m=Models.make(kind,true)
  m.Name="IconModel"
  -- Wide face toward the viewer, small yaw reveals thickness, diagonal silhouette.
- local rotation=if Items.Definitions[id].kind=="armor" then CFrame.Angles(math.rad(-8),math.rad(165),0) elseif kind=="anvil" then CFrame.Angles(math.rad(-15),math.rad(155),0) elseif kind=="wood" then CFrame.Angles(math.rad(-12),math.rad(12),math.rad(31)) else CFrame.Angles(math.rad(-8),math.rad(18),math.rad(-34))
+ local rotation=if Items.Definitions[id].mountedFish then CFrame.Angles(-.1,.16,0) elseif Items.Definitions[id].kind=="armor" then CFrame.Angles(math.rad(-8),math.rad(165),0) elseif kind=="anvil" then CFrame.Angles(math.rad(-15),math.rad(155),0) elseif kind=="wood" then CFrame.Angles(math.rad(-12),math.rad(12),math.rad(31)) else CFrame.Angles(math.rad(-8),math.rad(18),math.rad(-34))
  m:PivotTo(rotation)
  m.Parent=view
  local cam=Instance.new("Camera"); cam.FieldOfView=34; cam.Parent=view; view.CurrentCamera=cam
@@ -1164,7 +1164,7 @@ Run.RenderStepped:Connect(function()
     if preview:GetAttribute("SupportPreview")~=signature then BuildRules.extendFoundation(preview,c,player:GetAttribute("WildsLayer") or "surface"); preview:SetAttribute("SupportPreview",signature) end
    else preview:SetAttribute("SupportPreview",nil); for _,p in ipairs(preview:GetChildren()) do if p.Name=="FoundationExtension" then p:Destroy() end end end
   end
-  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; if variant then local original=p:GetAttribute("PreviewFinish"); if not original then original=p.Color; p:SetAttribute("PreviewFinish",original) end; p.Color=if c then original else Color3.fromRGB(216,84,73) else p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end end
+  for _,p in ipairs(preview:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Transparency=.47; if variant or Items.Definitions[kind].mountedFish then local original=p:GetAttribute("PreviewFinish"); if not original then original=p.Color; p:SetAttribute("PreviewFinish",original) end; p.Color=if c then original else Color3.fromRGB(216,84,73) else p.Color=if c then Color3.fromRGB(85,202,114) else Color3.fromRGB(216,84,73) end end end
  end
 end)
 local foodButton=button(gui,"Usar [F]",UDim2.new(1,-116,1,-152),UDim2.fromOffset(104,38)); foodButton.Visible=false

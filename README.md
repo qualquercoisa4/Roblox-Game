@@ -1,3 +1,9 @@
+# 0.1.97 — Wall-mounted fish trophies
+
+- Craft any of the 28 raw fish with four wood and one iron bar at the bench. The resulting trophy inherits the fish's rarity and mounts like a painting on either face of a wood or stone wall.
+- Each walnut plaque has iron straps, colored inlays and one to four diamond studs. The client fits the original 3D fish to the plaque and displays nearby catches.
+- Crafting and wall placement checks passed for every species. The existing crypt encounter fixture still fails on its missing service mock. In-game visuals and mobile performance need review.
+
 # 0.1.96 — Fish silhouettes and meals
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52046763204) confirmed for commit `08e8acb`. Lobby version 82 and survival version 98. Production unchanged.

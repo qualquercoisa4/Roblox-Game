@@ -163,6 +163,10 @@ local function spawn(id,e,placed)
  end end
  if Shapes.canonical(e.kind)=="wood_wall" then wallCollider(m) end
  if e.kind=="painting_landscape" and e.paintingPixels then local canvas=m:FindFirstChild("Canvas"); if canvas then canvas:SetAttribute("PaintingPixels",e.paintingPixels) end end
+ if e.kind:match("^trophy_fish_") then
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+  m:AddTag("FishPlaque")
+ end
  if e.kind=="antique_clock" then
   m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
   m:AddTag("WildsClock")

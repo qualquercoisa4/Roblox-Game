@@ -204,7 +204,8 @@ local ranks={
 }
 local fishRanks={1,3,4,5}
 for id,d in pairs(Items.Definitions) do
- if d.fish then d.rarity=fishRanks[d.tierFish]
+ if d.mountedFish then d.rarity=fishRanks[Items.Definitions[d.mountedFish].tierFish]
+ elseif d.fish then d.rarity=fishRanks[d.tierFish]
  elseif Fishing.weapons[id] then d.rarity=5
  elseif d.kind=="armor" then d.rarity=if id:match("^iron_") or id:match("^scrap_") then 2 else 3
  else d.rarity=d.rarity or 1 end

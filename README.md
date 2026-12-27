@@ -1,5 +1,6 @@
 # 0.1.94 — Fishing weapon effects, river plants and item rarity
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52043577277) confirmed for commit `e1a3383`. Lobby version 80 and survival version 96. Production unchanged.
 - Piranha daggers now slash with both hands. Spears and tridents trace their thrusts, the fossil maul sends out an amber impact ring, and the bow and staff have distinct projectile trails.
 - River plants vary by depth and biome. Shallows have cattails, floating lily clusters have layered flowers, and submerged grasses sway. Local rendering stays capped on mobile and desktop.
 - All 444 item definitions have one of six rarities. Item names use the shared palette across inventory, crafting, shops, pickups and the Atelier. Tooltips also spell out the rarity.

@@ -21,8 +21,6 @@ end
 local V=Vector3.new
 local SCALE=30.25/19.25
 local HP={1100,1650,2200,3300}
-local DM={pursuit=30,slam=55,direct=64,roll=45,spit=28,charge=52,grab=38}
-local DM_SCALE={.60,1,1.15,1.30}
 local data,dirty,live,allowed,loot,e,folder
 local shots={}
 local rng=Random.new()
@@ -161,7 +159,7 @@ local function hurt(v,kind,at,knock)
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={e.model,v.c}; q.RespectCanCollide=true; q.IgnoreWater=true
   local origin=at+V(0,2,0); local d=v.root.Position-origin
   if d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
-  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65); v.h:TakeDamage(math.floor(DM[kind]*DM_SCALE[e.rank]+.5)); return true
+  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65); v.h:TakeDamage(Combat.kingDamage(kind,e.rank)); return true
  end
  if not v or not v.root.Parent or v.p.Character~=v.c or v.h.Health<=0 or not allowed(v.p) or v.p:GetAttribute("WildsGameMode")=="free" then return false end
  if os.clock()<(v.p:GetAttribute("WildsMobHitUntil") or 0) then return false end
@@ -169,7 +167,7 @@ local function hurt(v,kind,at,knock)
  local origin=at+V(0,2,0); local d=v.root.Position-origin
  if kind~="grab" and d.Magnitude>.01 and workspace:Raycast(origin,d,q) then return false end
  v.p:SetAttribute("WildsMobHitUntil",os.clock()+.65)
- local damage=math.floor(DM[kind]*DM_SCALE[e.rank]+.5)
+ local damage=Combat.kingDamage(kind,e.rank)
  local dealt=Combat.damageImpact(v.h,damage,at,knock or 0,(knock or 0)*.6)
  return dealt>0
 end

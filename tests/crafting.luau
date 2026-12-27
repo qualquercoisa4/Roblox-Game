@@ -418,7 +418,7 @@ assert(Combat.plantEligible(20,3,false,false))
 assert(not Combat.plantEligible(20,3,true,false))
 assert(not Combat.plantEligible(25,3,false,false))
 assert(not Combat.plantEligible(10,3,false,true))
-assert(Combat.plantDamage(1)==30 and Combat.afterArmor(30,10,"survivor")==25)
+assert(Combat.plantDamage(1)==30 and Combat.afterArmor(30,10,"survivor")==25.2)
 assert(Items.Bee.Range==28 and Items.Bee.MarkRelease==32 and Items.Bee.Seek==70)
 local hosts=0
 for x=-8,8 do for z=-8,8 do for i=0,3 do for j=0,3 do

@@ -24,10 +24,16 @@ C.Plant={Health=48,Damage=30,Range=24,Speed=12,Contact=1.2,MarkRange=28,MarkRele
 function C.plantEligible(distance,vertical,wet,free)
  return not wet and not free and distance<=C.Plant.Range and math.abs(vertical)<=18
 end
--- Cap mitigation so rapid attacks still matter against heavy gear.
-local divisors={explorer=1.75,survivor=2,relentless=2.25,cataclysm=2.5}
+-- Full heavy armor (25 DEF) absorbs 10, 12, 13.5 or 15 per hit.
+local absorption={explorer=.4,survivor=.48,relentless=.54,cataclysm=.6}
 function C.afterArmor(damage,defense,difficulty)
- return math.max(0,damage*.35,damage-math.max(0,defense)/(divisors[difficulty] or 2))
+ if damage<=0 then return 0 end
+ return math.max(1,damage-math.max(0,defense)*(absorption[difficulty] or absorption.survivor))
+end
+local kingBase={pursuit=36,slam=55,direct=64,roll=45,spit=28,charge=52,grab=42}
+local kingScale={.60,1,1.15,1.30}
+function C.kingDamage(kind,rank)
+ return math.floor(kingBase[kind]*kingScale[rank]+.5)
 end
 function C.enemyDamage(value)
  return value*(if workspace:GetAttribute("KingDefeated") then 1.35 else 1.12)+3

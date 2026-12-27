@@ -2,22 +2,23 @@ local Items=require("../src/shared/Items")
 local Inv=require("../src/shared/Inventory")
 local Food=require("../src/shared/FoodRules")
 local Combat=require("../src/shared/CombatRules")
-for level,absorbed in pairs({explorer=10/1.75,survivor=5,relentless=10/2.25,cataclysm=4}) do
- assert(math.abs(Combat.afterArmor(30,10,level)-(30-absorbed))<1e-6)
- assert(math.abs(Combat.afterArmor(2,10,level)-.7)<1e-6)
- assert(Combat.afterArmor(0,25,level)==0)
-end
 local Difficulty=require("../src/shared/DifficultyRules")
-for _,base in ipairs({2,5,10,15,30,60}) do
- for defense=0,30 do
-  local previous=0
-  for _,mode in ipairs(Difficulty.Order) do
-   local raw=base*Difficulty.get(mode).damage
-   local hit=Combat.afterArmor(raw,defense,mode)
-   assert(hit>previous and hit>=raw*.35 and hit<=raw)
-   previous=hit
+local heavy=Items.gearStats({head="heavy_helmet",chest="heavy_chestplate",legs="heavy_leggings"}).defense
+assert(heavy==25)
+for rank,mode in ipairs(Difficulty.Order) do
+ local absorbed=({10,12,13.5,15})[rank]
+ assert(Combat.afterArmor(30,heavy,mode)==30-absorbed)
+ assert(Combat.afterArmor(10,heavy,mode)==1)
+ assert(Combat.afterArmor(.25,0,mode)==1)
+ assert(Combat.afterArmor(0,heavy,mode)==0 and Combat.afterArmor(-2,heavy,mode)==0)
+ for _,attack in ipairs({"pursuit","slam","direct","roll","spit","charge","grab"}) do
+  local hit=Combat.afterArmor(Combat.kingDamage(attack,rank),heavy,mode)
+  if rank>1 then
+   assert(hit>Combat.afterArmor(Combat.kingDamage(attack,rank-1),heavy,Difficulty.Order[rank-1]))
   end
  end
+ local pursuit=Combat.afterArmor(Combat.kingDamage("pursuit",rank),heavy,mode)
+ assert(math.ceil(200/pursuit)==({17,9,8,7})[rank])
 end
 local a,b=Items.limits(),Items.limits()
 for _,boost in pairs(Items.Boosts) do

@@ -14,6 +14,9 @@ end
 function A.add(p,saved,inventory,cartography)
  local state=Rules.new(saved)
  states[p]=state
+ for _,slot in pairs(inventory and inventory.slots or {}) do
+  if slot and slot.id=="fisher_book" then state.progress.angler_fisher_book=1 end
+ end
  if not workspace:GetAttribute("WildsFreeWorld") then Rules.restoreExtras(state,inventory,cartography) end
  Account.enter(p,state.earned)
  local done={}
@@ -37,6 +40,12 @@ function A.record(p,id,amount)
   end
  end
  if changed then send(p,new) end
+end
+function A.claimBook(p)
+ local state=states[p]
+ if not state or state.progress.angler_fisher_book==1 then return false end
+ state.progress.angler_fisher_book=1
+ return true
 end
 function A.journal(p)
  local seen={fisher_book=true}

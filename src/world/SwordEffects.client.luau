@@ -136,6 +136,7 @@ local function slash(c,hr,held,def,start,aim,side,distance)
  e.side=side or 1
  e.first=own and distance<5.5
  e.dual=def.dual
+ e.thrustReach=def.reach or 7.7
  e.thrust=def.model=="angler_spear" or def.model=="tide_trident" or def.model=="vine_trident"
  e.fork=e.thrust and def.model~="angler_spear"
  e.piranha=def.model=="piranha_daggers"
@@ -193,7 +194,7 @@ local function updateArc(e,now,camera)
  local curve=0
  if e.thrust then
   -- Follow the forward thrust. Only tridents leave a pair of shorter outside streaks.
-  local length=if e.first then 2.9 else 7.7
+  local length=if e.first then 2.9 else e.thrustReach
   e.node.CFrame=if e.first then camera.CFrame*CFrame.new(.3,-.42,-1)
    else CFrame.lookAt(e.root.Position+V(0,.33,0),e.root.Position+V(0,.33,0)+e.dir)
   local function point(progress,x)

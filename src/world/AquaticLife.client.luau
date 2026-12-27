@@ -242,7 +242,36 @@ local function sealPup()
  local function oval(pos,size,tint,detail)
   G.ellipsoid(m,C(pos),size,hex(tint),detail or 6,if detail then 5 else 3,.045)
  end
- oval(V(0,-.88,.21),V(1.65,1.8,1.44),"9AABBC",8)
+ -- A continuous piebald coat, from the neck to the caudal peduncle.
+ local last,limbs=nil,{}
+ for _,ring in ipairs({{0,-.32,.68,.55},{.57,-.53,.94,.92},{1.35,-.65,1,.88},{2.12,-.72,.81,.71},{2.83,-.73,.43,.42},{3.18,-.69,.22,.22}}) do
+  local row={}
+  for i=0,9 do
+   local angle=i*math.pi/5
+   row[i]=V(math.sin(angle)*ring[3],ring[2]+math.cos(angle)*ring[4],ring[1])
+  end
+  if last then
+   for i=0,9 do
+    local j=(i+1)%10
+    local col=hex(if i>=3 and i<=6 then "FFF3DB" elseif i==2 or i==7 then "C3D4DB" else "90AABD")
+    G.triangle(m,last[i],row[i],row[j],col)
+    G.triangle(m,last[i],row[j],last[j],col:Lerp(hex("647E95"),.08))
+   end
+  end
+  last=row
+ end
+ for _,side in ipairs({-1,1}) do
+  for i=1,3 do
+   oval(V(side*(.39+.09*(i%2)),.31-.105*i,.45+i*.45),V(.19,.12,.32),"708BA3")
+  end
+  for _,rear in ipairs({false,true}) do
+   local joint=if rear then V(.12*side,-.69,3) else V(.71*side,-.52,.64)
+   local fin=Instance.new("Model"); fin.Parent=m
+   local angle=side*(if rear then .52 else .83)
+   G.ellipsoid(fin,C(joint)*A(0,angle,0)*C(0,0,.56),V(.63,.28,1.56),hex("68879E"),7,4,.04)
+   fin.WorldPivot=C(joint); table.insert(limbs,{fin,joint,side,rear})
+  end
+ end
  oval(V(0,0,0),V(2.04,1.71,1.82),"D6E1DF",10)
  for _,s in ipairs({-1,1}) do
   oval(V(s*.215,-.19,-.77),V(.63,.48,.42),"FFF3DB")
@@ -262,7 +291,7 @@ local function sealPup()
  oval(V(0,-.092,-.987),V(.31,.19,.165),"263242")
  stem(m,V(0,-.12,-1),V(0,-.2,-1),.025,hex("413E47"))
  m.WorldPivot=C(); m.Parent=workspace
- return {model=m,eyes=eyes}
+ return {model=m,eyes=eyes,limbs=limbs}
 end
 local seals={}
 local scanAt=0
@@ -296,9 +325,14 @@ Run.Heartbeat:Connect(function(dt)
   v.rise=math.clamp((v.rise or 0)+dt*(if v.hide then -2.6 else 1.45),0,1)
   if v.rise==0 or not pool.Parent then v.model:Destroy(); seals[pool]=nil; continue end
   local lift=v.rise*v.rise*(3-2*v.rise)
-  local at=pool.Position-pool:GetAttribute("IceExit")*1.85+V(0,-2+lift*2.54+.07*math.sin(t*3),0)
-  local frame=CFrame.lookAt(at,V(pool.Position.X,at.Y,pool.Position.Z))*A(-.12,.54*math.sin(t*1.1),.18*math.sin(t*2))
+  local exit=pool:GetAttribute("IceExit")
+  local at=pool.Position+exit*(1.12+.39*math.sin(t*1.3))+V(0,-2.8+lift*3.59+.083*math.sin(t*3),0)
+  local frame=CFrame.lookAlong(at,exit)*A(-.015+.045*math.sin(t*3)-.38*(1-lift),.64*math.sin(t*1.1),.095*math.sin(t*2))
   v.model:PivotTo(frame)
+  for _,limb in ipairs(v.limbs) do
+   local beat=math.sin(t*4.2+limb[3]*.54)
+   limb[1]:PivotTo(frame*C(limb[2])*A(.19*beat,if limb[4] then .26*beat else .32*beat*limb[3],0))
+  end
   local blink=t%3.7<.14
   if v.blink~=blink then
    v.blink=blink

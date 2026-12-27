@@ -22,7 +22,7 @@ local Models=require(RS:WaitForChild("ItemModels"))
 local Lang=require(RS:WaitForChild("Language"))
 local SFX=require(RS:WaitForChild("WildsSFX"))
 local C={shade=UI.ink,base=UI.paper,panel=UI.recess,edge=UI.edge,gold=UI.brass,text=UI.cream,muted=UI.muted,green=Color3.fromRGB(172,216,132)}
-local gui=Instance.new("ScreenGui"); gui.Name="RecipeBook"; gui.ResetOnSpawn=false; gui.DisplayOrder=55; gui.IgnoreGuiInset=false; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
+local gui=Instance.new("ScreenGui"); gui.Name="RecipeBook"; gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; gui.ResetOnSpawn=false; gui.DisplayOrder=55; gui.IgnoreGuiInset=false; gui.Enabled=false; gui.Parent=player:WaitForChild("PlayerGui")
 local function round(o)
  UI.square(o)
 end
@@ -142,10 +142,25 @@ pageName.TextXAlignment=Enum.TextXAlignment.Center
 local prev=button(journal,"◀",UDim2.fromOffset(3,1),UDim2.new(.15,0,0,32))
 local nextPage=button(journal,"▶",UDim2.new(.85,-3,0,1),UDim2.new(.15,0,0,32))
 local grid=frame(journal,"Catches",UDim2.fromOffset(3,37),UDim2.new(1,-6,1,-40),C.panel)
+local ink=Color3.fromHex("513724")
+local paper=Color3.fromHex("F5E6BE")
+journal.BackgroundColor3=Color3.fromHex("623D2D")
+prev.BackgroundColor3=ink; nextPage.BackgroundColor3=ink
+pageName.Font=UI.title
+local function wash(o,colors)
+ local keys={}
+ for i,col in ipairs(colors) do table.insert(keys,ColorSequenceKeypoint.new((i-1)/(#colors-1),Color3.fromHex(col))) end
+ local g=Instance.new("UIGradient"); g.Color=ColorSequence.new(keys); g.Parent=o
+ return g
+end
 local page,known=1,{}
 local zones={"Floresta","Praia / Mar","Deserto","Neve","Selva","Cavernas","Cavernas Tropicais","Todos os peixes"}
 local function drawJournal()
  grid:ClearAllChildren()
+ grid.BackgroundColor3=paper
+ wash(grid,{"D8BC92","FFFFFF","FFFFFF","F6DDAB","BD9665","F6DDAB","FFFFFF","FFFFFF","D8BC92"})
+ local spine=frame(grid,"Binding",UDim2.new(.5,-1,0,0),UDim2.new(0,2,1,0),ink)
+ spine.BackgroundTransparency=.62
  local all=page==#zones
  local cols=if all then 7 else 4
  local rows=if all then 4 else 2
@@ -155,9 +170,11 @@ local function drawJournal()
   if visible then found+=1 end
   local x,y=total%cols,math.floor(total/cols)
   total+=1
-  local tile=frame(grid,id,UDim2.new(x/cols,2,y/rows,2),UDim2.new(1/cols,-4,1/rows,-4),if visible then Color3.fromHex("E7D2A1") else Color3.fromHex("AA997A"))
+  local tile=frame(grid,id,UDim2.new(x/cols,5,y/rows,5),UDim2.new(1/cols,-10,1/rows,-10),if visible then Color3.fromHex("FFF5D5") else Color3.fromHex("D6C29C"))
+  tile.BackgroundTransparency=.38
+  local border=Instance.new("UIStroke"); border.Color=Color3.fromHex("B08B51"); border.Transparency=.48; border.Parent=tile
   local d=Items.Definitions[id]
-  local cap=label(tile,if visible then Lang.text(d.name) else "???",UDim2.fromScale(.025,.74),UDim2.fromScale(.95,.23),14,C.shade)
+  local cap=label(tile,if visible then Lang.text(d.name) else "???",UDim2.fromScale(.025,.74),UDim2.fromScale(.95,.23),14,ink); cap.Font=UI.title
   cap.TextXAlignment=Enum.TextXAlignment.Center; cap.TextScaled=true
   local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=16; limit.Parent=cap
   local view=Instance.new("ViewportFrame")
@@ -193,8 +210,53 @@ local function drawJournal()
  pageName.Text=page.." / "..#zones.."    "..Lang.text(zones[page]).."    "..found.."/"..total
  pageName.TextScaled=true
 end
+local turn
+local function finishTurn()
+ if not turn then return end
+ turn.connection:Disconnect(); turn.layer:Destroy(); turn=nil
+end
 local function flip(step)
+ if turn or not journal.Visible then return end
+ if game:GetService("GuiService").ReducedMotionEnabled then
+  page=(page-1+step)%#zones+1; SFX.play("select"); drawJournal(); return
+ end
+ local old=grid
+ grid=frame(journal,"Catches",old.Position,old.Size,paper)
+ local layer=frame(journal,"PageTurn",old.Position,old.Size,paper)
+ layer.BackgroundTransparency=1; layer.ZIndex=5; layer.ClipsDescendants=true
+ local clip=frame(layer,"Leaf",UDim2.new(),UDim2.fromScale(1,1),paper)
+ clip.ClipsDescendants=true
+ old.Parent=clip; old.Size=UDim2.fromOffset(layer.AbsoluteSize.X,layer.AbsoluteSize.Y)
+ local edge=if step>0 then 0 else 1
+ old.AnchorPoint=Vector2.new(edge,0); old.Position=UDim2.fromScale(edge,0)
+ clip.AnchorPoint=old.AnchorPoint; clip.Position=old.Position
+ local shade=frame(layer,"CastShadow",UDim2.new(),UDim2.fromScale(.16,1),ink)
+ local shadow=Instance.new("UIGradient"); shadow.Transparency=NumberSequence.new(0,1); shadow.Rotation=if step>0 then 0 else 180; shadow.Parent=shade
+ local curl=frame(layer,"Verso",UDim2.new(),UDim2.new(),Color3.new(1,1,1))
+ local light=wash(curl,{"A17B53","EFD5A2","FFFAE1","FFF4CB","D3AD76"})
+ if step<0 then light.Rotation=180 end
+ local trim=frame(curl,"Gilt",UDim2.fromScale(if step>0 then .88 else .12,0),UDim2.new(0,1,1,0),Color3.fromHex("BE904F"))
+ trim.BackgroundTransparency=.4
+ local oldName=pageName.Text
  page=(page-1+step)%#zones+1; SFX.play("select"); drawJournal()
+ local newName=pageName.Text; pageName.Text=oldName
+ local elapsed=0
+ turn={layer=layer}
+ turn.connection=game:GetService("RunService").RenderStepped:Connect(function(dt)
+  elapsed+=dt
+  local t=math.min(1,elapsed/.56)
+  local sweep=.5-.5*math.cos(t*math.pi)
+  local lift=math.sin(sweep*math.pi)
+  local x=if step>0 then 1-sweep else sweep
+  clip.Size=UDim2.fromScale(1-sweep,1)
+  curl.Size=UDim2.fromScale(.24*lift,1.16); curl.AnchorPoint=Vector2.new(.5,.5)
+  curl.Position=UDim2.fromScale(x,.5); curl.Rotation=step*5*lift*(1-2*sweep)
+  light.Offset=Vector2.new(step*(sweep-.5)*.32,0)
+  shade.AnchorPoint=Vector2.new(edge,0); shade.Position=UDim2.fromScale(x,0)
+  shade.BackgroundTransparency=1-.52*lift
+  if t>=.5 then pageName.Text=newName end
+  if t>=1 then finishTurn() end
+ end)
 end
 prev.Activated:Connect(function() flip(-1) end)
 nextPage.Activated:Connect(function() flip(1) end)
@@ -203,7 +265,7 @@ local function allowed()
 end
 local function shut()
  if not gui.Enabled then return end
- grid:ClearAllChildren(); journal.Visible=false
+ finishTurn(); grid:ClearAllChildren(); journal.Visible=false
  gui.Enabled=false; player:SetAttribute("WildsRecipeGuideOpen",false); player:SetAttribute("WildsInventoryOpen",false); SFX.play("bagClose")
  clear(materials); clear(results); clear(ingredients); materialButtons={}; resultButtons={}; chosen=nil; selectedRecipe=nil
 end

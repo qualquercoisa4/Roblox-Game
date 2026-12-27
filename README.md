@@ -1,3 +1,11 @@
+# 0.1.101 — Fishing arsenal, sea guardian and turning pages
+
+- The Angler’s Book now turns in both directions, with a shaded fold, gilded trim and reduced-motion support. The first book award retires its bonus roll per player in that world. Existing books in inventory seed the saved flag.
+- Harp seals surface with a tapered spotted body, paddling foreflippers and a paired swimming tail.
+- Forward thrusts, two trident fish, a line of seven fossil spires, three glacial arrows per ammunition unit with a half-second slow, piranha bites and three descending orbs with 150% combined base damage. Server simulation controls impacts.
+- Leviathan's Scroll inherits the old tropical cave trident ID. The guardian marks targets, fires bolts and can lift and throw small ground enemies into others.
+- Private Devlog only. Local Luau compilation, both Rojo builds and fishing suites checked. Live Studio visuals and mobile performance remain unverified.
+
 # 0.1.100 — Ice fishing and the Angler’s Book
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52117750357) confirmed for commit `d4f7f02`. Lobby version 86 and survival version 102.

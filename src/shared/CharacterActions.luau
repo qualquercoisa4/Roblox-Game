@@ -481,7 +481,7 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   return
  end
  local bow=maul
- if bow and (heldKind=="bee_scroll" or heldKind=="dead_grimoire" or heldKind=="autoseeder") then
+ if bow and (heldKind=="bee_scroll" or heldKind=="vine_trident" or heldKind=="dead_grimoire" or heldKind=="autoseeder") then
   local at=c:GetAttribute("WildsBeeCastAt"); local t=if type(at)=="number" then workspace:GetServerTimeNow()-at else 10
   local charge=if t>=0 and t<.55 then ease(t/.11)*(1-ease((t-.22)/.33)) else 0
   local send=if t>=0 and t<.55 then ease((t-.10)/.10)*(1-ease((t-.27)/.28)) else 0

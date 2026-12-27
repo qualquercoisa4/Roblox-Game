@@ -253,6 +253,7 @@ end
 Art.trophy=trophy
 
 local variants={
+ vine_trident={"bee_scroll","163A61","59E2FA"},
  fossil_maul={"abissalite_maul","805338","E7D3A4"},
  piranha_daggers={"iron_daggers","9B3038","F9E9D5"},
  glacial_bow={"wood_bow","2865AD","93F8FF"},
@@ -268,6 +269,11 @@ function Art.make(kind,icon,make)
    if p:IsA("BasePart") then
     local bright=p.Material==Enum.Material.Neon or p.Color.G>.56 or p.Name=="ReinforcedTip"
     p.Color=hex(variant[if bright then 3 else 2])
+    if kind=="vine_trident" then
+     if p.Name=="Pages" then p.Color=hex("E4C994")
+     elseif p.Name=="Binding" then p.Color=hex("B68943")
+     elseif p.Name=="Rune" then p.Size*=V(.86,.98,1); p.CFrame*=CFrame.Angles(0,0,math.sign(p.Position.X)*.32) end
+    end
     if p.Name=="BowLimb" then p.Material=Enum.Material.Glass end
     if p.Name=="DaggerBlade" then
      for i=1,3 do piece(m,"Fang",V(.21,.21,.09),p.CFrame*C(.15,.47-i*.23,0)*CFrame.Angles(0,0,.78),pearl) end

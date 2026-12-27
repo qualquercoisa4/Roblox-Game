@@ -110,7 +110,7 @@ function B.soulHit(model,amount,p)
  end
  return false
 end
-function B.strike(p,origin,forward,reach,vertical)
+function B.strike(p,origin,forward,reach,vertical,item)
  if layer(p)~="surface" then return false end
  local c,hr=get(p); if not hr then return false end
  local q=params(c); local flatForward=Vector3.new(forward.X,0,forward.Z)
@@ -119,6 +119,7 @@ function B.strike(p,origin,forward,reach,vertical)
  for i=#wild,1,-1 do
   local e=wild[i]; local d=e.pos-origin; local flat=Vector3.new(d.X,0,d.Z)
   local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
+  if (item=="angler_spear" or item=="tide_trident") and (flat:Dot(flatForward)<=0 or flat:Cross(flatForward).Magnitude>1.65) then continue end
   if Combat.contains(flat.Magnitude,d.Y,dot,reach,vertical) and clear(origin,e.pos,q) then
    table.remove(wild,i); if soulCapture then soulCapture(p,"bee",e.pos) end; finishSwarm(e,q); hit=true
   end
@@ -132,14 +133,25 @@ local function unmark(e)
  if e.highlight then e.highlight:Destroy(); e.highlight=nil end
  e.mark=nil
 end
+-- Preserve a safe landing if the owner swaps weapons or the path closes.
+local function release(e)
+ local grab=e.grab
+ if not grab then return end
+ e.grab=nil
+ if grab.mob.root.Parent then
+  grab.mob.root.CFrame=grab.start
+  if grab.mob.rootedUntil==grab.lock then grab.mob.rootedUntil=nil end
+ end
+end
 local function dismissExtra(e)
- if e and e.second then e.second.model:Destroy();e.second=nil end
+ if e.extra then release(e.extra) end
+ if e and e.second then release(e.second); e.second.model:Destroy();e.second=nil end
 
  if e and e.extra then e.extra.model:Destroy(); e.extra=nil end
 end
 local function dismiss(p)
  local e=summoned[p]; if not e then return end
- dismissExtra(e); unmark(e); e.model:Destroy(); summoned[p]=nil
+ release(e); dismissExtra(e); unmark(e); e.model:Destroy(); summoned[p]=nil
 end
 local function hostile(e)
  return e.kind~="hare" and e.kind~="penguin"
@@ -147,14 +159,22 @@ end
 local function valid(m,ownerLayer,origin,range)
  local e=Creatures.targets()[m]; return e and e.hp>0 and not e.invulnerable and e.root.Parent and e.layer==ownerLayer and (e.root.Position-origin).Magnitude<=range and hostile(e) and e or nil
 end
-function B.cast(p,target,aim)
+local function summon(at,p,weapon)
+ if weapon~="vine_trident" then return makeBee(at,true,p) end
+ local m=Instance.new("Model"); m.Name="Leviathan"; m:SetAttribute("OwnerUserId",p.UserId)
+ m.PrimaryPart=part(m,"LeviathanCore",Vector3.new(2,2,3),CFrame.new(at),Color3.new(),Enum.Material.SmoothPlastic,nil,1)
+ m.Parent=folder; game:GetService("CollectionService"):AddTag(m,"WildsLeviathan")
+ return m
+end
+function B.cast(p,target,aim,weapon)
+ weapon=weapon or "bee_scroll"
  local c,hr=get(p); if not hr or not canUse(p) then return false end
  local origin=hr.Position+Vector3.new(0,1.0,0); local ownerLayer=layer(p); local q=params(c)
  local e=summoned[p]
- if e and (e.char~=c or e.layer~=ownerLayer) then dismiss(p); e=nil end
+ if e and (e.char~=c or e.layer~=ownerLayer or e.weapon~=weapon) then dismiss(p); e=nil end
  if not e then
   local pos=origin+hr.CFrame.RightVector*2+Vector3.new(0,1,0); if not clear(origin,pos,q) then pos=origin end
-  e={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=ownerLayer,nextAttack=0,age=0,serial=0}; summoned[p]=e
+  e={weapon=weapon,model=summon(pos,p,weapon),pos=pos,large=true,char=c,layer=ownerLayer,nextAttack=0,age=0,serial=0}; summoned[p]=e
  end
  local chosen=nil; local direct=valid(target,ownerLayer,origin,cfg.Range)
  if direct and (direct.root.Position-origin).Magnitude>.01 and unit(direct.root.Position-origin):Dot(aim)>.82 and clear(origin,direct.root.Position,q) then chosen=target end
@@ -177,7 +197,10 @@ function B.cast(p,target,aim)
   local beam=Instance.new("Beam"); beam.Name="BeeMarkBeam"; beam.Attachment0=a; beam.Attachment1=b; beam.Width0=.10; beam.Width1=.21; beam.FaceCamera=true; beam.LightEmission=1; beam.Color=ColorSequence.new(Color3.fromRGB(255,226,98),Color3.fromRGB(242,157,26)); beam.Transparency=NumberSequence.new(.18); beam.Parent=from
   local hi=Instance.new("Highlight"); hi.Name="BeeMarked"; hi.Adornee=chosen; hi.DepthMode=Enum.HighlightDepthMode.Occluded; hi.FillColor=Color3.fromRGB(255,178,35); hi.FillTransparency=.82; hi.OutlineColor=Color3.fromRGB(255,218,81); hi.Parent=e.model
   e.beam=beam; e.a0=a; e.a1=b; e.highlight=hi
-  Achievements.record(p,"bee_mark")
+  if weapon=="vine_trident" then
+   hi.FillColor=Color3.fromHex("358AB7"); hi.OutlineColor=Color3.fromHex("76FCF2")
+   beam.Color=ColorSequence.new(hi.FillColor,hi.OutlineColor)
+  else Achievements.record(p,"bee_mark") end
  end
  c:SetAttribute("WildsBeeCastAt",workspace:GetServerTimeNow()); return true
 end
@@ -185,8 +208,8 @@ local function damageMob(p,e,m,base,at)
  local v=Creatures.targets()[m]; if not v or v.hp<=0 or v.layer~=e.layer then return end
  local damage=base*(if e.mark==m then cfg.MarkMultiplier else 1)
  local before=v.hp; local hitAt=v.root.Position
- if Creatures.hit(m,damage,at,p,"bee_scroll") then
-  Achievements.record(p,"bee_hit")
+ if Creatures.hit(m,damage,at,p,e.weapon or "bee_scroll") then
+  if e.weapon~="vine_trident" then Achievements.record(p,"bee_hit") end
   feedback(p,{{at=hitAt,amount=math.min(before,damage),dead=before<=damage,kind=v.kind}})
  end
 end
@@ -194,7 +217,44 @@ local function shot(e,p,target)
  local v=Creatures.targets()[target]; if not v or not v.root.Parent then return end
  local d=v.root.Position-e.pos; if d.Magnitude<.1 then return end
  local m=part(folder,"BeeStingerProjectile",Vector3.new(.15,.15,.8),CFrame.lookAt(e.pos,e.pos+d),Color3.fromRGB(255,205,50),Enum.Material.Neon)
+ if e.weapon=="vine_trident" then m.Color=Color3.fromHex("75EEFF"); m.Size=Vector3.new(.38,.38,1.35) end
  table.insert(shots,{p=p,e=e,target=target,part=m,pos=e.pos,dir=d.Unit,life=1.0})
+end
+local portable={boar=true,slime=true,cave_slime=true,abyss_slime=true,skeleton=true,frozen_skeleton=true}
+local function grab(e,target,v,q,now)
+ if not portable[v.kind] or v.crypt or (v.rootedUntil or 0)>now then return false end
+ local at=v.root.Position
+ local other,best=nil,19
+ for model,mob in pairs(Creatures.targets()) do
+  if model~=target and valid(model,e.layer,at,best) and clear(at,mob.root.Position,q) then
+   other=model; best=(mob.root.Position-at).Magnitude
+  end
+ end
+ if not other then return false end
+ local goal=Creatures.targets()[other].root.Position
+ local ground=workspace:Raycast(goal+Vector3.yAxis,-Vector3.yAxis*10,q)
+ if not ground or ground.Normal.Y<.6 or math.abs(ground.Position.Y-v.feet.Y)>4 then return false end
+ local landing=ground.Position+Vector3.yAxis*v.root.Size.Y*.5
+ v.rootedUntil=now+.85
+ e.grab={target=target,mob=v,other=other,start=v.root.CFrame,landing=landing,lock=v.rootedUntil,time=now}
+ return true
+end
+local function toss(e,p,dt,q,now)
+ local g=e.grab; local v=g.mob
+ if now>g.lock or not valid(g.target,e.layer,e.pos,36) then release(e); return end
+ local t=math.clamp((now-g.time)/.64,0,1)
+ local f=math.max(0,(t-.35)/.65)
+ local at=g.start.Position:Lerp(g.landing,f)+Vector3.yAxis*(3*math.min(1,t/.35)*(1-f)+3*math.sin(f*math.pi))
+ local step=at-v.root.Position
+ if step.Magnitude>.001 and workspace:Blockcast(v.root.CFrame,v.root.Size*.72,step,q) then release(e); return end
+ v.root.CFrame=CFrame.new(at)*g.start.Rotation
+ fly(e,if f==0 then at+Vector3.yAxis*1.4 else g.landing+Vector3.yAxis*3,32,dt,q)
+ if t<1 then return end
+ g.start=v.root.CFrame; v.feet=at-Vector3.yAxis*v.root.Size.Y*.5
+ release(e)
+ local other=valid(g.other,e.layer,at,4.5)
+ if other and clear(at,other.root.Position,q) then damageMob(p,e,g.other,Items.Definitions.vine_trident.damage,at) end
+ damageMob(p,e,g.target,cfg.ChargeDamage,at)
 end
 function B.tick(dt,contexts)
  local now=os.clock()
@@ -235,6 +295,7 @@ function B.tick(dt,contexts)
  end
  local function tickBee(p,e,c,hr)
   e.age+=dt; local q=params(c); local origin=hr.Position
+  if e.grab then toss(e,p,dt,q,now); return end
   local marked=e.mark and valid(e.mark,e.layer,origin,cfg.MarkRelease)
   if e.mark and (not marked or not e.a0 or not e.a0.Parent) then unmark(e); marked=nil end
   local target=if marked then e.mark else nil; local v=marked
@@ -256,7 +317,8 @@ function B.tick(dt,contexts)
    local approach=at+Vector3.new(0,if e.bonus then 1.4 else 0,0)
    fly(e,approach,50,dt,q)
    if (e.pos-at).Magnitude<=math.max(2.3,v.root.Size.Magnitude*.32) and clear(e.pos,at,q) then
-    damageMob(p,e,target,cfg.ChargeDamage,e.pos); e.charge=nil; e.nextAttack=now+cfg.AttackInterval
+    if e.weapon~="vine_trident" or not grab(e,target,v,q,now) then damageMob(p,e,target,cfg.ChargeDamage,e.pos) end
+    e.charge=nil; e.nextAttack=now+cfg.AttackInterval
    elseif now>e.chargeUntil then e.charge=nil; e.nextAttack=now+.25 end
   else
    local phase=if e.third then math.pi*.5 elseif e.bonus then math.pi else 0
@@ -271,13 +333,13 @@ function B.tick(dt,contexts)
  end
  for p,e in pairs(summoned) do
   local ctx=contexts[p]; local c,hr=get(p); local slot=ctx and ctx.inventory.slots[ctx.inventory.selected]
-  if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~="bee_scroll" or not canUse(p) then dismiss(p); continue end
+  if not hr or c~=e.char or layer(p)~=e.layer or not slot or slot.id~=e.weapon or not canUse(p) then dismiss(p); continue end
   if (c:GetAttribute("WildsExtraMinions") or 0)>1 then
-   if not e.second then local pos=hr.Position-hr.CFrame.LookVector*5+Vector3.new(0,3,0); e.second={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true,third=true} end
+   if not e.second then local pos=hr.Position-hr.CFrame.LookVector*5+Vector3.new(0,3,0); e.second={weapon=e.weapon,model=summon(pos,p,e.weapon),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true,third=true} end
    tickBee(p,e.second,c,hr)
-  elseif e.second then e.second.model:Destroy();e.second=nil end
+  elseif e.second then release(e.second); e.second.model:Destroy();e.second=nil end
   if (c:GetAttribute("WildsExtraMinions") or 0)>0 then
-   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={model=makeBee(pos,true,p),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
+   if not e.extra then local pos=hr.Position-hr.CFrame.RightVector*3+Vector3.new(0,3,0); e.extra={weapon=e.weapon,model=summon(pos,p,e.weapon),pos=pos,large=true,char=c,layer=e.layer,nextAttack=now+.4,age=e.age,serial=1,bonus=true} end
    tickBee(p,e.extra,c,hr)
   else dismissExtra(e) end
   tickBee(p,e,c,hr)
@@ -298,7 +360,7 @@ function B.tick(dt,contexts)
    if not clear(s.pos,to,q) then dead=true
    elseif v and v.hp>0 and v.layer==s.e.layer then
     local off=v.root.Position-s.pos; local t=math.clamp(off:Dot(s.dir),0,delta.Magnitude)
-    if (off-s.dir*t).Magnitude<=math.max(1.2,v.root.Size.Magnitude*.38) then damageMob(s.p,s.e,s.target,cfg.StingerDamage,s.pos); dead=true end
+    if (off-s.dir*t).Magnitude<=math.max(1.2,v.root.Size.Magnitude*.38) then damageMob(s.p,s.e,s.target,if s.e.weapon=="vine_trident" then Items.Definitions.vine_trident.damage else cfg.StingerDamage,s.pos); dead=true end
    end
    s.pos=to; s.part.CFrame=CFrame.lookAt(to,to+s.dir)
   end

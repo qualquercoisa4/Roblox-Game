@@ -383,3 +383,124 @@ Run.Heartbeat:Connect(function(dt)
   swim(root.Position,now,math.min(elapsed,.1),people); elapsed=0
  end
 end)
+
+-- Local, non-queryable combat art. The server owns all hit checks.
+local G=require(RS:WaitForChild("FacetedGeometry"))
+local A=CFrame.Angles
+local function nearby(pos)
+ local camera=workspace.CurrentCamera
+ return camera and (camera.CFrame.Position-pos).Magnitude<110
+end
+local function leap(id,start,goal,duration,sign)
+ local fish=Models.make(id,true)
+ local bite=id=="fish_jungle_1"
+ fish:ScaleTo(if bite then .48 else .76)
+ local delta=goal-start
+ local peak=if bite then 1.14 else .56
+ local time=0
+ repeat
+  local t=math.min(1,time/duration)
+  local at=start+delta*t+Vector3.yAxis*(4*t*(1-t)*peak)
+  local tangent=delta+Vector3.yAxis*(4*(1-2*t)*peak)
+  if tangent.Magnitude>.001 then
+   fish:PivotTo(CFrame.lookAlong(at,tangent)*A(0,-math.pi/2+.14*math.sin(13*t),sign*.17))
+  end
+  fish.Parent=workspace
+  time+=Run.Heartbeat:Wait()
+ until time>duration
+ fish:Destroy()
+end
+local function spire(pos,dir,index)
+ local basis=CFrame.lookAlong(pos,dir)
+ for i=-1,1 do
+  local h=if i==0 then 2.8+index*.19 else rng:NextNumber(1.3,2.4)
+  local stone=Instance.new("Model")
+  local peak=V(.08,h,-.62)
+  for j=0,4 do
+   local a=j*math.pi*.4
+   local b=a+math.pi*.4
+   local u=V(math.cos(a),-.24,math.sin(a))
+   local v=V(math.cos(b),-.24,math.sin(b))
+   local col=hex(({"82503C","69453A","976949","AC805B","745049"})[j+1])
+   local a1,b1=u:Lerp(peak,.71),v:Lerp(peak,.71)
+   G.triangle(stone,u,v,a1,col)
+   G.triangle(stone,a1,v,b1,col)
+   G.triangle(stone,a1,b1,peak,col:Lerp(hex("FFE0A7"),.68))
+  end
+  stone.WorldPivot=C()
+  local top=basis*C(i*.85,0,.2*i)*A(0,i*.35,-.37*i)
+  stone:PivotTo(top-Vector3.yAxis*h); stone.Parent=workspace
+  task.spawn(function()
+   local elapsed=0
+   repeat
+    elapsed+=Run.Heartbeat:Wait()
+    local depth=math.max(math.max(0,1-elapsed/.14)^3,math.max(0,(elapsed-.38)/.29)^2)
+    stone:PivotTo(top-Vector3.yAxis*h*depth)
+   until elapsed>.67
+   stone:Destroy()
+  end)
+ end
+end
+remote.OnClientEvent:Connect(function(event,id,a,b,t,sign)
+ if event=="anglerFish" and nearby(a) then leap(id,a,b,t,sign)
+ elseif event=="fossilSpire" and nearby(id) then spire(id,a,b) end
+end)
+
+local function seaDragon()
+ local rig=Instance.new("Model"); rig.Name="TideGuardian"
+ local body={}
+ local navy,teal,foam,gold=hex("173857"),hex("217C91"),hex("88F6EB"),hex("F7CE79")
+ for i=1,7 do
+  local part=Instance.new("Model"); part.Parent=rig
+  local r=1-(i-1)*.126
+  G.ellipsoid(part,C(),V(2*r,1.64*r,if i==1 then 2.17 else 1.82),if i==1 then navy else teal:Lerp(navy,i/8),7,4,.08)
+  G.triangle(part,V(0,.44*r,-.48),V(0,1.46*r,.69),V(0,.39*r,.59),foam)
+  for _,s in ipairs({-1,1}) do
+   G.triangle(part,V(.88*r*s,-.26,-.32),V(.92*r*s,.21,.13),V(.75*r*s,-.1,.64),foam)
+   if i==1 then
+    G.ellipsoid(part,C(.68*s,.09,-.68)*A(0,-s*.45,s*.26),V(.39,.21,.25),foam,5,3,.02)
+    G.triangle(part,V(.45*s,.39,-.49),V(1.33*s,1.39,1.15),V(.89*s,.28,.39),gold)
+    G.triangle(part,V(.65*s,.07,-.81),V(1.62*s,-.63,1.19),V(.74*s,-.46,.21),teal)
+    G.triangle(part,V(.51*s,-.15,-1.28),V(.4*s,-.62,-1.13),V(.31*s,-.13,-1.26),gold)
+   elseif i==2 or i==7 then
+    local tip=if i==2 then V(2.47*s,-.61,1.28) else V(1.18*s,.21,1.7)
+    local fold=V(1.12*r*s,.07,1.36)
+    G.triangle(part,V(.34*r*s,0,-.62),fold,tip,teal)
+    G.triangle(part,V(.23*r*s,0,.43),fold,tip,foam)
+   end
+  end
+  if i==1 then
+   G.ellipsoid(part,C(0,-.16,-.84),V(1.47,.64,1.34),teal,7,4,.05)
+   G.ellipsoid(part,C(0,-.48,-.71),V(1.32,.4,1.26),hex("BCE5D4"),6,3,.04)
+  end
+  part.WorldPivot=C(); body[i]=part
+ end
+ rig.Parent=workspace
+ return {model=rig,body=body}
+end
+local dragons={}
+local collection=game:GetService("CollectionService")
+local scan=0
+Run.Heartbeat:Connect(function(dt)
+ local now=workspace:GetServerTimeNow()
+ if now>scan then
+  scan=now+.32
+  for _,model in ipairs(collection:GetTagged("WildsLeviathan")) do
+   local core=model.PrimaryPart
+   if core and nearby(core.Position) and not dragons[core] then dragons[core]=seaDragon() end
+  end
+ end
+ for core,rig in pairs(dragons) do
+  if not core:IsDescendantOf(workspace) or not nearby(core.Position) then
+   rig.model:Destroy(); dragons[core]=nil; continue
+  end
+  local cf=core.CFrame
+  for i,segment in ipairs(rig.body) do
+   if i>1 then
+    cf*=A(.09*math.cos(now*4-i),.28*math.sin(now*5-i*.85),0)*C(0,0,.99-.04*i)
+   end
+   segment:PivotTo(segment:GetPivot():Lerp(cf,if rig.ready then 1-math.exp(-dt*(34-3*i)) else 1))
+  end
+  rig.ready=true
+ end
+end)

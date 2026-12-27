@@ -368,7 +368,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  end
  local firstHit=e.hp==(m:GetAttribute("MaxHealth") or e.hp)
  e.hp=math.max(0,e.hp-amount); m:SetAttribute("Health",e.hp)
- e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; local frost=weapon=="frost_staff"; if frost then e.frostUntil=os.clock()+.5 elseif e.kind~="abyss_slime" then e.timer=0 end
+ e.flee=5; e.alert=5; e.lastSeen=origin; e.provoked=true; local frost=weapon=="frost_staff" or weapon=="glacial_bow"; if frost then e.frostUntil=os.clock()+.5 elseif e.kind~="abyss_slime" then e.timer=0 end
  if not frost and e.kind=="boar" then e.attacker=attacker; e.anger=8; e.state=if rank==1 then "flee" else "windup"; e.timer=.75; e.flee=0; e.charges=0; if rank==1 then e.goal=e.root.Position+unit(planar(e.root.Position-origin))*28 end end
  local away=unit(planar(e.root.Position-origin))
  local timid=e.kind=="hare" or e.kind=="penguin"

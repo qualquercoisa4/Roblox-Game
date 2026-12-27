@@ -20,13 +20,13 @@ F.waters={
   {"Tetra de Musgo","548E79","D0EE77"},{"Bagre de Jade","178D6F","70DCD0","cat"},{"Enguia de Néon","157B93","40FFD0","eel"},{"Guardião da Gruta","37678C","DEFF76","crest"}},
 }
 F.weapons={
- angler_spear={name="Lança de Pescador",damage=15,impact=.21,reach=11,interval=.68},
- tide_trident={name="Tridente",damage=19,impact=.25,reach=10,interval=.78},
- fossil_maul={name="Marreta Fóssil",damage=24,slam=true},
- glacial_bow={name="Arco Glacial",damage=8,ranged=true},
- piranha_daggers={name="Adagas de Piranha",damage=10,interval=.26,impact=.06,reach=7.4,vertical=5.5,dual=true},
- glow_staff={name="Cajado Luminescente",damage=21,magic=true},
- vine_trident={name="Tridente de Cipós",damage=17,impact=.19,reach=10,interval=.61},
+ angler_spear={description="Estocada longa e estreita para a frente.",name="Lança de Pescador",damage=15,impact=.21,reach=16,vertical=5.5,interval=.68},
+ tide_trident={description="Perfura e dispara dois peixes contra inimigos à frente.",name="Tridente",damage=19,impact=.25,reach=15,vertical=5.5,interval=.78},
+ fossil_maul={description="Ergue uma fileira de rochas a partir do impacto.",name="Marreta Fóssil",damage=24,slam=true},
+ glacial_bow={description="Gasta uma flecha e divide o dano entre três. Cada acerto desacelera por 0,5 s.",name="Arco Glacial",damage=8,ranged=true},
+ piranha_daggers={description="Cada golpe chama piranhas para morder o alvo.",name="Adagas de Piranha",damage=10,interval=.26,impact=.06,reach=7.4,vertical=5.5,dual=true},
+ glow_staff={description="Três orbes caem sobre a mira e dividem 150% do dano.",name="Cajado Luminescente",damage=21,magic=true},
+ vine_trident={description="Marca um alvo e invoca um leviatã que arremessa inimigos uns contra os outros.",name="Leviathan's Scroll",damage=17,summon=true},
 }
 function F.id(zone,tier) return "fish_"..zone.."_"..tier end
 F.plaques={}
@@ -50,7 +50,7 @@ function F.define(defs)
  end
  for id,data in pairs(F.weapons) do
   local d=table.clone(data)
-  d.kind="weapon"; d.model=id; d.max=1; d.description="Arma exclusiva da pesca."
+  d.kind="weapon"; d.model=id; d.max=1; d.description=data.description or "Arma exclusiva da pesca."
   defs[id]=d
  end
  for zone,pool in pairs(F.waters) do

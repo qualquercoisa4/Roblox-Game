@@ -352,7 +352,7 @@ function Items.info(id)
  local d=Items.Definitions[Items.resolve(id)]; if not d then return nil end
  local lines={types[d.kind] or d.kind}
  if d.kind=="weapon" or d.kind=="ammo" then table.insert(lines,"Dano: "..tostring(d.damage or 5)..(if id=="tree_launcher" then " · 1 madeira" elseif d.ranged then " + munição" else "")) end
- if d.slam then table.insert(lines,if id=="stone_maul" then "Onda de choque: repulsão sem dano" else "Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
+ if d.slam and id~="fossil_maul" then table.insert(lines,if id=="stone_maul" then "Onda de choque: repulsão sem dano" else "Onda de choque: "..(if id=="ancestral_fists" then "20" else "12").." de dano") end
  if d.magic then table.insert(lines,if id=="rooter" then "Mana: 10 por uso" elseif id=="frost_staff" then "Mana: 5 por segundo" elseif id=="improvised_staff" then "Mana: 4 por disparo" else "Mana: 5 por disparo") end
  if id=="dead_grimoire" then table.insert(lines,"Esqueleto: 20 HP · 5 dano · renasce em 8 s"); table.insert(lines,"Uma alma espectral ativa") elseif id=="abyss_staff" then table.insert(lines,"1 esfera por espaço · 10 dano por esporo") elseif d.summon then table.insert(lines,if id=="autoseeder" then "Até 3 alvos marcados" else "Investida: 18 de dano"); table.insert(lines,"Alvo marcado: +30% dano da invocação") end
  if id=="frost_staff" then table.insert(lines,"6 disparos/s") elseif d.interval then table.insert(lines,"Intervalo: "..d.interval.." s") end

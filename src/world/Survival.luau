@@ -66,6 +66,8 @@ local function selectPlayer(p)
  return true
 end
 local function send(ack)
+ local ctx=currentContext()
+ if ctx.inventory and not Achievements.hasProgress(ctx.player,"angler_fisher_book") and Inv.amount(ctx.inventory,"fisher_book")>0 then Achievements.claimBook(ctx.player) end
  if currentContext().player and currentContext().player.Parent and currentContext().inventory then remote:FireClient(currentContext().player,"state",currentContext().inventory.slots,currentContext().inventory.selected,currentContext().inventory.revision,ack,currentContext().inventory.gear) end
 end
 local function message(text,id)
@@ -322,6 +324,7 @@ local function pickupTick()
      if c and Inv.rewardEligible(d,target.UserId) and d.discardOwner~=target.UserId and c.layer==layer and (origin-c.pos).Magnitude<=12 then
       local n=Inv.add(Items,c.inv,d.id,d.n)
       if n>0 then
+       if d.id=="fisher_book" then Achievements.claimBook(target) end
        d.n-=n; onDirty()
        changed[target]=changed[target] or {}
        changed[target][d.id]=(changed[target][d.id] or 0)+n
@@ -571,7 +574,7 @@ local function tickArrows(dt)
    if a.p.Parent then
     if mob then local e=Creatures.targets()[mob]; if e and e.layer==a.layer and e.hp>0 then local before=e.hp; if Creatures.hit(mob,a.damage,a.origin,a.p,a.weapon) then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=math.min(before,a.damage),dead=before<=a.damage,kind=e.kind}},a.p.UserId) end end
     elseif other and other~=a.p and workspace:GetAttribute("WorldMode")=="PvP" and other:GetAttribute("WildsLayer")==a.layer and not other:GetAttribute("WildsTransition") then
-     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; Combat.profileImpact(hum,a.damage,a.pos,"arrow",a.v); if hum.Health<before then Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
+     local ch=other.Character; local hum=ch and ch:FindFirstChildOfClass("Humanoid"); if hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" then local before=hum.Health; Combat.profileImpact(hum,a.damage,a.pos,"arrow",a.v); if hum.Health<before then if a.weapon=="glacial_bow" then ch:SetAttribute("WildsFrostUntil",workspace:GetServerTimeNow()+.5) end; Achievements.record(a.p,"bow_hit"); if a.ammo=="arrow_abissalite" then Achievements.record(a.p,"abissalite_arrow_hit") end; remote:FireAllClients("combatHits",{{at=hit.Position,amount=before-hum.Health,dead=hum.Health<=0,kind="player"}},a.p.UserId) end; if hum.Health<=0 then Achievements.record(a.p,"pvp") end end
     end
    end
   end
@@ -610,24 +613,29 @@ local function fireBow(target,aim,preferred)
  currentContext().lastAttack=os.clock()
  task.delay(delayTime,function()
   if not selectPlayer(p) or not usable() or p.Character~=c or p:GetAttribute("WildsTransition") or (p:GetAttribute("WildsLayer") or "surface")~=layer then return end
-  local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows>=100 or not consumeAmmo(p,ammo) then return end
+  local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows+(if bow=="glacial_bow" then 3 else 1)>100 or not consumeAmmo(p,ammo) then return end
   local start=now.Position+Vector3.new(0,1.1,0)
   remote:FireAllClients("sfx","bow",start)
   local part=typeof(target)=="Instance" and target:IsA("Model") and (target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart"))
   local shoot=dir
   if part and part:IsA("BasePart") and part:IsDescendantOf(workspace) then local d=part.Position-start; if d.Magnitude>1 and d.Magnitude<=170 and d.Unit:Dot(dir)>.88 then shoot=d.Unit end end
-  local model=Models.make(ammo); model.Name="FlyingArrow"; model:PivotTo(CFrame.lookAt(start,start+shoot)); model.Parent=workspace
-  if bow=="glacial_bow" then
-   local pp=model.PrimaryPart
-   local a,b=Instance.new("Attachment",pp),Instance.new("Attachment",pp)
-   a.Position=Vector3.new(0,.11,0); b.Position=-a.Position
-   local trail=Instance.new("Trail")
-   trail.Attachment0=a; trail.Attachment1=b; trail.FaceCamera=true
-   trail.Color=ColorSequence.new(Color3.fromHex("EAFFFF"),Color3.fromHex("4596F9"))
-   trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.07,1)
-   trail.LightEmission=.82; trail.Lifetime=.16; trail.Parent=pp
-  elseif ammo=="arrow_abissalite" then local pp=model.PrimaryPart; local a=Instance.new("Attachment"); a.Position=Vector3.new(0,.12,0); a.Parent=pp; local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-.12,0); b.Parent=pp; local t=Instance.new("Trail"); t.Attachment0=a; t.Attachment1=b; t.Color=ColorSequence.new(Color3.fromRGB(92,223,255),Color3.fromRGB(244,90,220)); t.LightEmission=1; t.Lifetime=.24; t.FaceCamera=true; t.WidthScale=NumberSequence.new(1,0); t.Transparency=NumberSequence.new(0,1); t.Parent=pp end
-  table.insert(arrows,{p=p,char=c,layer=layer,model=model,origin=start,pos=start,v=shoot*cfg.Speed,life=cfg.Life,gravity=cfg.Gravity,ammo=ammo,weapon=bow,damage=Items.bowDamage(bow,ammo)})
+  local count=if bow=="glacial_bow" then 3 else 1
+  local axis=shoot
+  for i=1,count do
+   shoot=CFrame.Angles(0,math.rad(3.5*(i-(count+1)/2)),0)*axis
+   local model=Models.make(ammo); model.Name="FlyingArrow"; model:PivotTo(CFrame.lookAt(start,start+shoot)); model.Parent=workspace
+   if bow=="glacial_bow" then
+    local pp=model.PrimaryPart
+    local a,b=Instance.new("Attachment",pp),Instance.new("Attachment",pp)
+    a.Position=Vector3.new(0,.11,0); b.Position=-a.Position
+    local trail=Instance.new("Trail")
+    trail.Attachment0=a; trail.Attachment1=b; trail.FaceCamera=true
+    trail.Color=ColorSequence.new(Color3.fromHex("EAFFFF"),Color3.fromHex("4596F9"))
+    trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.07,1)
+    trail.LightEmission=.82; trail.Lifetime=.16; trail.Parent=pp
+   elseif ammo=="arrow_abissalite" then local pp=model.PrimaryPart; local a=Instance.new("Attachment"); a.Position=Vector3.new(0,.12,0); a.Parent=pp; local b=Instance.new("Attachment"); b.Position=Vector3.new(0,-.12,0); b.Parent=pp; local t=Instance.new("Trail"); t.Attachment0=a; t.Attachment1=b; t.Color=ColorSequence.new(Color3.fromRGB(92,223,255),Color3.fromRGB(244,90,220)); t.LightEmission=1; t.Lifetime=.24; t.FaceCamera=true; t.WidthScale=NumberSequence.new(1,0); t.Transparency=NumberSequence.new(0,1); t.Parent=pp end
+   table.insert(arrows,{p=p,char=c,layer=layer,model=model,origin=start,pos=start,v=shoot*cfg.Speed,life=cfg.Life,gravity=cfg.Gravity,ammo=ammo,weapon=bow,damage=Items.bowDamage(bow,ammo)/count})
+  end
   Achievements.record(p,"bow_shot"); if bow=="wood_crossbow" then Achievements.record(p,"crossbow_shot") end; onDirty(); send()
  end)
 end
@@ -638,7 +646,7 @@ local function manaUpdate(p,ctx)
  if p:GetAttribute("WildsManaUnlocked")~= (ctx.manaUnlocked==true) then p:SetAttribute("WildsManaUnlocked",ctx.manaUnlocked==true) end
 end
 local function magicBurst(at,crystal,unstable,luminous)
- local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if luminous then Color3.fromRGB(91,255,225) elseif unstable then Color3.fromRGB(145,208,239) elseif crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
+ local p=Instance.new("Part"); p.Name=if crystal then "CrystalSlashBurst" else "RubyBurst"; p.Shape=Enum.PartType.Ball; p.Size=Vector3.one*.75; p.Position=at; p.Material=Enum.Material.Neon; p.Color=if luminous then Color3.fromRGB(91,205,255) elseif unstable then Color3.fromRGB(145,208,239) elseif crystal then Color3.fromRGB(128,225,255) else Color3.fromRGB(255,82,146); p.Anchored=true; p.CanQuery=false; p.CanCollide=false; p.CanTouch=false; p.CastShadow=false; p.Parent=workspace
  game:GetService("TweenService"):Create(p,TweenInfo.new(.24),{Size=Vector3.one*(if luminous then 3.4 elseif unstable then 2.1 elseif crystal then 2.4 else 6),Transparency=1}):Play(); game:GetService("Debris"):AddItem(p,.27)
 end
 -- Unstable mana follows a smooth irregular curve; acquire only forward, visible monsters.
@@ -703,7 +711,7 @@ local function tickOrbs(dt)
    if amount>0 then
     a.hits+=1; if not crystal and a.weapon~="abyss_staff" then Achievements.record(a.p,"magic_hit"); if a.hits>=2 then Achievements.record(a.p,"magic_pierce") end end
     remote:FireAllClients("combatHits",{{at=hit.Position,amount=amount,dead=dead,kind=kind}},a.p.UserId)
-    if a.hits>=cfg.Pierce then finish=true; break end
+    if a.weapon=="glow_staff" or a.hits>=cfg.Pierce then finish=true; break end
    end
    if model then table.insert(a.exclude,model); left=math.max(0,left-hit.Distance-.08); pos+=a.dir*.08
    else finish=true; break end
@@ -746,7 +754,7 @@ local function castCrystalSlash(p,c,origin,dir,side)
 end
 local function castMagic(aim)
  local p=currentContext().player; local ctx=contexts[p]; local hr=root(); local c=p.Character; local def,slot=selected()
- if not hr or not c or not def or not def.magic or #orbs>=60 then return end
+ if not hr or not c or not def or not def.magic or #orbs+(if slot.id=="glow_staff" then 3 else 1)>60 then return end
  if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 then return end
  local weapon=slot.id; local unstable=weapon=="improvised_staff"; local cfg=Items.magicConfig(weapon)
  if os.clock()-currentContext().lastAttack<(if weapon=="frost_staff" then (cfg.Interval/useFactor(p)-.025)/mealFactor(contexts[p]) else cfg.Interval/attackFactor(currentContext().player)) then return end
@@ -765,10 +773,33 @@ local function castMagic(aim)
  local trail=Instance.new("Trail"); trail.Attachment0=a; trail.Attachment1=b; trail.Color=if unstable then ColorSequence.new(Color3.fromRGB(187,232,250),Color3.fromRGB(73,150,199)) else ColorSequence.new(Color3.fromRGB(255,175,216),Color3.fromRGB(222,40,108)); trail.Lifetime=if unstable then .23 else .32; trail.FaceCamera=true; trail.LightEmission=1; trail.WidthScale=NumberSequence.new(1,0); trail.Transparency=NumberSequence.new(.1,1); trail.Parent=core
  local light=Instance.new("PointLight"); light.Color=if unstable then Color3.fromRGB(117,185,225) else Color3.fromRGB(255,74,134); light.Range=if unstable then 5 else 12; light.Brightness=if unstable then .45 else 1.5; light.Parent=core
  if weapon=="glow_staff" then
-  m.Name="LagoonPearl"; core.Color=Color3.fromHex("D8FFF1"); core.Size=Vector3.one*.68
-  shell.Color=Color3.fromHex("20D2C1"); shell.Transparency=.68; shell.Size=Vector3.one*1.18
-  trail.Color=ColorSequence.new(core.Color,Color3.fromHex("2199C3")); trail.Lifetime=.19
+  m.Name="LagoonPearl"; core.Size=Vector3.one*.68
+  shell.Transparency=.58; shell.Size=Vector3.one*1.18
+  trail.Lifetime=.19
+  core.Color=Color3.fromHex("DDFBFF"); shell.Color=Color3.fromHex("268AFF")
+  trail.Color=ColorSequence.new(core.Color,shell.Color)
+  a.Position=Vector3.xAxis*.34; b.Position=-a.Position
   light.Color=shell.Color; light.Brightness=.83; light.Range=8
+  local q=RaycastParams.new(); q.FilterDescendantsInstances={c}; q.IgnoreWater=true
+  local hit=workspace:Raycast(pos,dir*cfg.Range,q)
+  local target=if hit then hit.Position else pos+dir*cfg.Range
+  local node=hit and hit.Instance:FindFirstAncestorOfClass("Model")
+  if node and (Creatures.targets()[node] or game.Players:GetPlayerFromCharacter(node)) then
+   target=node:GetPivot().Position
+  else node=nil end
+  q.RespectCanCollide=true
+  q.FilterDescendantsInstances={c,workspace:FindFirstChild("WildsCreatures") or c,node or c}
+  for i=1,3 do
+   local theta=i*math.pi*2/3
+   local up=Vector3.new(math.cos(theta)*3,18+3*i,math.sin(theta)*3)
+   local roof=workspace:Raycast(target,up,q)
+   local start=target+up.Unit*(if roof then math.max(.1,roof.Distance-.65) else up.Magnitude)
+   local orb=if i<3 then m:Clone() else m
+   orb:PivotTo(CFrame.new(start)); orb.Parent=workspace
+   table.insert(orbs,{p=p,char=c,layer=p:GetAttribute("WildsLayer") or "surface",model=orb,origin=pos,pos=start,dir=-up.Unit,remaining=(target-start).Magnitude+3,hits=0,damage=def.damage*1.5/3,weapon=weapon,exclude={c,orb}})
+  end
+  c:SetAttribute("WildsMagicAim",dir); c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
+  return
  end
  m:PivotTo(CFrame.new(pos)); m.Parent=workspace
  c:SetAttribute("WildsMagicAim",dir); c:SetAttribute("WildsMagicAt",workspace:GetServerTimeNow())
@@ -818,6 +849,98 @@ local function tickWaves(dt)
   if w.age>=cfg.WaveTime or not w.p.Parent then table.remove(waves,i) end
  end
 end
+-- The client only animates trajectories. Resolve each impact against live targets.
+local Angler={}
+function Angler.targets(p,layer)
+ local out={}
+ for model,e in pairs(Creatures.targets()) do
+  if e.layer==layer and e.hp>0 and not e.invulnerable then out[model]=e.root.Position end
+ end
+ if workspace:GetAttribute("WorldMode")=="PvP" then
+  for other in pairs(contexts) do
+   local char=other.Character
+   local root=char and char:FindFirstChild("HumanoidRootPart")
+   local hum=char and char:FindFirstChildOfClass("Humanoid")
+   if other~=p and root and hum and hum.Health>0 and other:GetAttribute("WildsGameMode")~="free" and not other:GetAttribute("WildsTransition") and other:GetAttribute("WildsLayer")==layer then out[char]=root.Position end
+  end
+ end
+ return out
+end
+function Angler.hit(p,model,from,at,damage,item)
+ local e=Creatures.targets()[model]
+ local amount,dead,kind
+ if e then
+  amount=math.min(e.hp,damage); dead=e.hp<=damage; kind=e.kind
+  if not Creatures.hit(model,damage,from,p,item) then return end
+ else
+  local h=model:FindFirstChildOfClass("Humanoid"); if not h then return end
+  local before=h.Health
+  Combat.profileImpact(h,damage,from,if item=="fossil_maul" then "maul" else "melee")
+  amount=before-h.Health; dead=h.Health<=0; kind="player"
+  if dead then Achievements.record(p,"pvp") end
+ end
+ if amount>0 then remote:FireAllClients("combatHits",{{at=at,amount=amount,dead=dead,kind=kind}},p.UserId) end
+end
+function Angler.fish(p,layer,q,origin,forward,victim,damage)
+ local char=p.Character
+ local bite=victim~=nil
+ local goal,best=origin+forward*34,35
+ local targets=Angler.targets(p,layer)
+ if bite then goal=targets[victim] or origin
+ else
+  for model,at in pairs(targets) do
+   local d=at-origin
+   if d.Magnitude<best and d:Dot(forward)>d.Magnitude*.76 and not workspace:Raycast(origin,d,q) then
+    goal=at; best=d.Magnitude; victim=model
+   end
+  end
+  if not victim then
+   local wall=workspace:Raycast(origin,goal-origin,q)
+   if wall then goal=wall.Position end
+  end
+ end
+ local side=forward:Cross(Vector3.yAxis)
+ for _,sign in ipairs({-1,1}) do
+  local start=if bite then goal+side*sign*1.25-Vector3.yAxis*1.7 else origin+side*sign*.65
+  local duration=if bite then .18+sign*.035 else math.max(.11,(goal-start).Magnitude/85)
+  remote:FireAllClients("anglerFish",if bite then "fish_jungle_1" else "fish_beach_2",start,goal,duration,sign)
+  if victim then
+   task.delay(duration,function()
+    if not p.Parent or p.Character~=char or p:GetAttribute("WildsLayer")~=layer or p:GetAttribute("WildsTransition") then return end
+    local at=Angler.targets(p,layer)[victim]
+    if at and (at-goal).Magnitude<4 and not workspace:Raycast(origin,at-origin,q) then
+     Angler.hit(p,victim,origin,at,damage/2,if bite then "piranha_daggers" else "tide_trident")
+    end
+   end)
+  end
+ end
+end
+function Angler.rocks(p,char,layer,center,dir,q)
+ local struck={}
+ local damage=Items.Definitions.fossil_maul.damage*(char:GetAttribute("WildsSmasherFactor") or 1)
+ remote:FireAllClients("sfx","stoneHit",center)
+ for i=1,7 do
+  if i>1 then
+   task.wait(.066)
+   if not p.Parent or p.Character~=char or p:GetAttribute("WildsLayer")~=layer or p:GetAttribute("WildsTransition") then break end
+   local up=center+Vector3.yAxis*2
+   if workspace:Raycast(up,dir*2.8,q) then break end
+   local ground=workspace:Raycast(up+dir*2.8,-Vector3.yAxis*5,q)
+   if not ground or ground.Normal.Y<.55 then break end
+   center=ground.Position+Vector3.yAxis*.14
+  end
+  remote:FireAllClients("fossilSpire",center,dir,i)
+  for model,at in pairs(Angler.targets(p,layer)) do
+   local delta=at-center
+   if not struck[model] and math.abs(delta.Y)<5 and Vector3.new(delta.X,0,delta.Z).Magnitude<2.7 then
+    local obstruction=workspace:Raycast(center,delta,q)
+    if not obstruction or obstruction.Instance:IsDescendantOf(model) then
+     struck[model]=true; Angler.hit(p,model,center,at,damage,"fossil_maul")
+    end
+   end
+  end
+ end
+end
 local function slam(weapon)
  local p=currentContext().player; local c=p.Character; local hr=root(); if not c or not hr or #waves>=20 then return end
  local cfg=Items.maulConfig(weapon); local factor=attackFactor(p)
@@ -837,6 +960,7 @@ local function slam(weapon)
   local hit=workspace:Raycast(point+Vector3.new(0,1,0),Vector3.new(0,-12,0),q)
   if not hit or hit.Normal.Y<.5 then return end
   local center=hit.Position+Vector3.new(0,.14,0)
+  if weapon=="fossil_maul" then Angler.rocks(p,c,layer,center,impactDir,q); return end
   if weapon=="stone_maul" then remote:FireAllClients("stoneMaulImpact",center); remote:FireAllClients("sfx","stoneHit",center) else groundEffect(center,false,weapon) end; table.insert(waves,{p=p,char=c,layer=layer,center=center,age=0,hit={},weapon=weapon,factor=c:GetAttribute("WildsSmasherFactor") or 1})
   tickWaves(0)
  end)
@@ -938,7 +1062,7 @@ local function attack(target,aim,ammo)
  end
  if def.summon then
   if typeof(aim)~="Vector3" or aim.X~=aim.X or aim.Y~=aim.Y or aim.Z~=aim.Z or aim.Magnitude<.1 or aim.Magnitude>2 or os.clock()-currentContext().lastAttack<Items.Bee.Interval/useFactor(currentContext().player) then return end
-  if Bees.cast(currentContext().player,target,aim.Unit) then currentContext().lastAttack=os.clock(); remote:FireAllClients("sfx","summon",root().Position) end; return
+  if Bees.cast(currentContext().player,target,aim.Unit,slot.id) then currentContext().lastAttack=os.clock(); remote:FireAllClients("sfx","summon",root().Position) end; return
  end
  if def.slam then slam(slot.id); return end
  local isPick=def.tier~=nil
@@ -992,7 +1116,7 @@ local function attack(target,aim,ammo)
   if not current or current.id~=item then return end
   local now=root()
   if not now then return end
-  Bees.strike(attacker,now.Position,if isSword then swingDir else now.CFrame.LookVector,if isSword then d.reach else 9,if isSword then d.vertical else 8)
+  Bees.strike(attacker,now.Position,if isSword then swingDir else now.CFrame.LookVector,if isSword then d.reach else 9,if isSword then d.vertical else 8,item)
   if isSword then
    local targets={}
    local origin=now.Position
@@ -1005,6 +1129,7 @@ local function attack(target,aim,ammo)
    local function canHit(model,at)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
     local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
+    if (item=="angler_spear" or item=="tide_trident") and (flat:Dot(flatForward)<=0 or flat:Cross(flatForward).Magnitude>1.65) then return false end
     if not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical) then return false end
     if delta.Magnitude<.01 then return true end
     local hit=workspace:Raycast(origin,delta,q)
@@ -1024,16 +1149,17 @@ local function attack(target,aim,ammo)
    local share=Food.share(d.damage or 5,#targets)
    local hits={}
    local rubyTarget=nil
-   if item=="ancestral_sword" then Rewards.sword(attacker,origin+Vector3.new(0,1,0),swingDir)
+   if item=="tide_trident" then Angler.fish(attacker,layer,q,origin,flatForward,nil,8)
+   elseif item=="ancestral_sword" then Rewards.sword(attacker,origin+Vector3.new(0,1,0),swingDir)
    elseif item=="abissalite_sword" then castCrystalSlash(attacker,c,origin+Vector3.new(0,.15,0),flatForward,c:GetAttribute("WildsSwingSide")) end
    for _,t in ipairs(targets) do
     if t.hum then
      local before=t.hum.Health; local at=t.model:GetPivot().Position; Combat.profileImpact(t.hum,share,origin,if string.find(item,"dagger",1,true) then "dagger" else "melee")
-     if t.hum.Health<before then if item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end; table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
+     if t.hum.Health<before then  if item=="piranha_daggers" then Angler.fish(attacker,layer,q,at,flatForward,t.model,share*.4) end; if item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end; table.insert(hits,{at=at,amount=before-t.hum.Health,dead=t.hum.Health<=0,kind="player"}) end
      if before>0 and t.hum.Health<=0 then Achievements.record(currentContext().player,"pvp") end
     else
      local e=Creatures.targets()[t.model]
-     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker,item) then
+     if e then local at,before=e.root.Position,e.hp; if Creatures.hit(t.model,share,origin,attacker,item) then if item=="piranha_daggers" then Angler.fish(attacker,layer,q,at,flatForward,t.model,share*.4) end;
        if item=="wooden_stakes" then Rewards.stakes(attacker,at,t.model) elseif item=="ruby_daggers" then rubyTarget=Proto.pickRubyTarget(contexts[attacker],rubyTarget,t.model) end
        table.insert(hits,{at=at,amount=math.min(share,before),dead=before-share<=0,kind=e.kind}) end end
     end
@@ -1424,7 +1550,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local d,slot=selected()
   if not slot or not d or d.kind~="usable" then return end
   if d.potion then startCook(); return end
-  if slot.id=="fisher_book" then remote:FireClient(p,"anglerGuide",Achievements.journal(p)); return end
+  if slot.id=="fisher_book" then if Achievements.claimBook(p) then onDirty() end; remote:FireClient(p,"anglerGuide",Achievements.journal(p)); return end
   if slot.id=="recipe_book" then Achievements.record(p,"read_book"); remote:FireClient(p,"recipeGuide",currentContext().inventory.slots); return end
   if slot.id=="improved_backpack" then
    if not Inv.upgradeBackpack(Items,currentContext().inventory,currentContext().inventory.selected) then message("Mochila já reforçada."); return end
@@ -1804,7 +1930,7 @@ function Survival.start()
         end
        end
        Achievements.catch(p,item,zone,Items.Definitions[item].tierFish)
-       if math.random(100)<=5 and Inv.add(Items,contexts[p].inventory,"fisher_book",1)==0 then
+       if not Achievements.hasProgress(p,"angler_fisher_book") and math.random(100)<=5 and Achievements.claimBook(p) and Inv.add(Items,contexts[p].inventory,"fisher_book",1)==0 then
         if dropCount<MAX_DROPS then addDrop(Http:GenerateGUID(false),"fisher_book",1,hr.Position,os.time(),p.UserId)
         else
          local slots=table.create(27,false); slots[1]={id="fisher_book",n=1}

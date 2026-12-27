@@ -151,7 +151,7 @@ assert(Food.normalize(nil)==20 and Food.normalize(-1)==0 and Food.normalize(21)=
 assert(Food.attackFactor(4)==.65 and Food.attackFactor(0)==.55 and Food.attackFactor(5)==1)
 assert(Food.canSprint(5) and not Food.canSprint(4.99))
 assert(Food.moveFactor(0)==.65 and Food.moveFactor(1)==1)
-assert(math.abs(Food.drain(72,false,false,false)-.4)<.00001)
+assert(math.abs(Food.drain(72,false,false,false)-.25)<.00001)
 assert(Food.drain(1,true,true,true)>Food.drain(1,false,false,false))
 assert(Food.starvationDamage(13,50)==0 and Food.starvationDamage(14,50)==1)
 assert(Items.Definitions.hare_cooked.hunger==6 and Food.Eat==1.65)
@@ -261,9 +261,9 @@ for _,alpha in ipairs({0,.2,.7,.9,1}) do
 end
 local walking=Food.drain(60,true,false,false)
 local running=Food.drain(60,true,true,false)
-local oldRunning=.4*60*(1/72+1/145+1/34)
-assert(math.abs(walking-.4*60*(1/72+1/145))<.00001)
-assert(running/oldRunning>1.24 and running/oldRunning<1.25)
+local oldRunning=.4*60*(1/72+1/145+1/24)
+assert(math.abs(walking-.25*60*(1/72+1/145))<.00001)
+assert(running>walking and running/oldRunning<.43)
 print("Fixed cloak opacity and sprint hunger balance passed")
 
 local progress=Ach.new({version=4,progress={journey=1,snow_visit=1}})
@@ -620,10 +620,19 @@ end
 
 do
 local Items=require("../src/shared/Items")
+for _,cfg in ipairs({Items.Bow,Items.FastArrow,Items.Crossbow,Items.FastCrossbow}) do
+ for _,height in ipairs({-12,0,12}) do
+  local time=assert(Combat.flightTime(math.sqrt(80^2+height^2),height,cfg.Speed,cfg.Gravity))
+  local vy=math.sqrt(cfg.Speed^2-(80/time)^2)
+  if height+.5*cfg.Gravity*time^2<0 then vy=-vy end
+  assert(math.abs(vy*time-.5*cfg.Gravity*time^2-height)<.001)
+ end
+end
+assert(not Combat.flightTime(400,0,100,34))
 local f=Items.Flail
 assert(f.ChargeTime==3 and f.Recovery==.5 and f.Damage==22)
-assert(Items.flailRange(0)==6)
-assert(Items.flailRange(1.5)==15)
+assert(Items.flailRange(0)==12)
+assert(Items.flailRange(1.5)==18)
 assert(Items.flailRange(3)==24 and Items.flailRange(12)==24)
 assert(Items.flailAngle(2)-Items.flailAngle(1)>Items.flailAngle(1)-Items.flailAngle(0))
 assert(math.abs((Items.flailAngle(4)-Items.flailAngle(3))-f.SpinMax)<.00001)
@@ -634,7 +643,7 @@ assert(f.SplashRadius==3.25 and f.SplashDamage==10 and f.SplashTargets==3)
 assert(f.SplashDamage<f.Damage and f.HitRadius>f.Radius)
 assert(Items.flailAimScore(1,10,15)~=nil)
 assert(Items.flailAimScore(math.cos(math.rad(15)),10,15)~=nil)
-assert(Items.flailAimScore(math.cos(math.rad(20)),10,15)==nil)
+assert(Items.flailAimScore(math.cos(math.rad(28)),10,15)==nil)
 assert(Items.flailAimScore(1,20,15)==nil)
 assert(Items.flailAimScore(1,8,15)<Items.flailAimScore(math.cos(math.rad(12)),8,15))
 print("Flail charge, acceleration, range, travel, recovery, aim assistance and reduced splash rules OK")

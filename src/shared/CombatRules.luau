@@ -6,6 +6,13 @@ end
 function C.inReach(horizontal,vertical,reach,height)
  return horizontal<=(reach or C.Reach) and math.abs(vertical)<=(height or C.Vertical)
 end
+-- Low ballistic arc, including the target elevation. Reject unreachable shots.
+function C.flightTime(distance,height,speed,gravity)
+ local k=speed*speed-gravity*height
+ local disc=k*k-gravity*gravity*distance*distance
+ if k<=0 or disc<0 then return nil end
+ return math.sqrt(2*distance*distance/(k+math.sqrt(disc)))
+end
 -- Two committed landings, alternating only after a completed combat hop.
 function C.abyssNext(last)
  return if last=="spikes" then "heavy" else "spikes"

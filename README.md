@@ -1,3 +1,10 @@
+# 0.1.108 — Combat, cave chests and hunger
+
+- Private Devlog balance pass. Daggers reach 11 studs with a wider arc. Faster flail charge deals 6 damage every 0.55 seconds to nearby exposed creatures. Minimum throw range increased to 12.
+- Bows, crossbows and the tree launcher compensate for gravity when aiming near visible creatures. Projectiles still collide in flight.
+- Match cave chest tool and torch checks to the interaction range. Validate the actual model and line of sight on the server.
+- Lower movement, swimming, jumping and regeneration hunger costs. Starvation damage ticks every 12 seconds. Live touch and multiplayer checks pending.
+
 # 0.1.107 — Hanging fruit and memorials
 
 - [Production release](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52165860921) confirmed for `0e3a4a5` after creator approval. Survival revision 118 and lobby revision 107. Automated validation passed.

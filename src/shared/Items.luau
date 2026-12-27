@@ -43,7 +43,7 @@ Items.Definitions={
  sunglasses={name="Óculos escuros",kind="armor",max=1,model="sunglasses",slot="head",defense=0,description="Protege o estilo, não a vida."},
  tank_top={name="Regata",kind="armor",max=1,model="tank_top",slot="chest",defense=0,description="+5% de velocidade de uso de armas e ferramentas."},
  flip_flops={name="Chinelos de dedo",kind="armor",max=1,model="flip_flops",slot="legs",defense=0,description="+15% de velocidade de movimento."},
- ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.22,impact=.05,reach=7.4,vertical=5.5,dual=true,description="Golpes rápidos, com faíscas mesmo sem atingir alvos. Acertos consecutivos no mesmo inimigo aumentam a cadência em 5%, até 50%."},
+ ruby_daggers={name="Adagas de Rubi",kind="weapon",max=1,model="ruby_daggers",damage=10,interval=.22,impact=.05,reach=11,vertical=8,dual=true,description="Golpes rápidos, com faíscas mesmo sem atingir alvos. Acertos consecutivos no mesmo inimigo aumentam a cadência em 5%, até 50%."},
  frost_staff={name="Cajado de Geada",kind="weapon",max=1,model="frost_staff",magic=true,damage=2,interval=1/6,description="Segure o ataque para disparar seis bolas de neve por segundo. 5 mana/s; lentidão de 20%, não cumulativa."},
  abyss_staff={name="Orbe Abissal",kind="weapon",max=1,model="abyss_staff",summon=true,damage=10,interval=.45,description="Um foco cristalino de invocação. Cria esferas luminosas que orbitam o jogador e disparam esporos; uma esfera por espaço de lacaio."},
  climbing_hook={name="Gancho de escalada",kind="tool",max=1,model="climbing_hook",grapple=true,description="Dispare a corrente contra o chão, paredes ou teto. Puxa rapidamente e fixa o jogador. Use novamente ou pule para soltar; solte durante a puxada para conservar o impulso."},
@@ -69,7 +69,7 @@ Items.Definitions={
  fossil={name="Fóssil",kind="material",max=99,model="fossil",description="Selecione na barra e clique em um triturador próximo para extrair minerais."},
  manekita={name="Manekita",kind="material",max=99,model="manekita",description="Mineral de brilho azulado fraco, encontrado nas cavernas comuns."},
  improvised_staff={name="Cajado de Gambiarra",kind="weapon",max=1,model="improvised_staff",magic=true,damage=8,interval=.80,description="Cajado rústico que libera pequenas descargas instáveis de mana. Consome 4 de mana."},
- bone_daggers={name="Adagas de Osso",kind="weapon",max=1,model="bone_daggers",damage=5,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Adagas primitivas de osso, rápidas e de curto alcance."},
+ bone_daggers={name="Adagas de Osso",kind="weapon",max=1,model="bone_daggers",damage=5,interval=.28,impact=.06,reach=11,vertical=8,dual=true,description="Adagas primitivas de osso, rápidas e de curto alcance."},
  stone_maul={name="Marreta de Pedra",kind="weapon",max=1,model="stone_maul",damage=16,slam=true,interval=1.75,description="Esmaga o ponto de impacto; a pequena onda apenas repele inimigos."},
  dead_grimoire={name="Grimório dos Mortos",kind="weapon",max=1,model="dead_grimoire",damage=5,summon=true,interval=.7,description="Esqueleto permanente enquanto equipado. Captura a última alma hostil derrotada; use para materializá-la."},
  iron_flail={name="Mangual de ferro",kind="weapon",max=1,model="iron_flail",damage=22,flail=true,interval=.78,description="Segure para girar e aumentar o alcance. Solte para arremessar. Impacto de ferro que repele inimigos próximos."},
@@ -89,7 +89,7 @@ Items.Definitions={
  honey={name="Mel",kind="food",max=99,model="honey",hunger=3,eatTime=.8,description="Mel doce das colmeias da Selva."},
  bee_scroll={name="Pergaminho da Abelha",kind="weapon",max=1,model="bee_scroll",damage=14,summon=true,description="Invoca uma abelha e marca inimigos. Alvos marcados recebem 30% a mais de dano da invocação."},
  abissalite_sword={name="Espada de Abissalite",kind="weapon",max=1,model="abissalite_sword",damage=14,interval=.48,impact=.085,reach=13.8,description="Cada golpe lança uma lâmina de energia de 6 de dano e alcance curto."},
- iron_daggers={name="Adagas de Ferro",kind="weapon",max=1,model="iron_daggers",damage=8,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true,description="Duas adagas de curto alcance, com golpes alternados e rápidos."},
+ iron_daggers={name="Adagas de Ferro",kind="weapon",max=1,model="iron_daggers",damage=8,interval=.28,impact=.06,reach=11,vertical=8,dual=true,description="Duas adagas de curto alcance, com golpes alternados e rápidos."},
  ruby={name="Rubi",kind="material",max=99,model="ruby",description="Cristal vermelho encontrado nas paredes das Cavernas Profundas."},
  ruby_staff={name="Cajado de Rubi",kind="weapon",max=1,model="ruby_staff",damage=18,magic=true,description="Dispara orbes de energia de longo alcance que atravessam até dois inimigos. Consome 5 de mana."},
  wood_crossbow={name="Besta de madeira",kind="weapon",max=1,model="wood_crossbow",damage=5,ranged=true,crossbow=true,description="Carregue com um toque e dispare com outro. Usa as mesmas flechas do arco."},
@@ -260,7 +260,7 @@ Items.CrystalSlash={Damage=6,Speed=72,Range=30,Radius=1.15,Pierce=1}
 Items.Bee={Interval=.45,Range=28,MarkRelease=32,Seek=70,MarkMultiplier=1.3,ChargeDamage=18,StingerDamage=14,AttackInterval=.95,PoisonTime=5,PoisonDamage=1,WildSting=3}
 function Items.meleeInterval(d) return d.interval or .58 end
 function Items.meleeReach(d) return d.reach or 13.8 end
-Items.Flail={Damage=22,MinRange=6,MaxRange=24,ChargeTime=3,MinHold=.14,CastTime=.16,OutSpeed=56,MinOutTime=.20,ReturnSpeed=105,MinReturnTime=.16,Recovery=.5,MoveFactor=.56,Radius=.68,SpinStart=3.5,SpinMax=15,HitRadius=1.25,AimAngle=16,SplashRadius=3.25,SplashDamage=10,SplashTargets=3}
+Items.Flail={Damage=22,MinRange=12,MaxRange=24,ChargeTime=3,MinHold=.14,CastTime=.16,OutSpeed=56,MinOutTime=.20,ReturnSpeed=105,MinReturnTime=.16,Recovery=.5,MoveFactor=.56,Radius=.68,SpinStart=9,SpinMax=24,SpinDamage=6,SpinInterval=.55,HitRadius=2.15,AimAngle=25,SplashRadius=3.25,SplashDamage=10,SplashTargets=3}
 -- A small aim cone helps intentional direct hits without locking onto distant enemies.
 function Items.flailAimScore(dot,distance,range)
  local f=Items.Flail

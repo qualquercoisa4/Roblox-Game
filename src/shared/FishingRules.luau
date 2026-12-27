@@ -24,7 +24,7 @@ F.weapons={
  tide_trident={description="Perfura e dispara dois peixes contra inimigos à frente.",name="Tridente",damage=14,impact=.25,reach=15,vertical=5.5,interval=.78},
  fossil_maul={description="Ergue uma fileira de rochas a partir do impacto.",name="Marreta Fóssil",damage=24,slam=true},
  glacial_bow={description="Gasta uma flecha e divide o dano entre três. Cada acerto desacelera por 0,5 s.",name="Arco Glacial",damage=8,ranged=true},
- piranha_daggers={description="Cada golpe chama piranhas para morder o alvo.",name="Adagas de Piranha",damage=7,interval=.28,impact=.06,reach=7.4,vertical=5.5,dual=true},
+ piranha_daggers={description="Cada golpe chama piranhas para morder o alvo.",name="Adagas de Piranha",damage=7,interval=.28,impact=.06,reach=11,vertical=8,dual=true},
  glow_staff={description="Três orbes caem sobre a mira e dividem 150% do dano.",name="Cajado Luminescente",damage=15,magic=true},
  vine_trident={description="Marca um alvo e invoca um leviatã que arremessa inimigos uns contra os outros.",name="Leviathan's Scroll",damage=17,summon=true},
 }

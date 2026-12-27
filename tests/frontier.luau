@@ -163,6 +163,20 @@ B.tickAll(actors)
 B.setPlayer(a);assert(not B.transfer("f",bag,{from=1}))
 B=server(); B.init(save,a,function() return true end,noop,notify,actors)
 assert(not B.addGenerated("f",frozen))
+for _,case in ipairs({{"rooted","iron_axe"},{"petrified","starter_pickaxe"}}) do
+ local entry={kind="chest",variant=case[1],locked=true,layer="cave",angle=0,p={15,0,0},slots={{id="fur",n=1}}}
+ assert(B.addGenerated(case[1],entry))
+ B.tickAll(actors)
+ actors[a].inventory.selected=1
+ actors[a].inventory.slots[1].id="stone_axe"
+ a.Character.SetAttribute=noop
+ trigger(a); assert(entry.locked and a.last=="notice")
+ actors[a].inventory.slots[1].id=case[2]
+ world.Raycast=function() return {} end
+ trigger(a); assert(entry.locked)
+ world.Raycast=noop
+ trigger(a); assert(not entry.locked and a.last=="chestOpen")
+end
 print("Interrupted thaw, concurrent viewers and persistent depletion passed")
 
 

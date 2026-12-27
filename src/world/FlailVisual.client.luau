@@ -70,7 +70,7 @@ local function splashRing(at)
 end
 local function orbit(r,a,held)
  local angle=Items.flailAngle(held)
- local radius=2.55+.55*Items.flailProgress(held)
+ local radius=3.6+.9*Items.flailProgress(held)
  local ring=r.CFrame.RightVector*math.cos(angle)*radius+r.CFrame.LookVector*math.sin(angle)*radius
  return a+ring+Vector3.yAxis*(.38+.22*math.sin(angle)),angle
 end

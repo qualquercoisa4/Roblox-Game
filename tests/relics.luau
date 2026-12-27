@@ -76,3 +76,29 @@ for id,d in pairs(rs.Items.Definitions) do
  end
 end
 print("Relics, saved deadlines, controls, models and line of sight passed")
+
+do
+ local mobs={near={hp=30,layer="cave",root={Parent=true,Position=V(5,0,0)}},
+  far={hp=30,layer="cave",root={Parent=true,Position=V(12,0,0)}},
+  above={hp=30,layer="surface",root={Parent=true,Position=V(1,0,0)}}}
+ local creatures={targets=function() return mobs end,aimPoint=function(v) return v.root.Position end,
+  hit=function(model,damage) mobs[model].hp-=damage; return true end}
+ local function noop() end
+ local avatar={Parent=true,GetAttribute=noop,SetAttribute=noop,FindFirstChild=function() return {Position=V()} end,FindFirstChildOfClass=function() return {Health=100} end}
+ local owner={Character=avatar,GetAttribute=function() return "cave" end}
+ local clock,blocked=0,false
+ local flail=luau.load(fs.readFile("src/world/IronFlail.luau"),{environment={
+  game={GetService=function() return {Items=rs.Items,PlayerRemoving={Connect=noop}} end},
+  script={Parent={Creatures=creatures}},require=function(x) return x end,
+  workspace={GetServerTimeNow=function() return clock end,FindFirstChild=noop,Raycast=function() return blocked end},
+  RaycastParams={new=function() return {} end}
+ }})()
+ flail.init(function() return true end,noop,noop)
+ assert(flail.begin(owner))
+ clock=.31; flail.tick(); flail.tick()
+ assert(mobs.near.hp==24 and mobs.far.hp==30 and mobs.above.hp==30)
+ blocked=true; clock=.9; flail.tick(); assert(mobs.near.hp==24)
+ blocked=false; clock=1.5; flail.tick(); assert(mobs.near.hp==18)
+ flail.cancelCharge(owner); assert(not flail.begin(owner))
+ print("Flail charge damage, cadence, obstruction, layer and cancel cooldown passed")
+end

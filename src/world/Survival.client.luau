@@ -1316,7 +1316,7 @@ local function useWorld(screen)
   local node=clicked.Instance
   while node and node~=workspace do
    if node:IsA("Model") and node:GetAttribute("BuildKind")=="chest" then
-    if not (slots[selected] and BuildModels.isHammer(slots[selected].id)) then remote:FireServer("chestOpen",clicked.Position); return end
+    if not (slots[selected] and BuildModels.isHammer(slots[selected].id)) then remote:FireServer("chestOpen",clicked.Position,node); return end
     break
    end
    node=node.Parent

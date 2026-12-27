@@ -1,3 +1,10 @@
+# 0.1.99 — Cooking pots, healing and mana
+
+- Empty pots have a black basin. Nearby pots fill with liquid and show one floating model per ingredient type, then the result until collection. The menu defaults to recipes supported by the bag and nearby supplies.
+- Forge a flask from one abissalite at the anvil. Brew healing or mana with 5, 10 or 15 berries and a flask. Medium brews add one matching mineral. Large healing uses five abissalite and one manekita. Large mana uses six manekita.
+- Each tier restores 25, 75 or 150 up to the current cap. Both potion families share sickness for 25, 40 or 60 seconds. Meal, poison and sickness badges show signs, arrival order and timed details.
+- Local flask, recipe, model and server consumption checks passed. The existing crypt encounter fixture still lacks a service mock. In-game visuals and touch controls need live review.
+
 # 0.1.98 — Flush fish reliefs
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52048996593) confirmed for commit `efd55c4`. Lobby version 84 and survival version 100.

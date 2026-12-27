@@ -60,12 +60,6 @@ local function drawMana()
  manaBox.Visible=healthBox.Visible and player:GetAttribute("WildsManaUnlocked")==true
 end
 player:GetAttributeChangedSignal("MaxMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsMana"):Connect(drawMana); player:GetAttributeChangedSignal("WildsManaUnlocked"):Connect(drawMana); drawMana()
-local poisonText=label(gui,"Envenenado",UDim2.fromOffset(146,18),UDim2.fromOffset(12,136),12); poisonText.TextColor3=Color3.fromRGB(155,232,96); poisonText.Visible=false
-poisonText:GetPropertyChangedSignal("Visible"):Connect(function()
- if not poisonText.Visible then return end
- poisonText.TextColor3=Color3.fromRGB(232,255,172)
- Motion.tween(poisonText,.7,{TextColor3=Color3.fromRGB(155,232,96)})
-end)
 local function drawHunger()
  local maximum=player:GetAttribute("MaxHunger") or 20
  local h=player:GetAttribute("WildsHunger") or 20
@@ -91,52 +85,65 @@ local Language=require(RS:WaitForChild("Language"))
 do
  local Food=require(RS:WaitForChild("FoodRules"))
  local px=UDim2.fromOffset
- local badge=Instance.new("TextButton")
- badge.Name="MealBuff"; badge.Text=""; badge.Size=px(30,28); badge.ZIndex=6
- badge.BackgroundColor3=UI.moss; badge.Visible=false; badge.BorderSizePixel=0; badge.Parent=gui
- local icon=UI.vitalIcon(badge,"food"); icon.Position=UDim2.new(.5,-7,.5,-1)
- for _,pixel in ipairs(icon:GetChildren()) do pixel.ZIndex=7 end
- local timer=Instance.new("Frame"); timer.BackgroundColor3=UI.brass; timer.BorderSizePixel=0
- timer.Position=UDim2.new(0,0,1,-3); timer.ZIndex=7; timer.Parent=badge
- local tip=Instance.new("Frame"); tip.Name="MealDetails"; tip.Size=px(232,80); tip.ZIndex=9
- tip.Position=px(39,0); tip.BackgroundColor3=UI.paper; tip.BorderSizePixel=0; tip.Visible=false; tip.Parent=badge
- local arrow=Instance.new("Frame"); arrow.Size=px(10,10); arrow.Position=px(-5,9); arrow.Rotation=45
- arrow.BackgroundColor3=UI.paper; arrow.BorderSizePixel=0; arrow.ZIndex=9; arrow.Parent=tip
- local title=label(tip,"",px(212,23),px(10,4),16)
+ local badges={}
+ local selected,expires
+ local tip=Instance.new("Frame")
+ tip.Name="EffectDetails"; tip.Size=px(228,80); tip.ZIndex=9
+ tip.BackgroundColor3=UI.paper; tip.BorderSizePixel=0; tip.Visible=false; tip.Parent=gui
+ local title=label(tip,"",px(212,24),px(8,3),15)
  title.TextColor3=UI.brass; title.ZIndex=10; title.TextXAlignment=Enum.TextXAlignment.Left
- local description=label(tip,"Regeneração de vida e mana, velocidade de ataque e movimento, altura do pulo.",px(212,47),px(10,27),13)
+ local description=label(tip,"",px(212,48),px(8,26),13)
  description.Font=UI.body; description.ZIndex=10; description.TextXAlignment=Enum.TextXAlignment.Left
- local dismissAt=0
- local function update()
-  local meal=Food.meals[player:GetAttribute("Meal")]
-  local left=(player:GetAttribute("MealUntil") or 0)-workspace:GetServerTimeNow()
-  badge.Visible=healthBox.Visible and meal~=nil and left>0
-  local bar=if manaBox.Visible then manaBox else hungerBox
-  local y=bar.Position.Y.Offset+bar.Size.Y.Offset+5
-  badge.Position=px(bar.Position.X.Offset,y)
-  poisonText.Position=px(bar.Position.X.Offset,y+(if badge.Visible then 31 else 0))
-  if not badge.Visible then tip.Visible=false; return end
-  timer.Size=UDim2.new(math.clamp(left/120,0,1),0,0,3)
-  badge.BackgroundColor3=if meal.percent==10 then UI.danger elseif meal.percent==6 then UI.moss else UI.tile
-  tip.Visible=os.clock()<dismissAt
-  if tip.Visible then
-   local seconds=math.ceil(left)
-   title.Text=string.format("%s  +%d%%   %d:%02d",Language.text(meal.name),meal.percent,math.floor(seconds/60),seconds%60)
-  end
+ local function make(id,glyph,color,sign)
+  local b=Instance.new("TextButton")
+  b.Name=id; b.Text=""; b.Size=px(40,32); b.ZIndex=6
+  b.BackgroundColor3=color; b.Visible=false; b.BorderSizePixel=0; b.Parent=gui
+  local icon=UI.vitalIcon(b,glyph); icon.Position=UDim2.new(0,5,.5,-1); icon.ZIndex=7
+  for _,pixel in ipairs(icon:GetChildren()) do pixel.ZIndex=7 end
+  local symbol=label(b,sign,px(18,26),px(20,1),18); symbol.ZIndex=8
+  local timer=Instance.new("Frame"); timer.BackgroundColor3=UI.brass; timer.BorderSizePixel=0
+  timer.Position=UDim2.new(0,0,1,-3); timer.ZIndex=7; timer.Parent=b
+  badges[id]={button=b,timer=timer}
+  b.Activated:Connect(function()
+   selected=if selected==id then nil else id
+   expires=os.clock()+5
+  end)
  end
- local closingInput
- UIS.InputBegan:Connect(function(input)
-  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-   closingInput=if tip.Visible then input else nil
-   dismissAt=0; tip.Visible=false
+ make("Meal","food",UI.moss,"+")
+ make("Potion","flask",Color3.fromHex("873F65"),"−")
+ make("Poison","skull",Color3.fromHex("52752D"),"−")
+ local function update()
+  local now=workspace:GetServerTimeNow()
+  local meal=Food.meals[player:GetAttribute("Meal")]
+  local active={}
+  local function add(id,source,untilKey,duration,name,info)
+   local finish=source and source:GetAttribute(untilKey)
+   local entry=badges[id]
+   entry.button.Visible=healthBox.Visible and finish~=nil and finish>now
+   if not entry.button.Visible then return end
+   local start=source:GetAttribute(id.."At") or finish-duration
+   entry.timer.Size=UDim2.new(math.clamp((finish-now)/(if id=="Potion" then math.max(.01,finish-start) else duration),0,1),0,0,3)
+   table.insert(active,{id=id,start=start,left=math.ceil(finish-now),name=name,info=info})
   end
- end)
- badge.Activated:Connect(function(input)
-  if closingInput==input then return end
-  dismissAt=os.clock()+3; update()
-  task.delay(3,update)
- end)
- task.spawn(function() while gui.Parent do update(); task.wait(.2) end end)
+  add("Meal",meal and player,"MealUntil",120,if meal then Language.text(meal.name).." +"..meal.percent.."%" else "","Regeneração de vida e mana, velocidade de ataque e movimento, altura do pulo.")
+  add("Potion",player,"PotionUntil",60,Language.text("Enjoo de poção"),"Impede beber poções de cura e de mana.")
+  add("Poison",player.Character,"WildsPoisonUntil",5,Language.text("Envenenado"),"Você perde 1 de vida por segundo.")
+  table.sort(active,function(a,b) return a.start<b.start end)
+  local bar=if manaBox.Visible then manaBox else hungerBox
+  local x,y=bar.Position.X.Offset,bar.Position.Y.Offset+bar.Size.Y.Offset+5
+  local open=false
+  for i,e in ipairs(active) do
+   badges[e.id].button.Position=px(x+(i-1)*44,y)
+   if selected==e.id and os.clock()<expires then
+    open=true; tip.Position=px(x,y+36)
+    title.Text=string.format("%s   %d:%02d",e.name,math.floor(e.left/60),e.left%60)
+    description.Text=Language.text(e.info)
+   end
+  end
+  tip.Visible=open
+  if not open then selected=nil end
+ end
+ task.spawn(function() while gui.Parent do update(); task.wait(.1) end end)
 end
 local Teleport=game:GetService("TeleportService")
 local menuOpen,settingsOpen,waiting=false,false,false
@@ -263,7 +270,6 @@ local function mobileLayout()
   box.Position=UDim2.fromOffset(8,v.barTop+(i-1)*(v.barHeight+v.barGap))
  end
  for _,label in ipairs({healthText,hungerText,manaText}) do label.TextSize=math.max(11,v.font) end
- poisonText.Size=UDim2.fromOffset(v.barWidth,15); poisonText.Position=UDim2.fromOffset(8,v.barTop+3*(v.barHeight+v.barGap)); poisonText.TextSize=10
  header.Size=UDim2.new(.43,0,0,22); header.Position=UDim2.new(.285,0,0,4); header.TextSize=11; header.TextWrapped=false; header.TextTruncate=Enum.TextTruncate.AtEnd
  pause.TextSize=17; notice.TextSize=11; saveStatus.TextSize=10
 end
@@ -292,7 +298,7 @@ local function refresh()
 	local blocked=player:GetAttribute("WildsAchievementsOpen") or player:GetAttribute("WildsInventoryOpen") or player:GetAttribute("WildsMapOpen") or player:GetAttribute("WildsTerminalOpen")
  header.Visible=showTitle and not player:GetAttribute("WildsKingHUD") and not overlay.Visible and not blocked and not menuOpen
  healthBox.Visible=not overlay.Visible and not menuOpen and not blocked and workspace:GetAttribute("WorldReady")==true
- hungerBox.Visible=healthBox.Visible; drawMana(); poisonText.Visible=healthBox.Visible and player.Character~=nil and (player.Character:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow()
+ hungerBox.Visible=healthBox.Visible; drawMana()
  pause.Visible=not overlay.Visible and not blocked
  notice.Visible=not blocked and not menuOpen
  saveStatus.Text=workspace:GetAttribute("SaveStatus") or ""; saveStatus.Visible=not overlay.Visible and not menuOpen and not blocked and not UIS.TouchEnabled and saveStatus.Text~="Salvo" and saveStatus.Text~="Saved"
@@ -515,5 +521,4 @@ Language.bind(gui)
 -- The main world name is preserved; only its second-line label is localized.
 
 -- Status uses a single lightweight timer, not a new per-effect loop.
-task.spawn(function() while gui.Parent do local c=player.Character; poisonText.Visible=healthBox.Visible and c~=nil and (c:GetAttribute("WildsPoisonUntil") or 0)>workspace:GetServerTimeNow(); task.wait(.15) end end)
 

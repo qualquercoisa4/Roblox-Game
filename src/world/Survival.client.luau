@@ -620,6 +620,15 @@ do
   v:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitIcon(v) end)
   return v
  end
+ local showAll=false
+ local filter=button(panel,"Mostrar indisponíveis",px(0,0),px(425,28))
+ local empty=label(panel,"Sem receitas disponíveis.",px(0,75),px(425,65),16)
+ list.Position=px(0,33); list.Size=px(435,217)
+ filter.Activated:Connect(function()
+  showAll=not showAll
+  list.CanvasPosition=Vector2.zero
+  pot.draw()
+ end)
  local rows={}
  for i,dish in ipairs(Food.dishes) do
   local row=Instance.new("Frame"); row.BackgroundTransparency=1; row.BorderSizePixel=0
@@ -636,13 +645,13 @@ do
    v.TextScaled=true
    local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=if v==cost then 12 else 15; limit.Parent=v
   end
-  rows[i]={title=title,cost=cost,cook=cook,view=view}
+  rows[i]={frame=row,title=title,cost=cost,cook=cook,view=view}
  end
  -- Keep offscreen pot recipes out of the mobile viewport budget.
  local function visibleRecipes()
   local first=math.floor(list.CanvasPosition.Y/67)
   for i,row in ipairs(rows) do
-   local visible=panel.Visible and list.Visible and i>=first and i<=first+6
+   local visible=panel.Visible and list.Visible and row.index~=nil and row.frame.Visible and row.index>=first and row.index<=first+5
    if visible and not row.loaded then renderModel(row.view,Food.dishes[i].output)
    elseif not visible and row.loaded then row.view:ClearAllChildren() end
    row.loaded=visible
@@ -685,6 +694,9 @@ do
   pot.tab.BackgroundColor3=if panel.Visible then UI.moss else C.slot
   if not panel.Visible then return end
   list.Visible=not pot.job; progress.Visible=not list.Visible
+  filter.Visible=list.Visible; empty.Visible=false
+  filter.Text=if showAll then "Ocultar indisponíveis" else "Mostrar indisponíveis"
+  local shown=0
   if pot.job then update(); return end
   local bagState={slots=slots,nearby=storage.nearby}
   for i,dish in ipairs(Food.dishes) do
@@ -703,9 +715,18 @@ do
    if dish.meat then table.insert(parts,Language.text("Carnes assadas").." "..(Inv.recipeAmount(bagState,"hare_cooked")+Inv.recipeAmount(bagState,"penguin_cooked")+Inv.recipeAmount(bagState,"boar_cooked")).."/"..dish.meat) end
    table.sort(parts)
    r.cost.Text=table.concat(parts,"  •  ")
+   r.frame.Visible=enough or showAll
+   r.cook.Interactable=enough
+   if r.frame.Visible then
+    r.frame.Position=px(0,shown*67)
+    shown+=1; r.index=shown
+   end
    r.cook.BackgroundColor3=if enough then UI.moss else UI.recess
    r.cook.Text=if enough then Language.text("Cozinhar")..(if dish.batch then " ×"..count else "") else "Faltam itens"
   end
+  empty.Visible=shown==0
+  list.CanvasSize=px(0,shown*67)
+  visibleRecipes()
  end
  task.spawn(function()
   local nextRead=0
@@ -1206,7 +1227,8 @@ Run.RenderStepped:Connect(function()
  local slot=slots[selected]; local food=slot and Items.Definitions[slot.id].kind=="food"
  foodButton.Visible=ready() and not open and (food or heldUse or (slot and Items.Definitions[slot.id].kind=="usable")) == true
  local eatingAt=player.Character and player.Character:GetAttribute("WildsEatingAt")
- foodButton.Text=if eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
+ local drinking=slot and Items.Definitions[slot.id].potion
+ foodButton.Text=if drinking then (if eatingAt then "Bebendo..." elseif UIS.TouchEnabled then "Beber" else "Beber [F]") elseif eatingAt then "Comendo..." elseif heldUse and cookStart then "Soltar" elseif heldUse then "Cancelar" elseif slot and Items.Definitions[slot.id].hunger then (if UIS.TouchEnabled then "Comer" else "Comer [F]") else (if UIS.TouchEnabled then "Usar" else "Usar [F]")
  foodButton.Active=not eatingAt
  if heldUse and (not ready() or open or (not food and not cookStart)) then endUse() end
  if cookStart then

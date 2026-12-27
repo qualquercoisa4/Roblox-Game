@@ -61,6 +61,15 @@ local dict={
  ["Cajado Luminescente"]={"Luminous Staff","Báculo luminoso"},
  ["Tridente de Cipós"]={"Vine Trident","Tridente de lianas"},
  ["Pendure o peixe em uma parede de madeira ou pedra."]={"Hang the fish on a wood or stone wall.","Cuelga el pez en una pared de madera o piedra."},
+ ["Frasco de vidro"]={"Glass flask","Frasco de vidrio"},
+ ["Recipiente para preparar poções na panela."]={"Used to brew potions in the pot.","Para preparar pociones en la olla."},
+ ["Envenenado"]={"Poisoned","Envenenado"},
+ ["Enjoo de poção"]={"Potion sickness","Náusea de poción"},
+ ["Impede beber poções de cura e de mana."]={"Prevents drinking healing and mana potions.","Impide beber pociones de curación y de maná."},
+ ["Você perde 1 de vida por segundo."]={"Lose 1 health per second.","Pierdes 1 de vida por segundo."},
+ ["Sem receitas disponíveis."]={"No recipes available.","No hay recetas disponibles."},
+ ["Beber"]={"Drink","Beber"},["Beber [F]"]={"Drink [F]","Beber [F]"},["Bebendo..."]={"Drinking...","Bebiendo..."},
+ ["Vida cheia."]={"Health is full.","Vida al máximo."},["Mana cheia."]={"Mana is full.","Maná al máximo."},
  ["Lambari"]={"Tetra","Mojarra"},
  ["Carpa"]={"Carp","Carpa"},
  ["Dourado"]={"Dorado","Dorado"},
@@ -819,6 +828,17 @@ function L.text(s)
  local idx=if lang=="en" then 1 elseif lang=="es" then 2 else nil
  if not idx then return s end
  local d=dict[s]; if d then return d[idx] end
+ local effect,grade=s:match("^Poção de (%S+) (%S+)$")
+ if effect then
+  local grades={artesanal={"Handmade","artesanal"},["média"]={"Medium","mediana"},grande={"Large","grande"}}
+  if grades[grade] then
+   return if idx==1 then grades[grade][1]..(if effect=="cura" then " healing potion" else " mana potion") else "Poción "..grades[grade][2]..(if effect=="cura" then " de curación" else " de maná")
+  end
+ end
+ local amount,stat,duration=s:match("^Restaura (%d+) de (%a+)%. Enjoo de poção por (%d+) s%.$")
+ if amount then
+  return if idx==1 then "Restores "..amount..(if stat=="vida" then " health" else " mana")..". Potion sickness for "..duration.." s." else "Restaura "..amount..(if stat=="vida" then " de vida" else " de maná")..". Náusea durante "..duration.." s."
+ end
  local species=s:match("^Troféu • (.+)$")
  if species then return (if idx==1 then "Trophy • " else "Trofeo • ")..L.text(species) end
  local fish=s:match("^(.-) • assado$")

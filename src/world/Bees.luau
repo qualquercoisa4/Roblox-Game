@@ -222,6 +222,7 @@ function B.tick(dt,contexts)
     local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx","beeSting",e.pos) end
     if c:GetAttribute("FrogAmulet") then continue end
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end
+    if not state.untilAt or now>=state.untilAt then c:SetAttribute("PoisonAt",workspace:GetServerTimeNow()) end
     state.untilAt=now+cfg.PoisonTime; c:SetAttribute("WildsPoisonUntil",workspace:GetServerTimeNow()+cfg.PoisonTime)
    end
   end

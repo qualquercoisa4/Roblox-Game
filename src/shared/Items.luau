@@ -186,6 +186,20 @@ Items.Definitions={
 }
 local Fishing=if script then require(script.Parent:WaitForChild("FishingRules")) else require("./FishingRules")
 Fishing.define(Items.Definitions)
+Items.Definitions.glass_flask={name="Frasco de vidro",kind="material",max=99,model="glass_flask",rarity=2,description="Recipiente para preparar poções na panela."}
+Items.Potions={}
+for _,resource in ipairs({"heal","mana"}) do
+ for tier,suffix in ipairs({"artesanal","média","grande"}) do
+  local id=resource.."_potion_"..tier
+  local amount=({25,75,150})[tier]
+  local seconds=({25,40,60})[tier]
+  local stat=if resource=="heal" then "vida" else "mana"
+  local potion={resource=resource,tier=tier,amount=amount,seconds=seconds}
+  Items.Definitions[id]={name="Poção de "..(if resource=="heal" then "cura" else "mana").." "..suffix,kind="usable",max=30,model=id,
+   rarity=tier+1,potion=potion,eatTime=.72,description="Restaura "..amount.." de "..stat..". Enjoo de poção por "..seconds.." s."}
+  table.insert(Items.Potions,id)
+ end
+end
 Kit.addDefinitions(Items.Definitions)
 Items.Accessory={Walk=13,Run=24,Crouch=7.5,BootDelay=2,BootMultiplier=1.3,ToolMultiplier=1.3,CloakDelay=2,DetectionMultiplier=.35}
 function Items.cloakAlpha(original) return math.max(original,.7) end

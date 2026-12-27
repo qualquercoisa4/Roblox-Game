@@ -576,6 +576,14 @@ function Actions.apply(c,hr,joints,locomotion,speed,crouching,dt,reduced)
   local duration=c:GetAttribute("WildsEatDuration") or 1.65
   local interval=duration/4
   if t>=0 and t<duration then
+   if heldKind and Items.Definitions[heldKind] and Items.Definitions[heldKind].potion then
+    local sip=ease(t/.24)*(1-ease((t-duration+.2)/.2))
+    poseJoint(joints.arm,48,28,-17,sip)
+    poseJoint(joints.elbow,115,0,0,sip)
+    poseJoint(joints.rw,22,0,-14,sip)
+    poseJoint(joints.neck,13,-9,0,sip)
+    return
+   end
    if joints.eatStamp~=eat then joints.eatStamp=eat; joints.eatBites=0 end
    local bite=math.min(3,math.floor(t/interval))
    if bite>joints.eatBites then joints.eatBites=bite; biteCrumbs(c,heldKind) end

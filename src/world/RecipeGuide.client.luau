@@ -10,6 +10,11 @@ local Kit=require(RS:WaitForChild("ConstructionCatalog"))
 local function unlockedRecipes()
  local token=game:GetService("Players").LocalPlayer:GetAttribute("WildsBuildKits")
  local out={}; for _,r in ipairs(Recipes) do if not r.unlock or Kit.ownsToken(token,r.unlock) then table.insert(out,r) end end
+ for _,dish in ipairs(require(RS:WaitForChild("FoodRules")).dishes) do
+  if Items.Definitions[dish.output].potion then
+   table.insert(out,{id="pot:"..dish.output,station="pot",output=dish.output,cost=dish.cost})
+  end
+ end
  return out
 end
 local Rules=require(RS:WaitForChild("RecipeGuideRules"))
@@ -66,7 +71,7 @@ local function icon(parent,id,size)
  local cf,bounds=m:GetBoundingBox()
  local cam=Instance.new("Camera"); cam.FieldOfView=35; cam.CFrame=CFrame.lookAt(cf.Position+Vector3.new(0,0,math.max(bounds.X,bounds.Y,bounds.Z)*2.35+.3),cf.Position); cam.Parent=v; v.CurrentCamera=cam
 end
-local stationNames={hand="À mão",bench="Bancada",anvil="Bigorna",loom="Tear",furnace="Fornalha",campfire="Fogueira"}
+local stationNames={pot="Panela",hand="À mão",bench="Bancada",anvil="Bigorna",loom="Tear",furnace="Fornalha",campfire="Fogueira"}
 local function itemName(id) return Lang.text(Items.Definitions[id].name) end
 local function showDetails(recipe)
  selectedRecipe=recipe

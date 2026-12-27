@@ -159,6 +159,37 @@ local function ancestral(kind,icon)
 end
 local FishingArt=require(RS:WaitForChild("FishingArt"))
 function Models.make(kind,icon)
+ local brew=Items.Definitions[kind] and Items.Definitions[kind].potion
+ if brew or kind=="glass_flask" then
+  local m=Instance.new("Model"); m.Name=kind
+  local tier=if brew then brew.tier else 1
+  local tint=Color3.fromHex(if not brew then "B1EAF2" elseif brew.resource=="heal" then "EE385B" else "368DFF")
+  local function band(name,y,h,w,color,mat)
+   local p=part(m,name,Vector3.new(h,w,w),CFrame.new(0,y,0)*CFrame.Angles(0,0,math.pi/2),color,mat or Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+   return p
+  end
+  local w=.63+.09*tier
+  local glass=Color3.fromHex("C6F6FC")
+  local base=band("Glass",0,.69,w,glass)
+  base.Transparency=.68; m.PrimaryPart=base; base.PivotOffset=base.CFrame:Inverse()
+  band("Foot",-.345,.07,w*.91,glass).Transparency=.32
+  band("Shoulder",.35,.1,w*.81,glass).Transparency=.45
+  band("Neck",.49,.23,.31,glass).Transparency=.35
+  band("Lip",.61,.08,.41,glass)
+  if brew then
+   band("Elixir",-.05,.54,w*.92,tint)
+   band("Surface",.225,.045,w*.92,tint:Lerp(glass,.43),Enum.Material.Neon)
+   band("Cork",.71,.15,.27,Color3.fromHex("A26440"))
+   for i=1,tier do band("Seal",.41+i*.052,.035,.35,Color3.fromHex("FFCC67"),Enum.Material.Metal) end
+   for _,side in ipairs({-1,1}) do
+    local cf=CFrame.new(0,-.04,side*w*.5)
+    for _,size in ipairs({Vector3.new(.28,.085,.04),Vector3.new(.085,.28,.04)}) do
+     part(m,"Cross",size,cf,Color3.fromHex("FFF7D4"),Enum.Material.SmoothPlastic)
+    end
+   end
+  end
+  return m
+ end
  local fishModel=FishingArt.make(kind,icon,Models.make)
  if fishModel then return fishModel end
  if kind=="stone_maul" then

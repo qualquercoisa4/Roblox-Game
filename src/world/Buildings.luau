@@ -299,14 +299,24 @@ end
 function B.showDish(id,dish)
  local pot=live[id]
  if not pot then return end
- if dish and type(dish.output)=="string" and dish.output:match("^fish_") then
+ if dish and Items.Definitions[dish.output] then
+  local cost=dish.cost
+  if not cost then
+   for _,r in ipairs(require(RS:WaitForChild("FoodRules")).dishes) do
+    if r.output==dish.output then cost=r.cost; break end
+   end
+  end
+  local ids={}
+  for item in pairs(cost or {}) do table.insert(ids,item) end
+  table.sort(ids)
+  pot:SetAttribute("Ingredients",table.concat(ids,","))
+  pot:SetAttribute("CookSeconds",dish.seconds)
   pot:SetAttribute("RoastAt",dish.finish)
   pot:SetAttribute("Roast",dish.output)
-  pot:AddTag("FishPot")
+  pot:AddTag("ActivePot")
  else
-  pot:RemoveTag("FishPot")
-  pot:SetAttribute("Roast",nil)
-  pot:SetAttribute("RoastAt",nil)
+  pot:RemoveTag("ActivePot")
+  for _,key in ipairs({"Ingredients","CookSeconds","Roast","RoastAt"}) do pot:SetAttribute(key,nil) end
  end
 end
 function B.pot(id)

@@ -107,5 +107,6 @@ local Fishing=if script then require(script.Parent:WaitForChild("FishingRules"))
 for _,v in ipairs(Fishing.plaques) do
  table.insert(recipes,{id=v.id,output=v.id,station="bench",cost={[v.fish]=1,wood=4,iron_bar=1}})
 end
+table.insert(recipes,{id="glass_flask",output="glass_flask",station="anvil",cost={abissalite=1}})
 return recipes
 

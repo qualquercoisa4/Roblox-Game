@@ -1163,6 +1163,19 @@ local function tickEat(p)
  end
  if elapsed<duration then return end
  local c=contexts[p]; if not c then stopEat(p); return end
+ local potion=Items.Definitions[e.id].potion
+ if potion then
+  local h=e.char:FindFirstChildOfClass("Humanoid")
+  local now=workspace:GetServerTimeNow()
+  if not h or h.Health<=0 or Food.potionBlock(potion,h.Health,h.MaxHealth,c.mana,c.limits.mana,p:GetAttribute("PotionUntil"),now) then stopEat(p); return end
+  p:SetAttribute("PotionAt",now); p:SetAttribute("PotionUntil",now+potion.seconds)
+  slot.n-=1
+  if slot.n==0 then c.inventory.slots[e.index]=false end
+  c.inventory.revision+=1
+  if potion.resource=="heal" then h.Health=math.min(h.MaxHealth,h.Health+potion.amount)
+  else c.mana=math.min(c.limits.mana,c.mana+potion.amount); manaUpdate(p,c) end
+  stopEat(p); onDirty(); equip(); send(); return
+ end
  local amount=Items.Definitions[e.id].hunger
  local boost=Items.Boosts[e.id]
  if boost then
@@ -1183,6 +1196,7 @@ local function tickEat(p)
  elseif not amount or (not Food.meals[e.id] and c.hunger>=c.limits.hunger) then stopEat(p); return end
  if Food.meals[e.id] then
   if e.id=="meat_feast" then Achievements.record(p,"well_fed") end
+  if not c.mealUntil or c.mealUntil<=workspace:GetServerTimeNow() then p:SetAttribute("MealAt",workspace:GetServerTimeNow()) end
   c.meal,c.mealUntil=Food.meal(c.meal,c.mealUntil,e.id,workspace:GetServerTimeNow())
   p:SetAttribute("Meal",c.meal); p:SetAttribute("MealUntil",c.mealUntil)
  end
@@ -1199,13 +1213,19 @@ end
 local function startCook()
  local d,slot=selected(); local hr=root()
  if not hr or not slot then return end
- if d.hunger then
+ if d.hunger or d.potion then
   if eating[currentContext().player] or cooking[currentContext().player] then return end
   if slot.id=="sacred_fruit" and currentContext().inventory.gear.accessory4~=nil then message("O espaço adicional já foi liberado."); return end
   local boost=Items.Boosts[slot.id]
   local ctx=contexts[currentContext().player]
   if boost and ctx.limits[boost.key]>=boost.max then message("Limite permanente atingido."); return end
-  if not boost and not Food.meals[slot.id] and slot.id~="sacred_fruit" and ctx.hunger>=ctx.limits.hunger then message("Você não está com fome."); return end
+  if d.potion then
+   local h=ctx.player.Character:FindFirstChildOfClass("Humanoid")
+   if not h or h.Health<=0 then return end
+   local blocked=Food.potionBlock(d.potion,h.Health,h.MaxHealth,ctx.mana,ctx.limits.mana,ctx.player:GetAttribute("PotionUntil"),workspace:GetServerTimeNow())
+   if blocked then message(blocked); return end
+  end
+  if not d.potion and not boost and not Food.meals[slot.id] and slot.id~="sacred_fruit" and ctx.hunger>=ctx.limits.hunger then message("Você não está com fome."); return end
   local c=currentContext().player.Character
   eating[currentContext().player]={char=c,index=currentContext().inventory.selected,slot=slot,id=slot.id,started=os.clock()}
   c:SetAttribute("WildsEatDuration",Food.eatTime(d)); c:SetAttribute("WildsEatingAt",workspace:GetServerTimeNow()); remote:FireClient(currentContext().player,"sfx","eat"); return
@@ -1371,7 +1391,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
     if cost then
      local ok,_,needed=Inv.craft(Items,inv,{cost=cost,output=dish.output},totals,true)
      if ok then
-      e.dish={output=dish.output,count=count,finish=workspace:GetServerTimeNow()+dish.seconds,seconds=dish.seconds}
+      e.dish={output=dish.output,cost=cost,count=count,finish=workspace:GetServerTimeNow()+dish.seconds,seconds=dish.seconds}
       Buildings.showDish(a,e.dish)
       Buildings.withdraw(list,needed); onDirty(); equip()
      else message("Materiais insuficientes.") end
@@ -1397,6 +1417,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if not usable() or cooking[p] or eating[p] then return end
   local d,slot=selected()
   if not slot or not d or d.kind~="usable" then return end
+  if d.potion then startCook(); return end
   if slot.id=="recipe_book" then Achievements.record(p,"read_book"); remote:FireClient(p,"recipeGuide",currentContext().inventory.slots); return end
   if slot.id=="improved_backpack" then
    if not Inv.upgradeBackpack(Items,currentContext().inventory,currentContext().inventory.selected) then message("Mochila já reforçada."); return end

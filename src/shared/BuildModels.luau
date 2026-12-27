@@ -310,9 +310,14 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
    b.Shape=Enum.PartType.Cylinder; b.CFrame*=CFrame.Angles(0,0,math.pi/2); b.Material=Enum.Material.Metal
    return b
   end
-  disc("Kettle",.59,.43,.92,iron)
-  disc("Rim",.83,.08,1,Color3.fromRGB(120,119,109))
-  disc("Stew",.87,.02,.86,Color3.fromRGB(166,81,43))
+  disc("Kettle",.42,.09,.92,iron)
+  disc("Basin",.466,.015,.87,Color3.fromRGB(10,9,13))
+  for i=1,16 do
+   local a=i*math.pi/8
+   local x,z=math.sin(a),math.cos(a)
+   box("IronWall",x*.44,.621,z*.44,.19,.39,.06,iron,0,nil,a).Material=Enum.Material.Metal
+   box("Rim",x*.46,.83,z*.46,.201,.08,.08,Color3.fromRGB(120,119,109),0,nil,a).Material=Enum.Material.Metal
+  end
   disc("Embers",.21,.14,.74,Color3.fromRGB(255,126,43)).Material=Enum.Material.Neon
   for i=1,9 do
    local a=i*math.pi*2/9
@@ -322,7 +327,6 @@ function B.make(kind,icon,ruinAngle,pillarHeight)
    box("Handle",s*.53,.69,0,.21,.08,.28,iron).Material=Enum.Material.Metal
    box("Leg",s*.32,.32,0,.12,.33,.13,iron)
   end
-  box("Spoon",.23,.91,0,.07,.43,.07,pale).CFrame*=CFrame.Angles(0,0,-.5)
  elseif kind=="merchant_station" then
   local olive=Color3.fromRGB(108,110,69)
   local gold=Color3.fromRGB(223,164,55)

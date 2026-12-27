@@ -231,7 +231,7 @@ local function swim(origin,now,dt,people)
   end
  end
 end
--- The fish lies across the rim. Only nearby pots need a local display.
+-- Recreate pot contents locally from the active server recipe.
 local Items=require(RS:WaitForChild("Items"))
 local Art=require(RS:WaitForChild("FishingArt"))
 -- Only the woodwork replicates. Rebuild each nearby catch once per stream.
@@ -251,31 +251,73 @@ local function showPlaques(origin)
 end
 local pots={}
 local nextPot=0
+local function prepare(pot,id,finish,done,center)
+ local folder=Instance.new("Folder"); folder.Name="PotContents"; folder.Parent=pot
+ local def=Items.Definitions[id]
+ local liquid=Instance.new("Part")
+ liquid.Name="Broth"; liquid.Shape=Enum.PartType.Cylinder; liquid.Size=V(.09,3.31,3.31)
+ liquid.Anchored=true; liquid.CanQuery=false; liquid.CanTouch=false; liquid.CanCollide=false; liquid.CastShadow=false
+ liquid.Color=hex(if def.potion then (if def.potion.resource=="heal" then "C73355" else "3473D9") elseif def.fish then "C77B32" else "A74C23")
+ liquid.Material=Enum.Material.SmoothPlastic; liquid.Parent=folder
+ local steam=Instance.new("ParticleEmitter")
+ steam.Texture="rbxasset://textures/particles/smoke_main.dds"; steam.Rate=if done then 1 else 4
+ steam.Lifetime=NumberRange.new(.6,1); steam.Speed=NumberRange.new(.8,1.6)
+ steam.EmissionDirection=Enum.NormalId.Right; steam.Size=NumberSequence.new(.23,.75)
+ steam.Transparency=NumberSequence.new(.69,1); steam.Parent=liquid
+ local parts={}
+ local ingredients=pot:GetAttribute("Ingredients") or ""
+ local ids=if done then {id} else string.split(ingredients,",")
+ for _,item in ipairs(ids) do
+  local d=Items.Definitions[item]
+  if not d then continue end
+  local m=Models.make(d.model,true)
+  local rotation=if d.fish then CFrame.Angles(math.pi/2,0,0) else C()
+  m:PivotTo(rotation)
+  local cf,sz=m:GetBoundingBox()
+  local span=math.max(sz.X,sz.Y,sz.Z)
+  local scale=math.min(if d.fish then Art.scale(d) else 1.4,(if #ids==1 then 2.9 else 1.06)/math.max(.01,span))
+  if done and d.fish then scale=math.min(scale,1.98/math.max(.01,sz.Z)) end
+  m:ScaleTo(scale)
+  for _,p in ipairs(m:GetDescendants()) do
+   if p:IsA("BasePart") then p.Anchored=true; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false end
+  end
+  m.Parent=folder
+  table.insert(parts,{model=m,offset=C(-cf.Position*scale)*rotation})
+ end
+ return {folder=folder,center=center,liquid=liquid,parts=parts,id=id,finish=finish,done=done,ingredients=ingredients,start=finish-(pot:GetAttribute("CookSeconds") or 5)}
+end
 local function showPots(origin,now)
  local seen={}
- local count=0
- for _,pot in ipairs(game:GetService("CollectionService"):GetTagged("FishPot")) do
+ for _,pot in ipairs(game:GetService("CollectionService"):GetTagged("ActivePot")) do
   local id=pot:GetAttribute("Roast")
   local at=pot:GetAttribute("RoastAt")
   local center=pot:GetAttribute("BuildOrigin")
-  if center and id and at and count<4 and (origin-center).Magnitude<48 then
-   count+=1
-   if now<at then id=id:gsub("_cooked$","") end
+  if center and id and at and Items.Definitions[id] and (origin-center).Magnitude<64 then
    seen[pot]=true
    local old=pots[pot]
-   if not old or old.Name~=id then
-    if old then old:Destroy() end
-    local model=Models.make(id,true)
-    model:ScaleTo(Art.scale(Items.Definitions[id]))
-    local stew=pot:FindFirstChild("Stew",true)
-    local surface=if stew then stew.Position else center+V(0,3.48,0)
-    model:PivotTo(C(surface+V(0,.21,0))*CFrame.Angles(0,pot:GetAttribute("BuildAngle") or 0,0)*CFrame.Angles(math.pi/2,0,0))
-    model.Parent=workspace; pots[pot]=model
+   if not old or old.id~=id or old.finish~=at or old.done~=(now>=at) or old.ingredients~=pot:GetAttribute("Ingredients") then
+    if old then old.folder:Destroy() end
+    pots[pot]=prepare(pot,id,at,now>=at,center)
    end
   end
  end
- for pot,model in pairs(pots) do
-  if not seen[pot] then model:Destroy(); pots[pot]=nil end
+ for pot,v in pairs(pots) do
+  if not seen[pot] then v.folder:Destroy(); pots[pot]=nil end
+ end
+end
+local function simmer(now)
+ for pot,v in pairs(pots) do
+  if not v.folder.Parent then pots[pot]=nil; continue end
+  local fill=math.clamp((now-v.start)/.72,0,1)
+  local surface=v.center+V(0,1.92+1.34*fill*(2-fill),0)
+  v.liquid.CFrame=C(surface)*CFrame.Angles(0,0,math.pi/2)
+  for i,p in ipairs(v.parts) do
+   local a=i*math.pi*2/#v.parts+now*.34
+   local radius=if #v.parts==1 then 0 else .86
+   local bob=if v.done then .14 else math.sin(now*3+i)*.075
+   local pos=surface+V(math.sin(a)*radius,bob,math.cos(a)*radius)
+   p.model:PivotTo(C(pos)*CFrame.Angles(0,if v.done then 0 else .2*math.sin(a),0)*p.offset)
+  end
  end
 end
 local elapsed,nextSpawn=0,0
@@ -337,6 +379,7 @@ Run.Heartbeat:Connect(function(dt)
    nextSpawn=now+.32
    for _=1,4 do local n=#shoal; spawnFish(root.Position); if #shoal>n then break end end
   end
+  simmer(now)
   swim(root.Position,now,math.min(elapsed,.1),people); elapsed=0
  end
 end)

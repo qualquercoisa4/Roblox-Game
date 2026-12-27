@@ -54,6 +54,23 @@ for _,zone in ipairs(Fishing.order) do
   table.insert(F.dishes,{output=id.."_cooked",seconds=3+i,batch=id,cost={[id]=1}})
  end
 end
+local Items=if script then require(script.Parent:WaitForChild("Items")) else require("./Items")
+for _,id in ipairs(Items.Potions) do
+ local spec=Items.Definitions[id].potion
+ local tier=spec.tier
+ local cost={red_berry=5*tier,glass_flask=1}
+ if tier>=2 then
+  local mineral=if spec.resource=="heal" then "abissalite" else "manekita"
+  cost[mineral]=if tier==2 then 1 else 5
+  if tier==3 then cost.manekita=(cost.manekita or 0)+1 end
+ end
+ table.insert(F.dishes,{output=id,seconds=4+2*tier,cost=cost})
+end
+function F.potionBlock(spec,health,maxHealth,mana,maxMana,untilAt,now)
+ if (untilAt or 0)>now then return "Enjoo de poção" end
+ if spec.resource=="heal" and health>=maxHealth then return "Vida cheia." end
+ if spec.resource=="mana" and mana>=maxMana then return "Mana cheia." end
+end
 -- Prefer meat already in hand, then fill any remainder from nearby storage.
 function F.ingredients(inv,bag,totals,dish)
  local cost=table.clone(dish.cost)

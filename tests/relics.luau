@@ -15,7 +15,8 @@ local char={FindFirstChild=function() return root end,FindFirstChildOfClass=func
 h.Parent=char
 local p={Character=char,GetAttribute=function(self,k) return self[k] end,SetAttribute=function(self,k,v) self[k]=v end}
 local world={GetServerTimeNow=function() return now end,Raycast=function(self) return self.blocked end}
-local env={script={Parent={}},game={ReplicatedStorage=rs,Players={GetPlayerFromCharacter=function() return p end},GetService=function() return rs end},
+local saves=0
+local env={script={Parent={Achievements={record=function(_,id) assert(id=="last_grain"); saves+=1 end}}},game={ReplicatedStorage=rs,Players={GetPlayerFromCharacter=function() return p end},GetService=function() return rs end},
  workspace=world,require=function(x) return x end,Instance={new=function() return event end},RaycastParams={new=function() return {} end},
  os={clock=function() return now end},Enum=rb.Enum,Vector3=rb.Vector3,task={spawn=function(fn) fn() end}}
 local R=luau.load(fs.readFile("src/world/Relics.luau"),{environment=env})()
@@ -59,6 +60,7 @@ tick(3);tick(.1);assert(not p.Gliding)
 local magnet={pos=V(),range=36,char=char}
 assert(R.reaches(magnet,V(36,0,0)) and not R.reaches(magnet,V(37,0,0)))
 world.blocked=true;assert(not R.reaches(magnet,V(4,0,0)))
+assert(saves==2)
 -- Check the actual inventory geometry in a Roblox instance tree.
 rs.WaitForChild=function(self,k) return self[k] end
 rs.FindFirstChild=function() return nil end

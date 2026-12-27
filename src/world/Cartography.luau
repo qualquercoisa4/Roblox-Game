@@ -9,6 +9,7 @@ local Deep=require(script.Parent:WaitForChild("DeepCaves"))
 local Layout=require(script.Parent:WaitForChild("WorldLayout"))
 local History=require(script.Parent:WaitForChild("GenerationHistory"))
 local event=Instance.new("RemoteEvent"); event.Name="CartographyEvent"; event.Parent=RS
+local Sites=require(script.Parent.MapSites)
 local Map={}
 local record,bounds,ready
 local states={}
@@ -36,7 +37,7 @@ local function sample(s,which,ix,iz,preview)
  if k then
   if preview then s.dirty[which][k]=true
   else for _,peer in pairs(states) do peer.dirty[which][k]=true end end
-  if not preview then History.note(record.layout,which,math.floor(x/64),math.floor(z/64),0) end
+  if not preview then Sites.discover(which,ix,iz); History.note(record.layout,which,math.floor(x/64),math.floor(z/64),0) end
  end
 end
 local function gateAt(s,which,g,k)
@@ -111,6 +112,9 @@ function Map.init(r,_,isReady)
  shared.activeTreasure=nil
  shared.migrated=true
  r.sharedMap=shared
+ Sites.init(r,function(id,entry)
+  for p,s in pairs(states) do if s.synced and p.Parent then event:FireClient(p,"sites",{[id]=entry}) end end
+ end)
 end
 function Map.personal(saved)
  local data=table.clone(record.sharedMap)
@@ -215,6 +219,7 @@ event.OnServerEvent:Connect(function(p,action)
  if action~="sync" or not s or not ready(p) or os.clock()-s.lastRequest<3 then return end
  s.lastRequest=os.clock(); s.synced=true
  event:FireClient(p,"init",s.data.step,bounds)
+ Sites.sync(p,event)
  sendTiles(p,"surface",displayedTiles(s,"surface")); sendTiles(p,"cave",displayedTiles(s,"cave")); sendTiles(p,"deep",displayedTiles(s,"deep"))
  event:FireClient(p,"gates",s.data.gates)
  local id=s.data.activeTreasure

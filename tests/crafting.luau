@@ -464,7 +464,7 @@ assert(Inv.amount(double,"coal")==1)
 do
  local G=require("../src/shared/GemRules")
  local profile=G.profile(nil)
- assert(#Ach.nodes==244)
+ assert(#Ach.nodes==247)
  for _,node in ipairs(Ach.nodes) do assert(node.level>=1 and node.level<=10 and G.value(node,"explorer")>0) end
  local old=Ach.new({version=10,earned={forest_king=true,retired=true,plant_tree=true},progress={wood=10}})
  Ach.restoreExtras(old,{upgraded=true,gear={head="iron_helmet",chest="iron_chestplate",legs="iron_leggings",accessory1="a",accessory2="b",accessory4="c"}},{treasures={ruin={1,2}}})

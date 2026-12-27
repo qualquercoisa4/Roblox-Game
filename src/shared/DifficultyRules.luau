@@ -3,10 +3,10 @@ local D={}
 D.Order={"explorer","survivor","relentless","cataclysm"}
 D.Default="survivor"
 D.Defs={
- explorer={rank=1,name="Explorador",icon="leaf",rgb={82,173,119},description="Explore, construa e descubra. O mundo não precisa ser seu inimigo.",health=.85,damage=.65,hunger=.65,spawn=.40,loot=1,bossHealth=.75,bossDamage=.70,crystalWaves=0,coreChance=.18},
- survivor={rank=2,name="Sobrevivente",icon="shield",rgb={75,146,211},description="Prepare-se, enfrente perigos e conquiste seu lugar na natureza.",health=1,damage=1,hunger=1,spawn=1,loot=1,bossHealth=1,bossDamage=1,crystalWaves=1,coreChance=.18},
- relentless={rank=3,name="Implacável",icon="swords",rgb={223,151,66},description="Inimigos aprendem novos ataques. Cada vitória precisa ser conquistada.",health=1.25,damage=1.20,hunger=1.12,spawn=1.12,loot=1.25,bossHealth=1.30,bossDamage=1.18,crystalWaves=2,coreChance=.25},
- cataclysm={rank=4,name="Cataclismo",icon="skull",rgb={206,69,94},description="A natureza não perdoa. Domine cada combate ou sucumba.",health=1.55,damage=1.40,hunger=1.25,spawn=1.25,loot=1.50,bossHealth=1.65,bossDamage=1.35,crystalWaves=2,coreChance=.33},
+ explorer={rank=1,name="Explorador",icon="leaf",rgb={82,173,119},description="Ao morrer, você mantém tudo.",health=.85,damage=.65,hunger=.65,spawn=.40,loot=1,bossHealth=.75,bossDamage=.70,crystalWaves=0,coreChance=.18},
+ survivor={rank=2,name="Sobrevivente",icon="shield",rgb={75,146,211},description="Recursos e consumíveis ficam na lápide.",health=1,damage=1,hunger=1,spawn=1,loot=1,bossHealth=1,bossDamage=1,crystalWaves=1,coreChance=.18},
+ relentless={rank=3,name="Implacável",icon="swords",rgb={223,151,66},description="Ao morrer, mantenha só armas, ferramentas e equipamentos.",health=1.25,damage=1.20,hunger=1.12,spawn=1.12,loot=1.25,bossHealth=1.30,bossDamage=1.18,crystalWaves=2,coreChance=.25},
+ cataclysm={rank=4,name="Cataclismo",icon="skull",rgb={206,69,94},description="Tudo fica na lápide. Você recebe um kit provisório.",health=1.55,damage=1.40,hunger=1.25,spawn=1.25,loot=1.50,bossHealth=1.65,bossDamage=1.35,crystalWaves=2,coreChance=.33},
 }
 function D.normalize(id) return if type(id)=="string" and D.Defs[id] then id else D.Default end
 function D.get(id) return D.Defs[D.normalize(id)] end

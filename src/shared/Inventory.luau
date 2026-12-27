@@ -13,7 +13,7 @@ function Inventory.new(catalog,saved)
     local id=if catalog.resolve then catalog.resolve(s.id) else s.id
     local d=catalog.Definitions[id]
     assert(d and type(s.n)=="number" and s.n%1==0 and s.n>=1 and s.n<=d.max,"Invalid saved item")
-    inv.slots[i]={id=id,n=s.n,favorite=if s.favorite==true then true else nil}
+    inv.slots[i]={id=id,n=s.n,temporary=if s.temporary==true and (id=="starter_sword" or id=="starter_pickaxe" or id=="starter_axe") then true else nil,favorite=if s.favorite==true then true else nil}
    end
   end
   if type(saved.gear)=="table" then
@@ -47,7 +47,7 @@ end
 function Inventory.move(catalog,inv,a,b,split)
  if not catalog.validIndex(a,inv) or not catalog.validIndex(b,inv) or a==b then return false end
  local s,t=inv.slots[a],inv.slots[b]
- if not s then return false end
+ if not s or s.temporary or (t and t.temporary) then return false end
  local max=catalog.Definitions[s.id].max
  if split then
   if s.n<2 or (t and t.id~=s.id) then return false end
@@ -108,7 +108,7 @@ end
 function Inventory.take(catalog,inv,i)
  if not catalog.validIndex(i,inv) then return nil end
  local s=inv.slots[i]
- if not s or s.favorite then return nil end
+ if not s or s.favorite or s.temporary then return nil end
  inv.slots[i]=false; inv.revision+=1
  return s
 end
@@ -119,12 +119,12 @@ function Inventory.select(inv,i)
 end
 function Inventory.amount(inv,id)
  local n=0
- for _,s in ipairs(inv.slots) do if s and s.id==id then n+=s.n end end
+ for _,s in ipairs(inv.slots) do if s and not s.temporary and s.id==id then n+=s.n end end
  return n
 end
 function Inventory.consume(inv,id,n)
  if type(n)~="number" or n<=0 or n%1~=0 or Inventory.amount(inv,id)<n then return false end
- for i,s in ipairs(inv.slots) do if s and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
+ for i,s in ipairs(inv.slots) do if s and not s.temporary and s.id==id then local take=math.min(n,s.n); s.n-=take; n-=take; if s.n==0 then inv.slots[i]=false end; if n==0 then break end end end
  inv.revision+=1; return true
 end
 -- Simulate the whole exchange first. A payment can free the only slot.

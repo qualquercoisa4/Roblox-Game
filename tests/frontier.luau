@@ -119,7 +119,7 @@ assert(Chest.depleted(e))
 local clock,trigger=0,nil
 local function noop() end
 local function no() return false end
-local deps={ChestRules=Chest,Items=Items,WorldScale={ChunkStuds=64},MeshBank={available=no},CosmeticVisuals={buildKind=no},
+local deps={MapSites={building=noop},ChestRules=Chest,Items=Items,WorldScale={ChunkStuds=64},MeshBank={available=no},CosmeticVisuals={buildKind=no},
  BuildRules={apply=noop},FenceRules={is=no},Achievements={record=noop},Relics={obtain=noop,fx=noop}}
 function deps:WaitForChild(k) return self[k] end
 local mock={SetAttribute=noop,GetAttribute=noop,AddTag=noop,GetDescendants=function() return {} end,PrimaryPart={FindFirstChildOfClass=noop}}
@@ -148,7 +148,6 @@ B.init(save,a,function() return true end,noop,notify,actors)
 local frozen={kind="chest",variant="frozen",locked=true,layer="cave",angle=0,p={0,0,0},slots={{id="fur",n=1}}}
 assert(B.addGenerated("f",frozen))
 B.tickAll(actors); B.tickAll(actors)
-assert(a.WildsCaveTreasure and b.WildsCaveTreasure)
 trigger(a);assert(a.last=="notice" and not B.chestState("f") and not B.supplies().fur)
 clock=4.9;B.tickAll(actors);assert(frozen.locked)
 actors[a].inventory.selected=2; actors[b].inventory.selected=2
@@ -160,21 +159,11 @@ trigger(a);trigger(b);assert(a.last=="chestOpen" and b.last=="chestOpen")
 local bag={slots={false},revision=0}
 assert(B.transfer("f",bag,{from=1}) and bag.slots[1].id=="fur")
 assert(a.last=="chestSpent" and b.last=="chestSpent" and not save.buildings.f and save.layout.collected.f==1)
-B.tickAll(actors);assert(not a.WildsCaveTreasure and not b.WildsCaveTreasure)
+B.tickAll(actors)
 B.setPlayer(a);assert(not B.transfer("f",bag,{from=1}))
 B=server(); B.init(save,a,function() return true end,noop,notify,actors)
 assert(not B.addGenerated("f",frozen))
 print("Interrupted thaw, concurrent viewers and persistent depletion passed")
 
-a.FrozenCave=nil; a.TropicalCave=true
-local function rooted(x)
- return {kind="chest",variant="rooted",locked=true,layer="cave",angle=0,p={x,0,0},slots={{id="vine",n=1}}}
-end
-assert(B.addGenerated("rooted:5:0",rooted(321)))
-B.tickAll(actors);assert(not a.WildsCaveTreasure)
-assert(B.addGenerated("rooted:4:0",rooted(300)))
-B.tickAll(actors);assert(a.WildsCaveTreasure.X==300 and not b.WildsCaveTreasure)
-assert(B.addGenerated("rooted:-1:0",rooted(-27)))
-B.tickAll(actors);assert(a.WildsCaveTreasure.X==-27)
-a.WildsLayer="surface";B.tickAll(actors);assert(not a.WildsCaveTreasure)
-print("Cave treasure range, biome, nearest target and layer change passed")
+
+require("./graves")

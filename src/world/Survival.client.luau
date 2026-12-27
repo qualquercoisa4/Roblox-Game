@@ -310,7 +310,8 @@ local function refresh()
  local used=0
  for i,c in ipairs(cells) do
   local s=slots[i]
-  c.star.Visible=s and s.favorite==true or false
+  c.star.Visible=s and (s.favorite==true or s.temporary==true) or false
+  c.star.Text=if s and s.temporary then "⌛" else "★"
   c.cell.Visible=i<=#slots
   if i>9 and s then used+=1 end
   local id=s and s.id or nil
@@ -353,6 +354,12 @@ bagButton:SetAttribute("WildsSpecialSFX",true); close:SetAttribute("WildsSpecial
 bagButton.Activated:Connect(toggle); close.Activated:Connect(toggle); closeFooter.Activated:Connect(toggle)
 local function request(action,a,b)
  if revision<0 then return end
+ local loan=slots[a]
+ if (loan and loan.temporary and (action=="discard" or action=="move" or action=="split" or action=="favorite"))
+  or (action=="chest" and type(b)=="table" and b.deposit and slots[b.from] and slots[b.from].temporary) then
+  showNotice("Equipamento provisório. Recupere um item da lápide para devolvê-lo.")
+  return
+ end
  if pending then
   if action=="select" then queuedSelection=a end
   return

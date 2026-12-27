@@ -59,8 +59,9 @@ function R.init(contexts,allowed,dirty)
   end
   if n>=h.Health and ready(c,"broken_hourglass") then
    c.shield=os.clock()+1
-   use(c,"broken_hourglass",300,h.Parent:GetPivot().Position)
    h.Health=1
+   use(c,"broken_hourglass",300,h.Parent:GetPivot().Position)
+   Achievements.record(p,"last_grain")
    return 0
   end
   return n

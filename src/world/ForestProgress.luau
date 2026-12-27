@@ -92,7 +92,7 @@ function P.decorate(cx,cz,entry)
     query.FilterDescendantsInstances=exclusions
     local safe=true
     for _,part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos+V(0,8,0)),V(5.2,16,5.2),query)) do if part.CanCollide then safe=false; break end end
-    if Rewards.restore(rec,safe,workspace:GetServerTimeNow(),{pos.X,pos.Y,pos.Z}) then at=pos; dirty() end
+    if Rewards.restore(rec,safe,workspace:GetServerTimeNow(),{pos.X,pos.Y,pos.Z}) then at=pos; require(script.Parent.MapSites).tree(id,rec); dirty() end
    end
   end
   if not rec.felled and math.floor(at.X/64)==cx and math.floor(at.Z/64)==cz and not folder:FindFirstChild("SacredTree_"..id) then
@@ -119,6 +119,7 @@ end
 function P.victory(id,at,entry,weapon,personal)
  workspace:SetAttribute("KingDefeated",true)
  if not data.sacred[id] then data.sacred[id]={p={at.X,at.Y,at.Z},born=workspace:GetServerTimeNow()+3.65,fruitAt=elapsed()+3.65+7+Cycle.Day,weapon=Rewards.weapon(Items,weapon),rewards=personal or {},rewardRevision=Rewards.Revision}; dirty() end
+ require(script.Parent.MapSites).tree(id,data.sacred[id])
  data.active=nil; dirty()
  -- The marker is created after the death pose; saved sites also restore on chunk load.
  task.delay(3.65,function() if entry and entry.folder.Parent then P.decorate(entry.x,entry.z,entry) end end)
@@ -147,7 +148,7 @@ end
 function P.fell(model)
  local rec,id=P.lookup(model)
  if not rec then return nil end
- rec.felled=true; model:SetAttribute("FellingAt",workspace:GetServerTimeNow()); dirty()
+ rec.felled=true; require(script.Parent.MapSites).tree(id,rec); model:SetAttribute("FellingAt",workspace:GetServerTimeNow()); dirty()
  return rec,id
 end
 return P

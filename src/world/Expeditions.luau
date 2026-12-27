@@ -104,19 +104,42 @@ local function melt(ice,s)
  ice:SetAttribute("Heat",heat)
 end
 -- The marker is shared. Picking it records a personal, persistent site key.
-function E.fruit(parent,at,id,layer)
- local m=require(game.ReplicatedStorage.ItemModels).make("primordial_fruit")
- m.Name="PrimordialFruit"; m:ScaleTo(1.34); m:PivotTo(CFrame.new(at)); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
- local glow=Instance.new("PointLight"); glow.Color=Color3.fromRGB(255,99,101); glow.Range=10; glow.Brightness=1.1; glow.Parent=m.PrimaryPart
- local q=Instance.new("ProximityPrompt"); q.ActionText="Colher"; q.ObjectText="Fruta Primordial"
- q.KeyboardKeyCode=Enum.KeyCode.E; q.RequiresLineOfSight=false; q.MaxActivationDistance=10; q.Parent=m.PrimaryPart
+local function hangingFruit(parent,at,ceiling,id)
+ -- Replicate only the collection anchor. Foliage and fruit are local to each
+ -- player, since every member can harvest the same site independently.
+ local m=Instance.new("Model")
+ m.Name="PrimordialFruit"; m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ local anchor=Instance.new("Part")
+ anchor.Size=V(.4,.4,.4); anchor.Anchored=true; anchor.Transparency=1
+ anchor.CanCollide=false; anchor.CanTouch=false; anchor.CanQuery=false
+ anchor.Position=at; anchor.Parent=m; m.PrimaryPart=anchor
+ local q=Instance.new("ProximityPrompt")
+ q.ActionText="Colher"; q.ObjectText="Fruta Primordial"
+ q.KeyboardKeyCode=Enum.KeyCode.F; q.MaxActivationDistance=10; q.RequiresLineOfSight=false; q.Parent=anchor
  q.Triggered:Connect(function(p)
   local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-  if m.Parent and hr and p:GetAttribute("WildsLayer")==layer and (hr.Position-at).Magnitude<=12 then
-   require(script.Parent.Survival).pickFruit(p,id)
-  end
+  if not m.Parent or not hr or p:GetAttribute("WildsLayer")~="cave" or (hr.Position-at).Magnitude>12 then return end
+  local ray=RaycastParams.new(); ray.FilterDescendantsInstances={p.Character,m}; ray.RespectCanCollide=true
+  if workspace:Raycast(hr.Position,at-hr.Position,ray) then return end
+  require(script.Parent.Survival).pickFruit(p,id)
  end)
- m:SetAttribute("Site",id); m.Parent=parent; m:AddTag("PrimordialFruit")
+ m:SetAttribute("Site",id); m:SetAttribute("Ceiling",ceiling)
+ m:AddTag("PrimordialFruit"); m.Parent=parent
+ require(script.Parent.MapSites).fruit(id,at)
+end
+local function fruitLocation(x,z)
+ local f,h,_,water=Caves.height(x,z)
+ if h<6 or water or Mines.reserved(x,z) then return end
+ local ray=RaycastParams.new()
+ ray.FilterType=Enum.RaycastFilterType.Include; ray.FilterDescendantsInstances={workspace.Terrain}; ray.IgnoreWater=true
+ local mid=V(x,f+math.min(3,h/2),z)
+ local floor=workspace:Raycast(mid,V(0,-9,0),ray)
+ local roof=workspace:Raycast(mid,V(0,h+6,0),ray)
+ local low=if floor then floor.Position.Y else f
+ local high=if roof then roof.Position.Y+.18 else f+h
+ if high-low<5.5 then return end
+ local at=V(x,low+math.min(4.6,high-low-2.25),z)
+ return at,high
 end
 function E.generate(cx,cz,parent)
  local k=key(cx,cz)
@@ -124,10 +147,14 @@ function E.generate(cx,cz,parent)
  local start=plan.starter and plan.starter.cx==cx and plan.starter.cz==cz
  if start or (not s and not plan.sites[k] and require(script.Parent.CaveLayout).hash(workspace:GetAttribute("WorldSeed"),cx+819,cz+217)%19==0) then
   local x,y,z=Caves.safeCenter(cx,cz)
-  for _,d in ipairs({V(-4,0,4),V(4,0,3),V(0,0,0)}) do
-   local f,h,_,water=Caves.height(x+d.X,z+d.Z)
-   if h>6 and not water and not Mines.reserved(x+d.X,z+d.Z) then
-    E.fruit(parent,V(x+d.X,f+1.35,z+d.Z),"C"..(cx+512).."_"..(cz+512),"cave")
+  -- This runs on every stream-in, including already explored starter caves.
+  -- Keep the original cave ID to preserve each player's collection record.
+  local offsets=if start then {V(-5,0,6),V(5,0,6),V(-4,0,3),V(4,0,3),V(0,0,8),V(0,0,0)}
+   else {V(-5,0,4),V(5,0,3),V(0,0,6),V(0,0,0)}
+  for _,d in ipairs(offsets) do
+   local at,ceiling=fruitLocation(x+d.X,z+d.Z)
+   if at then
+    hangingFruit(parent,at,ceiling,"C"..(cx+512).."_"..(cz+512))
     break
    end
   end

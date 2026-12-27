@@ -51,8 +51,9 @@ local count=0
 local MAX=2500
 local function pos(e) return Vector3.new(e.p[1],e.p[2],e.p[3]) end
 local function cell(p) return math.floor(p.X/64)..":"..math.floor(p.Z/64) end
-local function indexAdd(id,e) local k=cell(pos(e)); index[k]=index[k] or {}; index[k][id]=true end
-local function indexRemove(id,e) local k=cell(pos(e)); if index[k] then index[k][id]=nil end end
+local Sites=require(script.Parent.MapSites)
+local function indexAdd(id,e) Sites.building(id,e); local k=cell(pos(e)); index[k]=index[k] or {}; index[k][id]=true end
+local function indexRemove(id,e) Sites.building(id,e,true); local k=cell(pos(e)); if index[k] then index[k][id]=nil end end
 local function near(e,reach)
  local h=currentActor().Character and currentActor().Character:FindFirstChild("HumanoidRootPart")
  return h and e.layer==(currentActor():GetAttribute("WildsLayer") or "surface") and (pos(e)-h.Position).Magnitude<=reach
@@ -356,22 +357,6 @@ function B.prepare(position,layer)
  local hit=workspace:Raycast(position+Vector3.new(0,.5,0),Vector3.new(0,-24,0),ray)
  if hit and hit.Normal.Y>.55 then return hit.Position.Y end
 end
--- The minimap can hint at a nearby cache before its model streams in.
--- Read the shared spatial index so depletion removes the hint for everyone.
-local function caveHint(p,at)
- local kind=if p:GetAttribute("TropicalCave") then "rooted" elseif p:GetAttribute("FrozenCave") then "frozen" elseif p:GetAttribute("SandstoneCave") then "petrified" else nil
- if not kind then return nil end
- local best,distance=nil,320^2
- for id in pairs(nearbyIds(at,"cave",5)) do
-  local e=records[id]
-  if e.variant==kind then
-   local delta=pos(e)-at
-   local d=delta.X^2+delta.Z^2
-   if d<=distance then best=pos(e); distance=d end
-  end
- end
- return best
-end
 function B.tickAll(contexts)
  thaw(contexts)
  local sig={}; local roots={}; local active={}
@@ -379,8 +364,6 @@ function B.tickAll(contexts)
   local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
   if hr then
    local layer=p:GetAttribute("WildsLayer") or "surface"; table.insert(sig,tostring(p.UserId)..":"..cell(hr.Position)..":"..layer); table.insert(roots,hr.Position)
-   local hint=if layer=="cave" then caveHint(p,hr.Position) else nil
-   if p:GetAttribute("WildsCaveTreasure")~=hint then p:SetAttribute("WildsCaveTreasure",hint) end
    table.insert(active,{position=hr.Position,layer=layer})
   end
  end

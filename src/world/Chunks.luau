@@ -315,6 +315,7 @@ local function decorateAncestral(cx,cz,entry)
  local hit=workspace:Raycast(Vector3.new(site.x,Chunk.height(site.x,site.z)+20,site.z),Vector3.new(0,-40,0),ancestralRay)
  if not hit or hit.Normal.Y<.62 then return end
  local tree=Art.ancestralTree(CFrame.new(hit.Position-Vector3.new(0,.1,0)))
+ require(script.Parent.MapSites).ancestral(id,site)
  tree.Name=id; tree:SetAttribute("ArtOnly",nil); tree:SetAttribute("AncestralTree",true); tree:SetAttribute("TreeHealth",60)
  -- No ordinary vegetation removal: old tree IDs and saved constructions stay intact.
  tree.Parent=entry.folder

@@ -148,19 +148,68 @@ end
 
 do
  local tags=game:GetService("CollectionService")
+ local Models=require(RS:WaitForChild("ItemModels"))
+ local Geo=require(RS:WaitForChild("FacetedGeometry"))
+ local V,F=Vector3.new,CFrame.new
+ local function draw(m)
+  local at=m.PrimaryPart.Position
+  local fruit=Models.make("primordial_fruit")
+  fruit:ScaleTo(2.15); fruit:PivotTo(F(at))
+  local tip=at+V(0,1.22,0)
+  local height=m:GetAttribute("Ceiling")-tip.Y
+  local n=math.clamp(math.ceil(height/4),2,10)
+  for i=1,n do
+   local t=i/n
+   local point=at+V(.45*math.sin(t*5),1.22+height*t,.26*math.sin(t*9))
+   local vine=Instance.new("Part")
+   vine.Anchored=true; vine.CanCollide=false; vine.CanTouch=false; vine.CanQuery=false; vine.CastShadow=false
+   vine.Size=V(.17,.19,(point-tip).Magnitude+.09); vine.CFrame=F.lookAt((tip+point)/2,point)
+   vine.Color=Color3.fromHex("567039"); vine.Material=Enum.Material.Wood; vine.Parent=fruit
+   if i<=3 or i==n then
+    local side=if i%2==0 then 1 else -1
+    local edge=tip+V(1.35*side,.38,.42)
+    local ridge=tip+V(.64*side,.52,.2)
+    Geo.triangle(fruit,tip,ridge,edge,Color3.fromHex("96BF43"))
+    Geo.triangle(fruit,tip,edge,tip+V(.74*side,-.17,.25),Color3.fromHex("4C953E"))
+   end
+   tip=point
+  end
+  local glow=Instance.new("PointLight")
+  glow.Color=Color3.fromRGB(255,119,94); glow.Range=7; glow.Brightness=.42; glow.Parent=fruit.PrimaryPart
+  fruit.Parent=m
+  return fruit
+ end
+ local tracked={}
  local function track(m)
+  if tracked[m] then return end
   local key="PickedFruit_"..m:GetAttribute("Site")
+  local state={key=key}
+  tracked[m]=state
   local function hide()
    if not p:GetAttribute(key) then return end
-   for _,part in ipairs(m:GetDescendants()) do
-    if part:IsA("BasePart") then part.LocalTransparencyModifier=1
-    elseif part:IsA("PointLight") or part:IsA("ProximityPrompt") then part.Enabled=false end
-   end
+   local q=m:FindFirstChildWhichIsA("ProximityPrompt",true)
+   if q then q.Enabled=false end
+   if state.art then state.art:Destroy(); state.art=nil end
   end
-  local connection=p:GetAttributeChangedSignal(key):Connect(hide)
-  m.Destroying:Once(function() connection:Disconnect() end)
+  state.connection=p:GetAttributeChangedSignal(key):Connect(hide)
   hide()
  end
+ tags:GetInstanceRemovedSignal("PrimordialFruit"):Connect(function(m)
+  local s=tracked[m]; if not s then return end
+  s.connection:Disconnect(); tracked[m]=nil
+  if s.art then s.art:Destroy() end
+ end)
+ task.spawn(function()
+  while true do
+   local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+   for m,s in pairs(tracked) do
+    if hr and m.PrimaryPart and not p:GetAttribute(s.key) and (hr.Position-m.PrimaryPart.Position).Magnitude<150 then
+     if not s.art then s.art=draw(m) end
+    elseif s.art then s.art:Destroy(); s.art=nil end
+   end
+   task.wait(.35)
+  end
+ end)
  tags:GetInstanceAddedSignal("PrimordialFruit"):Connect(track)
  for _,m in ipairs(tags:GetTagged("PrimordialFruit")) do track(m) end
 end

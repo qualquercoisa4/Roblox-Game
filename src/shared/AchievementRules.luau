@@ -155,7 +155,7 @@ A.nodes={
  {id="dish_meat_skewer",journal=true,level=2,name="No espeto",description="Recolha o espetinho feito com carne assada e fruta vermelha.",goal="Recolha o espetinho feito com carne assada e fruta vermelha",target=1,icon="meat_skewer",parents={"place_cooking_pot"},x=5,y=28},
  {id="dish_meat_feast",journal=true,level=2,name="Mesa farta",description="Recolha o banquete de lebre, javali, pinguim e duas frutas vermelhas.",goal="Recolha o banquete de lebre, javali, pinguim e duas frutas vermelhas",target=1,icon="meat_feast",parents={"dish_meat_skewer"},x=6,y=28},
  {id="well_fed",journal=true,level=2,name="Barriga cheia",description="Coma o banquete de carne.",goal="Coma o banquete de carne",target=1,icon="meat_feast",parents={"dish_meat_feast"},x=7,y=28},
- {id="pick_fruit",journal=true,level=2,name="Primeira colheita",description="Colha uma Fruta Primordial perto do nascimento ou numa caverna.",goal="Colha uma Fruta Primordial perto do nascimento ou numa caverna",target=1,icon="primordial_fruit",parents={"journey"},x=8,y=28},
+ {id="pick_fruit",journal=true,level=2,name="Primeira colheita",description="Colha uma Fruta Primordial numa caverna.",goal="Colha uma Fruta Primordial numa caverna",target=1,icon="primordial_fruit",parents={"journey"},x=8,y=28},
  {id="eat_primordial_fruit",journal=true,level=2,name="Mais um coração",description="Coma uma Fruta Primordial para aumentar sua vida máxima.",goal="Coma uma Fruta Primordial para aumentar sua vida máxima",target=1,icon="primordial_fruit",parents={"pick_fruit"},x=9,y=28},
  {id="eat_hunger_fruit",journal=true,level=2,name="Apetite de lobo",description="Coma a fruta feita com uma Primordial e três carnes assadas.",goal="Coma a fruta feita com uma Primordial e três carnes assadas",target=1,icon="hunger_fruit",parents={"pick_fruit"},x=10,y=28},
  {id="eat_arcane_fruit",journal=true,level=2,name="Reserva mágica",description="Coma a fruta feita com uma Primordial, manekita e rubi.",goal="Coma a fruta feita com uma Primordial, manekita e rubi",target=1,icon="arcane_fruit",parents={"pick_fruit"},x=11,y=28},
@@ -246,6 +246,9 @@ A.nodes={
  {id="find_frozen",journal=true,level=3,name="Baú Congelado",description="Abra Baú Congelado.",goal="Abra Baú Congelado.",target=1,icon="chest",parents={"journey"},x=1,y=38},
  {id="find_rooted",journal=true,level=3,name="Baú Enraizado",description="Abra Baú Enraizado.",goal="Abra Baú Enraizado.",target=1,icon="chest",parents={"journey"},x=2,y=38},
  {id="find_petrified",journal=true,level=3,name="Baú Fossilizado",description="Abra Baú Fossilizado.",goal="Abra Baú Fossilizado.",target=1,icon="chest",parents={"journey"},x=3,y=38},
+ {id="first_death",journal=true,level=1,name="De volta à vida",description="Morra pela primeira vez.",goal="Morra pela primeira vez.",target=1,icon="bone",parents={"journey"},x=4,y=38},
+ {id="grave_recovery",journal=true,level=2,name="Achados e perdidos",description="Recupere um item da sua lápide.",goal="Recupere um item da sua lápide.",target=1,icon="chest",parents={"first_death"},x=5,y=38},
+ {id="last_grain",journal=true,level=4,name="O último grão",description="Sobreviva a um golpe fatal com a Ampulheta Quebrada.",goal="Sobreviva a um golpe fatal com a Ampulheta Quebrada.",target=1,icon="broken_hourglass",parents={"journey"},x=6,y=38},
 }
 local v2={
  {id="journey",target=1,parents={}},

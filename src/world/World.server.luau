@@ -458,6 +458,13 @@ local function loadPlayer(player)
   hum.Died:Connect(function()
    if player.Character~=character or not readyPlayers[player] or not player.Parent or closing then return end
    player:SetAttribute("WildsSpawnReady",false)
+   local deathAt=root.Position
+   local which=player:GetAttribute("WildsLayer") or "surface"
+   if not safePosition(deathAt) or (Layers.fromY(deathAt.Y)~=which and not Desert.contains(deathAt)) then
+    deathAt=if positions[uid] then Vector3.new(table.unpack(positions[uid])) else spawn.Position
+    which=Layers.fromY(deathAt.Y)
+   end
+   Survival.death(player,character,deathAt,which)
    Survival.resetHunger(player)
    Survival.wake(player)
    local bed,where=Survival.bedSpawn(player)
@@ -592,7 +599,6 @@ local function start(player,record)
 	local buildY=Survival.prepareBuildings(Vector3.new(0,floorY,0),"surface")
 	if buildY and buildY>floorY then floorY=buildY end
 	spawn.Position=Vector3.new(0,floorY+1,0)
- Expeditions.fruit(spawn,Vector3.new(3,floorY+1.5,1),"Spawn","surface")
 	spawn.Anchored=true; spawn.Neutral=true; spawn.Duration=0; spawn.Transparency=1; spawn.CanCollide=false; spawn.Parent=workspace
 	assert(not closing and not released and os.time()<leaseUntil-5,"World session unavailable")
 	if (changed or caveChanged or deepChanged or ruinsChanged or campsChanged or desertChanged) and not save(false) then error("Não foi possível confirmar a atualização do mundo no salvamento") end

@@ -36,7 +36,7 @@ end
 function F.transfer(items,inv,s,role,index,deposit,half,add)
  if deposit then
   if not items.validIndex(index,inv) then return 0 end
-  local slot=inv.slots[index]; if not slot then return 0 end
+  local slot=inv.slots[index]; if not slot or slot.temporary then return 0 end
   local key
   if role=="ore" and (slot.id=="iron_ore" or slot.id=="wood" or slot.id=="abissalite") then
    if (s.ore>0 or s.output>0 or s.remaining>0) and F.input(s)~=slot.id then return 0 end

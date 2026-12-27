@@ -49,6 +49,7 @@ local lastStation=0
 local dropCount=0
 local MAX_DROPS=3500
 local started=false
+local Graves=require(script.Parent.Graves)
 local Relics=require(script.Parent.Relics)
 local contexts={}
 -- Roblox dispatches events in separate coroutines. Never copy mutable state
@@ -460,6 +461,7 @@ local function impact(tree,entry,hr)
  end
  if ancestral then
   if not Edits.removeResource(entry.x,entry.z,id) then return end
+  require(script.Parent.MapSites).ancestral(id,nil)
   Achievements.record(currentContext().player,"ancestral_fell")
   local at=q+dir*6
   local floor=Vector3.new(at.X,ground(at.X,at.Z)+.7,at.Z)
@@ -1479,6 +1481,12 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
  currentContext().actionTokens=math.min(24,currentContext().actionTokens+(now-currentContext().lastAction)*24); currentContext().lastAction=now
  if currentContext().actionTokens<1 then send(ack); return end
  currentContext().actionTokens-=1
+ if action=="reclaim" then
+  if usable() and Graves.recover(contexts[p],a,root()) then
+   send(); armor(); equip()
+  end
+  return
+ end
  if action=="dash" then
   local hr=root(); local ctx=contexts[p]; local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
   if usable() and hr and h and not h.Sit and not hr.Anchored and not p:GetAttribute("WildsFlying") and not p.Character:GetAttribute("WildsKingGrabbed")
@@ -1578,7 +1586,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   local inv=currentContext().inventory
   if not usable() or inv.revision~=c then send(ack); return end
   local changed=false
-  if action=="favorite" and Items.validIndex(a,inv) and inv.slots[a] then
+  if action=="favorite" and Items.validIndex(a,inv) and inv.slots[a] and not inv.slots[a].temporary then
    inv.slots[a].favorite=if inv.slots[a].favorite then nil else true
    if inv.slots[a].favorite then Achievements.record(p,"favorite") end
    inv.revision+=1; changed=true
@@ -1858,6 +1866,7 @@ end
 function Survival.init(record,p,canEdit,dirty)
  allowed=canEdit; onDirty=dirty
  Benches.init(record,function(who,id) if selectPlayer(who) then openFurnace(who,id) end end)
+ Graves.init(contexts,dirty,function(who,text) remote:FireClient(who,"notice",text) end)
  Relics.init(contexts,canEdit,dirty)
  Buildings.init(record,p,canEdit,dirty,function(who,...) if who and who.Parent then remote:FireClient(who,...) end end,contexts)
  drops=record.drops or {}
@@ -1884,6 +1893,7 @@ function Survival.add(p,saved,savedHunger)
  local limits=Items.limits(saved and saved.limits)
  p:SetAttribute("MaxHunger",limits.hunger); p:SetAttribute("MaxMana",limits.mana)
  contexts[p]={deadlines=saved and saved.deadlines or {},bed=saved and saved.bed,limits=limits,fruitSites=saved and saved.fruitSites or {},player=p,lastAttack=-10,lastAction=0,lastSync=0,actionTokens=24,lastRepair=0,inventory=Inv.new(Items,saved),hunger=math.clamp(tonumber(savedHunger) or limits.hunger,0,limits.hunger),mana=limits.mana,manaUnlocked=type(saved)=="table" and saved.manaUnlocked==true}
+ Graves.join(contexts[p],saved)
  for id,t in pairs(contexts[p].deadlines) do p:SetAttribute(id.."Ready",t) end
  for id in pairs(contexts[p].fruitSites) do p:SetAttribute("PickedFruit_"..id,true) end
  hungerChanged(p,contexts[p])
@@ -1900,7 +1910,7 @@ function Survival.remove(p)
  Fishing.stop(c)
  stopCook(p); stopEat(p); Bees.remove(p); Rewards.remove(p); demolitionRequests[p]=nil; contexts[p]=nil; Buildings.removePlayer(p)
 
- return {deadlines=c.deadlines,bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
+ return {graves=if next(c.graves) then c.graves else nil,deadlines=c.deadlines,bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true}
 end
 function Survival.bedSpawn(p)
  local c=contexts[p]
@@ -1921,7 +1931,8 @@ function Survival.start()
    local stationTick=os.clock()-lastStation>=.18
    if stationTick then lastStation=os.clock(); Buildings.tickAll(contexts); if Benches.tickAll(contexts) then onDirty() end end
    pickupTick()
-   for p in pairs(contexts) do
+   for p,ctx in pairs(contexts) do
+    if stationTick then Graves.tick(ctx,p.Parent and allowed(p)) end
     if p.Parent and selectPlayer(p) and usable() then
      tickHunger(p); tickEat(p); tickCook(p)
      if contexts[p].fishing then
@@ -1999,16 +2010,24 @@ function Survival.pickFruit(p,key)
  Achievements.record(p,"pick_fruit"); ctx.fruitSites[key]=true; p:SetAttribute("PickedFruit_"..key,true); onDirty(); equip(); send(); message("Fruta Primordial")
 end
 function Survival.hunger(p) local c=contexts[p]; return c and c.hunger end
+function Survival.death(p,char,at,layer)
+ if not selectPlayer(p) then return end
+ local c=contexts[p]
+ c.furnaceSession=nil; c.channel=nil; c.jump=false; c.shield=nil
+ Buildings.closeChest(); Fishing.stop(c)
+ Graves.death(c,char,at,layer)
+ send()
+end
 function Survival.resetHunger(p)
  local c=contexts[p]; if not c then return end
- stopEat(p); stopCook(p); c.hunger=c.limits.hunger; c.sprint=false; c.crouch=false; c.trailTime=0; c.cloakTime=0; hungerChanged(p,c)
+ stopEat(p); stopCook(p); c.hunger=c.limits.hunger*.5; c.starveTime=0; c.healTime=0; c.sprint=false; c.crouch=false; c.trailTime=0; c.cloakTime=0; hungerChanged(p,c)
 end
 function Survival.hungerSnapshot()
  local out={}; for p,c in pairs(contexts) do out[tostring(p.UserId)]=c.hunger end; return out
 end
 function Survival.snapshot()
  local out={}
- for p,c in pairs(contexts) do out[tostring(p.UserId)]={deadlines=c.deadlines,bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
+ for p,c in pairs(contexts) do out[tostring(p.UserId)]={graves=if next(c.graves) then c.graves else nil,deadlines=c.deadlines,bed=c.bed,limits=c.limits,fruitSites=c.fruitSites,slots=c.inventory.slots,selected=c.inventory.selected,gear=c.inventory.gear,upgraded=c.inventory.upgraded==true,manaUnlocked=c.manaUnlocked==true} end
  return out,drops
 end
 return Survival

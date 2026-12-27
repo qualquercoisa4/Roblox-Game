@@ -39,13 +39,16 @@ local deep=button(shade,"Profundas",UDim2.fromOffset(100,32),UDim2.new(.5,104,0,
 local minus=button(shade,"−",UDim2.fromOffset(34,34),UDim2.new(1,-86,.5,-40),14); minus.TextSize=22
 local plus=button(shade,"+",UDim2.fromOffset(34,34),UDim2.new(1,-44,.5,-40),14); plus.TextSize=22
 local recenter=button(shade,"◎",UDim2.fromOffset(76,32),UDim2.new(1,-86,.5,2),14); recenter.TextSize=22
-local help=label(shade,"▲ Você  ·  ▲ Jogadores  ·  ◆ Passagens",UDim2.new(1,-16,0,20),UDim2.new(0,8,1,-24),14)
+local help=label(shade,"▲ Você  ·  ▲ Jogadores",UDim2.new(1,-108,0,20),UDim2.new(0,100,1,-24),14)
 local fullHost=frame(shade,UDim2.new(1,-16,1,-66),UDim2.fromOffset(8,43),C.bg,11)
 local north=label(shade,"N ↑",UDim2.fromOffset(36,23),UDim2.fromOffset(13,46),17); north.TextColor3=C.gold
 local canvas=frame(miniHost,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); canvas.ClipsDescendants=true; canvas.Active=true
 local tileLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,12); tileLayer.ClipsDescendants=true
 local markerLayer=frame(canvas,UDim2.fromScale(1,1),UDim2.fromScale(0,0),C.bg,13); markerLayer.BackgroundTransparency=1; markerLayer.ClipsDescendants=true
 local tiles={surface={},cave={},deep={}}; local gates={surface={},cave={},deep={}}; local treasures={}
+local icons=require(script.Parent:WaitForChild("MapIcons")).new(shade,markerLayer,button,frame)
+local graves=require(script.Parent:WaitForChild("GraveView"))
+local sites={}
 local players={}
 local bounds,step
 local expanded=true; local full=false; local selected="surface"; local follow=true
@@ -85,7 +88,7 @@ local function relayout()
  surface.Size=UDim2.fromOffset(tabW,32); surface.Position=UDim2.new(.5,-tabW*1.5-4,0,5)
  cave.Size=UDim2.fromOffset(tabW,32); cave.Position=UDim2.new(.5,-tabW*.5,0,5)
  deep.Size=UDim2.fromOffset(tabW,32); deep.Position=UDim2.new(.5,tabW*.5+4,0,5)
- fullHost.Size=UDim2.new(1,-16,1,-66)
+ fullHost.Size=UDim2.new(1,-16,1,-79)
  plus.Position=UDim2.new(1,-45,.5,-57); minus.Position=UDim2.new(1,-45,.5,-19); recenter.Position=UDim2.new(1,-45,.5,19); recenter.Size=UDim2.fromOffset(34,34)
  for _,b in ipairs({plus,minus,recenter}) do b.BackgroundTransparency=.12 end
  help.TextSize=10
@@ -241,50 +244,49 @@ local function marker(id,name,x,z,dx,dz,kind,origin,span)
  end
  o.Position=UDim2.fromScale(u,v); o.Visible=true
  local glyph=o.Glyph; local title=o.Title
- glyph.Text=if kind=="treasure" then "X" elseif kind=="exit" then "↑" elseif kind=="gate" then "◆" else "▲"
- glyph.TextSize=if kind=="treasure" then (if full then 26 else 18) elseif kind=="own" then 21 elseif kind=="gate" then (if full then 15 else 11) else 16
- glyph.ZIndex=if kind=="treasure" then 20 elseif kind=="own" then 19 elseif kind=="other" then 18 else 16
- glyph.Rotation=if kind=="gate" or kind=="exit" or kind=="treasure" then 0 else math.deg(math.atan2(dx,-dz))
- glyph.TextColor3=if kind=="treasure" then Color3.fromRGB(255,72,65) elseif kind=="exit" then Color3.fromRGB(105,231,255) elseif kind=="own" then C.gold elseif kind=="gate" then Color3.fromRGB(226,185,113) else C.other
- title.Text=name; title.Visible=full and (id=="caveTreasure" or kind=="exit" or (kind=="other" and name~="" and zoom>=2))
+ glyph.Text="▲"; glyph.TextSize=if kind=="own" then 21 else 16
+ glyph.ZIndex=if kind=="own" then 19 else 18
+ glyph.Rotation=math.deg(math.atan2(dx,-dz))
+ glyph.TextColor3=if kind=="own" then C.gold else C.other
+ title.Text=name; title.Visible=full and kind=="other" and name~="" and zoom>=2
 end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
- local occupied={}; local size=canvas.AbsoluteSize
+ icons.begin()
+ local function pin(kind,x,z)
+  icons.pin(kind,(x-origin.X)/span.X,(z-origin.Y)/span.Y,full)
+ end
+ for _,g in pairs(graves.entries) do
+  if g.layer==selected then pin("grave",g.at.X,g.at.Z) end
+ end
+ if selected=="surface" then
+  for _,at in pairs(treasures) do pin("crypt",at[1],at[2]) end
+ end
+ for _,v in pairs(sites) do
+  if v.layer~=selected then continue end
+  if v.kind=="fruit" and p:GetAttribute("PickedFruit_"..v.site) then continue end
+  if v.kind=="crypt" and next(treasures) then
+   local same=false
+   for _,at in pairs(treasures) do if v.x==at[1] and v.z==at[2] then same=true end end
+   if same then continue end
+  end
+  pin(v.kind,v.x,v.z)
+ end
  for id,at in pairs(gates[selected]) do
-  local u,v=(at[1]-origin.X)/span.X,(at[2]-origin.Y)/span.Y
-  if u>=0 and u<=1 and v>=0 and v<=1 then
-   local key=math.floor(u*size.X/17)..":"..math.floor(v*size.Y/17)
-   if not occupied[key] then occupied[key]=true; marker("gate:"..id,if selected=="deep" then "Saída" else "",at[1],at[2],0,-1,if selected=="deep" then "exit" else "gate",origin,span) end
+  pin(if selected=="deep" then "exit" elseif id:match("^deep:") then "deep" else "gate",at[1],at[2])
+ end
+ if icons.enabled[7] then
+  for _,entry in ipairs(players) do
+   if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
   end
  end
- if selected=="surface" then for id,at in pairs(treasures) do if type(at)=="table" then marker("treasure:"..id,"",at[1],at[2],0,-1,"treasure",origin,span) end end end
- for _,entry in ipairs(players) do
-  if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
- end
  if ownLayer()==selected then
-  if selected=="cave" then
-   local cache=p:GetAttribute("WildsCaveTreasure")
-   if typeof(cache)=="Vector3" then
-    local x,z=cache.X,cache.Z
-    if not full then
-     -- Clip the bearing to the minimap border while the chest is offscreen.
-     local at=ownPosition()
-     local dx,dz=x-at.X,z-at.Y
-     local t=1
-     if dx~=0 then t=math.min(t,(origin.X+span.X*(if dx>0 then .93 else .07)-at.X)/dx) end
-     if dz~=0 then t=math.min(t,(origin.Y+span.Y*(if dz>0 then .93 else .07)-at.Y)/dz) end
-     x,z=at.X+dx*math.max(0,t),at.Y+dz*math.max(0,t)
-    end
-    local name=if p:GetAttribute("TropicalCave") then "Baú Enraizado" elseif p:GetAttribute("FrozenCave") then "Baú Congelado" else "Baú Fossilizado"
-    marker("caveTreasure",Language.text(name),x,z,0,-1,"treasure",origin,span)
-   end
-  elseif selected=="deep" then
+  if selected=="deep" then
    local exit=p:GetAttribute("WildsDeepExit")
    if typeof(exit)=="Vector3" then
-    -- Clamp to the map edge if the exit is outside the current view.
-    local x=math.clamp(exit.X,origin.X+span.X*.06,origin.X+span.X*.94); local z=math.clamp(exit.Z,origin.Y+span.Y*.06,origin.Y+span.Y*.94)
-    if x~=exit.X or z~=exit.Z then marker("nearestExit","Saída",x,z,0,-1,"exit",origin,span) end
+    local x=math.clamp(exit.X,origin.X+span.X*.06,origin.X+span.X*.94)
+    local z=math.clamp(exit.Z,origin.Y+span.Y*.06,origin.Y+span.Y*.94)
+    if x~=exit.X or z~=exit.Z then pin("exit",x,z) end
    end
   end
   local at=ownPosition(); local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -293,7 +295,8 @@ local function renderMarkers(origin,span)
  end
 end
 event.OnClientEvent:Connect(function(action,a,b)
- if action=="init" then step=a; bounds=b; tiles={surface={},cave={},deep={}}; dirty=true
+ if action=="init" then sites={}; step=a; bounds=b; tiles={surface={},cave={},deep={}}; dirty=true
+ elseif action=="sites" then for id,v in pairs(a) do sites[id]=v or nil end
  elseif action=="tiles" and tiles[a] then for k,v in pairs(b) do tiles[a][k]=v end; if a==selected then dirty=true end
  elseif action=="gates" then gates=a
  elseif action=="treasures" then
@@ -305,11 +308,7 @@ task.spawn(function() while not step do if ready() then event:FireServer("sync")
 local acc=0
 Run.RenderStepped:Connect(function(dt)
  local exit=p:GetAttribute("WildsDeepExit")
- local cache=p:GetAttribute("WildsCaveTreasure")
- if ownLayer()=="cave" and selected=="cave" and typeof(cache)=="Vector3" then
-  local distance=math.floor((Vector2.new(cache.X,cache.Z)-ownPosition()).Magnitude/4+.5)
-  miniTitle.Text=string.format("X %s %d m",Language.text("Baú"),distance)
- elseif ownLayer()=="deep" and typeof(exit)=="Vector3" then
+ if ownLayer()=="deep" and typeof(exit)=="Vector3" and icons.enabled[3] then
   local at=ownPosition(); local distance=math.floor((Vector2.new(exit.X,exit.Z)-at).Magnitude/4+.5)
   miniTitle.Text=string.format("↑ %s %d m",Language.text("Saída"),distance)
  else miniTitle.Text=Language.text(if UIS.TouchEnabled then "Mapa" else "Mapa [M]") end

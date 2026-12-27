@@ -13,6 +13,9 @@
     },
     "ServerScriptService": {
       "Frontier": {"$path": "src/world/Frontier.luau"},
+      "GraveRules": {"$path": "src/world/GraveRules.luau"},
+      "Graves": {"$path": "src/world/Graves.luau"},
+      "MapSites": {"$path": "src/world/MapSites.luau"},
       "Relics": {"$path": "src/world/Relics.luau"},
       "World": {
         "$path": "src/world/World.server.luau"
@@ -219,6 +222,8 @@
             "$path": "src/shared/CharacterActions.luau"
           }
         },
+        "MapIcons": {"$path": "src/world/MapIcons.luau"},
+        "GraveView": {"$path": "src/world/GraveView.luau"},
         "RelicFX": {"$path": "src/world/RelicFX.client.luau"},
         "CampCurtains": {
           "$path": "src/world/CampCurtains.client.luau"

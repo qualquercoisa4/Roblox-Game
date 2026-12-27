@@ -17,7 +17,7 @@ function C.transfer(items,bag,chest,opt)
  local limitTo=if internal then 27 elseif deposit then 27 else #bag.slots
  local function valid(i,n) return type(i)=="number" and i%1==0 and i>=1 and i<=n end
  if not valid(from,limitFrom) or (to~=nil and not valid(to,limitTo)) or (internal and (not to or from==to)) then return false end
- local s=origin[from]; if not s or not items.Definitions[s.id] then return false end
+ local s=origin[from]; if not s or s.temporary or (to and dest[to] and dest[to].temporary) or not items.Definitions[s.id] then return false end
  local remaining=if opt.half==true then math.floor(s.n/2) else s.n
  local initial=remaining; if remaining<=0 then return false end
  if to and dest[to] and dest[to].id~=s.id then
@@ -42,7 +42,7 @@ function C.sort(items,slots,first)
  local counts,ids={},{}
  for i=first,#slots do
   local s=slots[i]
-  if s and not s.favorite then
+  if s and not s.temporary and not s.favorite then
    if not counts[s.id] then table.insert(ids,s.id); counts[s.id]=0 end
    counts[s.id]+=s.n; slots[i]=false
   end
@@ -68,7 +68,7 @@ function C.depositMatching(items,bag,slots)
  for _,s in ipairs(slots) do if s then present[s.id]=true end end
  local changed=false
  for i,s in ipairs(bag.slots) do
-  if s and not s.favorite and present[s.id] and C.transfer(items,bag,slots,{from=i,deposit=true}) then changed=true end
+  if s and not s.temporary and not s.favorite and present[s.id] and C.transfer(items,bag,slots,{from=i,deposit=true}) then changed=true end
  end
  return changed
 end

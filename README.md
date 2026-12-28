@@ -1,5 +1,6 @@
 # 0.1.111 — Species-specific combat
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52222327377) confirmed for `52e79b6`, Survival version 113 and lobby version 93. All 41 local test files passed, plus collider validation and both Rojo builds.
 - [Guia de comportamento por dificuldade e dicas de esquiva](docs/0.1.111.md).
 - Retire the shared ground attack rotation and its remote event. Give each of the 13 hostile types movement, timing or targeting changes tied to its existing behavior, including the mummy’s linen pull.
 - Preserve map pins, private chest swaps, swarm balance, mummy scaling and original boss attacks. The 0.1.110 pattern guide below is historical.

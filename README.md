@@ -1,5 +1,6 @@
 # 0.1.109 — Combat and storage fixes
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52218110237) confirmed for `b7e4689`, Survival version 111 and lobby version 92. All 38 local test files passed, plus collider validation and both Rojo builds.
 - Includes all of 0.1.108. Fix the Tree Launcher failing before release, align its flight with ballistic aim and skip targets beyond projectile lifetime.
 - Remove the second flail recovery delay after a charged throw. Skip untargetable creatures and use the same dagger arc against wild bees.
 - Keep split amounts on chest clicks and drags. Cancel stale transfers when another viewer changes a selected stack. Recheck sight for open frontier chests and refresh relocated structures.

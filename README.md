@@ -1,3 +1,10 @@
+# 0.1.111 — Species-specific combat
+
+- [Guia de comportamento por dificuldade e dicas de esquiva](docs/0.1.111.md).
+- Retire the shared ground attack rotation and its remote event. Give each of the 13 hostile types movement, timing or targeting changes tied to its existing behavior, including the mummy’s linen pull.
+- Preserve map pins, private chest swaps, swarm balance, mummy scaling and original boss attacks. The 0.1.110 pattern guide below is historical.
+- Local checks include mocked movement and collisions, mummy pulls and evasions, and client joint transforms. Live Roblox visuals, touch, performance and multiplayer remain unverified.
+
 # 0.1.110 — Map markers, catacomb swaps and enemy skills
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52220677118) confirmed for `26c4923`, Survival version 112 and lobby version 93.

@@ -49,12 +49,47 @@ local function build(m,root)
    if arm then for k=-1,1 do strip(g,F(k*.28,-3.3,-.25),V(.2,.5,.33),linen) end end
   end
  end
+ local cloth={}
+ local showing=false
+ local function bandage(hand,tip,age)
+  if not tip or age<0 or age>1.27 then
+   if showing then
+    showing=false
+    for _,piece in ipairs(cloth) do piece.Transparency=1 end
+   end
+   return
+  end
+  showing=true
+  local release=math.clamp((age-.58)/.32,0,1)
+  local pull=math.clamp((age-.93)/.34,0,1)
+  local amount=(.09+.91*release)*(1-pull)
+  local previous=hand
+  for i=1,10 do
+   local piece=cloth[i]
+   if not piece then
+    piece=strip(rig,F(hand),V(.5,.08,.1),if i==10 or i==3 then gold elseif i%2==1 then linen else aged)
+    cloth[i]=piece
+   end
+   local f=i/10
+   local offset=math.sin(f*math.pi)*(1-release+pull)
+   local point=hand:Lerp(tip,f*amount)+V(0,offset*(.34*math.sin(age*17+f*5)-.75),0)
+   local length=(point-previous).Magnitude
+   piece.Transparency=if length>.01 then 0 else 1
+   if length>.01 then
+    piece.Size=V(.52,.09,length+.04)
+    piece.CFrame=CFrame.lookAt((point+previous)*.5,point)*A(0,0,.38*math.sin(f*5+age*12))
+   end
+   previous=point
+  end
+ end
  local gui=Instance.new("BillboardGui");gui.Adornee=root;gui.Size=UDim2.fromOffset(150,26);gui.StudsOffset=V(0,5.7,0);gui.MaxDistance=105;gui.Parent=rig
  local label=Instance.new("TextLabel");label.BackgroundColor3=black;label.BackgroundTransparency=.2;label.Size=UDim2.fromScale(1,1);label.Font=Enum.Font.GothamBold;label.TextColor3=gold;label.TextSize=14;label.Parent=gui
  return {rig=rig,draw=function()
   local t=workspace:GetServerTimeNow()
   local roar=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Roar") or 0))/1.35,0,1))
   local cast=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Summon") or 0))/1.45,0,1))
+  local age=t-(m:GetAttribute("LinenAt") or 0)
+  local reach=math.clamp(age/.38,0,1)*(1-math.clamp((age-.93)/.34,0,1))
   local upright=math.clamp(root.CFrame.UpVector.Y,0,1)
   gui.Enabled=upright>.98 and not m:GetAttribute("Returning")
   local lift=math.sin(math.pi*math.clamp((t-(m:GetAttribute("Stomp") or 0))/.8,0,1))
@@ -64,7 +99,11 @@ local function build(m,root)
   torso:PivotTo(cf*A(-strike*.25+roar*.22-lift*.16,stride*.12,0));head:PivotTo(cf*F(0,3+.04*math.sin(t*3),0)*A(.55*roar-.22*cast,0,0))
   for _,s in ipairs({-1,1}) do
    legs[s]:PivotTo(cf*F(s*.68,-.85+math.max(s,0)*lift,0)*A(s*stride*.55+math.max(s,0)*lift,0,0))
-   arms[s]:PivotTo(cf*F(s*1.94,1.69,0)*A(.85*upright-s*stride*.32+strike*1.16+cast*1.55+roar*.85,-s*strike*.4,s*(.09+roar*1.14+cast*.44)))
+   local liftArm=.85*upright-s*stride*.32+strike*1.16+cast*1.55+roar*.85
+   if s==1 then liftArm+=(math.pi*.5-liftArm)*reach else liftArm-=.68*reach end
+   local arm=cf*F(s*1.94,1.69,0)*A(liftArm,-s*strike*.4,s*(.09*(1-reach)+roar*1.14+cast*.44))
+   arms[s]:PivotTo(arm)
+   if s==1 then bandage((arm*F(0,-3.3,0)).Position,m:GetAttribute("LinenTip"),age) end
   end
   label.Text="Múmia  •  "..tostring(math.ceil(m:GetAttribute("Health") or 0)).." / "..m:GetAttribute("MaxHealth")
  end}

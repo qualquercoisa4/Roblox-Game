@@ -1,4 +1,4 @@
-local Skills=require(script.Parent.EnemySkills)
+local Tactics=require(script.Parent.EnemyTactics)
 -- Authoritative Forest King encounter. Approved motion timeline drives damage windows.
 local RS=game:GetService("ReplicatedStorage")
 local Combat=require(RS:WaitForChild("CombatRules"))
@@ -94,7 +94,6 @@ local function releaseGrab()
 end
 local function discard()
  if not e then return end
- Skills.cancel(e)
  releaseGrab()
  live[e.model]=nil; e.model:Destroy(); e=nil
  for _,s in ipairs(shots) do s.model:Destroy() end; table.clear(shots)
@@ -143,7 +142,6 @@ function B.hit(model,amount,attacker,weapon)
  end
  e.hp=math.max(0,e.hp-amount); e.record.hp=e.hp; e.model:SetAttribute("Health",e.hp); e.model:SetAttribute("HitAt",workspace:GetServerTimeNow()); dirty()
  if e.hp<=0 then
-  Skills.cancel(e)
   for _,who in ipairs(Players:GetPlayers()) do
    if (e.record.contributors[tostring(who.UserId)] or 0)>0 then Achievements.record(who,"forest_king") end
   end
@@ -282,10 +280,6 @@ function B.tick(contexts,dt)
   return
  end
  e.cooldown=math.max(0,e.cooldown-dt); e.grabCooldown=math.max(0,e.grabCooldown-dt)
- if Skills.step(e,target,list,e.rank,id=="idle" and t>=.65 and e.opening and not rooted and (e.phase or e.hp>e.max*.5)) then
-  if e.cast and id=="idle" then clip("roar") end
-  face(target.root.Position,dt); setRoot(); return
- end
  if id=="emerge" then
   if t>=2.1 and not e.record.crater then
    e.record.crater=true; e.craterFrom=e.pos; Progress.crater(e.id,vec(e.record.origin),Chunk.entries())
@@ -306,7 +300,10 @@ function B.tick(contexts,dt)
    elseif e.phase and rng:NextNumber()<.62 then clip("charge")
    elseif e.cooldown<=0 then
     local tree=treeNear()
-    if tree then e.tree=tree; local r=rng:NextNumber(); e.treeAttack=if e.rank==4 and r<.34 then "spit" elseif e.rank>=3 and r<.70 then "direct" else "roll"; clip("walk")
+    if tree then
+     e.tree=tree
+     e.treeAttack=Tactics.tree(e.rank,target.root.Position-e.pos,target.root.AssemblyLinearVelocity,rng:NextNumber())
+     clip("walk")
      local heading=unit(flat(target.root.Position-e.pos)); local right=V(-heading.Z,0,heading.X)
      e.walkHeading=heading; e.walkGoal=safeGoal(tree.model:GetPivot().Position-right*16-heading*7.5)
     else clip("slam") end
@@ -320,7 +317,9 @@ function B.tick(contexts,dt)
   if (high and t<2.08) or (not high and t<5.43) then
    if e.jumpIndex~=index then
     e.jumpIndex=index; e.from=e.pos
-    local aim=target.root.Position; if high then aim-=unit(flat(aim-e.pos))*12 end
+    local aim=target.root.Position
+    if high then aim-=unit(flat(aim-e.pos))*12
+    elseif index==2 then aim=Tactics.intercept(e.rank,id,aim,target.root.AssemblyLinearVelocity) end
     e.goal=safeGoal(aim); face(e.goal,dt); e.model:SetAttribute("LandingGoal",e.goal)
    end
    local start,finish=if high then .4 else .48,if high then 1.68 else 1.33
@@ -364,9 +363,16 @@ function B.tick(contexts,dt)
   end
   if id~="spit" and crossed(t,1.77) then
    local at=e.pos+e.dir*11+V(0,14,0)
-   projectile(id,at,unit(flat(target.root.Position-at)),target.root.Position)
+   local aim=Tactics.intercept(e.rank,id,target.root.Position,target.root.AssemblyLinearVelocity)
+   projectile(id,at,unit(flat(aim-at)),aim)
   elseif id=="spit" then
-   for i=1,5 do if crossed(t,Motion.SpitFirst+(i-1)*Motion.SpitInterval) then local at=e.pos+e.dir*7+V(0,13,0); projectile("spit",at,unit(flat(target.root.Position-at)),target.root.Position) end end
+   for i=1,5 do
+    if crossed(t,Motion.SpitFirst+(i-1)*Motion.SpitInterval) then
+     local at=e.pos+e.dir*7+V(0,13,0)
+     local aim=Tactics.intercept(e.rank,id,target.root.Position,target.root.AssemblyLinearVelocity)
+     projectile("spit",at,unit(flat(aim-at)),aim)
+    end
+   end
   end
   if t>=Motion.ById[id].duration then e.cooldown=if id=="spit" then 9 else 8; e.model:SetAttribute("TreeOrigin",nil); clip("idle") end
  elseif id=="charge" then

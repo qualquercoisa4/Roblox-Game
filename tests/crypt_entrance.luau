@@ -34,4 +34,5 @@ for _,h in ipairs({28,48,75,110,140}) do check(h) end
 print("Catacomb access: LAB-style stepped excavation, reserved footprint, clipped voxel seams, and saved-depth tunnel")
 
 require("./crypt_encounter")
-require("./enemy_skills")
+require("./enemy_tactics")
+require("./enemy_art")

@@ -12,8 +12,7 @@
       }
     },
     "ServerScriptService": {
-      "EnemyPatterns": {"$path": "src/world/EnemyPatterns.luau"},
-      "EnemySkills": {"$path": "src/world/EnemySkills.luau"},
+      "EnemyTactics": {"$path": "src/world/EnemyTactics.luau"},
       "Frontier": {"$path": "src/world/Frontier.luau"},
       "GraveRules": {"$path": "src/world/GraveRules.luau"},
       "Graves": {"$path": "src/world/Graves.luau"},
@@ -226,7 +225,6 @@
         },
         "MapIcons": {"$path": "src/world/MapIcons.luau"},
         "GraveView": {"$path": "src/world/GraveView.luau"},
-        "EnemyCastFX": {"$path": "src/world/EnemyCastFX.client.luau"},
         "RelicFX": {"$path": "src/world/RelicFX.client.luau"},
         "CampCurtains": {
           "$path": "src/world/CampCurtains.client.luau"

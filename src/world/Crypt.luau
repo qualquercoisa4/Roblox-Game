@@ -1,4 +1,4 @@
-local Skills=require(script.Parent.EnemySkills)
+local Tactics=require(script.Parent.EnemyTactics)
 local R=require(script.Parent.CryptRules)
 local Difficulty=require(game:GetService("ReplicatedStorage"):WaitForChild("DifficultyRules"))
 local Combat=require(game:GetService("ReplicatedStorage"):WaitForChild("CombatRules"))
@@ -161,7 +161,6 @@ local function bury()
  for a in pairs(adds) do
   local e=Creatures.targets()[a]
   if not a.Parent or (e and e.deadAt) then adds[a]=nil;continue end
-  if e then Skills.cancel(e) end
   a:SetAttribute("Burrowing",true)
   a:SetAttribute("Motion","burrow")
   Creatures.targets()[a]=nil
@@ -204,18 +203,18 @@ local function awaken()
  pose(root,1);root.CanQuery=true
  local e={kind="mummy",hp=hp,max=hp,root=root,layer="surface",feet=atWorld(tomb),crypt=true,dir=V(1,0,0),velocity=Vector3.zero,grounded=true,blocked=0,recoil=0,timer=0,attack=0,call=0}
  e.contributors={}
+ e.wrapAt=os.clock()+3.5
  e.stomp=os.clock()+5
  e.call=os.clock()+2
  e.defeat=function()
-  Skills.cancel(e)
   boss=nil;bury();burst(root.Position);reward(e.contributors)
  end
  Creatures.targets()[m]=e;boss=m;emerging=nil;awakening=false
 end
 local function retreat(m)
- Skills.cancel(Creatures.targets()[m])
  local root=m.PrimaryPart
  m:SetAttribute("Summon",nil)
+ m:SetAttribute("LinenAt",nil)
  returning=m;boss=nil;Creatures.targets()[m]=nil
  root.CanQuery=false
  m:SetAttribute("Returning",true)
@@ -312,6 +311,26 @@ local function fight(dt,now,targets,playerTarget)
  if not victim then m:SetAttribute("Motion","idle");return end
  local dir=(victim.root.Position-root.Position)*V(1,0,1)
  local flat=if dir.Magnitude>.01 then dir.Unit else e.dir
+ if e.wrap then
+  local w=e.wrap
+  if now>=w.due then
+   e.wrap=nil
+   e.recover=now+(if e.enraged then .58 else .88)
+   local v=w.target
+   if v.p.Character==v.char and v.root.Parent and v.hum.Health>0 and chamber(v.root.Position)
+    and v.p:GetAttribute("WildsLayer")=="surface" and v.p:GetAttribute("WildsSpawnReady")
+    and not v.p:GetAttribute("WildsTransition") and v.p:GetAttribute("WildsGameMode")~="free"
+    and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) and Tactics.caught(w.start,w.tip,v.root.Position) then
+    local q=RaycastParams.new(); q.RespectCanCollide=true; q.FilterDescendantsInstances={m,v.char}
+    local pull=root.Position-v.root.Position
+    if not workspace:Raycast(w.start,v.root.Position-w.start,q) and not workspace:Raycast(root.Position,-pull,q) then
+     v.p:SetAttribute("WildsMobHitUntil",now+.8)
+     Combat.damageImpact(v.hum,Combat.enemyDamage(7*rules.bossDamage),root.Position,19,4,pull,e)
+    end
+   end
+  end
+  return
+ end
  if e.swing then
   if now>=e.swing then
    local v=e.target;e.swing=nil
@@ -323,15 +342,6 @@ local function fight(dt,now,targets,playerTarget)
   return
  end
  if now<(e.recover or 0) then return end
- local canCast=not e.landing and not e.summon and (e.enraged or e.hp>e.max*.5)
- if Skills.step(e,playerTarget,arenaPlayers,rank,canCast) then
-  if e.cast and e.cast.id~=e.lastPose then
-   e.lastPose=e.cast.id
-   m:SetAttribute("Summon",workspace:GetServerTimeNow())
-   root.CFrame=CFrame.lookAt(root.Position,root.Position+flat)
-  end
-  m:SetAttribute("Motion","idle"); return
- end
  if not e.enraged and e.hp<=e.max*.5 and not e.landing and not e.summon then
   e.enraged=true
   m:SetAttribute("Roar",workspace:GetServerTimeNow())
@@ -379,6 +389,25 @@ local function fight(dt,now,targets,playerTarget)
    if a then adds[a]=true;n+=1;burst(pos) end
   end
   return
+ end
+ -- The cloth is aimed once, leaving a sidestep window even during phase two.
+ if rank>=3 and now>=e.wrapAt and victim==playerTarget and dist>=10 then
+  local tip=Tactics.linen(rank,root.Position,victim.root.Position,victim.root.AssemblyLinearVelocity)
+  if tip then
+   local facing=CFrame.lookAt(root.Position,V(tip.X,root.Position.Y,tip.Z))
+   local start=(facing*F(1.94,1.69,-3.3)).Position
+   local q=RaycastParams.new(); q.RespectCanCollide=true; q.FilterDescendantsInstances={m,victim.char}
+   if not workspace:Raycast(start,tip-start,q) and not workspace:Raycast(root.Position,start-root.Position,q) then
+    e.wrapAt=now+(if e.enraged then 6 else 9)
+    e.wrap={target=victim,start=start,tip=tip,due=now+.9}
+    root.CFrame=facing
+    m:SetAttribute("Motion","idle")
+    m:SetAttribute("LinenTip",tip)
+    m:SetAttribute("LinenAt",workspace:GetServerTimeNow())
+    return
+   end
+   e.wrapAt=now+.4
+  end
  end
  if dist>5.5 then
   Creatures.moveAlly(e,dt,victim.root.Position,if e.hp<=e.max*.5 then 13 else 10,targets,now);m:SetAttribute("Motion","walk")
@@ -445,10 +474,10 @@ local function start()
  function instance:destroy()
   alive=false
   connection:Disconnect();leaving:Disconnect()
-  if boss then Skills.cancel(Creatures.targets()[boss]); Creatures.targets()[boss]=nil;boss:Destroy() end
+  if boss then Creatures.targets()[boss]=nil;boss:Destroy() end
   if returning then returning:Destroy() end
   if emerging then emerging:Destroy() end
-  for a in pairs(adds) do Skills.cancel(Creatures.targets()[a]); Creatures.targets()[a]=nil;a:Destroy() end
+  for a in pairs(adds) do Creatures.targets()[a]=nil;a:Destroy() end
   world:Destroy()
  end
 end

@@ -1,4 +1,4 @@
-local Skills=require(script.Parent.EnemySkills)
+local Tactics=require(script.Parent.EnemyTactics)
 local RS=game:GetService("ReplicatedStorage")
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Buildings=require(script.Parent:WaitForChild("Buildings"))
@@ -233,7 +233,6 @@ function M.aimPoint(e,origin)
 end
 local function remove(m)
  local e=live[m]
- if e then Skills.cancel(e) end
  if e and e.host and plants[e.host]==m then plants[e.host]=nil end
  live[m]=nil; if m.Parent then m:Destroy() end
 end
@@ -256,7 +255,6 @@ local function spawnPlant(tree,cx,cz)
 end
 local function killPlant(m,e)
  if e.deadAt then return end
- Skills.cancel(e)
  e.hp=0; m:SetAttribute("Health",0); m:SetAttribute("Motion","death"); e.root.CanQuery=false
  e.deadAt=os.clock(); e.deathFrom=e.root.Position
  local at=e.deathFrom; local y=Chunk.height(at.X,at.Z)
@@ -307,19 +305,40 @@ local function tickPlant(m,e,players,now,dt)
  for _,p in ipairs(players) do if (p.root.Position-e.base).Magnitude<156 then close=true; break end end
  if not close then remove(m); return end
  local target=plantTarget(e,players)
- if Skills.step(e,target,players,rank,true,function(v) return not plantWet(v) end) then
-  e.state=if e.cast then "windup" else "bite"
-  m:SetAttribute("Motion",e.state); return
- end
  local goal=if target then target.root.Position else e.rest
+ local speed=plantCfg.Speed
+ local pose
+ if rank>=3 then
+  if (e.rootedUntil or 0)>now then e.snap=nil; e.nextSnap=now+1; return end
+  if not e.snap and target and (goal-e.rest).Magnitude>=8 and now>=(e.nextSnap or 0) then
+   -- Pull the head back with the jaw open. Commit before the stem uncoils.
+   local v=target.root.AssemblyLinearVelocity
+   local lead=if rank==4 then planar(v)*.18 else Vector3.zero
+   if lead.Magnitude>3 then lead=lead.Unit*3 end
+   e.snap={at=goal+lead,start=now}
+   e.nextSnap=now+4.5
+  end
+  if e.snap then
+   local age=now-e.snap.start
+   if age<.62 then goal=e.rest; pose="windup"; speed=22
+   elseif age<1.14 then
+    goal=e.snap.at; pose="lunge"; speed=48
+   elseif age<2 then goal=e.rest; pose="retract"; speed=20
+   else e.snap=nil end
+  end
+ end
  local extension=goal-e.rest
  if extension.Magnitude>plantCfg.Range then goal=e.rest+extension.Unit*plantCfg.Range end
  local at=e.root.Position
  local delta=goal-at
  if (e.rootedUntil or 0)<=now and delta.Magnitude>.001 then
-  at+=delta.Unit*math.min(delta.Magnitude,dt*plantCfg.Speed)
+  local nextAt=at+delta.Unit*math.min(delta.Magnitude,dt*speed)
+  if rank<3 or sight(at,nextAt,{m,e.host},target and target.char) then at=nextAt end
  end
- plantPose(e,at,if target then target.root.Position else at+e.dir)
+ plantPose(e,at,if e.snap then e.snap.at elseif target then target.root.Position else at+e.dir)
+ if pose and pose~="lunge" then
+  e.state=pose; m:SetAttribute("Motion",pose); return
+ end
  for _,p in ipairs(players) do
   local pos=p.root.Position
   if (pos-at).Magnitude<=5.5 and now>=(p.p:GetAttribute("WildsMobHitUntil") or 0)
@@ -329,7 +348,7 @@ local function tickPlant(m,e,players,now,dt)
    e.bitingUntil=now+.18
   end
  end
- local motion=if now<(e.bitingUntil or 0) then "bite" elseif target then "chase" else "idle"
+ local motion=if now<(e.bitingUntil or 0) then "bite" elseif pose then pose elseif target then "chase" else "idle"
  if e.state~=motion then e.state=motion;m:SetAttribute("Motion",motion) end
 end
 local function scanPlants(players,now)
@@ -400,7 +419,6 @@ function M.hit(m,amount,origin,attacker,weapon)
  m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
-  Skills.cancel(e)
   local at=e.root.Position
   if natives[e.kind] then
    for player,t in pairs(timers) do
@@ -490,7 +508,17 @@ local function boar(e,m,victim,players,dt,now)
   if e.state=="windup" then
    e.dir=unit(e.dir:Lerp(unit(delta),math.min(1,dt*12)))
    if e.timer<=0 then e.state="charge"; e.timer=.95; local lead=if rank>=3 then planar(target.root.AssemblyLinearVelocity)*.36 else Vector3.zero; e.chargeDir=unit(delta+lead) end
-  elseif e.state=="charge" and e.timer<=0 then e.state="recover"; e.timer=1.45
+  elseif e.state=="charge" and e.timer<=0 then
+   -- A missed run can end in a single tusk sweep. A wall stops the combo.
+   if rank>=3 and e.blocked==0 and dist<8 and dist>1 and e.dir:Dot(delta.Unit)>-.5 then
+    e.state="tusk"; e.timer=.68; e.sweep=delta.Unit; e.tossed=false
+   else e.state="recover"; e.timer=1.45 end
+  elseif e.state=="tusk" then
+   if e.timer<=.26 and not e.tossed then
+    e.tossed=true
+    if e.sweep:Dot(unit(delta))>.6 then attack(e,m,target,6,now,5.6,"boar",e.sweep) end
+   end
+   if e.timer<=0 then e.state="recover"; e.timer=1.15 end
   elseif e.state=="recover" and e.timer<=0 and rank>=3 and (e.charges or 0)<(if rank==4 then 2 else 1) and dist<36 and e.anger>0 then e.charges=(e.charges or 0)+1; e.state="windup"; e.timer=.58
   elseif e.state=="lie" and e.timer<=0 then e.state="rise"; e.timer=.65
   elseif e.timer<=0 or not e.state then
@@ -519,7 +547,8 @@ local function boar(e,m,victim,players,dt,now)
   elseif off.Magnitude<1.8 then e.timer=0
   else dir=unit(off); speed=if state=="flee" then 21.6 else 6.8 end
  elseif state=="charge" then dir=e.chargeDir or e.dir; speed=28.8
-  if rank==4 then dir=unit(dir:Lerp(unit(delta),math.min(.18,dt*2.2))); e.chargeDir=dir end
+  if rank==4 and e.timer>.4 then dir=unit(dir:Lerp(unit(delta),math.min(.18,dt*2.2))); e.chargeDir=dir end
+ elseif state=="tusk" then dir=e.sweep
  elseif state=="sniff" then dir=unit(planar(e.goal-pos)) end
  if speed>0 and not surface(pos+dir*math.max(.9,speed*dt),false,"boar") then speed=0; e.timer=0 end
  e.dir=unit(e.dir:Lerp(dir,math.min(1,dt*12)))
@@ -541,18 +570,45 @@ local function skeleton(e,m,victim,players,dt,now)
  local visible=math.abs(victim.root.Position.Y-pos.Y)<16 and dist<(if rank==1 then 42 elseif rank>=3 then 88 else 76)*detection(victim) and sight(pos,victim.root.Position,{folder},victim.char)
  local motion="idle"; local speed=0; local dir=e.dir
  e.investigateTime=math.max(0,(e.investigateTime or 0)-dt)
- if e.recoil>0 then move(e,dt,e.velocity,players); return "hurt" end
+ if e.recoil>0 then e.flank=nil; move(e,dt,e.velocity,players); return "hurt" end
+ if e.flank then
+  local path=e.flank
+  if path.char==victim.char and now<path.untilAt and visible and e.grounded then
+   local to=planar(path[path.i]-pos)
+   if to.Magnitude<.65 and path.i==1 then path.i=2; to=planar(path[2]-pos) end
+   local step=math.min(to.Magnitude,dt*(if rank==4 then 26 else 22))
+   local g=to.Magnitude>.5 and surface(e.feet+to.Unit*step,false,e.kind)
+   if g and math.abs(g.Y-e.feet.Y)<=2.1 and dt>0 then
+    e.dir=unit(delta)
+    local before=e.feet
+    move(e,dt,to.Unit*(step/dt),players)
+    if planar(e.feet-before).Magnitude<step*.5 then e.flank=nil end
+    return "sidestep"
+   end
+  end
+  e.flank=nil
+ end
  if e.state=="swing" then
   motion="swing"
   if not e.hit and e.timer<=.35 then e.hit=true; attack(e,m,victim,9,now,if rank==4 then 7 else 5.8) end
   if rank==4 and not e.hit and e.timer<.55 then dir=unit(delta); speed=16 end
-  if e.timer<=0 then e.state="recover"; e.timer=if rank>=3 and (e.combo or 0)<(if rank==4 then 2 else 1) then .25 else .55 end
+  if e.timer<=0 then
+   e.state="recover"; e.timer=if rank>=3 and (e.combo or 0)<(if rank==4 then 2 else 1) then .25 else .55
+   if visible and e.grounded and e.swingChar==victim.char then
+    e.side=-(e.side or 1)
+    local path=Tactics.flank(rank,e.combo or 0,pos,victim.root.Position,victim.root.CFrame.LookVector,e.side)
+    if path then
+     path.i=1; path.char=victim.char; path.untilAt=now+.58
+     e.flank=path; e.timer=.72
+    end
+   end
+  end
  elseif e.state=="recover" and e.timer>0 then motion="recover"
  elseif visible then
   local repeatSwing=rank>=3 and e.state=="recover" and (e.combo or 0)<(if rank==4 then 2 else 1)
   e.investigate=victim.root.Position; e.investigateTime=18
   dir=unit(delta)
-  if dist<(if rank==4 then 8 else 5.5) then e.combo=if repeatSwing then (e.combo or 0)+1 else 0; e.state="swing"; e.timer=if rank==1 then 1.2 else .78; e.hit=false; motion="swing"; m:SetAttribute("AttackDuration",e.timer); m:SetAttribute("AttackAt",workspace:GetServerTimeNow())
+  if dist<(if rank==4 then 8 else 5.5) then e.combo=if repeatSwing then (e.combo or 0)+1 else 0; e.state="swing"; e.swingChar=victim.char; e.timer=if rank==1 then 1.2 else .78; e.hit=false; motion="swing"; m:SetAttribute("AttackDuration",e.timer); m:SetAttribute("AttackAt",workspace:GetServerTimeNow())
   else e.state="chase"; speed=9.2; motion="walk" end
  elseif e.investigate and (e.investigateTime or 0)>0 and planar(e.investigate-pos).Magnitude>5 then
   dir=unit(planar(e.investigate-pos)); speed=9.2; motion="walk"
@@ -683,6 +739,20 @@ local function frozen(e,m,victim,players,dt,now)
  if victim.char:GetAttribute("WildsStealth") and not visible then
   e.state="seek"; e.timer=0; move(e,dt,Vector3.new(0,e.velocity.Y,0),players); return "idle"
  end
+ if rank>=3 and visible and dist<12 and e.grounded and e.state=="gather" and now>=(e.hopAt or 0) then
+  e.hopAt=now+4.5; e.hopSide=-(e.hopSide or 1)
+  local launch=Tactics.backstep(rank,dir,e.hopSide)
+  local ground=surface(e.feet+planar(launch)*.39,false,e.kind)
+  if ground and math.abs(ground.Y-e.feet.Y)<2 then
+   e.grounded=false; e.hopping=true
+   move(e,dt,launch,players)
+   return "gather"
+  end
+ end
+ if e.hopping then
+  if not e.grounded then move(e,dt,e.velocity,players); return "gather" end
+  e.hopping=nil
+ end
  if e.state=="gather" then
   if e.timer<=0 then e.state="throw"; e.timer=.7; e.hit=false; m:SetAttribute("AttackAt",workspace:GetServerTimeNow()) end
  elseif e.state=="throw" then
@@ -749,6 +819,14 @@ local function placeNative(kind,g)
   if not roof or roof.Normal.Y>-.5 or roof.Position.Y-g.Y<8 then return false end
  end
  local e=spawn(kind,g)
+ if kind=="mirmex" then
+  -- Split a pack across the two flanks, leaving its first hunter in the middle.
+  local count=0
+  for _,other in pairs(live) do
+   if other~=e and other.kind==kind and (other.feet-g).Magnitude<64 then count+=1 end
+  end
+  e.wing=({0,1,-1})[count%3+1]
+ end
  local m=e.root.Parent
  if roof then
   e.roost=roof.Position-Vector3.yAxis*1.6
@@ -838,7 +916,7 @@ local function crawl(e,goal,speed,players,dt,now)
   crawlPose(e,newFeet,newN,newDir or dir)
   return true
  end
- if e.kind=="mirmex" and toward.Magnitude>7 and n.Y>.65 then
+ if e.kind=="mirmex" and rank<3 and toward.Magnitude>7 and n.Y>.65 then
   if e.timer<=0 then e.timer=rng:NextNumber(.4,.85); e.turn=rng:NextNumber(-.55,.55) end
   local side=n:Cross(heading)
   heading=(heading+side*(e.turn or 0)).Unit
@@ -881,9 +959,34 @@ local function hunt(e,m,v,players,dt,now)
   if e.state=="hang" and e.alert<=0 then return "hang" end
   e.state=nil
   local target=if e.alert>0 then (e.lastSeen or goal)+Vector3.yAxis*(.35*math.sin(now*5)) else e.roost
+  local speed=15
+  local action="fly"
+  if rank>=3 and sees and d>=7 and d<=22 and not e.dive and now>=(e.diveAt or 0) and e.recoil<=0 then
+   e.dive={start=now,char=v.char}
+   e.diveAt=now+3.6
+  end
+  local dive=e.dive
+  if dive and (e.recoil>0 or dive.char~=v.char or e.alert<=0) then e.dive=nil; dive=nil end
+  if dive then
+   local age=now-dive.start
+   if age<.42 then
+    target=goal+Vector3.yAxis*5-dir*6; action="bank"; speed=19
+   elseif not dive.exit and sees then
+    dive.exit,dive.up=Tactics.dive(rank,pos,goal,v.root.AssemblyLinearVelocity)
+   end
+   if age>=.42 then
+    if not dive.exit or age>1.85 then e.dive=nil
+    elseif dive.passed or age>1.18 or (dive.exit-pos).Magnitude<.6 then
+     dive.passed=true; target=dive.up; action="bank"; speed=18
+    else
+     target=dive.exit; action="dive"; speed=32
+    end
+   end
+  end
   local path=target-pos
+  if action~="fly" and planar(path).Magnitude>.2 then dir=planar(path).Unit end
   if e.alert<=0 and path.Magnitude<.4 then e.state="hang"; e.root.CFrame=CFrame.new(e.roost); return "hang" end
-  local step=unit(path)*math.min(path.Magnitude,dt*(if (e.frostUntil or 0)>now then 11 else 15))
+  local step=unit(path)*math.min(path.Magnitude,dt*speed*(if (e.frostUntil or 0)>now then .72 else 1))
   local exclude={folder}
   for _,p in ipairs(players) do table.insert(exclude,p.char) end
   moveQuery.FilterDescendantsInstances=exclude
@@ -892,30 +995,65 @@ local function hunt(e,m,v,players,dt,now)
   end
   e.dir=dir; e.feet=pos-Vector3.yAxis*1.15
   e.root.CFrame=CFrame.lookAt(pos,pos+dir)
-  if (goal-pos).Magnitude<3.2 then attack(e,m,v,6,now,3.2) end
-  return "fly"
+  if (goal-pos).Magnitude<3.2 and (not dive or action=="dive" and not dive.hit) then
+   local hit=attack(e,m,v,6,now,3.2)
+   if dive and hit then dive.hit=true end
+  end
+  return action
+ end
+ if e.tail then
+  local tail=e.tail
+  local age=now-tail.start
+  if e.recoil>0 or tail.char~=v.char then e.tail=nil; return "idle" end
+  if age>=.54 and not tail.fired then
+   tail.fired=true
+   if unit(goal-pos):Dot(tail.dir)>.8 then attack(e,m,v,8,now,5.6,"poison",tail.dir) end
+  end
+  if age<1.05 then return "sting" end
+  e.tail=nil
  end
  if e.strike then
   local age=now-e.strike
   if age>=.48 and not e.snapped then
    e.snapped=true
-   if unit(goal-e.root.Position):Dot(e.dir)>.35 then attack(e,m,v,11,now,6,"claw") end
+   if unit(goal-e.root.Position):Dot(e.dir)>.35 then e.clawHit=attack(e,m,v,11,now,6,"claw") end
   end
   if age<.95 then return "snap" end
   e.strike=nil
+  if rank>=3 and (rank==4 or not e.clawHit) and sees and (goal-pos).Magnitude<7 and e.recoil<=0 then
+   e.tail={dir=unit(goal-pos),start=now,char=v.char}
+   crawlPose(e,e.feet,e.crawlNormal or Vector3.yAxis,goal-pos)
+   m:SetAttribute("StingAt",workspace:GetServerTimeNow())
+   return "sting"
+  end
  end
  if e.recoil>0 then crawl(e,goal,0,players,dt,now); return "hurt" end
  if claw and sees and (goal-pos).Magnitude<5.8 and now>=(e.nextSnap or 0) then
-  e.strike=now; e.nextSnap=now+2.7; e.snapped=false; e.dir=dir
+  e.strike=now; e.nextSnap=now+2.7; e.snapped=false; e.clawHit=false; e.dir=dir
   crawlPose(e,e.feet,e.crawlNormal or Vector3.yAxis,goal-pos)
   m:SetAttribute("SnapAt",workspace:GetServerTimeNow())
   return "snap"
  end
+ if e.peel and now<e.peel.untilAt then
+  local moving=crawl(e,e.peel.goal,13,players,dt,now)
+  return if moving then "walk" else "idle"
+ end
  local moving=e.alert>0 and (goal-pos).Magnitude>2.4
  local speed=if claw then 8 else 11
  if (e.frostUntil or 0)>now then speed*=.8 end
- local walked=crawl(e,e.lastSeen or goal,if moving then speed else 0,players,dt,now)
- if (goal-e.root.Position).Magnitude<3.6 then attack(e,m,v,if claw then 5 else 7,now,3.5) end
+ local approach=e.lastSeen or goal
+ if not claw and rank>=3 and sees and e.wing and e.wing~=0 then
+  approach=Tactics.pincer(rank,pos,goal,v.root.AssemblyLinearVelocity,e.wing)
+ end
+ local walked=crawl(e,approach,if moving then speed else 0,players,dt,now)
+ if (goal-e.root.Position).Magnitude<3.6 then
+  local bit=attack(e,m,v,if claw then 5 else 7,now,3.5)
+  if bit and not claw and rank>=3 then
+   -- Make room for the next mandible strike instead of piling onto the player.
+   local side=if e.wing==0 then 1 else e.wing or 1
+   e.peel={goal=e.root.Position-dir*3+rotated(dir,math.pi/2)*side*5,untilAt=now+.46}
+  end
+ end
  return if walked then "walk" else "idle"
 end
 
@@ -1072,7 +1210,7 @@ function M.tick(contexts)
   if e.kind=="carnivore" then tickPlant(m,e,players,now,dt); continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,if e.crypt then e.inArena() else allPlayers,e.layer)
-  if e.crypt and not victim then Skills.cancel(e); continue end
+  if e.crypt and not victim then continue end
   local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=if natives[e.kind] then (Caves.has(math.floor(pos.X/64),math.floor(pos.Z/64)) and e.feet or nil) else surface(pos,false,e.kind)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
@@ -1081,28 +1219,13 @@ function M.tick(contexts)
   if not victim or distance>(if natives[e.kind] then 112 elseif slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
   if natives[e.kind] then nn+=1 elseif cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   if (e.rootedUntil or 0)>now then
-   Skills.cancel(e)
+   e.flank=nil; e.adjust=nil; e.strike=nil; e.tail=nil; e.dive=nil; e.hopping=nil
+   if e.state=="tusk" then e.state="recover"; e.timer=.7 end
    e.velocity=Vector3.zero; e.hit=true
    if m:GetAttribute("Motion")~="idle" then m:SetAttribute("Motion","idle") end
    continue
   end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
-  -- Commit only between ordinary attacks. No casting mid-jump, during a
-  -- charge, while burrowing or before an encounter has actually started.
-  local ready=e.recoil<=0 and root.CanQuery and not e.strike
-  if slime then ready=ready and e.grounded and not e.air and e.alert>0 and (e.abyssImpactUntil or 0)<=now
-  elseif natives[e.kind] then ready=ready and e.alert>0
-  elseif e.kind=="boar" then ready=ready and (e.anger or 0)>0 and e.state=="recover"
-  elseif e.kind=="skeleton" then ready=ready and e.state~="swing" and (e.state~="recover" or e.timer<=0)
-  elseif e.kind=="frozen_skeleton" then ready=ready and (e.state=="seek" or (e.state=="recover" and e.timer<=0))
-  else ready=false end
-  if e.cast and e.recoil>0 then Skills.cancel(e) end
-  if Skills.step(e,victim,if e.crypt then e.inArena() else allPlayers,rank,ready) then
-   local pose=if slime then "crouch" elseif e.kind=="nicteris" then "fly"
-    elseif e.kind=="boar" then "windup" elseif e.kind=="frozen_skeleton" or e.kind=="skeleton" then "gather" else "idle"
-   m:SetAttribute("Motion",if e.cast then pose else "idle")
-   continue
-  end
   if natives[e.kind] then
    local action=hunt(e,m,victim,allPlayers,dt,now)
    if m:GetAttribute("Motion")~=action then m:SetAttribute("Motion",action) end
@@ -1135,7 +1258,7 @@ function M.tick(contexts)
       e.abyssImpactUntil=now+.23
      end
     end
-    e.air=false; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1)
+    e.air=false; e.adjust=nil; e.timer=if abyss then rng:NextNumber(1.6,2.4) elseif cave then rng:NextNumber(.12,.35) else rng:NextNumber(.35,1)
     if rank==4 and e.kind=="slime" and e.alert>0 then
      if e.chainBounce then e.chainBounce=false; e.timer=1.25 else e.chainBounce=true; e.timer=.25 end
     end
@@ -1162,6 +1285,14 @@ function M.tick(contexts)
     end
     e.dir=dir; desired=dir*speed+Vector3.new(0,if abyss then Combat.abyssJump(heavy,rng:NextNumber()) elseif cave then rng:NextNumber(14,20) else rng:NextNumber(18.4,33.6),0)
     e.air=true; e.hit=false; e.grounded=false; e.timer=1
+    e.adjust=rank>=3 and not heavy and e.alert>0 and victim.char or nil
+   elseif e.air and e.adjust and desired.Y<=6 then
+    if e.adjust==victim.char and e.alert>0 and not e.hit and e.recoil<=0 and desired.Y> -10
+     and sight(pos,victim.root.Position,{m},victim.char) then
+     desired=Tactics.hop(rank,e.kind,desired,delta,victim.root.AssemblyLinearVelocity)
+     if planar(desired).Magnitude>.1 then e.dir=planar(desired).Unit end
+    end
+    e.adjust=nil
    elseif e.grounded and e.recoil<=0 then desired=Vector3.zero end
    if e.investigateTime then e.investigateTime-=dt end
    motion=if e.recoil>0 then "hurt" elseif not e.grounded then (if e.abyssAirAttack=="heavy" then "heavy_jump" else "jump") elseif abyss and (e.abyssImpactUntil or 0)>now then "slam" elseif abyss and e.alert>0 and Combat.abyssNext(e.abyssLast)=="heavy" and e.timer<.85 then "heavy_crouch" elseif e.timer<(if abyss then .55 else .20) then "crouch" else "idle"

@@ -211,7 +211,10 @@ local function animateBoar(e,r,base,motion,dt,now)
  local scrape=math.sin(clock*11)*e.paw
  local nose=if digging then -.53+.13*scrape elseif motion=="sniff" then -.21+math.sin(clock*8)*.1
   elseif motion=="charge" then -.31 elseif motion=="recover" then -.14+.06*math.sin(clock*6) else .065*breath
- e.nose=ease(e.nose or 0,nose,12,dt)
+ if motion=="tusk" then
+  nose=-.5+1.13*smooth((e.motionAge-.26)/.16)-.68*smooth((e.motionAge-.47)/.2)
+ end
+ e.nose=ease(e.nose or 0,nose,if motion=="tusk" then 28 else 12,dt)
  local bob=.045*breath+move*(.12+.16*e.gallop)*math.sin(phase)^2
  local pitch=e.gallop*.095*math.sin(phase)-e.paw*.09-.072*e.brace+e.recoil*.15
  local body=base*CFrame.new(0,2.42-1.11*e.rest+bob-e.death*.83-.14*e.paw,.18*e.brace)
@@ -241,7 +244,7 @@ local function animateBoar(e,r,base,motion,dt,now)
  end
 end
 local function animateSkeleton(e,r,base,motion,dt,now)
- local moving=motion=="walk" or motion=="gather" or motion=="throw"
+ local moving=motion=="walk" or motion=="sidestep" or motion=="gather" or motion=="throw"
  -- The frozen skeleton can strafe or retreat while gathering. Match leg
  -- direction to visual root movement without affecting its server travel.
  local localSpeed=base:VectorToObjectSpace(e.velocity)
@@ -268,6 +271,10 @@ local function animateSkeleton(e,r,base,motion,dt,now)
   offhand+=.62*draw-.82*arc+.2*finish
   lean+=.14*draw-.38*arc+.24*finish
   raise=.16*(draw-finish)
+ elseif motion=="sidestep" then
+  local brace=math.sin(math.pi*math.clamp(e.motionAge/.58,0,1))
+  lean-=.32*brace; twist+=.18*brace
+  arm+=.8*brace; offhand-=.5*brace; raise=.48*brace
  elseif motion=="gather" then
   local hold=smooth(e.motionAge/.37)
   cradle=hold
@@ -456,12 +463,16 @@ local function fauna(model,kind,high)
   end
   capture()
  end
+ local links
  if not ant and not bat then
-  bone=3
-  local links={V(0,1,1.85),V(0,1.69,2.71),V(0,2.53,3),V(0,3.4,2.94),V(0,4.09,2.36),V(0,4.34,1.46),V(0,4.06,.58)}
-  for i=1,6 do bar(links[i],links[i+1],.83-i*.04,i%2==0 and "a35728" or "c77833") end
-  bar(links[7],V(0,3.41,.16),.43,"ffa324",true,true)
-  capture()
+  links={V(0,1,1.85),V(0,1.69,2.71),V(0,2.53,3),V(0,3.4,2.94),V(0,4.09,2.36),V(0,4.34,1.46),V(0,4.06,.58)}
+  links[8]=V(0,3.41,.16)
+  for i=1,7 do
+   bone=4+i
+   if i==7 then bar(links[i],links[i+1],.43,"ffa324",true,true)
+   else bar(links[i],links[i+1],.83-i*.04,i%2==0 and "a35728" or "c77833") end
+   capture()
+  end
   bone=4
   for i=1,7 do piece(A(0,i*.9,0)*C(1,.01,0)*A(.22,0,.31),V(.6,.36,.77),"d6a257") end
   capture()
@@ -475,10 +486,29 @@ local function fauna(model,kind,high)
   local stride=motion=="walk" and math.sin(t*14) or 0
   local body=base*C(0,.045*math.sin(t*4)-(hidden and 6 or 5*(1-rise)^2),0)
   if motion=="hang" then body=base*C(0,2.65,0)*A(0,0,math.pi) end
-  local poses={[0]=body,[3]=body*A(0,.12*math.sin(t*3),0),[4]=base*C(0,(hidden or rise<.6) and .04 or -3,0)}
+  if motion=="dive" then body*=C(0,1,0)*A(-.36,0,0)*C(0,-1,0)
+  elseif motion=="bank" then body*=C(0,1,0)*A(.24,0,.2*math.sin(t*9))*C(0,-1,0) end
+  local age=if motion=="sting" then now-(e.model:GetAttribute("StingAt") or now) else 2
+  local draw=smooth(age/.33)-smooth((age-.33)/.17)
+  local jab=smooth((age-.32)/.22)-smooth((age-.58)/.39)
+  if links then body*=C(0,0,-1.25*jab) end
+  local poses={[0]=body,[4]=base*C(0,(hidden or rise<.6) and .04 or -3,0)}
+  if links then
+   -- Rotate each link around the end of the last one, keeping the tail attached.
+   local joint=links[1]
+   for i=1,7 do
+    local d=links[i+1]-links[i]
+    local restAngle=math.atan2(d.Y,-d.Z)
+    local angle=restAngle+draw*.31+(1.07-.225*i-restAngle)*jab
+    local heading=V(0,math.sin(angle),-math.cos(angle))
+    local rotation=A(angle-restAngle,0,0)
+    poses[4+i]=body*C(joint)*rotation*C(-links[i])
+    joint+=heading*d.Magnitude
+   end
+  end
   for _,s in ipairs({-1,1}) do
    local pivot=C(s*.61,1.45,0)
-   local flap=motion=="hang" and 1.26 or .49*math.sin(t*13)-.3
+   local flap=if motion=="hang" then 1.26 elseif motion=="dive" then .49 else .49*math.sin(t*13)-.3
    poses[s]=bat and body*pivot*A(0,0,s*flap)*pivot:Inverse() or body*C(0,math.max(0,s*stride)*.21,s*stride*.29)
    poses[2*s]=body*C(0,.44*math.sin(snap*math.pi),-lunge)*A(0,s*(lunge*.42-.19*math.sin(snap*math.pi*2)),0)
   end

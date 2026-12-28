@@ -40,10 +40,16 @@ function mobs.cryptSkeleton(at)
 end
 local function connect(self,f) self.fn=f;return {Disconnect=function() end} end
 local hb={Connect=connect}
-local services={ReplicatedStorage={WaitForChild=function(_,k) return require("../src/shared/"..k) end},Players={PlayerRemoving={Connect=connect},GetPlayers=function() return players end},RunService={Heartbeat=hb},TweenService=tween,Debris={AddItem=function() end}}
-local modules={EnemySkills={cancel=function() end,step=function() return false end},CryptRules=require("../src/world/CryptRules"),Creatures=mobs,Necromancy={targets=function() return {} end}}
+local combat=table.clone(require("../src/shared/CombatRules"))
+local pulls,wall=0,false
+combat.enemyDamage=function(n) return n end
+combat.damageImpact=function(_,_,_,_,_,dir) assert(dir.X<0); pulls+=1 end
+local services={ReplicatedStorage={WaitForChild=function(_,k) return if k=="CombatRules" then combat else require("../src/shared/"..k) end},Players={PlayerRemoving={Connect=connect},GetPlayers=function() return players end},RunService={Heartbeat=hb},TweenService=tween,Debris={AddItem=function() end}}
+local modules={EnemyTactics=compiler.load(fs.readFile("src/world/EnemyTactics.luau"),{environment={Vector3=rb.Vector3}})(),CryptRules=require("../src/world/CryptRules"),Creatures=mobs,Necromancy={targets=function() return {} end}}
 local env={game={GetService=function(_,k) return services[k] end,ReplicatedStorage={FindFirstChild=function() return {FireAllClients=function(_,_,k) log(k) end} end}},workspace={GetAttribute=function() return "survivor" end,WildsCreatures={},GetServerTimeNow=function() return now end},script={Parent=modules},require=function(v) return v end,task={spawn=function(f,...) f(...) end,wait=function(t) now+=t or .05 end},os={clock=function() return now end},Instance={new=obj},TweenInfo={new=function() end}}
 for _,k in ipairs({"Vector3","CFrame","Color3","ColorSequence","NumberRange","Vector2","Enum"}) do env[k]=rb[k] end
+env.RaycastParams={new=obj}
+env.workspace.Raycast=function() return wall end
 local C=compiler.load(fs.readFile("src/world/Crypt.luau"),{environment=env})()
 local site={id="test",x=0,y=0,z=0,entryY=42}
 local arena=C.new(site,{},function() error("unexpected reward") end)
@@ -82,4 +88,24 @@ for i,mode in ipairs({"explorer","survivor","relentless","cataclysm"}) do
  simulation:destroy()
 end
 print("Four mummy tiers, group scaling and half-health transition passed")
+local hr=obj();hr.Parent=last.Character;hr.Size=V(2,2,2);hr.AssemblyLinearVelocity=rb.Vector3.zero
+function last.Character:FindFirstChild() return hr end
+for _,case in ipairs({"dodge","wall","free","hit"}) do
+ hr.Position=V(5,-33,0)
+ last.WildsGameMode=nil; last.WildsMobHitUntil=nil
+ local simulation=C.new(site,{},function() error("unexpected reward") end)
+ beat(.1)
+ local m,entry=next(live)
+ entry.call=now+12;entry.stomp=now+10
+ beat(3.6)
+ assert(entry.wrap and m.LinenAt and pulls==0)
+ beat(.8);assert(pulls==0)
+ if case=="dodge" then hr.Position=V(5,-33,5)
+ elseif case=="wall" then wall=true
+ elseif case=="free" then last.WildsGameMode="free" end
+ beat(.11);beat(.12)
+ assert(not entry.wrap and pulls==(if case=="hit" then 1 else 0),case)
+ wall=false;simulation:destroy()
+end
+print("Mummy linen windup, direction, sidestep, cover, free mode and one impact passed")
 return true

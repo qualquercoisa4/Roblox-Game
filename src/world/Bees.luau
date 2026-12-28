@@ -1,3 +1,4 @@
+local Skills=require(script.Parent.EnemySkills)
 -- Server-owned bees; one shared simulation, no per-bee scripts or physics bodies.
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
@@ -74,12 +75,15 @@ function B.init(drop,hitFeedback,allowed)
 end
 function B.swarm(p,at,key,onResolved)
  local c,hr=get(p); if not hr or (key and activeHives[key]) then return false end
- local count=if Difficulty.get(workspace:GetAttribute("WildsDifficulty")).rank>=3 then 6 else 5
- local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved,hp=12,kind="bee",layer="surface"}; e.root=e.model.PrimaryPart
+ local mode=workspace:GetAttribute("WildsDifficulty")
+ local rank=Difficulty.get(mode).rank
+ local count=if rank>=3 then 6 else 5
+ local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved,hp=Difficulty.enemyHealth(mode,12),rank=rank,kind="bee",layer="surface"}; e.root=e.model.PrimaryPart
  if key then activeHives[key]=e end
  table.insert(wild,e); return true
 end
 local function forget(e)
+ Skills.cancel(e)
  if e.key and activeHives[e.key]==e then activeHives[e.key]=nil end
 end
 local function finishSwarm(e,q)
@@ -263,11 +267,13 @@ function B.tick(dt,contexts)
   local c,hr,h=get(e.p)
   if not hr or c~=e.char or layer(e.p)~="surface" or (not e.stungAt and e.age>25) then forget(e); e.model:Destroy(); table.remove(wild,i); continue end
   local q=params(c)
-  if (e.rootedUntil or 0)>now then continue end
+  if (e.rootedUntil or 0)>now then Skills.cancel(e); continue end
   if e.stungAt then
    if now>=e.stungAt+1 then table.remove(wild,i); finishSwarm(e,q) end
    continue
   end
+  local victim={p=e.p,char=c,hum=h,root=hr}
+  if Skills.step(e,victim,{victim},e.rank,true) then continue end
   local ally,near=nil,(e.pos-hr.Position).Magnitude
   if allyTargets then for _,v in ipairs(allyTargets()) do local d=(v.root.Position-e.pos).Magnitude; if v.layer=="surface" and v.hum.Health>0 and d<near then ally,near=v,d end end end
   if ally then
@@ -279,7 +285,7 @@ function B.tick(dt,contexts)
   if (e.pos-hr.Position).Magnitude<2.5 and clear(e.pos,hr.Position,q) then
    e.stungAt=now
    if e.p:GetAttribute("WildsGameMode")~="free" then
-    Combat.profileImpact(h,Combat.enemyDamage(cfg.WildSting),e.pos,"bee",nil,e)
+    Combat.profileImpact(h,Combat.enemyDamage(cfg.WildSting*Difficulty.get(Difficulty.Order[e.rank]).damage),e.pos,"bee",nil,e)
     local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx","beeSting",e.pos) end
     if c:GetAttribute("FrogAmulet") then continue end
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end

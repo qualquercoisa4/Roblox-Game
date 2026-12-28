@@ -56,6 +56,33 @@ local function draw(o,kind)
   y+=1
  end
 end
+-- Priority, then world coordinates, keep the same representative while
+-- panning. A cluster never changes its representative's true position.
+local priorities={grave=1,exit=3,gate=4,deep=4,spawn=5,crypt=6,bed=7,sacred=8,ancestral=9,mine=25}
+function M.layout(pins,w,h,full,span)
+ local size=if full then math.clamp(math.floor(13+18*w/span+.5),14,22) else 16
+ local gap=size+(if full then 5 else 2)
+ local visible={}
+ local limit=if full then 80 else 16
+ table.sort(pins,function(a,b)
+  if a.priority~=b.priority then return a.priority<b.priority end
+  if a.u~=b.u then return a.u<b.u end
+  if a.v~=b.v then return a.v<b.v end
+  return a.kind<b.kind
+ end)
+ for _,pin in ipairs(pins) do
+  local clash=false
+  for _,other in ipairs(visible) do
+   if math.abs(other.u-pin.u)*w<gap and math.abs(other.v-pin.v)*h<gap then
+    other.cluster=true; clash=true; break
+   end
+  end
+  if not clash and #visible<limit then
+   pin.cluster=false; table.insert(visible,pin)
+  end
+ end
+ return visible,size
+end
 function M.new(shade,layer,button,frame)
  local enabled=table.create(#groups,true)
  local toggle=button(shade,"Filtros",UDim2.fromOffset(85,28),UDim2.new(0,9,1,-32),25)
@@ -74,38 +101,36 @@ function M.new(shade,layer,button,frame)
   b.Activated:Connect(function() enabled[i]=not enabled[i]; paint() end)
   paint()
  end
- local pool,occupied={},{}
- local n=0
+ local pool,pins={},{}
  local api={enabled=enabled}
- function api.begin()
-  for i=1,n do pool[i].Visible=false end
-  table.clear(occupied); n=0
- end
- function api.pin(kind,u,v,full)
+ function api.begin() table.clear(pins) end
+ function api.pin(kind,u,v,priority)
   local spec=defs[kind]
-  if not spec or not enabled[spec[1]] or u<0 or v<0 or u>1 or v>1 or n>=(if full then 80 else 16) then return end
-  local size=if full then 22 else 16
-  local px,py=u*layer.AbsoluteSize.X,v*layer.AbsoluteSize.Y
-  for i=1,n do
-   local pos=occupied[i]
-   if math.abs(pos.X-px)<size*.8 and math.abs(pos.Y-py)<size*.8 then
-    if not full then return end
-    px+=size; u=px/math.max(1,layer.AbsoluteSize.X)
-    if u>1 then return end
+  if not spec or not enabled[spec[1]] or u<0 or v<0 or u>1 or v>1 then return end
+  table.insert(pins,{kind=kind,u=u,v=v,priority=priority or priorities[kind] or 10+spec[1]})
+ end
+ function api.finish(full,span)
+  local visible,size=M.layout(pins,layer.AbsoluteSize.X,layer.AbsoluteSize.Y,full,span)
+  for n,pin in ipairs(visible) do
+   local o=pool[n]
+   if not o then
+    o=frame(layer,UDim2.fromOffset(size,size),UDim2.new(),Color3.fromHex("192324"),15)
+    o.AnchorPoint=Vector2.new(.5,.5); pool[n]=o
    end
+   if o.Name~=pin.kind then
+    o:ClearAllChildren(); o.Name=pin.kind
+    Instance.new("UICorner",o).CornerRadius=UDim.new(.29,0)
+    draw(o,pin.kind)
+    local badge=Instance.new("TextLabel")
+    badge.Name="More"; badge.Size=UDim2.fromOffset(10,10); badge.Position=UDim2.new(1,-6,0,-4)
+    badge.Text="+"; badge.Font=Enum.Font.GothamBold; badge.TextSize=12; badge.ZIndex=17
+    badge.TextColor3=Color3.fromHex("192324"); badge.BackgroundColor3=Color3.fromHex("FFE3A0")
+    Instance.new("UICorner",badge).CornerRadius=UDim.new(1,0); badge.Parent=o
+   end
+   o.More.Visible=full and pin.cluster
+   o.Size=UDim2.fromOffset(size,size); o.Position=UDim2.fromScale(pin.u,pin.v); o.Visible=true
   end
-  n+=1; occupied[n]=Vector2.new(px,py)
-  local o=pool[n]
-  if not o then
-   o=frame(layer,UDim2.fromOffset(size,size),UDim2.new(),Color3.fromHex("192324"),15)
-   o.AnchorPoint=Vector2.new(.5,.5); pool[n]=o
-  end
-  if o.Name~=kind then
-   o:ClearAllChildren(); o.Name=kind
-   Instance.new("UICorner",o).CornerRadius=UDim.new(.29,0)
-   draw(o,kind)
-  end
-  o.Size=UDim2.fromOffset(size,size); o.Position=UDim2.fromScale(u,v); o.Visible=true
+  for i=#visible+1,#pool do pool[i].Visible=false end
  end
  return api
 end

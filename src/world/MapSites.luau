@@ -50,7 +50,7 @@ function S.tree(id,r)
  local k="tree:"..id
  if r.felled then forget(k) else add(k,"sacred","surface",r.p[1],r.p[3]) end
 end
-local types={merchant_station="merchant",bed="bed",bench="workshop",furnace="workshop",anvil="workshop",loom="workshop",campfire="fire"}
+local types={merchant_station="merchant",bed="bed",bench="bench",furnace="furnace",anvil="anvil",loom="loom",campfire="fire"}
 function S.building(id,e,removed)
  if not shared then return end
  local k="building:"..id

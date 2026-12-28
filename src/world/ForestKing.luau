@@ -1,3 +1,4 @@
+local Skills=require(script.Parent.EnemySkills)
 -- Authoritative Forest King encounter. Approved motion timeline drives damage windows.
 local RS=game:GetService("ReplicatedStorage")
 local Combat=require(RS:WaitForChild("CombatRules"))
@@ -93,6 +94,7 @@ local function releaseGrab()
 end
 local function discard()
  if not e then return end
+ Skills.cancel(e)
  releaseGrab()
  live[e.model]=nil; e.model:Destroy(); e=nil
  for _,s in ipairs(shots) do s.model:Destroy() end; table.clear(shots)
@@ -141,6 +143,7 @@ function B.hit(model,amount,attacker,weapon)
  end
  e.hp=math.max(0,e.hp-amount); e.record.hp=e.hp; e.model:SetAttribute("Health",e.hp); e.model:SetAttribute("HitAt",workspace:GetServerTimeNow()); dirty()
  if e.hp<=0 then
+  Skills.cancel(e)
   for _,who in ipairs(Players:GetPlayers()) do
    if (e.record.contributors[tostring(who.UserId)] or 0)>0 then Achievements.record(who,"forest_king") end
   end
@@ -279,6 +282,10 @@ function B.tick(contexts,dt)
   return
  end
  e.cooldown=math.max(0,e.cooldown-dt); e.grabCooldown=math.max(0,e.grabCooldown-dt)
+ if Skills.step(e,target,list,e.rank,id=="idle" and t>=.65 and e.opening and not rooted and (e.phase or e.hp>e.max*.5)) then
+  if e.cast and id=="idle" then clip("roar") end
+  face(target.root.Position,dt); setRoot(); return
+ end
  if id=="emerge" then
   if t>=2.1 and not e.record.crater then
    e.record.crater=true; e.craterFrom=e.pos; Progress.crater(e.id,vec(e.record.origin),Chunk.entries())

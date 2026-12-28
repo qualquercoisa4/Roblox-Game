@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="834" viewBox="0 0 1056 834" font-family="DejaVu Sans,sans-serif">
+<title>Blank Wilds • Áreas dos especiais</title>
+<defs><pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M14 0 H0 V14" stroke="#243a3d" fill="none"/></pattern></defs>
+<rect width="1056" height="834" rx="22" fill="#0c181c"/>
+<text x="30" y="43" font-weight="bold" fill="#f4ead0" font-size="25">BLANK WILDS</text>
+<text x="1025" y="42" text-anchor="end" font-weight="bold" font-size="15" fill="#7fe6d4">GUIA DE COMBATE   /   0.1.110</text>
+<text x="30" y="78" font-size="16" fill="#b4c6c7">O inimigo ataca de baixo para cima. O ponto branco marca a posição do alvo no início do aviso.</text>
+<g transform="translate(28 103)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Disco</text>
+<g transform="translate(121 116) scale(7)" fill="#ffcc74" fill-opacity=".34" stroke="#ffcc74" stroke-width=".24">
+<circle cx="0.00" cy="0.00" r="3.70"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(280 103)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Fileira</text>
+<g transform="translate(121 116) scale(7)" fill="#ffcc74" fill-opacity=".34" stroke="#ffcc74" stroke-width=".24">
+<circle cx="-6.00" cy="0.00" r="2.65"/>
+<circle cx="0.00" cy="0.00" r="2.65"/>
+<circle cx="6.00" cy="0.00" r="2.65"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(532 103)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Trilha</text>
+<g transform="translate(121 116) scale(7)" fill="#ffcc74" fill-opacity=".34" stroke="#ffcc74" stroke-width=".24">
+<circle cx="0.00" cy="6.00" r="2.65"/>
+<circle cx="0.00" cy="0.00" r="2.65"/>
+<circle cx="0.00" cy="-6.00" r="2.65"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(784 103)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Corte</text>
+<g transform="translate(121 116) scale(7)" fill="#ffcc74" fill-opacity=".34" stroke="#ffcc74" stroke-width=".24">
+<polygon points="7.00,-2.00 7.00,2.00 -7.00,2.00 -7.00,-2.00"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(28 333)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Linha</text>
+<g transform="translate(121 116) scale(7)" fill="#83e1d3" fill-opacity=".34" stroke="#83e1d3" stroke-width=".24">
+<polygon points="-1.90,-3.00 1.90,-3.00 1.90,13.00 -1.90,13.00"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(280 333)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Presas</text>
+<g transform="translate(121 116) scale(7)" fill="#83e1d3" fill-opacity=".34" stroke="#83e1d3" stroke-width=".24">
+<polygon points="-2.24,-1.12 0.45,-2.46 7.24,11.12 4.55,12.46"/>
+<polygon points="-0.45,-2.46 2.24,-1.12 -4.55,12.46 -7.24,11.12"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(532 333)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Forquilha</text>
+<g transform="translate(121 116) scale(7)" fill="#83e1d3" fill-opacity=".34" stroke="#83e1d3" stroke-width=".24">
+<polygon points="-7.89,-0.62 -5.66,-1.96 1.89,10.62 -0.34,11.96"/>
+<polygon points="-1.30,-1.50 1.30,-1.50 1.30,11.50 -1.30,11.50"/>
+<polygon points="5.66,-1.96 7.89,-0.62 0.34,11.96 -1.89,10.62"/>
+<circle cx="0.00" cy="-4.00" r="2.60"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(784 333)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Leque</text>
+<g transform="translate(121 116) scale(7)" fill="#83e1d3" fill-opacity=".34" stroke="#83e1d3" stroke-width=".24">
+<polygon points="-7.89,-0.62 -5.66,-1.96 1.89,10.62 -0.34,11.96"/>
+<polygon points="-1.30,-1.50 1.30,-1.50 1.30,11.50 -1.30,11.50"/>
+<polygon points="5.66,-1.96 7.89,-0.62 0.34,11.96 -1.89,10.62"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(28 563)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Cruz</text>
+<g transform="translate(121 116) scale(7)" fill="#dfa1ff" fill-opacity=".34" stroke="#dfa1ff" stroke-width=".24">
+<polygon points="9.00,-1.40 9.00,1.40 -9.00,1.40 -9.00,-1.40"/>
+<polygon points="1.40,9.00 -1.40,9.00 -1.40,-9.00 1.40,-9.00"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(280 563)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Estrela</text>
+<g transform="translate(121 116) scale(7)" fill="#dfa1ff" fill-opacity=".34" stroke="#dfa1ff" stroke-width=".24">
+<polygon points="7.09,-5.71 8.49,-3.29 -7.09,5.71 -8.49,3.29"/>
+<polygon points="8.49,3.29 7.09,5.71 -8.49,-3.29 -7.09,-5.71"/>
+<polygon points="1.40,9.00 -1.40,9.00 -1.40,-9.00 1.40,-9.00"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(532 563)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Flor</text>
+<g transform="translate(121 116) scale(7)" fill="#dfa1ff" fill-opacity=".34" stroke="#dfa1ff" stroke-width=".24">
+<circle cx="0.00" cy="0.00" r="3.00"/>
+<circle cx="7.50" cy="-0.00" r="2.45"/>
+<circle cx="0.00" cy="7.50" r="2.45"/>
+<circle cx="-7.50" cy="0.00" r="2.45"/>
+<circle cx="-0.00" cy="-7.50" r="2.45"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<g transform="translate(784 563)"><rect width="242" height="220" rx="12" fill="#15272b"/><rect width="242" height="220" rx="12" fill="url(#grid)"/><text x="16" y="30" font-size="17" font-weight="bold" fill="#f4ead0">Coroa</text>
+<g transform="translate(121 116) scale(7)" fill="#dfa1ff" fill-opacity=".34" stroke="#dfa1ff" stroke-width=".24">
+<circle cx="0.00" cy="0.00" r="3.00"/>
+<circle cx="6.50" cy="-3.75" r="2.45"/>
+<circle cx="6.50" cy="3.75" r="2.45"/>
+<circle cx="0.00" cy="7.50" r="2.45"/>
+<circle cx="-6.50" cy="3.75" r="2.45"/>
+<circle cx="-6.50" cy="-3.75" r="2.45"/>
+<circle cx="-0.00" cy="-7.50" r="2.45"/>
+</g><circle cx="121" cy="116" r="4" fill="white" stroke="#0c181c" stroke-width="2"/><path d="M121 178 l-7 13 7-3 7 3Z" fill="#ff7054" stroke="#0c181c"/></g>
+<text x="30" y="817" fill="#b4c6c7" font-size="14">Exemplo em piso plano a 10 studs. As cores agrupam as formas aqui. No jogo, cada inimigo tem sua própria paleta.</text></svg>

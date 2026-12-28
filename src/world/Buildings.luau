@@ -665,8 +665,17 @@ function B.transfer(id,bag,options)
  local e=chest(id)
  if not e then return false end
  if e.rewards then
-  if not ChestRules.claim(Items,bag,e,currentActor(),options) then return false end
-  Achievements.record(currentActor(),"ruin_accessory")
+  local who=currentActor()
+  local moved,claimed=ChestRules.claim(Items,bag,e,who,options)
+  local stored=e.rewards[tostring(who.UserId)]
+  if not moved then
+   if stored and type(options)=="table" and options.from==1 and not options.to and not options.deposit and not options.internal and not options.half and not table.find(bag.slots,false) then
+    notify(who,"notice","Mochila cheia. Arraste o item do baú sobre um da mochila para trocar.")
+   end
+   return false
+  end
+  if claimed then Achievements.record(who,"ruin_accessory") end
+  if stored and options.to and (options.deposit or bag.slots[options.to].id~=stored.id) then notify(who,"notice","Seu item ficou guardado no baú da catacumba.") end
   retire(id,e)
   return true
  end

@@ -1,3 +1,4 @@
+local Skills=require(script.Parent.EnemySkills)
 local RS=game:GetService("ReplicatedStorage")
 local Chunk=require(script.Parent:WaitForChild("Chunks"))
 local Buildings=require(script.Parent:WaitForChild("Buildings"))
@@ -232,6 +233,7 @@ function M.aimPoint(e,origin)
 end
 local function remove(m)
  local e=live[m]
+ if e then Skills.cancel(e) end
  if e and e.host and plants[e.host]==m then plants[e.host]=nil end
  live[m]=nil; if m.Parent then m:Destroy() end
 end
@@ -254,6 +256,7 @@ local function spawnPlant(tree,cx,cz)
 end
 local function killPlant(m,e)
  if e.deadAt then return end
+ Skills.cancel(e)
  e.hp=0; m:SetAttribute("Health",0); m:SetAttribute("Motion","death"); e.root.CanQuery=false
  e.deadAt=os.clock(); e.deathFrom=e.root.Position
  local at=e.deathFrom; local y=Chunk.height(at.X,at.Z)
@@ -304,6 +307,10 @@ local function tickPlant(m,e,players,now,dt)
  for _,p in ipairs(players) do if (p.root.Position-e.base).Magnitude<156 then close=true; break end end
  if not close then remove(m); return end
  local target=plantTarget(e,players)
+ if Skills.step(e,target,players,rank,true,function(v) return not plantWet(v) end) then
+  e.state=if e.cast then "windup" else "bite"
+  m:SetAttribute("Motion",e.state); return
+ end
  local goal=if target then target.root.Position else e.rest
  local extension=goal-e.rest
  if extension.Magnitude>plantCfg.Range then goal=e.rest+extension.Unit*plantCfg.Range end
@@ -393,6 +400,7 @@ function M.hit(m,amount,origin,attacker,weapon)
  m:SetAttribute("HitAt",workspace:GetServerTimeNow())
  if attacker and timers[attacker] then timers[attacker].slime=math.max(timers[attacker].slime,if e.hp<=0 then 20 else 10) end
  if e.hp<=0 then
+  Skills.cancel(e)
   local at=e.root.Position
   if natives[e.kind] then
    for player,t in pairs(timers) do
@@ -1064,7 +1072,7 @@ function M.tick(contexts)
   if e.kind=="carnivore" then tickPlant(m,e,players,now,dt); continue end
   if e.deadAt then if now-e.deadAt>1.15 then remove(m) end; continue end
   local root=e.root; local pos=root.Position; local victim,distance=nearest(pos,if e.crypt then e.inArena() else allPlayers,e.layer)
-  if e.crypt and not victim then continue end
+  if e.crypt and not victim then Skills.cancel(e); continue end
   local cave=e.kind=="cave_slime"; local abyss=e.kind=="abyss_slime"; local slime=e.kind=="slime" or cave or abyss
   local g=if natives[e.kind] then (Caves.has(math.floor(pos.X/64),math.floor(pos.Z/64)) and e.feet or nil) else surface(pos,false,e.kind)
   -- A hopping surface slime can briefly be above a river/biome seam. Keep it
@@ -1073,11 +1081,28 @@ function M.tick(contexts)
   if not victim or distance>(if natives[e.kind] then 112 elseif slime or e.kind=="skeleton" or e.kind=="frozen_skeleton" then 176 else 152) or (e.layer=="surface" and pos.Y< -12 and not e.crypt) or (e.layer=="cave" and pos.Y< -320) or (e.layer=="deep" and pos.Y< -650) or not g then remove(m); continue end
   if natives[e.kind] then nn+=1 elseif cave then nc+=1 elseif abyss then na+=1 elseif slime then ns+=1 elseif e.kind=="boar" then nb+=1 elseif e.kind=="skeleton" then nk+=1 elseif e.kind=="frozen_skeleton" then nf+=1 elseif e.kind=="penguin" then np+=1 else nh+=1 end
   if (e.rootedUntil or 0)>now then
+   Skills.cancel(e)
    e.velocity=Vector3.zero; e.hit=true
    if m:GetAttribute("Motion")~="idle" then m:SetAttribute("Motion","idle") end
    continue
   end
   e.timer-=dt; e.alert=math.max(0,e.alert-dt); e.flee=math.max(0,e.flee-dt); e.recoil=math.max(0,e.recoil-dt)
+  -- Commit only between ordinary attacks. No casting mid-jump, during a
+  -- charge, while burrowing or before an encounter has actually started.
+  local ready=e.recoil<=0 and root.CanQuery and not e.strike
+  if slime then ready=ready and e.grounded and not e.air and e.alert>0 and (e.abyssImpactUntil or 0)<=now
+  elseif natives[e.kind] then ready=ready and e.alert>0
+  elseif e.kind=="boar" then ready=ready and (e.anger or 0)>0 and e.state=="recover"
+  elseif e.kind=="skeleton" then ready=ready and e.state~="swing" and (e.state~="recover" or e.timer<=0)
+  elseif e.kind=="frozen_skeleton" then ready=ready and (e.state=="seek" or (e.state=="recover" and e.timer<=0))
+  else ready=false end
+  if e.cast and e.recoil>0 then Skills.cancel(e) end
+  if Skills.step(e,victim,if e.crypt then e.inArena() else allPlayers,rank,ready) then
+   local pose=if slime then "crouch" elseif e.kind=="nicteris" then "fly"
+    elseif e.kind=="boar" then "windup" elseif e.kind=="frozen_skeleton" or e.kind=="skeleton" then "gather" else "idle"
+   m:SetAttribute("Motion",if e.cast then pose else "idle")
+   continue
+  end
   if natives[e.kind] then
    local action=hunt(e,m,victim,allPlayers,dt,now)
    if m:GetAttribute("Motion")~=action then m:SetAttribute("Motion",action) end

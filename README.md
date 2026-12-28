@@ -1,3 +1,10 @@
+# 0.1.110 — Map markers, catacomb swaps and enemy skills
+
+- [Guia em português com os 39 desbloqueios, valores e áreas de impacto](docs/0.1.110.md).
+- Keep map pins at the actual location, group collisions and restore station icons. Allow full-bag swaps in both directions with private, persistent catacomb rewards.
+- Scale mummy health, damage, phases, summons and falling rocks. Add three cumulative, telegraphed moves for each of 13 hostiles, including the wild swarm, mummy and Forest King.
+- All 40 local test files passed, including 78 simulated casts, plus collider validation and both Rojo builds. Live Roblox visuals, touch, mobile performance and multiplayer checks remain pending.
+
 # 0.1.109 — Combat and storage fixes
 
 - [Production publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52218229176) confirmed for `ea5542e`, Survival revision 119 and lobby revision 108.

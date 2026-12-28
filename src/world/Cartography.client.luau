@@ -253,14 +253,14 @@ end
 local function renderMarkers(origin,span)
  for _,o in pairs(markerPool) do o.Visible=false end
  icons.begin()
- local function pin(kind,x,z)
-  icons.pin(kind,(x-origin.X)/span.X,(z-origin.Y)/span.Y,full)
+ local function pin(kind,x,z,priority)
+  icons.pin(kind,(x-origin.X)/span.X,(z-origin.Y)/span.Y,priority)
  end
  for _,g in pairs(graves.entries) do
   if g.layer==selected then pin("grave",g.at.X,g.at.Z) end
  end
  if selected=="surface" then
-  for _,at in pairs(treasures) do pin("crypt",at[1],at[2]) end
+  for _,at in pairs(treasures) do pin("crypt",at[1],at[2],2) end
  end
  for _,v in pairs(sites) do
   if v.layer~=selected then continue end
@@ -275,20 +275,13 @@ local function renderMarkers(origin,span)
  for id,at in pairs(gates[selected]) do
   pin(if selected=="deep" then "exit" elseif id:match("^deep:") then "deep" else "gate",at[1],at[2])
  end
+ icons.finish(full,span.X)
  if icons.enabled[7] then
   for _,entry in ipairs(players) do
    if entry.id~=p.UserId and entry.layer==selected then marker("p:"..entry.id,entry.name,entry.x,entry.z,entry.dx,entry.dz,"other",origin,span) end
   end
  end
  if ownLayer()==selected then
-  if selected=="deep" then
-   local exit=p:GetAttribute("WildsDeepExit")
-   if typeof(exit)=="Vector3" then
-    local x=math.clamp(exit.X,origin.X+span.X*.06,origin.X+span.X*.94)
-    local z=math.clamp(exit.Z,origin.Y+span.Y*.06,origin.Y+span.Y*.94)
-    if x~=exit.X or z~=exit.Z then pin("exit",x,z) end
-   end
-  end
   local at=ownPosition(); local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
   local dir=root and root.CFrame.LookVector or Vector3.new(0,0,-1)
   marker("own","",at.X,at.Y,dir.X,dir.Z,"own",origin,span)

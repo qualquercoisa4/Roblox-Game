@@ -3,7 +3,7 @@ local C={}
 function C.copy(slots)
  local out=table.create(27,false)
  if type(slots)~="table" then return out end
- for i=1,27 do local s=slots[i]; if type(s)=="table" and type(s.id)=="string" and type(s.n)=="number" then out[i]={id=s.id,n=s.n} end end
+ for i=1,27 do local s=slots[i]; if type(s)=="table" and type(s.id)=="string" and type(s.n)=="number" then out[i]={id=s.id,n=s.n,favorite=s.favorite==true or nil} end end
  return out
 end
 -- Only include the chest slots touched by this gesture. The bag already
@@ -43,6 +43,7 @@ function C.transfer(items,bag,chest,opt)
   local d=dest[i]; if d and d.id~=s.id then return end
   local n=math.min(remaining,items.Definitions[s.id].max-(d and d.n or 0)); if n<=0 then return end
   if d then d.n+=n else dest[i]={id=s.id,n=n} end
+  if not deposit and not internal and s.favorite then dest[i].favorite=true end
   remaining-=n; s.n-=n
  end
  if to then move(to) else
@@ -101,15 +102,30 @@ end
 function C.contents(e,p)
  if not e.rewards then return e.slots end
  local slots=table.create(27,false)
- local id=e.rewards[tostring(p.UserId)]
- if id then slots[1]={id=id,n=1} end
+ local value=e.rewards[tostring(p.UserId)]
+ -- Old saves contain an unclaimed relic ID. After a swap only this player's
+ -- displaced stack stays here until it is retrieved.
+ if type(value)=="string" then slots[1]={id=value,n=1}
+ elseif type(value)=="table" then slots[1]=table.clone(value) end
  return slots
 end
 function C.claim(items,bag,e,p,options)
- if type(options)~="table" or options.deposit or options.internal or (options.to and bag.slots[options.to]) then return false end
- if not C.transfer(items,bag,C.contents(e,p),options) then return false end
- e.rewards[tostring(p.UserId)]=nil
- return true
+ if type(options)~="table" or options.internal then return false end
+ local uid=tostring(p.UserId)
+ local value=e.rewards[uid]
+ if not value then return false end
+ local slots=C.contents(e,p)
+ local deposit=options.deposit==true
+ if deposit then
+  -- A targeted reverse drag must actually exchange the prize, never
+  -- accept a quick deposit into one of the other 26 invisible slots.
+  if options.to~=1 or options.half then return false end
+  local incoming=bag.slots[options.from]
+  if not incoming or incoming.id==slots[1].id then return false end
+ elseif options.from~=1 then return false end
+ if not C.transfer(items,bag,slots,options) then return false end
+ e.rewards[uid]=slots[1] or nil
+ return true,type(value)=="string"
 end
 function C.natural(e)
  return e.kind=="chest" and (e.generated or e.camp or e.mine or e.ruin or e.variant or e.rewards)~=nil

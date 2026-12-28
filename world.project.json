@@ -12,6 +12,7 @@
       }
     },
     "ServerScriptService": {
+      "EnemyTactics": {"$path": "src/world/EnemyTactics.luau"},
       "Frontier": {"$path": "src/world/Frontier.luau"},
       "GraveRules": {"$path": "src/world/GraveRules.luau"},
       "Graves": {"$path": "src/world/Graves.luau"},

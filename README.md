@@ -1,3 +1,24 @@
+# 0.1.112 — Restore the HUD after teleporting
+
+- Recheck HUD visibility when travel starts and ends, including free-mode teleports that close the terminal without a new spawn. Respect other open panels and spawn readiness.
+- Includes the map, catacomb and enemy changes through 0.1.111. Live Roblox checks remain pending.
+
+# 0.1.111 — Species-specific combat
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52222327377) confirmed for `52e79b6`, Survival version 113 and lobby version 93. All 41 local test files passed, plus collider validation and both Rojo builds.
+- [Guia de comportamento por dificuldade e dicas de esquiva](docs/0.1.111.md).
+- Retire the shared ground attack rotation and its remote event. Give each of the 13 hostile types movement, timing or targeting changes tied to its existing behavior, including the mummy’s linen pull.
+- Preserve map pins, private chest swaps, swarm balance, mummy scaling and original boss attacks. The 0.1.110 pattern guide below is historical.
+- Local checks include mocked movement and collisions, mummy pulls and evasions, and client joint transforms. Live Roblox visuals, touch, performance and multiplayer remain unverified.
+
+# 0.1.110 — Map markers, catacomb swaps and enemy skills
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52220677118) confirmed for `26c4923`, Survival version 112 and lobby version 93.
+- [Guia em português com os 39 desbloqueios, valores e áreas de impacto](docs/0.1.110.md).
+- Keep map pins at the actual location, group collisions and restore station icons. Allow full-bag swaps in both directions with private, persistent catacomb rewards.
+- Scale mummy health, damage, phases, summons and falling rocks. Add three cumulative, telegraphed moves for each of 13 hostiles, including the wild swarm, mummy and Forest King.
+- All 40 local test files passed, including 78 simulated casts, plus collider validation and both Rojo builds. Live Roblox visuals, touch, mobile performance and multiplayer checks remain pending.
+
 # 0.1.109 — Combat and storage fixes
 
 - [Production publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52218229176) confirmed for `ea5542e`, Survival revision 119 and lobby revision 108.

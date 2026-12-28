@@ -1,3 +1,4 @@
+local Tactics=require(script.Parent.EnemyTactics)
 -- Server-owned bees; one shared simulation, no per-bee scripts or physics bodies.
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
@@ -74,8 +75,10 @@ function B.init(drop,hitFeedback,allowed)
 end
 function B.swarm(p,at,key,onResolved)
  local c,hr=get(p); if not hr or (key and activeHives[key]) then return false end
- local count=if Difficulty.get(workspace:GetAttribute("WildsDifficulty")).rank>=3 then 6 else 5
- local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved,hp=12,kind="bee",layer="surface"}; e.root=e.model.PrimaryPart
+ local mode=workspace:GetAttribute("WildsDifficulty")
+ local rank=Difficulty.get(mode).rank
+ local count=if rank>=3 then 6 else 5
+ local e={model=makeSwarm(at),pos=at,p=p,char=c,age=0,count=count,key=key,onResolved=onResolved,hp=Difficulty.enemyHealth(mode,12),rank=rank,kind="bee",layer="surface"}; e.root=e.model.PrimaryPart
  if key then activeHives[key]=e end
  table.insert(wild,e); return true
 end
@@ -263,7 +266,7 @@ function B.tick(dt,contexts)
   local c,hr,h=get(e.p)
   if not hr or c~=e.char or layer(e.p)~="surface" or (not e.stungAt and e.age>25) then forget(e); e.model:Destroy(); table.remove(wild,i); continue end
   local q=params(c)
-  if (e.rootedUntil or 0)>now then continue end
+  if (e.rootedUntil or 0)>now then e.swoop=nil; continue end
   if e.stungAt then
    if now>=e.stungAt+1 then table.remove(wild,i); finishSwarm(e,q) end
    continue
@@ -271,15 +274,39 @@ function B.tick(dt,contexts)
   local ally,near=nil,(e.pos-hr.Position).Magnitude
   if allyTargets then for _,v in ipairs(allyTargets()) do local d=(v.root.Position-e.pos).Magnitude; if v.layer=="surface" and v.hum.Health>0 and d<near then ally,near=v,d end end end
   if ally then
+   e.swoop=nil
    fly(e,ally.root.Position,32,dt,q)
    if (e.pos-ally.root.Position).Magnitude<2.5 and clear(e.pos,ally.root.Position,q) then e.stungAt=now; ally.hum:TakeDamage(cfg.WildSting+cfg.PoisonDamage*3) end
    continue
   end
-  fly(e,hr.Position+Vector3.new(0,.5,0),32,dt,q)
+  local aim=hr.Position+Vector3.new(0,.5,0)
+  local speed=32
+  if e.rank>=3 and near<19 and not e.swoop and now>=(e.swoopAt or 0) and clear(e.pos,aim,q) then
+   e.side=-(e.side or 1)
+   local flank=Tactics.swarm(e.rank,e.pos,aim,hr.AssemblyLinearVelocity,e.side)
+   if flank and clear(e.pos,flank,q) then
+    e.swoop={at=now,flank=flank}
+    e.swoopAt=now+2
+   end
+  end
+  local flight=e.swoop
+  if flight then
+   local age=now-flight.at
+   if age<.52 then aim=flight.flank; speed=27
+   elseif age<.93 then
+    if not flight.sting then
+     local _,goal=Tactics.swarm(e.rank,e.pos,aim,hr.AssemblyLinearVelocity,e.side)
+     flight.sting=goal or aim
+    end
+    aim=flight.sting; speed=38
+   elseif age<1.38 then aim=flight.flank+Vector3.yAxis*1.5; speed=23
+   else e.swoop=nil end
+  end
+  fly(e,aim,speed,dt,q)
   if (e.pos-hr.Position).Magnitude<2.5 and clear(e.pos,hr.Position,q) then
    e.stungAt=now
    if e.p:GetAttribute("WildsGameMode")~="free" then
-    Combat.profileImpact(h,Combat.enemyDamage(cfg.WildSting),e.pos,"bee",nil,e)
+    Combat.profileImpact(h,Combat.enemyDamage(cfg.WildSting*Difficulty.get(Difficulty.Order[e.rank]).damage),e.pos,"bee",nil,e)
     local event=RS:FindFirstChild("SurvivalEvent"); if event then event:FireAllClients("sfx","beeSting",e.pos) end
     if c:GetAttribute("FrogAmulet") then continue end
     local state=poison[e.p]; if not state or state.char~=c then state={char=c,next=now+1}; poison[e.p]=state end

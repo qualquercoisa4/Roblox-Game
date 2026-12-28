@@ -32,3 +32,7 @@ expanded.slots[4]={id="improved_backpack",n=1}
 assert(not Inv.upgradeBackpack(Items,expanded,4) and expanded.slots[4])
 
 require("./smart_storage")
+
+require("./crypt_rewards")
+require("./map_pins")
+require("./teleport_hud")

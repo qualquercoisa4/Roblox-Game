@@ -1,4 +1,6 @@
+local Tactics=require(script.Parent.EnemyTactics)
 local R=require(script.Parent.CryptRules)
+local Difficulty=require(game:GetService("ReplicatedStorage"):WaitForChild("DifficultyRules"))
 local Combat=require(game:GetService("ReplicatedStorage"):WaitForChild("CombatRules"))
 local Creatures=require(script.Parent.Creatures)
 local Buildings=require(script.Parent.Buildings)
@@ -13,6 +15,10 @@ local stone,dark,gold,ink=C(199,151,94),C(127,86,56),C(241,179,66),C(46,63,66)
 local A={}
 function A.new(site,parent,dirty)
  local instance={}
+ local mode=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty"))
+ local rules=Difficulty.get(mode)
+ local rank=rules.rank
+ local addLimit=({2,4,5,6})[rank]
  local offset=V(site.x,site.y,site.z+64)
  local function atWorld(q) return q+offset end
  local function localAt(q) return q-offset end
@@ -178,7 +184,11 @@ local function awaken()
  slide:Play()
  burst(atWorld(tomb+V(0,3,0)))
  local m=Instance.new("Model");m.Name="Múmia";m:SetAttribute("CreatureKind","mummy");m:SetAttribute("CreatureLayer","surface")
- local hp=500
+ local count=0
+ for _,v in ipairs(arenaPlayers) do
+  if v.p:GetAttribute("WildsGameMode")~="free" then count+=1 end
+ end
+ local hp=Difficulty.bossSnapshot(mode,500,12,count).maxHealth
  m:SetAttribute("Health",hp);m:SetAttribute("MaxHealth",hp)
  local root=part("CreatureRoot",tomb+V(0,3,0),V(4.2,8,3),ink,false,m)
  root.Transparency=1;m.PrimaryPart=root
@@ -191,8 +201,9 @@ local function awaken()
  end
  if not alive or not m.Parent then m:Destroy(); return end
  pose(root,1);root.CanQuery=true
- local e={kind="mummy",hp=hp,root=root,layer="surface",feet=atWorld(tomb),crypt=true,dir=V(1,0,0),velocity=Vector3.zero,grounded=true,blocked=0,recoil=0,timer=0,attack=0,call=0}
+ local e={kind="mummy",hp=hp,max=hp,root=root,layer="surface",feet=atWorld(tomb),crypt=true,dir=V(1,0,0),velocity=Vector3.zero,grounded=true,blocked=0,recoil=0,timer=0,attack=0,call=0}
  e.contributors={}
+ e.wrapAt=os.clock()+3.5
  e.stomp=os.clock()+5
  e.call=os.clock()+2
  e.defeat=function()
@@ -203,6 +214,7 @@ end
 local function retreat(m)
  local root=m.PrimaryPart
  m:SetAttribute("Summon",nil)
+ m:SetAttribute("LinenAt",nil)
  returning=m;boss=nil;Creatures.targets()[m]=nil
  root.CanQuery=false
  m:SetAttribute("Returning",true)
@@ -257,8 +269,9 @@ end
 local function rockfall(m,center)
  local hit={}
  local q=localAt(center)
- for i=1,7 do
-  local angle=(i+math.random())*math.pi/3
+ local count=({4,7,8,10})[rank]
+ for i=1,count do
+  local angle=(i+math.random())*2*math.pi/(count-1)
   local radius=if i==1 then math.random()*2 else math.random(5,12)
   local at=V(math.clamp(q.X+radius*math.cos(angle),-56,56),-35.9,math.clamp(q.Z+radius*math.sin(angle),-117,-11))
   local mark=part("RockWarning",at,V(.12,8,8),C(255,85,30),false)
@@ -280,7 +293,7 @@ local function rockfall(m,center)
     local h=c and c:FindFirstChildOfClass("Humanoid")
     if not hit[p] and r and h and p:GetAttribute("WildsLayer")=="surface" and chamber(r.Position) and ((r.Position-atWorld(at))*V(1,0,1)).Magnitude<=4 then
      hit[p]=true
-     hurt(p,h,Combat.enemyDamage(18),atWorld(at),"rockfall")
+     hurt(p,h,Combat.enemyDamage(18*rules.bossDamage),atWorld(at),"rockfall")
     end
    end
   end)
@@ -298,18 +311,38 @@ local function fight(dt,now,targets,playerTarget)
  if not victim then m:SetAttribute("Motion","idle");return end
  local dir=(victim.root.Position-root.Position)*V(1,0,1)
  local flat=if dir.Magnitude>.01 then dir.Unit else e.dir
+ if e.wrap then
+  local w=e.wrap
+  if now>=w.due then
+   e.wrap=nil
+   e.recover=now+(if e.enraged then .58 else .88)
+   local v=w.target
+   if v.p.Character==v.char and v.root.Parent and v.hum.Health>0 and chamber(v.root.Position)
+    and v.p:GetAttribute("WildsLayer")=="surface" and v.p:GetAttribute("WildsSpawnReady")
+    and not v.p:GetAttribute("WildsTransition") and v.p:GetAttribute("WildsGameMode")~="free"
+    and now>=(v.p:GetAttribute("WildsMobHitUntil") or 0) and Tactics.caught(w.start,w.tip,v.root.Position) then
+    local q=RaycastParams.new(); q.RespectCanCollide=true; q.FilterDescendantsInstances={m,v.char}
+    local pull=root.Position-v.root.Position
+    if not workspace:Raycast(w.start,v.root.Position-w.start,q) and not workspace:Raycast(root.Position,-pull,q) then
+     v.p:SetAttribute("WildsMobHitUntil",now+.8)
+     Combat.damageImpact(v.hum,Combat.enemyDamage(7*rules.bossDamage),root.Position,19,4,pull,e)
+    end
+   end
+  end
+  return
+ end
  if e.swing then
   if now>=e.swing then
    local v=e.target;e.swing=nil
    local ray=RaycastParams.new();ray.RespectCanCollide=true;ray.FilterType=Enum.RaycastFilterType.Include;ray.FilterDescendantsInstances={world}
    if v.root.Parent and (v.root.Position-root.Position).Magnitude<7.5 and not workspace:Raycast(root.Position,v.root.Position-root.Position,ray) then
-    hurt(v.p,v.hum,Combat.enemyDamage(12),root.Position,"mummy")
+    hurt(v.p,v.hum,Combat.enemyDamage(12*rules.bossDamage),root.Position,"mummy")
    end
   end
   return
  end
  if now<(e.recover or 0) then return end
- if not e.enraged and e.hp<=250 and not e.landing and not e.summon then
+ if not e.enraged and e.hp<=e.max*.5 and not e.landing and not e.summon then
   e.enraged=true
   m:SetAttribute("Roar",workspace:GetServerTimeNow())
   m:SetAttribute("Motion","idle")
@@ -326,7 +359,7 @@ local function fight(dt,now,targets,playerTarget)
   return
  end
  if not e.summon and now>=e.stomp then
-  e.stomp=now+(if e.hp<=250 then 7 else 10)
+  e.stomp=now+(if e.hp<=e.max*.5 then 7 else 10)
   e.landing=now+.8
   m:SetAttribute("Motion","idle")
   m:SetAttribute("Stomp",workspace:GetServerTimeNow())
@@ -337,7 +370,7 @@ local function fight(dt,now,targets,playerTarget)
   for a in pairs(adds) do if a.Parent and not a:GetAttribute("Burrowing") then n+=1 else adds[a]=nil end end
   if not e.summon then
    e.call=now+12
-   if n>=4 then return end
+   if n>=addLimit then return end
    e.summon=now+.75
    m:SetAttribute("Motion","idle")
    m:SetAttribute("Summon",workspace:GetServerTimeNow())
@@ -346,7 +379,7 @@ local function fight(dt,now,targets,playerTarget)
   if now<e.summon then return end
   e.summon=nil;e.recover=now+.7
   for _,side in ipairs({-1,1}) do
-   if n>=4 then break end
+   if n>=addLimit then break end
    local q=playerTarget.root.Position+V(flat.Z,0,-flat.X)*side*8
    q=localAt(q); q=V(math.clamp(q.X,-52,52),-36,math.clamp(q.Z,-116,-12))
    local free=true
@@ -357,8 +390,27 @@ local function fight(dt,now,targets,playerTarget)
   end
   return
  end
+ -- The cloth is aimed once, leaving a sidestep window even during phase two.
+ if rank>=3 and now>=e.wrapAt and victim==playerTarget and dist>=10 then
+  local tip=Tactics.linen(rank,root.Position,victim.root.Position,victim.root.AssemblyLinearVelocity)
+  if tip then
+   local facing=CFrame.lookAt(root.Position,V(tip.X,root.Position.Y,tip.Z))
+   local start=(facing*F(1.94,1.69,-3.3)).Position
+   local q=RaycastParams.new(); q.RespectCanCollide=true; q.FilterDescendantsInstances={m,victim.char}
+   if not workspace:Raycast(start,tip-start,q) and not workspace:Raycast(root.Position,start-root.Position,q) then
+    e.wrapAt=now+(if e.enraged then 6 else 9)
+    e.wrap={target=victim,start=start,tip=tip,due=now+.9}
+    root.CFrame=facing
+    m:SetAttribute("Motion","idle")
+    m:SetAttribute("LinenTip",tip)
+    m:SetAttribute("LinenAt",workspace:GetServerTimeNow())
+    return
+   end
+   e.wrapAt=now+.4
+  end
+ end
  if dist>5.5 then
-  Creatures.moveAlly(e,dt,victim.root.Position,if e.hp<=250 then 13 else 10,targets,now);m:SetAttribute("Motion","walk")
+  Creatures.moveAlly(e,dt,victim.root.Position,if e.hp<=e.max*.5 then 13 else 10,targets,now);m:SetAttribute("Motion","walk")
  else
   root.CFrame=CFrame.lookAt(root.Position,root.Position+flat);m:SetAttribute("Motion","idle")
   if now>=e.attack then
@@ -385,7 +437,6 @@ local function start()
    if math.abs(v.Z+64)>70 or v.X< -66 or v.X>250 or v.Y>5 or v.Y< -75 then states[p]=nil;continue end
    if chamber(r.Position) then
     if not won then p:SetAttribute("BossCombat",workspace:GetServerTimeNow()+.6) end
-    if not won and not boss and not returning and not awakening then awakening=true;task.spawn(awaken) end
     table.insert(targets,{p=p,root=r,hum=hum,char=c,layer="surface"})
    end
    local feet=v.Y-hum.HipHeight-r.Size.Y/2-(if hum.RigType==Enum.HumanoidRigType.R6 then 2 else 0)
@@ -401,6 +452,9 @@ local function start()
    if n>0 then hurt(p,hum,n) end
   end
   arenaPlayers=targets
+  if #targets>0 and not won and not boss and not returning and not awakening then
+   awakening=true; task.spawn(awaken)
+  end
   if boss and not boss.Parent then
    Creatures.targets()[boss]=nil;boss=nil;bury();lid.Position=atWorld(tomb+V(0,3.325,0))
   elseif boss and #targets==0 then

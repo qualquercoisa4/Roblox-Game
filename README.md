@@ -1,5 +1,6 @@
 # 0.1.109 — Combat and storage fixes
 
+- [Production publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52218229176) confirmed for `ea5542e`, Survival revision 119 and lobby revision 108.
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52218110237) confirmed for `b7e4689`, Survival version 111 and lobby version 92. All 38 local test files passed, plus collider validation and both Rojo builds.
 - Includes all of 0.1.108. Fix the Tree Launcher failing before release, align its flight with ballistic aim and skip targets beyond projectile lifetime.
 - Remove the second flail recovery delay after a charged throw. Skip untargetable creatures and use the same dagger arc against wild bees.

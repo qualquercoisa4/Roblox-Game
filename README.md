@@ -1,3 +1,8 @@
+# 0.1.112 — Restore the HUD after teleporting
+
+- Recheck HUD visibility when travel starts and ends, including free-mode teleports that close the terminal without a new spawn. Respect other open panels and spawn readiness.
+- Includes the map, catacomb and enemy changes through 0.1.111. Live Roblox checks remain pending.
+
 # 0.1.111 — Species-specific combat
 
 - [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52222327377) confirmed for `52e79b6`, Survival version 113 and lobby version 93. All 41 local test files passed, plus collider validation and both Rojo builds.

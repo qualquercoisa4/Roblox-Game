@@ -35,3 +35,4 @@ require("./smart_storage")
 
 require("./crypt_rewards")
 require("./map_pins")
+require("./teleport_hud")

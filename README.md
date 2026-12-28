@@ -1,5 +1,7 @@
 # 0.1.112 — Restore the HUD after teleporting
 
+- [Production publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52343891584) confirmed for `6c8b581`, Survival revision 120 and lobby revision 109.
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52343737656) confirmed for `42698bc`, Survival version 114 and lobby version 93. All 42 local test files passed.
 - Recheck HUD visibility when travel starts and ends, including free-mode teleports that close the terminal without a new spawn. Respect other open panels and spawn readiness.
 - Includes the map, catacomb and enemy changes through 0.1.111. Live Roblox checks remain pending.
 

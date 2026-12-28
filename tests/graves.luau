@@ -61,4 +61,13 @@ S.building("test",e,true)
 S.discover("cave",1,-1)
 assert(#events==2 and events[2][2]==false)
 print("Death tiers, temporary gear, recovery, expiry and discovery passed")
+
+-- The old slot was taken while the player was returning to the grave.
+local full=I.new(A)
+full.slots[4]={id="wood",n=98}
+local favorites={items={{slot=1,id="wood",n=3,favorite=true}}}
+assert(G.recover(A,I,full,favorites)==3)
+assert(full.slots[4].n==99 and full.slots[4].favorite)
+assert(full.slots[5].n==2 and full.slots[5].favorite)
+assert(not I.take(A,full,5) and I.new(A,full).slots[5].favorite)
 return true

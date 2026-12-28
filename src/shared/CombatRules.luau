@@ -1,10 +1,20 @@
 -- Pure horizontal cone and independent vertical reach; server still checks walls and eligibility.
 local C={Reach=13.8,Vertical=10.5,HalfAngle=47,Near=1.4}
-function C.contains(horizontal,vertical,dot,reach,height)
+function C.contains(horizontal,vertical,dot,reach,height,item)
+ if item and item:match("_daggers$") then
+  return C.inReach(horizontal,vertical,reach,height) and (horizontal<=3 or dot>=.32)
+ end
  return horizontal<=(reach or C.Reach) and math.abs(vertical)<=(height or C.Vertical) and (horizontal<=C.Near or dot>=math.cos(math.rad(C.HalfAngle)))
 end
 function C.inReach(horizontal,vertical,reach,height)
  return horizontal<=(reach or C.Reach) and math.abs(vertical)<=(height or C.Vertical)
+end
+-- Low ballistic arc, including the target elevation. Reject unreachable shots.
+function C.flightTime(distance,height,speed,gravity)
+ local k=speed*speed-gravity*height
+ local disc=k*k-gravity*gravity*distance*distance
+ if k<=0 or disc<0 then return nil end
+ return math.sqrt(2*distance*distance/(k+math.sqrt(disc)))
 end
 -- Two committed landings, alternating only after a completed combat hop.
 function C.abyssNext(last)

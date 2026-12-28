@@ -54,7 +54,7 @@ function G.recover(items,inventory,inv,grave)
   elseif s.slot and draft.slots[s.slot]==false then
    draft.slots[s.slot]={id=s.id,n=s.n,favorite=s.favorite}; count=s.n
   else
-   count=inventory.add(items,draft,s.id,s.n)
+   count=inventory.add(items,draft,s.id,s.n,s.favorite)
   end
   moved+=count
   if count<s.n then

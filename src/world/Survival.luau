@@ -577,7 +577,7 @@ local function tickArrows(dt)
   local a=arrows[i]; a.life-=dt
   local delta=a.v*dt+Vector3.new(0,-a.gravity*.5*dt*dt,0)
   local q=RaycastParams.new(); q.FilterType=Enum.RaycastFilterType.Exclude; q.FilterDescendantsInstances={a.char,a.model}; q.IgnoreWater=true
-  local hit=workspace:Spherecast(a.pos,.14,delta,q)
+  local hit=workspace:Spherecast(a.pos,.38,delta,q)
   if hit then
    local node=hit.Instance; local mob,other
    while node and node~=workspace do if node:IsA("Model") then if Creatures.targets()[node] then mob=node; break end; other=game:GetService("Players"):GetPlayerFromCharacter(node); if other then break end end; node=node.Parent end
@@ -596,6 +596,28 @@ local function consumeAmmo(p,id)
  local c=p.Character; local chance=c and c:GetAttribute("WildsAmmoSave") or 0
  if Items.sparesAmmo(chance,math.random()) then return true end
  return Inv.consume(currentContext().inventory,id,1)
+end
+-- Select once on release. Never redirect a projectile after launch.
+local function rangerAim(p,start,dir,target,cfg)
+ local layer=p:GetAttribute("WildsLayer") or "surface"
+ local q=RaycastParams.new()
+ q.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("WildsCreatures")}
+ q.IgnoreWater=true; q.RespectCanCollide=true
+ local best,score=dir,math.huge
+ for model,e in pairs(Creatures.targets()) do
+  if e.layer~=layer or e.hp<=0 or e.invulnerable or not e.root or not e.root.Parent or not e.root.CanQuery then continue end
+  local delta=Creatures.aimPoint(e,start)-start
+  local d=delta.Magnitude
+  if d<.1 or d>170 then continue end
+  local dot=delta.Unit:Dot(dir)
+  local direct=model==target
+  if dot<(if direct then .88 elseif d<15 then .955 else .992) then continue end
+  local cost=if direct then -1 else (1-dot)*100+d*.001
+  if cost>=score or workspace:Raycast(start,delta,q) then continue end
+  local t=Combat.flightTime(d,delta.Y,cfg.Speed,cfg.Gravity)
+  if t and t<=cfg.Life then best=(delta+Vector3.yAxis*(.5*cfg.Gravity*t*t)).Unit; score=cost end
+ end
+ return best
 end
 local function fireBow(target,aim,preferred)
  local p=currentContext().player; local c=p.Character; local hr=root(); local def,slot=selected(); if not hr or not c or not def or not def.ranged or #arrows>=100 then return end
@@ -626,9 +648,14 @@ local function fireBow(target,aim,preferred)
   local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows+(if bow=="glacial_bow" then 3 else 1)>100 or not consumeAmmo(p,ammo) then return end
   local start=now.Position+Vector3.new(0,1.1,0)
   remote:FireAllClients("sfx","bow",start)
-  local part=typeof(target)=="Instance" and target:IsA("Model") and (target:FindFirstChild("CreatureRoot") or target:FindFirstChild("HumanoidRootPart"))
-  local shoot=dir
-  if part and part:IsA("BasePart") and part:IsDescendantOf(workspace) then local d=part.Position-start; if d.Magnitude>1 and d.Magnitude<=170 and d.Unit:Dot(dir)>.88 then shoot=d.Unit end end
+  local shoot=rangerAim(p,start,dir,target,cfg)
+  if typeof(target)=="Instance" and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target) then
+   local part=target:FindFirstChild("HumanoidRootPart")
+   if part then
+    local delta=part.Position-start
+    if delta.Magnitude>1 and delta.Magnitude<=170 and delta.Unit:Dot(dir)>.88 then shoot=delta.Unit end
+   end
+  end
   local count=if bow=="glacial_bow" then 3 else 1
   local axis=shoot
   for i=1,count do
@@ -1045,6 +1072,8 @@ local function attack(target,aim,ammo)
   local ok=false
   if slot.id=="tree_launcher" then
    if Inv.amount(currentContext().inventory,"wood")<1 then message("Sem madeira para munição."); return end
+   local hr=root(); if not hr then return end
+   dir=rangerAim(ctx.player,hr.Position+Vector3.yAxis*1.1,dir,target,Items.TreeLauncher)
    ok=Rewards.launcher(currentContext().player,dir)
    if ok then consumeAmmo(currentContext().player,"wood"); onDirty(); send() end
   elseif slot.id=="rooter" then
@@ -1140,13 +1169,13 @@ local function attack(target,aim,ammo)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
     local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
     if (item=="angler_spear" or item=="tide_trident") and (flat:Dot(flatForward)<=0 or flat:Cross(flatForward).Magnitude>1.65) then return false end
-    if not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical) then return false end
+    if not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical,item) then return false end
     if delta.Magnitude<.01 then return true end
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
    if layer then
-    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and not e.invulnerable and canHit(model,Creatures.aimPoint(e,origin)) then table.insert(targets,{model=model}) end end
+    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and not e.invulnerable and e.root.CanQuery and canHit(model,Creatures.aimPoint(e,origin)) then table.insert(targets,{model=model}) end end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
     for other in pairs(contexts) do
@@ -1267,21 +1296,21 @@ local function tickHunger(p)
  if free then return end
  local state=hum:GetState()
  local spent=Food.drain(dt,moving,sprinting and moving,swimming)
- if state==Enum.HumanoidStateType.Jumping and c.lastState~=state and not swimming then spent+=.16*.4 end
+ if state==Enum.HumanoidStateType.Jumping and c.lastState~=state and not swimming then spent+=.02 end
  c.lastState=state
  local difficulty=Difficulty.normalize(workspace:GetAttribute("WildsDifficulty"))
  c.hunger=math.max(0,c.hunger-spent*Difficulty.get(difficulty).hunger)
  if c.hunger<=0 then
   c.starveTime=(c.starveTime or 0)+dt; c.healTime=0
-  if c.starveTime>=6 then c.starveTime=0; local amount=Difficulty.starvation(difficulty,hum.Health,hum.MaxHealth); if amount>0 then Combat.raw(hum,amount) end end
+  if c.starveTime>=12 then c.starveTime=0; local amount=Difficulty.starvation(difficulty,hum.Health,hum.MaxHealth); if amount>0 then Combat.raw(hum,amount) end end
  else
   c.starveTime=0
   if now>=(c.healDelay or now) and hum.Health<hum.MaxHealth and hum.Health>0 then
    c.healTime=(c.healTime or 0)+dt*factor
    if c.healTime>=(if p.Character:GetAttribute("HeartNecklace") then 4 else 6) then
     c.healTime=0
-    local restored=math.min(5,hum.MaxHealth-hum.Health,c.hunger*5)
-    hum.Health+=restored; c.hunger=math.max(0,c.hunger-restored/5)
+    local restored=math.min(5,hum.MaxHealth-hum.Health,c.hunger*15)
+    hum.Health+=restored; c.hunger=math.max(0,c.hunger-restored/15)
    end
   else c.healTime=0 end
  end
@@ -1619,7 +1648,7 @@ remote.OnServerEvent:Connect(function(p,action,a,b,c,ack)
   if usable() and Buildings.openPot(a) then contexts[p].furnaceSession=nil else message("Aproxime-se da panela.") end
   return
  end
- if action=="chestOpen" then if root() and Buildings.openChest(a) then contexts[p].furnaceSession=nil else message("Aproxime-se do baú e tente novamente.") end; return end
+ if action=="chestOpen" then if root() and Buildings.openChest(a,b) then contexts[p].furnaceSession=nil else message("Aproxime-se do baú e tente novamente.") end; return end
  if action=="furnaceOpen" then local kind,id=Benches.demolitionTarget(p,a,b); if kind~="furnace" or not openFurnace(p,id) then message("Aproxime-se da fornalha.") end; return end
  if action=="chestRead" then remote:FireClient(currentContext().player,"chestState",a,Buildings.chestState(a)); return end
  if action=="select" then

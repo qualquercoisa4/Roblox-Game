@@ -26,7 +26,7 @@ function Inventory.new(catalog,saved)
  end
  return inv
 end
-function Inventory.add(catalog,inv,id,n)
+function Inventory.add(catalog,inv,id,n,favorite)
  local d=catalog.Definitions[id]
  if not d or type(n)~="number" or n<1 or n%1~=0 then return 0 end
  local left=n
@@ -34,12 +34,13 @@ function Inventory.add(catalog,inv,id,n)
   local s=inv.slots[i]
   if s and s.id==id and s.n<d.max then
    local a=math.min(left,d.max-s.n); s.n+=a; left-=a
+   if favorite then s.favorite=true end
    if left==0 then break end
   end
  end
  for i=1,#inv.slots do
   if left==0 then break end
-  if not inv.slots[i] then local a=math.min(d.max,left); inv.slots[i]={id=id,n=a}; left-=a end
+  if not inv.slots[i] then local a=math.min(d.max,left); inv.slots[i]={id=id,n=a,favorite=favorite or nil}; left-=a end
  end
  if left<n then inv.revision+=1 end
  return n-left

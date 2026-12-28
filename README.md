@@ -1,3 +1,20 @@
+# 0.1.109 — Combat and storage fixes
+
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52218110237) confirmed for `b7e4689`, Survival version 111 and lobby version 92. All 38 local test files passed, plus collider validation and both Rojo builds.
+- Includes all of 0.1.108. Fix the Tree Launcher failing before release, align its flight with ballistic aim and skip targets beyond projectile lifetime.
+- Remove the second flail recovery delay after a charged throw. Skip untargetable creatures and use the same dagger arc against wild bees.
+- Keep split amounts on chest clicks and drags. Cancel stale transfers when another viewer changes a selected stack. Recheck sight for open frontier chests and refresh relocated structures.
+- Preserve favorite stacks recovered from a grave even if their original slot is occupied. Update the map migration fixture and exercise shared storage in the inventory suite.
+- Automated checks use simulated players. Live Roblox Studio, touch and multiplayer checks remain pending.
+
+# 0.1.108 — Combat, cave chests and hunger
+
+- [Private validation and publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52177843809) confirmed for `2da691a`. Survival version 110, lobby version 91. Production unchanged.
+- Private Devlog balance pass. Daggers reach 11 studs with a wider arc. Faster flail charge deals 6 damage every 0.55 seconds to nearby exposed creatures. Minimum throw range increased to 12.
+- Bows, crossbows and the tree launcher compensate for gravity when aiming near visible creatures. Projectiles still collide in flight.
+- Match cave chest tool and torch checks to the interaction range. Validate the actual model and line of sight on the server.
+- Lower movement, swimming, jumping and regeneration hunger costs. Starvation damage ticks every 12 seconds. Live touch and multiplayer checks pending.
+
 # 0.1.107 — Hanging fruit and memorials
 
 - [Production release](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52165860921) confirmed for `0e3a4a5` after creator approval. Survival revision 118 and lobby revision 107. Automated validation passed.

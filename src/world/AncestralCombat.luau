@@ -65,8 +65,8 @@ local function projectile(p,at,dir,kind,damage,weapon,exclude)
   for _,x in ipairs({-.32,.32}) do local p=part(model,"Bark",V(.22,.98,1.65),model.CFrame*CFrame.new(x,0,0),bark); p.Anchored=false; local w=Instance.new("WeldConstraint"); w.Part0=model; w.Part1=p; w.Parent=p; p.Massless=true end
  end
  trail(model,if kind=="spore" then glow else Color3.fromRGB(207,165,95))
- local speed=if kind=="log" then 92 elseif kind=="king_chip" then 88 elseif kind=="spore" then 64 else 62
- table.insert(projectiles,{p=p,c=c,l=layer(p),part=model,pos=at,vel=dir*speed,life=if kind=="splinter" then .28 else 1.4,kind=kind,damage=damage,weapon=weapon,exclude=exclude})
+ local speed=if kind=="log" then Items.TreeLauncher.Speed elseif kind=="king_chip" then 88 elseif kind=="spore" then 64 else 62
+ table.insert(projectiles,{p=p,c=c,l=layer(p),part=model,pos=at,vel=dir*speed,life=if kind=="log" then Items.TreeLauncher.Life elseif kind=="splinter" then .28 else 1.4,kind=kind,damage=damage,weapon=weapon,exclude=exclude})
 end
 local function splinters(p,at,count,damage,weapon,exclude)
  for i=1,count do
@@ -129,7 +129,7 @@ function R.rooter(p,dir)
 end
 function R.launcher(p,dir)
  local c,hr=char(p); if not hr or #projectiles>=120 then return false end
- projectile(p,hr.Position+V(0,1.1,0)+dir*1.1,dir,"log",30,"tree_launcher")
+ projectile(p,hr.Position+V(0,1.1,0),dir,"log",30,"tree_launcher")
  emitSound("treeLaunch",hr.Position)
  c:SetAttribute("WildsCrossbowAim",dir); c:SetAttribute("WildsCrossbowFireAt",workspace:GetServerTimeNow())
  return true
@@ -283,10 +283,15 @@ end
 function R.remove(p) dismiss(p); endJump(p) end
 function R.tick(dt,contexts)
  for i=#projectiles,1,-1 do
-  local a=projectiles[i]; a.life-=dt
+  local a=projectiles[i]
+  local step=if a.kind=="log" then math.min(dt,a.life) else dt
+  a.life-=step
   local c=char(a.p); local dead=not c or c~=a.c or a.l~=layer(a.p)
   if not dead then
-   local delta=a.vel*dt; local q=ray(c,a.exclude)
+   local delta=a.vel*step
+   local gravity=if a.kind=="log" then Items.TreeLauncher.Gravity else 8
+   if a.kind=="log" then delta-=V(0,.5*gravity*step*step,0) end
+   local q=ray(c,a.exclude)
    local h=workspace:Spherecast(a.pos,if a.kind=="log" then .45 elseif a.kind=="king_chip" then .32 else .12,delta,q)
    if h then
     local node=h.Instance; local mob
@@ -295,10 +300,10 @@ function R.tick(dt,contexts)
     if a.kind=="log" then splinters(a.p,h.Position-unit(delta)*.20,6,8,a.weapon,mob); emitSound("treeSplinter",h.Position) end
     dead=true
    elseif a.life<=0 then
-    if a.kind=="log" then splinters(a.p,a.pos,6,8,a.weapon,nil); emitSound("treeSplinter",a.pos) end
+    if a.kind=="log" then splinters(a.p,a.pos+delta,6,8,a.weapon,nil); emitSound("treeSplinter",a.pos+delta) end
     dead=true
    else
-    a.pos+=delta; a.vel-=V(0,(if a.kind=="log" then 24 else 8)*dt,0); a.part.CFrame=CFrame.lookAt(a.pos,a.pos+a.vel)
+    a.pos+=delta; a.vel-=V(0,gravity*step,0); a.part.CFrame=CFrame.lookAt(a.pos,a.pos+a.vel)
    end
   end
   if dead then a.part:Destroy(); table.remove(projectiles,i) end

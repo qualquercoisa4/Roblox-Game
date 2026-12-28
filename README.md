@@ -1,5 +1,6 @@
 # 0.1.110 — Map markers, catacomb swaps and enemy skills
 
+- [Private publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52220677118) confirmed for `26c4923`, Survival version 112 and lobby version 93.
 - [Guia em português com os 39 desbloqueios, valores e áreas de impacto](docs/0.1.110.md).
 - Keep map pins at the actual location, group collisions and restore station icons. Allow full-bag swaps in both directions with private, persistent catacomb rewards.
 - Scale mummy health, damage, phases, summons and falling rocks. Add three cumulative, telegraphed moves for each of 13 hostiles, including the wild swarm, mummy and Forest King.

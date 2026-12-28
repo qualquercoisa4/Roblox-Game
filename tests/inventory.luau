@@ -30,3 +30,5 @@ assert(Inv.move(Items,expanded,1,22,false) and expanded.slots[22].id=="starter_s
 assert(Inv.new(Items,expanded).slots[22].id=="starter_sword")
 expanded.slots[4]={id="improved_backpack",n=1}
 assert(not Inv.upgradeBackpack(Items,expanded,4) and expanded.slots[4])
+
+require("./smart_storage")

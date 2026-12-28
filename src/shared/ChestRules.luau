@@ -6,6 +6,19 @@ function C.copy(slots)
  for i=1,27 do local s=slots[i]; if type(s)=="table" and type(s.id)=="string" and type(s.n)=="number" then out[i]={id=s.id,n=s.n} end end
  return out
 end
+-- Only include the chest slots touched by this gesture. The bag already
+-- has a revision check, but another player can change the chest independently.
+function C.request(slots,from,to,mode,half)
+ local opt={from=from,to=to,deposit=mode=="deposit",internal=mode=="internal",half=half}
+ if not opt.deposit then opt.seenFrom=if slots[from] then table.clone(slots[from]) else false end
+ if to and (opt.deposit or opt.internal) then opt.seenTo=if slots[to] then table.clone(slots[to]) else false end
+ return opt
+end
+local function matches(slot,seen)
+ if seen==nil then return true end
+ if not slot then return seen==false end
+ return type(seen)=="table" and seen.id==slot.id and seen.n==slot.n
+end
 function C.transfer(items,bag,chest,opt)
  if type(opt)~="table" then return false end
  local from,to=opt.from,opt.to
@@ -17,6 +30,7 @@ function C.transfer(items,bag,chest,opt)
  local limitTo=if internal then 27 elseif deposit then 27 else #bag.slots
  local function valid(i,n) return type(i)=="number" and i%1==0 and i>=1 and i<=n end
  if not valid(from,limitFrom) or (to~=nil and not valid(to,limitTo)) or (internal and (not to or from==to)) then return false end
+ if not matches(origin[from],opt.seenFrom) or (to and not matches(dest[to],opt.seenTo)) then return false end
  local s=origin[from]; if not s or s.temporary or (to and dest[to] and dest[to].temporary) or not items.Definitions[s.id] then return false end
  local remaining=if opt.half==true then math.floor(s.n/2) else s.n
  local initial=remaining; if remaining<=0 then return false end

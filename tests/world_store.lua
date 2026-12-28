@@ -197,7 +197,7 @@ assert(not store.list(1) and not store.create(1,"bad","Small",99,64,{},false))
 local map=source("src/world/Cartography.luau")
 local segment=assert(map:match("(local function normalizeMap.-)function Map.add"))
 table.clone=function(t) local out={} for k,v in pairs(t) do out[k]=v end return out end
-local Map=assert(load("local Map,Rules={}, {Unknown='.'}; local record,bounds,ready\n"..segment.."return Map"))()
+local Map=assert(load("local Sites={init=function(r) assert(r.sharedMap) end}; local Map,Rules={}, {Unknown='.'}; local record,bounds,ready\n"..segment.."return Map"))()
 local function saved(tile,id)
  return {cartography={version=1,step=16,surface={k=tile},cave={},gates={surface={},cave={}},treasures={[id]=true},activeTreasure=id}}
 end

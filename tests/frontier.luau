@@ -176,6 +176,11 @@ for _,case in ipairs({{"rooted","iron_axe"},{"petrified","starter_pickaxe"}}) do
  trigger(a); assert(entry.locked)
  world.Raycast=noop
  trigger(a); assert(not entry.locked and a.last=="chestOpen")
+ world.Raycast=function() return {} end
+ assert(not B.transfer(case[1],bag,{from=1}) and entry.slots[1].n==1)
+ B.tick(); world.Raycast=noop
+ assert(not B.chestState(case[1]))
+ trigger(a); assert(B.chestState(case[1])[1].id=="fur")
 end
 print("Interrupted thaw, concurrent viewers and persistent depletion passed")
 

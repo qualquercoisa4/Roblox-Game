@@ -244,6 +244,7 @@ function Items.coloredName(id,name)
  return '<font color="#'..Items.RankHex[Items.rank(id)]..'">'..escaped..'</font>'
 end
 Items.Arrows={"arrow_stone","arrow_iron","arrow_tusk","arrow_abissalite"}
+Items.TreeLauncher={Speed=92,Gravity=24,Life=1.4}
 Items.Bow={Draw=.54,Cooldown=.75,Speed=100,Gravity=34,Life=3.2}
 Items.FastArrow={Draw=.27,Cooldown=.48,Speed=170,Gravity=19,Life=2.6}
 function Items.bowConfig(ammo,bow) if bow=="wood_crossbow" then return if ammo=="arrow_abissalite" then Items.FastCrossbow else Items.Crossbow end; return if ammo=="arrow_abissalite" then Items.FastArrow else Items.Bow end

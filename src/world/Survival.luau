@@ -598,7 +598,7 @@ local function consumeAmmo(p,id)
  return Inv.consume(currentContext().inventory,id,1)
 end
 -- Select once on release. Never redirect a projectile after launch.
-local function rangerAim(p,start,dir,target,speed,gravity)
+local function rangerAim(p,start,dir,target,cfg)
  local layer=p:GetAttribute("WildsLayer") or "surface"
  local q=RaycastParams.new()
  q.FilterDescendantsInstances={p.Character,workspace:FindFirstChild("WildsCreatures")}
@@ -614,8 +614,8 @@ local function rangerAim(p,start,dir,target,speed,gravity)
   if dot<(if direct then .88 elseif d<15 then .955 else .992) then continue end
   local cost=if direct then -1 else (1-dot)*100+d*.001
   if cost>=score or workspace:Raycast(start,delta,q) then continue end
-  local t=Combat.flightTime(d,delta.Y,speed,gravity)
-  if t then best=(delta+Vector3.yAxis*(.5*gravity*t*t)).Unit; score=cost end
+  local t=Combat.flightTime(d,delta.Y,cfg.Speed,cfg.Gravity)
+  if t and t<=cfg.Life then best=(delta+Vector3.yAxis*(.5*cfg.Gravity*t*t)).Unit; score=cost end
  end
  return best
 end
@@ -648,7 +648,7 @@ local function fireBow(target,aim,preferred)
   local _,current=selected(); local now=root(); if not now or not current or current.id~=bow or #arrows+(if bow=="glacial_bow" then 3 else 1)>100 or not consumeAmmo(p,ammo) then return end
   local start=now.Position+Vector3.new(0,1.1,0)
   remote:FireAllClients("sfx","bow",start)
-  local shoot=rangerAim(p,start,dir,target,cfg.Speed,cfg.Gravity)
+  local shoot=rangerAim(p,start,dir,target,cfg)
   if typeof(target)=="Instance" and target:IsA("Model") and game:GetService("Players"):GetPlayerFromCharacter(target) then
    local part=target:FindFirstChild("HumanoidRootPart")
    if part then
@@ -1072,7 +1072,8 @@ local function attack(target,aim,ammo)
   local ok=false
   if slot.id=="tree_launcher" then
    if Inv.amount(currentContext().inventory,"wood")<1 then message("Sem madeira para munição."); return end
-   dir=rangerAim(currentContext().player,hr.Position+Vector3.yAxis*1.1,dir,target,92,24)
+   local hr=root(); if not hr then return end
+   dir=rangerAim(ctx.player,hr.Position+Vector3.yAxis*1.1,dir,target,Items.TreeLauncher)
    ok=Rewards.launcher(currentContext().player,dir)
    if ok then consumeAmmo(currentContext().player,"wood"); onDirty(); send() end
   elseif slot.id=="rooter" then
@@ -1168,15 +1169,13 @@ local function attack(target,aim,ammo)
     local delta=at-origin; local flat=Vector3.new(delta.X,0,delta.Z)
     local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
     if (item=="angler_spear" or item=="tide_trident") and (flat:Dot(flatForward)<=0 or flat:Cross(flatForward).Magnitude>1.65) then return false end
-    if item:match("_daggers$") then
-     if not Combat.inReach(flat.Magnitude,delta.Y,d.reach,d.vertical) or (flat.Magnitude>3 and dot<.32) then return false end
-    elseif not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical) then return false end
+    if not Combat.contains(flat.Magnitude,delta.Y,dot,d.reach,d.vertical,item) then return false end
     if delta.Magnitude<.01 then return true end
     local hit=workspace:Raycast(origin,delta,q)
     return not hit or hit.Instance:IsDescendantOf(model)
    end
    if layer then
-    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and not e.invulnerable and canHit(model,Creatures.aimPoint(e,origin)) then table.insert(targets,{model=model}) end end
+    for model,e in pairs(Creatures.targets()) do if e.layer==layer and e.hp>0 and not e.invulnerable and e.root.CanQuery and canHit(model,Creatures.aimPoint(e,origin)) then table.insert(targets,{model=model}) end end
    end
    if workspace:GetAttribute("WorldMode")=="PvP" then
     for other in pairs(contexts) do

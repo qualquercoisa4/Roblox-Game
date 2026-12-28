@@ -149,10 +149,10 @@ local function held(p)
  local s=inv and inv.slots[inv.selected]
  return s and s.id
 end
-local function clearPath(p,e,m)
+local function clearPath(p,e,m,reach)
  local hr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
- if not h or h.Health<=0 or not hr or (hr.Position-pos(e)).Magnitude>18 or p:GetAttribute("WildsLayer")~=e.layer then return false end
+ if not h or h.Health<=0 or not hr or (hr.Position-pos(e)).Magnitude>(reach or 18) or (p:GetAttribute("WildsLayer") or "surface")~=e.layer then return false end
  local q=RaycastParams.new()
  q.FilterDescendantsInstances={p.Character,m}
  q.RespectCanCollide=true
@@ -172,12 +172,12 @@ local function uncover(e,m)
 end
 local function interact(id,e,m)
  local p=currentActor()
- if not allowed(currentActor()) or live[id]~=m or not near(e,18) then return end
- if e.variant and not clearPath(p,e,m) then return end
+ if not allowed(p) or live[id]~=m or not near(e,18) then return false end
+ if e.variant and not clearPath(p,e,m) then return false end
  if e.locked then
   local tool=held(p)
   if not ChestRules.cuts(e.variant,tool,Items.Definitions[tool]) then
-   notify(p,"notice",covers[e.variant][1]); return
+   notify(p,"notice",covers[e.variant][1]); return true
   end
   p.Character:SetAttribute("WildsSwingKind","tool")
   p.Character:SetAttribute("WildsSwingAt",workspace:GetServerTimeNow())
@@ -186,8 +186,9 @@ local function interact(id,e,m)
  if openChests[p]~=id then
   openChests[p]=id
   chestMilestones(p,e)
-  notify(p,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,p)))
  end
+ notify(p,"chestOpen",id,ChestRules.copy(ChestRules.contents(e,p)))
+ return true
 end
 local heat=setmetatable({},{__mode="k"})
 local function thaw(contexts)
@@ -350,7 +351,7 @@ function B.removeGenerated(id,ruin)
 end
 function B.relocateGenerated(id,ruin,p)
  local e=records[id]; if not e or e.ruin~=ruin then return false end
- indexRemove(id,e); e.p=p; indexAdd(id,e)
+ indexRemove(id,e); e.p=p; indexAdd(id,e); lastSignature=nil
  if live[id] then live[id]:Destroy(); live[id]=nil end
  return true
 end
@@ -414,11 +415,16 @@ function B.merchantNear(id)
  local e=type(id)=="string" and records[id]
  return e and e.kind=="merchant_station" and live[id] and near(e,14)
 end
+local function accessible(e,m)
+ if not e or not m or e.kind~="chest" or e.locked then return false end
+ if e.variant then return clearPath(currentActor(),e,m,20) end
+ return near(e,20)
+end
 function B.tick(root)
  local id=openChests[currentActor()]
  if not id then return end
  local e=records[id]
- if not e or not live[id] or not near(e,20) then
+ if not accessible(e,live[id]) then
   openChests[currentActor()]=nil; notify(currentActor(),"chestState",id,nil)
  end
 end
@@ -500,14 +506,14 @@ function B.openChest(point,expected)
  -- The server knows the streamed model. Avoid a second precision ray through the cover.
  if typeof(expected)=="Instance" and live[expected.Name]==expected then
   local e=records[expected.Name]
-  if e and e.kind=="chest" and e.variant and clearPath(currentActor(),e,expected) then
-   interact(expected.Name,e,expected); return true
+  if e and e.kind=="chest" and e.variant then
+   return interact(expected.Name,e,expected)
   end
  end
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance)
  local id=m and m.Name; local e=id and records[id]
  if not e or e.kind~="chest" or live[id]~=m or not near(e,18) then return false end
- interact(id,e,m); return true
+ return interact(id,e,m)
 end
 function B.glaze(point,expected)
  local hit=aim(point); local m=hit and Rules.owner(hit.Instance); local id=m and m.Name; local e=id and records[id]
@@ -585,7 +591,7 @@ function B.demolish(point,canDrop,expected)
 end
 local function chest(id)
  local e=type(id)=="string" and records[id]
- if e and openChests[currentActor()]==id and e.kind=="chest" and near(e,20) and live[id] then return e end
+ if e and openChests[currentActor()]==id and accessible(e,live[id]) then return e end
 end
 -- Use the saved spatial index, including chests outside the render radius.
 -- Reward containers have private contents and must never participate.

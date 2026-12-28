@@ -23,7 +23,7 @@ function F.busy(p) return states[p]~=nil end
 function F.charging(p) local e=states[p]; return e~=nil and (e.phase=="charge" or e.phase=="cast") end
 function F.clear(p)
  local e=states[p]; if not e then return end
- if e.nextSpin or e.phase=="cast" or e.phase=="out" or e.phase=="return" then cooldowns[p]=math.max(cooldowns[p] or 0,stamp()+cfg.Recovery/e.useFactor) end
+ if (e.phase=="charge" and e.nextSpin) or e.phase=="cast" or e.phase=="out" or e.phase=="return" then cooldowns[p]=math.max(cooldowns[p] or 0,stamp()+cfg.Recovery/e.useFactor) end
  reset(e.char); states[p]=nil
 end
 function F.cancelCharge(p) local e=states[p]; if e and e.phase=="charge" then F.clear(p) end end
@@ -144,7 +144,7 @@ function F.tick()
     q.IgnoreWater=true; q.RespectCanCollide=true
     local radius=3.6+.9*Items.flailProgress((now-e.start)*e.useFactor)+cfg.HitRadius
     for model,v in pairs(Creatures.targets()) do
-     if v.layer~=(p:GetAttribute("WildsLayer") or "surface") or v.hp<=0 or v.invulnerable or not v.root or not v.root.Parent then continue end
+     if v.layer~=(p:GetAttribute("WildsLayer") or "surface") or v.hp<=0 or v.invulnerable or not v.root or not v.root.Parent or not v.root.CanQuery then continue end
      local at=Creatures.aimPoint(v,origin)
      local delta=at-origin
      if delta.Magnitude<=radius and (delta.Magnitude<.01 or not workspace:Raycast(origin,delta,q)) then

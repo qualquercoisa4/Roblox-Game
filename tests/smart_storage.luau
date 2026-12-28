@@ -26,3 +26,26 @@ assert(a[1].n==96 and not b[2] and not b[3])
 for i=1,#bag.slots do bag.slots[i]={id="wood",n=99} end
 assert(not I.craft(items,bag,recipe,{coal=5,stone=7}))
 print("Favorites, matching deposit, mixed crafting and capacity OK")
+
+-- Clicks and drags must request the same split, even in an expanded backpack.
+local shared=C.copy({{id="wood",n=9}})
+local viewer=I.new(items)
+viewer.slots[4]={id="improved_backpack",n=1}
+assert(I.upgradeBackpack(items,viewer,4))
+local function gesture(from,to,mode)
+ return C.request(shared,from,to,mode,true)
+end
+assert(C.transfer(items,viewer,shared,gesture(1,22,"withdraw")))
+assert(shared[1].n==5 and viewer.slots[22].n==4)
+assert(C.transfer(items,viewer,shared,gesture(22,2,"deposit")))
+assert(shared[2].n==2 and viewer.slots[22].n==2)
+assert(C.transfer(items,viewer,shared,gesture(1,2,"internal")))
+assert(shared[1].n==3 and shared[2].n==4)
+local take,put,move=gesture(1,22,"withdraw"),gesture(22,3,"deposit"),gesture(2,1,"internal")
+local rev=viewer.revision
+shared[1].n=2; shared[3]={id="stone",n=1}
+for _,opt in ipairs({take,put,move}) do
+ assert(not C.transfer(items,viewer,shared,opt))
+end
+assert(viewer.revision==rev and shared[1].n==2 and shared[2].n==4 and viewer.slots[22].n==2)
+print("Split gestures and stale shared chest transfers passed")

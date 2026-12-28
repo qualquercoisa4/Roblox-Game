@@ -1,3 +1,11 @@
+# 0.1.109 — Combat and storage fixes
+
+- Includes all of 0.1.108. Fix the Tree Launcher failing before release, align its flight with ballistic aim and skip targets beyond projectile lifetime.
+- Remove the second flail recovery delay after a charged throw. Skip untargetable creatures and use the same dagger arc against wild bees.
+- Keep split amounts on chest clicks and drags. Cancel stale transfers when another viewer changes a selected stack. Recheck sight for open frontier chests and refresh relocated structures.
+- Preserve favorite stacks recovered from a grave even if their original slot is occupied. Update the map migration fixture and exercise shared storage in the inventory suite.
+- Automated checks use simulated players. Live Roblox Studio, touch and multiplayer checks remain pending.
+
 # 0.1.108 — Combat, cave chests and hunger
 
 - [Private validation and publication](https://github.com/qualquercoisa4/Roblox-Game/actions/runs/52177843809) confirmed for `2da691a`. Survival version 110, lobby version 91. Production unchanged.

@@ -120,7 +120,7 @@ function B.strike(p,origin,forward,reach,vertical,item)
   local e=wild[i]; local d=e.pos-origin; local flat=Vector3.new(d.X,0,d.Z)
   local dot=if flat.Magnitude>.01 then flatForward:Dot(flat.Unit) else 1
   if (item=="angler_spear" or item=="tide_trident") and (flat:Dot(flatForward)<=0 or flat:Cross(flatForward).Magnitude>1.65) then continue end
-  if Combat.contains(flat.Magnitude,d.Y,dot,reach,vertical) and clear(origin,e.pos,q) then
+  if Combat.contains(flat.Magnitude,d.Y,dot,reach,vertical,item) and clear(origin,e.pos,q) then
    table.remove(wild,i); if soulCapture then soulCapture(p,"bee",e.pos) end; finishSwarm(e,q); hit=true
   end
  end

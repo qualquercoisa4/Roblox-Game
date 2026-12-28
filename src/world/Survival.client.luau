@@ -827,6 +827,14 @@ end
 local chestPanel=Instance.new("Frame"); chestPanel.Size=UDim2.fromOffset(435,174); chestPanel.Position=UDim2.fromOffset(465,108); chestPanel.BackgroundTransparency=1; chestPanel.Visible=false; chestPanel.Parent=bag
 local chestTitle=label(chestPanel,"Baú selecionado",UDim2.fromOffset(0,-25),UDim2.fromOffset(435,22),14,C.gold); chestTitle.TextXAlignment=Enum.TextXAlignment.Left
 local chestCells={}
+function storage.transfer(from,to,mode)
+ if pending or not chestId or not chestSlots then return end
+ local selectedSource=if mode=="deposit" then source else chestSource
+ local opt=ChestRules.request(chestSlots,from,to,mode,split and selectedSource==from)
+ source=false; chestSource=nil; split=false
+ request("chest",chestId,opt)
+ refresh()
+end
 for i=1,27 do
  local col,row=(i-1)%9,math.floor((i-1)/9)
  local b=button(chestPanel,"",UDim2.new(col/9,2,0,row*49),UDim2.new(1/9,-4,0,45))
@@ -835,10 +843,10 @@ for i=1,27 do
  chestCells[i]={button=b,view=view,qty=qty}
  b.Activated:Connect(function()
   if pending or not chestId or tab~="chest" or os.clock()<suppressUntil then return end
-  if source then request("chest",chestId,{from=source,to=i,deposit=true,half=split}); source=false; chestSource=nil; split=false; refresh()
-  elseif chestSource and chestSource~=i then request("chest",chestId,{from=chestSource,to=i,internal=true,half=split}); chestSource=nil; split=false; refresh()
+  if source then storage.transfer(source,i,"deposit")
+  elseif chestSource and chestSource~=i then storage.transfer(chestSource,i,"internal")
   elseif chestSlots and chestSlots[i] then
-   if chestSource==i or UIS:IsKeyDown(Enum.KeyCode.LeftShift) then request("chest",chestId,{from=i,deposit=false,half=split}); chestSource=nil; split=false else chestSource=i end; refresh()
+   if chestSource==i or UIS:IsKeyDown(Enum.KeyCode.LeftShift) then storage.transfer(i,nil,"withdraw") else chestSource=i; refresh() end
   end
  end)
 end
@@ -901,8 +909,7 @@ discard.Activated:Connect(function()
 end)
 transferButton.Activated:Connect(function()
  if tab=="chest" and chestId and not pending then
-  if chestSource then request("chest",chestId,{from=chestSource,deposit=false,half=split}) elseif source then request("chest",chestId,{from=source,deposit=true,half=split}) end
-  source=false; chestSource=nil; split=false; refresh()
+  if chestSource then storage.transfer(chestSource,nil,"withdraw") elseif source then storage.transfer(source,nil,"deposit") end
  elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,false,false) end
 end)
 local function point(input)
@@ -926,9 +933,9 @@ local function activate(i)
  elseif tab=="furnace" and furnaceSource then transfer(furnaceSource,i,false)
  elseif tab=="chest" then
   if pending then return end
-  if chestSource then request("chest",chestId,{from=chestSource,to=i,deposit=false}); chestSource=nil
+  if chestSource then storage.transfer(chestSource,i,"withdraw")
   elseif source and source~=i then move(source,i)
-  elseif source==i or (slots[i] and UIS:IsKeyDown(Enum.KeyCode.LeftShift)) then request("chest",chestId,{from=i,deposit=true}); source=false
+  elseif source==i or (slots[i] and UIS:IsKeyDown(Enum.KeyCode.LeftShift)) then storage.transfer(i,nil,"deposit")
   elseif slots[i] then source=i end; refresh()
  elseif source then
   if source==i then source=false; split=false; refresh() else move(source,i) end
@@ -980,8 +987,8 @@ UIS.InputEnded:Connect(function(input)
  suppressUntil=os.clock()+.20
  local pos=point(input)
  if p.chestIndex and chestId and tab=="chest" then
-  for i,c in ipairs(chestCells) do local a,b=c.button.AbsolutePosition,c.button.AbsoluteSize; if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then request("chest",chestId,{from=p.chestIndex,to=i,internal=true}); chestSource=nil; return end end
-  local dest=inCell(pos); if dest then request("chest",chestId,{from=p.chestIndex,to=dest,deposit=false}); chestSource=nil end; return
+  for i,c in ipairs(chestCells) do local a,b=c.button.AbsolutePosition,c.button.AbsoluteSize; if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then storage.transfer(p.chestIndex,i,"internal"); return end end
+  local dest=inCell(pos); if dest then storage.transfer(p.chestIndex,dest,"withdraw") end; return
  end
  if p.role then
   local dest=inCell(pos)
@@ -989,7 +996,7 @@ UIS.InputEnded:Connect(function(input)
   return
  end
  if tab=="chest" and chestId then
-  for i,c in ipairs(chestCells) do local a,b=c.button.AbsolutePosition,c.button.AbsoluteSize; if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then request("chest",chestId,{from=p.index,to=i,deposit=true}); return end end
+  for i,c in ipairs(chestCells) do local a,b=c.button.AbsolutePosition,c.button.AbsoluteSize; if pos.X>=a.X and pos.X<=a.X+b.X and pos.Y>=a.Y and pos.Y<=a.Y+b.Y then storage.transfer(p.index,i,"deposit"); return end end
  end
  if tab=="furnace" then
   for role,cell in pairs(furnaceCells) do
@@ -1491,6 +1498,15 @@ remote.OnClientEvent:Connect(function(kind,a,b,c,ack,gearData)
   if a==chestId then setOpen(false); refresh() end
  elseif kind=="chestState" then
   if a==chestId then
+   -- A second viewer can move or sort the selected stack during a drag.
+   local i=pointer and pointer.chestIndex or chestSource
+   if i then
+    local old=chestSlots and chestSlots[i]
+    local new=type(b)=="table" and b[i]
+    if not old or not new or old.id~=new.id or old.n~=new.n then
+     chestSource=nil; split=false; pointer=nil; ghost.Visible=false
+    end
+   end
    chestSlots=if type(b)=="table" then ChestRules.copy(b) else nil
    if not chestSlots then setOpen(false); showNotice("Baú fora de alcance.") end
    refresh()

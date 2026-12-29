@@ -180,7 +180,10 @@ local function dispose()
     if cosmos then cosmos.dispose() cosmos=nil end
     space.Visible=false
 end
+local Swim=require(script:WaitForChild("Swim"))
+local swim
 local function land()
+    if not swim then swim=Swim.new(root) end
     phase("Primordial")
     skip.Visible=false
     caption.Visible=false
@@ -240,7 +243,8 @@ local function paint(dt)
         skip.Visible=travel&gt;1.35 and arrival==0
         if travel&gt;=Flight.duration then land() end
     elseif state=="Primordial" then
-        ocean(Flight.sample(Flight.duration,w,h),elapsed,false)
+        ocean(Flight.sample(Flight.duration,w,h),elapsed,false,true)
+        swim(dt)
     end
 end
 local connection
@@ -615,6 +619,23 @@ function Cosmos.new(screen)
                 end
             end
         end
+        -- Magnify the outer arm about the solar system, carrying its star field
+        -- outward with the same optical centre. The local corridor stays in front.
+        if t&gt;=9.4 and t&lt;=16.9 then
+            local dive=step(9.4,14.25,t)
+            local magnify=exp(1.57*dive)
+            local centre=G*(magnify-1)*S
+            disc.at.Position=centre
+            nucleus.at.Position=centre+V(0,0,S)
+            scale(disc,magnify)
+            scale(nucleus,magnify)
+            for _,n in ipairs(field) do
+                if n.p.Z&lt;G.Z then
+                    n.at.Position=V(n.p.X*magnify-G.X,n.p.Y*magnify-G.Y,n.p.Z-G.Z)*S
+                    scale(n,magnify)
+                end
+            end
+        end
         local a=Flight.visibility(view.z)
         light.Brightness=4*a
         local solar=G:Lerp(sunPos,expand)
@@ -817,7 +838,7 @@ function Ocean.new(screen)
     end
     microbe(0,0,0,.207,-14,"f2ffef",true)
     local dormant=false
-    local function render(v,t,menu)
+    local function render(v,t,menu,playing)
         local depth=v.z
         local fog=step(6.7,.83,depth)
         bg.BackgroundTransparency=1-fog
@@ -851,7 +872,8 @@ function Ocean.new(screen)
             local hero=n.hero
             local phase=t*.43+n.phase
             local alpha=step(.005,.00081,depth)*(hero and 1 or math.clamp(.7+n.z*.32,.16,.81))
-            if menu and hero then alpha=0 end
+            if (menu or playing) and hero then alpha=0 end
+            if playing then alpha=alpha*.24 end
             local angle=math.rad(n.angle+(hero and 3 or 12)*sin(phase))
             local size=n.w*unit
             local x,y=(n.x+(hero and 0 or .049)*sin(phase))*unit,(n.y+(hero and 0 or .047)*cos(phase))*unit
@@ -948,6 +970,369 @@ function Optics.project(o, view, x,y,z, width,height,alpha,angle)
     o.ImageTransparency=1-math.clamp(alpha,0,1)
 end
 return Optics
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX25">
+          <Properties>
+            <string name="Name">Swim</string>
+            <ProtectedString name="Source">local O=require(script.Parent.Optics)
+local M=require(script.Parent.Lagoon)
+local input=game:GetService("UserInputService")
+local rgb=Color3.fromHex
+local sin,cos,wrap=math.sin,math.cos,M.wrap
+local Swim={}
+function Swim.new(parent)
+    local world=M.new()
+    local p=world.player
+    local root=O.root(parent,"Lagoon",3)
+    local mint,gold,coral,blue=rgb("97ffda"),rgb("ffdb69"),rgb("ff645e"),rgb("60baff")
+    local function draw(o,x,y,w,h,angle,a)
+        o.Visible=a&gt;.003
+        if not o.Visible then return end
+        o.Position=UDim2.new(.5,x,.5,y)
+        o.Size=UDim2.fromOffset(w,h)
+        o.Rotation=angle
+        o.ImageTransparency=1-math.min(1,a)
+    end
+    local function label(y,size)
+        local l=Instance.new("TextLabel")
+        l.BackgroundTransparency=1
+        l.TextColor3=rgb("dcfff5")
+        l.TextStrokeTransparency=.43
+        l.Font=Enum.Font.GothamMedium
+        l.TextScaled=true
+        l.Size=UDim2.new(.9,0,0,size)
+        l.Position=UDim2.new(.05,0,1,y)
+        l.ZIndex=20
+        l.Parent=root
+        local c=Instance.new("UITextSizeConstraint")
+        c.MaxTextSize=size-2
+        c.Parent=l
+        return l
+    end
+    local hud,hint=label(-39,17),label(-69,20)
+    local touch,origin,point
+    local connections={}
+    local function listen(event,fn) table.insert(connections,event:Connect(fn)) end
+    listen(input.TouchStarted,function(obj,used)
+        if not used and not touch then touch=obj origin=obj.Position point=origin end
+    end)
+    listen(input.TouchMoved,function(obj) if obj==touch then point=obj.Position end end)
+    listen(input.TouchEnded,function(obj) if obj==touch then touch=nil end end)
+    listen(input.WindowFocusReleased,function() touch=nil end)
+    root.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
+    local function axis(a,b)
+        return (input:IsKeyDown(a) or input:IsKeyDown(b)) and 1 or 0
+    end
+    local function controls()
+        if touch then
+            local d=point-origin
+            return d.X/57,d.Y/57
+        end
+        if input:GetFocusedTextBox() then return 0,0 end
+        local k=Enum.KeyCode
+        local x=axis(k.D,k.Right)-axis(k.A,k.Left)
+        local y=axis(k.S,k.Down)-axis(k.W,k.Up)
+        if x==0 and y==0 and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            local d=input:GetMouseLocation()-root.AbsolutePosition-root.AbsoluteSize*.5
+            return d.X/80,d.Y/80
+        end
+        return x,y
+    end
+    for _,f in ipairs(world.food) do
+        f.glow=O.image(root,"halo",gold,3)
+        f.seed=O.image(root,"star",rgb("fff6bb"),4)
+    end
+    local trail={}
+    for i=1,19 do trail[i]=O.image(root,"halo",mint,6) end
+    local clock,active,acc,zoom,leadX,leadY=0,0,0,1,0,0
+    return function(dt)
+        dt=math.min(.1,dt)
+        clock=clock+dt
+        local x,y=controls()
+        if active&gt;0 or x*x+y*y&gt;.01 then
+            active=active+dt
+            acc=acc+dt
+            while acc&gt;=1/60 do world.step(1/60,x,y) acc=acc-1/60 end
+        end
+        local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y
+        local k=1-math.exp(-dt*4)
+        zoom=zoom+(1/(1+.38*math.sqrt(p.mass))-zoom)*k
+        leadX=leadX+(p.vx*.13-leadX)*k
+        leadY=leadY+(p.vy*.13-leadY)*k
+        local scale=math.max(math.min(w,h)/640*zoom,math.max(w,h)/2270)
+        local function pos(b)
+            return (wrap(b.x-p.x)-leadX)*scale,(wrap(b.y-p.y)-leadY)*scale
+        end
+        local fade=math.min(1,clock*1.7)
+        for _,f in ipairs(world.food) do
+            local u,v=pos(f)
+            if f.wait&gt;0 or math.abs(u)&gt;w*.5+30 or math.abs(v)&gt;h*.5+30 then
+                f.glow.Visible=false f.seed.Visible=false
+            else
+                local r=math.max(12,scale*19)*(1+.14*sin(clock*3+f.id))
+                draw(f.glow,u,v,r*1.8,r*1.8,0,.72*fade)
+                draw(f.seed,u,v,r,r,clock*24+f.id,fade)
+            end
+        end
+        local danger=0
+        for _,a in ipairs(world.cells) do
+            local hero=a==p
+            if not a.img then
+                local z=hero and 12 or 8
+                a.img=O.image(root,"cell",mint,z)
+                a.glow=O.image(root,"halo",mint,z-2)
+                a.tail={}
+                for i=1,hero and 20 or 9 do a.tail[i]=O.image(root,"halo",mint,z-1) end
+                if hero then a.img.Name="PlayerCell" end
+            end
+            local u,v=pos(a)
+            local r=M.radius(a)*scale*3.45
+            local visible=a.wait&lt;=0 and math.abs(u)&lt;w*.5+r and math.abs(v)&lt;h*.5+r
+            if not visible then
+                if a.img.Visible then
+                    a.img.Visible=false a.glow.Visible=false
+                    for _,o in ipairs(a.tail) do o.Visible=false end
+                end
+            else
+                local threat=a.mass&gt;p.mass*1.38
+                local tint=hero and mint or (threat and coral or (p.mass&gt;a.mass*1.38 and gold or blue))
+                if threat then danger=math.max(danger,a.lock==p and 2 or (u*u+v*v&lt;(210*scale)^2 and 1 or 0)) end
+                local speed=math.sqrt(a.vx^2+a.vy^2)/257
+                local alpha=hero and 1 or fade*.93
+                local phase=clock*8+a.id
+                local angle=a.angle+.024*sin(phase)
+                local pulse=sin(a.pulse*math.pi)
+                a.img.ImageColor3=(hero and rgb("f2ffef") or tint):Lerp(rgb("fffade"),pulse*.78)
+                a.glow.ImageColor3=tint
+                draw(a.glow,u,v,r*1.8,r*1.55,math.deg(angle),alpha*(.31+.34*pulse+a.hold))
+                draw(a.img,u,v,r*(1+.07*speed),r*(1+.12*pulse-.05*speed+.018*sin(phase)),math.deg(angle),alpha)
+                local dir=angle-.13
+                for i,o in ipairs(a.tail) do
+                    local f=i/#a.tail
+                    local l=-r*(.34+.51*f)
+                    local m=r*(.033+.041*speed)*sin(phase*1.8-f*7)*f
+                    o.ImageColor3=tint
+                    draw(o,u+l*cos(dir)-m*sin(dir),v+l*sin(dir)+m*cos(dir),r*1.9/#a.tail,math.max(2,r*.039),math.deg(dir),alpha*(.92-.48*f))
+                end
+            end
+        end
+        for i,o in ipairs(trail) do
+            if active&gt;0 and p.wait&lt;=0 and i==math.floor(active*28)%#trail+1 then
+                o:SetAttribute("Born",active)
+                o:SetAttribute("X",p.x-48*cos(p.angle))
+                o:SetAttribute("Y",p.y-48*sin(p.angle))
+            end
+            local age=active-(o:GetAttribute("Born") or -1)
+            if age&lt;.65 and p.wait&lt;=0 then
+                local u,v=pos({x=o:GetAttribute("X"),y=o:GetAttribute("Y")})
+                draw(o,u,v,scale*24,scale*24,0,(.65-age)*math.min(1,(math.abs(p.vx)+math.abs(p.vy))/200))
+            else o.Visible=false end
+        end
+        hud.Text=string.format("ATP  %d    ·    MASS  %.2f    ·    DIVISIONS  %d",math.ceil(p.energy),p.mass,world.divisions)
+        hint.TextColor3=danger&gt;0 and coral or mint
+        hint.Text=p.wait&gt;0 and "A new cell is forming…" or danger==2 and "Break away!" or
+            active==0 and (input.TouchEnabled and "Drag to swim  ·  Collect golden nutrients" or "WASD or hold mouse to swim  ·  Collect golden nutrients") or
+            danger==1 and "Larger cell nearby" or world.split&gt;0 and "Cell division" or
+            p.lock and "Engulfing…" or active&lt;11 and "Approach smaller cells head-on  ·  Avoid red halos" or ""
+    end
+end
+return Swim
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX26">
+          <Properties>
+            <string name="Name">Lagoon</string>
+            <ProtectedString name="Source">-- Local prototype. Positions wrap across a continuous water column.
+local M={}
+local sin,cos,sqrt,exp=math.sin,math.cos,math.sqrt,math.exp
+local function wrap(x) return (x+1200)%2400-1200 end
+M.wrap=wrap
+local function delta(a,b)
+    local x,y=wrap(b.x-a.x),wrap(b.y-a.y)
+    return x,y,sqrt(x*x+y*y)+.00001
+end
+local function radius(a) return 39*sqrt(a.mass) end
+M.radius=radius
+function M.new()
+    local seed=8213
+    local function rand()
+        seed=seed*16807%2147483647
+        return seed/2147483647
+    end
+    local cells,food={},{}
+    local function reset(a)
+        a.x,a.y=rand()*2400-1200,rand()*2400-1200
+        a.mass=.28+rand()^2*1.94
+        a.angle=rand()*6.28
+        if a.id==1 then a.x,a.y,a.mass,a.angle=0,0,1,-.244 end
+        a.vx,a.vy,a.energy,a.pulse,a.guard,a.wait=0,0,83,0,1.6,0
+        a.lock,a.target,a.hold=nil,nil,0
+    end
+    for i=1,34 do cells[i]={id=i} reset(cells[i]) end
+    local p=cells[1]
+    for i=2,34 do
+        local a=cells[i]
+        if select(3,delta(a,p))&lt;440 then a.x=a.x+730 end
+    end
+    cells[2].x,cells[2].y,cells[2].mass=284,-96,.39
+    cells[3].x,cells[3].y,cells[3].mass=-350,192,1.88
+    local function scatter(f)
+        f.x,f.y,f.wait=rand()*2400-1200,rand()*2400-1200,0
+    end
+    for i=1,224 do
+        local f={id=i}
+        scatter(f)
+        if i&lt;=8 then f.x,f.y=58+i*31,-22-i*7+sin(i)*22 end
+        food[i]=f
+    end
+    local time,decision=0,0
+    local s={cells=cells,food=food,player=p,meals=0,divisions=0}
+    local function choose(a)
+        local best,score,sign=nil,410,1
+        for _,b in ipairs(cells) do
+            if a~=b and b.wait&lt;=0 then
+                local _,_,d=delta(a,b)
+                if b.mass&gt;a.mass*1.38 and d&lt;245 and b.guard&lt;=0 then
+                    if d-700&lt;score then best,score,sign=b,d-700,-1 end
+                elseif a.mass&gt;b.mass*1.38 and d&lt;310 and d*.45&lt;score then
+                    best,score=b,d*.45
+                end
+            end
+        end
+        for _,f in ipairs(food) do
+            if f.wait&lt;=0 then
+                local _,_,d=delta(a,f)
+                if d&lt;score then best,score=f,d end
+            end
+        end
+        a.target,a.sign=best,sign
+    end
+    local function eat(a,gain,energy)
+        a.energy=math.min(100,a.energy+energy)
+        a.mass=a.mass+gain
+        a.pulse=1
+        if a==p then s.meals=s.meals+1 end
+        if a.mass&gt;=2.75 then
+            a.mass=a.mass*.5
+            local child
+            for i=2,#cells do
+                if cells[i].wait&gt;0 then child=cells[i] break end
+            end
+            if not child and #cells&lt;46 then
+                child={id=#cells+1}
+                cells[#cells+1]=child
+            end
+            if child then
+                reset(child)
+                child.x,child.y=a.x-sin(a.angle)*85,a.y+cos(a.angle)*85
+                child.mass,child.angle=a.mass,a.angle+1.5
+            end
+            a.guard=1.6
+            if a==p then s.divisions=s.divisions+1 s.split=2 end
+        end
+    end
+    local function bite(a,b,dx,dy,d,dt)
+        if b.guard&gt;0 or a.guard&gt;0 or a.mass&lt;b.mass*1.38 then return false end
+        if dx*cos(a.angle)+dy*sin(a.angle)&lt;.38*d then return false end
+        if a.lock~=b then a.lock=b a.hold=0 end
+        a.contact=true
+        a.hold=a.hold+dt
+        if a.hold&gt;=.32 then
+            b.wait=2.3
+            a.lock,a.hold=nil,0
+            eat(a,b.mass*.31,31)
+        end
+        return true
+    end
+    function s.step(dt,ix,iy)
+        time=time+dt
+        s.split=math.max(0,(s.split or 0)-dt)
+        decision=decision-dt
+        for _,a in ipairs(cells) do
+            a.contact=false
+            if a.wait&gt;0 then
+                a.wait=a.wait-dt
+                if a.wait&lt;=0 then
+                    reset(a)
+                    if a==p then s.meals,s.divisions=0,0 end
+                end
+            else
+                local x,y=ix,iy
+                if a~=p then
+                    if decision&lt;=0 then choose(a) end
+                    x,y=cos(a.angle+dt),sin(a.angle+dt)
+                    if a.target then
+                        local u,v,d=delta(a,a.target)
+                        local k=a.sign*(a.sign&lt;0 and .93 or .77)/d
+                        x,y=u*k,v*k
+                    end
+                end
+                local thrust=math.min(1,sqrt(x*x+y*y))
+                if thrust&gt;.02 then
+                    local diff=math.atan2(y,x)-a.angle
+                    a.angle=a.angle+math.atan2(sin(diff),cos(diff))*(1-exp(-dt*14/sqrt(a.mass)))
+                end
+                local speed=thrust*257*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
+                local drag=1-exp(-dt*7.8)
+                a.vx=a.vx+(cos(a.angle)*speed-a.vx)*drag
+                a.vy=a.vy+(sin(a.angle)*speed-a.vy)*drag
+                a.x,a.y=wrap(a.x+a.vx*dt),wrap(a.y+a.vy*dt)
+                a.energy=math.max(0,a.energy-dt*(.44*a.mass+1.9*thrust*thrust))
+                if a.energy==0 then
+                    a.mass=a.mass-.037*dt
+                    if a.mass&lt;.21 then a.wait=2.3 end
+                end
+                a.pulse=math.max(0,a.pulse-dt*2.7)
+                a.guard=math.max(0,a.guard-dt)
+            end
+        end
+        if decision&lt;=0 then decision=.16 end
+        for _,f in ipairs(food) do
+            if f.wait&gt;0 then
+                f.wait=f.wait-dt
+                if f.wait&lt;=0 then scatter(f) end
+            else
+                f.x=wrap(f.x+dt*8*sin(time*.7+f.id))
+                f.y=wrap(f.y+dt*6*cos(time*.5+f.id))
+                for _,a in ipairs(cells) do
+                    if a.wait&lt;=0 then
+                        local x,y=wrap(a.x-f.x),wrap(a.y-f.y)
+                        local d=x*x+y*y
+                        if d&lt;8100*a.mass then
+                            if d&lt;1156*a.mass then
+                                f.wait=4+rand()*4
+                                eat(a,.048,9)
+                                break
+                            end
+                            f.x,f.y=f.x+x*dt*2.5,f.y+y*dt*2.5
+                        end
+                    end
+                end
+            end
+        end
+        for i,a in ipairs(cells) do
+            for j=i+1,#cells do
+                local b=cells[j]
+                if a.wait&lt;=0 and b.wait&lt;=0 then
+                    local x,y,d=delta(a,b)
+                    local r=radius(a)+radius(b)
+                    if d&lt;r then
+                        local grab=bite(a,b,x,y,d,dt) or bite(b,a,-x,-y,d,dt)
+                        local k=math.max(0,r*(grab and .58 or .92)-d)*math.min(.45,dt*9)/d
+                        a.x,a.y=a.x-x*k,a.y-y*k
+                        b.x,b.y=b.x+x*k,b.y+y*k
+                    end
+                end
+            end
+            if not a.contact then a.lock,a.hold=nil,0 end
+        end
+    end
+    return s
+end
+return M
 </ProtectedString>
           </Properties>
         </Item>

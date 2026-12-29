@@ -322,6 +322,23 @@ function Cosmos.new(screen)
                 end
             end
         end
+        -- Magnify the outer arm about the solar system, carrying its star field
+        -- outward with the same optical centre. The local corridor stays in front.
+        if t>=9.4 and t<=16.9 then
+            local dive=step(9.4,14.25,t)
+            local magnify=exp(1.57*dive)
+            local centre=G*(magnify-1)*S
+            disc.at.Position=centre
+            nucleus.at.Position=centre+V(0,0,S)
+            scale(disc,magnify)
+            scale(nucleus,magnify)
+            for _,n in ipairs(field) do
+                if n.p.Z<G.Z then
+                    n.at.Position=V(n.p.X*magnify-G.X,n.p.Y*magnify-G.Y,n.p.Z-G.Z)*S
+                    scale(n,magnify)
+                end
+            end
+        end
         local a=Flight.visibility(view.z)
         light.Brightness=4*a
         local solar=G:Lerp(sunPos,expand)

@@ -92,7 +92,7 @@ function Ocean.new(screen)
     end
     microbe(0,0,0,.207,-14,"f2ffef",true)
     local dormant=false
-    local function render(v,t,menu)
+    local function render(v,t,menu,playing)
         local depth=v.z
         local fog=step(6.7,.83,depth)
         bg.BackgroundTransparency=1-fog
@@ -126,7 +126,8 @@ function Ocean.new(screen)
             local hero=n.hero
             local phase=t*.43+n.phase
             local alpha=step(.005,.00081,depth)*(hero and 1 or math.clamp(.7+n.z*.32,.16,.81))
-            if menu and hero then alpha=0 end
+            if (menu or playing) and hero then alpha=0 end
+            if playing then alpha=alpha*.24 end
             local angle=math.rad(n.angle+(hero and 3 or 12)*sin(phase))
             local size=n.w*unit
             local x,y=(n.x+(hero and 0 or .049)*sin(phase))*unit,(n.y+(hero and 0 or .047)*cos(phase))*unit

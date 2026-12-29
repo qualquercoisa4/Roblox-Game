@@ -124,7 +124,10 @@ local function dispose()
     if cosmos then cosmos.dispose() cosmos=nil end
     space.Visible=false
 end
+local Swim=require(script:WaitForChild("Swim"))
+local swim
 local function land()
+    if not swim then swim=Swim.new(root) end
     phase("Primordial")
     skip.Visible=false
     caption.Visible=false
@@ -184,7 +187,8 @@ local function paint(dt)
         skip.Visible=travel>1.35 and arrival==0
         if travel>=Flight.duration then land() end
     elseif state=="Primordial" then
-        ocean(Flight.sample(Flight.duration,w,h),elapsed,false)
+        ocean(Flight.sample(Flight.duration,w,h),elapsed,false,true)
+        swim(dt)
     end
 end
 local connection

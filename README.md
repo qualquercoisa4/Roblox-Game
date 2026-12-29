@@ -2,7 +2,7 @@
 
 [Experiência no Roblox](https://www.roblox.com/games/89716374545148/ZAVOLUTION) · branch `zavolution`
 
-O botão Play escurece a tela para as duas legendas de abertura. O ponto branco dura um segundo. A partir da expansão, a câmera percorre 32,8 segundos até a célula do jogador, sem cortes automáticos. O sistema solar surge durante o avanço pelo braço espiral e a câmera repousa por 3,6 segundos diante do planeta para a legenda “At last, life begins.” Skip pula a viagem. Esta versão termina na sopa primordial, sem controles de sobrevivência ou música. A evolução do cosmos está comprimida para fins narrativos.
+O botão Play escurece a tela para as duas legendas de abertura. O ponto branco dura um segundo. A partir da expansão, a câmera percorre 32,8 segundos até a célula do jogador, sem cortes automáticos. O sistema solar surge durante o avanço pelo braço espiral e a câmera repousa por 3,6 segundos diante do planeta para a legenda “At last, life begins.” Skip pula a viagem. A fase microscópica é uma simulação local por jogador, sem salvamento ou música. WASD, setas, mouse pressionado ou arraste na tela controlam o nado. Colete nutrientes dourados e mantenha contato frontal por 0,32 s com células ao menos 1,38 vezes menores em massa. O halo vermelho indica perigo. Com massa 2,75 ocorre divisão automática. A simulação usa parâmetros de jogo simplificados. Rode também `texlua tests/lagoon.lua`. A evolução do cosmos está comprimida para fins narrativos.
 
 ## Cena
 

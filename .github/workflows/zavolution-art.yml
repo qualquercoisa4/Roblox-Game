@@ -2,7 +2,7 @@ name: ZAVOLUTION optical textures
 on:
   push:
     branches: [zavolution]
-    paths: ['art/spectral.cjs']
+    paths: ['art/spectral.cjs', 'src/client/Optics.lua', 'art/review.py']
 permissions:
   contents: read
 jobs:
@@ -22,3 +22,15 @@ jobs:
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: python3 art/upload.py
+  review:
+    if: github.ref == 'refs/heads/zavolution' && !contains(github.event.head_commit.message, '[render-light]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify texture status
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 art/review.py

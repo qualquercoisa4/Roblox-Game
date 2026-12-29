@@ -1,649 +1,902 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <roblox version="4">
-<External>null</External><External>nil</External>
-<Item class="Workspace" referent="RBX0"><Properties><string name="Name">Workspace</string><float name="Gravity">0</float></Properties></Item>
-<Item class="Lighting" referent="RBX1"><Properties><string name="Name">Lighting</string><float name="Brightness">0</float></Properties></Item>
-<Item class="ServerScriptService" referent="RBX2"><Properties><string name="Name">ServerScriptService</string></Properties>
-<Item class="Script" referent="RBX3"><Properties><string name="Name">ZavolutionServer</string><bool name="Disabled">false</bool><ProtectedString name="Source">local Players = game:GetService("Players")
+  <External>null</External>
+  <External>nil</External>
+  <Item class="Workspace" referent="RBX0">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <float name="Gravity">0</float>
+    </Properties>
+  </Item>
+  <Item class="Lighting" referent="RBX1">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <float name="Brightness">0</float>
+      <Color3 name="Ambient">
+        <R>0</R>
+        <G>0</G>
+        <B>0</B>
+      </Color3>
+      <Color3 name="OutdoorAmbient">
+        <R>0</R>
+        <G>0</G>
+        <B>0</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX2">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="RBX3">
+      <Properties>
+        <string name="Name">ZavolutionServer</string>
+        <bool name="Disabled">false</bool>
+        <ProtectedString name="Source">local Players = game:GetService("Players")
 -- The organism is a 2D entity; do not spawn the Roblox humanoid.
 Players.CharacterAutoLoads = false
 Players.PlayerAdded:Connect(function(player)
     player:SetAttribute("ZavolutionPhase", "Intro")
 end)
-</ProtectedString></Properties></Item>
-</Item>
-<Item class="StarterPlayer" referent="RBX4"><Properties><string name="Name">StarterPlayer</string></Properties>
-<Item class="StarterPlayerScripts" referent="RBX5"><Properties><string name="Name">StarterPlayerScripts</string></Properties>
-<Item class="LocalScript" referent="RBX6"><Properties><string name="Name">Zavolution</string><bool name="Disabled">false</bool><ProtectedString name="Source">-- ZAVOLUTION | v0.1
--- Screen-space microscopic ecosystem and client-side cinematic. No asset IDs required.
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-local previous = playerGui:FindFirstChild("Zavolution")
-if previous then previous:Destroy() end
-
-local rng = Random.new(48105)
-local gui = Instance.new("ScreenGui")
-gui.Name = "Zavolution"
-gui.IgnoreGuiInset = true
-gui.ResetOnSpawn = false
-gui.DisplayOrder = 100
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = playerGui
-
-local function color(hex) return Color3.fromHex(hex) end
-local function frame(parent, name, position, size, tint, transparency)
-    local f = Instance.new("Frame")
-    f.Name = name or "Layer"
-    f.Position = position or UDim2.fromScale(0, 0)
-    f.Size = size or UDim2.fromScale(1, 1)
-    f.BackgroundColor3 = tint or Color3.new(0,0,0)
-    f.BackgroundTransparency = transparency or 0
-    f.BorderSizePixel = 0
-    f.Parent = parent
-    return f
-end
-local function round(f, radius)
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(radius or 0.5,0)
-    corner.Parent = f
-    return f
-end
-local function stroke(f, tint, thickness, transparency)
-    local s = Instance.new("UIStroke")
-    s.Color = tint
-    s.Thickness = thickness or 1
-    s.Transparency = transparency or 0
-    s.Parent = f
+</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX4">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX5">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="RBX6">
+        <Properties>
+          <string name="Name">Zavolution</string>
+          <bool name="Disabled">false</bool>
+          <ProtectedString name="Source">-- ZAVOLUTION / First light
+local Players=game:GetService('Players')
+local Run=game:GetService('RunService')
+local Content=game:GetService('ContentProvider')
+local Tween=game:GetService('TweenService')
+local player=Players.LocalPlayer
+local pg=player:WaitForChild('PlayerGui')
+local O=require(script:WaitForChild('Optics'))
+local Flight=require(script:WaitForChild('Flight'))
+local Ocean=require(script:WaitForChild('Ocean'))
+local Cosmos=require(script:WaitForChild('Cosmos'))
+local rgb=Color3.fromHex
+local white=rgb("ffffff")
+local old=pg:FindFirstChild("Zavolution")
+if old then old:Destroy() end
+local gui=Instance.new("ScreenGui")
+gui.IgnoreGuiInset=true
+gui.ResetOnSpawn=false
+gui.DisplayOrder=100
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+gui.Name="Zavolution"
+gui.Parent=pg
+local root=O.root(gui,"Lens",1)
+root.ClipsDescendants=true
+local space=O.root(root,"Orbit",1)
+local water=O.root(root,"Primordial",2)
+local menu=O.root(root,"Title",3)
+local blind=O.root(root,"Opening curtain",4)
+blind.BackgroundColor3=Color3.new(0,0,0)
+local function text(parent,value,y,width,height,font,tint,limit,layer)
+    local s=Instance.new("TextLabel")
+    s.AnchorPoint=Vector2.new(.5,.5)
+    s.Position=UDim2.fromScale(.5,y)
+    s.Size=UDim2.fromScale(width,height)
+    s.BackgroundTransparency=1
+    s.TextColor3=rgb(tint)
+    s.Text=value
+    s.TextScaled=true
+    s.Font=font
+    s.ZIndex=layer
+    s.Parent=parent
+    local c=Instance.new("UITextSizeConstraint")
+    c.MaxTextSize=limit
+    c.MinTextSize=9
+    c.Parent=s
     return s
 end
-local function gradient(f, a, b, rotation)
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new(a,b)
-    g.Rotation = rotation or 0
-    g.Parent = f
-    return g
+local title=text(menu,"ZAVOLUTION",.428,.8,.132,Enum.Font.GothamBlack,"ffffff",108,3)
+local tint=Instance.new("UIGradient")
+tint.Color=ColorSequence.new(rgb("ffffff"),rgb("86f9e2"))
+tint.Rotation=86
+tint.Parent=title
+local titleShade=O.image(menu,"halo",rgb("001020"),1)
+titleShade.Size=UDim2.fromScale(1.47,1.3)
+titleShade.ImageTransparency=.05
+local sheen=O.image(menu,"star",rgb("99fff0"),4)
+sheen.Size=UDim2.fromScale(.14,.11)
+local play=Instance.new("TextButton")
+play.Name="Play"
+play.Text="P L A Y"
+play.TextColor3=rgb("d9fff5")
+play.TextScaled=true
+play.Font=Enum.Font.GothamBold
+play.Position=UDim2.fromScale(.5,.619)
+play.AnchorPoint=Vector2.new(.5,.5)
+play.Size=UDim2.fromScale(.29,.095)
+play.BackgroundTransparency=.26
+play.BackgroundColor3=rgb("07313a")
+play.AutoButtonColor=false
+play.ZIndex=5
+play.Parent=menu
+local size=Instance.new('UISizeConstraint')
+size.MinSize=Vector2.new(134,43)
+size.MaxSize=Vector2.new(241,65)
+size.Parent=play
+local pad=Instance.new("UIPadding")
+pad.PaddingTop=UDim.new(.29,0)
+pad.PaddingBottom=UDim.new(.29,0)
+pad.Parent=play
+local curve=Instance.new("UICorner")
+curve.CornerRadius=UDim.new(.5,0)
+curve.Parent=play
+local edge=Instance.new("UIStroke")
+edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+edge.Color=rgb("68e6c6")
+edge.Transparency=.26
+edge.Thickness=1.5
+edge.Parent=play
+local function hover(on)
+    Tween:Create(play,TweenInfo.new(.27),{BackgroundColor3=rgb(on and "24786f" or "07313a")}):Play()
 end
-local function label(parent, text, size, pos, tint, font)
-    local l = Instance.new("TextLabel")
-    l.Name = "Text"
-    l.BackgroundTransparency = 1
-    l.Size = size
-    l.Position = pos
-    l.Text = text
-    l.Font = font or Enum.Font.GothamMedium
-    l.TextColor3 = tint or Color3.new(1,1,1)
-    l.TextScaled = true
-    l.TextWrapped = true
-    l.Parent = parent
-    return l
-end
-local function button(parent, text, size, pos, dark)
-    local b = Instance.new("TextButton")
-    b.Name = text
-    b.Size = size
-    b.Position = pos
-    b.AnchorPoint = Vector2.new(0.5,0.5)
-    b.AutoButtonColor = false
-    b.Text = text
-    b.Font = Enum.Font.GothamBold
-    b.TextScaled = true
-    b.TextColor3 = dark and color("DBFFF2") or color("061D20")
-    b.BackgroundColor3 = dark and color("0A202B") or color("80E6C4")
-    b.BorderSizePixel = 0
-    b.Parent = parent
-    round(b,0.22)
-    stroke(b,color("9BF4DC"),1.5,dark and 0.65 or 0.15)
-    local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0.22,0)
-    pad.PaddingBottom = UDim.new(0.22,0)
-    pad.Parent = b
-    return b
-end
-local function dot(parent, tint, x, y, size, transparency)
-    local f = round(frame(parent,"Particle",UDim2.fromScale(x,y),UDim2.fromOffset(size,size),tint,transparency or 0),1)
-    f.AnchorPoint = Vector2.new(0.5,0.5)
-    return f
-end
-local function setCircle(f,x,y,r)
-    f.Position = UDim2.fromScale(x,y)
-    f.Size = UDim2.fromOffset(r,r)
-end
-local root = frame(gui,"Root",nil,nil,color("02090E"),0)
-root.ClipsDescendants = true
-local world = frame(root,"World",nil,nil,color("02090E"),0)
-world.ClipsDescendants = true
-local interface = frame(root,"Interface",nil,nil,Color3.new(0,0,0),1)
-local blackout = frame(root,"Blackout",nil,nil,Color3.new(0,0,0),1)
-blackout.ZIndex = 20
-local captions = label(root,"",UDim2.fromScale(0.84,0.065),UDim2.fromScale(0.08,0.79),Color3.new(1,1,1),Enum.Font.GothamMedium)
-captions.ZIndex = 21
-captions.TextTransparency = 1
-local captionConstraint = Instance.new("UITextSizeConstraint")
-captionConstraint.MaxTextSize = 34
-captionConstraint.MinTextSize = 14
-captionConstraint.Parent = captions
-local skip = button(root,"SKIP",UDim2.fromScale(0.105,0.06),UDim2.fromScale(0.925,0.91),true)
-skip.ZIndex = 22
-skip.Visible = false
-local skipLimit = Instance.new("UITextSizeConstraint")
-skipLimit.MaxTextSize = 20
-skipLimit.Parent = skip
-local state = "Menu"
-local skipRequested = false
-local microAnimation = nil
-local function clearWorld()
-    microAnimation = nil
-    world:ClearAllChildren()
-end
-local function clearInterface()
-    interface:ClearAllChildren()
-end
+play.MouseEnter:Connect(function() hover(true) end)
+play.MouseLeave:Connect(function() hover(false) end)
+local caption=text(root,"",.77,.84,.059,Enum.Font.GothamMedium,"fff9eb",34,6)
+caption.TextTransparency=1
+local skip=Instance.new("TextButton")
+skip.Name="Skip"
+skip.AnchorPoint=Vector2.new(1,1)
+skip.Position=UDim2.new(1,-25,1,-19)
+skip.Size=UDim2.fromOffset(84,44)
+skip.Text="SKIP  ›"
+skip.BackgroundTransparency=1
+skip.TextColor3=white
+skip.TextTransparency=.31
+skip.Font=Enum.Font.GothamMedium
+skip.TextSize=15
+skip.Visible=false
+skip.ZIndex=7
+skip.Parent=root
 
--- Keep the Roblox camera parked, because the biological world is drawn locally in screen space.
-local function lockCamera()
-    local camera = workspace.CurrentCamera
-    if camera then
-        camera.CameraType = Enum.CameraType.Scriptable
-        camera.CFrame = CFrame.lookAt(Vector3.new(0,1000,0),Vector3.new(0,1000,-1))
-    end
+local ocean=Ocean.new(water)
+local state="Menu"
+local function phase(nextState)
+    state=nextState
+    gui:SetAttribute("Phase",state)
+    player:SetAttribute("ZavolutionClientPhase",state)
 end
-lockCamera()
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(lockCamera)
-
-local function tween(obj, seconds, props)
-    local t = TweenService:Create(obj,TweenInfo.new(seconds,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),props)
-    t:Play()
-    return t
+phase("Menu")
+local elapsed,clock,travel=0,0,-1
+local assetsReady=false
+local cosmos=nil
+local disposed=false
+local function dispose()
+    if cosmos then cosmos.dispose() cosmos=nil end
+    space.Visible=false
 end
-local function ease(t) return t*t*(3-2*t) end
-local function animate(duration, callback)
-    local elapsed = 0
-    callback(0,0)
-    while elapsed &lt; duration do
-        if skipRequested then return false end
-        local dt = RunService.RenderStepped:Wait()
-        elapsed = math.min(duration,elapsed+dt)
-        callback(elapsed/duration,elapsed)
-    end
-    return true
-end
-local function waitScene(duration)
-    return animate(duration,function() end)
-end
-local function fadeBlack(from,to,duration)
-    return animate(duration,function(p)
-        blackout.BackgroundTransparency = from+(to-from)*ease(p)
-    end)
-end
-local function glow(parent, tint, x, y, radius)
-    local holder = frame(parent,"Glow",UDim2.fromScale(x,y),UDim2.fromOffset(radius,radius),tint,1)
-    holder.AnchorPoint = Vector2.new(0.5,0.5)
-    for i = 8,1,-1 do
-        local d = round(frame(holder,"Halo",UDim2.fromScale(0.5,0.5),UDim2.fromScale(i/8,i/8),tint,0.96-i*0.002),1)
-        d.AnchorPoint = Vector2.new(0.5,0.5)
-    end
-    return holder
-end
-local function ring(parent,tint)
-    local f = round(frame(parent,"Shockwave",UDim2.fromScale(0.5,0.5),UDim2.fromOffset(1,1),tint,1),1)
-    f.AnchorPoint = Vector2.new(0.5,0.5)
-    local s = stroke(f,tint,3,0)
-    return f,s
-end
-local function bar(parent,tint,x,y,length,width,angle,transparency)
-    local f = round(frame(parent,"Filament",UDim2.fromScale(x,y),UDim2.fromOffset(length,width),tint,transparency),0.5)
-    f.AnchorPoint = Vector2.new(0.5,0.5)
-    f.Rotation = angle
-    return f
-end
-
--- Transparent membrane, nucleoid, ribosomes, pili and a segmented flagellum.
-local function bacterium(parent,tint,size,shape,isPlayer)
-    local wrap = frame(parent,isPlayer and "PlayerCell" or "Microbe",UDim2.fromScale(0.5,0.5),UDim2.fromOffset(size,size),tint,1)
-    wrap.AnchorPoint = Vector2.new(0.5,0.5)
-    local bodyWidth = shape == "coccus" and 0.73 or 0.96
-    local bodyHeight = shape == "coccus" and 0.73 or 0.50
-    local membrane = round(frame(wrap,"Membrane",UDim2.fromScale(0.5,0.5),UDim2.fromScale(bodyWidth,bodyHeight),tint,0.35),1)
-    membrane.AnchorPoint = Vector2.new(0.5,0.5)
-    stroke(membrane,tint:Lerp(Color3.new(1,1,1),0.5),isPlayer and 2.5 or 1.3,0.08)
-    gradient(membrane,tint:Lerp(color("02161C"),0.22),tint:Lerp(color("031117"),0.75),85)
-    local inside = round(frame(membrane,"Cytoplasm",UDim2.fromScale(0.5,0.5),UDim2.fromScale(0.88,0.77),tint,0.77),1)
-    inside.AnchorPoint = Vector2.new(0.5,0.5)
-    stroke(inside,tint,1,0.45)
-    local nuc = round(frame(inside,"Nucleoid",UDim2.fromScale(0.37,0.29),UDim2.fromScale(0.31,0.42),tint:Lerp(color("E8E2FF"),0.4),0.58),0.45)
-    nuc.Rotation = -18
-    for i=1,5 do
-        local g = round(frame(nuc,"DNA",UDim2.fromScale(0.12,0.1+i*0.12),UDim2.fromScale(0.76,0.12),color("D0F2D9"),0.4),1)
-        g.Rotation = math.sin(i*1.9)*28
-    end
-    for i=1,20 do
-        local a = rng:NextNumber(0,math.pi*2)
-        local r = math.sqrt(rng:NextNumber())*0.42
-        local n = dot(inside,tint:Lerp(color("E7FFF0"),0.56),0.5+math.cos(a)*r,0.5+math.sin(a)*r,rng:NextNumber(2,6),rng:NextNumber(0.17,0.58))
-        n.Name="Ribosome"
-    end
-    local cilia = {}
-    for i=1,12 do
-        local a = i*math.pi*2/12
-        local f = bar(wrap,tint,0.5+math.cos(a)*bodyWidth*0.52,0.5+math.sin(a)*bodyHeight*0.52,size*0.11,1.6,math.deg(a),0.32)
-        table.insert(cilia,{node=f,angle=math.deg(a)})
-    end
-    local tail = {}
-    if shape ~= "coccus" or isPlayer then
-        for i=1,9 do
-            local f=bar(wrap,tint,0,0.5,size*0.15,math.max(1,3-i*0.2),0,0.34+i*0.035)
-            table.insert(tail,f)
-        end
-    end
-    return {node=wrap,body=membrane,tail=tail,cilia=cilia,size=size,phase=rng:NextNumber(0,6.28)}
-end
-local function wiggle(m,t)
-    for i,f in ipairs(m.tail) do
-        local y=0.5+math.sin(t*4-i*0.7+m.phase)*0.11*(i/9)
-        f.Position=UDim2.fromScale(-0.02-i*0.105,y)
-        f.Rotation=math.cos(t*4-i*0.7+m.phase)*27
-    end
-    for i,c in ipairs(m.cilia) do
-        c.node.Rotation=c.angle+math.sin(t*5+i*0.8+m.phase)*13
-    end
-end
-local palette = {color("42C6B2"),color("A0D47C"),color("5195D0"),color("B5A3DB"),color("C4CC71")}
-local function microscopic(isMenu)
-    clearWorld()
-    world.BackgroundColor3=color("031B24")
-    gradient(world,color("06101C"),color("0D4B49"),115)
-    local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y
-    local scale=math.max(0.65,math.min(w,h)/720)
-    local haze={}
-    for i=1,9 do
-        local f=glow(world,i%3==0 and color("588FC8") or color("35A68E"),rng:NextNumber(),rng:NextNumber(),rng:NextNumber(180,460)*scale)
-        table.insert(haze,{node=f,x=rng:NextNumber(),y=rng:NextNumber(),speed=rng:NextNumber(0.006,0.018)})
-    end
-    local nutrients={}
-    for i=1,120 do
-        local f=dot(world,palette[(i%#palette)+1],rng:NextNumber(),rng:NextNumber(),rng:NextNumber(1.5,7)*scale,rng:NextNumber(0.36,0.80))
-        table.insert(nutrients,{node=f,x=rng:NextNumber(),y=rng:NextNumber(),phase=rng:NextNumber(0,6.28),size=f.Size.X.Offset,speed=rng:NextNumber(0.006,0.025)})
-    end
-    local microbes={}
-    for i=1,18 do
-        local size=rng:NextNumber(80,190)*scale
-        local m=bacterium(world,palette[(i%#palette)+1],size,i%4==0 and "coccus" or "rod",false)
-        m.x=rng:NextNumber()
-        m.y=rng:NextNumber()
-        m.angle=rng:NextNumber(-180,180)
-        m.speed=rng:NextNumber(0.014,0.045)
-        table.insert(microbes,m)
-    end
-    -- Dark photographic vignette at the top and bottom.
-    for _,v in ipairs({{y=0,r=90},{y=0.74,r=270}}) do
-        local shade=frame(world,"Vignette",UDim2.fromScale(0,v.y),UDim2.fromScale(1,0.26),color("010B12"),0.04)
-        local g=gradient(shade,color("010B12"),color("010B12"),v.r)
-        g.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(1,1)})
-    end
-    local hero=nil
-    if not isMenu then
-        local halo=glow(world,color("8FF7BA"),0.5,0.5,330*scale)
-        halo.BackgroundTransparency=1
-        hero=bacterium(world,color("8EF2B3"),170*scale,"rod",true)
-        hero.node.Name="PlayerCell"
-        hero.node.Position=UDim2.fromScale(0.5,0.5)
-        hero.node.Rotation=-13
-    end
-    local elapsed=0
-    microAnimation=function(dt)
-        elapsed=elapsed+dt
-        for _,n in ipairs(nutrients) do
-            n.node.Position=UDim2.fromScale((n.x+elapsed*n.speed)%1,(n.y+math.sin(elapsed*0.4+n.phase)*0.018)%1)
-            n.node.BackgroundTransparency=0.60+math.sin(elapsed*1.2+n.phase)*0.18
-        end
-        for _,n in ipairs(haze) do
-            n.node.Position=UDim2.fromScale((n.x+elapsed*n.speed)%1,n.y+math.sin(elapsed*0.18+n.x*6)*0.06)
-        end
-        for _,m in ipairs(microbes) do
-            local x=(m.x+elapsed*m.speed*math.cos(math.rad(m.angle))+0.16)%1.32-0.16
-            local y=(m.y+elapsed*m.speed*math.sin(math.rad(m.angle))+0.16)%1.32-0.16
-            m.node.Position=UDim2.fromScale(x,y)
-            m.node.Rotation=m.angle+math.sin(elapsed*0.5+m.phase)*12
-            wiggle(m,elapsed)
-        end
-        if hero then
-            wiggle(hero,elapsed)
-            hero.body.Size=UDim2.fromScale(0.96+math.sin(elapsed*2.0)*0.012,0.50+math.sin(elapsed*2.0)*0.015)
-        end
-    end
-end
-local microConnection=RunService.RenderStepped:Connect(function(dt)
-    if microAnimation then microAnimation(dt) end
-end)
-
-local function showSoup()
-    clearInterface()
+local function land()
+    phase("Primordial")
     skip.Visible=false
-    captions.TextTransparency=1
-    blackout.BackgroundTransparency=1
-    microscopic(false)
-    state="Primordial"
-    gui:SetAttribute("Phase","Primordial")
-    player:SetAttribute("ZavolutionClientPhase","Primordial")
+    caption.Visible=false
+    menu.Visible=false
+    blind.Visible=false
+    dispose()
 end
-
-local function caption(text)
-    captions.Text=text
-    if not animate(0.55,function(p) captions.TextTransparency=1-p end) then return false end
-    if not waitScene(1.75) then return false end
-    return animate(0.45,function(p) captions.TextTransparency=p end)
+while not workspace.CurrentCamera or root.AbsoluteSize.Y&lt;1 do Run.Heartbeat:Wait() end
+local camera=workspace.CurrentCamera
+camera.CameraType=Enum.CameraType.Scriptable
+camera.CFrame=CFrame.new(-126,45,1530)
+camera.Focus=CFrame.new(-126,45,-80)
+space.Visible=false
+local function paint(dt)
+    local w,h=math.max(1,root.AbsoluteSize.X),math.max(1,root.AbsoluteSize.Y)
+    elapsed=elapsed+dt
+    if state=="Menu" or state=="Prelude" then
+        ocean(Flight.sample(Flight.duration,w,h),elapsed,true)
+        sheen.ImageTransparency=.4+.3*math.sin(elapsed*1.1)
+        sheen.Position=UDim2.fromScale(.5+.24*math.sin(elapsed*.32),.493)
+        if state=="Menu" then return end
+        clock=clock+dt
+        blind.BackgroundTransparency=1-O.step(0,.87,clock)
+        if clock&lt;.88 then return end
+        menu.Visible=false
+        local q=clock-1.15
+        if q&lt;3.45 then
+            caption.Text="At first, there was nothing."
+        else
+            caption.Text="And then, there was light."
+            q=q-3.45
+        end
+        caption.TextTransparency=1-O.step(0,.65,q)*(1-O.step(2.47,3.16,q))
+        if clock&lt;7.85 or not cosmos or not assetsReady then return end
+        phase("Cinematic")
+        travel=-1
+        space.Visible=true
+        blind.Visible=false
+        caption.Visible=false
+        -- Nothing conceals the flight from the first photon to the player.
+    elseif state=="Cinematic" then
+        travel=math.min(Flight.duration,travel+dt)
+    end
+    if state=="Cinematic" then
+        local view=Flight.sample(travel,w,h)
+        cosmos.render(view,travel)
+        ocean(view,elapsed,false)
+        skip.Visible=travel&gt;1.35
+        if travel&gt;=Flight.duration then land() end
+    elseif state=="Primordial" then
+        ocean(Flight.sample(Flight.duration,w,h),elapsed,false)
+    end
 end
-
-local function explosion()
-    clearWorld()
-    world.BackgroundColor3=Color3.new(0,0,0)
-    blackout.BackgroundTransparency=1
-    local point=dot(world,Color3.new(1,1,1),0.5,0.5,5,0)
-    local core=glow(world,color("DDE7FF"),0.5,0.5,42)
-    if not animate(1,function(p)
-        setCircle(point,0.5,0.5,4+4*p)
-        core.Size=UDim2.fromOffset(30+40*p,30+40*p)
-    end) then return false end
-    point:Destroy()
-    core:Destroy()
-    local maxDim=math.max(root.AbsoluteSize.X,root.AbsoluteSize.Y)
-    local aspect=root.AbsoluteSize.Y/math.max(root.AbsoluteSize.X,1)
-    local center=glow(world,color("FFDBA5"),0.5,0.5,maxDim)
-    local particles={}
-    local colors={color("FFF7DA"),color("FFD39A"),color("FF943C"),color("D35B4F"),color("A5B8FF"),color("E9F5FF")}
-    for i=1,270 do
-        local a=rng:NextNumber(0,math.pi*2)
-        local tint=colors[(i%#colors)+1]
-        local n=dot(world,tint,0.5,0.5,rng:NextNumber(2,9),0)
-        table.insert(particles,{node=n,a=a,v=rng:NextNumber(0.32,1.9),r=rng:NextNumber(2,9),twist=rng:NextNumber(-0.24,0.24)})
+local connection
+local failed=false
+connection=Run.RenderStepped:Connect(function(dt)
+    if failed then return end
+    local ok,err=pcall(paint,dt)
+    if not ok then
+        warn("[ZAVOLUTION] flight",err)
+        if state=="Primordial" then failed=true else land() end
     end
-    local rays={}
-    for i=1,46 do
-        local a=rng:NextNumber(0,math.pi*2)
-        local f=bar(world,colors[(i%#colors)+1],0.5,0.5,1,rng:NextNumber(1,4),math.deg(a),0.2)
-        table.insert(rays,{node=f,a=a,v=rng:NextNumber(0.4,1.3)})
-    end
-    local rings={}
-    for i=1,4 do
-        local f,s=ring(world,colors[i])
-        table.insert(rings,{node=f,stroke=s})
-    end
-    local flash=frame(world,"WhiteFlash",nil,nil,Color3.new(1,1,1),0)
-    flash.ZIndex=9
-    return animate(4.7,function(p,t)
-        local blast=1-math.exp(-t*1.6)
-        flash.BackgroundTransparency=math.clamp(t*2.8,0,1)
-        center.Size=UDim2.fromOffset(maxDim*(0.08+blast*1.9),maxDim*(0.08+blast*1.9))
-        for _,g in ipairs(center:GetChildren()) do
-            if g:IsA("Frame") then g.BackgroundTransparency=0.85+math.clamp(p*0.14,0,0.14) end
-        end
-        for _,n in ipairs(particles) do
-            local dist=blast*n.v
-            local a=n.a+math.sin(t*0.7)*n.twist
-            n.node.Position=UDim2.fromScale(0.5+math.cos(a)*dist*aspect,0.5+math.sin(a)*dist)
-            n.node.Size=UDim2.fromOffset(n.r*(1.5-p*0.85),n.r*(1.5-p*0.85))
-            n.node.BackgroundTransparency=math.clamp(0.02+p*0.65,0,0.95)
-        end
-        for _,n in ipairs(rays) do
-            local dist=blast*n.v
-            local len=maxDim*(0.02+0.20*blast)*(1-p)
-            n.node.Position=UDim2.fromScale(0.5+math.cos(n.a)*dist*aspect,0.5+math.sin(n.a)*dist)
-            n.node.Size=UDim2.fromOffset(math.max(1,len),2)
-            n.node.BackgroundTransparency=math.clamp(0.08+p,0,1)
-        end
-        for i,n in ipairs(rings) do
-            local q=math.max(0,t-(i-1)*0.33)
-            local radius=(1-math.exp(-q*1.2))*maxDim*(1.8+i*0.22)
-            n.node.Size=UDim2.fromOffset(radius,radius)
-            n.stroke.Transparency=math.clamp(q*0.36,0,1)
-        end
-    end)
-end
-
-local function galaxy()
-    clearWorld()
-    world.BackgroundColor3=color("050611")
-    gradient(world,color("02030B"),color("170E2D"),130)
-    local aspect=root.AbsoluteSize.Y/math.max(root.AbsoluteSize.X,1)
-    local nebula={}
-    for i=1,7 do
-        local a=i*math.pi*2/7
-        local g=glow(world,i%2==0 and color("7860AA") or color("355381"),0.5+math.cos(a)*0.16,0.5+math.sin(a)*0.17,330)
-        table.insert(nebula,g)
-    end
-    local stars={}
-    for i=1,120 do
-        local n=dot(world,color("D6E8FF"),rng:NextNumber(),rng:NextNumber(),rng:NextNumber(1,3.5),rng:NextNumber(0.3,0.8))
-        table.insert(stars,{node=n,x=rng:NextNumber(-0.5,0.5),y=rng:NextNumber(-0.5,0.5),z=rng:NextNumber(0.4,1.0)})
-    end
-    local spiral={}
-    for i=1,280 do
-        local r=math.sqrt(rng:NextNumber())*0.43
-        local arm=i%4
-        local a=arm*math.pi/2+r*8.6+rng:NextNumber(-0.48,0.48)
-        local n=dot(world,i%5==0 and color("FFCF9A") or color("CEE7FF"),0.5,0.5,rng:NextNumber(1.4,5.5),rng:NextNumber(0.1,0.65))
-        table.insert(spiral,{node=n,r=r,a=a})
-    end
-    local center=glow(world,color("FFE0BF"),0.5,0.5,250)
-    local target=dot(world,color("FFFCDB"),0.64,0.54,7,0)
-    return animate(5.3,function(p,t)
-        local zoom=0.65+4.7*p*p*p
-        local cx=0.5-0.14*ease(p)
-        local cy=0.5-0.04*ease(p)
-        for _,n in ipairs(stars) do
-            local k=1+zoom*n.z*0.5
-            n.node.Position=UDim2.fromScale(0.5+n.x*k,0.5+n.y*k)
-        end
-        for _,n in ipairs(spiral) do
-            local a=n.a+t*0.10
-            n.node.Position=UDim2.fromScale(cx+math.cos(a)*n.r*zoom*aspect,cy+math.sin(a)*n.r*zoom*0.7)
-        end
-        center.Position=UDim2.fromScale(cx,cy)
-        center.Size=UDim2.fromOffset(170*zoom,170*zoom)
-        target.Position=UDim2.fromScale(0.5+(0.14-0.14*ease(p))*zoom,0.5+(0.04-0.04*ease(p))*zoom)
-        target.Size=UDim2.fromOffset(5+16*p,5+16*p)
-        blackout.BackgroundTransparency=1-math.clamp((p-0.86)/0.14,0,1)*0.85
-    end)
-end
-
-local function part(parent,name,diameter,tint,material)
-    local obj=Instance.new("Part")
-    obj.Name=name
-    obj.Shape=Enum.PartType.Ball
-    obj.Size=Vector3.new(diameter,diameter,diameter)
-    obj.Color=tint
-    obj.Material=material or Enum.Material.SmoothPlastic
-    obj.Anchored=true
-    obj.CanCollide=false
-    obj.CanTouch=false
-    obj.CanQuery=false
-    obj.Parent=parent
-    return obj
-end
-local function viewport()
-    clearWorld()
-    world.BackgroundColor3=color("02050C")
-    local v=Instance.new("ViewportFrame")
-    v.Size=UDim2.fromScale(1,1)
-    v.BackgroundTransparency=1
-    v.Ambient=color("395A75")
-    v.LightColor=color("FFF2D4")
-    v.LightDirection=Vector3.new(-0.7,-0.5,-0.8)
-    v.Parent=world
-    local model=Instance.new("WorldModel")
-    model.Parent=v
-    local cam=Instance.new("Camera")
-    cam.FieldOfView=44
-    cam.Parent=v
-    v.CurrentCamera=cam
-    return model,cam,v
-end
-local function solarSystem()
-    local model,cam=viewport()
-    local stars=frame(world,"Starfield",nil,nil,Color3.new(0,0,0),1)
-    stars.ZIndex=1
-    for _,child in ipairs(world:GetChildren()) do
-        if child:IsA("ViewportFrame") then child.ZIndex=2 end
-    end
-    for i=1,95 do dot(stars,color("DDE7FF"),rng:NextNumber(),rng:NextNumber(),rng:NextNumber(1,3),rng:NextNumber(0.18,0.72)) end
-    local sun=part(model,"Newborn star",5.5,color("FFD285"),Enum.Material.Neon)
-    local planets={}
-    local specs={{r=5.8,size=0.65,tint="AF9376",angle=2.1},{r=9.2,size=1.12,tint="CDAB7E",angle=0.9},{r=13.8,size=2.3,tint="168DA7",angle=-0.25},{r=19.4,size=1.4,tint="A25D44",angle=1.5},{r=28,size=4.5,tint="D8AE83",angle=2.9}}
-    for i,s in ipairs(specs) do
-        local p=part(model,"Planet "..i,s.size,color(s.tint))
-        table.insert(planets,{node=p,spec=s})
-    end
-    local target=planets[3].node
-    local current=Vector3.new(0,0,0)
-    local ok=animate(4.7,function(p,t)
-        for _,n in ipairs(planets) do
-            local a=n.spec.angle+t*0.1/(n.spec.r/8)
-            n.node.Position=Vector3.new(math.cos(a)*n.spec.r,0,math.sin(a)*n.spec.r)
-        end
-        current=target.Position
-        local start=Vector3.new(3,34,45)
-        local finish=current+Vector3.new(0,2.8,6.4)
-        local q=ease(math.clamp((p-0.2)/0.8,0,1))
-        cam.CFrame=CFrame.lookAt(start:Lerp(finish,q),Vector3.zero:Lerp(current,q))
-        blackout.BackgroundTransparency=math.clamp(p*2.7,0,1)
-    end)
-    if not ok then return false end
-    return true
-end
-
-local function planetOcean()
-    local model,cam=viewport()
-    local radius=4.0
-    local body=part(model,"Primordial ocean planet",radius*2,color("168DA7"))
-    local patches={}
-    -- Flattened spheres on the globe form mineral islands, cloud bands and coastal shallows.
-    local landColor={color("537473"),color("817C62"),color("769485"),color("B1A582")}
-    local function surfacePatch(direction, size, tint, yOffset)
-        local node=part(model,"Surface",size,tint)
-        node.Size=Vector3.new(size,size*0.65,0.075)
-        table.insert(patches,{node=node,direction=direction.Unit,offset=yOffset or 0.02})
-    end
-    for i=1,150 do
-        local az=rng:NextNumber(0,math.pi*2)
-        local y=rng:NextNumber(-1,1)
-        local direction=Vector3.new(math.sqrt(1-y*y)*math.cos(az),y,math.sqrt(1-y*y)*math.sin(az))
-        local noise=math.sin(az*2+y*4)+math.cos(az*5-y*3)+math.sin(y*8)*0.5
-        if noise&gt;0.65 then
-            surfacePatch(direction,rng:NextNumber(0.20,0.78),landColor[(i%#landColor)+1],0.025)
-        end
-    end
-    for i=1,39 do
-        local az=rng:NextNumber(0,math.pi*2)
-        local y=rng:NextNumber(-0.78,0.78)
-        local dir=Vector3.new(math.sqrt(1-y*y)*math.cos(az),y,math.sqrt(1-y*y)*math.sin(az))
-        surfacePatch(dir,rng:NextNumber(0.3,0.9),color("CEDBD0"),0.11)
-        patches[#patches].node.Transparency=0.53
-    end
-    local atmosphere=part(model,"Atmosphere",radius*2.06,color("9EECEF"),Enum.Material.SmoothPlastic)
-    atmosphere.Transparency=0.90
-    local cameraStart=Vector3.new(0,1.1,12.7)
-    local cameraEnd=Vector3.new(0,0.27,4.08)
-    local ok=animate(4.0,function(p,t)
-        local rotation=CFrame.Angles(0,t*0.24,0)
-        for _,patch in ipairs(patches) do
-            local v=rotation:VectorToWorldSpace(patch.direction)
-            local pos=v*(radius+patch.offset)
-            patch.node.CFrame=CFrame.lookAt(pos,pos+v)
-        end
-        body.CFrame=rotation
-        local q=ease(math.clamp((p-0.19)/0.81,0,1))
-        cam.CFrame=CFrame.lookAt(cameraStart:Lerp(cameraEnd,q),Vector3.new(0,0,0))
-        cam.FieldOfView=44-13*q
-        blackout.BackgroundTransparency=1
-    end)
-    if not ok then return false end
-    clearWorld()
-    world.BackgroundColor3=color("073A49")
-    gradient(world,color("2C9BAE"),color("021921"),90)
-    local bubbles={}
-    for i=1,95 do
-        local a=rng:NextNumber(0,math.pi*2)
-        local r=rng:NextNumber(0.01,0.9)
-        local f,s=ring(world,color("9AE7DF"))
-        s.Thickness=1
-        table.insert(bubbles,{node=f,stroke=s,a=a,r=r,size=rng:NextNumber(2,20)})
-    end
-    return animate(2.2,function(p,t)
-        local aspect=root.AbsoluteSize.Y/math.max(root.AbsoluteSize.X,1)
-        for _,b in ipairs(bubbles) do
-            local r=b.r*(0.1+2.7*p)
-            b.node.Position=UDim2.fromScale(0.5+math.cos(b.a)*r*aspect,0.5+math.sin(b.a)*r)
-            b.node.Size=UDim2.fromOffset(b.size*(1+p*5),b.size*(1+p*5))
-            b.stroke.Transparency=math.clamp(p*0.65,0,1)
-        end
-        blackout.BackgroundTransparency=1-math.clamp((p-0.73)/0.27,0,1)
-    end)
-end
-
-local function cinematic()
-    if state~="Menu" then return end
-    state="Cinematic"
-    gui:SetAttribute("Phase","Cinematic")
-    skipRequested=false
-    clearInterface()
-    skip.Visible=true
-    if not fadeBlack(1,0,0.9) then showSoup() return end
-    clearWorld()
-    world.BackgroundColor3=Color3.new(0,0,0)
-    blackout.BackgroundTransparency=1
-    if not caption("At first, there was nothing.") then showSoup() return end
-    if not waitScene(0.5) then showSoup() return end
-    if not caption("And then, there was light.") then showSoup() return end
-    if not explosion() then showSoup() return end
-    if not galaxy() then showSoup() return end
-    if not solarSystem() then showSoup() return end
-    if not planetOcean() then showSoup() return end
-    showSoup()
-    blackout.BackgroundTransparency=0
-    fadeBlack(0,1,1.8)
-end
-
-local function menu()
-    state="Menu"
-    gui:SetAttribute("Phase","Menu")
-    microscopic(true)
-    local shade=frame(interface,"MenuShade",nil,nil,color("020A12"),0.37)
-    gradient(shade,color("020C11"),color("071F28"),90)
-    local logo=label(interface,"ZAVOLUTION",UDim2.fromScale(0.88,0.18),UDim2.fromScale(0.06,0.27),color("ECFFF1"),Enum.Font.GothamBlack)
-    local titleGradient=gradient(logo,color("F0FFEC"),color("77DCC5"),90)
-    local constraint=Instance.new("UITextSizeConstraint")
-    constraint.MaxTextSize=110
-    constraint.MinTextSize=24
-    constraint.Parent=logo
-    local line=round(frame(interface,"Accent",UDim2.fromScale(0.37,0.46),UDim2.fromScale(0.26,0.004),color("8DE9C9"),0.25),1)
-    local play=button(interface,"PLAY",UDim2.fromScale(0.24,0.095),UDim2.fromScale(0.5,0.61),false)
-    local playSize=Instance.new("UITextSizeConstraint")
-    playSize.MaxTextSize=34
-    playSize.Parent=play
-    play.MouseEnter:Connect(function()
-        tween(play,0.18,{BackgroundColor3=color("C2FFE5"),Size=UDim2.fromScale(0.252,0.101)})
-    end)
-    play.MouseLeave:Connect(function()
-        tween(play,0.18,{BackgroundColor3=color("80E6C4"),Size=UDim2.fromScale(0.24,0.095)})
-    end)
-    play.Activated:Connect(function()
-        if state~="Menu" then return end
-        task.spawn(function()
-            local ok,err=pcall(cinematic)
-            if not ok then warn("[ZAVOLUTION intro]",err) showSoup() end
-        end)
-    end)
-end
+end)
+play.Activated:Connect(function()
+    if state=="Menu" then phase("Prelude") end
+end)
 skip.Activated:Connect(function()
-    if state=="Cinematic" then skipRequested=true end
+    if state=="Cinematic" then land() end
 end)
 gui.Destroying:Connect(function()
-    microConnection:Disconnect()
+    disposed=true
+    connection:Disconnect()
+    dispose()
 end)
-menu()
-</ProtectedString></Properties></Item>
-</Item></Item>
+task.spawn(function()
+    local keys={}
+    for _,asset in pairs(O.id) do keys[#keys+1]=asset end
+    local ok,err=pcall(function()
+        Content:PreloadAsync(keys,function(asset,status)
+            if status~=Enum.AssetFetchStatus.Success then warn("[ZAVOLUTION] texture",asset,status) end
+        end)
+    end)
+    if not ok then warn("[ZAVOLUTION] preload",err) end
+    assetsReady=true
+end)
+task.delay(13,function() assetsReady=true end)
+task.spawn(function()
+    local ok,result=pcall(Cosmos.new,space)
+    if ok then
+        cosmos=result
+        if disposed or state=="Primordial" then dispose() end
+    else
+        warn("[ZAVOLUTION] set construction",result)
+        land()
+    end
+end)
+</ProtectedString>
+        </Properties>
+        <Item class="ModuleScript" referent="RBX10">
+          <Properties>
+            <string name="Name">Cosmos</string>
+            <ProtectedString name="Source">-- Local 3-D set. No sky swaps, teleports, camera replacements or phase rebuilds.
+local O=require(script.Parent.Optics)
+local Run=game:GetService('RunService')
+local V,CF=Vector3.new,CFrame.new
+local rgb=Color3.fromHex
+local min,max,sin,cos,pi,exp=math.min,math.max,math.sin,math.cos,math.pi,math.exp
+local step=O.step
+local white=rgb("ffffff")
+local G=V(-126,45,-80)
+local Cosmos={}
+function Cosmos.new(screen)
+    local rng=Random.new(77816)
+    local function rnd(a,b) return rng:NextNumber(a,b) end
+    local set=Instance.new('Folder')
+    set.Name="Zavolution_OneShot"
+    set.Parent=workspace
+    local function solid(name,pos,size,tint,material)
+        local p=Instance.new("Part")
+        p.Name=name
+        p.Anchored=true
+        p.CanCollide=false
+        p.CanQuery=false
+        p.CanTouch=false
+        p.CastShadow=false
+        p.Material=material or Enum.Material.Neon
+        p.Size=size
+        p.Position=pos
+        p.Color=tint
+        p.Parent=set
+        return p
+    end
+    -- A dark backing behind the furthest stars replaces the default Roblox sky.
+    for x=-3,3 do for y=-2,2 do
+        solid("Deep space",V(x*2040,y*2040,-1010),V(2048,2048,1),rgb("01020a"),Enum.Material.SmoothPlastic)
+    end end
+    local anchor=solid("Origin",G,V(.1,.1,.1),white)
+    anchor.Transparency=1
+    local function plate(name,pos,sz,ratio,tint,angle)
+        local at=Instance.new("Attachment")
+        at.Position=pos-G
+        at.Parent=anchor
+        local bb=Instance.new("BillboardGui")
+        bb.Name=name
+        bb.LightInfluence=0
+        bb.AlwaysOnTop=false
+        bb.Size=UDim2.fromScale(sz,sz*ratio)
+        bb.Adornee=at
+        bb.ClipsDescendants=false
+        bb.Parent=at
+        local img=O.image(bb,name,tint)
+        img.Rotation=angle
+        return {at=at,bb=bb,img=img,w=sz,h=sz*ratio,p=pos,angle=angle}
+    end
+    local function show(n,a)
+        n.img.ImageTransparency=1-math.clamp(a,0,1)
+    end
+    local function scale(n,v)
+        n.bb.Size=UDim2.fromScale(n.w*v,n.h*v)
+    end
+    local bursts={}
+    for i=1,3 do
+        local b=plate('fire',G+V(0,0,i*3),1340+i*205,1-i*.035,({white,rgb('ffbf88'),rgb('dcaaff')})[i],i*117)
+        bursts[i]=b
+    end
+    local bloom=plate("halo",G+V(0,0,18),1530,1,rgb("ffcb78"),0)
+    local pinpoint=plate("star",G+V(0,0,20),520,1,white,0)
+    local streak=plate("halo",G+V(0,0,22),3100,.038,rgb("ffeac0"),0)
+    local seed=solid('First light',G+V(0,0,21),V(6,6,6),white)
+    seed.Shape=Enum.PartType.Ball
+    -- Flattened ejecta pass in front of the hot core and separate in depth.
+    local jets={}
+    local jetColors={"fff8da","ffa536","ff7950","a8ecff","ffcb7b"}
+    for i=1,78 do
+        local dir=i*2.399963+math.sin(i*86)*.167
+        local radius=490+990*(.5+.5*sin(i*31.357))
+        local n=plate("halo",G,180+radius*.32, .006+.021*(.5+.5*sin(8*i)),rgb(jetColors[i%5+1]),-math.deg(dir))
+        n.vel=V(cos(dir)*radius,sin(dir)*radius,60+420*(.5+.5*sin(5.4*i)))
+        n.rate=1.2+.8*cos(5*i)
+        jets[i]=n
+    end
+    local core=plate("halo",G+V(0,0,42),1070,1,rgb("fffce3"),0)
+    local arc=plate("star",G+V(0,0,43),1420,1,rgb("fdffe8"),-23)
+    local puffs={}
+    for i=1,58 do
+        local a=rnd(0,2*pi)
+        local v=rnd(395,1430)
+        local n=plate("dust",G,rnd(300,800),rnd(.49,.99),rgb("ffae59"),rnd(-180,180))
+        n.vel=V(cos(a)*v,sin(a)*v*.78,rnd(-740,1240))
+        n.spin=rnd(-14,14)
+        n.cold=rgb(({"7e42dd","246fff","f33176","ed5339","4089f7"})[i%5+1])
+        puffs[i]=n
+    end
+    local function spray(texture,a,b,speed,life,size)
+        local emitter=Instance.new('ParticleEmitter')
+        emitter.Texture=O.id[texture]
+        emitter.Enabled=false
+        emitter.LightEmission=1
+        emitter.LightInfluence=0
+        emitter.SpreadAngle=Vector2.new(180,180)
+        emitter.Speed=NumberRange.new(speed*.23,speed)
+        emitter.Lifetime=NumberRange.new(life*.65,life)
+        emitter.Drag=.7
+        emitter.Rotation=NumberRange.new(0,360)
+        emitter.RotSpeed=NumberRange.new(-16,16)
+        emitter.Color=ColorSequence.new(a,b)
+        emitter.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,size*.24),NumberSequenceKeypoint.new(.22,size),NumberSequenceKeypoint.new(1,size*.16)})
+        emitter.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.56,.25),NumberSequenceKeypoint.new(1,1)})
+        emitter.Parent=anchor
+        return emitter
+    end
+    local sparks=spray("star",rgb("fff1db"),rgb("ff4b14"),930,4.5,38)
+    local embers=spray("halo",rgb("ffd987"),rgb("ff304d"),650,5.8,14)
+    local gas=spray("dust",rgb("ffa433"),rgb("7929ff"),390,5.4,95)
+    local disc=plate('galaxy',G,776,.71,white,-17)
+    local nucleus=plate('halo',G+V(0,0,1),240,.84,rgb("ffcb94"),-17)
+    local field={}
+    local colors={"4c4efb","2d78e1","7c38dc","e23786","1a9ecb"}
+    for i=1,28 do
+        local a=i*2.4
+        local d=rnd(210,1080)
+        local p=G+V(cos(a)*d,sin(a)*d*.63,rnd(-730,-190))
+        local n=plate("dust",p,rnd(380,1210),rnd(.41,.98),rgb(colors[i%5+1]),rnd(-180,180))
+        n.strength=rnd(.21,.65)
+        field[#field+1]=n
+    end
+    for i=1,16 do
+        local a=i*2.4
+        local d=rnd(490,1320)
+        local p=G+V(cos(a)*d,sin(a)*d*.74,rnd(-620,370))
+        local n=plate("galaxy",p,rnd(85,320),rnd(.24,.86),i%2==0 and rgb("c8dfff") or rgb("ffb6ae"),rnd(-75,75))
+        n.strength=rnd(.55,.99)
+        field[#field+1]=n
+    end
+    -- Real depth across the spiral. Clouds and lights can pass the camera independently.
+    local stars,offsets,transforms={},{},{}
+    local starColors={"ffe3c1","85baff","cdfaff","ffffff","fdadcb","b2aaff"}
+    local function star(offset,diameter,i)
+        local p=solid("Star",G+offset,V(diameter,diameter,diameter),rgb(starColors[i%6+1]))
+        p.Shape=Enum.PartType.Ball
+        p.Transparency=1
+        stars[#stars+1]=p
+        offsets[#stars]=offset
+        transforms[#stars]=p.CFrame
+    end
+    for i=1,680 do
+        local offset,diameter
+        if i&lt;=310 then
+            local r=rnd(.05,.95)
+            local a=3.65*math.log(.135+r)+pi*(i%2)+rnd(-.39,.39)
+            local x,y=r*cos(a)*388,r*sin(a)*275
+            offset=V(.956*x+.292*y,.292*x-.956*y,rnd(-37,37)+x*.21)
+            diameter=rnd(.33,1.57)
+        elseif i&lt;=565 then
+            offset=V(rnd(-1420,1420),rnd(-940,940),rnd(-820,1450))
+            diameter=rnd(.45,2.86)
+        else
+            offset=V(rnd(-175,175),rnd(-95,95),rnd(-95,245))-G
+            diameter=rnd(.07,.35)
+        end
+        star(offset,diameter,i)
+        if i%95==0 then Run.Heartbeat:Wait() end
+    end
+    for i=1,40 do
+        local n=plate("star",G+offsets[i*15],rnd(14,47),1,rgb(starColors[i%6+1]),0)
+        n.strength=rnd(.6,1)
+        field[#field+1]=n
+    end
+    -- Loose, luminous knots between the disc and its nearest stars.
+    for i=1,58 do
+        local p=V(rnd(-70,49),rnd(-39,40),rnd(-52,33))
+        local n=plate("star",p,rnd(.55,3.4),1,rgb(starColors[i%6+1]),rnd(-44,44))
+        n.strength=rnd(.61,1)
+        field[#field+1]=n
+    end
+    -- Planets orbit a single protostar. The selected ocean world is the local origin.
+    local sunPos=V(-22,5,-20)
+    local sun=plate("sun",sunPos,15,1,white,0)
+    -- Co-planar glare keeps the bright limb registered as it leaves the frame.
+    local photosphere=plate("halo",sunPos,20,1,rgb("fff2a5"),0)
+    local corona=plate("halo",sunPos+V(0,0,-.1),62,1,rgb("ff9a37"),0)
+    local flare=plate("star",sunPos+V(0,0,.1),53,1,rgb("ffddb1"),0)
+    local planets={}
+    for i,s in ipairs({{8,1.9,"fc9161",1.45},{14,3.7,"ebb270",2.74},{43,8.9,"f9c598",-.36},{63,6.2,"a783fb",1.60}}) do
+        local planet=solid("Orbital body",sunPos,V(s[2],s[2],s[2]),rgb(s[3]),Enum.Material.SmoothPlastic)
+        planet.Shape=Enum.PartType.Ball
+        planet.Transparency=1
+        planets[i]={node=planet,r=s[1],a=s[4]}
+    end
+    local light=Instance.new("PointLight")
+    light.Color=rgb("ffdfbb")
+    light.Range=60
+    light.Brightness=4
+    light.Parent=sun.at
+    local lens=Instance.new("BloomEffect")
+    lens.Threshold=.88
+    lens.Size=41
+    lens.Intensity=0
+    lens.Parent=workspace.CurrentCamera
+    local focus=O.image(screen,"pelagos",white,2)
+    local atmosphere=O.image(screen,"halo",rgb("288bf9"),1)
+    local shimmer=O.image(screen,"brine",rgb("a5fff8"),3)
+    local emitted,settled=false,false
+    local lastAlpha=-1
+    local function render(view,t)
+        if t&lt;0 then
+            seed.Transparency=0
+            seed.Size=V(6,6,6)
+            scale(pinpoint,.046+.024*step(-1,0,t))
+            show(pinpoint,1)
+        end
+        local time=max(0,t)
+        local expand=1-exp(-time*1.47)
+        local birth=step(.18,2.86,t)
+
+        local q=step(-1,0,t)
+        local peak=exp(-time*3.6)
+        local camera=workspace.CurrentCamera
+        camera.CameraType=Enum.CameraType.Scriptable
+        camera.FieldOfView=view.fov
+        camera.CFrame=CF(view.x,view.y,view.z)*CFrame.Angles(0,0,math.rad(view.roll))
+        camera.Focus=CF(view.x,view.y,view.z-5)
+        if t&gt;=0 and not emitted then
+            emitted=true
+            sparks:Emit(410)
+            embers:Emit(520)
+            gas:Emit(105)
+        end
+        lens.Intensity=.33+peak*1.8*step(-.05,.02,t)
+        if not settled and t&gt;=0 then
+            local s=max(.001,expand)
+            local impact=step(0,.065,t)
+            scale(core,.01+impact*(.44+.58*expand))
+            scale(arc,.01+impact*(.74+.61*expand))
+            show(core,impact*(1-step(.48,2.5,time)))
+            show(arc,impact*(1-step(.24,2.9,time)))
+            for i,n in ipairs(jets) do
+                local spread=1-exp(-time*n.rate)
+                n.at.Position=n.vel*(spread*(.68+.42*time))
+                scale(n,.002+spread*(1.37-.92*step(.12,2.9,time)))
+                show(n,impact*(.71+.27*sin(i*4))*(1-step(.12,2.45,time)))
+            end
+            for i,b in ipairs(bursts) do
+                scale(b,max(.001,(1-exp(-time*(2.3-.27*i)))*(1+.13*time)))
+                show(b,(1-step(.44+i*.19,3.65+i*.22,t))*impact*(1-.132*i))
+                b.img.Rotation=b.angle+time*(i==2 and -5.3 or 6.4)
+            end
+            scale(bloom,.025+q*.065+impact*(.58+expand*.56))
+            show(bloom,(.49+q*.27+impact*.24)*(1-step(.4,3.6,t)))
+            scale(streak,.04+.22*q+1.2*impact)
+            show(streak,(.19*q+impact*.8)*(1-step(.08,1.8,t)))
+            scale(pinpoint,.048+.12*q+impact*1.93)
+            show(pinpoint,1-step(.1,3.1,t))
+            seed.Transparency=step(.04,.6,t)
+            local size=5+4*q+impact*65*peak
+            seed.Size=V(size,size,size)
+            for _,n in ipairs(puffs) do
+                n.at.Position=n.vel*(s*(.83+time*.08))
+                scale(n,s)
+                n.img.Rotation=n.angle+time*n.spin
+                n.img.ImageColor3=rgb("ffae47"):Lerp(n.cold,step(.06,3.92,time))
+                show(n,impact*.92*(1-step(1.72,6.4,t)))
+            end
+            local growth=step(0,5.5,t)
+            local g=.014+.64*expand+.346*growth
+            if t&gt;=6.4 then g=1 end
+            for i,n in ipairs(stars) do
+                transforms[i]=CF(G+offsets[i]*g)
+                if lastAlpha~=birth then n.Transparency=1-birth end
+            end
+            lastAlpha=birth
+            workspace:BulkMoveTo(stars,transforms,Enum.BulkMoveMode.FireCFrameChanged)
+            for _,n in ipairs(field) do
+                n.at.Position=(n.p-G)*g
+                scale(n,g)
+                show(n,n.strength*birth)
+            end
+            scale(disc,g)
+            scale(nucleus,g)
+            show(disc,step(.18,2.96,t))
+            show(nucleus,.77*birth)
+            if t&gt;=6.4 then
+                settled=true
+                -- Transparent emitters and billboards can stop participating in rendering.
+                for _,group in ipairs({bursts,puffs,jets,{core,arc,pinpoint,bloom,streak}}) do
+                    for _,n in ipairs(group) do n.bb.Enabled=false end
+                end
+            end
+        end
+        -- Pass through the sparse outer arm, where the local star dominates.
+        local immersion=step(380,39,view.z)
+        disc.img.ImageColor3=white:Lerp(rgb("626b99"),immersion*.91)
+        local a=step(.48,3.8,t)
+        local solar=G:Lerp(sunPos,expand)
+        photosphere.at.Position=solar-G-V(0,0,.04)
+        show(photosphere,a)
+        sun.at.Position=solar-G
+        corona.at.Position=solar-G-V(0,0,.1)
+        flare.at.Position=solar-G+V(0,0,.05)
+        show(sun,a)
+        show(corona,a*(.88+.07*sin(time*1.7)))
+        show(flare,a*.92)
+        sun.img.Rotation=time*1.65
+        for i,n in ipairs(planets) do
+            local ang=n.a+(time-15)*.42/math.sqrt(n.r)
+            n.node.Position=solar+V(n.r*cos(ang),n.r*(.21*sin(ang)-.16*cos(ang)),n.r*.57*sin(ang))*expand
+            n.node.Transparency=1-a
+        end
+        -- Perspective silhouette of radius 4.8 at z=-4.8. Zoom ends inside its ocean.
+        local radius=4.8
+        local depth=view.z+radius
+        local diameter=(2*radius/.826)*depth/math.sqrt(view.z*(view.z+2*radius))
+        local ocean=step(9.3,2.9,view.z)
+        local apparent=min(diameter,depth/view.f*max(view.h,view.w)*6)
+        local x,y=G.X*(1-expand),G.Y*(1-expand)
+        O.project(atmosphere,view,x,y,-radius,apparent*1.7,apparent*1.7,.74*a,0)
+        O.project(focus,view,x,y,-radius,apparent,apparent,a,0)
+        O.project(shimmer,view,0,0,-.32,12,12,.77*ocean*(1-step(1,.1,view.z)),time*.55)
+    end
+    return {render=render,dispose=function() set:Destroy() lens:Destroy() end}
+end
+return Cosmos
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX11">
+          <Properties>
+            <string name="Name">Flight</string>
+            <ProtectedString name="Source">-- The destination on the ocean is the origin. Positive Z points toward the viewer.
+-- Cubic Hermite interpolation in log distance keeps the camera moving through scales.
+local Flight={}
+local knots={
+    -- seconds, distance to sea, x, y, roll, vertical FOV
+    {-1,1530,-126,45,0,51},
+    {0,1530,-126,45,0,51},
+    {.45,1680,-126,45,-1.4,60},
+    {2.6,1460,-110,39,-3.2,58},
+    {5.3,969,-96,31,1,53},
+    {7.6,581,-78,24,6.3,50},
+    {10.4,265,-30,12,9,53},
+    {12.9,108,-14,4,4,56},
+    {15.6,49,-9,2,-3,54},
+    {18.3,19,-1.5,.65,-6,47},
+    {20.1,9.6,.18,.29,-3,44},
+    {22.4,2.1,.08,.07,1.4,48},
+    {25,.09,.004,.0015,4.3,52},
+    {28,.0024,-.00008,.000038,1,47},
+    {31,.00042,0,0,0,42},
+    {32,.00042,0,0,0,42},
+}
+Flight.duration=31
+local function value(i,j)
+    local v=knots[i][j]
+    return j==2 and math.log(v) or v
+end
+local function slope(i,j)
+    if i&lt;=1 or i&gt;=#knots then return 0 end
+    local a=(value(i,j)-value(i-1,j))/(knots[i][1]-knots[i-1][1])
+    local b=(value(i+1,j)-value(i,j))/(knots[i+1][1]-knots[i][1])
+    if a*b&lt;=0 then return 0 end
+    return 2*a*b/(a+b)
+end
+function Flight.sample(t,w,h)
+    t=math.max(-1,math.min(Flight.duration,t))
+    local i=1
+    while knots[i+1][1]&lt;t do i=i+1 end
+    local d=knots[i+1][1]-knots[i][1]
+    local u=(t-knots[i][1])/d
+    local function get(j)
+        return value(i,j)+(value(i+1,j)-value(i,j))*u*u*(3-2*u)
+            +d*u*(1-u)*((1-u)*slope(i,j)-u*slope(i+1,j))
+    end
+    local z,x,y,roll,fov=math.exp(get(2)),get(3),get(4),get(5),get(6)
+    -- Limit the horizontal crop in portrait. No change to the path on rotation.
+    fov=math.min(94,math.deg(2*math.atan(math.tan(math.rad(fov*.5))*math.max(1,h/w))))
+    local shake=math.max(0,t)*math.exp(-3.2*math.max(t,0))
+    return {x=x+68*shake*math.sin(29*t),y=y+51*shake*math.sin(36*t),z=z,
+        roll=roll,c=math.cos(math.rad(roll)),s=math.sin(math.rad(roll)),
+        fov=fov,f=.5*h/math.tan(math.rad(fov*.5)),w=w,h=h}
+end
+return Flight
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX12">
+          <Properties>
+            <string name="Name">Ocean</string>
+            <ProtectedString name="Source">-- One persistent population in the ocean. The menu is a close view of this same pool.
+local O=require(script.Parent.Optics)
+local Ocean={}
+local step,project=O.step,O.project
+local sin,cos,pi,exp=math.sin,math.cos,math.pi,math.exp
+local rgb=Color3.fromHex
+local white=rgb("ffffff")
+local unit=.00042
+function Ocean.new(screen)
+    local rng=Random.new(9251)
+    local function rnd(a,b) return rng:NextNumber(a,b) end
+    local bg=O.root(screen,"Water column",4)
+    bg.BackgroundColor3=white
+    local gradient=Instance.new('UIGradient')
+    gradient.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,rgb("087e94")),
+        ColorSequenceKeypoint.new(.34,rgb("053648")),
+        ColorSequenceKeypoint.new(.80,rgb("031127")),
+        ColorSequenceKeypoint.new(1,rgb("06152e")),
+    })
+    gradient.Rotation=71
+    gradient.Parent=bg
+    local layers={}
+    local function slice(key,x,y,z,w,h,angle,tint,strength,layer)
+        local n={img=O.image(screen,key,rgb(tint),layer),x=x,y=y,z=z,w=w,h=h,
+            angle=angle,strength=strength,phase=rnd(0,6.28)}
+        layers[#layers+1]=n
+        return n
+    end
+    -- Fractal scale ladder: nested surface caustics become plankton as the lens dives.
+    for i=0,15 do
+        local d=8*.52^i
+        slice('brine',rnd(-.13,.13)*d,rnd(-.12,.12)*d,-.33*d,2.6*d,2.6*d,rnd(-90,90),'91ffed',.72*step(14,1,i)+.045,5)
+        for j=1,6 do
+            local w=d*rnd(.18,.86)
+            slice('dust',rnd(-.82,.82)*d,rnd(-.54,.54)*d,-.28*d,w,w*.65,rnd(-80,80),j%2==0 and '16caac' or '2562bb',.39-.013*i,6)
+        end
+        for j=1,14 do
+            local w=rnd(.013,.056)*d
+            slice(j%3==0 and 'star' or 'halo',rnd(-.68,.68)*d,rnd(-.58,.58)*d,rnd(.08,.69)*d,w,w,0,j%2==0 and 'fffabe' or '5bf1fc',.97,7)
+        end
+    end
+    -- Suspended proto-cells and out-of-focus globules pass either side of the landing site.
+    for i=5,14 do
+        local d=8*.52^i
+        for j=1,5 do
+            local angle=i*2.4+j*1.257
+            local r=rnd(.23,.64)*d
+            local w=rnd(.035,.19)*d
+            local x,y=cos(angle)*r*1.48,sin(angle)*r
+            local z=d*rnd(.11,.53)
+            local tone=({"fff4bc","81ffd9","87edff","af9cff"})[j%4+1]
+            slice("halo",x,y,z,w*2,w*2,0,tone,.42,8)
+            if j%2==0 then slice("cell",x,y,z,w,w,rnd(-180,180),tone,.63,9) end
+        end
+    end
+    local shafts={}
+    for i=1,10 do
+        local f=O.image(screen,'halo',rgb(i%2==0 and '41dbf5' or '9affdd'),8)
+        f.Rotation=24
+        f.Size=UDim2.fromScale(rnd(.06,.23),1.9)
+        shafts[i]=f
+    end
+    local motes={}
+    for i=1,105 do
+        local m=O.image(screen,i%5==0 and 'star' or 'halo',rgb(({'54fdd4','f6eac4','8ce6ff'})[i%3+1]),i%7==0 and 13 or 9)
+        motes[i]={img=m,x=rnd(-.45,.45),y=rnd(-.31,.31),z=rnd(-.72,.48),
+            w=rnd(.0025,.017),phi=rnd(0,6.28)}
+    end
+    local cells={}
+    local function microbe(x,y,z,size,angle,tint,hero)
+        local layer=hero and 12 or (z&gt;0 and 13 or 10)
+        local n={x=x,y=y,z=z,w=size,angle=angle,phase=rnd(0,6.28),hero=hero,
+            img=O.image(screen,'cell',rgb(tint),layer),aura=O.image(screen,'halo',rgb(tint),layer-1),tail={}}
+        if hero then
+            n.img.Name="PlayerCell"
+            n.img:SetAttribute("Role","Player")
+        end
+        if hero or z&gt;-.47 then
+            for i=1,(hero and 24 or 12) do
+                n.tail[i]=O.image(screen,'halo',rgb(tint),layer-1)
+            end
+        end
+        cells[#cells+1]=n
+    end
+    for i=1,17 do
+        local a=i*2.4
+        local z=rnd(-1.52,.22)
+        local d=rnd(.23,.54)*(1-z)
+        microbe(d*cos(a)*1.57,d*sin(a),z,rnd(.068,.22),rnd(-175,175),
+            ({"77ceff","9affc9","f2c5ff","fdffc2","68b5ff"})[i%5+1],false)
+    end
+    microbe(0,0,0,.207,-14,"f2ffef",true)
+    local dormant=false
+    local function render(v,t,menu)
+        local depth=v.z
+        local fog=step(6.7,.83,depth)
+        bg.BackgroundTransparency=1-fog
+        local close=step(.005,.00053,depth)
+        for _,n in ipairs(layers) do
+            local d=math.abs(n.z)
+            local ratio=depth/d
+            local strength=n.strength*step(19,3.7,ratio)*(n.z&gt;0 and step(1.14,2.44,ratio) or step(.31,1.5,ratio))
+            if strength&gt;.003 then
+                local a=t*.25+n.phase
+                project(n.img,v,n.x+d*.054*sin(a),n.y+d*.05*cos(a),n.z,n.w,n.h,strength,n.angle+sin(a)*12)
+            elseif n.img.Visible then
+                n.img.Visible=false
+            end
+        end
+        for i,img in ipairs(shafts) do
+            img.Position=UDim2.fromScale((i-2)*.107+sin(t*.13+i)*.034,-.17)
+            img.ImageTransparency=1-fog*(.14+.076*sin(t*.37+i))
+        end
+        -- Reset once as the opening starts, then skip subpixel members until the dive.
+        if depth&gt;.005 and dormant then return end
+        dormant=depth&gt;.005
+        local aspect=math.max(1,v.w/v.h)
+        for _,m in ipairs(motes) do
+            local phase=t*.24+m.phi
+            local d=m.w*unit*1.6
+            project(m.img,v,(m.x*aspect+.048*sin(phase))*unit,(m.y+.04*cos(phase*1.2))*unit,
+                m.z*unit,d,d,close*(.70+.25*sin(phase*4)),0)
+        end
+        for _,n in ipairs(cells) do
+            local hero=n.hero
+            local phase=t*.43+n.phase
+            local alpha=step(.005,.00081,depth)*(hero and 1 or math.clamp(.7+n.z*.32,.16,.81))
+            if menu and hero then alpha=0 end
+            local angle=math.rad(n.angle+(hero and 3 or 12)*sin(phase))
+            local size=n.w*unit
+            local x,y=(n.x+(hero and 0 or .049)*sin(phase))*unit,(n.y+(hero and 0 or .047)*cos(phase))*unit
+            local z=n.z*unit
+            project(n.aura,v,x,y,z,size*1.75,size*1.4,alpha*(hero and .31 or .10),math.deg(angle))
+            project(n.img,v,x,y,z,size,size*(1+.026*sin(phase*4)),alpha,math.deg(angle))
+            local dir=angle-math.rad(9)
+            local dx,dy=-.347,0
+            for j,img in ipairs(n.tail) do
+                local f=j/#n.tail
+                local l=-.347-f*.50
+                local wiggle=.057*sin(phase*8-f*8)*f
+                local u=(dx+l)*.5
+                local w=(dy+wiggle)*.5
+                local tx=x+size*(u*cos(dir)-w*sin(dir))
+                local ty=y-size*(u*sin(dir)+w*cos(dir))
+                project(img,v,tx,ty,z,size*(hero and .073 or .136),size*(.036-.017*f),
+                    alpha*(.83-.38*f),math.deg(dir+math.atan((wiggle-dy)/(l-dx))))
+                dx,dy=l,wiggle
+            end
+        end
+    end
+    return render
+end
+return Ocean
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX13">
+          <Properties>
+            <string name="Name">Optics</string>
+            <ProtectedString name="Source">-- Textures generated by art/spectral.cjs. The same optics are used at every scale.
+local Optics = {}
+Optics.id = {
+    fire = "rbxassetid://95295324658931",
+    galaxy = "rbxassetid://135585244096102",
+    pelagos = "rbxassetid://124017327704083",
+    cell = "rbxassetid://86332574153901",
+    halo = "rbxassetid://135031590822698",
+    star = "rbxassetid://124327579225771",
+    dust = "rbxassetid://80085184194433",
+    sun = "rbxassetid://92862973147401",
+    brine = "rbxassetid://124700124636754",
+}
+local white=Color3.new(1,1,1)
+local half=Vector2.new(.5,.5)
+function Optics.image(parent, key, tint, layer)
+    local o=Instance.new('ImageLabel')
+    o.Name=key
+    o.AnchorPoint=half
+    o.BackgroundTransparency=1
+    o.Image=Optics.id[key]
+    o.ImageColor3=tint or white
+    o.ImageTransparency=1
+    o.Position=UDim2.fromScale(.5,.5)
+    o.Size=UDim2.fromScale(1,1)
+    o.ZIndex=layer or 1
+    o.Parent=parent
+    return o
+end
+function Optics.step(a,b,x)
+    local q=math.clamp((x-a)/(b-a),0,1)
+    return q*q*(3-2*q)
+end
+function Optics.root(parent,name,z)
+    local f=Instance.new('Frame')
+    f.Name=name
+    f.BackgroundTransparency=1
+    f.Size=UDim2.fromScale(1,1)
+    f.ZIndex=z
+    f.Parent=parent
+    return f
+end
+-- Project micro-scale layers in double precision, below the engine's near clip.
+-- Radius and position are world units, not percentages of the screen.
+function Optics.project(o, view, x,y,z, width,height,alpha,angle)
+    local depth=view.z-z
+    if depth&lt;=0 or alpha&lt;.003 then
+        if o.Visible then o.Visible=false end
+        return
+    end
+    local k=view.f/depth
+    local dx,dy=(x-view.x)*k,(view.y-y)*k
+    local u,v=dx*view.c-dy*view.s,dx*view.s+dy*view.c
+    local w,h=width*k,height*k
+    if math.abs(u)&gt;view.w*.5+(w+h)*.5 or math.abs(v)&gt;view.h*.5+(w+h)*.5 or w&lt;.4 then
+        if o.Visible then o.Visible=false end
+        return
+    end
+    o.Visible=true
+    o.Position=UDim2.new(.5,u,.5,v)
+    o.Size=UDim2.fromOffset(w,h)
+    o.Rotation=angle+view.roll
+    o.ImageTransparency=1-math.clamp(alpha,0,1)
+end
+return Optics
+</ProtectedString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
 </roblox>

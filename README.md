@@ -1,11 +1,18 @@
-# ZAVOLUTION — abertura cinematográfica
-Projeto Roblox independente: simulador de evolução, em fase de protótipo.
+# ZAVOLUTION — First Light
 
-Abra `ZAVOLUTION.rbxlx` diretamente no Roblox Studio (place XML gerada, ainda não validada no Studio), ou abra `default.project.json` com Rojo, execute `rojo serve` e sincronize com uma place vazia no Roblox Studio, ou execute `rojo build -o ZAVOLUTION.rbxlx`. O script de servidor desabilita o avatar Roblox; o cliente cria a tela inicial e a sequência cinematográfica localmente. Pressione Play no Studio para testar.
+[Experiência no Roblox](https://www.roblox.com/games/89716374545148/ZAVOLUTION) · branch `zavolution`
 
-O menu apresenta microrganismos animados. PLAY inicia: fade preto, as duas legendas em inglês, ponto luminoso, Big Bang estilizado, galáxia, sistema solar, planeta, mergulho nas águas e sopa primordial com a célula do jogador no centro. A sequência pode ser pulada com Skip; a fase final é somente o cenário inicial, sem movimentação, metabolismo ou evolução implementados.
+O botão Play escurece a tela para as duas legendas de abertura. O ponto branco dura um segundo. A partir da expansão, a câmera percorre 31 segundos até a célula do jogador, sem cortes automáticos. Skip pula a viagem. Esta versão termina na sopa primordial, sem controles de sobrevivência ou música. A evolução do cosmos está comprimida para fins narrativos.
 
-Visual totalmente procedural, sem IDs de assets e sem dependências externas. Sem música. Ainda requer teste visual no Roblox Studio. Para publicar, crie uma experiência própria e associe seu Universe/Place ID; nenhuma experiência existente foi modificada. A cena do Big Bang é uma representação artística, e a formação de estrelas e planetas está acelerada para fins narrativos.
+## Cena
 
-## Publicação Roblox
-Branch isolada `zavolution`, experiência dedicada (Universe 10328429479, Place 89716374545148). Cada push nesta branch contendo alterações do projeto aciona build, validação e publicação pelo GitHub Actions com a credencial `ROBLOX_API_KEY` já configurada. Nenhuma branch ou place do Blank Wilds é alvo desta publicação.
+- `Cosmos.lua` cria o conjunto local antes do primeiro ponto de luz. Expande estrelas em profundidade, projeta texturas em billboards, emite partículas e posiciona corpos orbitais. O centro da espiral está em (-126, 45, -80). A superfície do planeta fica na origem.
+- `Flight.lua` interpola a distância em escala logarítmica. A câmera, o planeta e as projeções microscópicas usam a mesma amostra de posição, rotação e campo de visão por quadro.
+- `Optics.lua` e `Ocean.lua` projetam a superfície, a coluna de água e os organismos em coordenadas locais para preservar o zoom abaixo da distância mínima de renderização 3D. O oceano cobre o cenário antes de liberar as instâncias espaciais.
+- `art/spectral.cjs` gera nove PNGs originais com Node, sem dependências. Os IDs do Roblox estão em `Optics.lua`. Para testar a geração local, rode `node art/spectral.cjs`. O fluxo de importação exige uma mudança nesse gerador e o marcador explícito `[render-light]` na mensagem do commit.
+
+## Teste
+
+Rode `lua tests/flight.lua` ou `texlua tests/flight.lua` para verificar a trajetória em quatro proporções. Abra `ZAVOLUTION.rbxlx` no Studio ou gere outra cópia com `rojo build default.project.json -o ZAVOLUTION.rbxlx`. Use Play com acesso às imagens do Roblox. Confira a expansão, a passagem pelo braço da galáxia, o mergulho, a célula central e Skip em retrato e paisagem. O teste matemático não reproduz iluminação, limites de partículas ou o carregamento de texturas no cliente.
+
+O fluxo de publicação usa o código em `src` via Rojo e valida o universo e o lugar de ZAVOLUTION antes de publicar.

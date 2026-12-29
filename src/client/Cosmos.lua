@@ -7,6 +7,9 @@ local min,max,sin,cos,pi,exp=math.min,math.max,math.sin,math.cos,math.pi,math.ex
 local step=O.step
 local white=rgb("ffffff")
 local G=V(-126,45,-80)
+local Flight=require(script.Parent.Flight)
+-- Compact physical set keeps the furthest opaque surface within mobile draw range.
+local S=.125
 local Cosmos={}
 function Cosmos.new(screen)
     local rng=Random.new(77816)
@@ -23,27 +26,31 @@ function Cosmos.new(screen)
         p.CanTouch=false
         p.CastShadow=false
         p.Material=material or Enum.Material.Neon
-        p.Size=size
-        p.Position=pos
+        p.Size=size*S
+        p.Position=pos*S
         p.Color=tint
         p.Parent=set
         return p
     end
-    -- A dark backing behind the furthest stars replaces the default Roblox sky.
-    for x=-3,3 do for y=-2,2 do
-        solid("Deep space",V(x*2040,y*2040,-1010),V(2048,2048,1),rgb("01020a"),Enum.Material.SmoothPlastic)
-    end end
+    local lighting=game:GetService("Lighting")
+    local black=rgb("000000")
+    local saved={FogStart=lighting.FogStart,FogEnd=lighting.FogEnd,FogColor=lighting.FogColor}
+    lighting.FogColor=black
+    lighting.FogEnd=338
+    lighting.FogStart=294
+    -- One opaque, unlit plane. Even the initial recoil leaves it only 336 studs away.
+    solid("Black horizon",V(0,0,-1010),V(16384,16384,4),black,Enum.Material.Neon)
     local anchor=solid("Origin",G,V(.1,.1,.1),white)
     anchor.Transparency=1
     local function plate(name,pos,sz,ratio,tint,angle)
         local at=Instance.new("Attachment")
-        at.Position=pos-G
+        at.Position=(pos-G)*S
         at.Parent=anchor
         local bb=Instance.new("BillboardGui")
         bb.Name=name
         bb.LightInfluence=0
         bb.AlwaysOnTop=false
-        bb.Size=UDim2.fromScale(sz,sz*ratio)
+        bb.Size=UDim2.fromScale(sz*S,sz*ratio*S)
         bb.Adornee=at
         bb.ClipsDescendants=false
         bb.Parent=at
@@ -55,7 +62,7 @@ function Cosmos.new(screen)
         n.img.ImageTransparency=1-math.clamp(a,0,1)
     end
     local function scale(n,v)
-        n.bb.Size=UDim2.fromScale(n.w*v,n.h*v)
+        n.bb.Size=UDim2.fromScale(n.w*v*S,n.h*v*S)
     end
     local bursts={}
     for i=1,3 do
@@ -91,6 +98,7 @@ function Cosmos.new(screen)
         puffs[i]=n
     end
     local function spray(texture,a,b,speed,life,size)
+        speed,size=speed*S,size*S
         local emitter=Instance.new('ParticleEmitter')
         emitter.Texture=O.id[texture]
         emitter.Enabled=false
@@ -172,6 +180,17 @@ function Cosmos.new(screen)
         n.strength=rnd(.61,1)
         field[#field+1]=n
     end
+    -- A corridor of stars along the accelerating camera path. Each streak
+    -- length follows its distance from the lens and tapers before it passes.
+    local corridor={}
+    for i=1,96 do
+        local depth=40+288*(i/96)^1.36
+        local theta=i*2.39996
+        local r=depth*rnd(.038,.43)
+        local pos=V(-depth*.158+r*cos(theta),depth*.054+r*sin(theta),depth*.58)
+        local n=plate("halo",pos,depth*.013,1,rgb(starColors[i%6+1]),0)
+        corridor[i]=n
+    end
     -- Planets orbit a single protostar. The selected ocean world is the local origin.
     local sunPos=V(-22,5,-20)
     local sun=plate("sun",sunPos,15,1,white,0)
@@ -188,8 +207,8 @@ function Cosmos.new(screen)
     end
     local light=Instance.new("PointLight")
     light.Color=rgb("ffdfbb")
-    light.Range=60
-    light.Brightness=4
+    light.Range=60*S
+    light.Brightness=0
     light.Parent=sun.at
     local lens=Instance.new("BloomEffect")
     lens.Threshold=.88
@@ -204,7 +223,7 @@ function Cosmos.new(screen)
     local function render(view,t)
         if t<0 then
             seed.Transparency=0
-            seed.Size=V(6,6,6)
+            seed.Size=(V(6,6,6))*S
             scale(pinpoint,.046+.024*step(-1,0,t))
             show(pinpoint,1)
         end
@@ -217,8 +236,8 @@ function Cosmos.new(screen)
         local camera=workspace.CurrentCamera
         camera.CameraType=Enum.CameraType.Scriptable
         camera.FieldOfView=view.fov
-        camera.CFrame=CF(view.x,view.y,view.z)*CFrame.Angles(0,0,math.rad(view.roll))
-        camera.Focus=CF(view.x,view.y,view.z-5)
+        camera.CFrame=CF(view.x*S,view.y*S,view.z*S)*CFrame.Angles(0,0,math.rad(view.roll))
+        camera.Focus=CF(view.x*S,view.y*S,(view.z-5)*S)
         if t>=0 and not emitted then
             emitted=true
             sparks:Emit(410)
@@ -235,7 +254,7 @@ function Cosmos.new(screen)
             show(arc,impact*(1-step(.24,2.9,time)))
             for i,n in ipairs(jets) do
                 local spread=1-exp(-time*n.rate)
-                n.at.Position=n.vel*(spread*(.68+.42*time))
+                n.at.Position=(n.vel*(spread*(.68+.42*time)))*S
                 scale(n,.002+spread*(1.37-.92*step(.12,2.9,time)))
                 show(n,impact*(.71+.27*sin(i*4))*(1-step(.12,2.45,time)))
             end
@@ -252,9 +271,9 @@ function Cosmos.new(screen)
             show(pinpoint,1-step(.1,3.1,t))
             seed.Transparency=step(.04,.6,t)
             local size=5+4*q+impact*65*peak
-            seed.Size=V(size,size,size)
+            seed.Size=(V(size,size,size))*S
             for _,n in ipairs(puffs) do
-                n.at.Position=n.vel*(s*(.83+time*.08))
+                n.at.Position=(n.vel*(s*(.83+time*.08)))*S
                 scale(n,s)
                 n.img.Rotation=n.angle+time*n.spin
                 n.img.ImageColor3=rgb("ffae47"):Lerp(n.cold,step(.06,3.92,time))
@@ -264,13 +283,13 @@ function Cosmos.new(screen)
             local g=.014+.64*expand+.346*growth
             if t>=6.4 then g=1 end
             for i,n in ipairs(stars) do
-                transforms[i]=CF(G+offsets[i]*g)
+                transforms[i]=CF((G+offsets[i]*g)*S)
                 if lastAlpha~=birth then n.Transparency=1-birth end
             end
             lastAlpha=birth
             workspace:BulkMoveTo(stars,transforms,Enum.BulkMoveMode.FireCFrameChanged)
             for _,n in ipairs(field) do
-                n.at.Position=(n.p-G)*g
+                n.at.Position=((n.p-G)*g)*S
                 scale(n,g)
                 show(n,n.strength*birth)
             end
@@ -289,20 +308,35 @@ function Cosmos.new(screen)
         -- Pass through the sparse outer arm, where the local star dominates.
         local immersion=step(380,39,view.z)
         disc.img.ImageColor3=white:Lerp(rgb("626b99"),immersion*.91)
-        local a=step(.48,3.8,t)
+        if t>=10 and t<=16.9 then
+            local speed=step(10,12.9,t)*(1-step(14.2,15.9,t))
+            for _,n in ipairs(corridor) do
+                local dz=view.z-n.p.Z
+                local ratio=dz/view.z
+                local alpha=step(.13,.47,ratio)*step(.96,.54,ratio)
+                show(n,alpha*speed*.94)
+                if alpha>0 then
+                    local angle=math.atan2(view.y-n.p.Y,n.p.X-view.x)
+                    n.img.Rotation=math.deg(angle)+view.roll
+                    n.bb.Size=UDim2.fromScale(n.w*S*(1+speed*8*(1-ratio)),n.h*S*.56)
+                end
+            end
+        end
+        local a=Flight.visibility(view.z)
+        light.Brightness=4*a
         local solar=G:Lerp(sunPos,expand)
-        photosphere.at.Position=solar-G-V(0,0,.04)
+        photosphere.at.Position=(solar-G-V(0,0,.04))*S
         show(photosphere,a)
-        sun.at.Position=solar-G
-        corona.at.Position=solar-G-V(0,0,.1)
-        flare.at.Position=solar-G+V(0,0,.05)
+        sun.at.Position=(solar-G)*S
+        corona.at.Position=(solar-G-V(0,0,.1))*S
+        flare.at.Position=(solar-G+V(0,0,.05))*S
         show(sun,a)
         show(corona,a*(.88+.07*sin(time*1.7)))
         show(flare,a*.92)
         sun.img.Rotation=time*1.65
         for i,n in ipairs(planets) do
             local ang=n.a+(time-15)*.42/math.sqrt(n.r)
-            n.node.Position=solar+V(n.r*cos(ang),n.r*(.21*sin(ang)-.16*cos(ang)),n.r*.57*sin(ang))*expand
+            n.node.Position=(solar+V(n.r*cos(ang),n.r*(.21*sin(ang)-.16*cos(ang)),n.r*.57*sin(ang))*expand)*S
             n.node.Transparency=1-a
         end
         -- Perspective silhouette of radius 4.8 at z=-4.8. Zoom ends inside its ocean.
@@ -316,6 +350,9 @@ function Cosmos.new(screen)
         O.project(focus,view,x,y,-radius,apparent,apparent,a,0)
         O.project(shimmer,view,0,0,-.32,12,12,.77*ocean*(1-step(1,.1,view.z)),time*.55)
     end
-    return {render=render,dispose=function() set:Destroy() lens:Destroy() end}
+    return {render=render,dispose=function() set:Destroy()
+        lens:Destroy()
+        for k,v in pairs(saved) do lighting[k]=v end
+    end}
 end
 return Cosmos

@@ -135,8 +135,8 @@ end
 while not workspace.CurrentCamera or root.AbsoluteSize.Y<1 do Run.Heartbeat:Wait() end
 local camera=workspace.CurrentCamera
 camera.CameraType=Enum.CameraType.Scriptable
-camera.CFrame=CFrame.new(-126,45,1530)
-camera.Focus=CFrame.new(-126,45,-80)
+camera.CFrame=CFrame.new(-126/8,45/8,1530/8)
+camera.Focus=CFrame.new(-126/8,45/8,-80/8)
 space.Visible=false
 local function paint(dt)
     local w,h=math.max(1,root.AbsoluteSize.X),math.max(1,root.AbsoluteSize.Y)
@@ -172,7 +172,16 @@ local function paint(dt)
         local view=Flight.sample(travel,w,h)
         cosmos.render(view,travel)
         ocean(view,elapsed,false)
-        skip.Visible=travel>1.35
+        local arrival=O.step(Flight.arrival,Flight.arrival+.72,travel)
+            * (1-O.step(Flight.departure-.74,Flight.departure,travel))
+        caption.Visible=arrival>0
+        if caption.Visible then
+            caption.Text="At last, life begins."
+            caption.Position=UDim2.fromScale(.5,.886)
+            caption.TextTransparency=1-arrival
+            caption.TextStrokeTransparency=1-.73*arrival
+        end
+        skip.Visible=travel>1.35 and arrival==0
         if travel>=Flight.duration then land() end
     elseif state=="Primordial" then
         ocean(Flight.sample(Flight.duration,w,h),elapsed,false)

@@ -1,0 +1,41 @@
+"""Publication is restricted to the user-selected former backrooms experience."""
+import json, os, pathlib, subprocess, urllib.request, urllib.error
+
+UNIVERSE = 10328429479
+PLACE = 89716374545148
+BRANCH = "refs/heads/zavolution"
+BLOCKED_PLACES = {106517157314333, 130653778869946, 132722897772613}
+BLOCKED_UNIVERSES = {10787517308}
+KEY = os.environ.get("ROBLOX_API_KEY", "").strip()
+if os.environ.get("GITHUB_REF") != BRANCH:
+    raise SystemExit("Refusing non-ZAVOLUTION branch")
+if PLACE in BLOCKED_PLACES or UNIVERSE in BLOCKED_UNIVERSES:
+    raise SystemExit("Refusing Blank Wilds")
+if not KEY:
+    raise SystemExit("ROBLOX_API_KEY is not configured")
+
+def api(path, method="GET", data=None, auth=True):
+    headers = {"Accept": "application/json"}
+    if auth:
+        headers["x-api-key"] = KEY
+    if data is not None:
+        headers["Content-Type"] = "application/octet-stream"
+    request = urllib.request.Request("https://apis.roblox.com" + path, method=method, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"Roblox API rejected {method} {path}: HTTP {error.code}") from None
+
+mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
+if int(mapping["universeId"]) != UNIVERSE:
+    raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
+subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "ZAVOLUTION.rbxl"], check=True)
+result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("ZAVOLUTION.rbxl").read_bytes())
+if "versionNumber" not in result:
+    raise SystemExit("Roblox did not confirm publication")
+message = f"ZAVOLUTION published to place {PLACE}, universe {UNIVERSE}, version {result['versionNumber']}"
+print(message)
+if os.environ.get("GITHUB_STEP_SUMMARY"):
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+        summary.write(message + "\n")

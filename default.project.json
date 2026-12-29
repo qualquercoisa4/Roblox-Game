@@ -1,235 +1,42 @@
 {
-  "name": "BlankWildsLobby",
+  "name": "ZAVOLUTION",
   "tree": {
     "$className": "DataModel",
-    "Workspace": {
-      "$className": "Workspace"
-    },
-    "ReplicatedStorage": {
-      "WildsConfig": {
-        "$path": "src/shared/Config.luau"
-      },
-      "WorldScale": {
-        "$path": "src/shared/WorldScale.luau"
-      },
-      "Language": {
-        "$path": "src/shared/Language.luau"
-      },
-      "FreePass": {
-        "$path": "src/shared/FreePass.luau"
-      },
-      "DifficultyRules": {
-        "$path": "src/shared/DifficultyRules.luau"
-      },
-      "CreatureModels": {
-        "$path": "src/shared/CreatureModels.luau"
-      },
-      "ItemModels": {
-        "$path": "src/shared/ItemModels.luau"
-      },
-      "FishingRules": { "$path": "src/shared/FishingRules.luau" },
-      "FishingArt": { "$path": "src/shared/FishingArt.luau" },
-      "Items": {
-        "$path": "src/shared/Items.luau"
-      },
-      "AccessoryModels": {
-        "$path": "src/shared/AccessoryModels.luau"
-      },
-      "ArmorModels": {
-        "$path": "src/shared/ArmorModels.luau"
-      },
-      "BuildModels": {
-        "$path": "src/shared/BuildModels.luau"
-      },
-      "FenceRules": {
-        "$path": "src/shared/FenceRules.luau"
-      },
-      "AtelierBases": {
-        "$path": "src/lobby/AtelierBases.luau"
-      },
-      "AtelierArmor": {
-        "$path": "src/lobby/AtelierArmor.luau"
-      },
-      "AtelierFX": {
-        "$path": "src/lobby/AtelierFX.luau"
-      },
-      "SkeletonTemplate": {
-        "$path": "src/shared/SkeletonTemplate.luau"
-      },
-      "GroundPose": {
-        "$path": "src/shared/GroundPose.luau"
-      },
-      "AtelierSculpt": {
-        "$path": "src/lobby/AtelierSculpt.luau"
-      },
-      "AtelierAvatar": {
-        "$path": "src/lobby/AtelierAvatar.luau"
-      },
-      "FacetedGeometry": {
-        "$path": "src/shared/FacetedGeometry.luau"
-      },
-      "ForestKingArt": {
-        "$path": "src/shared/ForestKingArt.luau"
-      },
-      "ForestKingMotion": {
-        "$path": "src/shared/ForestKingMotion.luau"
-      },
-      "WildsSFX": {
-        "$path": "src/shared/WildsSFX.luau"
-      },
-      "CharacterGait": {
-        "$path": "src/shared/CharacterGait.luau"
-      },
-      "CharacterRig": {
-        "$path": "src/shared/CharacterRig.luau"
-      },
-      "ShardMotion": {
-        "$path": "src/shared/ShardMotion.luau"
-      },
-      "CharacterEffects": {
-        "$path": "src/shared/CharacterEffects.luau"
-      },
-      "WorldMenu": {
-        "$path": "src/lobby/WorldMenu.luau"
-      },
-      "WorldMenuAtlas": {
-        "$path": "src/shared/WorldMenuAtlas.luau"
-      },
-      "ShortcutAtlas": {
-        "$path": "src/shared/ShortcutAtlas.luau"
-      },
-      "ShortcutPixels": {
-        "$path": "src/shared/ShortcutPixels.luau"
-      },
-      "ShortcutArt": {
-        "$path": "src/shared/ShortcutArt.luau"
-      },
-      "WildsUI": {
-        "$path": "src/shared/WildsUI.luau"
-      },
-      "InterfaceMotion": {
-        "$path": "src/shared/InterfaceMotion.luau"
-      },
-      "GemRules": {
-        "$path": "src/shared/GemRules.luau"
-      },
-      "AchievementRules": {
-        "$path": "src/shared/AchievementRules.luau"
-      },
-      "LobbyCollection": {
-        "$path": "src/lobby/LobbyCollection.luau"
-      },
-      "Atelier": {
-        "$path": "src/shared/Atelier.luau"
-      },
-      "AtelierArt": {
-        "$path": "src/lobby/AtelierArt.luau"
-      },
-      "AtelierView": {
-        "$path": "src/lobby/AtelierView.luau"
-      },
-      "AtelierUI": {
-        "$path": "src/lobby/AtelierUI.luau"
-      },
-      "CosmeticVisuals": {
-        "$path": "src/shared/CosmeticVisuals.luau"
-      },
-      "ConstructionCatalog": {
-        "$path": "src/shared/ConstructionCatalog.luau"
-      },
-      "ConstructionArt": {
-        "$path": "src/shared/ConstructionArt.luau"
-      },
-      "CosmeticSelection": {
-        "$path": "src/shared/CosmeticSelection.luau"
-      },
-      "CreatureCosmetics": {
-        "$path": "src/shared/CreatureCosmetics.luau"
-      },
-      "CosmeticEffects": {
-        "$path": "src/shared/CosmeticEffects.luau"
-      },
-      "LocalShards": {
-        "$path": "src/shared/LocalShards.luau"
-      },
-      "MeshBank": {
-        "$path": "src/shared/MeshBank.luau"
-      },
-      "MeshBankAssets": {
-        "$path": "src/shared/MeshBankAssets.luau"
-      },
-      "MeshBankManifest": {
-        "$path": "src/shared/MeshBankManifest.luau"
-      },
-      "BakedCreatureRig": {
-        "$path": "src/shared/BakedCreatureRig.luau"
-      }
-    },
     "ServerScriptService": {
-      "Lobby": {
-        "$path": "src/lobby/Lobby.server.luau"
-      },
-      "WorldStore": {
-        "$path": "src/shared/WorldStore.luau"
-      },
-      "GeneratorVersions": {
-        "$path": "src/shared/GeneratorVersions.luau"
-      },
-      "WorldLayout": {
-        "$path": "src/shared/WorldLayout.luau"
-      },
-      "TreeBits": {
-        "$path": "src/shared/TreeBits.luau"
-      },
-      "WorldDirectory": {
-        "$path": "src/shared/WorldDirectory.luau"
-      },
-      "FreeEntitlements": {
-        "$path": "src/lobby/FreeEntitlements.luau"
-      },
-      "ForestV1": {
-        "$path": "src/world/ForestV1.luau"
-      },
-      "AccountRewards": {
-        "$path": "src/shared/AccountRewards.luau"
+      "$className": "ServerScriptService",
+      "ZavolutionServer": {
+        "$path": "src/server"
       }
     },
     "StarterPlayer": {
+      "$className": "StarterPlayer",
       "StarterPlayerScripts": {
-        "LobbyUI": {
-          "$path": "src/lobby/Lobby.client.luau"
-        },
-        "SFXController": {
-          "$path": "src/shared/SFXController.client.luau"
-        },
-        "CharacterMotion": {
-          "$path": "src/shared/CharacterMotion.client.luau"
-        },
-        "GemHUD": {
-          "$path": "src/shared/GemHUD.client.luau"
-        },
-        "CosmeticEffects": {
-          "$path": "src/shared/CosmeticEffects.client.luau"
+        "$className": "StarterPlayerScripts",
+        "Zavolution": {
+          "$path": "src/client"
         }
       }
     },
-    "Lighting": {
+    "Workspace": {
+      "$className": "Workspace",
       "$properties": {
-        "ClockTime": 0.25,
-        "Brightness": 1.35,
+        "Gravity": 0
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Brightness": 0,
         "Ambient": [
-          0.20784313725490197,
-          0.23921568627450981,
-          0.3254901960784314
+          0,
+          0,
+          0
         ],
         "OutdoorAmbient": [
-          0.27450980392156865,
-          0.3333333333333333,
-          0.4549019607843137
-        ],
-        "ExposureCompensation": -0.12,
-        "EnvironmentDiffuseScale": 0.25,
-        "EnvironmentSpecularScale": 0.12
+          0,
+          0,
+          0
+        ]
       }
     }
   }

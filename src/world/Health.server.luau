@@ -1,1 +1,0 @@
--- Override Roblox's default character regeneration; survival controls healing from hunger.

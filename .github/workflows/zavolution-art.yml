@@ -1,0 +1,24 @@
+name: ZAVOLUTION optical textures
+on:
+  push:
+    branches: [zavolution]
+    paths: ['art/spectral.cjs']
+permissions:
+  contents: read
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/zavolution' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[render-light]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node art/spectral.cjs
+      - name: Import original images for Zavolution
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python3 art/upload.py

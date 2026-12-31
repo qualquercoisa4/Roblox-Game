@@ -2,7 +2,15 @@
 
 [Experiência no Roblox](https://www.roblox.com/games/89716374545148/ZAVOLUTION) · branch `zavolution`
 
-O botão Play escurece a tela para as duas legendas de abertura. O ponto branco dura um segundo. A partir da expansão, a câmera percorre 32,8 segundos até a célula do jogador, sem cortes automáticos. O sistema solar surge durante o avanço pelo braço espiral e a câmera repousa por 3,6 segundos diante do planeta para a legenda “At last, life begins.” Skip pula a viagem. A fase microscópica é uma simulação local por jogador, sem salvamento ou música. WASD, setas, mouse pressionado ou arraste na tela controlam o nado. Colete nutrientes dourados e mantenha contato frontal por 0,32 s com células ao menos 1,38 vezes menores em massa. O halo vermelho indica perigo. Com massa 2,75 ocorre divisão automática. A simulação usa parâmetros de jogo simplificados. Rode também `texlua tests/lagoon.lua`. A evolução do cosmos está comprimida para fins narrativos.
+O botão Play escurece a tela para as duas legendas de abertura. O ponto branco dura um segundo. A partir da expansão, a câmera percorre 32,8 segundos até a célula do jogador, sem cortes automáticos. O sistema solar surge durante o avanço pelo braço espiral e a câmera repousa por 3,6 segundos diante do planeta para a legenda “At last, life begins.” Skip pula a viagem. A fase microscópica é uma simulação local por jogador, sem salvamento ou música. WASD, setas, mouse pressionado ou arraste na tela controlam o nado. Siga os nutrientes dourados. A primeira divisão exige massa 2 e abre a formação da família. A proteção inicial dura pelo menos 17 segundos e até a primeira divisão.
+
+## Famílias
+
+A seta identifica o jogador. Cada família recebe uma das 16 silhuetas sem repetição entre as linhagens da partida. A coloração permanece igual quando o tamanho muda. A arte pode ser gerada com `node art/spectral.cjs --reef`.
+
+A família do jogador cresce até seis membros. Nutrientes e presas alimentam o grupo em partes iguais, respeitando o limite individual de 3 de massa e 100 de energia. A divisão redistribui o total entre os membros. Se o jogador for capturado, assume uma célula sobrevivente. Sem parentes, inicia outra tentativa.
+
+As outras linhagens incluem coletoras, nadadoras rápidas, caçadoras e filtradoras. A captura exige vantagem de massa de 35% e contato de frente durante 0,20 s para o jogador ou 0,74 s para um caçador. Os parâmetros de movimento e energia são simplificações para o jogo. Testes em `texlua tests/lagoon.lua`.
 
 ## Cena
 

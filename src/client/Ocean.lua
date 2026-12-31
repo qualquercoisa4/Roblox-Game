@@ -127,7 +127,7 @@ function Ocean.new(screen)
             local phase=t*.43+n.phase
             local alpha=step(.005,.00081,depth)*(hero and 1 or math.clamp(.7+n.z*.32,.16,.81))
             if (menu or playing) and hero then alpha=0 end
-            if playing then alpha=alpha*.24 end
+            if playing then alpha=0 end
             local angle=math.rad(n.angle+(hero and 3 or 12)*sin(phase))
             local size=n.w*unit
             local x,y=(n.x+(hero and 0 or .049)*sin(phase))*unit,(n.y+(hero and 0 or .047)*cos(phase))*unit

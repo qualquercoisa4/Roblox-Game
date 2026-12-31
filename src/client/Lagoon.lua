@@ -9,8 +9,8 @@ local function delta(a,b)
 end
 local function radius(a) return 39*sqrt(a.mass) end
 M.radius=radius
-function M.new()
-    local seed=8213
+function M.new(seed)
+    seed=seed or 8213
     local function rand()
         seed=seed*16807%2147483647
         return seed/2147483647
@@ -24,84 +24,162 @@ function M.new()
         a.vx,a.vy,a.energy,a.pulse,a.guard,a.wait=0,0,83,0,1.6,0
         a.lock,a.target,a.hold=nil,nil,0
     end
-    for i=1,34 do cells[i]={id=i} reset(cells[i]) end
-    local p=cells[1]
-    for i=2,34 do
-        local a=cells[i]
-        if select(3,delta(a,p))<440 then a.x=a.x+730 end
+    local deck={}
+    for i=1,16 do
+        local j=math.floor(rand()*i)+1
+        deck[i]=deck[j]
+        deck[j]=i
     end
-    cells[2].x,cells[2].y,cells[2].mass=284,-96,.39
-    cells[3].x,cells[3].y,cells[3].mass=-350,192,1.88
+    for i=1,15 do
+        local shape=deck[i]
+        local family={id=i,shape=shape,style=i==1 and 0 or math.ceil(shape/4),
+            hue=rand(),stretch=.91+.18*rand(),count=1}
+        local a={id=i,family=family}
+        cells[i]=a
+        reset(a)
+        if i>1 then
+            a.mass=family.style==3 and 1.45+rand()*.34 or .45+rand()*.65
+            local t=i*2.4
+            local r=865+rand()*265
+            a.x,a.y=r*cos(t),r*sin(t)
+        end
+    end
+    local p=cells[1]
+    local kin=p.family
     local function scatter(f)
         f.x,f.y,f.wait=rand()*2400-1200,rand()*2400-1200,0
     end
-    for i=1,224 do
+    for i=1,178 do
         local f={id=i}
         scatter(f)
-        if i<=8 then f.x,f.y=58+i*31,-22-i*7+sin(i)*22 end
+        if i<=12 then
+            f.x,f.y=62+i*44,-.22*(62+i*44)+12*sin(i*.53)
+        elseif f.x*f.x+f.y*f.y<380^2 then f.y=f.y+820 end
         food[i]=f
     end
     local time,decision=0,0
-    local s={cells=cells,food=food,player=p,meals=0,divisions=0}
+    local s={safe=true,cells=cells,food=food,player=p,meals=0,divisions=0}
+    local function hunts(a)
+        return a.family.style==3 or a==p
+    end
     local function choose(a)
-        local best,score,sign=nil,410,1
+        local best,score,sign=nil,420,1
+        local ally=a.family==kin
+        local style=a.family.style
+        local distance=select(3,delta(a,p))
+        if ally and distance>255 then a.target=p a.sign=1 return end
         for _,b in ipairs(cells) do
-            if a~=b and b.wait<=0 then
+            if a.family~=b.family and b.wait<=0 then
                 local _,_,d=delta(a,b)
-                if b.mass>a.mass*1.38 and d<245 and b.guard<=0 then
+                if b.mass>a.mass*1.35 and hunts(b) and d<235 and b.guard<=0 then
                     if d-700<score then best,score,sign=b,d-700,-1 end
-                elseif a.mass>b.mass*1.38 and d<310 and d*.45<score then
-                    best,score=b,d*.45
+                elseif hunts(a) and a.mass>b.mass*1.35 and d<310 and d*.36<score and b.guard<=0 then
+                    best,score=b,d*.36
                 end
             end
         end
         for _,f in ipairs(food) do
             if f.wait<=0 then
                 local _,_,d=delta(a,f)
-                if d<score then best,score=f,d end
+                if d<score and (not ally or select(3,delta(f,p))<220) then best,score=f,d end
             end
         end
+        if ally and not best then best=p end
         a.target,a.sign=best,sign
     end
-    local function eat(a,gain,energy)
-        a.energy=math.min(100,a.energy+energy)
-        a.mass=a.mass+gain
-        a.pulse=1
-        if a==p then s.meals=s.meals+1 end
-        if a.mass>=2.75 then
-            a.mass=a.mass*.5
-            local child
-            for i=2,#cells do
-                if cells[i].wait>0 then child=cells[i] break end
-            end
-            if not child and #cells<46 then
-                child={id=#cells+1}
-                cells[#cells+1]=child
-            end
-            if child then
-                reset(child)
-                child.x,child.y=a.x-sin(a.angle)*85,a.y+cos(a.angle)*85
-                child.mass,child.angle=a.mass,a.angle+1.5
-            end
-            a.guard=1.6
-            if a==p then s.divisions=s.divisions+1 s.split=2 end
+    local function divide(a)
+        local fam=a.family
+        if fam.count>=(fam==kin and 6 or 3) then return end
+        local child
+        for i=2,#cells do
+            if cells[i].retired then child=cells[i] break end
         end
+        if not child then child={id=#cells+1} cells[#cells+1]=child end
+        reset(child)
+        child.retired=false
+        child.family=fam
+        child.x,child.y=a.x-sin(a.angle)*48,a.y+cos(a.angle)*48
+        child.mass,child.angle=0,a.angle+1.5
+        fam.count=fam.count+1
+        local total=0
+        for _,b in ipairs(cells) do
+            if b.family==fam and b.wait<=0 then total=total+b.mass end
+        end
+        for _,b in ipairs(cells) do
+            if b.family==fam and b.wait<=0 then
+                b.mass=total/fam.count
+                b.guard=2.6
+                b.pulse=1
+            end
+        end
+        if fam==kin then s.divisions=s.divisions+1 s.split=2.4 end
+    end
+    local function eat(a,gain,energy)
+        local fam=a.family
+        for _,b in ipairs(cells) do
+            if b.family==fam and b.wait<=0 then
+                b.mass=math.min(3,b.mass+gain/fam.count)
+                b.energy=math.min(100,b.energy+energy/fam.count)
+                b.pulse=b==a and 1 or .53
+            end
+        end
+        if fam==kin then
+            s.meals=s.meals+1
+            s.lastMeal=a
+        end
+        if a.mass>=2 then divide(a) end
+    end
+    local function lose(b)
+        local fam=b.family
+        if fam.count==1 then
+            b.wait=2.3
+            return
+        end
+        if b==p then
+            for _,a in ipairs(cells) do
+                if a~=p and a.family==kin and a.wait<=0 then
+                    for _,key in ipairs({"x","y","vx","vy","mass","angle","energy"}) do p[key]=a[key] end
+                    p.guard,p.lock,p.hold=4,nil,0
+                    b=a
+                    s.inherit=2
+                    break
+                end
+            end
+        end
+        fam.count=fam.count-1
+        b.retired,b.wait=true,math.huge
     end
     local function bite(a,b,dx,dy,d,dt)
-        if b.guard>0 or a.guard>0 or a.mass<b.mass*1.38 then return false end
+        if s.safe and (a.family==kin or b.family==kin) then return false end
+        if a.family==b.family or not hunts(a) or b.guard>0 or a.guard>0 or a.mass<b.mass*1.35 then return false end
         if dx*cos(a.angle)+dy*sin(a.angle)<.38*d then return false end
         if a.lock~=b then a.lock=b a.hold=0 end
         a.contact=true
         a.hold=a.hold+dt
-        if a.hold>=.32 then
-            b.wait=2.3
+        if a.hold>=(a==p and .20 or .74) then
+            local prey=b.mass
+            lose(b)
             a.lock,a.hold=nil,0
-            eat(a,b.mass*.31,31)
+            eat(a,prey*.52,31)
         end
         return true
     end
     function s.step(dt,ix,iy)
         time=time+dt
+        s.inherit=math.max(0,(s.inherit or 0)-dt)
+        s.safe=time<17 or s.divisions==0
+        if s.safe then
+            for _,a in ipairs(cells) do
+                if a.family~=kin and a.wait<=0 and not a.retired then
+                    local x,y,d=delta(p,a)
+                    local limit=math.max(390,870-time*36)
+                    if d<limit then
+                        a.x,a.y=wrap(p.x+x*limit/d),wrap(p.y+y*limit/d)
+                        a.vx,a.vy=0,0
+                    end
+                end
+            end
+        end
         s.split=math.max(0,(s.split or 0)-dt)
         decision=decision-dt
         for _,a in ipairs(cells) do
@@ -110,16 +188,25 @@ function M.new()
                 a.wait=a.wait-dt
                 if a.wait<=0 then
                     reset(a)
-                    if a==p then s.meals,s.divisions=0,0 end
+                    if a==p then s.meals,s.divisions,time=0,0,0 a.guard=8 end
                 end
             else
                 local x,y=ix,iy
                 if a~=p then
                     if decision<=0 then choose(a) end
                     x,y=cos(a.angle+dt),sin(a.angle+dt)
-                    if a.target then
+                    if a.target and a.target.wait<=0 then
                         local u,v,d=delta(a,a.target)
-                        local k=a.sign*(a.sign<0 and .93 or .77)/d
+                        local pace=({.40,.76,.53,.34})[a.family.style] or .87
+                        if a.family.style==4 and d<115 then pace=.06 end
+                        if a.family.style==2 and d>135 then pace=.99 end
+                        if a.sign<0 then pace=.94 end
+                        if a.family==kin and a.target==p then
+                            pace=math.max(0,math.min(1.34,(d-105)/95))
+                        elseif a.family.style==3 and a.target.mass and a.sign>0 then
+                            pace=d<155 and .96 or .48
+                        end
+                        local k=a.sign*pace/d
                         x,y=u*k,v*k
                     end
                 end
@@ -128,7 +215,7 @@ function M.new()
                     local diff=math.atan2(y,x)-a.angle
                     a.angle=a.angle+math.atan2(sin(diff),cos(diff))*(1-exp(-dt*14/sqrt(a.mass)))
                 end
-                local speed=thrust*257*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
+                local speed=thrust*(a==p and 246 or (a.family==kin and 293 or 211))*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
                 local drag=1-exp(-dt*7.8)
                 a.vx=a.vx+(cos(a.angle)*speed-a.vx)*drag
                 a.vy=a.vy+(sin(a.angle)*speed-a.vy)*drag
@@ -136,7 +223,7 @@ function M.new()
                 a.energy=math.max(0,a.energy-dt*(.44*a.mass+1.9*thrust*thrust))
                 if a.energy==0 then
                     a.mass=a.mass-.037*dt
-                    if a.mass<.21 then a.wait=2.3 end
+                    if a.mass<.21 then lose(a) end
                 end
                 a.pulse=math.max(0,a.pulse-dt*2.7)
                 a.guard=math.max(0,a.guard-dt)
@@ -148,19 +235,22 @@ function M.new()
                 f.wait=f.wait-dt
                 if f.wait<=0 then scatter(f) end
             else
+                if f.id>12 or time>12 then
                 f.x=wrap(f.x+dt*8*sin(time*.7+f.id))
                 f.y=wrap(f.y+dt*6*cos(time*.5+f.id))
+                end
                 for _,a in ipairs(cells) do
                     if a.wait<=0 then
                         local x,y=wrap(a.x-f.x),wrap(a.y-f.y)
                         local d=x*x+y*y
-                        if d<8100*a.mass then
+                        local reach=a.family.style==4 and 148 or (a.family==kin and 108 or 78)
+                        if d<reach*reach*a.mass then
                             if d<1156*a.mass then
                                 f.wait=4+rand()*4
-                                eat(a,.048,9)
+                                eat(a,a.family==kin and .13 or .062,13)
                                 break
                             end
-                            f.x,f.y=f.x+x*dt*2.5,f.y+y*dt*2.5
+                            f.x,f.y=f.x+x*dt*4.7,f.y+y*dt*4.7
                         end
                     end
                 end
@@ -172,7 +262,7 @@ function M.new()
                 if a.wait<=0 and b.wait<=0 then
                     local x,y,d=delta(a,b)
                     local r=radius(a)+radius(b)
-                    if d<r then
+                    if d<r and not (s.safe and ((a.family==kin)~=(b.family==kin))) then
                         local grab=bite(a,b,x,y,d,dt) or bite(b,a,-x,-y,d,dt)
                         local k=math.max(0,r*(grab and .58 or .92)-d)*math.min(.45,dt*9)/d
                         a.x,a.y=a.x-x*k,a.y-y*k

@@ -121,8 +121,9 @@ end
 task.spawn(function()
     while alive and not (pose and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
     if not alive then return end
-    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast)
-    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L)
+    local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
+    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
+    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db)
     loading.Visible=false loaded=true
 end)
 play.Activated:Connect(function()

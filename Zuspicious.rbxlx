@@ -160,8 +160,9 @@ end
 task.spawn(function()
     while alive and not (pose and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
     if not alive then return end
-    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast)
-    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L)
+    local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
+    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
+    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db)
     loading.Visible=false loaded=true
 end)
 play.Activated:Connect(function()
@@ -490,7 +491,7 @@ local function intersect(ray,cf)
     if math.abs(d.Z)&lt;.0001 or o.Z*d.Z&gt;=0 then return end
     return o-d*(o.Z/d.Z)
 end
-return function(room,files,L,cast)
+return function(room,files,L,cast,db)
     local data=require(script.Parent.Case)(L)
     local sheets={}
     local function flat(i,height)
@@ -563,7 +564,9 @@ return function(room,files,L,cast)
         local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
         local lift=ease((t-.45)/.55)
         leaf.CFrame=extracted:Lerp(held,lift)*A(0,0,.09*math.sin(pi*lift))
-        if t==1 then dir=0 elseif t==0 then
+        if t==1 then
+            if dir==1 then db:read(active,index) end
+            dir=0 elseif t==0 then
             dir=0 leaf=nil zoom=0
             if pending then pick(active,pending) pending=nil end
         end
@@ -780,9 +783,8 @@ local function path(nodes,t)
     local last=nodes[#nodes][2]
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
-return function(gui,room,cast,L)
+return function(gui,room,cast,L,db)
     local wing=require(script.Parent.Wing)(room)
-    local lines=require(script.Parent.Lines)(L)
     local profiles=require(script.Parent.Case)(L)[3]
     local state,elapsed,chosen="desk",0,1
     local profile,selectedPath
@@ -801,11 +803,10 @@ return function(gui,room,cast,L)
         Instance.new("UITextSizeConstraint",b).MaxTextSize=button and 18 or 22
         return b
     end
-    local go=widget(true,.5,.939,.41,.074)
-    local back=widget(true,.19,.92,.32,.087)
-    local confirm=widget(true,.75,.92,.44,.087)
+    local go=widget(true,.337,.906,.59,.074)
+    local back=widget(true,.19,.906,.32,.074)
+    local confirm=widget(true,.75,.906,.44,.074)
     local speech=widget(false,.5,.621,.9,.127)
-    local title=widget(false,.5,.92,.54,.065)
     local hits,questions={},{}
     local voice=Instance.new("Sound",gui)
     voice.SoundId="rbxasset://sounds/electronicpingshort.wav"
@@ -815,9 +816,42 @@ return function(gui,room,cast,L)
         text=profiles[chosen][1].."  •  "..text
         sentence=text stamp=elapsed shown=0 speech.Text=text speech.MaxVisibleGraphemes=0
     end
+    local notebook=require(script.Parent.Notebook)(gui,L,db,widget)
+    local bang=widget(false,.937,.565,.061,.059,"!")
+    bang.BackgroundColor3=Color3.fromHex("f1bb52") bang.TextColor3=Color3.fromHex("372311")
+    bang.ZIndex=7
+    local labels,choices={},{}
+    local more=widget(true,.5,.906,.25,.074)
+    local empty=widget(false,.5,.769,.87,.091)
+    local page,pending,unlocked=1,nil,false
+    local function list()
+        choices=db:options(chosen)
+        page=math.min(page,math.max(1,math.ceil(#choices/4)))
+        for n,q in ipairs(questions) do
+            local opt=choices[(page-1)*4+n]
+            q.Visible=state=="talk" and opt~=nil and not pending
+            if opt then
+                q.Text=(opt.press and L("Pressionar • ","Press • ") or #opt.row.needs&gt;0 and "!  " or "")..opt.row.q
+                q.BackgroundColor3=Color3.fromHex(opt.press and "c8ded1" or "e9c996")
+            end
+        end
+        more.Visible=state=="talk" and #choices&gt;4 and not pending
+        more.Text=page.." / "..math.ceil(#choices/4).."  ›"
+    end
+    more.Activated:Connect(function()
+        if notebook.open or pending or state~="talk" or #choices&lt;=4 then return end
+        page=page%math.ceil(#choices/4)+1 list()
+    end)
     local function switch(nextState)
         if profile then profile:Destroy() profile=nil end
         state=nextState elapsed=0
+        pending=nil unlocked=false page=1
+        if state=="wait" then
+            for i,o in ipairs(labels) do
+                local name=profiles[i][1]:match("^%S+")
+                o.Text=name..(#db:options(i)&gt;0 and "  !" or "")
+            end
+        end
         voice:Stop()
         if state=="file" then
             profile=S.part(room,"Profile",C(),V(1.56,2.145,.01),"f6efdb")
@@ -828,7 +862,7 @@ return function(gui,room,cast,L)
                 {3.65,V(20,0,11.3)},{4.65,V(23.6,0,13.3)},
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
-            for _,q in ipairs(questions) do q.BackgroundColor3=Color3.fromHex("e9c996") end
+            list()
             say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen])
         end
     end
@@ -837,22 +871,43 @@ return function(gui,room,cast,L)
     confirm.Text=L("INTERROGAR   →","QUESTION   →")
     confirm.Activated:Connect(function() if state=="file" then switch("escort") end end)
     back.Activated:Connect(function()
+        if notebook.open or pending then return end
         if state=="wait" then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
         local b=widget(true,.5,.5,.2,.5)
+        local tag=widget(false,.5,.5,.2,.059,"")
+        tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
         b.BackgroundTransparency=1 b.AutoButtonColor=false hits[i]=b
         b.Activated:Connect(function()
-            if state=="wait" then chosen=i switch("file") end
+            if state=="wait" and not notebook.open then chosen=i switch("file") end
         end)
     end
-    for n,line in ipairs(lines) do
-        local q=widget(true,n%2==1 and .27 or .73,n&lt;=2 and .737 or .829,.445,.081)
-        q.Text=line[1] questions[n]=q
+    for n=1,4 do
+        local q=widget(true,n%2==1 and .27 or .73,n&lt;=2 and .733 or .817,.445,.076)
+        questions[n]=q
         q.Activated:Connect(function()
-            if state=="talk" then say(line[chosen+1]) q.BackgroundColor3=Color3.fromHex("b9b59e") end
+            if state~="talk" or pending or notebook.open or not q.Visible then return end
+            local opt=choices[(page-1)*4+n]
+            if not opt then return end
+            pending=opt unlocked=false
+            say(opt.press and opt.row.p or opt.row.a)
+            list()
         end)
+    end
+    local function finish()
+        local opt=pending
+        pending=nil
+        unlocked=db:answer(opt.row,opt.press)
+        page=1 list()
+        if not opt.press and opt.row.p then
+            -- Keep the just-heard answer within reach, even on long lists.
+            for n,v in ipairs(choices) do
+                if v.row==opt.row and v.press then page=math.ceil(n/4) break end
+            end
+            list()
+        end
     end
     local entry={{0,V(0,0,-1.45)},{1.1,V(4,0,0)},{2.1,V(8,0,0)},{3.55,V(13.5,0,0)}}
     local escort={{0,V(13.5,0,0)},{1.58,V(20,0,5.9)},{2.72,V(20,0,11.6)},{3.98,V(15.1,0,15.1)},
@@ -869,21 +924,29 @@ return function(gui,room,cast,L)
         return C(20,0,z)*A(0,yaw,0),0,fold
     end
     return function(dt,cam,time,pose,busy)
-        elapsed=elapsed+dt
+        if not notebook.open then elapsed=elapsed+dt end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        go.Visible=desk and not busy
-        back.Visible=wait or file or talk
+        notebook:update(dt,not busy and (desk or wait or (talk and not pending)),talk and chosen or nil,talk)
+        go.Visible=desk and not busy and not notebook.open
+        back.Visible=wait or file or (talk and not pending)
         back.Text=wait and L("← MESA","← DESK") or L("← VOLTAR","← BACK")
         confirm.Visible=file and e&gt;.34
-        title.Visible=wait
-        title.Position=UDim2.fromScale(.672,.92)
-        title.Text=L("ESCOLHA UM SUSPEITO","SELECT A SUSPECT")
+        if file and e&gt;.34 then db:read(3,chosen) end
         speech.Visible=talk
-        for _,q in ipairs(questions) do q.Visible=talk end
+        empty.Visible=talk and #choices==0 and not pending
+        if empty.Visible then
+            empty.Text=db.known["end"] and L("Depoimento concluído. Consulte suas anotações.","Statement complete. Review your notes.") or L("Sem perguntas disponíveis. Consulte as pastas e os demais suspeitos.","No questions left here. Check the files and other suspects.")
+        end
+        if not talk then
+            more.Visible=false
+            for _,q in ipairs(questions) do q.Visible=false end
+        end
+        bang.Visible=talk and unlocked
+        for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
         wing(desk and 0 or enter and ease((e-2.4)/.75) or 1,walk and ease((e-.94)/.72) or 0,talk or (walk and e&gt;=9.15))
-        if desk then return false end
+        if desk then return notebook.open end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
             cam.CFrame=CFrame.lookAt(eye,focus)
@@ -907,7 +970,9 @@ return function(gui,room,cast,L)
                 local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
                 local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))
                 local w=math.abs(edge.X-p.X)*2
-                b.Position=UDim2.fromOffset(p.X,p.Y) b.Size=UDim2.fromOffset(w,w*1.61)
+                local y=math.min(p.Y+w*.67,cam.ViewportSize.Y*.817)
+                labels[i].Position=UDim2.fromOffset(p.X,y)
+                b.Position=UDim2.fromOffset(p.X,p.Y) b.Size=UDim2.fromOffset(w,math.max(w*1.61,(y-p.Y)*2+30))
             end
             if file then
                 local h=math.max(3.04,1.81/aspect)
@@ -927,7 +992,7 @@ return function(gui,room,cast,L)
             end
         else base=C(20,0,24.86) sit=1 end
         if pose then pose(time,1,base,sit,speed) end
-        local speaking=talk and shown&lt;(utf8.len(sentence) or 0)
+        local speaking=talk and not notebook.open and shown&lt;(utf8.len(sentence) or 0)
         if speaking then
             local n=math.min(utf8.len(sentence),math.floor((e-stamp)*32))
             if math.floor(n/3)&gt;math.floor(shown/3) then
@@ -936,6 +1001,7 @@ return function(gui,room,cast,L)
             end
             shown=n speech.MaxVisibleGraphemes=n
         else voice:Stop() end
+        if pending and shown&gt;=utf8.len(sentence) then finish() end
         for i,actor in ipairs(cast) do
             local pos
             local delay=e-3.23-i*.16
@@ -972,25 +1038,95 @@ end
         <Item class="ModuleScript" referent="RBX108">
           <Properties>
             <string name="Name">Lines</string>
-            <ProtectedString name="Source">return function(L)
-    return {
-        {L("Onde estava às 23h21?","Where were you at 23:21?"),
-            L("No balcão. O casal do 302 queria trocar de quarto. A câmera deve ter gravado tudo.","At the desk. Room 302 wanted a different room. It should all be on camera."),
-            L("Na garagem. Fui conferir um alarme. Pode olhar a gravação.","In the garage checking an alarm. Check the footage."),
-            L("Na lavanderia, desde as onze e quinze. Eu… estava esperando meu casaco.","In the laundry since 11:15. I… was waiting for my coat.")},
-        {L("Quem tinha a reserva B-2?","Who had the B-2 spare?"),
-            L("Rui deixou a chave no corredor. Caio perguntou se o vigia já tinha saído.","Rui left the key in the hall. Caio asked if the guard had left."),
-            L("Deixei no gancho. Quando voltei, estava do lado contrário. Alguém mexeu nela.","I left it on the hook. It was facing the other way when I got back."),
-            L("Todos sabem onde ela fica. Isso não prova que eu peguei a chave.","Everyone knows where it is. That doesn't prove I took it.")},
-        {L("Mostrar recibo • 0471","Show receipt • 0471"),
-            L("O meu cartão termina em 1803. Vi Caio comprar café antes de fechar o caixa.","My card ends in 1803. Caio bought coffee before closing the till."),
-            L("Esse papel não estava no cesto às onze. Eu mesmo esvaziei o cesto.","That paper wasn't there at eleven. I emptied that bin myself."),
-            L("É meu. Mas como foi parar no arquivo? Eu disse que… bem, talvez tenha entrado.","It's mine. How did it get into the archive? I said… well, maybe I went in.")},
-        {L("E a tinta verde?","What about green paint?"),
-            L("A capa do livro mancha tudo. Por isso guardamos o livro longe dos uniformes.","The cover stains everything. We keep it away from uniforms."),
-            L("Vi Caio esfregando a manga no corredor. Achei que fosse café.","I saw Caio rubbing his sleeve in the hall. I thought it was coffee."),
-            L("Está bem. Entrei para conferir uma diária antes da auditoria. Peguei o livro, mas não o levei para casa.","All right. I went in to check a payment before the audit. I took the book, but I didn't take it home.")}
-    }
+            <ProtectedString name="Source">-- id, speaker, prerequisites, question, testimony, optional follow-up, other subjects
+return function(L)
+    local rows={}
+    local function add(id,who,needs,q,a,p,others)
+        rows[#rows+1]={id=id,who=who,needs=needs,q=q,a=a,p=p,others=others or {}}
+    end
+    add("desk",1,{},L("O que aconteceu no balcão?","What happened at reception?"),
+        L("O casal do 302 pediu outro quarto. Enquanto eu procurava a reserva, ouvi o elevador de serviço.","Room 302 wanted to move. While looking up the booking I heard the service lift."),
+        L("Ele estava desligado. Confundi o barulho com as rodas do carrinho de toalhas. Uma delas chia.","It was out of order. It must have been the linen cart. One wheel squeaks."))
+    add("report",1,{},L("Quem descobriu o furto?","Who noticed the theft?"),
+        L("Rui voltou pálido às 23h26. Pediu que eu esperasse antes de chamar a polícia.","Rui came back pale at 23:26. He asked me to wait before calling the police."),
+        L("Foram seis minutos. Ele procurou uma coisa no bolso do casaco e depois foi ao corredor.","Six minutes. He felt around in his coat pocket, then went into the hall."),{2})
+    add("book",1,{},L("Quem usa o livro de visitas?","Who uses the ledger?"),
+        L("Eu registro as diárias em dinheiro. O gerente assina a folha no fim do turno.","I enter cash payments. The manager signs the page at the end of each shift."),
+        L("Ontem Caio me pediu que deixasse duas linhas em branco. Achei que fossem reservas de última hora.","Yesterday Caio asked me to leave two lines blank. I assumed they were late bookings."),{3})
+    add("round",2,{},L("Descreva sua ronda.","Walk me through your patrol."),
+        L("Às 23h17 o livro estava lá. Desci para verificar um alarme na garagem.","The ledger was there at 23:17. I went down to check a garage alarm."),
+        L("O painel não acendeu. Foi um aviso pelo rádio. A pessoa usou o código antigo, sete curto.","The panel never lit up. It was a radio call. They used the old code, short seven."))
+    add("spare",2,{},L("Onde ficou a reserva?","Where was the spare?"),
+        L("No gancho do corredor. A chave B-2 tem uma fita vermelha no aro.","On the hall hook. Key B-2 has a red ribbon on its ring."),
+        L("Na volta a fita estava úmida e o nó tinha mudado. Eu sempre dou dois nós.","When I got back the ribbon was damp. The knot was different. I always tie it twice."))
+    add("shift",2,{},L("Quem fechou o turno?","Who closed the shift?"),
+        L("Lia ficou com a caixa de recibos. Caio saiu do café com um copo e um papel dobrado.","Lia kept the receipt box. Caio left the café with a cup and a folded slip."),nil,{1,3})
+    add("laundry",3,{},L("Onde estava às 23h21?","Where were you at 23:21?"),
+        L("Na lavanderia, das 23h15 às 23h30. Fiquei esperando meu casaco secar.","In the laundry from 23:15 to 23:30. I was waiting for my coat to dry."),
+        L("Não havia funcionário. Deixei o casaco no carrinho 6, perto da porta. Ninguém me viu.","No attendant was there. I left my coat on cart 6 by the door. Nobody saw me."))
+    add("audit",3,{},L("Por que levariam o livro?","Why take the ledger?"),
+        L("Amanhã há uma auditoria. O livro é a única via das diárias em dinheiro. Pelo menos era o que eu achava.","We have an audit tomorrow. The book is the only copy of the cash entries. Or so I thought."),
+        L("Lia às vezes põe papel-carbono sob as páginas. É contra o regulamento.","Lia sometimes puts carbon paper under the pages. It's against policy."),{1})
+    add("access",3,{},L("Quando foi ao arquivo?","Last visit to the archive?"),
+        L("Faz uma semana. Nem sei onde Rui deixa a chave reserva.","A week ago. I don't even know where Rui keeps the spare."),
+        L("Sim, eu assino as folhas. Lia traz o livro até minha mesa. Hoje ela não trouxe.","Yes, I sign the pages. Lia brings the ledger to my desk. Today she didn't."),{1})
+    add("delay",2,{"report"},L("Por que pedir que Lia esperasse?","Why ask Lia to wait?"),
+        L("Porque eu devia ter levado a B-2 comigo. Já tinha tomado uma advertência.","I was supposed to keep B-2 on me. I already had a warning."),
+        L("Procurei no bolso por hábito. Às 23h29 fui comprar café para trocar uma nota. O caixa lembra.","I checked my pocket out of habit. At 23:29 I bought coffee for change. The cashier remembers."))
+    add("code",1,{"round+"},L("Quem conhece o código sete?","Who knows code seven?"),
+        L("Rui e Caio fizeram o treinamento antigo. Eu entrei depois. Há um rádio no escritório da gerência.","Rui and Caio took the old training. I joined later. There's a radio in the manager's office."),nil,{2,3})
+    add("radio",3,{"code"},L("Quem usou seu rádio?","Who used your radio?"),
+        L("O rádio fica carregando. Qualquer um poderia ter entrado na minha sala.","It's usually charging. Anyone could have gone into my office."),
+        L("Fui eu que chamei Rui. Queria cinco minutos sem ninguém no corredor. Não era para ele se prejudicar.","I called Rui. I wanted five minutes alone in the hall. I didn't mean to get him in trouble."),{2})
+    add("cart",2,{"desk+"},L("Qual carrinho faz barulho?","Which cart squeaks?"),
+        L("O seis. Uma roda travou no tapete da garagem ontem. Ficou uma marca em meia-lua.","Six. A wheel caught on the garage rug yesterday. It left a crescent mark."),
+        L("Na volta vi outra meia-lua na saída do arquivo. O risco ia até a lavanderia.","On my way back I saw another crescent at the archive exit. The track led to the laundry."))
+    add("wheel",2,{"cart"},L("Como sabe que era o seis?","How do you know it was six?"),
+        L("Fui eu que amarrei um cordão amarelo no puxador. Era para ninguém usar até o conserto.","I tied yellow cord to its handle so nobody would use it until it was fixed."),
+        L("Só contei ao gerente onde deixei o carrinho. Ele queria saber se ainda dava para empurrar.","I only told the manager where I left the cart. He wanted to know if it still rolled."),{3})
+    add("cord",3,{"wheel+","laundry+"},L("Viu o cordão amarelo?","Did you see the yellow cord?"),
+        L("Tirei porque prendia na porta. Amarrei de novo quando devolvi o carrinho… eu disse devolvi?","I took it off because it caught in the door. I tied it back when I returned the cart… did I say returned?"))
+    add("linen",1,{"cart","laundry+"},L("Quem recolhe o carrinho 6?","Who collects cart 6?"),
+        L("Ninguém. Ele está fora de serviço. A chave do fundo falso fica com a gerência.","Nobody. It's out of service. Management keeps the key to its hidden compartment."),
+        L("Era usado para guardar valores. Levante a bandeja de toalhas e vai ver a fechadura.","We used it to store valuables. Lift the towel tray to see the lock."))
+    add("blue",1,{"lock","lia"},L("Posso ver seu lenço azul?","May I see your blue scarf?"),
+        L("Pode. A barra está descosturada. Prendi na gaveta dos recibos esta manhã.","Sure. The hem is torn. It caught on the receipt drawer this morning."),
+        L("É de seda. O casaco de Caio é de lã azul. Dá para sentir a diferença.","It's silk. Caio wears blue wool. You can feel the difference."),{3})
+    add("debt",2,{"rui"},L("Por que deve duas diárias?","Why do you owe two nights?"),
+        L("Meu irmão dormiu aqui. Pedi que descontassem do salário. Não tirei nada do caixa.","My brother stayed here. I asked for a payroll deduction. I took nothing from the till."),
+        L("Foi no quarto 108, na semana passada. Lia guardou o formulário amarelo.","Room 108, last week. Lia kept the yellow form."),{1})
+    add("form",1,{"debt+"},L("E o formulário do 108?","What about the 108 form?"),
+        L("Está no envelope da folha de pagamento. As diárias do Rui somam R$ 240, já autorizados.","It's in the payroll envelope. Rui's nights total R$ 240, already approved."),nil,{2})
+    add("copy",1,{"audit+"},L("Você fez uma cópia?","Did you make a copy?"),
+        L("Fiz. Depois da advertência eu queria conseguir provar o que entregava ao gerente.","I did. After that warning I wanted proof of what I handed over to the manager."),
+        L("Guardei o carbono na gaveta. As duas últimas entradas são de R$ 430 cada, quartos 204 e 205.","I kept the carbon copy in the drawer. The last two entries are R$ 430 each, rooms 204 and 205."))
+    add("blank",3,{"book+"},L("Por que deixar duas linhas?","Why leave two lines?"),
+        L("Dois quartos iam ser cancelados. Pedi para não lançar nada antes da confirmação.","Two rooms were due to be cancelled. I asked her to wait for confirmation."),
+        L("O 204 e o 205. Devolvi tudo em dinheiro. Não pedi assinatura de ninguém.","204 and 205. I refunded everything in cash. I didn't ask anyone to sign."))
+    add("guests",1,{"blank+","copy+"},L("Os hóspedes foram embora?","Did those guests leave?"),
+        L("Não. O casal do 302 queria o 204. Liguei para lá e o hóspede atendeu às 23h22.","No. The couple in 302 wanted 204. I called that room and the guest answered at 23:22."),
+        L("Os dois quartos pagaram em dinheiro. Entreguei o envelope a Caio antes de fechar o caixa.","Both rooms paid cash. I handed Caio the envelope before closing the till."),{3})
+    add("money",3,{"guests+","caio","phone"},L("Onde estão os R$ 860?","Where is the R$ 860?"),
+        L("Usei o dinheiro para cobrir uma dívida. Ia repor antes da auditoria. A diretoria adiantou a conferência.","I used the cash to settle a debt. I meant to replace it before the audit. Management moved it up."))
+    add("bin",2,{"receipt"},L("Quando esvaziou o cesto?","When was the bin emptied?"),
+        L("Às 23h. Troquei o saco. O que estava lá dentro foi jogado depois disso.","At eleven. I changed the bag. Anything inside went in after that."))
+    add("slip",3,{"receipt","card","access","bin"},L("Como o 0471 foi parar lá?","Why was 0471 in the bin?"),
+        L("É meu cartão. Talvez eu tenha dado o recibo a alguém… não, espere.","That's my card. Maybe I gave the receipt to someone… no, wait."),
+        L("Entrei, sim. Usei a B-2. Joguei o recibo no cesto por hábito.","Yes, I went in. I used B-2. I tossed the slip into the bin out of habit."))
+    add("minute",2,{"clock","map","round"},L("Dava para voltar às 23h21?","Could you return at 23:21?"),
+        L("Não. Saí da garagem às 23h25. No caminho passei por Caio. Ele esfregava o punho.","No. I left the garage at 23:25. I passed Caio on my way back. He was rubbing his cuff."),nil,{3})
+    add("paint",3,{"minute","phone","lock"},L("Que tinta era aquela?","What paint was it?"),
+        L("Verde. Peguei na capa. Tentei lavar o punho e a fita da chave juntos.","Green. It came off the cover. I tried washing my cuff and the key ribbon together."))
+    add("knot",2,{"paint","spare+"},L("A fita ainda estava no aro?","Was the ribbon still attached?"),
+        L("Estava. Tinha um fiapo verde preso no nó novo. Guardei a fita na gaveta da portaria.","Yes. A green fleck was caught in the new knot. I put the ribbon in the gatehouse drawer."))
+    add("route",3,{"linen","cart+","slip+","radio+","cord"},L("O que levou no carrinho 6?","What did you move in cart 6?"),
+        L("Um livro verde chama atenção no corredor. Sob as toalhas ninguém olha.","A green ledger stands out in the corridor. Nobody looks under the towels."),
+        L("Abri o compartimento com a chave do escritório. Deixei o livro lá dentro e levei o carrinho até a lavanderia.","I opened the compartment with the office key. I left the ledger inside and wheeled the cart to the laundry."))
+    add("tray",2,{"route+","wheel"},L("O que havia sob a bandeja?","What was under the tray?"),
+        L("Estava lacrada quando cheguei. A perícia acabou de abrir. É o livro do hotel, com duas folhas dobradas.","It was sealed when I arrived. The examiners just opened it. The hotel ledger was inside, two pages folded over."))
+    add("end",3,{"tray","money","knot"},L("Por que esconder a capa e as folhas?","Why hide the whole ledger?"),
+        L("Cada página tem número. Se arrancasse duas, a auditoria perceberia. Achei que sem o livro culpariam a troca de turno.","Each page is numbered. Two missing pages would stand out. I thought a missing book would be blamed on the shift change."))
+    return rows
 end
 </ProtectedString>
           </Properties>
@@ -1433,6 +1569,166 @@ return function(model,id)
         end
         for _,v in ipairs(parts) do v.part.CFrame=head.CFrame*v.cf end
     end
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX115">
+          <Properties>
+            <string name="Name">Investigation</string>
+            <ProtectedString name="Source">-- Per-player, per-case knowledge. A line is committed only after it is displayed.
+return function(L,rows,docs)
+    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows}
+    local names={docs[3][1][1],docs[3][2][1],docs[3][3][1]}
+    function db:ready(row)
+        for _,key in ipairs(row.needs) do if not self.known[key] then return false end end
+        return true
+    end
+    function db:options(i)
+        local result={}
+        for _,r in ipairs(rows) do
+            if r.who==i and self:ready(r) and not self.known[r.id] then
+                result[#result+1]={row=r,press=false}
+            end
+        end
+        for _,r in ipairs(rows) do
+            if r.who==i and r.p and self.known[r.id] and not self.known[r.id.."+"] then
+                result[#result+1]={row=r,press=true}
+            end
+        end
+        return result
+    end
+    function db:record(key,subjects,title,body)
+        if self.known[key] then return false end
+        local before={}
+        for _,r in ipairs(rows) do before[r.id]=self:ready(r) end
+        self.known[key]=true self.version=self.version+1 self.latest=subjects[1]
+        local note={title=title,body=body,key=key}
+        for _,i in ipairs(subjects) do table.insert(self.notes[i],1,note) end
+        table.insert(self.queue,note)
+        for _,r in ipairs(rows) do
+            if not before[r.id] and self:ready(r) then return true end
+        end
+        return false
+    end
+    function db:answer(r,press)
+        if not self:ready(r) then return false end
+        if press and not (r.p and self.known[r.id]) then return false end
+        local who={r.who}
+        for _,id in ipairs(r.others) do who[#who+1]=id end
+        local title=names[r.who]..(press and L(" • Pressão"," • Pressed") or "")
+        return self:record(r.id..(press and "+" or ""),who,title,r.q.."\n“"..(press and r.p or r.a).."”")
+    end
+    local tags={shelf={4,1,2},lock={4},receipt={4},clock={4,1,2},phone={3},card={4,1,2,3},map={4},lia={1},rui={2},caio={3}}
+    function db:read(i,j)
+        local page=docs[i][j]
+        local id=page[2]
+        if self.known[id] then return end
+        local extra=({receipt=" • 23:12 / 0471",clock=" • B-2 23:21:08 – 23:22:51"})[id] or ""
+        return self:record(id,tags[id],L("Arquivo • ","File • ")..page[1],page[3]..extra.."\n"..page[4].."\n"..page[5])
+    end
+    return db
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX116">
+          <Properties>
+            <string name="Name">Notebook</string>
+            <ProtectedString name="Source">-- One sheet per source, newest first. Tabs never list undiscovered clues.
+local rgb=Color3.fromHex
+local U=UDim2.fromScale
+return function(gui,L,db,widget)
+    local book={open=false}
+    local open=widget(true,.82,.939,.29,.074)
+    open.Text=L("CADERNO","NOTES") open.Name="Notebook"
+    local panel=Instance.new("TextButton",gui)
+    panel.Text="" panel.Size=U(1,1) panel.Visible=false panel.ZIndex=50
+    panel.BackgroundColor3=rgb("101417") panel.BackgroundTransparency=.23 panel.AutoButtonColor=false
+    local paper=Instance.new("Frame",panel)
+    paper.AnchorPoint=Vector2.new(.5,.5) paper.Position=U(.5,.5)
+    paper.Size=U(.9,.83) paper.BackgroundColor3=rgb("f4e8cc") paper.BorderSizePixel=0
+    Instance.new("UISizeConstraint",paper).MaxSize=Vector2.new(656,690)
+    local function strip(x,y,w,h,col)
+        local o=Instance.new("Frame",paper)
+        o.Position=U(x,y) o.Size=U(w,h) o.BackgroundColor3=rgb(col) o.BorderSizePixel=0
+    end
+    strip(0,0,.026,1,"723d30") strip(.061,0,.003,1,"d19987")
+    strip(.075,.289,.89,.003,"c9b793")
+    local function item(isButton,x,y,w,h,label)
+        local o=widget(isButton,x,y,w,h)
+        o.Parent=paper o.Visible=true o.Text=label
+        o.TextColor3=rgb("252c33") o.BackgroundColor3=rgb("e2cca1")
+        if not isButton then o.BackgroundTransparency=1 end
+        return o
+    end
+    local tabs,section,index={},4,1
+    local heading=item(false,.455,.067,.75,.092,L("HOTEL ÍRIS   /   NOTAS","IRIS HOTEL   /   NOTES"))
+    heading.Font=Enum.Font.Code heading.TextXAlignment=Enum.TextXAlignment.Left
+    local close=item(true,.903,.067,.125,.09,"×")
+    local source=item(false,.52,.353,.91,.1,"")
+    source.TextColor3=rgb("903b2d")
+    local body=item(false,.52,.605,.91,.416,"")
+    body.Font=Enum.Font.Gotham body.TextXAlignment=Enum.TextXAlignment.Left
+    body.TextYAlignment=Enum.TextYAlignment.Top
+    local prev=item(true,.19,.903,.22,.115,"‹")
+    local nextPage=item(true,.847,.903,.22,.115,"›")
+    local count=item(false,.52,.903,.41,.11,"")
+    local function refresh()
+        local list=db.notes[section]
+        local note=list[index]
+        source.Text=note and note.title or L("Sem anotações","No notes")
+        body.Text=note and note.body or L("Examine documentos e ouça os depoimentos.","Examine documents and listen to testimony.")
+        count.Text=note and (index.." / "..#list) or ""
+        prev.Visible=index&gt;1 nextPage.Visible=index&lt;#list
+        for n,o in ipairs(tabs) do
+            o.BackgroundColor3=rgb(section==n and "334b4b" or "e2cca1")
+            o.TextColor3=rgb(section==n and "fff0cd" or "30291e")
+        end
+    end
+    for n,label in ipairs({"Lia","Rui","Caio",L("Caso","Case")}) do
+        local tab=item(true,.183+(n-1)*.224,.201,.213,.12,label)
+        tabs[n]=tab
+        tab.Activated:Connect(function() section=n index=1 refresh() end)
+    end
+    prev.Activated:Connect(function() index=math.max(1,index-1) refresh() end)
+    nextPage.Activated:Connect(function() index=math.min(index+1,#db.notes[section]) refresh() end)
+    close.Activated:Connect(function() book.open=false panel.Visible=false end)
+    local current
+    open.Activated:Connect(function()
+        if not open.Visible then return end
+        section=current or db.latest or section index=1 book.open=true panel.Visible=true refresh()
+    end)
+    local sound=Instance.new("Sound",gui)
+    sound.Name="PenOnPaper" sound.SoundId="rbxassetid://9117286784" sound.Volume=.35
+    local backup=Instance.new("Sound",gui)
+    backup.SoundId="rbxassetid://9117277530" backup.Volume=.3
+    task.spawn(function()
+        pcall(function() game:GetService("ContentProvider"):PreloadAsync({sound,backup}) end)
+    end)
+    local toast=widget(false,.5,.94,.61,.075,L("Caderno • Novas anotações","Notebook • New notes"))
+    toast.BackgroundColor3=rgb("f3dfaf") toast.TextColor3=rgb("38291d") toast.ZIndex=45
+    local tick,playing=0,nil
+    function book:update(dt,enabled,who,inTalk)
+        current=who
+        open.Visible=enabled and not self.open
+        open.Position=U(inTalk and .83 or .824,.906)
+        tick=math.max(0,tick-dt)
+        if tick==0 and #db.queue&gt;0 and not self.open then
+            table.remove(db.queue,1)
+            tick=1.65
+            local clip=(sound.IsLoaded or not backup.IsLoaded) and sound or backup
+            playing=clip clip:Stop() clip:Play()
+        end
+        if tick&lt;.86 and playing then playing:Stop() playing=nil end
+        toast.Visible=tick&gt;.06 and not self.open
+        if toast.Visible then
+            -- Separate notification band, clear of page and dialogue controls.
+            toast.Position=U(.5,.973)
+            toast.Size=U(.62,.05)
+        end
+    end
+    return book
 end
 </ProtectedString>
           </Properties>

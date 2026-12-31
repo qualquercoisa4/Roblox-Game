@@ -13,7 +13,7 @@ local function intersect(ray,cf)
     if math.abs(d.Z)<.0001 or o.Z*d.Z>=0 then return end
     return o-d*(o.Z/d.Z)
 end
-return function(room,files,L,cast)
+return function(room,files,L,cast,db)
     local data=require(script.Parent.Case)(L)
     local sheets={}
     local function flat(i,height)
@@ -86,7 +86,9 @@ return function(room,files,L,cast)
         local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
         local lift=ease((t-.45)/.55)
         leaf.CFrame=extracted:Lerp(held,lift)*A(0,0,.09*math.sin(pi*lift))
-        if t==1 then dir=0 elseif t==0 then
+        if t==1 then
+            if dir==1 then db:read(active,index) end
+            dir=0 elseif t==0 then
             dir=0 leaf=nil zoom=0
             if pending then pick(active,pending) pending=nil end
         end

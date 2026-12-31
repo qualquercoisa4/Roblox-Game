@@ -6,7 +6,8 @@ local function new()return obj end
 obj.Lerp=new
 Vector3={new=new} CFrame={new=new,lookAt=new,Angles=new}
 Vector2=Vector3 UDim2={fromScale=new,fromOffset=new} UDim=Vector3 Color3={fromHex=new}
-Enum={Font={}}
+Enum={Font={},TextXAlignment={},TextYAlignment={}}
+task={spawn=new}
 local btn,labels={},{}
 Instance={new=function(t)
  local b=setmetatable({Activated={Connect=function(self,f)self.f=f end}},{__index=obj})
@@ -20,15 +21,37 @@ require=function(k)
  return dofile("src/client/"..k..".lua")
 end
 local a={pose=new,model={Head={Position=obj}}}
-local update=require("Interview")({}, {}, {a,a,a}, function(x,y)return x end)
+local function L(x,y) return x end
+local db=require("Investigation")(L,require("Lines")(L),require("Case")(L))
+local update=require("Interview")({}, {}, {a,a,a},L,db)
 local camera={ViewportSize={X=390,Y=844},WorldToViewportPoint=new}
 local function frames(n)for i=1,n do update(1/30,camera,i/30,new,false) end end
 local function click(i)assert(btn[i].Visible,i) btn[i].Activated.f() frames(2) end
-frames(1) click(1) frames(185)
-for i=1,3 do
- click(i+3) frames(14) click(2) click(i+3) frames(14) click(3) frames(320)
- for j=7,10 do click(j) frames(140) assert(labels[1].Text~="") end
- click(2)
+local function byText(t)
+ for i,b in ipairs(btn) do if b.Text==t and b.Visible then click(i) return end end
+ error("No button "..t)
 end
-click(2) assert(btn[1].Visible)
-print("3 interviews, 12 answers, cancel and return OK")
+frames(1)
+byText("CADERNO") byText("Lia") byText("×")
+click(1) frames(185)
+local function choose(i)
+ -- Three hit targets immediately precede the four question slots.
+ click(#btn-7+i) frames(14) click(2)
+ click(#btn-7+i) frames(14) click(3) frames(320)
+end
+choose(1)
+assert(db.known.lia)
+byText("O que aconteceu no balcão?")
+assert(not db.known.desk)
+frames(180) assert(db.known.desk)
+byText("Pressionar • O que aconteceu no balcão?")
+frames(180) assert(db.known["desk+"])
+byText("CADERNO") byText("›") byText("‹") byText("×")
+click(2) choose(2)
+byText("!  Qual carrinho faz barulho?")
+frames(180) assert(db.known.cart)
+click(2) choose(3)
+byText("Onde estava às 23h21?")
+frames(180) assert(db.known.laundry)
+click(2) click(2) assert(btn[1].Visible)
+print("Interview, notebook and follow-up OK")

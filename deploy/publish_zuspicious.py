@@ -8,7 +8,7 @@ BLOCKED_PLACES = {106517157314333, 130653778869946, 132722897772613}
 BLOCKED_UNIVERSES = {10787517308}
 KEY = os.environ.get("ROBLOX_API_KEY", "").strip()
 if os.environ.get("GITHUB_REF") != BRANCH:
-    raise SystemExit("Refusing non-ZAVOLUTION branch")
+    raise SystemExit("Refusing non-Zuspicious branch")
 if PLACE in BLOCKED_PLACES or UNIVERSE in BLOCKED_UNIVERSES:
     raise SystemExit("Refusing Blank Wilds")
 if not KEY:
@@ -19,7 +19,7 @@ def api(path, method="GET", data=None, auth=True):
     if auth:
         headers["x-api-key"] = KEY
     if data is not None:
-        headers["Content-Type"] = "application/octet-stream"
+        headers["Content-Type"] = "application/json" if method=="PATCH" else "application/octet-stream"
     request = urllib.request.Request("https://apis.roblox.com" + path, method=method, data=data, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
@@ -30,12 +30,24 @@ def api(path, method="GET", data=None, auth=True):
 mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
 if int(mapping["universeId"]) != UNIVERSE:
     raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
-subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "ZAVOLUTION.rbxl"], check=True)
-result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("ZAVOLUTION.rbxl").read_bytes())
+subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "Zuspicious.rbxl"], check=True)
+result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("Zuspicious.rbxl").read_bytes())
 if "versionNumber" not in result:
     raise SystemExit("Roblox did not confirm publication")
-message = f"ZAVOLUTION published to place {PLACE}, universe {UNIVERSE}, version {result['versionNumber']}"
+message = f"Zuspicious published to place {PLACE}, universe {UNIVERSE}, version {result['versionNumber']}"
 print(message)
 if os.environ.get("GITHUB_STEP_SUMMARY"):
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         summary.write(message + "\n")
+
+# Read the current display field and change only the requested name.
+route=f"/cloud/v2/universes/{UNIVERSE}"
+obj=api(route)
+field="displayName" if "displayName" in obj else "name"
+print("Universe name field",field,obj.get(field))
+if obj.get(field)!="Zuspicious":
+    if field not in obj or str(obj[field]).startswith("universes/"):
+        raise SystemExit("No editable universe name found")
+    api(route+"?updateMask="+field,method="PATCH",data=json.dumps({field:"Zuspicious"}).encode())
+if api(route).get(field)!="Zuspicious": raise SystemExit("Rename not verified")
+print("Verified public title Zuspicious")

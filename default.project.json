@@ -1,49 +1,5 @@
-{
-  "name": "ZAVOLUTION",
-  "tree": {
-    "$className": "DataModel",
-    "ServerScriptService": {
-      "$className": "ServerScriptService",
-      "ZavolutionServer": {
-        "$path": "src/server"
-      }
-    },
-    "StarterPlayer": {
-      "$className": "StarterPlayer",
-      "StarterPlayerScripts": {
-        "$className": "StarterPlayerScripts",
-        "Zavolution": {
-          "$path": "src/client"
-        }
-      }
-    },
-    "Workspace": {
-      "$className": "Workspace",
-      "$properties": {
-        "Gravity": 0
-      }
-    },
-    "Lighting": {
-      "$className": "Lighting",
-      "$properties": {
-        "Brightness": 0,
-        "Ambient": [
-          0,
-          0,
-          0
-        ],
-        "OutdoorAmbient": [
-          0,
-          0,
-          0
-        ]
-      }
-    },
-    "ReplicatedStorage": {
-      "$className": "ReplicatedStorage",
-      "Economy": {
-        "$path": "src/shared/Economy.lua"
-      }
-    }
-  }
-}
+{"name":"Zuspicious","tree":{"$className":"DataModel",
+"Workspace":{"$className":"Workspace","$properties":{"Gravity":196.2}},
+"Lighting":{"$className":"Lighting","$properties":{"Brightness":0}},
+"StarterPlayer":{"$className":"StarterPlayer","StarterPlayerScripts":{"$className":"StarterPlayerScripts","Zuspicious":{"$path":"src/client"}}},
+"ServerScriptService":{"$className":"ServerScriptService","Office":{"$path":"src/server"}}}}

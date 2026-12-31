@@ -1,17 +1,17 @@
-name: ZAVOLUTION — build and publish
+name: Zuspicious — build and publish
 on:
   push:
     branches: [zavolution]
     paths:
       - 'default.project.json'
       - 'src/**'
-      - 'deploy/publish_zavolution.py'
-      - '.github/workflows/publish-zavolution.yml'
+      - 'deploy/publish_zuspicious.py'
+      - '.github/workflows/publish-zuspicious.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: zavolution-only
+  group: zuspicious-only
   cancel-in-progress: false
 jobs:
   publish:
@@ -51,13 +51,14 @@ jobs:
           curl -fsSL --retry 3 https://github.com/rojo-rbx/rojo/releases/download/v7.7.0/rojo-7.7.0-linux-x86_64.zip -o /tmp/rojo.zip
           unzip -q /tmp/rojo.zip -d /tmp/rojo-bin
           chmod +x /tmp/rojo-bin/rojo
-      - name: Publish verified ZAVOLUTION place
+      - name: Publish verified Zuspicious place
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-        run: python3 deploy/publish_zavolution.py
+        run: python3 deploy/publish_zuspicious.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ZAVOLUTION-place
-          path: ZAVOLUTION.rbxl
+          name: Zuspicious-place
+          path: Zuspicious.rbxl
           if-no-files-found: ignore
+

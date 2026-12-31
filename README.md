@@ -1,16 +1,9 @@
-# ZAVOLUTION — Mar primordial
+# Zuspicious
 
-[Experiência no Roblox](https://www.roblox.com/games/89716374545148/ZAVOLUTION) · branch `zavolution`
+[Experiência](https://www.roblox.com/games/89716374545148/Zuspicious) · [Creator Hub](https://create.roblox.com/dashboard/creations/experiences/10328429479/overview)
 
-Segure a tela, o botão do mouse ou espaço para comer. A cada 15 coletas manuais, uma vale cinco vezes o normal. As pérolas bônus aparecem durante sete segundos. A primeira melhoria custa oito unidades de biomassa. Absorção aumenta o ganho por toque, Colônia automatiza a coleta e Metabolismo multiplica os dois ganhos. MAX compra todos os níveis acessíveis da melhoria escolhida.
+A cena é local. O cliente carrega um modelo a partir do ID do jogador e usa o tipo de rig devolvido pelo Roblox. Reaproveita as partes do corpo, cor da pele, roupa clássica e cabelo. A cabeça, expressão, chapéu e adereços são específicos da cena. A pose é normalizada para a cadeira e usa peças complementares no R6. Um detetive padrão cobre atrasos ou falhas de carregamento do avatar.
 
-O total coletado na linhagem define a forma. Gastar não reduz esse total. Cada etapa multiplica a produção por 1,35. As formas aquáticas são uma fantasia de evolução, sem pretensão de representar uma árvore filogenética. Ao atingir 100 milhões, o jogador pode renascer. A confirmação reinicia forma, saldo, contador e melhorias. O multiplicador de DNA cresce permanentemente em uma unidade por renascimento.
+Play inicia um plano de 3,85 segundos até a mesa. Abra as três pastas para ler os registros do primeiro caso. Ainda não há sistema de interrogatório ou solução.
 
-## Implementação
-
-- `src/client/Incremental.lua` controla a nova partida após a abertura. Os módulos da simulação anterior continuam no repositório, inativos.
-- `src/shared/Economy.lua` contém a curva de progressão e os cálculos usados pelo servidor e pela prévia de compras.
-- `src/server/init.server.lua` valida ações e mantém um perfil por usuário em ZavolutionIncrementalV1. A produção automática offline paga 25% da taxa da forma salva por até duas horas. Em caso de falha de leitura, uma sessão temporária sinalizada não sobrescreve o perfil. A produção automática online começa ao entrar na fase jogável.
-- `node art/spectral.cjs --fauna` gera a imagem das quatro formas aquáticas avançadas. Os IDs de imagem estão em Optics.lua.
-
-Abra ZAVOLUTION.rbxlx no Studio ou use Rojo com default.project.json. A publicação utiliza Rojo. Execute `texlua tests/incremental.lua`, `texlua tests/incremental_client.lua`, `texlua tests/incremental_server.lua` e `texlua tests/flight.lua` a partir da raiz. Os testes locais simulam os serviços, sem acesso a dados reais.
+Para testar, abra Zuspicious.rbxlx no Studio ou gere a experiência com Rojo a partir de default.project.json. Rode texlua tests/shot.lua para conferir o movimento da câmera. A publicação continua restrita ao mesmo lugar na branch histórica zavolution. O jogo não lê nem grava os perfis antigos.

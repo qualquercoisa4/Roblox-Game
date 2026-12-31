@@ -49,6 +49,7 @@ local V,C=Vector3.new,CFrame.new
 local rgb=Color3.fromHex
 local gui=Instance.new("ScreenGui")
 gui.Name="Zuspicious"
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=40
 gui.Parent=player:WaitForChild("PlayerGui")
 local function node(class,parent,z,bg)
@@ -127,7 +128,7 @@ local time,t=0,0
 local cast={}
 local portraits=require(script:WaitForChild("Portrait"))
 local build=require(script:WaitForChild("Cast"))
-local read,disconnect,busy,scene,pose
+local read,disconnect,busy,scene,pose,openFolder
 local loaded=false
 local alive=true
 local loading=place(label(menu,4,L("PREPARANDO O CASO…","PREPARING THE CASE…"),code,"f4e0bd",18),.5,.79,.84,.15)
@@ -161,8 +162,8 @@ task.spawn(function()
     while alive and not (pose and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
     if not alive then return end
     local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
-    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
-    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db)
+    read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
+    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db,openFolder)
     loading.Visible=false loaded=true
 end)
 play.Activated:Connect(function()
@@ -558,7 +559,7 @@ return function(room,files,L,cast,db)
         local size=cam.ViewportSize
         local ratio=size.X/size.Y
         local magnify=math.min(zoom,1)
-        local height=math.max(2.40-1.05*magnify,(1.81-.19*magnify)/ratio)
+        local height=math.max(2.62-1.27*magnify,(1.81-.19*magnify)/ratio)
         local dist=height/(2*math.tan(math.rad(cam.FieldOfView/2)))
         local offset=(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
         local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
@@ -571,7 +572,10 @@ return function(room,files,L,cast,db)
             if pending then pick(active,pending) pending=nil end
         end
     end
-    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end
+    local function openFolder(i)
+        if camera and not leaf and dir==0 and sheets[i] then pick(i,1) end
+    end
+    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end,openFolder
 end
 </ProtectedString>
           </Properties>
@@ -698,10 +702,13 @@ end
             <string name="Name">Cast</string>
             <ProtectedString name="Source">local players=game:GetService("Players")
 local C,V=CFrame.new,Vector3.new
+-- Torso, right/left arm, right/left leg. Standard segmented avatar packages.
+local woman={86499666,86499698,86499716,86499753,86499793}
+local man={86500008,86500036,86500054,86500064,86500078}
 local specs={
-    {"Lia Prado","bd805c",144076759,129458426,.96},
-    {"Rui Alves","774531",855776103,855782781,1.05},
-    {"Caio Luz","f0c095",855766176,855781078,1},
+    {"Lia Prado","bd805c",woman,15824170930,.99,.87,.68},
+    {"Rui Alves","774531",man,295456068,1.05,1,.12},
+    {"Caio Luz","f0c095",man,376548738,1.02,.89,.73},
 }
 local function build(desc)
     return players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15)
@@ -728,27 +735,48 @@ return function(room,i)
     local d=Instance.new("HumanoidDescription")
     if not spec then return build(d) end
     d.HeightScale=spec[5]
-    d.Shirt=spec[3] d.Pants=spec[4]
+    d.WidthScale=spec[6] d.DepthScale=spec[6]
+    d.BodyTypeScale=.82 d.ProportionScale=spec[7] d.HeadScale=.96
+    d.Head=10638267973
+    d.HairAccessory=tostring(spec[4])
+    for n,key in ipairs({"Torso","RightArm","LeftArm","LeftLeg","RightLeg"}) do
+        d[key]=spec[3][n]
+    end
     for _,name in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg"}) do
         d[name.."Color"]=Color3.fromHex(spec[2])
     end
+    local wardrobe=require(script.Parent.Wardrobe)
+    wardrobe.describe(d,i)
     local ok,m=pcall(build,d)
+    if ok and not m:FindFirstChildOfClass("Accessory") then
+        m:Destroy()
+        ok,m=false,"Missing hair"
+    end
     if not ok then
-        d.Shirt=0 d.Pants=0
-        m=build(d)
+        warn("Retrying case avatar with standard hair",spec[1],m)
+        d.HairAccessory=i==1 and "636977107" or "376548738"
+        ok,m=pcall(build,d)
+        if not ok then
+            d.Head=0
+            ok,m=pcall(build,d)
+            if not ok then
+                d.HairAccessory=""
+                m=build(d)
+            end
+        end
     end
     m.Name=spec[1]
-    require(script.Parent.Wardrobe)(m,i)
+    wardrobe.fit(m,i)
     local pose=require(script.Parent.Rig)(m,i)
     m.Parent=room
     pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
     local express=require(script.Parent.Expression)(m,i)
-    express(0,0,0)
+    express(0,0,nil,1)
     local photo=portrait(m)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({m,photo}) end) end)
-    return {model=m,pose=function(base,t,sit,walk,shock,study,talk)
-        pose(base,t,sit,walk,shock,study,talk)
-        express(t,shock,talk)
+    return {model=m,pose=function(base,t,sit,walk,shock,study,performance,dt)
+        local v=express(t,shock,performance,dt)
+        pose(base,t,sit,walk,shock,study,v.mouth,v)
     end,photo=photo}
 end
 </ProtectedString>
@@ -783,19 +811,27 @@ local function path(nodes,t)
     local last=nodes[#nodes][2]
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
-return function(gui,room,cast,L,db)
+return function(gui,room,cast,L,db,openFolder)
     local wing=require(script.Parent.Wing)(room)
     local profiles=require(script.Parent.Case)(L)[3]
+    local Delivery=require(script.Parent.Delivery)
+    local layoutFor=require(script.Parent.Layout)
+    local layout,vw,vh
+    local function place(o,r)
+        local x,y,w,h=table.unpack(r)
+        o.Position=UDim2.fromOffset(x+w/2,y+h/2)
+        o.Size=UDim2.fromOffset(w,h)
+    end
     local state,elapsed,chosen="desk",0,1
     local profile,selectedPath
-    local function widget(button,x,y,w,h)
+    local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
         b.Size=UDim2.fromScale(w,h) b.Position=UDim2.fromScale(x,y)
         b.BackgroundColor3=Color3.fromHex(button and "e9c996" or "121c20")
         b.TextColor3=Color3.fromHex(button and "231e18" or "fbe9cf")
-        b.Font=Enum.Font.GothamBold b.TextScaled=true b.TextWrapped=true
-        b.BorderSizePixel=0 b.Visible=false b.Text="" b.Parent=gui
+        b.ZIndex=5 b.Font=Enum.Font.GothamBold b.TextScaled=true b.TextWrapped=true
+        b.BorderSizePixel=0 b.Visible=false b.Text=label or "" b.Parent=gui
         Instance.new("UICorner",b).CornerRadius=UDim.new(0,5)
         local pad=Instance.new("UIPadding",b)
         pad.PaddingLeft=UDim.new(.035,0) pad.PaddingRight=pad.PaddingLeft
@@ -806,17 +842,43 @@ return function(gui,room,cast,L,db)
     local go=widget(true,.337,.906,.59,.074)
     local back=widget(true,.19,.906,.32,.074)
     local confirm=widget(true,.75,.906,.44,.074)
-    local speech=widget(false,.5,.621,.9,.127)
+    local speech=widget(true,0,0,1,1)
+    speech.BackgroundColor3=Color3.fromHex("121c20") speech.TextColor3=Color3.fromHex("fff1d4")
+    speech.TextXAlignment=Enum.TextXAlignment.Left speech.Font=Enum.Font.GothamMedium
+    speech.AutoButtonColor=false
+    local speechPad=speech:FindFirstChildOfClass("UIPadding")
+    speechPad.PaddingRight=UDim.new(0,33)
     local hits,questions={},{}
     local voice=Instance.new("Sound",gui)
     voice.SoundId="rbxasset://sounds/electronicpingshort.wav"
     voice.Volume=.16
-    local sentence,stamp,shown="",0,0
-    local function say(text)
-        text=profiles[chosen][1].."  •  "..text
-        sentence=text stamp=elapsed shown=0 speech.Text=text speech.MaxVisibleGraphemes=0
+    local sigh=Instance.new("Sound",gui)
+    sigh.SoundId="rbxassetid://9113585393" sigh.Volume=.26
+    task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({sigh}) end) end)
+    local line,skip,performance
+    local function say(text,style)
+        voice:Stop() sigh:Stop()
+        skip=false
+        local prefix=profiles[chosen][1].."  •  "
+        line=Delivery.start(text,style)
+        line.prefix=utf8.len(prefix)
+        speech.Text=prefix..text
+        speech.MaxVisibleGraphemes=line.prefix
     end
-    local notebook=require(script.Parent.Notebook)(gui,L,db,widget)
+    speech.Activated:Connect(function() if state=="talk" and line then skip=true end end)
+    local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
+    local folderButtons={}
+    for i,title in ipairs({L("Perícia","Forensics"),L("Registros","Records"),L("Fichas","Profiles")}) do
+        local b=widget(true,0,0,1,1,title)
+        b.BackgroundColor3=Color3.fromHex("c8ded1")
+        b.Activated:Connect(function()
+            if state=="desk" and notebook.open then
+                notebook:close()
+                openFolder(i)
+            end
+        end)
+        folderButtons[i]=b
+    end
     local bang=widget(false,.937,.565,.061,.059,"!")
     bang.BackgroundColor3=Color3.fromHex("f1bb52") bang.TextColor3=Color3.fromHex("372311")
     bang.ZIndex=7
@@ -835,15 +897,18 @@ return function(gui,room,cast,L,db)
                 q.BackgroundColor3=Color3.fromHex(opt.press and "c8ded1" or "e9c996")
             end
         end
-        more.Visible=state=="talk" and #choices&gt;4 and not pending
-        more.Text=page.." / "..math.ceil(#choices/4).."  ›"
+        more.Visible=state=="talk" and (pending~=nil or #choices&gt;4)
+        more.Text=pending and L("Mostrar tudo","Show all") or page.." / "..math.ceil(#choices/4).."  ›"
     end
     more.Activated:Connect(function()
-        if notebook.open or pending or state~="talk" or #choices&lt;=4 then return end
+        if pending then skip=true return end
+        if state~="talk" or #choices&lt;=4 then return end
         page=page%math.ceil(#choices/4)+1 list()
     end)
     local function switch(nextState)
         if profile then profile:Destroy() profile=nil end
+        notebook:close()
+        line=nil performance=nil sigh:Stop()
         state=nextState elapsed=0
         pending=nil unlocked=false page=1
         if state=="wait" then
@@ -863,7 +928,7 @@ return function(gui,room,cast,L,db)
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
             list()
-            say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen])
+            say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
     go.Text=L("VER SUSPEITOS   →","VIEW SUSPECTS   →")
@@ -871,28 +936,32 @@ return function(gui,room,cast,L,db)
     confirm.Text=L("INTERROGAR   →","QUESTION   →")
     confirm.Activated:Connect(function() if state=="file" then switch("escort") end end)
     back.Activated:Connect(function()
-        if notebook.open or pending then return end
         if state=="wait" then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
         local b=widget(true,.5,.5,.2,.5)
-        local tag=widget(false,.5,.5,.2,.059,"")
+        local tag=widget(true,.5,.5,.2,.059,"")
+        tag.BackgroundColor3=Color3.fromHex("182329") tag.ZIndex=6
         tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
         b.BackgroundTransparency=1 b.AutoButtonColor=false hits[i]=b
-        b.Activated:Connect(function()
-            if state=="wait" and not notebook.open then chosen=i switch("file") end
-        end)
+        local function selectActor()
+            if state=="wait" then chosen=i switch("file") end
+        end
+        tag.Activated:Connect(selectActor)
+        b.Activated:Connect(selectActor)
     end
     for n=1,4 do
         local q=widget(true,n%2==1 and .27 or .73,n&lt;=2 and .733 or .817,.445,.076)
         questions[n]=q
         q.Activated:Connect(function()
-            if state~="talk" or pending or notebook.open or not q.Visible then return end
+            if state~="talk" or pending or not q.Visible then return end
             local opt=choices[(page-1)*4+n]
             if not opt then return end
             pending=opt unlocked=false
-            say(opt.press and opt.row.p or opt.row.a)
+            notebook:close()
+            local style=opt.row.acting
+            say(opt.press and opt.row.p or opt.row.a,opt.press and style.press or style.answer)
             list()
         end)
     end
@@ -924,13 +993,28 @@ return function(gui,room,cast,L,db)
         return C(20,0,z)*A(0,yaw,0),0,fold
     end
     return function(dt,cam,time,pose,busy)
-        if not notebook.open then elapsed=elapsed+dt end
+        elapsed=elapsed+dt
+        local w,h=cam.ViewportSize.X,cam.ViewportSize.Y
+        if vw~=w or vh~=h then
+            vw,vh=w,h layout=layoutFor(w,h)
+            place(go,layout.go) place(confirm,layout.confirm)
+            place(speech,layout.speech) place(more,layout.page) place(empty,layout.empty)
+            local r=layout.speech
+            place(bang,{r[1]+r[3]-29,r[2]+5,24,24})
+            for i,o in ipairs(questions) do place(o,layout["q"..i]) end
+            for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
+        end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        notebook:update(dt,not busy and (desk or wait or (talk and not pending)),talk and chosen or nil,talk)
-        go.Visible=desk and not busy and not notebook.open
-        back.Visible=wait or file or (talk and not pending)
-        back.Text=wait and L("← MESA","← DESK") or L("← VOLTAR","← BACK")
+        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout)
+        go.Visible=desk and not busy
+        for i,b in ipairs(folderButtons) do
+            b.Visible=desk and notebook.open
+            if b.Visible then place(b,layout["tag"..i]) end
+        end
+        place(back,talk and layout.returnBtn or layout.back)
+        back.Visible=wait or file or talk
+        back.Text=wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
         confirm.Visible=file and e&gt;.34
         if file and e&gt;.34 then db:read(3,chosen) end
         speech.Visible=talk
@@ -946,7 +1030,7 @@ return function(gui,room,cast,L,db)
         for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
         wing(desk and 0 or enter and ease((e-2.4)/.75) or 1,walk and ease((e-.94)/.72) or 0,talk or (walk and e&gt;=9.15))
-        if desk then return notebook.open end
+        if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
             cam.CFrame=CFrame.lookAt(eye,focus)
@@ -965,17 +1049,18 @@ return function(gui,room,cast,L,db)
             end
         elseif wait or file then
             base=C(13.5,0,0)
-            look(V(20,3.9,6),V(20,2.85,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
+            look(V(20,3.9,aspect&lt;.6 and 8.7 or 6),V(20,2.85,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
             for i,b in ipairs(hits) do
                 local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
                 local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))
                 local w=math.abs(edge.X-p.X)*2
-                local y=math.min(p.Y+w*.67,cam.ViewportSize.Y*.817)
-                labels[i].Position=UDim2.fromOffset(p.X,y)
-                b.Position=UDim2.fromOffset(p.X,p.Y) b.Size=UDim2.fromOffset(w,math.max(w*1.61,(y-p.Y)*2+30))
+                local bottom=math.min(layout.tag1[2]-6,p.Y+w*.85)
+                local top=math.max(0,p.Y-w*.85)
+                b.Position=UDim2.fromOffset(p.X,(bottom+top)/2)
+                b.Size=UDim2.fromOffset(w,math.max(1,bottom-top))
             end
             if file then
-                local h=math.max(3.04,1.81/aspect)
+                local h=math.max(3.27,1.81/aspect)
                 local dist=h/(2*math.tan(math.rad(cam.FieldOfView*.5)))
                 profile.CFrame=cam.CFrame*C(0,-h*(1-ease(e/.34))+.04*h,-dist)*A(0,pi,0)
             end
@@ -992,16 +1077,22 @@ return function(gui,room,cast,L,db)
             end
         else base=C(20,0,24.86) sit=1 end
         if pose then pose(time,1,base,sit,speed) end
-        local speaking=talk and not notebook.open and shown&lt;(utf8.len(sentence) or 0)
-        if speaking then
-            local n=math.min(utf8.len(sentence),math.floor((e-stamp)*32))
-            if math.floor(n/3)&gt;math.floor(shown/3) then
-                voice.PlaybackSpeed=({1.82,1.04,1.43})[chosen]+.09*math.sin(n)
-                voice.TimePosition=0 voice:Play()
+        if talk and line then
+            performance=Delivery.advance(line,dt,skip)
+            speech.MaxVisibleGraphemes=line.prefix+line.shown
+            if performance.exhale then
+                sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            shown=n speech.MaxVisibleGraphemes=n
-        else voice:Stop() end
-        if pending and shown&gt;=utf8.len(sentence) then finish() end
+            if performance.beep then
+                voice.PlaybackSpeed=({1.82,1.04,1.43})[chosen]+.09*math.sin(line.shown)
+                voice.TimePosition=0 voice:Play()
+            elseif performance.mouth==0 then voice:Stop() end
+            if performance.breath==0 or skip then sigh:Stop() end
+            if performance.done then
+                line=nil
+                if pending then finish() end
+            end
+        end
         for i,actor in ipairs(cast) do
             local pos
             local delay=e-3.23-i*.16
@@ -1016,16 +1107,17 @@ return function(gui,room,cast,L,db)
                 pos,step,seated=settle(pos,step,e-.89,6.5,-1)
                 shock=math.exp(-((e-.24)^2)/.032)+math.exp(-((e-9.33)^2)/.043)
             elseif chosen==i and talk then pos=C(20,0,15.14)*A(0,pi,0) seated=1 end
-            actor.pose(pos,time,seated,step,shock,0,(chosen==i and speaking) and 1 or 0)
+            actor.pose(pos,time,seated,step,shock,0,chosen==i and performance or nil,dt)
         end
         if talk or (walk and e&gt;=8.96) then
-            -- Frame the head at 31% of the viewport. Dialogue starts at 55.75%.
-            local head=cast[chosen].model.Head.Position
-            local h=math.max(6.65,2.72/aspect)
-            local fov=math.deg(2*math.atan(h/13))
-            local eye=V(20,4.92,21.64)
-            local pitch=math.atan((head.Y-4.92)/6.5)-math.atan(.19*h/6.5)
-            look(eye,V(20,4.92+6.5*math.tan(pitch),15.14),fov)
+            -- Keep dialogue to the right on short landscape screens.
+            local wide=layout.wide
+            local height=wide and 5.55 or math.max(7.7,2.72/aspect)
+            local fov=math.deg(2*math.atan(height/13))
+            local x=wide and 20+.28*aspect*height or 20
+            local eye=V(x,4.92,21.64)
+            local pitch=math.atan((4.43-4.92)/6.5)-math.atan((wide and .09 or .19)*height/6.5)
+            look(eye,V(x,4.92+6.5*math.tan(pitch),15.14),fov)
         end
         if enter and e&gt;5.8 then switch("wait")
         elseif walk and e&gt;10.12 then switch("talk") end
@@ -1038,93 +1130,124 @@ end
         <Item class="ModuleScript" referent="RBX108">
           <Properties>
             <string name="Name">Lines</string>
-            <ProtectedString name="Source">-- id, speaker, prerequisites, question, testimony, optional follow-up, other subjects
+            <ProtectedString name="Source">-- id, speaker, prerequisites, acting (answer/press), question, testimony, optional follow-up, other subjects
 return function(L)
     local rows={}
-    local function add(id,who,needs,q,a,p,others)
-        rows[#rows+1]={id=id,who=who,needs=needs,q=q,a=a,p=p,others=others or {}}
+    local function add(id,who,needs,acting,q,a,p,others)
+        rows[#rows+1]={id=id,who=who,acting=acting,needs=needs,q=q,a=a,p=p,others=others or {}}
     end
-    add("desk",1,{},L("O que aconteceu no balcão?","What happened at reception?"),
+    add("desk",1,{},{answer={emotion="cautious"},press={emotion="anxious"}},
+        L("O que aconteceu no balcão?","What happened at reception?"),
         L("O casal do 302 pediu outro quarto. Enquanto eu procurava a reserva, ouvi o elevador de serviço.","Room 302 wanted to move. While looking up the booking I heard the service lift."),
         L("Ele estava desligado. Confundi o barulho com as rodas do carrinho de toalhas. Uma delas chia.","It was out of order. It must have been the linen cart. One wheel squeaks."))
-    add("report",1,{},L("Quem descobriu o furto?","Who noticed the theft?"),
+    add("report",1,{},{answer={emotion="anxious"},press={emotion="weary",sigh=true}},
+        L("Quem descobriu o furto?","Who noticed the theft?"),
         L("Rui voltou pálido às 23h26. Pediu que eu esperasse antes de chamar a polícia.","Rui came back pale at 23:26. He asked me to wait before calling the police."),
         L("Foram seis minutos. Ele procurou uma coisa no bolso do casaco e depois foi ao corredor.","Six minutes. He felt around in his coat pocket, then went into the hall."),{2})
-    add("book",1,{},L("Quem usa o livro de visitas?","Who uses the ledger?"),
+    add("book",1,{},{answer={emotion="calm"},press={emotion="cautious"}},
+        L("Quem usa o livro de visitas?","Who uses the ledger?"),
         L("Eu registro as diárias em dinheiro. O gerente assina a folha no fim do turno.","I enter cash payments. The manager signs the page at the end of each shift."),
         L("Ontem Caio me pediu que deixasse duas linhas em branco. Achei que fossem reservas de última hora.","Yesterday Caio asked me to leave two lines blank. I assumed they were late bookings."),{3})
-    add("round",2,{},L("Descreva sua ronda.","Walk me through your patrol."),
+    add("round",2,{},{answer={emotion="calm"},press={emotion="firm"}},
+        L("Descreva sua ronda.","Walk me through your patrol."),
         L("Às 23h17 o livro estava lá. Desci para verificar um alarme na garagem.","The ledger was there at 23:17. I went down to check a garage alarm."),
         L("O painel não acendeu. Foi um aviso pelo rádio. A pessoa usou o código antigo, sete curto.","The panel never lit up. It was a radio call. They used the old code, short seven."))
-    add("spare",2,{},L("Onde ficou a reserva?","Where was the spare?"),
+    add("spare",2,{},{answer={emotion="firm"},press={emotion="cautious"}},
+        L("Onde ficou a reserva?","Where was the spare?"),
         L("No gancho do corredor. A chave B-2 tem uma fita vermelha no aro.","On the hall hook. Key B-2 has a red ribbon on its ring."),
         L("Na volta a fita estava úmida e o nó tinha mudado. Eu sempre dou dois nós.","When I got back the ribbon was damp. The knot was different. I always tie it twice."))
-    add("shift",2,{},L("Quem fechou o turno?","Who closed the shift?"),
+    add("shift",2,{},{answer={emotion="calm"}},
+        L("Quem fechou o turno?","Who closed the shift?"),
         L("Lia ficou com a caixa de recibos. Caio saiu do café com um copo e um papel dobrado.","Lia kept the receipt box. Caio left the café with a cup and a folded slip."),nil,{1,3})
-    add("laundry",3,{},L("Onde estava às 23h21?","Where were you at 23:21?"),
-        L("Na lavanderia, das 23h15 às 23h30. Fiquei esperando meu casaco secar.","In the laundry from 23:15 to 23:30. I was waiting for my coat to dry."),
+    add("laundry",3,{},{answer={emotion="firm",turn="cautious",at=.20},press={emotion="anxious"}},
+        L("Onde estava às 23h21?","Where were you at 23:21?"),
+        L("Na lavanderia… das 23h15 às 23h30. Fiquei esperando meu casaco secar.","In the laundry… from 23:15 to 23:30. I was waiting for my coat to dry."),
         L("Não havia funcionário. Deixei o casaco no carrinho 6, perto da porta. Ninguém me viu.","No attendant was there. I left my coat on cart 6 by the door. Nobody saw me."))
-    add("audit",3,{},L("Por que levariam o livro?","Why take the ledger?"),
+    add("audit",3,{},{answer={emotion="cautious"},press={emotion="firm"}},
+        L("Por que levariam o livro?","Why take the ledger?"),
         L("Amanhã há uma auditoria. O livro é a única via das diárias em dinheiro. Pelo menos era o que eu achava.","We have an audit tomorrow. The book is the only copy of the cash entries. Or so I thought."),
         L("Lia às vezes põe papel-carbono sob as páginas. É contra o regulamento.","Lia sometimes puts carbon paper under the pages. It's against policy."),{1})
-    add("access",3,{},L("Quando foi ao arquivo?","Last visit to the archive?"),
+    add("access",3,{},{answer={emotion="firm"},press={emotion="anxious",sigh=true}},
+        L("Quando foi ao arquivo?","Last visit to the archive?"),
         L("Faz uma semana. Nem sei onde Rui deixa a chave reserva.","A week ago. I don't even know where Rui keeps the spare."),
         L("Sim, eu assino as folhas. Lia traz o livro até minha mesa. Hoje ela não trouxe.","Yes, I sign the pages. Lia brings the ledger to my desk. Today she didn't."),{1})
-    add("delay",2,{"report"},L("Por que pedir que Lia esperasse?","Why ask Lia to wait?"),
+    add("delay",2,{"report"},{answer={emotion="weary",sigh=true},press={emotion="cautious"}},
+        L("Por que pedir que Lia esperasse?","Why ask Lia to wait?"),
         L("Porque eu devia ter levado a B-2 comigo. Já tinha tomado uma advertência.","I was supposed to keep B-2 on me. I already had a warning."),
         L("Procurei no bolso por hábito. Às 23h29 fui comprar café para trocar uma nota. O caixa lembra.","I checked my pocket out of habit. At 23:29 I bought coffee for change. The cashier remembers."))
-    add("code",1,{"round+"},L("Quem conhece o código sete?","Who knows code seven?"),
+    add("code",1,{"round+"},{answer={emotion="cautious"}},
+        L("Quem conhece o código sete?","Who knows code seven?"),
         L("Rui e Caio fizeram o treinamento antigo. Eu entrei depois. Há um rádio no escritório da gerência.","Rui and Caio took the old training. I joined later. There's a radio in the manager's office."),nil,{2,3})
-    add("radio",3,{"code"},L("Quem usou seu rádio?","Who used your radio?"),
+    add("radio",3,{"code"},{answer={emotion="firm"},press={emotion="anxious",sigh=true,turn="weary"}},
+        L("Quem usou seu rádio?","Who used your radio?"),
         L("O rádio fica carregando. Qualquer um poderia ter entrado na minha sala.","It's usually charging. Anyone could have gone into my office."),
-        L("Fui eu que chamei Rui. Queria cinco minutos sem ninguém no corredor. Não era para ele se prejudicar.","I called Rui. I wanted five minutes alone in the hall. I didn't mean to get him in trouble."),{2})
-    add("cart",2,{"desk+"},L("Qual carrinho faz barulho?","Which cart squeaks?"),
+        L("Eu… fui eu que chamei Rui. Queria cinco minutos sem ninguém no corredor. Não era para ele se prejudicar.","I… I called Rui. I wanted five minutes alone in the hall. I didn't mean to get him in trouble."),{2})
+    add("cart",2,{"desk+"},{answer={emotion="calm"},press={emotion="cautious"}},
+        L("Qual carrinho faz barulho?","Which cart squeaks?"),
         L("O seis. Uma roda travou no tapete da garagem ontem. Ficou uma marca em meia-lua.","Six. A wheel caught on the garage rug yesterday. It left a crescent mark."),
         L("Na volta vi outra meia-lua na saída do arquivo. O risco ia até a lavanderia.","On my way back I saw another crescent at the archive exit. The track led to the laundry."))
-    add("wheel",2,{"cart"},L("Como sabe que era o seis?","How do you know it was six?"),
+    add("wheel",2,{"cart"},{answer={emotion="firm"},press={emotion="cautious"}},
+        L("Como sabe que era o seis?","How do you know it was six?"),
         L("Fui eu que amarrei um cordão amarelo no puxador. Era para ninguém usar até o conserto.","I tied yellow cord to its handle so nobody would use it until it was fixed."),
         L("Só contei ao gerente onde deixei o carrinho. Ele queria saber se ainda dava para empurrar.","I only told the manager where I left the cart. He wanted to know if it still rolled."),{3})
-    add("cord",3,{"wheel+","laundry+"},L("Viu o cordão amarelo?","Did you see the yellow cord?"),
+    add("cord",3,{"wheel+","laundry+"},{answer={emotion="cautious",turn="startled",at=.81}},
+        L("Viu o cordão amarelo?","Did you see the yellow cord?"),
         L("Tirei porque prendia na porta. Amarrei de novo quando devolvi o carrinho… eu disse devolvi?","I took it off because it caught in the door. I tied it back when I returned the cart… did I say returned?"))
-    add("linen",1,{"cart","laundry+"},L("Quem recolhe o carrinho 6?","Who collects cart 6?"),
+    add("linen",1,{"cart","laundry+"},{answer={emotion="cautious"},press={emotion="firm"}},
+        L("Quem recolhe o carrinho 6?","Who collects cart 6?"),
         L("Ninguém. Ele está fora de serviço. A chave do fundo falso fica com a gerência.","Nobody. It's out of service. Management keeps the key to its hidden compartment."),
         L("Era usado para guardar valores. Levante a bandeja de toalhas e vai ver a fechadura.","We used it to store valuables. Lift the towel tray to see the lock."))
-    add("blue",1,{"lock","lia"},L("Posso ver seu lenço azul?","May I see your blue scarf?"),
+    add("blue",1,{"lock","lia"},{answer={emotion="anxious",sigh=true},press={emotion="firm"}},
+        L("Posso ver seu lenço azul?","May I see your blue scarf?"),
         L("Pode. A barra está descosturada. Prendi na gaveta dos recibos esta manhã.","Sure. The hem is torn. It caught on the receipt drawer this morning."),
         L("É de seda. O casaco de Caio é de lã azul. Dá para sentir a diferença.","It's silk. Caio wears blue wool. You can feel the difference."),{3})
-    add("debt",2,{"rui"},L("Por que deve duas diárias?","Why do you owe two nights?"),
+    add("debt",2,{"rui"},{answer={emotion="firm"},press={emotion="weary",sigh=true}},
+        L("Por que deve duas diárias?","Why do you owe two nights?"),
         L("Meu irmão dormiu aqui. Pedi que descontassem do salário. Não tirei nada do caixa.","My brother stayed here. I asked for a payroll deduction. I took nothing from the till."),
         L("Foi no quarto 108, na semana passada. Lia guardou o formulário amarelo.","Room 108, last week. Lia kept the yellow form."),{1})
-    add("form",1,{"debt+"},L("E o formulário do 108?","What about the 108 form?"),
+    add("form",1,{"debt+"},{answer={emotion="calm"}},
+        L("E o formulário do 108?","What about the 108 form?"),
         L("Está no envelope da folha de pagamento. As diárias do Rui somam R$ 240, já autorizados.","It's in the payroll envelope. Rui's nights total R$ 240, already approved."),nil,{2})
-    add("copy",1,{"audit+"},L("Você fez uma cópia?","Did you make a copy?"),
+    add("copy",1,{"audit+"},{answer={emotion="anxious",turn="firm"},press={emotion="cautious"}},
+        L("Você fez uma cópia?","Did you make a copy?"),
         L("Fiz. Depois da advertência eu queria conseguir provar o que entregava ao gerente.","I did. After that warning I wanted proof of what I handed over to the manager."),
         L("Guardei o carbono na gaveta. As duas últimas entradas são de R$ 430 cada, quartos 204 e 205.","I kept the carbon copy in the drawer. The last two entries are R$ 430 each, rooms 204 and 205."))
-    add("blank",3,{"book+"},L("Por que deixar duas linhas?","Why leave two lines?"),
+    add("blank",3,{"book+"},{answer={emotion="cautious"},press={emotion="anxious"}},
+        L("Por que deixar duas linhas?","Why leave two lines?"),
         L("Dois quartos iam ser cancelados. Pedi para não lançar nada antes da confirmação.","Two rooms were due to be cancelled. I asked her to wait for confirmation."),
         L("O 204 e o 205. Devolvi tudo em dinheiro. Não pedi assinatura de ninguém.","204 and 205. I refunded everything in cash. I didn't ask anyone to sign."))
-    add("guests",1,{"blank+","copy+"},L("Os hóspedes foram embora?","Did those guests leave?"),
+    add("guests",1,{"blank+","copy+"},{answer={emotion="firm"},press={emotion="cautious"}},
+        L("Os hóspedes foram embora?","Did those guests leave?"),
         L("Não. O casal do 302 queria o 204. Liguei para lá e o hóspede atendeu às 23h22.","No. The couple in 302 wanted 204. I called that room and the guest answered at 23:22."),
         L("Os dois quartos pagaram em dinheiro. Entreguei o envelope a Caio antes de fechar o caixa.","Both rooms paid cash. I handed Caio the envelope before closing the till."),{3})
-    add("money",3,{"guests+","caio","phone"},L("Onde estão os R$ 860?","Where is the R$ 860?"),
-        L("Usei o dinheiro para cobrir uma dívida. Ia repor antes da auditoria. A diretoria adiantou a conferência.","I used the cash to settle a debt. I meant to replace it before the audit. Management moved it up."))
-    add("bin",2,{"receipt"},L("Quando esvaziou o cesto?","When was the bin emptied?"),
+    add("money",3,{"guests+","caio","phone"},{answer={emotion="weary",sigh=true,turn="anxious"}},
+        L("Onde estão os R$ 860?","Where is the R$ 860?"),
+        L("Eu usei o dinheiro… para cobrir uma dívida. Ia repor antes da auditoria. A diretoria adiantou a conferência.","I used the cash… to settle a debt. I meant to replace it before the audit. Management moved it up."))
+    add("bin",2,{"receipt"},{answer={emotion="firm"}},
+        L("Quando esvaziou o cesto?","When was the bin emptied?"),
         L("Às 23h. Troquei o saco. O que estava lá dentro foi jogado depois disso.","At eleven. I changed the bag. Anything inside went in after that."))
-    add("slip",3,{"receipt","card","access","bin"},L("Como o 0471 foi parar lá?","Why was 0471 in the bin?"),
+    add("slip",3,{"receipt","card","access","bin"},{answer={emotion="startled",turn="anxious"},press={emotion="weary",sigh=true}},
+        L("Como o 0471 foi parar lá?","Why was 0471 in the bin?"),
         L("É meu cartão. Talvez eu tenha dado o recibo a alguém… não, espere.","That's my card. Maybe I gave the receipt to someone… no, wait."),
         L("Entrei, sim. Usei a B-2. Joguei o recibo no cesto por hábito.","Yes, I went in. I used B-2. I tossed the slip into the bin out of habit."))
-    add("minute",2,{"clock","map","round"},L("Dava para voltar às 23h21?","Could you return at 23:21?"),
+    add("minute",2,{"clock","map","round"},{answer={emotion="firm"}},
+        L("Dava para voltar às 23h21?","Could you return at 23:21?"),
         L("Não. Saí da garagem às 23h25. No caminho passei por Caio. Ele esfregava o punho.","No. I left the garage at 23:25. I passed Caio on my way back. He was rubbing his cuff."),nil,{3})
-    add("paint",3,{"minute","phone","lock"},L("Que tinta era aquela?","What paint was it?"),
+    add("paint",3,{"minute","phone","lock"},{answer={emotion="weary",sigh=true}},
+        L("Que tinta era aquela?","What paint was it?"),
         L("Verde. Peguei na capa. Tentei lavar o punho e a fita da chave juntos.","Green. It came off the cover. I tried washing my cuff and the key ribbon together."))
-    add("knot",2,{"paint","spare+"},L("A fita ainda estava no aro?","Was the ribbon still attached?"),
+    add("knot",2,{"paint","spare+"},{answer={emotion="cautious"}},
+        L("A fita ainda estava no aro?","Was the ribbon still attached?"),
         L("Estava. Tinha um fiapo verde preso no nó novo. Guardei a fita na gaveta da portaria.","Yes. A green fleck was caught in the new knot. I put the ribbon in the gatehouse drawer."))
-    add("route",3,{"linen","cart+","slip+","radio+","cord"},L("O que levou no carrinho 6?","What did you move in cart 6?"),
+    add("route",3,{"linen","cart+","slip+","radio+","cord"},{answer={emotion="anxious"},press={emotion="weary",sigh=true}},
+        L("O que levou no carrinho 6?","What did you move in cart 6?"),
         L("Um livro verde chama atenção no corredor. Sob as toalhas ninguém olha.","A green ledger stands out in the corridor. Nobody looks under the towels."),
         L("Abri o compartimento com a chave do escritório. Deixei o livro lá dentro e levei o carrinho até a lavanderia.","I opened the compartment with the office key. I left the ledger inside and wheeled the cart to the laundry."))
-    add("tray",2,{"route+","wheel"},L("O que havia sob a bandeja?","What was under the tray?"),
+    add("tray",2,{"route+","wheel"},{answer={emotion="firm"}},
+        L("O que havia sob a bandeja?","What was under the tray?"),
         L("Estava lacrada quando cheguei. A perícia acabou de abrir. É o livro do hotel, com duas folhas dobradas.","It was sealed when I arrived. The examiners just opened it. The hotel ledger was inside, two pages folded over."))
-    add("end",3,{"tray","money","knot"},L("Por que esconder a capa e as folhas?","Why hide the whole ledger?"),
+    add("end",3,{"tray","money","knot"},{answer={emotion="weary",sigh=true}},
+        L("Por que esconder a capa e as folhas?","Why hide the whole ledger?"),
         L("Cada página tem número. Se arrancasse duas, a auditoria perceberia. Achei que sem o livro culpariam a troca de turno.","Each page is numbered. Two missing pages would stand out. I thought a missing book would be blamed on the shift change."))
     return rows
 end
@@ -1168,7 +1291,7 @@ return function(model,id)
         end
         seatedHeight=1.55-math.min(bottom(thigh),bottom(model:FindFirstChild("LowerTorso") or model.Torso))
     end
-    local face=model.Head:FindFirstChildOfClass("FaceControls")
+    local face=id==0 and model.Head:FindFirstChildOfClass("FaceControls")
     local function express(t,shock,talk)
         if not face then return end
         local blink=math.max(0,1-math.abs((t+id)%4-.14)*8)
@@ -1179,17 +1302,21 @@ return function(model,id)
         face.RightInnerBrowRaiser=id==1 and .95 or .5*shock
         face.JawDrop=math.min(1,shock+.32*talk*math.abs(sin(t*12)))
     end
-    return function(base,t,sit,walk,shock,study,talk)
+    return function(base,t,sit,walk,shock,study,talk,acting)
+        local sigh=acting and acting.breath or 0
+        local gaze=acting and acting.gaze or 0
+        local accent=acting and acting.gesture*acting.emphasis or 0
         local phase=t*(8.65+.32*id)+id*1.28
         local breath=sin(t*2.3+id)
         local nervous=id==3 and sit or 0
         local bounce=nervous*(1+sin(t*16))*.5
         local lean=({[0]=-.04,-.13,.015,-.085})[id]*sit-.15*study+.19*shock
+        if acting then lean=lean+sit*(acting.lean-.11*sigh) end
         local rise=height+(seatedHeight-height)*sit+.08*walk*math.abs(sin(phase))+.19*shock+.018*breath*(1-sit)
         local origin=base*C(0,rise,0)*A(modern and 0 or .2*lean,.055*sin(phase)*walk,0)
-        bend("Waist",lean+.024*breath,.055*sin(t*1.5)*nervous,0)
-        bend("Neck",-.22*study+.18*shock+.04*breath+.065*talk*sin(t*13)-(id==1 and .12 or 0),
-            .08*sin(t*1.4)+nervous*.19*sin(t*3),id==1 and -.1 or .04*breath)
+        bend("Waist",lean+.024*breath,.055*sin(t*1.5)*nervous+.25*gaze,accent*.048*sin(t*4))
+        bend("Neck",-.22*study+.18*shock-.18*sigh+.04*breath+.065*talk*sin(t*13)-(id==1 and .12 or 0),
+            gaze+.058*sin(t*1.4)+nervous*.105*sin(t*3),id==1 and -.1 or .04*breath)
         for _,s in ipairs({-1,1}) do
             local side=s&lt;0 and "Right" or "Left"
             local stride=s*sin(phase)*walk
@@ -1201,8 +1328,8 @@ return function(model,id)
             local reading=s&lt;0 and .27+.075*cos(t*6) or .39
             local rest=({[0]=.34,.48,.24,.41})[id]+s*.045*sin(t*1.75+id)
             local arm=rest*sit+study*(modern and reading or 1.1)-.53*stride+.62*shock+.08*talk*sin(t*4)
-            bend(side.."Shoulder",arm,-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
-            bend(side.."Elbow",.58*sit+(s&lt;0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit,0,0)
+            bend(side.."Shoulder",arm+.19*sigh+accent*(s==(id==2 and 1 or -1) and .47 or .08),-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
+            bend(side.."Elbow",.58*sit+(s&lt;0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit+.27*accent,0,0)
         end
         solve(origin,angles)
         if face and not pcall(express,t,shock,talk) then face=nil end
@@ -1420,154 +1547,118 @@ end
         <Item class="ModuleScript" referent="RBX113">
           <Properties>
             <string name="Name">Wardrobe</string>
-            <ProtectedString name="Source">local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
+            <ProtectedString name="Source">-- Tailored uniforms use the avatar's own mesh silhouette, with no catalog logos.
+local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local colors={
-    {"862e47","30263b","f8d997"},
-    {"394858","202736","deb869"},
-    {"20477a","252f44","a33532"},
+    {"8e344a","30263b","f4c974"},
+    {"35465b","202736","deb869"},
+    {"23456b","202b40","a43537"},
 }
-return function(m,i)
+local wardrobe={}
+function wardrobe.describe(d,i)
     local c=colors[i]
-    local upper=m.UpperTorso
+    d.TorsoColor=Color3.fromHex(c[1])
+    d.LeftArmColor=d.TorsoColor d.RightArmColor=d.TorsoColor
+    d.LeftLegColor=Color3.fromHex(c[2]) d.RightLegColor=d.LeftLegColor
+end
+function wardrobe.fit(m,i)
+    local c=colors[i]
+    for _,o in ipairs(m:GetChildren()) do
+        if o:IsA("Clothing") or o:IsA("ShirtGraphic") then o:Destroy() end
+    end
     local body=m:FindFirstChildOfClass("BodyColors")
     if body then
         body.TorsoColor3=Color3.fromHex(c[1])
+        body.LeftArmColor3=body.TorsoColor3 body.RightArmColor3=body.TorsoColor3
         body.LeftLegColor3=Color3.fromHex(c[2]) body.RightLegColor3=body.LeftLegColor3
     end
-    -- Fitted costume details stay attached to the same joint in the photo.
-    local function piece(owner,cf,size,color,name)
-        local p=Instance.new("Part")
-        p.Name=name p.Size=size p.CanCollide=false p.Massless=true
-        p.Color=Color3.fromHex(color) p.Material=Enum.Material.SmoothPlastic
-        p.CFrame=owner.CFrame*cf p.Parent=m
-        local w=Instance.new("Weld")
-        w.Part0=owner w.Part1=p w.C0=cf w.Parent=p
-        return p
-    end
-    local z=-upper.Size.Z/2
+    local skin=i==2 and Color3.fromHex("1d1e24") or m.Head.Color
     for _,side in ipairs({"Left","Right"}) do
-        local arm=m[side.."UpperArm"]
-        arm.Color=Color3.fromHex(c[1])
-        local sign=side=="Left" and 1 or -1
-        piece(upper,C(sign*.28,.46,z-.055)*A(0,0,sign*-.54),V(.26,.63,.09),i==1 and "f6c497" or "e2e5df","Collar")
-        piece(arm,C(0,-arm.Size.Y*.36,0),V(arm.Size.X+.035,.13,arm.Size.Z+.035),i==2 and c[3] or c[1],"Cuff")
+        m[side.."Hand"].Color=skin
+        m[side.."Foot"].Color=Color3.fromHex("241d20")
+    end
+    local upper=m.UpperTorso
+    local w,h,d=upper.Size.X,upper.Size.Y,upper.Size.Z
+    local function piece(name,x,y,b,a,col,roll,depth)
+        local p=Instance.new("Part")
+        p.Name=name p.Size=V(w*b,h*a,.055) p.CanCollide=false p.Massless=true
+        p.Color=Color3.fromHex(col) p.Material=Enum.Material.SmoothPlastic
+        local cf=C(x*w,y*h,-d*.49-(depth or 0))*A(0,0,roll or 0)
+        p.CFrame=upper.CFrame*cf p.Parent=m
+        local joint=Instance.new("Weld")
+        joint.Part0=upper joint.Part1=p joint.C0=cf joint.Parent=p
     end
     if i==1 then
-        piece(upper,C(0,.36,z-.16)*A(0,0,.75),V(.28,.28,.15),c[3],"Brooch")
-        piece(upper,C(.14,.02,z-.12)*A(0,0,.32),V(.29,.61,.12),"ce6476","Scarf")
+        piece("Silk",-.045,.20,.13,.48,"304e75",-.48,.01)
+        piece("Fold",.074,.28,.10,.39,"55799b",.54,.03)
+        piece("Pin",.012,.12,.068,.11,c[3],.77,.061)
     elseif i==2 then
-        piece(upper,C(.53,.05,z-.08),V(.4,.47,.1),"252f40","Pocket")
-        piece(upper,C(.53,.13,z-.15),V(.28,.22,.07),c[3],"Badge")
-        for j=1,3 do piece(upper,C(0,.36-.29*j,z-.04),V(.08,.08,.07),c[3],"Button") end
+        piece("Placket",0,0,.038,.95,"233247")
+        piece("Pocket",.208,.045,.183,.25,"243346")
+        piece("Badge",.208,.127,.139,.065,c[3],0,.035)
+        for j=1,3 do piece("Stud",0,.44-j*.21,.032,.052,c[3],0,.03) end
     else
-        piece(upper,C(0,.35,z-.18)*A(0,0,.785),V(.23,.23,.12),c[3],"Knot")
-        piece(upper,C(0,-.1,z-.13),V(.23,.78,.12),c[3],"Tie")
-        piece(upper,C(.52,.16,z-.045),V(.36,.095,.065),"faf6d8","Handkerchief")
+        for _,s in ipairs({-1,1}) do
+            piece("Collar",s*.08,.34,.101,.31,"e2e5df",-s*.61,.015)
+            piece("Lapel",s*.172,.136,.078,.62,"182f51",-s*.43)
+        end
+        piece("Tie",0,-.09,.092,.68,c[3],0,.031)
+        piece("Knot",0,.26,.091,.139,c[3],.78,.063)
+        piece("Pocket square",.28,.08,.117,.046,"f4e8d1",.12,.018)
     end
 end
+return wardrobe
 </ProtectedString>
           </Properties>
         </Item>
         <Item class="ModuleScript" referent="RBX114">
           <Properties>
             <string name="Name">Expression</string>
-            <ProtectedString name="Source">-- Facial sculpture on the NPC copies only. Local -Z is forward.
-local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
-local pi,sin,cos=math.pi,math.sin,math.cos
-local profiles={
-    {hair="362029",skin="c58560",brow=.46,eye=.188,mouth=.28,period=3.83},
-    {hair="443831",skin="88543c",brow=.16,eye=.132,mouth=.38,period=5.11},
-    {hair="633621",skin="edab76",brow=.31,eye=.213,mouth=.23,period=2.74},
-}
+            <ProtectedString name="Source">-- The native head and its hair attachments stay intact, including in portraits.
+local moods=require(script.Parent.Delivery).moods
+local sin,abs=math.sin,math.abs
+local defaults={"cautious","firm","anxious"}
+local function blend(a,b,rate,dt)
+    return a+(b-a)*(1-math.exp(-rate*dt))
+end
 return function(model,id)
-    local head=model.Head
-    local cfg=profiles[id]
-    head.Transparency=1
-    for _,d in ipairs(head:GetDescendants()) do
-        if d:IsA("Decal") or d:IsA("Texture") then d:Destroy() end
+    local face=model.Head:FindFirstChildWhichIsA("FaceControls",true)
+    local idle=defaults[id]
+    local values={mouth=0,breath=0,emphasis=0}
+    for k,v in pairs(moods[idle]) do values[k]=v end
+    local disabled={}
+    local function write(key,value)
+        if disabled[key] then return end
+        if not pcall(function() face[key]=math.clamp(value,0,1) end) then disabled[key]=true end
     end
-    local group=Instance.new("Folder",model)
-    group.Name="Expression"
-    local parts={}
-    local function make(name,color,size,cf,shape)
-        local p=Instance.new("Part")
-        p.Name=name p.Shape=shape or Enum.PartType.Ball
-        p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false
-        p.Material=Enum.Material.SmoothPlastic p.CastShadow=false
-        p.Color=Color3.fromHex(color) p.Size=size p.Parent=group
-        local item={part=p,cf=cf}
-        parts[#parts+1]=item
-        return item
-    end
-    local dark="21191c"
-    make("Cheeks",cfg.skin,V(1.03,1.36,1.36),A(0,0,pi/2),Enum.PartType.Cylinder)
-    for _,s in ipairs({-1,1}) do
-        make("Contour",cfg.skin,V(1.36,.32,1.36),C(0,s*.51,0))
-        make("Ear",cfg.skin,V(.19,.29,.21),C(.67*s,-.04,.01))
-    end
-    local function hair(x,y,z,w,h,d,r,col)
-        make("Hair",col or cfg.hair,V(w,h,d),C(x,y,z)*A(0,0,r or 0))
-    end
-    hair(0,.55,.035,1.52,.52,1.5,0)
-    if id==1 then
-        hair(0,.01,.42,1.57,1.58,.93)
-        hair(.12,.93,.39,.92,.81,.85)
-        hair(-.29,.54,-.51,1.04,.36,.46,.23)
-        hair(.46,.5,-.43,.65,.34,.49,-.42)
-        for _,s in ipairs({-1,1}) do
-            hair(s*.662,-.02,-.24,.25,1.39,.34,s*.09)
-            hair(s*.713,-.51,-.14,.26,.68,.39,-s*.18)
+    local period=({3.83,5.11,2.74})[id]
+    return function(t,shock,performance,dt)
+        local v=values
+        local target=moods[performance and performance.emotion or idle] or moods.calm
+        for k,b in pairs(target) do v[k]=blend(v[k],b,5.3,dt) end
+        v.mouth=blend(v.mouth,performance and performance.mouth or 0,21,dt)
+        v.emphasis=blend(v.emphasis,performance and performance.mouth or 0,5,dt)
+        v.breath=blend(v.breath,performance and performance.breath or 0,15,dt)
+        if face then
+            local blink=math.max(0,1-abs((t+id*.41)%period-.14)/.117)
+            local close=math.max(blink,v.breath*.78)
+            local open=v.mouth*(.22+.12*sin(t*29)+.07*sin(t*17))
+            for _,side in ipairs({"Left","Right"}) do
+                write(side.."EyeClosed",close)
+                write(side.."EyeUpperLidRaiser",shock+.26*v.brow)
+                write(side.."InnerBrowRaiser",v.brow*.9+shock*.3)
+                write(side.."OuterBrowRaiser",shock*.9+(side=="Right" and v.tension*.38 or .04))
+                write(side.."BrowLowerer",v.tension*.78)
+                write(side.."LipCornerDown",.48*v.brow+.14*v.tension)
+            end
+            write("EyesLookDown",.72*v.breath+.14*v.brow)
+            write("EyesLookLeft",math.max(0,v.gaze*1.7))
+            write("EyesLookRight",math.max(0,-v.gaze*1.7))
+            write("JawDrop",open+shock*.75+.23*v.breath)
+            write("Pucker",.4*v.breath+.15*open)
+            write("LipPresser",.39*v.tension*(1-v.mouth)*(1-v.breath))
         end
-        hair(.08,.737,.38,.96,.12,.86,0,"b54958")
-    elseif id==2 then
-        hair(0,.33,.35,1.44,.77,.91)
-        for _,s in ipairs({-1,1}) do
-            hair(.64*s,.29,0,.19,.62,.8,0,"635956")
-            hair(.656*s,.17,-.23,.14,.39,.24,0,"a39383")
-        end
-        hair(-.15,.63,-.39,1.16,.28,.56,.08)
-    else
-        hair(0,.24,.42,1.48,1,.75)
-        for j=-2,2 do
-            hair(j*.245,.59+.07*cos(j*2),-.42,.63,.39,.54,-.35+j*.08)
-        end
-        hair(.47,.4,-.42,.32,.53,.36,.44)
-        hair(-.62,.37,-.1,.24,.57,.67,-.09)
-    end
-    local eyes,brows={},{}
-    for _,s in ipairs({-1,1}) do
-        eyes[s]=make("Eye",dark,V(.112,cfg.eye,.064),C())
-        brows[s]=make("Brow",cfg.hair,V(.304,id==2 and .076 or .047,.057),C())
-    end
-    local lips={}
-    for j=-2,2 do lips[j]=make("Lip",dark,V(.1,.037,.052),C()) end
-    local jaw=make("Mouth",dark,V(.16,.04,.046),C())
-    local function surface(x,y,angle)
-        local a=math.asin(x/.68)
-        return C(0,y,0)*A(0,-a,0)*C(0,0,-.685)*A(0,0,angle)
-    end
-    return function(t,shock,talk)
-        local blink=math.max(0,1-math.abs((t+id*.41)%cfg.period-.14)/.1)
-        local glance=.034*sin(t*(id==3 and 3.9 or 1.42)+id)
-        local word=talk*math.abs(sin(13*t))
-        for _,s in ipairs({-1,1}) do
-            local x=.238*s
-            eyes[s].cf=surface(x+glance,.014-.024*id+.04*shock,-s*.065)
-            eyes[s].part.Size=V(.111+.021*shock,.024+(cfg.eye+.078*shock-.024)*(1-blink),.067)
-            local lift=id==2 and .06*s or .017*s
-            brows[s].cf=surface(x,.177+lift+.056*shock+.014*sin(2.4*t+s),
-                -s*(cfg.brow+.08*shock+.05*word)+.052)
-        end
-        local gap=.16*shock+.096*word
-        jaw.cf=surface(0,-.291-gap*.35,0)
-        jaw.part.Size=V(.137+.046*shock,.022+gap,.047)
-        jaw.part.Transparency=gap&lt;.019 and 1 or 0
-        for j=-2,2 do
-            local x=cfg.mouth*j/5
-            lips[j].cf=surface(x,-.29-.011*j*j+.01*j*(id-2)+gap*.09,-.19*j+.058*(id-2))
-            lips[j].part.Size=V(cfg.mouth*.31,.034,.048)
-        end
-        for _,v in ipairs(parts) do v.part.CFrame=head.CFrame*v.cf end
+        return v
     end
 end
 </ProtectedString>
@@ -1635,100 +1726,264 @@ end
         <Item class="ModuleScript" referent="RBX116">
           <Properties>
             <string name="Name">Notebook</string>
-            <ProtectedString name="Source">-- One sheet per source, newest first. Tabs never list undiscovered clues.
-local rgb=Color3.fromHex
-local U=UDim2.fromScale
-return function(gui,L,db,widget)
+            <ProtectedString name="Source">local rgb,U=Color3.fromHex,UDim2.fromScale
+return function(gui,L,db,widget,place)
     local book={open=false}
-    local open=widget(true,.82,.939,.29,.074)
-    open.Text=L("CADERNO","NOTES") open.Name="Notebook"
-    local panel=Instance.new("TextButton",gui)
-    panel.Text="" panel.Size=U(1,1) panel.Visible=false panel.ZIndex=50
-    panel.BackgroundColor3=rgb("101417") panel.BackgroundTransparency=.23 panel.AutoButtonColor=false
-    local paper=Instance.new("Frame",panel)
-    paper.AnchorPoint=Vector2.new(.5,.5) paper.Position=U(.5,.5)
-    paper.Size=U(.9,.83) paper.BackgroundColor3=rgb("f4e8cc") paper.BorderSizePixel=0
-    Instance.new("UISizeConstraint",paper).MaxSize=Vector2.new(656,690)
-    local function strip(x,y,w,h,col)
-        local o=Instance.new("Frame",paper)
-        o.Position=U(x,y) o.Size=U(w,h) o.BackgroundColor3=rgb(col) o.BorderSizePixel=0
-    end
-    strip(0,0,.026,1,"723d30") strip(.061,0,.003,1,"d19987")
-    strip(.075,.289,.89,.003,"c9b793")
-    local function item(isButton,x,y,w,h,label)
-        local o=widget(isButton,x,y,w,h)
-        o.Parent=paper o.Visible=true o.Text=label
-        o.TextColor3=rgb("252c33") o.BackgroundColor3=rgb("e2cca1")
-        if not isButton then o.BackgroundTransparency=1 end
+    local toggle=widget(true,0,0,1,1)
+    toggle.Name="Notebook"
+    local paper=Instance.new("Frame",gui)
+    paper.Name="NotebookPage" paper.Visible=false paper.Active=true paper.ZIndex=50
+    paper.BackgroundColor3=rgb("f7edd6") paper.BorderSizePixel=0
+    Instance.new("UICorner",paper).CornerRadius=UDim.new(0,8)
+    local function item(button,label)
+        local o=widget(button,0,0,1,1)
+        o.Parent=paper o.Visible=true o.Text=label o.ZIndex=52
+        o.TextColor3=rgb("252c33") o.BackgroundColor3=rgb("e4d1aa")
+        if not button then o.BackgroundTransparency=1 end
         return o
     end
     local tabs,section,index={},4,1
-    local heading=item(false,.455,.067,.75,.092,L("HOTEL ÍRIS   /   NOTAS","IRIS HOTEL   /   NOTES"))
-    heading.Font=Enum.Font.Code heading.TextXAlignment=Enum.TextXAlignment.Left
-    local close=item(true,.903,.067,.125,.09,"×")
-    local source=item(false,.52,.353,.91,.1,"")
+    local close=item(true,"×")
+    local source=item(false,"")
     source.TextColor3=rgb("903b2d")
-    local body=item(false,.52,.605,.91,.416,"")
+    local scroll=Instance.new("ScrollingFrame",paper)
+    scroll.ClipsDescendants=true scroll.BackgroundTransparency=1 scroll.BorderSizePixel=0 scroll.ScrollBarThickness=4
+    scroll.ScrollingDirection=Enum.ScrollingDirection.Y scroll.ZIndex=51
+    scroll.CanvasSize=UDim2.fromOffset(0,0) scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+    local body=Instance.new("TextLabel",scroll)
+    body.Size=UDim2.new(1,-10,0,0) body.AutomaticSize=Enum.AutomaticSize.Y
+    body.BackgroundTransparency=1 body.TextColor3=rgb("2b3437") body.TextWrapped=true
     body.Font=Enum.Font.Gotham body.TextXAlignment=Enum.TextXAlignment.Left
-    body.TextYAlignment=Enum.TextYAlignment.Top
-    local prev=item(true,.19,.903,.22,.115,"‹")
-    local nextPage=item(true,.847,.903,.22,.115,"›")
-    local count=item(false,.52,.903,.41,.11,"")
+    body.TextYAlignment=Enum.TextYAlignment.Top body.ZIndex=52
+    local prev=item(true,"‹")
+    local nextPage=item(true,"›")
+    local count=item(false,"")
+    local version,reading=-1,nil
     local function refresh()
+        version=db.version
         local list=db.notes[section]
         local note=list[index]
+        reading=note
         source.Text=note and note.title or L("Sem anotações","No notes")
         body.Text=note and note.body or L("Examine documentos e ouça os depoimentos.","Examine documents and listen to testimony.")
         count.Text=note and (index.." / "..#list) or ""
         prev.Visible=index&gt;1 nextPage.Visible=index&lt;#list
+        scroll.CanvasPosition=Vector2.new(0,0)
         for n,o in ipairs(tabs) do
             o.BackgroundColor3=rgb(section==n and "334b4b" or "e2cca1")
             o.TextColor3=rgb(section==n and "fff0cd" or "30291e")
         end
     end
     for n,label in ipairs({"Lia","Rui","Caio",L("Caso","Case")}) do
-        local tab=item(true,.183+(n-1)*.224,.201,.213,.12,label)
-        tabs[n]=tab
-        tab.Activated:Connect(function() section=n index=1 refresh() end)
+        tabs[n]=item(true,label)
+        tabs[n].Activated:Connect(function() section=n index=1 refresh() end)
     end
     prev.Activated:Connect(function() index=math.max(1,index-1) refresh() end)
     nextPage.Activated:Connect(function() index=math.min(index+1,#db.notes[section]) refresh() end)
-    close.Activated:Connect(function() book.open=false panel.Visible=false end)
+    function book:close()
+        self.open=false paper.Visible=false
+        toggle.Text=L("Caderno","Notes")
+    end
     local current
-    open.Activated:Connect(function()
-        if not open.Visible then return end
-        section=current or db.latest or section index=1 book.open=true panel.Visible=true refresh()
+    local function flip()
+        if book.open then book:close() return end
+        if not toggle.Visible then return end
+        section=current or db.latest or section index=1
+        book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
+        refresh()
+    end
+    book:close()
+    close.Activated:Connect(function() book:close() end)
+    toggle.Activated:Connect(flip)
+    local input=game:GetService("UserInputService")
+    local conn=input.InputBegan:Connect(function(key,used)
+        if input:GetFocusedTextBox() then return end
+        if book.open and (key.KeyCode==Enum.KeyCode.Backspace or key.KeyCode==Enum.KeyCode.ButtonB) then book:close()
+        elseif not used and key.KeyCode==Enum.KeyCode.N then flip() end
     end)
+    gui.Destroying:Connect(function() conn:Disconnect() end)
+    local function fit(rect)
+        local x,y,w,h=table.unpack(rect)
+        paper.Position=UDim2.fromOffset(x,y) paper.Size=UDim2.fromOffset(w,h)
+        local pad=6
+        local btn=math.min(43,math.max(29,h*.122))
+        local cw=(w-6*pad-btn)/4
+        for n,o in ipairs(tabs) do place(o,{pad+(n-1)*(cw+pad),pad,cw,btn}) end
+        place(close,{w-btn-pad,pad,btn,btn})
+        local header=math.min(35,h*.134)
+        place(source,{pad,btn+pad,w-2*pad,header})
+        local sy=btn+pad+header
+        scroll.Position=UDim2.fromOffset(14,sy) scroll.Size=UDim2.fromOffset(w-24,h-sy-btn-2*pad)
+        body.TextSize=math.clamp(math.floor(w/22),14,18)
+        place(prev,{pad,h-btn-pad,w*.22,btn})
+        place(count,{w*.26,h-btn-pad,w*.48,btn})
+        place(nextPage,{w*.78-pad,h-btn-pad,w*.22,btn})
+    end
     local sound=Instance.new("Sound",gui)
-    sound.Name="PenOnPaper" sound.SoundId="rbxassetid://9117286784" sound.Volume=.35
+    sound.SoundId="rbxassetid://9117286784" sound.Volume=.35
     local backup=Instance.new("Sound",gui)
     backup.SoundId="rbxassetid://9117277530" backup.Volume=.3
-    task.spawn(function()
-        pcall(function() game:GetService("ContentProvider"):PreloadAsync({sound,backup}) end)
-    end)
-    local toast=widget(false,.5,.94,.61,.075,L("Caderno • Novas anotações","Notebook • New notes"))
+    task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({sound,backup}) end) end)
+    local toast=widget(false,0,0,1,1,L("Caderno • Novas anotações","Notebook • New notes"))
     toast.BackgroundColor3=rgb("f3dfaf") toast.TextColor3=rgb("38291d") toast.ZIndex=45
     local tick,playing=0,nil
-    function book:update(dt,enabled,who,inTalk)
+    function book:update(dt,enabled,who,layout)
         current=who
-        open.Visible=enabled and not self.open
-        open.Position=U(inTalk and .83 or .824,.906)
+        toggle.Visible=enabled
+        if not enabled and self.open then self:close() end
+        place(toggle,who and layout.notes or layout.deskNotes)
+        if self.open then
+            fit(who and layout.book or layout.read)
+            if version~=db.version then
+                -- A new statement must not replace the page being consulted.
+                if reading then
+                    for i,note in ipairs(db.notes[section]) do
+                        if note==reading then index=i break end
+                    end
+                    version=db.version
+                    count.Text=index.." / "..#db.notes[section]
+                    prev.Visible=index&gt;1 nextPage.Visible=index&lt;#db.notes[section]
+                else refresh() end
+            end
+        end
         tick=math.max(0,tick-dt)
-        if tick==0 and #db.queue&gt;0 and not self.open then
+        if tick==0 and #db.queue&gt;0 then
             table.remove(db.queue,1)
             tick=1.65
-            local clip=(sound.IsLoaded or not backup.IsLoaded) and sound or backup
-            playing=clip clip:Stop() clip:Play()
+            playing=(sound.IsLoaded or not backup.IsLoaded) and sound or backup
+            playing:Stop() playing:Play()
         end
         if tick&lt;.86 and playing then playing:Stop() playing=nil end
-        toast.Visible=tick&gt;.06 and not self.open
-        if toast.Visible then
-            -- Separate notification band, clear of page and dialogue controls.
-            toast.Position=U(.5,.973)
-            toast.Size=U(.62,.05)
-        end
+        toast.Visible=tick&gt;.06
+        if toast.Visible then place(toast,layout.toast) end
     end
     return book
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX117">
+          <Properties>
+            <string name="Name">Delivery</string>
+            <ProtectedString name="Source">-- The same clock drives glyphs, jaw movement, beeps and the breath cue.
+local D={}
+D.moods={
+    calm={speed=31,lean=.01,gaze=.02,brow=.18,tension=.06,gesture=.18},
+    cautious={speed=27,lean=-.05,gaze=.17,brow=.56,tension=.22,gesture=.1},
+    anxious={speed=35,lean=-.115,gaze=-.24,brow=.94,tension=.52,gesture=.33},
+    firm={speed=33,lean=-.16,gaze=0,brow=.05,tension=.86,gesture=.66},
+    weary={speed=24,lean=-.09,gaze=.13,brow=.46,tension=.05,gesture=.04},
+    startled={speed=36,lean=.14,gaze=-.08,brow=.95,tension=.15,gesture=.75}
+}
+local pauses={["."]=.40,[","]=.20,["?"]=.42,["!"]=.36,[":"]=.23,[";"]=.30,["…"]=.78,["—"]=.26}
+function D.start(text,style)
+    style=style or {}
+    local mood=style.emotion or "calm"
+    local interval=1/(style.speed or D.moods[mood].speed)
+    local chars={}
+    if utf8.graphemes then
+        for a,b in utf8.graphemes(text) do chars[#chars+1]=text:sub(a,b) end
+    else
+        for _,cp in utf8.codes(text) do chars[#chars+1]=utf8.char(cp) end
+    end
+    local clock=style.sigh and .91 or 0
+    local line={times={},count=#chars,voiced={},shown=0,time=0,sigh=style.sigh,mood=mood,style=style}
+    local run=0
+    for i,ch in ipairs(chars) do
+        local prev,nxt=chars[i-1] or "",chars[i+1] or ""
+        local wait=pauses[ch]
+        if (ch==":" or ch=="." or ch==",") and prev:match("%d") and nxt:match("%d") then wait=nil end
+        if ch=="." then
+            run=run+1
+            if nxt=="." then wait=.105 elseif run&gt;1 then wait=.62 end
+        else run=0 end
+        line.times[i]=clock
+        line.voiced[i]=not wait and not ch:match("[%s%p]") and ch~="“" and ch~="”"
+        clock=clock+(wait or interval)
+    end
+    line.duration=clock
+    return line
+end
+function D.advance(line,dt,skip)
+    local last=line.time
+    line.time=skip and line.duration or line.time+dt
+    local beep=false
+    while line.shown&lt;line.count and line.times[line.shown+1]&lt;=line.time do
+        line.shown=line.shown+1
+        if line.voiced[line.shown] then
+            line.lastWord=line.times[line.shown]
+            if not line.beat or line.lastWord-line.beat&gt;=.084 then
+                line.beat=line.lastWord beep=true
+            end
+        else line.lastWord=nil end
+    end
+    local done=line.time&gt;=line.duration
+    local voiced=not done and line.lastWord and line.time-line.lastWord&lt;.085
+    local breath=0
+    if line.sigh and line.time&lt;.91 then
+        breath=math.sin(math.pi*(line.time/.91)^.78)^2
+    end
+    local mood=line.mood
+    if line.style.turn and line.shown&gt;=line.count*(line.style.at or .55) then mood=line.style.turn end
+    return {done=done,beep=beep and voiced or false,mouth=voiced and 1 or 0,
+        emotion=mood,breath=breath,exhale=line.sigh and not skip and last&lt;.29 and line.time&gt;=.29}
+end
+return D
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX118">
+          <Properties>
+            <string name="Name">Layout</string>
+            <ProtectedString name="Source">-- All hit targets share the same viewport coordinate system as the scene.
+return function(w,h)
+    local wide=w/h&gt;=1.45 and h&lt;570
+    local pad=math.max(6,math.min(18,w*.025,h*.023))
+    local gap=math.max(4,math.min(10,h*.012))
+    local controls=math.min(48,math.max(32,h*.061))
+    local toast=math.min(29,math.max(19,h*.035))
+    local bottom=h-toast-gap-4
+    local bar=bottom-controls
+    local area=math.min(w-2*pad,920)
+    local left=(w-area)/2
+    local out={wide=wide}
+    local function row(name,x,y,width,height)
+        out[name]={x,y,width,height}
+    end
+    local function pair(name1,name2,x,y,width,height)
+        local k=(width-gap)/2
+        row(name1,x,y,k,height) row(name2,x+k+gap,y,k,height)
+    end
+    pair("go","deskNotes",left,bar,area,controls)
+    pair("back","confirm",left,bar,area,controls)
+    row("toast",left,bottom+gap,area,toast)
+    local nameWidth=(area-gap*2)/3
+    for i=1,3 do row("tag"..i,left+(i-1)*(nameWidth+gap),bar-gap-controls,nameWidth,controls) end
+    local x=wide and w*.443 or left
+    local width=wide and w-pad-x or area
+    local col=(width-gap*2)/3
+    for n,k in ipairs({"returnBtn","page","notes"}) do row(k,x+(n-1)*(col+gap),bar,col,controls) end
+    local start=wide and math.max(44,h*.116) or math.max(h*.511,bar-270)
+    local available=bar-start-3*gap
+    local q=math.min(68,available*.288)
+    local answer=available-2*q
+    row("speech",x,start,width,answer)
+    pair("q1","q2",x,bar-2*gap-2*q,width,q)
+    pair("q3","q4",x,bar-gap-q,width,q)
+    row("empty",x,bar-2*gap-2*q,width,q*2+gap)
+    local top=56
+    local bw=wide and x-2*pad or math.min(w-2*pad,590)
+    -- On tablets and desktop, leave the centre of the shot free even when reading.
+    local sideRoom=.5*w-math.max(110,h*.17)-2*pad
+    local side=not wide and sideRoom&gt;=265
+    if side then bw=math.min(bw,sideRoom) end
+    local bh=math.min(605,start-top-gap)
+    if wide then bh=bottom-top end
+    row("book",(wide or side) and pad or (w-bw)/2,top,bw,bh)
+    local tall=math.min(565,bar-controls-2*gap-top)
+    local paperWidth=math.min(w-2*pad,590)
+    row("read",w-pad-paperWidth,top,paperWidth,tall)
+    return out
 end
 </ProtectedString>
           </Properties>

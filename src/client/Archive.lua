@@ -80,7 +80,7 @@ return function(room,files,L,cast,db)
         local size=cam.ViewportSize
         local ratio=size.X/size.Y
         local magnify=math.min(zoom,1)
-        local height=math.max(2.40-1.05*magnify,(1.81-.19*magnify)/ratio)
+        local height=math.max(2.62-1.27*magnify,(1.81-.19*magnify)/ratio)
         local dist=height/(2*math.tan(math.rad(cam.FieldOfView/2)))
         local offset=(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
         local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
@@ -93,5 +93,8 @@ return function(room,files,L,cast,db)
             if pending then pick(active,pending) pending=nil end
         end
     end
-    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end
+    local function openFolder(i)
+        if camera and not leaf and dir==0 and sheets[i] then pick(i,1) end
+    end
+    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end,openFolder
 end

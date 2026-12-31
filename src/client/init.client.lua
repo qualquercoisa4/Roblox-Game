@@ -10,6 +10,7 @@ local V,C=Vector3.new,CFrame.new
 local rgb=Color3.fromHex
 local gui=Instance.new("ScreenGui")
 gui.Name="Zuspicious"
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 gui.IgnoreGuiInset=true gui.ResetOnSpawn=false gui.DisplayOrder=40
 gui.Parent=player:WaitForChild("PlayerGui")
 local function node(class,parent,z,bg)
@@ -88,7 +89,7 @@ local time,t=0,0
 local cast={}
 local portraits=require(script:WaitForChild("Portrait"))
 local build=require(script:WaitForChild("Cast"))
-local read,disconnect,busy,scene,pose
+local read,disconnect,busy,scene,pose,openFolder
 local loaded=false
 local alive=true
 local loading=place(label(menu,4,L("PREPARANDO O CASO…","PREPARING THE CASE…"),code,"f4e0bd",18),.5,.79,.84,.15)
@@ -122,8 +123,8 @@ task.spawn(function()
     while alive and not (pose and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
     if not alive then return end
     local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
-    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
-    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db)
+    read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
+    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db,openFolder)
     loading.Visible=false loaded=true
 end)
 play.Activated:Connect(function()

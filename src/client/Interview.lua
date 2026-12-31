@@ -24,19 +24,27 @@ local function path(nodes,t)
     local last=nodes[#nodes][2]
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
-return function(gui,room,cast,L,db)
+return function(gui,room,cast,L,db,openFolder)
     local wing=require(script.Parent.Wing)(room)
     local profiles=require(script.Parent.Case)(L)[3]
+    local Delivery=require(script.Parent.Delivery)
+    local layoutFor=require(script.Parent.Layout)
+    local layout,vw,vh
+    local function place(o,r)
+        local x,y,w,h=table.unpack(r)
+        o.Position=UDim2.fromOffset(x+w/2,y+h/2)
+        o.Size=UDim2.fromOffset(w,h)
+    end
     local state,elapsed,chosen="desk",0,1
     local profile,selectedPath
-    local function widget(button,x,y,w,h)
+    local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
         b.Size=UDim2.fromScale(w,h) b.Position=UDim2.fromScale(x,y)
         b.BackgroundColor3=Color3.fromHex(button and "e9c996" or "121c20")
         b.TextColor3=Color3.fromHex(button and "231e18" or "fbe9cf")
-        b.Font=Enum.Font.GothamBold b.TextScaled=true b.TextWrapped=true
-        b.BorderSizePixel=0 b.Visible=false b.Text="" b.Parent=gui
+        b.ZIndex=5 b.Font=Enum.Font.GothamBold b.TextScaled=true b.TextWrapped=true
+        b.BorderSizePixel=0 b.Visible=false b.Text=label or "" b.Parent=gui
         Instance.new("UICorner",b).CornerRadius=UDim.new(0,5)
         local pad=Instance.new("UIPadding",b)
         pad.PaddingLeft=UDim.new(.035,0) pad.PaddingRight=pad.PaddingLeft
@@ -47,17 +55,43 @@ return function(gui,room,cast,L,db)
     local go=widget(true,.337,.906,.59,.074)
     local back=widget(true,.19,.906,.32,.074)
     local confirm=widget(true,.75,.906,.44,.074)
-    local speech=widget(false,.5,.621,.9,.127)
+    local speech=widget(true,0,0,1,1)
+    speech.BackgroundColor3=Color3.fromHex("121c20") speech.TextColor3=Color3.fromHex("fff1d4")
+    speech.TextXAlignment=Enum.TextXAlignment.Left speech.Font=Enum.Font.GothamMedium
+    speech.AutoButtonColor=false
+    local speechPad=speech:FindFirstChildOfClass("UIPadding")
+    speechPad.PaddingRight=UDim.new(0,33)
     local hits,questions={},{}
     local voice=Instance.new("Sound",gui)
     voice.SoundId="rbxasset://sounds/electronicpingshort.wav"
     voice.Volume=.16
-    local sentence,stamp,shown="",0,0
-    local function say(text)
-        text=profiles[chosen][1].."  •  "..text
-        sentence=text stamp=elapsed shown=0 speech.Text=text speech.MaxVisibleGraphemes=0
+    local sigh=Instance.new("Sound",gui)
+    sigh.SoundId="rbxassetid://9113585393" sigh.Volume=.26
+    task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({sigh}) end) end)
+    local line,skip,performance
+    local function say(text,style)
+        voice:Stop() sigh:Stop()
+        skip=false
+        local prefix=profiles[chosen][1].."  •  "
+        line=Delivery.start(text,style)
+        line.prefix=utf8.len(prefix)
+        speech.Text=prefix..text
+        speech.MaxVisibleGraphemes=line.prefix
     end
-    local notebook=require(script.Parent.Notebook)(gui,L,db,widget)
+    speech.Activated:Connect(function() if state=="talk" and line then skip=true end end)
+    local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
+    local folderButtons={}
+    for i,title in ipairs({L("Perícia","Forensics"),L("Registros","Records"),L("Fichas","Profiles")}) do
+        local b=widget(true,0,0,1,1,title)
+        b.BackgroundColor3=Color3.fromHex("c8ded1")
+        b.Activated:Connect(function()
+            if state=="desk" and notebook.open then
+                notebook:close()
+                openFolder(i)
+            end
+        end)
+        folderButtons[i]=b
+    end
     local bang=widget(false,.937,.565,.061,.059,"!")
     bang.BackgroundColor3=Color3.fromHex("f1bb52") bang.TextColor3=Color3.fromHex("372311")
     bang.ZIndex=7
@@ -76,15 +110,18 @@ return function(gui,room,cast,L,db)
                 q.BackgroundColor3=Color3.fromHex(opt.press and "c8ded1" or "e9c996")
             end
         end
-        more.Visible=state=="talk" and #choices>4 and not pending
-        more.Text=page.." / "..math.ceil(#choices/4).."  ›"
+        more.Visible=state=="talk" and (pending~=nil or #choices>4)
+        more.Text=pending and L("Mostrar tudo","Show all") or page.." / "..math.ceil(#choices/4).."  ›"
     end
     more.Activated:Connect(function()
-        if notebook.open or pending or state~="talk" or #choices<=4 then return end
+        if pending then skip=true return end
+        if state~="talk" or #choices<=4 then return end
         page=page%math.ceil(#choices/4)+1 list()
     end)
     local function switch(nextState)
         if profile then profile:Destroy() profile=nil end
+        notebook:close()
+        line=nil performance=nil sigh:Stop()
         state=nextState elapsed=0
         pending=nil unlocked=false page=1
         if state=="wait" then
@@ -104,7 +141,7 @@ return function(gui,room,cast,L,db)
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
             list()
-            say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen])
+            say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
     go.Text=L("VER SUSPEITOS   →","VIEW SUSPECTS   →")
@@ -112,28 +149,32 @@ return function(gui,room,cast,L,db)
     confirm.Text=L("INTERROGAR   →","QUESTION   →")
     confirm.Activated:Connect(function() if state=="file" then switch("escort") end end)
     back.Activated:Connect(function()
-        if notebook.open or pending then return end
         if state=="wait" then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
         local b=widget(true,.5,.5,.2,.5)
-        local tag=widget(false,.5,.5,.2,.059,"")
+        local tag=widget(true,.5,.5,.2,.059,"")
+        tag.BackgroundColor3=Color3.fromHex("182329") tag.ZIndex=6
         tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
         b.BackgroundTransparency=1 b.AutoButtonColor=false hits[i]=b
-        b.Activated:Connect(function()
-            if state=="wait" and not notebook.open then chosen=i switch("file") end
-        end)
+        local function selectActor()
+            if state=="wait" then chosen=i switch("file") end
+        end
+        tag.Activated:Connect(selectActor)
+        b.Activated:Connect(selectActor)
     end
     for n=1,4 do
         local q=widget(true,n%2==1 and .27 or .73,n<=2 and .733 or .817,.445,.076)
         questions[n]=q
         q.Activated:Connect(function()
-            if state~="talk" or pending or notebook.open or not q.Visible then return end
+            if state~="talk" or pending or not q.Visible then return end
             local opt=choices[(page-1)*4+n]
             if not opt then return end
             pending=opt unlocked=false
-            say(opt.press and opt.row.p or opt.row.a)
+            notebook:close()
+            local style=opt.row.acting
+            say(opt.press and opt.row.p or opt.row.a,opt.press and style.press or style.answer)
             list()
         end)
     end
@@ -165,13 +206,28 @@ return function(gui,room,cast,L,db)
         return C(20,0,z)*A(0,yaw,0),0,fold
     end
     return function(dt,cam,time,pose,busy)
-        if not notebook.open then elapsed=elapsed+dt end
+        elapsed=elapsed+dt
+        local w,h=cam.ViewportSize.X,cam.ViewportSize.Y
+        if vw~=w or vh~=h then
+            vw,vh=w,h layout=layoutFor(w,h)
+            place(go,layout.go) place(confirm,layout.confirm)
+            place(speech,layout.speech) place(more,layout.page) place(empty,layout.empty)
+            local r=layout.speech
+            place(bang,{r[1]+r[3]-29,r[2]+5,24,24})
+            for i,o in ipairs(questions) do place(o,layout["q"..i]) end
+            for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
+        end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        notebook:update(dt,not busy and (desk or wait or (talk and not pending)),talk and chosen or nil,talk)
-        go.Visible=desk and not busy and not notebook.open
-        back.Visible=wait or file or (talk and not pending)
-        back.Text=wait and L("← MESA","← DESK") or L("← VOLTAR","← BACK")
+        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout)
+        go.Visible=desk and not busy
+        for i,b in ipairs(folderButtons) do
+            b.Visible=desk and notebook.open
+            if b.Visible then place(b,layout["tag"..i]) end
+        end
+        place(back,talk and layout.returnBtn or layout.back)
+        back.Visible=wait or file or talk
+        back.Text=wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
         confirm.Visible=file and e>.34
         if file and e>.34 then db:read(3,chosen) end
         speech.Visible=talk
@@ -187,7 +243,7 @@ return function(gui,room,cast,L,db)
         for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
         wing(desk and 0 or enter and ease((e-2.4)/.75) or 1,walk and ease((e-.94)/.72) or 0,talk or (walk and e>=9.15))
-        if desk then return notebook.open end
+        if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
             cam.CFrame=CFrame.lookAt(eye,focus)
@@ -206,17 +262,18 @@ return function(gui,room,cast,L,db)
             end
         elseif wait or file then
             base=C(13.5,0,0)
-            look(V(20,3.9,6),V(20,2.85,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
+            look(V(20,3.9,aspect<.6 and 8.7 or 6),V(20,2.85,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
             for i,b in ipairs(hits) do
                 local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
                 local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))
                 local w=math.abs(edge.X-p.X)*2
-                local y=math.min(p.Y+w*.67,cam.ViewportSize.Y*.817)
-                labels[i].Position=UDim2.fromOffset(p.X,y)
-                b.Position=UDim2.fromOffset(p.X,p.Y) b.Size=UDim2.fromOffset(w,math.max(w*1.61,(y-p.Y)*2+30))
+                local bottom=math.min(layout.tag1[2]-6,p.Y+w*.85)
+                local top=math.max(0,p.Y-w*.85)
+                b.Position=UDim2.fromOffset(p.X,(bottom+top)/2)
+                b.Size=UDim2.fromOffset(w,math.max(1,bottom-top))
             end
             if file then
-                local h=math.max(3.04,1.81/aspect)
+                local h=math.max(3.27,1.81/aspect)
                 local dist=h/(2*math.tan(math.rad(cam.FieldOfView*.5)))
                 profile.CFrame=cam.CFrame*C(0,-h*(1-ease(e/.34))+.04*h,-dist)*A(0,pi,0)
             end
@@ -233,16 +290,22 @@ return function(gui,room,cast,L,db)
             end
         else base=C(20,0,24.86) sit=1 end
         if pose then pose(time,1,base,sit,speed) end
-        local speaking=talk and not notebook.open and shown<(utf8.len(sentence) or 0)
-        if speaking then
-            local n=math.min(utf8.len(sentence),math.floor((e-stamp)*32))
-            if math.floor(n/3)>math.floor(shown/3) then
-                voice.PlaybackSpeed=({1.82,1.04,1.43})[chosen]+.09*math.sin(n)
-                voice.TimePosition=0 voice:Play()
+        if talk and line then
+            performance=Delivery.advance(line,dt,skip)
+            speech.MaxVisibleGraphemes=line.prefix+line.shown
+            if performance.exhale then
+                sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            shown=n speech.MaxVisibleGraphemes=n
-        else voice:Stop() end
-        if pending and shown>=utf8.len(sentence) then finish() end
+            if performance.beep then
+                voice.PlaybackSpeed=({1.82,1.04,1.43})[chosen]+.09*math.sin(line.shown)
+                voice.TimePosition=0 voice:Play()
+            elseif performance.mouth==0 then voice:Stop() end
+            if performance.breath==0 or skip then sigh:Stop() end
+            if performance.done then
+                line=nil
+                if pending then finish() end
+            end
+        end
         for i,actor in ipairs(cast) do
             local pos
             local delay=e-3.23-i*.16
@@ -257,16 +320,17 @@ return function(gui,room,cast,L,db)
                 pos,step,seated=settle(pos,step,e-.89,6.5,-1)
                 shock=math.exp(-((e-.24)^2)/.032)+math.exp(-((e-9.33)^2)/.043)
             elseif chosen==i and talk then pos=C(20,0,15.14)*A(0,pi,0) seated=1 end
-            actor.pose(pos,time,seated,step,shock,0,(chosen==i and speaking) and 1 or 0)
+            actor.pose(pos,time,seated,step,shock,0,chosen==i and performance or nil,dt)
         end
         if talk or (walk and e>=8.96) then
-            -- Frame the head at 31% of the viewport. Dialogue starts at 55.75%.
-            local head=cast[chosen].model.Head.Position
-            local h=math.max(6.65,2.72/aspect)
-            local fov=math.deg(2*math.atan(h/13))
-            local eye=V(20,4.92,21.64)
-            local pitch=math.atan((head.Y-4.92)/6.5)-math.atan(.19*h/6.5)
-            look(eye,V(20,4.92+6.5*math.tan(pitch),15.14),fov)
+            -- Keep dialogue to the right on short landscape screens.
+            local wide=layout.wide
+            local height=wide and 5.55 or math.max(7.7,2.72/aspect)
+            local fov=math.deg(2*math.atan(height/13))
+            local x=wide and 20+.28*aspect*height or 20
+            local eye=V(x,4.92,21.64)
+            local pitch=math.atan((4.43-4.92)/6.5)-math.atan((wide and .09 or .19)*height/6.5)
+            look(eye,V(x,4.92+6.5*math.tan(pitch),15.14),fov)
         end
         if enter and e>5.8 then switch("wait")
         elseif walk and e>10.12 then switch("talk") end

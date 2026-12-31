@@ -32,7 +32,7 @@ return function(model,id)
         end
         seatedHeight=1.55-math.min(bottom(thigh),bottom(model:FindFirstChild("LowerTorso") or model.Torso))
     end
-    local face=model.Head:FindFirstChildOfClass("FaceControls")
+    local face=id==0 and model.Head:FindFirstChildOfClass("FaceControls")
     local function express(t,shock,talk)
         if not face then return end
         local blink=math.max(0,1-math.abs((t+id)%4-.14)*8)
@@ -43,17 +43,21 @@ return function(model,id)
         face.RightInnerBrowRaiser=id==1 and .95 or .5*shock
         face.JawDrop=math.min(1,shock+.32*talk*math.abs(sin(t*12)))
     end
-    return function(base,t,sit,walk,shock,study,talk)
+    return function(base,t,sit,walk,shock,study,talk,acting)
+        local sigh=acting and acting.breath or 0
+        local gaze=acting and acting.gaze or 0
+        local accent=acting and acting.gesture*acting.emphasis or 0
         local phase=t*(8.65+.32*id)+id*1.28
         local breath=sin(t*2.3+id)
         local nervous=id==3 and sit or 0
         local bounce=nervous*(1+sin(t*16))*.5
         local lean=({[0]=-.04,-.13,.015,-.085})[id]*sit-.15*study+.19*shock
+        if acting then lean=lean+sit*(acting.lean-.11*sigh) end
         local rise=height+(seatedHeight-height)*sit+.08*walk*math.abs(sin(phase))+.19*shock+.018*breath*(1-sit)
         local origin=base*C(0,rise,0)*A(modern and 0 or .2*lean,.055*sin(phase)*walk,0)
-        bend("Waist",lean+.024*breath,.055*sin(t*1.5)*nervous,0)
-        bend("Neck",-.22*study+.18*shock+.04*breath+.065*talk*sin(t*13)-(id==1 and .12 or 0),
-            .08*sin(t*1.4)+nervous*.19*sin(t*3),id==1 and -.1 or .04*breath)
+        bend("Waist",lean+.024*breath,.055*sin(t*1.5)*nervous+.25*gaze,accent*.048*sin(t*4))
+        bend("Neck",-.22*study+.18*shock-.18*sigh+.04*breath+.065*talk*sin(t*13)-(id==1 and .12 or 0),
+            gaze+.058*sin(t*1.4)+nervous*.105*sin(t*3),id==1 and -.1 or .04*breath)
         for _,s in ipairs({-1,1}) do
             local side=s<0 and "Right" or "Left"
             local stride=s*sin(phase)*walk
@@ -65,8 +69,8 @@ return function(model,id)
             local reading=s<0 and .27+.075*cos(t*6) or .39
             local rest=({[0]=.34,.48,.24,.41})[id]+s*.045*sin(t*1.75+id)
             local arm=rest*sit+study*(modern and reading or 1.1)-.53*stride+.62*shock+.08*talk*sin(t*4)
-            bend(side.."Shoulder",arm,-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
-            bend(side.."Elbow",.58*sit+(s<0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit,0,0)
+            bend(side.."Shoulder",arm+.19*sigh+accent*(s==(id==2 and 1 or -1) and .47 or .08),-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
+            bend(side.."Elbow",.58*sit+(s<0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit+.27*accent,0,0)
         end
         solve(origin,angles)
         if face and not pcall(express,t,shock,talk) then face=nil end

@@ -20,14 +20,22 @@ for start in [16,20,24]:
                 if abs(z-10)<.5: assert abs(x-20)<1
         print(name,start,round(minimum,2))
         assert minimum>1.04
-assert '.621,.9,.127' in src
-for w,h in [(360,800),(844,390),(768,1024),(1920,1080),(3440,1440)]:
-    height=max(6.65,2.72*h/w)
-    for y in (3.9,4.5,5.2):
-        pitch=math.atan((y-4.92)/6.5)-math.atan(.19*height/6.5)
-        for dy in (-.87,1.36):
-            for dz in (-.72,.72):
+assert "5.55 or math.max(7.7,2.72/aspect)" in src
+assert "wide and .09 or .19" in src
+for w,h in [(320,568),(360,800),(844,390),(568,320),(480,320),(720,480),(768,1024),(1920,1080),(3440,1440),(640,360),(1024,600),(375,900)]:
+    aspect=w/h
+    wide=h<570 and aspect>=1.45
+    height=5.55 if wide else max(7.7,2.72/aspect)
+    pitch=math.atan((4.43-4.92)/6.5)-math.atan((.09 if wide else .19)*height/6.5)
+    for y in (3.9,4.43,5.15):
+        for dy in (-.75,1.10):
+            for dz in (-.65,.65):
                 tangent=math.tan(math.atan((y+dy-4.92)/(6.5-dz))-pitch)
                 screen=.5-tangent*6.5/height
-                assert 0<screen<.621-.127/2,(w,h,y,dy,dz,screen)
-print("head clear of controls")
+                assert 0<screen<(1 if wide else .511),(w,h,y,dy,dz,screen)
+                depth=(6.5-dz)*math.cos(pitch)+(y+dy-4.92)*math.sin(pitch)
+                for dx in (-.78,.78):
+                    x=.5+(dx-(.28*aspect*height if wide else 0))*6.5/(depth*aspect*height)
+                    assert 0<x<(.443 if wide else 1),(w,h,y,dy,dz,x)
+    assert .46+1.073/max(3.27,1.81/aspect)<1-(max(19,h*.035)+max(4,h*.012)+4+max(32,h*.061))/h
+print("head and profile clear of controls")

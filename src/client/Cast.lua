@@ -1,9 +1,12 @@
 local players=game:GetService("Players")
 local C,V=CFrame.new,Vector3.new
+-- Torso, right/left arm, right/left leg. Standard segmented avatar packages.
+local woman={86499666,86499698,86499716,86499753,86499793}
+local man={86500008,86500036,86500054,86500064,86500078}
 local specs={
-    {"Lia Prado","bd805c",144076759,129458426,.96},
-    {"Rui Alves","774531",855776103,855782781,1.05},
-    {"Caio Luz","f0c095",855766176,855781078,1},
+    {"Lia Prado","bd805c",woman,15824170930,.99,.87,.68},
+    {"Rui Alves","774531",man,295456068,1.05,1,.12},
+    {"Caio Luz","f0c095",man,376548738,1.02,.89,.73},
 }
 local function build(desc)
     return players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15)
@@ -30,26 +33,47 @@ return function(room,i)
     local d=Instance.new("HumanoidDescription")
     if not spec then return build(d) end
     d.HeightScale=spec[5]
-    d.Shirt=spec[3] d.Pants=spec[4]
+    d.WidthScale=spec[6] d.DepthScale=spec[6]
+    d.BodyTypeScale=.82 d.ProportionScale=spec[7] d.HeadScale=.96
+    d.Head=10638267973
+    d.HairAccessory=tostring(spec[4])
+    for n,key in ipairs({"Torso","RightArm","LeftArm","LeftLeg","RightLeg"}) do
+        d[key]=spec[3][n]
+    end
     for _,name in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg"}) do
         d[name.."Color"]=Color3.fromHex(spec[2])
     end
+    local wardrobe=require(script.Parent.Wardrobe)
+    wardrobe.describe(d,i)
     local ok,m=pcall(build,d)
+    if ok and not m:FindFirstChildOfClass("Accessory") then
+        m:Destroy()
+        ok,m=false,"Missing hair"
+    end
     if not ok then
-        d.Shirt=0 d.Pants=0
-        m=build(d)
+        warn("Retrying case avatar with standard hair",spec[1],m)
+        d.HairAccessory=i==1 and "636977107" or "376548738"
+        ok,m=pcall(build,d)
+        if not ok then
+            d.Head=0
+            ok,m=pcall(build,d)
+            if not ok then
+                d.HairAccessory=""
+                m=build(d)
+            end
+        end
     end
     m.Name=spec[1]
-    require(script.Parent.Wardrobe)(m,i)
+    wardrobe.fit(m,i)
     local pose=require(script.Parent.Rig)(m,i)
     m.Parent=room
     pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
     local express=require(script.Parent.Expression)(m,i)
-    express(0,0,0)
+    express(0,0,nil,1)
     local photo=portrait(m)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({m,photo}) end) end)
-    return {model=m,pose=function(base,t,sit,walk,shock,study,talk)
-        pose(base,t,sit,walk,shock,study,talk)
-        express(t,shock,talk)
+    return {model=m,pose=function(base,t,sit,walk,shock,study,performance,dt)
+        local v=express(t,shock,performance,dt)
+        pose(base,t,sit,walk,shock,study,v.mouth,v)
     end,photo=photo}
 end

@@ -1,5 +1,5 @@
 """Publication is restricted to the user-selected former backrooms experience."""
-import json, os, pathlib, subprocess, urllib.request, urllib.error
+import time, json, os, pathlib, subprocess, urllib.request, urllib.error
 
 UNIVERSE = 10328429479
 PLACE = 89716374545148
@@ -31,15 +31,16 @@ mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
 if int(mapping["universeId"]) != UNIVERSE:
     raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
 subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "Zuspicious.rbxl"], check=True)
-result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("Zuspicious.rbxl").read_bytes())
-if "versionNumber" not in result:
-    raise SystemExit("Roblox did not confirm publication")
-message = f"Zuspicious published to place {PLACE}, universe {UNIVERSE}, version {result['versionNumber']}"
-print(message)
-if os.environ.get("GITHUB_STEP_SUMMARY"):
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-        summary.write(message + "\n")
-
+if "[title-only]" not in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
+    result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("Zuspicious.rbxl").read_bytes())
+    if "versionNumber" not in result:
+        raise SystemExit("Roblox did not confirm publication")
+    message = f"Zuspicious published to place {PLACE}, universe {UNIVERSE}, version {result['versionNumber']}"
+    print(message)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            summary.write(message + "\n")
+    
 # Read the current display field and change only the requested name.
 route=f"/cloud/v2/universes/{UNIVERSE}"
 obj=api(route)
@@ -49,5 +50,16 @@ if obj.get(field)!="Zuspicious":
     if field not in obj or str(obj[field]).startswith("universes/"):
         raise SystemExit("No editable universe name found")
     api(route+"?updateMask="+field,method="PATCH",data=json.dumps({field:"Zuspicious"}).encode())
-if api(route).get(field)!="Zuspicious": raise SystemExit("Rename not verified")
+for attempt in range(6):
+    current=api(route).get(field)
+    print("Universe name confirmed by API:",current,flush=True)
+    if current=="Zuspicious":break
+    time.sleep(3)
+else: raise SystemExit("Rename not verified")
 print("Verified public title Zuspicious")
+try:
+    with urllib.request.urlopen(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}",timeout=12) as r:
+        info=json.load(r)["data"][0]
+        print("Verified public listing",info["name"],info.get("rootPlaceId"))
+except Exception as exc:
+    print("Listing unavailable",type(exc).__name__)

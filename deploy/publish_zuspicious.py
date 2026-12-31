@@ -30,6 +30,38 @@ def api(path, method="GET", data=None, auth=True):
 mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
 if int(mapping["universeId"]) != UNIVERSE:
     raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
+# Upload the original contact sheet only on an explicit art import commit.
+# Keep this separate from publishing the place and never retry a POST.
+if "[case-art]" in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
+    with urllib.request.urlopen(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}",timeout=20) as r:
+        game=json.load(r)["data"][0]
+    if int(game["id"])!=UNIVERSE or int(game["rootPlaceId"])!=PLACE:
+        raise SystemExit("Unexpected game")
+    creator=game["creator"]
+    field={"Group":"groupId","User":"userId"}[creator["type"]]
+    meta={"assetType":"Image","displayName":"Zuspicious Hotel Iris","description":"Four evidence photographs for Hotel Iris.",
+          "creationContext":{"creator":{field:str(int(creator["id"]))}}}
+    boundary="--HotelIrisProofSheet"
+    body=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(meta)+
+          f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="HotelIris.jpeg"\r\nContent-Type: image/jpeg\r\n\r\n').encode()
+    body+=pathlib.Path("art/HotelIris.jpg").read_bytes()+f"\r\n--{boundary}--\r\n".encode()
+    req=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",method="POST",data=body,
+        headers={"x-api-key":KEY,"Content-Type":"multipart/form-data; boundary="+boundary})
+    try:
+        with urllib.request.urlopen(req,timeout=60) as r:
+            operation=json.load(r)
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"Hotel art upload denied: HTTP {error.code}") from None
+    print("Hotel operation",operation["path"])
+    for n in range(30):
+        if operation.get("done"):break
+        time.sleep(2)
+        operation=api("/assets/v1/"+operation["path"])
+    if not operation.get("response"):
+        raise SystemExit("Hotel art not ready")
+    print("Hotel image",operation["response"]["assetId"],operation["response"].get("moderationResult"))
+    raise SystemExit(0)
+
 subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "Zuspicious.rbxl"], check=True)
 if "[title-only]" not in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
     result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("Zuspicious.rbxl").read_bytes())
@@ -69,3 +101,4 @@ try:
         print("Verified public listing",info["name"],info.get("rootPlaceId"))
 except Exception as exc:
     print("Listing unavailable",type(exc).__name__)
+

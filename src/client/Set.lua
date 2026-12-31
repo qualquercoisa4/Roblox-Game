@@ -36,7 +36,7 @@ function S.ink(p,face,str,color,angle)
     t.Rotation=angle or 0 t.Parent=gui
     return t
 end
-function S.office(room)
+function S.office(room,L)
     local function block(cf,x,y,z,color,m)
         return part(room,"Office",cf,V(x,y,z),color,m)
     end
@@ -129,15 +129,15 @@ function S.office(room)
         local f=C((i-2)*1.91,3.07,-4.47+(i==2 and .22 or 0))*A(0,(i-2)*-.127,0)
         files[i]=f
         block(f,1.69,.042,2.39,"87552f")
-        block(f*C(.03,.048,-.038),1.59,.066,2.4,"e9dec3")
+        local labels={L("PERÍCIA","FORENSICS"),L("REGISTROS","RECORDS"),L("SUSPEITOS","SUSPECTS")}
         block(f*C(0,.1,0),1.7,.048,2.37,i==2 and "deb679" or "c69960")
         block(f*C(-.47,.099,-1.24),.75,.05,.22,"c69960")
         local function stamp(dx,dz,w,h,str,col,rotation)
             local b=block(f*C(dx,.132,dz)*A(0,rotation or 0,0),w,.009,h,"eedabb")
             S.ink(b,top,str,col)
         end
-        stamp(0,-.69,1.37,.28,"CONFIDENTIAL","a22318",.065)
-        stamp(-.28,.63,.88,.31,"Nº  00"..i,"36261b")
+        stamp(0,-.69,1.37,.32,labels[i],"a22318",.065)
+        stamp(-.12,.73,1.32,.26,"014   /   0"..i,"36261b")
         for j=1,4 do block(f*C(-.25,.137,-.23+j*.117),.88,.009,.018,"795637") end
         block(f*C(.53,.137,.23)*A(0,-.12,0),.49,.018,.67,"eee3cc")
         block(f*C(.53,.15,.19)*A(0,-.12,0),.416,.011,.49,"384045")
@@ -148,3 +148,4 @@ function S.office(room)
     return files
 end
 return S
+

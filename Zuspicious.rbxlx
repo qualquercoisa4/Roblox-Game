@@ -79,35 +79,38 @@ local grad=Instance.new("UIGradient")
 grad.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.02),NumberSequenceKeypoint.new(.31,.2),NumberSequenceKeypoint.new(.62,1),NumberSequenceKeypoint.new(1,1)})
 grad.Parent=dark
 local menu=node("Frame",gui,3)
-local title=place(label(menu,2,"Zuspicious",serif,"f5e3be",110),.5,.37,1,.39)
+local title=place(node("Frame",menu,2),.5,.36,.92,.35)
+local aspect=Instance.new("UIAspectRatioConstraint")
+aspect.AspectRatio=5 aspect.Parent=title
+place(label(title,3,"ZUSPICI",Enum.Font.GothamBlack,"ffedce",110),.314,.5,.628,.94)
+place(label(title,3,"US",Enum.Font.GothamBlack,"ffedce",110),.891,.5,.218,.94)
+local function disk(parent,z,col,size)
+    local o=place(node("Frame",parent,z,col),.7,.5,size/5,size)
+    Instance.new("UICorner",o).CornerRadius=UDim.new(1,0)
+    return o
+end
+disk(title,3,"efb850",.7)
+disk(title,4,"182931",.54)
+place(node("Frame",title,5,"efb850"),.768,.84,.018,.47).Rotation=-42
+place(node("Frame",title,5,"ffd78a"),.683,.39,.029,.034).Rotation=-37
+place(node("Frame",title,5,"ca4933"),.314,.94,.62,.032).Rotation=-2
 local tag=place(label(menu,2,L("D I V I S Ã O   D E   C A S O S","C A S E   D I V I S I O N"),code,"dcac69",15),.5,.116,.88,.079)
 place(node("Frame",menu,2,"b28c5d"),.5,.58,.84,.004)
 local play=place(node("TextButton",menu,3,"e5bd7b"),.5,.796,.56,.227)
 local cap=Instance.new("UISizeConstraint")
 cap.MaxSize=Vector2.new(239,61) cap.MinSize=Vector2.new(140,43) cap.Parent=play
-place(label(play,4,"P L A Y    ›",Enum.Font.GothamBold,"21190f",20),.5,.5,.86,.5)
-play.MouseEnter:Connect(function() play.BackgroundColor3=rgb("ffe1a9") end)
-play.MouseLeave:Connect(function() play.BackgroundColor3=rgb("e5bd7b") end)
-local prompt=place(label(gui,5,L("ESCOLHA UM ARQUIVO","SELECT A FILE"),code,"ffe2ab",18),.5,.9,.8,.045)
-prompt.TextStrokeTransparency=.32
-prompt.Visible=false
-local panel=node("Frame",gui,12,"e5d4b1")
-panel.Position=UDim2.fromScale(.5,.5)
-panel.Visible=false
-panel.Active=true
-local number=place(label(panel,13,"",code,"933730",18),.5,.14,.89,.09)
-local heading=place(label(panel,13,"",serif,"231c19",42),.5,.32,.9,.19)
-place(node("Frame",panel,13,"9e8666"),.5,.44,.84,.005)
-local note=place(label(panel,13,"",code,"423328",20),.5,.605,.81,.26)
-note.TextWrapped=true
-local dismiss=place(node("TextButton",panel,14,"302925"),.5,.864,.56,.154)
-place(label(dismiss,15,L("FECHAR","CLOSE"),code,"f4deb3",18),.5,.5,.9,.56)
-dismiss.Activated:Connect(function() panel.Visible=false end)
-local entries={
-    {L("O desaparecimento","The disappearance"),L("Às 23h17, o vigia saiu da sala de arquivos. O livro de visitas desapareceu naquela mesma noite.","At 11:17 PM the guard left the archive. The visitors’ ledger vanished that night.")},
-    {L("A testemunha","The witness"),L("A recepcionista afirma que o último visitante devolveu a chave antes das 23h. Ela se lembra de um casaco molhado.","The receptionist says the last visitor returned the key before 11 PM. She remembers a wet coat.")},
-    {L("O registro","The log"),L("A fechadura registrou a entrada de uma chave reserva às 23h21. A chuva começou sete minutos depois.","A spare key opened the door at 11:21 PM. It started raining seven minutes later.")},
-}
+play.Rotation=-2
+place(node("Frame",play,4,"8b3227"),.045,.5,.09,1)
+place(node("Frame",play,4,"493121"),.55,.1,.84,.025)
+place(node("Frame",play,4,"493121"),.55,.9,.84,.025)
+place(label(play,5,L("JOGAR   →","PLAY   →"),Enum.Font.GothamBlack,"25190f",24),.54,.5,.78,.55)
+local zoom=Instance.new("UIScale",play)
+local function hover(on)
+    game:GetService("TweenService"):Create(zoom,TweenInfo.new(.16),{Scale=on and 1.07 or 1}):Play()
+    play.BackgroundColor3=rgb(on and "ffe1a9" or "e5bd7b")
+end
+play.MouseEnter:Connect(function() hover(true) end)
+play.MouseLeave:Connect(function() hover(false) end)
 local lighting=game:GetService("Lighting")
 lighting.ClockTime=1 lighting.Brightness=0 lighting.Ambient=rgb("24232b")
 lighting.OutdoorAmbient=rgb("172135") lighting.GlobalShadows=true
@@ -118,22 +121,10 @@ local bloom=Instance.new("BloomEffect")
 bloom.Intensity=.16 bloom.Size=24 bloom.Threshold=1.3 bloom.Parent=lighting
 local room=Instance.new("Folder")
 room.Name="Night shift" room.Parent=workspace
-local files=S.office(room)
-local buttons={}
+local files=S.office(room,L)
 local started=false
 local time,t=0,0
-for i=1,3 do
-    local b=node("TextButton",gui,6)
-    b.Visible=false
-    b.Activated:Connect(function()
-        if panel.Visible or t&lt;3.85 then return end
-        number.Text=L("CONFIDENCIAL","CONFIDENTIAL").."   /   00"..i
-        heading.Text=entries[i][1]
-        note.Text=entries[i][2]
-        panel.Visible=true
-    end)
-    buttons[i]=b
-end
+local read,disconnect=require(script:WaitForChild("Archive"))(room,files,L)
 local function spawnActor(model)
     local bin=Instance.new("Folder")
     local ok,pose=pcall(createActor,bin,model)
@@ -186,25 +177,14 @@ connection=Run.RenderStepped:Connect(function(dt)
     mask.BackgroundTransparency=Shot.ease(.06,.61,time)
     mask.Visible=time&lt;.61
     play.Visible=loaded or time&gt;2
-    panel.Size=UDim2.fromOffset(math.min(440,w-32),math.min(330,h-32))
-    local ready=t&gt;=3.85 and not panel.Visible
-    prompt.Visible=ready
-    for i,b in ipairs(buttons) do
-        b.Visible=ready
-        if ready then
-            local f=files[i]
-            local q=camera:WorldToViewportPoint(f.Position+V(0,.13,0))
-            local u=camera:WorldToViewportPoint(f.Position+V(.84,.13,0))
-            local v=camera:WorldToViewportPoint(f.Position+V(0,.13,1.08))
-            b.Position=UDim2.fromOffset(q.X,q.Y)
-            b.Size=UDim2.fromOffset(math.abs(q.X-u.X)*2,math.abs(q.Y-v.Y)*2)
-        end
-    end
+    if t&gt;=3.85 then read(dt,camera) end
 end)
 gui.Destroying:Connect(function()
+    disconnect()
     connection:Disconnect()
     room:Destroy() tone:Destroy() bloom:Destroy()
 end)
+
 </ProtectedString>
         </Properties>
         <Item class="ModuleScript" referent="RBX8">
@@ -233,28 +213,38 @@ local function new(room,model)
         end
         local old=model:FindFirstChild("Head")
         if old then skin=old.Color:ToHex() end
-        -- Keep the player's clothing, proportions, colours and hair. Replace the
-        -- face and headgear locally so masks cannot cover the expression.
+        -- Bind each accessory to the body part used by the original rig.
         for _,item in ipairs(model:GetChildren()) do
             if item:IsA("Accessory") then
                 local handle=item:FindFirstChild("Handle")
-                if item.AccessoryType==Enum.AccessoryType.Hair and handle and old then
-                    table.insert(extras,{handle,old.CFrame:ToObjectSpace(handle.CFrame)})
-                else item:Destroy() end
+                local weld=handle and handle:FindFirstChild("AccessoryWeld")
+                local owner=weld and (weld.Part0==handle and weld.Part1 or weld.Part0)
+                if not owner and handle then
+                    local att=handle:FindFirstChildOfClass("Attachment")
+                    for _,b in ipairs(model:GetChildren()) do
+                        if att and b:IsA("BasePart") and b:FindFirstChild(att.Name) then owner=b break end
+                    end
+                end
+                owner=owner or old
+                for _,piece in ipairs(item:GetDescendants()) do
+                    if owner and piece:IsA("BasePart") then
+                        table.insert(extras,{piece,owner,owner.CFrame:ToObjectSpace(piece.CFrame)})
+                    end
+                end
             end
         end
         for _,v in ipairs(model:GetDescendants()) do
             if v:IsA("BasePart") then
                 v.Anchored=true v.CanCollide=false v.CanQuery=false v.CanTouch=false
-                if v==old or v.Name=="HumanoidRootPart" then v.Transparency=1 end
-            elseif v:IsA("JointInstance") or v:IsA("WeldConstraint") or v:IsA("LuaSourceContainer") or v:IsA("Decal") then v:Destroy() end
+                if v.Name=="HumanoidRootPart" then v.Transparency=1 end
+            elseif v:IsA("JointInstance") or v:IsA("WeldConstraint") or v:IsA("LuaSourceContainer") then v:Destroy() end
         end
         model.Parent=room
     end
     local function body(name,size,color)
         local b=model and model:FindFirstChild(name)
         if b and b:IsA("BasePart") then
-            b.Size=size
+            -- Preserve original mesh dimensions.
             return b
         end
         return part(size,color)
@@ -272,7 +262,9 @@ local function new(room,model)
             body(r15 and key.."UpperLeg" or key.." Leg",V(.89,1,.91),"604c39"),
             body(key.."LowerLeg",V(.79,1,.79),"5b4735"),
             body(key.."Foot",V(.82,.43,1.06),"251e1c")}
-        if not r15 then
+        if model and not r15 then
+            for j=2,3 do arms[side][j]:Destroy() legs[side][j]:Destroy() end
+        elseif not r15 then
             arms[side][2].Color=arms[side][1].Color
             legs[side][2].Color=legs[side][1].Color
         end
@@ -289,10 +281,33 @@ local function new(room,model)
         return mount,pose
     end
     local head,moveHead=group()
-    local h=head(part(V(1.28,1.22,1.28),skin),C())
-    local mesh=Instance.new("SpecialMesh")
-    mesh.MeshType=Enum.MeshType.Head mesh.Scale=V(1.16,1.09,1.16) mesh.Parent=h
-    local face=head(part(V(1.09,.85,.012),"251b16"),C(0,-.035,-.747))
+    local original=model and model:FindFirstChild("Head")
+    local eyes={}
+    if original then head(original,C()) end
+    local decal=original and original:FindFirstChild("face")
+    local classic=decal and decal:IsA("Decal") and decal.Face==Enum.NormalId.Front
+    local controls=original and original:FindFirstChildOfClass("FaceControls")
+    if controls then
+        pcall(function()
+            controls.LeftBrowLowerer=.8
+            controls.RightOuterBrowRaiser=.95
+            controls.LeftEyeClosed=.25
+            controls.RightLipCornerPuller=.3
+        end)
+    elseif classic or not model then
+    local depth=.747
+    if original then
+        decal.Transparency=1
+        depth=original.Size.Z*.5+.012
+        local m=original:FindFirstChildOfClass("SpecialMesh")
+        if m and m.MeshType==Enum.MeshType.Head then depth=original.Size.Z*m.Scale.Z*.5+.012 end
+    else
+        local h=head(part(V(1.28,1.22,1.28),skin),C())
+        local mesh=Instance.new("SpecialMesh")
+        mesh.MeshType=Enum.MeshType.Head mesh.Scale=V(1.16,1.09,1.16) mesh.Parent=h
+    end
+    local scale=original and original.Size.Y or 1
+    local face=head(part(V(1.09*scale,.85*scale,.012),"251b16"),C(0,-.035,-depth))
     face.Transparency=1
     local gui=Instance.new("SurfaceGui")
     gui.Face=Enum.NormalId.Front gui.CanvasSize=Vector2.new(360,280) gui.LightInfluence=.12 gui.Parent=face
@@ -305,7 +320,6 @@ local function new(room,model)
         b.Parent=gui
         return b
     end
-    local eyes={}
     for i=-1,1,2 do
         local x=180+84*i
         mark(x,64-i*10,105,15,-i*15)
@@ -313,6 +327,8 @@ local function new(room,model)
         eyes[#eyes+1]=mark(x+7,114,31,41,0)
     end
     mark(188,218,117,11,-6) mark(244,220,23,9,39) mark(187,241,43,5,-4)
+    end
+    if not model then
     local hat=C(0,.55,.015)*A(-.065,0,.073)
     local function hatPart(cf,x,y,z,color)
         head(cyl(x,y,z,color),hat*cf*A(0,0,pi/2))
@@ -322,6 +338,7 @@ local function new(room,model)
     hatPart(C(0,.54,0),1.49,.135,1.39,"785037")
     hatPart(C(0,.16,0),1.644,.186,1.573,"30211d")
     head(part(V(.22,.14,.035),"c29659"),hat*C(-.27,.16,-.75)*A(0,.3,0))
+    end
     local chair,moveChair=group()
     chair(part(V(2.93,.34,2.31),"38201c"),C(0,1.35,.03))
     chair(part(V(2.65,2.85,.33),"472a20"),C(0,2.72,.82)*A(.1,0,0))
@@ -359,7 +376,7 @@ local function new(room,model)
         local d=b-a
         local v=p.Size
         local len=d.Magnitude+.18
-        if math.abs(v.Y-len)&gt;.009 then p.Size=V(v.X,len,v.Z) end
+        if not model and math.abs(v.Y-len)&gt;.009 then p.Size=V(v.X,len,v.Z) end
         p.CFrame=CFrame.lookAt((a+b)*.5,b,V(0,0,1))*A(pi/2,0,0)
     end
     return function(t,k)
@@ -372,7 +389,6 @@ local function new(room,model)
         moveTorso(back)
         local headCF=back*C(0,1.635,0)*A(-.125-.08*k,-.21*(1-k),.044*sin(t))
         moveHead(headCF)
-        for _,hair in ipairs(extras) do hair[1].CFrame=headCF*hair[2] end
         local blink=t%4.7
         for _,e in ipairs(eyes) do e.Size=UDim2.fromOffset(31,blink&gt;4.56 and 5 or 41) end
         local tap=(.5+.5*cos(t*6.6))^3
@@ -387,21 +403,31 @@ local function new(room,model)
             local shoulder=back*V(1.23*i,.66,0)
             local elbow=base*V(i*(1.52-.22*k),2.86+.14*k,-.74-.5*k)
             local hand=i&lt;0 and penCF*C(-.055,-.78,.145) or notebook*C(.47,-.24,.02)
+            if model and not r15 then
+                span(arm[1],shoulder,hand.Position)
+            else
             span(arm[1],shoulder,elbow)
             span(arm[2],elbow,hand.Position)
             arm[3].CFrame=hand
+            end
             local leg=legs[i]
             local cross=i==1 and (1-k) or 0
             local hip=base*V(.46*i,1.958,0)
             local knee=base*V(i*.61+cross*.31,1.73+cross*.86,-1.29)
             local foot=base*V(.62*i-1.42*cross,.34+cross*1.97,-1.42-.42*cross)
+            if model and not r15 then
+                span(leg[1],hip,foot)
+            else
             span(leg[1],hip,knee)
             span(leg[2],knee,foot)
             leg[3].CFrame=C(foot)*base*A(0,cross*1.19,cross*1.22)*C(0,0,-.14)
+            end
         end
+        for _,link in ipairs(extras) do link[1].CFrame=link[2].CFrame*link[3] end
     end
 end
 return new
+
 </ProtectedString>
           </Properties>
         </Item>
@@ -446,7 +472,7 @@ function S.ink(p,face,str,color,angle)
     t.Rotation=angle or 0 t.Parent=gui
     return t
 end
-function S.office(room)
+function S.office(room,L)
     local function block(cf,x,y,z,color,m)
         return part(room,"Office",cf,V(x,y,z),color,m)
     end
@@ -539,15 +565,15 @@ function S.office(room)
         local f=C((i-2)*1.91,3.07,-4.47+(i==2 and .22 or 0))*A(0,(i-2)*-.127,0)
         files[i]=f
         block(f,1.69,.042,2.39,"87552f")
-        block(f*C(.03,.048,-.038),1.59,.066,2.4,"e9dec3")
+        local labels={L("PERÍCIA","FORENSICS"),L("REGISTROS","RECORDS"),L("SUSPEITOS","SUSPECTS")}
         block(f*C(0,.1,0),1.7,.048,2.37,i==2 and "deb679" or "c69960")
         block(f*C(-.47,.099,-1.24),.75,.05,.22,"c69960")
         local function stamp(dx,dz,w,h,str,col,rotation)
             local b=block(f*C(dx,.132,dz)*A(0,rotation or 0,0),w,.009,h,"eedabb")
             S.ink(b,top,str,col)
         end
-        stamp(0,-.69,1.37,.28,"CONFIDENTIAL","a22318",.065)
-        stamp(-.28,.63,.88,.31,"Nº  00"..i,"36261b")
+        stamp(0,-.69,1.37,.32,labels[i],"a22318",.065)
+        stamp(-.12,.73,1.32,.26,"014   /   0"..i,"36261b")
         for j=1,4 do block(f*C(-.25,.137,-.23+j*.117),.88,.009,.018,"795637") end
         block(f*C(.53,.137,.23)*A(0,-.12,0),.49,.018,.67,"eee3cc")
         block(f*C(.53,.15,.19)*A(0,-.12,0),.416,.011,.49,"384045")
@@ -558,6 +584,7 @@ function S.office(room)
     return files
 end
 return S
+
 </ProtectedString>
           </Properties>
         </Item>
@@ -585,6 +612,281 @@ function Shot.sample(t,aspect)
     return x,y,z,targetY,targetZ,fov,pose
 end
 return Shot
+
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX20">
+          <Properties>
+            <string name="Name">Archive</string>
+            <ProtectedString name="Source">local S=require(script.Parent.Set)
+local printPage=require(script.Parent.Print)
+local input=game:GetService("UserInputService")
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local pi=math.pi
+local function ease(x)
+    x=math.clamp(x,0,1)
+    return x*x*(3-2*x)
+end
+local function intersect(ray,cf)
+    local o=cf:PointToObjectSpace(ray.Origin)
+    local d=cf:VectorToObjectSpace(ray.Direction)
+    if math.abs(d.Z)&lt;.0001 or o.Z*d.Z&gt;=0 then return end
+    return o-d*(o.Z/d.Z)
+end
+return function(room,files,L)
+    local data=require(script.Parent.Case)(L)
+    local sheets={}
+    local function flat(i,height)
+        return files[i]*C(0,height,0)*A(-pi/2,pi,0)
+    end
+    for i,list in ipairs(data) do
+        sheets[i]={}
+        for j,page in ipairs(list) do
+            local sheet=S.part(room,"014-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
+            sheet.CastShadow=false
+            printPage(sheet,page,i,j,#list,L)
+            sheets[i][j]=sheet
+        end
+    end
+    local camera,active,index,leaf,pending
+    local t,dir,zoom,target=0,0,0,0
+    local function pick(i,j)
+        active,index,leaf=i,j,sheets[i][j]
+        dir=1
+    end
+    local function putAway(nextIndex)
+        pending=nextIndex
+        target=0 dir=-1
+    end
+    local function turn(step)
+        if dir~=0 or not leaf then return end
+        putAway((index-1+step)%#sheets[active]+1)
+    end
+    local function tap(pos)
+        if not camera or dir~=0 then return end
+        local ray=camera:ViewportPointToRay(pos.X,pos.Y)
+        if leaf then
+            local p=intersect(ray,leaf.CFrame)
+            if not p or math.abs(p.X)&gt;.78 or math.abs(p.Y)&gt;1.073 then putAway() return end
+            if target~=0 then
+                target=target==1 and 2 or 0
+            elseif p.X&gt;.26 then turn(-1)
+            elseif p.X&lt;-.26 then turn(1)
+            else target=1 end
+        else
+            for i=1,3 do
+                local p=intersect(ray,flat(i,.14))
+                if p and math.abs(p.X)&lt;.88 and math.abs(p.Y)&lt;1.23 then pick(i,1) return end
+            end
+        end
+    end
+    local mouse=input.InputBegan:Connect(function(key,used)
+        if used or not camera or dir~=0 then return end
+        if key.UserInputType==Enum.UserInputType.MouseButton1 then tap(input:GetMouseLocation())
+        elseif key.KeyCode==Enum.KeyCode.Left then turn(-1)
+        elseif key.KeyCode==Enum.KeyCode.Right then turn(1)
+        elseif key.KeyCode==Enum.KeyCode.Backspace and leaf then putAway() end
+    end)
+    local touch=input.TouchTap:Connect(function(points,used)
+        if not used and #points==1 then tap(points[1]) end
+    end)
+    local function update(dt,cam)
+        camera=cam
+        if not leaf then return end
+        t=math.clamp(t+dt*dir/(dir==1 and .72 or .48),0,1)
+        zoom=zoom+(target-zoom)*(1-math.exp(-dt*17))
+        local origin=flat(active,.022+index*.011)
+        local extracted=origin*C(0,2.31*ease(t/.45),0)
+        local size=cam.ViewportSize
+        local ratio=size.X/size.Y
+        local magnify=math.min(zoom,1)
+        local height=math.max(2.40-1.05*magnify,(1.81-.19*magnify)/ratio)
+        local dist=height/(2*math.tan(math.rad(cam.FieldOfView/2)))
+        local offset=(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
+        local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
+        local lift=ease((t-.45)/.55)
+        leaf.CFrame=extracted:Lerp(held,lift)*A(0,0,.09*math.sin(pi*lift))
+        if t==1 then dir=0 elseif t==0 then
+            dir=0 leaf=nil zoom=0
+            if pending then pick(active,pending) pending=nil end
+        end
+    end
+    return update,function() mouse:Disconnect() touch:Disconnect() end
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX21">
+          <Properties>
+            <string name="Name">Case</string>
+            <ProtectedString name="Source">return function(L)
+    local function page(title,image,a,b,c)
+        return {title,image,a,b,c}
+    end
+    return {
+        {
+            page(L("O livro desaparecido","The missing ledger"),"shelf",
+                L("BOLETIM  •  14 NOV   /   23h32","REPORT  •  14 NOV   /   23:32"),
+                L("Hotel Íris, térreo, arquivo B. A recepcionista Lia chamou a polícia. Sumiu o livro de visitas que seria auditado amanhã.","Iris Hotel, ground floor, archive B. Lia at reception called police. The guest ledger due for audit tomorrow is missing."),
+                L("O vigia viu a capa verde às 23h17. Ao voltar às 23h26 encontrou a estante vazia.","The guard saw the green cover at 23:17. On returning at 23:26 he found the shelf empty.")),
+            page(L("Perícia da fechadura","Lock examination"),"lock",
+                L("FURTO   /   23h17 — 23h26","THEFT   /   23:17 — 23:26"),
+                L("Sem marcas de alavanca. A única porta exige chave eletrônica para entrar. A saída é livre. A janela estava travada por dentro.","No pry marks. The only door requires an electronic key to enter. Exit is free. The window was latched inside."),
+                L("Uma fibra azul ficou presa no cilindro. A capa do livro solta partículas de tinta verde.","A blue thread caught in the cylinder. The book cover sheds green paint.")),
+            page(L("Material apreendido","Seized evidence"),"receipt",
+                L("LACRE 07   /   RECOLHA ÀS 23h41","SEAL 07   /   COLLECTED 23:41"),
+                L("01   Recibo amassado no cesto do arquivo.\n02   Fibra azul na fechadura.\n03   Fragmento de capa junto à saída.","01   Crumpled receipt in archive bin.\n02   Blue thread in lock.\n03   Cover fragment near exit."),
+                L("O perito fotografou o verso do recibo antes de embalá-lo. Compare com os extratos.","The examiner photographed the back of the receipt before sealing it. Compare with bank records.")),
+        },{
+            page(L("Portaria e câmeras","Security log"),"clock",
+                L("14 NOV   /   RELÓGIOS SINCRONIZADOS","14 NOV   /   CLOCKS SYNCHRONIZED"),
+                L("22h54   Chave principal devolvida.\n23h17   Rui sai do arquivo.\n23h19–25   Rui visível na garagem.","22:54   Main key returned.\n23:17   Rui leaves archive.\n23:19–25   Rui on garage camera."),
+                L("23h20–24   Lia atende um casal no balcão, sem sair de quadro.\n23h21   Reserva B-2 abre o arquivo.","23:20–24   Lia checks in a couple without leaving the frame.\n23:21   Spare B-2 opens archive.")),
+            page(L("Chamadas e mensagens","Calls and messages"),"phone",
+                L("CELULAR DE CAIO   /   RECUPERAÇÃO","CAIO’S PHONE   /   RECOVERY"),
+                L("22h49   Diretoria → Caio\n“Amanhã vamos comparar as diárias em dinheiro com os nomes do livro.”","22:49   Management → Caio\n“Tomorrow we match the cash payments to the names in the ledger.”"),
+                L("23h16   Ligação para a lavanderia, 8 s.\n23h25   Rascunho apagado\n“Preciso tirar a tinta do punho.”","23:16   Call to laundry, 8 sec.\n23:25   Deleted draft\n“I need to get paint off my cuff.”")),
+            page(L("Movimentações","Transactions"),"card",
+                L("BANCO SUL   /   DÉBITO PRESENCIAL","SOUTH BANK   /   IN PERSON"),
+                L("22h57   Lia •••• 1803   R$ 12\n23h12   Caio •••• 0471   R$ 18\n23h29   Rui •••• 8536   R$ 9","22:57   Lia •••• 1803   R$ 12\n23:12   Caio •••• 0471   R$ 18\n23:29   Rui •••• 8536   R$ 9"),
+                L("Café Íris, térreo. A máquina imprime no verso os quatro últimos dígitos do cartão.","Iris Café, ground floor. The terminal prints the last four card digits on the back.")),
+            page(L("Planta do térreo","Ground floor"),"map",
+                L("LEVANTAMENTO   /   HOTEL ÍRIS","SITE SURVEY   /   IRIS HOTEL"),
+                L("A  Arquivo     B  Balcão     C  Café\nD  Garagem     E  Lavanderia\nVermelho = tranca. Azul = janela.","A  Archive     B  Desk     C  Café\nD  Garage     E  Laundry\nRed = lock. Blue = window."),
+                L("Do balcão até A são 12 m. Da garagem até A são 48 m. A câmera de B não cobre a porta de A.","From B to A is 12 m. From D to A is 48 m. Camera B cannot see the door of A.")),
+        },{
+            page("Lia Prado","lia",
+                L("28  /  Recepção • 1,64 m • destra","28  /  Reception • 1.64 m • right"),
+                L("Sem antecedentes. Advertida por perder uma chave. Trazia o molho principal, um lenço azul e o celular.","No record. Warned over a lost key. Carried the main key ring, a blue scarf and a phone."),
+                L("“Fiquei no balcão com dois hóspedes. O último visitante devolveu a chave antes das onze.”","“I stayed at the desk with two guests. The last visitor returned the key before eleven.”")),
+            page("Rui Alves","rui",
+                L("46  /  Vigia • 1,82 m • canhoto","46  /  Guard • 1.82 m • left"),
+                L("Condenação por receptação em 2017. Deve duas diárias ao hotel. Portava rádio, lanterna e luvas pretas.","Convicted of handling stolen goods in 2017. Owes two nights’ rent. Carried a radio, torch and black gloves."),
+                L("“Fui à garagem às 23h17. Deixei a reserva no gancho do corredor. Quando voltei, o livro tinha sumido.”","“I went to the garage at 23:17. Left the spare on the hall hook. The book was gone when I got back.”")),
+            page("Caio Luz","caio",
+                L("35  /  Gerente • 1,75 m • destro","35  /  Manager • 1.75 m • right"),
+                L("Sem antecedentes. Responde pelo caixa, com déficit de R$ 860. Portava cartão, celular e casaco azul com punho desfiado.","No record. Responsible for a till short by R$ 860. Carried a card, phone and blue coat with a frayed cuff."),
+                L("“Às 23h15 entrei na lavanderia. Saí às 23h30. Não entro no arquivo há uma semana.”","“I went into the laundry at 23:15. Left at 23:30. I haven’t entered the archive in a week.”")),
+        }
+    }
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX23">
+          <Properties>
+            <string name="Name">Print</string>
+            <ProtectedString name="Source">-- All coordinates are in paper space (800 x 1100).
+local ink,paper,red="222934","f6efdb","992e23"
+local function box(parent,x,y,w,h,color,angle,radius)
+    local b=Instance.new("Frame")
+    b.BorderSizePixel=0 b.BackgroundColor3=Color3.fromHex(color)
+    b.Position=UDim2.fromOffset(x,y) b.Size=UDim2.fromOffset(w,h)
+    b.Rotation=angle or 0 b.Parent=parent
+    if radius then Instance.new("UICorner",b).CornerRadius=UDim.new(0,radius) end
+    return b
+end
+local function typeOn(p,x,y,w,h,text,size,color,font)
+    local t=Instance.new("TextLabel")
+    t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h)
+    t.BackgroundTransparency=1 t.TextColor3=Color3.fromHex(color or ink)
+    t.Text=text t.TextSize=size t.Font=font or Enum.Font.Gotham
+    t.TextWrapped=true t.TextXAlignment=Enum.TextXAlignment.Left
+    t.TextYAlignment=Enum.TextYAlignment.Top
+    local limit=Instance.new("UITextSizeConstraint",t)
+    limit.MaxTextSize=size t.TextScaled=true t.Parent=p
+end
+local function exhibit(p,id)
+    local function b(...) return box(p,...) end
+    local gold,blue="e7ad60","57b6d5"
+    if id=="map" then
+        b(15,15,630,220,paper)
+        for i,v in ipairs({{30,28,120},{168,28,210},{396,28,230},{30,152,348},{396,152,230}}) do
+            b(v[1],v[2],v[3],70,ink)
+            typeOn(p,v[1]+12,v[2]+10,60,52,string.char(64+i),37,paper)
+            b(v[1]+74,i&lt;4 and 90 or 148,36,12,i==1 and red or paper)
+        end
+        b(60,23,58,10,blue)
+        typeOn(p,160,99,370,50,"← 12 m →       ← 48 m →",28)
+    elseif id=="shelf" then
+        for j=0,1 do
+            for i=0,14 do
+                if j==0 or i&lt;6 or i&gt;9 then
+                    b(18+i*42,20+j*112,38,92,({"705446","96503c","827864"})[i%3+1])
+                    b(22+i*42,40+j*112,29,8,gold)
+                end
+            end
+            b(0,112+j*112,660,18,"b28155")
+        end
+        b(283,208,43,9,"61a879",-13)
+        b(341,200,28,10,"61a879",22)
+    elseif id=="lock" then
+        b(0,0,660,250,"725441")
+        for i=1,8 do b(i*74,0,3,250,"644837") end
+        b(226,19,210,210,gold,0,110)
+        b(240,32,182,182,"907650",0,100)
+        b(299,63,64,64,ink,0,40) b(317,102,28,80,ink)
+        b(330,162,109,7,blue,14) b(432,164,79,5,blue,-22)
+        typeOn(p,456,28,175,68,"B / 02",37,paper,Enum.Font.Code)
+    elseif id=="receipt" then
+        local slip=b(128,22,395,208,paper,-4)
+        typeOn(slip,22,14,360,130,"ÍRIS   14/11   23:12\nR$ 18,00   •••• 0471",32,ink,Enum.Font.Code)
+        for i=1,50 do box(slip,18+i*7,128,2+i%4,57,ink) end
+        b(502,114,91,23,"438461",22,18)
+    elseif id=="clock" then
+        b(26,25,608,200,"141c1c",0,9)
+        typeOn(p,67,57,550,130,"23:21  B-2",88,"b7e2b9",Enum.Font.Code)
+        for i=0,23 do b(53+i*24,180,6,i==12 and 38 or 17,i==12 and gold or paper) end
+    elseif id=="phone" or id=="card" then
+        b(119,15,422,220,id=="card" and "296563" or ink,0,21)
+        if id=="card" then
+            b(152,57,72,53,gold,0,10)
+            typeOn(p,156,150,365,69,"SUL   •••• 0471",39,paper,Enum.Font.Code)
+        else
+            for i=1,42 do
+                local h=16+math.abs(math.sin(i*.4)*math.cos(i*.13))*125
+                b(152+i*8,119-h/2,5,h,blue)
+            end
+            typeOn(p,241,181,230,47,"23:16 / 08s",28,paper,Enum.Font.Code)
+        end
+    else
+        local lia,rui=id=="lia",id=="rui"
+        local skin=lia and "b87850" or rui and "895333" or "ebae78"
+        local hair=lia and "37202a" or rui and "99918b" or "482a1c"
+        for i=1,5 do b(0,40*i,660,2,"829395") end
+        b(183,187,294,63,rui and ink or lia and "7f4235" or "24548a",0,27)
+        if lia then b(214,15,232,205,hair,0,49) end
+        b(242,33,176,160,skin,0,32)
+        b(236,16,188,51,hair,lia and -6 or 0,19)
+        for _,x in ipairs({275,361}) do
+            b(x,95,19,24,ink,0,10) b(x-9,80,39,7,hair,rui and 8 or -4)
+            if id=="caio" then b(x-20,92,58,4,ink) b(x-20,122,58,4,ink) b(x-20,92,4,32,ink) b(x+34,92,4,32,ink) end
+        end
+        if rui then b(282,135,96,21,hair,0,9) end
+        b(300,156,60,6,ink,lia and -5 or 0)
+        if lia then b(253,192,155,31,"296495",4) end
+        typeOn(p,22,186,150,48,lia and "164 cm" or rui and "182 cm" or "175 cm",30,paper,Enum.Font.Code)
+    end
+end
+return function(part,data,i,j,count,L)
+    local g=Instance.new("SurfaceGui")
+    g.Face=Enum.NormalId.Front g.CanvasSize=Vector2.new(800,1100)
+    g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize g.LightInfluence=.07
+    g.Parent=part
+    local sheet=box(g,0,0,800,1100,paper)
+    box(sheet,0,0,19,1100,({"a6412b","2c6766","354763"})[i])
+    typeOn(sheet,60,35,700,46,L("CASO","CASE").." 014    /    IRIS       0"..i.."   •   "..j.." / "..count,30,red,Enum.Font.Code)
+    box(sheet,60,83,680,4,ink)
+    typeOn(sheet,56,94,700,84,data[1],59,ink,Enum.Font.GothamBold)
+    local frame=box(sheet,60,183,680,270,"fffdf2",-.9)
+    exhibit(box(frame,10,10,660,250,"435459"),data[2])
+    typeOn(sheet,60,480,690,65,data[3],34,red,Enum.Font.GothamBold)
+    typeOn(sheet,60,551,684,218,data[4],36)
+    typeOn(sheet,60,777,684,213,data[5],36)
+    box(sheet,60,1005,680,3,ink)
+    typeOn(sheet,60,1028,690,55,L("‹ ANTERIOR    AMPLIAR    PRÓXIMA ›","‹ PREVIOUS     ZOOM       NEXT ›"),31,ink,Enum.Font.Code)
+end
 </ProtectedString>
           </Properties>
         </Item>

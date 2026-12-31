@@ -1,9 +1,9 @@
 # Zuspicious
 
-[Experiência](https://www.roblox.com/games/89716374545148/Zuspicious) · [Creator Hub](https://create.roblox.com/dashboard/creations/experiences/10328429479/overview)
+[Experiência](https://www.roblox.com/games/89716374545148/Zuspicious)
 
-A cena é local. O cliente carrega um modelo a partir do ID do jogador e usa o tipo de rig devolvido pelo Roblox. Reaproveita as partes do corpo, cor da pele, roupa clássica e cabelo. A cabeça, expressão, chapéu e adereços são específicos da cena. A pose é normalizada para a cadeira e usa peças complementares no R6. Um detetive padrão cobre atrasos ou falhas de carregamento do avatar.
+O menu usa uma cópia local do avatar. Mantém a cabeça e os acessórios, ajusta a expressão em rostos compatíveis e usa o detetive padrão durante o carregamento. A pose sentada é adaptada à cadeira.
 
-Play inicia um plano de 3,85 segundos até a mesa. Abra as três pastas para ler os registros do primeiro caso. Ainda não há sistema de interrogatório ou solução.
+No caso 014, clique ou toque numa pasta. As bordas da folha trocam a página. O centro alterna entre topo ampliado, base ampliada e folha inteira. Toque fora para guardar. Também há suporte às setas e ao Backspace. A perícia e os retratos são ilustrações. Interrogatório e acusação ainda estão em desenvolvimento.
 
-Para testar, abra Zuspicious.rbxlx no Studio ou gere a experiência com Rojo a partir de default.project.json. Rode texlua tests/shot.lua para conferir o movimento da câmera. A publicação continua restrita ao mesmo lugar na branch histórica zavolution. O jogo não lê nem grava os perfis antigos.
+Abra Zuspicious.rbxlx no Studio ou use Rojo com default.project.json. A publicação usa a branch histórica zavolution.

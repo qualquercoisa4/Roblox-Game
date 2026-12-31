@@ -40,35 +40,38 @@ local grad=Instance.new("UIGradient")
 grad.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.02),NumberSequenceKeypoint.new(.31,.2),NumberSequenceKeypoint.new(.62,1),NumberSequenceKeypoint.new(1,1)})
 grad.Parent=dark
 local menu=node("Frame",gui,3)
-local title=place(label(menu,2,"Zuspicious",serif,"f5e3be",110),.5,.37,1,.39)
+local title=place(node("Frame",menu,2),.5,.36,.92,.35)
+local aspect=Instance.new("UIAspectRatioConstraint")
+aspect.AspectRatio=5 aspect.Parent=title
+place(label(title,3,"ZUSPICI",Enum.Font.GothamBlack,"ffedce",110),.314,.5,.628,.94)
+place(label(title,3,"US",Enum.Font.GothamBlack,"ffedce",110),.891,.5,.218,.94)
+local function disk(parent,z,col,size)
+    local o=place(node("Frame",parent,z,col),.7,.5,size/5,size)
+    Instance.new("UICorner",o).CornerRadius=UDim.new(1,0)
+    return o
+end
+disk(title,3,"efb850",.7)
+disk(title,4,"182931",.54)
+place(node("Frame",title,5,"efb850"),.768,.84,.018,.47).Rotation=-42
+place(node("Frame",title,5,"ffd78a"),.683,.39,.029,.034).Rotation=-37
+place(node("Frame",title,5,"ca4933"),.314,.94,.62,.032).Rotation=-2
 local tag=place(label(menu,2,L("D I V I S Ã O   D E   C A S O S","C A S E   D I V I S I O N"),code,"dcac69",15),.5,.116,.88,.079)
 place(node("Frame",menu,2,"b28c5d"),.5,.58,.84,.004)
 local play=place(node("TextButton",menu,3,"e5bd7b"),.5,.796,.56,.227)
 local cap=Instance.new("UISizeConstraint")
 cap.MaxSize=Vector2.new(239,61) cap.MinSize=Vector2.new(140,43) cap.Parent=play
-place(label(play,4,"P L A Y    ›",Enum.Font.GothamBold,"21190f",20),.5,.5,.86,.5)
-play.MouseEnter:Connect(function() play.BackgroundColor3=rgb("ffe1a9") end)
-play.MouseLeave:Connect(function() play.BackgroundColor3=rgb("e5bd7b") end)
-local prompt=place(label(gui,5,L("ESCOLHA UM ARQUIVO","SELECT A FILE"),code,"ffe2ab",18),.5,.9,.8,.045)
-prompt.TextStrokeTransparency=.32
-prompt.Visible=false
-local panel=node("Frame",gui,12,"e5d4b1")
-panel.Position=UDim2.fromScale(.5,.5)
-panel.Visible=false
-panel.Active=true
-local number=place(label(panel,13,"",code,"933730",18),.5,.14,.89,.09)
-local heading=place(label(panel,13,"",serif,"231c19",42),.5,.32,.9,.19)
-place(node("Frame",panel,13,"9e8666"),.5,.44,.84,.005)
-local note=place(label(panel,13,"",code,"423328",20),.5,.605,.81,.26)
-note.TextWrapped=true
-local dismiss=place(node("TextButton",panel,14,"302925"),.5,.864,.56,.154)
-place(label(dismiss,15,L("FECHAR","CLOSE"),code,"f4deb3",18),.5,.5,.9,.56)
-dismiss.Activated:Connect(function() panel.Visible=false end)
-local entries={
-    {L("O desaparecimento","The disappearance"),L("Às 23h17, o vigia saiu da sala de arquivos. O livro de visitas desapareceu naquela mesma noite.","At 11:17 PM the guard left the archive. The visitors’ ledger vanished that night.")},
-    {L("A testemunha","The witness"),L("A recepcionista afirma que o último visitante devolveu a chave antes das 23h. Ela se lembra de um casaco molhado.","The receptionist says the last visitor returned the key before 11 PM. She remembers a wet coat.")},
-    {L("O registro","The log"),L("A fechadura registrou a entrada de uma chave reserva às 23h21. A chuva começou sete minutos depois.","A spare key opened the door at 11:21 PM. It started raining seven minutes later.")},
-}
+play.Rotation=-2
+place(node("Frame",play,4,"8b3227"),.045,.5,.09,1)
+place(node("Frame",play,4,"493121"),.55,.1,.84,.025)
+place(node("Frame",play,4,"493121"),.55,.9,.84,.025)
+place(label(play,5,L("JOGAR   →","PLAY   →"),Enum.Font.GothamBlack,"25190f",24),.54,.5,.78,.55)
+local zoom=Instance.new("UIScale",play)
+local function hover(on)
+    game:GetService("TweenService"):Create(zoom,TweenInfo.new(.16),{Scale=on and 1.07 or 1}):Play()
+    play.BackgroundColor3=rgb(on and "ffe1a9" or "e5bd7b")
+end
+play.MouseEnter:Connect(function() hover(true) end)
+play.MouseLeave:Connect(function() hover(false) end)
 local lighting=game:GetService("Lighting")
 lighting.ClockTime=1 lighting.Brightness=0 lighting.Ambient=rgb("24232b")
 lighting.OutdoorAmbient=rgb("172135") lighting.GlobalShadows=true
@@ -79,22 +82,10 @@ local bloom=Instance.new("BloomEffect")
 bloom.Intensity=.16 bloom.Size=24 bloom.Threshold=1.3 bloom.Parent=lighting
 local room=Instance.new("Folder")
 room.Name="Night shift" room.Parent=workspace
-local files=S.office(room)
-local buttons={}
+local files=S.office(room,L)
 local started=false
 local time,t=0,0
-for i=1,3 do
-    local b=node("TextButton",gui,6)
-    b.Visible=false
-    b.Activated:Connect(function()
-        if panel.Visible or t<3.85 then return end
-        number.Text=L("CONFIDENCIAL","CONFIDENTIAL").."   /   00"..i
-        heading.Text=entries[i][1]
-        note.Text=entries[i][2]
-        panel.Visible=true
-    end)
-    buttons[i]=b
-end
+local read,disconnect=require(script:WaitForChild("Archive"))(room,files,L)
 local function spawnActor(model)
     local bin=Instance.new("Folder")
     local ok,pose=pcall(createActor,bin,model)
@@ -147,22 +138,11 @@ connection=Run.RenderStepped:Connect(function(dt)
     mask.BackgroundTransparency=Shot.ease(.06,.61,time)
     mask.Visible=time<.61
     play.Visible=loaded or time>2
-    panel.Size=UDim2.fromOffset(math.min(440,w-32),math.min(330,h-32))
-    local ready=t>=3.85 and not panel.Visible
-    prompt.Visible=ready
-    for i,b in ipairs(buttons) do
-        b.Visible=ready
-        if ready then
-            local f=files[i]
-            local q=camera:WorldToViewportPoint(f.Position+V(0,.13,0))
-            local u=camera:WorldToViewportPoint(f.Position+V(.84,.13,0))
-            local v=camera:WorldToViewportPoint(f.Position+V(0,.13,1.08))
-            b.Position=UDim2.fromOffset(q.X,q.Y)
-            b.Size=UDim2.fromOffset(math.abs(q.X-u.X)*2,math.abs(q.Y-v.Y)*2)
-        end
-    end
+    if t>=3.85 then read(dt,camera) end
 end)
 gui.Destroying:Connect(function()
+    disconnect()
     connection:Disconnect()
     room:Destroy() tone:Destroy() bloom:Destroy()
 end)
+

@@ -1043,8 +1043,8 @@ function Swim.new(parent)
     listen(input.TouchEnded,function(obj) if obj==touch then touch=nil end end)
     listen(input.WindowFocusReleased,function() touch=nil end)
     root.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
-    local names={"Adhesion","Cross-feeding","Cell signals","Flagellum","Surface uptake","Digestion"}
-    local effects={"Longer escape window  /  slower group","More shared growth  /  higher upkeep","Tighter flock  /  higher upkeep","Faster swim  /  more ATP per stroke","Wider food reach  /  higher upkeep","More mass per prey  /  higher upkeep"}
+    local pt=game:GetService("Players").LocalPlayer.LocaleId:sub(1,2)=="pt"
+    local function tr(en,br) return pt and br or en end
     local function button(parentObject,z)
         local b=Instance.new("TextButton")
         b.BackgroundColor3=rgb("103f50")
@@ -1061,50 +1061,7 @@ function Swim.new(parent)
     toggle.Size=UDim2.fromOffset(150,40)
     toggle.Position=UDim2.new(1,-161,0,54)
     toggle.Visible=false
-    local panel=O.root(root,"Variation",30)
-    panel.BackgroundColor3=rgb("031e2c")
-    panel.BackgroundTransparency=.035
-    panel.AnchorPoint=Vector2.new(.5,.5)
-    panel.Position=UDim2.fromScale(.5,.5)
-    panel.Visible=false
-    panel.Active=true
-    Instance.new("UICorner").Parent=panel
-    local title=label(0,19)
-    title.Parent=panel
-    title.Position=UDim2.fromScale(.05,.055)
-    local tip=label(0,15)
-    tip.Parent=panel
-    tip.Position=UDim2.fromScale(.05,.15)
-    tip.Text="Select one trait for the next generation"
-    local rows={}
-    local function close()
-        panel.Visible=false
-        touch=nil
-    end
-    for j=1,4 do
-        local row=button(panel,22)
-        row.Position=UDim2.fromScale(.045,.24+(j-1)*.185)
-        row.Size=UDim2.fromScale(.91,.16)
-        rows[j]=row
-        row.Activated:Connect(function()
-            if j==4 or world.select((world.group and 0 or 3)+j) then close() end
-        end)
-    end
-    rows[4].Text="Resume"
-    local function open()
-        if panel.Visible then close() return end
-        if not toggle.Visible or world.pending then return end
-        touch=nil
-        title.Text=(world.group and "Colony" or "Solitary").."   /   "..world.points.." EP"
-        for j=1,3 do
-            local i=(world.group and 0 or 3)+j
-            local price=world.cost(i)
-            local level=world.genes[i]
-            rows[j].Text=names[i].."   "..level.."/3    ·    "..(level==3 and "MAX" or price.." EP").."\n"..effects[i]
-            rows[j].TextColor3=(level==3 or price&gt;world.points) and rgb("9db4bc") or mint
-        end
-        panel.Visible=true
-    end
+    local names,panel,open,resize=require(script.Parent.Traits).new(root,world,pt,button,function() touch=nil end)
     toggle.Activated:Connect(open)
     listen(input.InputBegan,function(obj,used)
         if not used and obj.KeyCode==Enum.KeyCode.M then open() end
@@ -1131,11 +1088,18 @@ function Swim.new(parent)
         f.glow=O.image(root,"halo",gold,3)
         f.seed=O.image(root,"star",rgb("fff6bb"),4)
     end
+    local lights={}
+    for i=1,9 do lights[i]=O.image(root,"halo",rgb("f5ff86"),1) end
+    local compass=O.image(root,"star",rgb("51caff"),19)
+    local power=label(-95,15)
+    power.TextColor3=mint
+    local links={}
+    for i=1,11 do links[i]=O.image(root,"halo",mint,5) end
     local trail={}
     for i=1,19 do trail[i]=O.image(root,"halo",mint,6) end
     local clock,active,acc,zoom,leadX,leadY=0,0,0,1,0,0
     return function(dt)
-        panel.Size=UDim2.fromOffset(math.min(425,root.AbsoluteSize.X-18),math.min(346,root.AbsoluteSize.Y-12))
+        resize()
         if panel.Visible then return end
         dt=math.min(.1,dt)
         clock=clock+dt
@@ -1158,6 +1122,30 @@ function Swim.new(parent)
         local family=p.family
         local px,py=pos(p)
         local split=world.divisions&gt;division
+        local count=0
+        local biomass=p.mass
+        for _,a in ipairs(world.cells) do
+            if a.family==family and a~=p and a.wait&lt;=0 and a.linked then
+                count=count+1
+                biomass=biomass+a.mass
+                local u,v=pos(a)
+                local dx,dy=u-px,v-py
+                local o=links[count]
+                o.ImageColor3=a.role=="hunter" and gold or a.role=="filter" and rgb("84cfff") or mint
+                draw(o,(px+u)/2,(py+v)/2,math.sqrt(dx*dx+dy*dy)*1.62,scale*(10+3*world.genes[1]),math.deg(math.atan2(dy,dx)),.68)
+            end
+        end
+        for i=count+1,#links do links[i].Visible=false end
+        for i,l in ipairs(world.lights) do
+            local u,v=pos(l)
+            draw(lights[i],u,v,scale*900,scale*900,0,world.genes[10]&gt;0 and .58 or .085)
+        end
+        if world.scent then
+            local u,v=pos(world.scent)
+            local angle=math.atan2(v-py,u-px)
+            local d=math.min(w,h)*.28
+            draw(compass,px+d*cos(angle),py+d*sin(angle),52,27,math.deg(angle),.84+.15*sin(clock*7))
+        else compass.Visible=false end
         if world.meals&gt;last and world.lastMeal then
             local a=world.lastMeal
             for j=1,split and 24 or 7 do
@@ -1215,7 +1203,7 @@ function Swim.new(parent)
                 a.img.ImageRectOffset=Vector2.new(index%4*256,math.floor(index/4)*256)
             end
             a.drawMass=(a.drawMass or a.mass)+(a.mass-(a.drawMass or a.mass))*math.min(1,dt*9)
-            local r=107*math.sqrt(a.drawMass)*scale
+            local r=107*math.sqrt(a.drawMass)*scale*(fam.scale or 1)
             local visible=a.wait&lt;=0 and math.abs(u)&lt;w*.5+r and math.abs(v)&lt;h*.5+r
             if not visible then
                 if a.img.Visible then
@@ -1223,7 +1211,7 @@ function Swim.new(parent)
                     for _,o in ipairs(a.tail) do o.Visible=false end
                 end
             else
-                local tint=a.tint
+                local tint=a.role=="hunter" and gold or a.role=="filter" and rgb("77ceff") or a.tint
                 local hunting=not kin and fam.style==3 and a.target==p and a.sign==1 and a.mass&gt;p.mass*1.35 and not world.safe
                 if a.lock==p then danger=2 elseif hunting then danger=math.max(1,danger) end
                 local speed=math.sqrt(a.vx^2+a.vy^2)/257
@@ -1236,10 +1224,10 @@ function Swim.new(parent)
                 local phase=clock*8+a.id
                 local angle=a.angle+.024*sin(phase)
                 local pulse=sin(a.pulse*math.pi)
-                a.img.ImageColor3=(kin and rgb("c6fff2") or tint):Lerp(rgb("fffade"),pulse*.78)
+                a.img.ImageColor3=(hero and (world.light and world.genes[10]&gt;0 and rgb("eaff85") or rgb("c6fff2")) or tint):Lerp(rgb("fffade"),pulse*.78)
                 a.glow.ImageColor3=tint
                 draw(a.glow,u,v,r*1.8,r*1.55,math.deg(angle),alpha*((hero and .45 or .19)+.42*pulse+a.hold+(kin and a.linked and .18 or 0)))
-                draw(a.img,u,v,r*fam.stretch*(1+.09*speed+.1*pulse),r/fam.stretch*(1+.2*pulse-.08*speed+.025*sin(phase)),math.deg(angle),alpha)
+                draw(a.img,u,v,r*fam.stretch*(a.role=="hunter" and 1.24 or 1)*(1+.09*speed+.1*pulse),r/fam.stretch*(a.role=="filter" and 1.25 or 1)*(1+.2*pulse-.08*speed+.025*sin(phase)),math.deg(angle),alpha)
                 if hero then
                     marker.Position=UDim2.new(.5,u,.5,v-r*.53-8+2*sin(clock*4))
                     marker.TextTransparency=active&lt;4 and .02 or .28
@@ -1268,35 +1256,38 @@ function Swim.new(parent)
         end
         marker.Visible=p.wait&lt;=0
         local goal=2
+        power.Text=world.divisions==0 and "" or string.format("ATP %d   ·   %s %.1f   %s",math.floor(p.energy),tr("Local biomass","Biomassa local"),biomass,
+            world.charge&gt;=1 and tr("BURST READY","IMPULSO PRONTO") or world.light and world.genes[10]&gt;0 and tr("LIGHT +","LUZ +") or "")
+        power.TextColor3=p.energy&lt;20 and gold or mint
         progress=progress+(math.clamp((p.mass-1)/(goal-1),0,1)-progress)*math.min(1,dt*11)
         fill.Size=UDim2.fromScale(progress,1)
         fill.BackgroundColor3=mint:Lerp(gold,p.pulse)
         track.Visible=p.wait&lt;=0
         toggle.Visible=world.divisions&gt;0 and p.wait&lt;=0
-        toggle.Text=world.pending and ("Next: "..names[world.pending]) or ("Mutations   "..world.points.." EP")
+        toggle.Text=world.pending and (tr("Next · ","Próxima · ")..names[world.pending]) or (tr("Evolve   ","Evoluir   ")..world.points.." EP")
         toggle.TextColor3=world.points&gt;=10 and gold or mint
-        local mode=world.group and "Colony" or "Solitary"
-        local season=({"Open sea","Bloom","Current"})[world.season]
-        hud.Text=world.divisions==0 and "Grow to divide" or
-            string.format("%s   ·   %d/%d together   ·   Gen %d   ·   %s",mode,world.near+1,family.count,world.generation,season)
+        local mode=world.group and tr("Colony","Colônia") or tr("Solitary","Solo")
+        local season=(pt and {"Mar aberto","Floração","Corrente"} or {"Open sea","Bloom","Current"})[world.season]
+        hud.Text=world.divisions==0 and tr("Grow to divide","Cresça para se dividir") or
+            string.format("%s  ·  %d/%d  ·  %s %d  ·  %s",mode,family.count,world.capacity,tr("Gen","Geração"),world.generation,season)
         local objective=""
         if world.goal&gt;0 then
-            local taskName=({"Feed via nearby kin","Forage solo","Catch a smaller cell"})[world.goal]
+            local taskName=(pt and {"Alimente-se via parentes","Colete a sós","Capture uma presa"} or {"Feed via nearby kin","Forage solo","Catch a smaller cell"})[world.goal]
             objective=string.format("%s  %d/%d   ·   %ds   +8 EP",taskName,world.done,world.limit,math.ceil(world.deadline))
         end
         hint.TextColor3=danger&gt;0 and gold or rgb("eefffa")
-        hint.Text=p.wait&gt;0 and "A new cell is forming…" or danger==2 and "Swim away!" or
-            active==0 and (input.TouchEnabled and "Drag toward the golden food" or "Swim to the golden food  ·  WASD or hold mouse") or
-            world.inherit&gt;0 and "Your family lives on" or
-            world.reward&gt;0 and ("+8 EP   ·   Goals completed: "..world.goals) or
-            world.notice&gt;0 and world.applied and (names[world.applied].." inherited") or
-            world.split&gt;0 and "Family grew!  Stay close to share food" or
-            world.notice&gt;0 and "New generation  ·  +3 EP" or
-            danger==1 and "A hunter is chasing you" or
-            p.energy&lt;20 and "Low energy  ·  Find food" or
-            p.lock and "Engulfing…" or
-            world.divisions&gt;0 and active&lt;12 and "Swim straight to split off  ·  Circle to regroup" or
-            world.divisions&gt;0 and active&lt;17 and "Choose a mutation before the bar fills" or objective
+        hint.Text=p.wait&gt;0 and tr("A new cell is forming…","Uma nova célula está se formando…") or danger==2 and tr("Swim away!","Fuja!") or
+            active==0 and (input.TouchEnabled and tr("Drag toward the golden food","Arraste em direção à comida dourada") or tr("Swim to the golden food  ·  WASD or hold mouse","Siga a comida dourada  ·  WASD ou segure o mouse")) or
+            world.inherit&gt;0 and tr("Your family lives on","Sua família sobreviveu") or
+            world.reward&gt;0 and (tr("+8 EP   ·   Goals completed: ","+8 EP   ·   Metas concluídas: ")..world.goals) or
+            world.notice&gt;0 and world.applied and (names[world.applied]..tr(" inherited"," herdada")) or
+            world.split&gt;0 and tr("Family grew!  Stay close to share food","A família cresceu! Fique perto para dividir comida.") or
+            world.notice&gt;0 and tr("New generation  ·  +3 EP","Nova geração  ·  +3 EP") or
+            danger==1 and tr("A hunter is chasing you","Um predador está perseguindo você") or
+            p.energy&lt;20 and tr("Low energy  ·  Find food","Pouca energia  ·  Procure comida") or
+            p.lock and tr("Engulfing…","Englobando…") or
+            world.divisions&gt;0 and active&lt;12 and tr("Swim straight to split off  ·  Circle to regroup","Nade em linha reta para sair ou em círculos para reunir") or
+            world.divisions&gt;0 and active&lt;17 and tr("Choose a mutation before the bar fills","Abra Evoluir antes de preencher a barra") or objective
     end
 end
 return Swim
@@ -1315,7 +1306,7 @@ local function delta(a,b)
     local x,y=wrap(b.x-a.x),wrap(b.y-a.y)
     return x,y,sqrt(x*x+y*y)+.00001
 end
-local function radius(a) return 39*sqrt(a.mass) end
+local function radius(a) return 39*sqrt(a.mass)*(a.family.scale or 1) end
 M.radius=radius
 function M.new(seed)
     seed=seed or 8213
@@ -1378,17 +1369,24 @@ function M.new(seed)
     -- Selection points are a UI currency, independent of metabolic energy.
     local function restart()
         s.points,s.generation,s.near,s.group,s.bias=0,1,0,false,0
-        s.genes={0,0,0,0,0,0}
+        s.genes={0,0,0,0,0,0,0,0,0,0,0,0}
+        s.capacity,s.light,s.charge,s.burst,s.boost=6,false,0,0,0
+        kin.scale=1
+        s.lights={}
+        for i=1,9 do
+            s.lights[i]={x=800*((i-1)%3-1)+rand()*300-150,y=800*(math.floor((i-1)/3)-1)+rand()*300-150}
+        end
         s.pending,s.applied,s.notice=nil,nil,0
         s.season,s.remaining,s.flow=1,28,0
         s.goal,s.done,s.goals,s.reward=0,0,0,0
         phase=1
     end
     restart()
+    function s.colonial(i) return i&lt;=3 or (i&gt;=7 and i&lt;=9) end
     function s.cost(i) return 10+8*s.genes[i] end
     function s.select(i)
         if not s.genes[i] or s.pending or p.wait&gt;0 or s.genes[i]&gt;=3 or s.points&lt;s.cost(i) then return false end
-        if (i&lt;=3)~=s.group or s.divisions==0 then return false end
+        if s.colonial(i)~=s.group or s.divisions==0 then return false end
         s.points=s.points-s.cost(i)
         s.pending=i
         return true
@@ -1408,17 +1406,23 @@ function M.new(seed)
             s.genes[s.pending]=s.genes[s.pending]+1
             s.pending=nil
         end
+        s.capacity=6+2*s.genes[7]
+        kin.scale=1+.026*math.min(7,s.generation-1)
         s.notice=2.2
         s.points=s.points+3
     end
     local function hunts(a)
-        return a.family.style==3 or a==p
+        return a.family.style==3 or a==p or a.role=="hunter"
     end
     local function choose(a)
         local best,score,sign=nil,420,1
         local ally=a.family==kin
         local style=a.family.style
         local distance=select(3,delta(a,p))
+        if ally and a.role=="hunter" and s.prey and s.prey.wait&lt;=0 and distance&lt;255 then
+            a.target=s.prey a.sign=1 return
+        end
+        if ally and a.role=="filter" and s.group then a.target=p a.sign=1 return end
         if ally and distance&gt;195 then a.target=p a.sign=1 return end
         for _,b in ipairs(cells) do
             if a.family~=b.family and b.wait&lt;=0 then
@@ -1441,18 +1445,20 @@ function M.new(seed)
     end
     local function divide(a)
         local fam=a.family
-        if fam==kin and fam.count&gt;=6 then
+        if fam==kin and fam.count&gt;=s.capacity then
             -- At carrying capacity daughters disperse out of the playable cohort.
-            if a==p then
+            if a==p and s.pending==7 then
+                s.capacity=s.capacity+2
+            elseif a==p then
                 for _,b in ipairs(cells) do
                     if b==p or (b.family==kin and b.wait&lt;=0 and b.linked and b.mass&gt;=1.6) then
-                        b.mass=b.mass*.55
+                        b.mass=b.mass*.80
                         b.pulse=1
                     end
                 end
                 generation()
-            end
-            return
+                return
+            else return end
         end
         if fam~=kin and fam.count&gt;=3 then return end
         local child
@@ -1547,7 +1553,21 @@ function M.new(seed)
     end
     local function bite(a,b,dx,dy,d,dt)
         if s.safe and (a.family==kin or b.family==kin) then return false end
-        if a.family==b.family or not hunts(a) or b.guard&gt;0 or a.guard&gt;0 or a.mass&lt;b.mass*1.35 then return false end
+        local support=0
+        if a.family==kin and s.group and s.prey==b then
+            for _,h in ipairs(cells) do
+                if h~=a and h.role=="hunter" and h.wait&lt;=0 and select(3,delta(h,b))&lt;118 then support=support+.32*h.mass end
+            end
+        end
+        if a.family==kin and s.group and a==p then
+            -- Only cells in physical contact with this prey can help immobilize it.
+            for _,other in ipairs(cells) do
+                if other~=p and other.family==kin and other.role~="hunter" and other.wait&lt;=0 and other.linked and select(3,delta(other,b))&lt;radius(other)+radius(b) then
+                    support=support+.18*other.mass
+                end
+            end
+        end
+        if a.family==b.family or not hunts(a) or b.guard&gt;0 or a.guard&gt;0 or a.mass+support&lt;b.mass*1.35 then return false end
         if dx*cos(a.angle)+dy*sin(a.angle)&lt;.38*d then return false end
         if a.lock~=b then a.lock=b a.hold=0 end
         a.contact=true
@@ -1585,9 +1605,58 @@ function M.new(seed)
                 if a.linked then s.near=s.near+1 end
             end
         end
-        local together=s.near&gt;=math.max(1,math.ceil((kin.count-1)*.5))
+        local together=s.near&gt;=math.max(1,math.min(3,math.ceil((kin.count-1)*.5)))
         s.bias=math.max(0,math.min(1,s.bias+dt*(together and .8 or -.85)))
         if s.bias&gt;.82 then s.group=true elseif s.bias&lt;.18 then s.group=false end
+        s.light=false
+        for i,l in ipairs(s.lights) do
+            l.x=wrap(l.x+dt*22*cos(i))
+            l.y=wrap(l.y+dt*15*sin(i))
+            if select(3,delta(p,l))&lt;220 then s.light=true end
+        end
+        s.burst=math.max(0,s.burst-dt)
+        if s.genes[11]&gt;0 and not s.group and p.wait&lt;=0 then
+            if ix*ix+iy*iy&lt;.04 then
+                s.charge=math.min(1,s.charge+dt/.7)
+            elseif s.charge&gt;=1 and p.energy&gt;7 then
+                s.burst=.33 p.energy=p.energy-7 s.charge=0
+            else s.charge=0 end
+        else s.charge=0 end
+        local slot=0
+        for _,a in ipairs(cells) do
+            a.role=nil
+            if a.family==kin and a~=p and a.wait&lt;=0 then
+                slot=slot+1
+                a.slot=slot
+                if s.group and slot&lt;=s.genes[8] then a.role="hunter"
+                elseif s.group and slot&lt;=s.genes[8]+s.genes[9] then a.role="filter"
+                else a.role="scout" end
+            end
+        end
+        if decision&lt;=dt then
+            s.prey=nil
+            local nearest=295
+            if s.group and s.genes[8]&gt;0 and not s.safe then
+                for _,a in ipairs(cells) do
+                    if a.family~=kin and a.wait&lt;=0 and a.mass&lt;p.mass*(1+.28*s.genes[8]) then
+                        local _,_,d=delta(p,a)
+                        if d&lt;nearest then nearest=d s.prey=a end
+                    end
+                end
+            end
+            local rich=0
+            s.scent=nil
+            if s.genes[12]&gt;0 then
+                for _,q in ipairs(patches) do
+                    local n=0
+                    for _,f in ipairs(food) do
+                        if f.wait&lt;=0 and select(3,delta(q,f))&lt;160 then n=n+1 end
+                    end
+                    local d=select(3,delta(q,p))
+                    if d&gt;110 and d&lt;500+250*s.genes[12] and n&gt;rich then rich=n s.scent=q end
+                end
+            end
+        end
         s.inherit=math.max(0,(s.inherit or 0)-dt)
         s.safe=time&lt;17 or s.divisions==0
         if s.safe then
@@ -1628,6 +1697,18 @@ function M.new(seed)
                         elseif a.family.style==3 and a.target.mass and a.sign&gt;0 then
                             pace=d&lt;155 and .96 or .48
                         end
+                        if a.role=="filter" and a.target==p then
+                            local angle=p.angle+((a.slot-s.genes[8])%2==0 and 1 or -1)*1.25
+                            local r=(a.slot-s.genes[8])==3 and 209 or 117
+                            u,v=u+r*cos(angle),v+r*sin(angle)
+                            d=sqrt(u*u+v*v)+.00001
+                            pace=math.min(1,d/50)
+                        elseif a.role=="hunter" and a.target==s.prey then
+                            local side=a.slot%2==0 and 1 or -1
+                            local arc=side*math.min(1,math.max(0,d-65)/100)*.72
+                            u,v=u*cos(arc)-v*sin(arc),u*sin(arc)+v*cos(arc)
+                            pace=1
+                        end
                         local k=a.sign*pace/d
                         x,y=u*k,v*k
                     end
@@ -1642,13 +1723,19 @@ function M.new(seed)
                 if a.family==kin then
                     if a==p and not s.group then speed=speed*(1+.10*s.genes[4]) end
                     if s.group then speed=speed*(1-.055*s.genes[1]) end
-                    cost=cost+.14*s.genes[2]+.12*s.genes[3]+.18*s.genes[5]+.15*s.genes[6]+.45*thrust*thrust*s.genes[4]
+                    if a==p and s.burst&gt;0 then speed=speed*(1+.65*s.genes[11]) end
+                    if a.role=="hunter" then speed=speed*1.34 cost=cost+.8 end
+                    if a.role=="filter" then cost=cost+.62 end
+                    if a==p and s.genes[10]&gt;0 then
+                        cost=cost+(s.light and -3 or .38)*s.genes[10]
+                    end
+                    cost=cost+.08*s.genes[7]+.11*s.genes[12]+.14*s.genes[2]+.12*s.genes[3]+.18*s.genes[5]+.15*s.genes[6]+.45*thrust*thrust*s.genes[4]
                 end
                 local drag=1-exp(-dt*7.8)
                 a.vx=a.vx+(cos(a.angle)*speed-a.vx)*drag
                 a.vy=a.vy+(sin(a.angle)*speed-a.vy)*drag
                 a.x,a.y=wrap(a.x+a.vx*dt),wrap(a.y+a.vy*dt)
-                a.energy=math.max(0,a.energy-dt*cost)
+                a.energy=math.min(100,math.max(0,a.energy-dt*cost))
                 if a.energy==0 then
                     a.mass=a.mass-.037*dt
                     if a.mass&lt;.21 then lose(a) end
@@ -1676,6 +1763,7 @@ function M.new(seed)
                         local x,y=wrap(a.x-f.x),wrap(a.y-f.y)
                         local d=x*x+y*y
                         local reach=a.family.style==4 and 148 or (a.family==kin and 108 or 78)
+                        if a.role=="filter" then reach=174 end
                         if a==p and not s.group then reach=reach+16*s.genes[5] end
                         if d&lt;reach*reach*a.mass then
                             if d&lt;1156*a.mass then
@@ -1712,7 +1800,182 @@ return M
 </ProtectedString>
           </Properties>
         </Item>
-      </Item>
+      <Item class="ModuleScript" referent="RBX50"><Properties><string name="Name">Traits</string><ProtectedString name="Source">-- Menu state and descriptions are isolated from the lagoon's fixed-rate simulation.
+local T={}
+local rgb=Color3.fromHex
+local ink,mint,muted,gold=rgb("eafffb"),rgb("73f4c1"),rgb("a4c1cc"),rgb("ffcf86")
+local titles={"Adesão","Cooperação","Sinalização","Flagelo","Absorção","Digestão","Expansão","Cerco","Filtração","Fotossimbiose","Arrancada","Quimiotaxia"}
+local en={"Adhesion","Cooperation","Signalling","Flagellum","Uptake","Digestion","Expansion","Encirclement","Filtration","Photosymbiosis","Burst","Chemotaxis"}
+local stats={
+    {0.93,.16," s", "Escape time","Tempo para escapar","-5.5% group speed","-5,5% de velocidade em grupo"},
+    {100,10,"%","Food yield","Massa por alimento","+0.14 ATP/s per cell","+0,14 ATP/s por célula"},
+    {215,15,"","Sharing range","Alcance da partilha","+0.12 ATP/s per cell","+0,12 ATP/s por célula"},
+    {100,10,"%","Solo speed","Velocidade solo","+0.45 ATP/s at full thrust","+0,45 ATP/s em nado máximo"},
+    {108,16,"","Base reach","Alcance base","+0.18 ATP/s per cell","+0,18 ATP/s por célula"},
+    {100,18,"%","Prey yield","Rendimento de presas","+0.15 ATP/s per cell","+0,15 ATP/s por célula"},
+    {6,2,"","Family limit","Limite de células","+0.08 ATP/s per cell","+0,08 ATP/s por célula"},
+    {0,1,"","Hunters","Caçadoras","0.80 ATP/s per hunter","0,80 ATP/s por caçadora"},
+    {0,1,"","Filter cells","Filtradoras","0.62 ATP/s per filter","0,62 ATP/s por filtradora"},
+    {0,3," ATP/s","Light income","Ganho na luz","+0.38 ATP/s in shade","+0,38 ATP/s na sombra"},
+    {100,65,"%","Burst speed","Pico de velocidade","7 ATP per burst","7 ATP por impulso"},
+    {0,250,"","Detection range","Raio de detecção","+0.11 ATP/s per cell","+0,11 ATP/s por célula"},
+}
+local desc={
+    "Stay near relatives to resist capture for longer.",
+    "Nearby relatives gain more mass from shared meals.",
+    "Kin can share food from farther away and swim faster.",
+    "Leave your family to swim faster in open water.",
+    "On your own, draw in golden food from farther away.",
+    "Hunt alone to extract more mass from prey.",
+    "Keep more daughters. Each level adds two places permanently.",
+    "Nearby hunters flank prey. Each adds 32% of its mass to capture strength.",
+    "Relatives spread to your sides and pull in food. Hunters take slots first.",
+    "Algal partners supply energy in bright pools. You still need food to grow.",
+    "Stop for 0.7 s, then swim to sprint for 0.33 s.",
+    "Follow the blue glint toward the richest detected food patch.",
+}
+local br={
+    "Fique perto da família para ganhar tempo de fuga durante uma captura.",
+    "Em grupo, a família extrai mais massa de cada refeição compartilhada.",
+    "Parentes nadam mais rápido e compartilham comida de mais longe.",
+    "Afaste-se do grupo para atravessar o oceano mais rápido.",
+    "Ao nadar só, atraia alimento dourado de mais longe.",
+    "Cace a sós para extrair mais massa de cada presa.",
+    "Mantenha mais filhas. Cada nível abre duas vagas permanentes.",
+    "Caçadoras cercam a presa. Cada uma soma 32% da própria massa à captura.",
+    "Filhas abrem um leque e atraem alimento. Caçadoras ocupam as vagas primeiro.",
+    "Algas fornecem energia nas áreas iluminadas. Você ainda precisa comer para crescer.",
+    "Pare por 0,7 s e volte a nadar para disparar por 0,33 s.",
+    "Siga o brilho azul até a região mais rica em alimento detectada.",
+}
+function T.new(root,w,pt,button,onClose)
+    local names=pt and titles or en
+    local function tr(a,b) return pt and b or a end
+    local function place(o,x,y,width,height)
+        o.Position=UDim2.fromScale(x,y)
+        o.Size=UDim2.fromScale(width,height)
+        return o
+    end
+    local function box(parent,color,z)
+        local o=Instance.new("Frame")
+        o.BackgroundColor3=color
+        o.BorderSizePixel=0
+        o.ZIndex=z
+        o.Parent=parent
+        return o
+    end
+    local shade=place(box(root,rgb("010811"),30),0,0,1,1)
+    shade.BackgroundTransparency=.19
+    shade.Active=true
+    shade.Visible=false
+    local panel=box(shade,rgb("071d28"),31)
+    Instance.new("UICorner").Parent=panel
+    panel.AnchorPoint=Vector2.new(.5,.5)
+    panel.Position=UDim2.fromScale(.5,.5)
+    local function typeface(o,n,bold)
+        o.TextScaled=true
+        o.Font=bold and Enum.Font.GothamBold or Enum.Font.GothamMedium
+        local c=Instance.new("UITextSizeConstraint")
+        c.MaxTextSize=n
+        c.MinTextSize=8
+        c.Parent=o
+        return o
+    end
+    local function label(x,y,width,height,size,color,bold)
+        local o=place(Instance.new("TextLabel"),x,y,width,height)
+        o.BackgroundTransparency=1
+        o.TextColor3=color
+        o.TextXAlignment=Enum.TextXAlignment.Left
+        o.TextWrapped=true
+        o.ZIndex=35
+        o.Parent=panel
+        return typeface(o,size,bold)
+    end
+    local heading=label(.045,.028,.74,.074,21,ink,true)
+    local exit=place(typeface(button(panel,35),19,true),.835,.022,.13,.09)
+    exit.Text="×"
+    local tabs,rows={},{}
+    local routes=pt and {"Colônia","Funções","Solo","Ambiente"} or {"Colony","Roles","Solo","Habitat"}
+    local ids={{1,2,3},{7,8,9},{4,5,6},{10,11,12}}
+    local page,slot=1,1
+    local icon=place(Instance.new("ImageLabel"),.04,.405,.19,.18)
+    icon.BackgroundTransparency=1
+    icon.Image="rbxassetid://127137908886049"
+    icon.ImageRectSize=Vector2.new(256,256)
+    icon.ZIndex=34
+    icon.ScaleType=Enum.ScaleType.Fit
+    icon.Parent=panel
+    local name=label(.25,.412,.71,.067,21,ink,true)
+    local stat=label(.25,.485,.72,.076,17,mint,true)
+    local text=label(.05,.58,.9,.112,16,ink,false)
+    local fee=label(.05,.702,.9,.06,14,gold,false)
+    local rule=label(.05,.775,.9,.06,13,muted,false)
+    local buy=place(typeface(button(panel,35),16,true),.04,.855,.92,.115)
+    local function refresh()
+        local i=ids[page][slot]
+        local level=w.genes[i]
+        local a=stats[i]
+        local function val(k)
+            local v=a[1]+k*a[2]
+            if i==12 and k&gt;0 then v=v+500 end
+            local value=string.format("%.2f",v):gsub("0+$",""):gsub("%.$","")
+            if pt then value=value:gsub("%.",",") end
+            return value..a[3]
+        end
+        heading.Text=tr("Evolution","Evolução").."    ·    "..w.points.." EP"
+        for j,b in ipairs(tabs) do
+            b.BackgroundColor3=j==page and rgb("215762") or rgb("0e303e")
+            b.TextColor3=j==page and ink or muted
+        end
+        for j,b in ipairs(rows) do
+            local id=ids[page][j]
+            b.Text=names[id].."\n"..w.genes[id].." / 3"
+            b.BackgroundColor3=j==slot and mint or rgb("113944")
+            b.TextColor3=j==slot and rgb("07282b") or ink
+        end
+        icon.ImageRectOffset=Vector2.new((i-1)%4*256,math.floor((i-1)/4)*256)
+        icon.ImageColor3=page&lt;=2 and mint or rgb("96d6ff")
+        name.Text=names[i]
+        stat.Text=a[pt and 5 or 4].."   "..val(level)..(level==3 and "" or "  →  "..val(level+1))
+        text.Text=pt and br[i] or desc[i]
+        fee.Text=(i==11 and tr("Cost   ","Custo   ") or tr("Per level   ","Por nível   "))..a[pt and 7 or 6]
+        local price=w.cost(i)
+        local locked=w.colonial(i)~=w.group
+        rule.Text=locked and (page&lt;=2 and tr("Circle near kin to unlock.","Nade em círculos perto da família para liberar.") or tr("Swim away from kin to unlock.","Afaste-se da família para liberar.")) or tr("Inherited at the next division.","Entra em vigor na próxima divisão.")
+        buy.Text=w.pending and (tr("Queued · ","Escolha feita · ")..names[w.pending]) or level==3 and tr("Max level","Nível máximo") or locked and (tr("Locked","Bloqueado").."   ·   "..price.." EP") or w.points&lt;price and (tr("Need ","Faltam ")..(price-w.points).." EP") or tr("Select","Escolher").."   ·   "..price.." EP"
+        local ok=not w.pending and not locked and level&lt;3 and w.points&gt;=price
+        buy.BackgroundColor3=ok and mint or rgb("143642")
+        buy.TextColor3=ok and rgb("052426") or muted
+        buy.AutoButtonColor=ok
+    end
+    for j=1,4 do
+        local b=place(typeface(button(panel,34),14,true),.04+(j-1)*.233,.137,.22,.092)
+        b.Text=routes[j]
+        tabs[j]=b
+        b.Activated:Connect(function() page=j slot=1 refresh() end)
+    end
+    for j=1,3 do
+        local b=place(typeface(button(panel,34),15,true),.04+(j-1)*.311,.252,.298,.128)
+        rows[j]=b
+        b.Activated:Connect(function() slot=j refresh() end)
+    end
+    local function close() shade.Visible=false onClose() end
+    exit.Activated:Connect(close)
+    buy.Activated:Connect(function() if w.select(ids[page][slot]) then close() end end)
+    local function open()
+        if shade.Visible then close() return end
+        if w.divisions==0 or w.player.wait&gt;0 then return end
+        page=w.group and 2 or 4
+        slot=1
+        refresh()
+        shade.Visible=true
+    end
+    return names,shade,open,function()
+        panel.Size=UDim2.fromOffset(math.min(536,root.AbsoluteSize.X-18),math.min(504,root.AbsoluteSize.Y-16))
+    end
+end
+return T
+</ProtectedString></Properties></Item></Item>
     </Item>
   </Item>
 </roblox>

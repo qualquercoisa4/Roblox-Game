@@ -124,7 +124,7 @@ local function dispose()
     if cosmos then cosmos.dispose() cosmos=nil end
     space.Visible=false
 end
-local Swim=require(script:WaitForChild("Swim"))
+local Swim=require(script:WaitForChild("Incremental"))
 local swim
 local function land()
     if not swim then swim=Swim.new(root) end
@@ -184,7 +184,7 @@ local function paint(dt)
             caption.TextTransparency=1-arrival
             caption.TextStrokeTransparency=1-.73*arrival
         end
-        skip.Visible=travel>1.35 and arrival==0
+        skip.Visible=arrival==0
         if travel>=Flight.duration then land() end
     elseif state=="Primordial" then
         ocean(Flight.sample(Flight.duration,w,h),elapsed,false,true)
@@ -202,10 +202,10 @@ connection=Run.RenderStepped:Connect(function(dt)
     end
 end)
 play.Activated:Connect(function()
-    if state=="Menu" then phase("Prelude") end
+    if state=="Menu" then phase("Prelude") skip.Visible=true end
 end)
 skip.Activated:Connect(function()
-    if state=="Cinematic" then land() end
+    if state=="Cinematic" or state=="Prelude" then land() end
 end)
 gui.Destroying:Connect(function()
     disposed=true

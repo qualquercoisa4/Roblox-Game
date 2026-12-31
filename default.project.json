@@ -38,6 +38,12 @@
           0
         ]
       }
+    },
+    "ReplicatedStorage": {
+      "$class": "ReplicatedStorage",
+      "Economy": {
+        "$path": "src/shared/Economy.lua"
+      }
     }
   }
 }

@@ -17,10 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node art/spectral.cjs
+      - run: node art/spectral.cjs ${{ contains(github.event.head_commit.message, '[reef]') && '--reef' || '' }}
       - name: Import original images for Zavolution
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          REEF: ${{ contains(github.event.head_commit.message, '[reef]') && '1' || '0' }}
         run: python3 art/upload.py
   review:
     if: github.ref == 'refs/heads/zavolution' && !contains(github.event.head_commit.message, '[render-light]')
@@ -33,4 +34,5 @@ jobs:
       - name: Verify texture status
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          REEF: ${{ contains(github.event.head_commit.message, '[reef]') && '1' || '0' }}
         run: python3 art/review.py

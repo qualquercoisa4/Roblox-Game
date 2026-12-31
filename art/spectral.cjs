@@ -26,6 +26,7 @@ function image(name,n,fn){
  }}
  fs.writeFileSync(name+'.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([int(n),int(n),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(buf)),chunk('IEND',Buffer.alloc(0))]))
 }
+if(process.argv.includes("--reef")){reef();process.exit(0)}
 function light(c,a=1){
  let m=max(...c,1),alpha=clamp(m/235)*a
  return [...mul(c,max(1,235/m)),alpha]
@@ -104,3 +105,28 @@ image('cell',512,(x,y)=>{
  c=add(c,mul([167,255,206],rim+.62*strand+max(0,b-.26)*.9))
  return [...c,clamp(.61*f+.34*rim+.22*l+.3*strand)*step(1.32,1,r)]
 })
+// Four feeding styles, four separate silhouettes each. White detail accepts lineage tint.
+function reef(){
+ const beads=Array.from({length:16},()=>Array.from({length:19},()=>[rand()*1.4-.7,rand()*1.3-.65,.024+.083*rand()]))
+ image('reef',1024,(X,Y)=>{
+ let i=floor(2*(X+1)),j=floor(2*(Y+1)),n=i+j*4
+ let x=(X+1)*4-i*2-1,y=(Y+1)*4-j*2-1
+ let w=fb(x*4+n*13,y*4),b=fb(x*23,y*23+n)
+ let u=x+.015*w,v=y+.018*w
+ let t=atan2(v,u),r=hypot(u,v)
+ if(j===0)r=hypot(u,v*1.12)/(.70+.059*cos((i+3)*t)+.04*sin(3*t)+.05*w)
+ if(j===1)r=hypot(max(abs(u)-.32,0),v+.14*sin(u*(2+i)+i))/(.45+.036*sin(5*t)+.021*w)
+ if(j===2)r=hypot(u,v*(1.26+.24*u))/(.74+.073*cos((i+2)*t)+.09*cos(t)+.03*w)
+ if(j===3)r=hypot(u,v*1.11)/(.63+.10*sin((4+i)*t)+.076*cos(3*t)+.06*w)
+ let hair=step(.96,1,r)*step(1.25,1,r)*max(0,cos((38+i*7)*t+r*3))**8
+ let inside=step(1,.974,r),rim=exp(-67*abs(r-.96))+.46*exp(-85*abs(r-.865))
+ let c=mix([8,24,49],[145,226,239],clamp(.28+.48*w+.33*b+.35*r*r))
+ let strand=exp(-abs(fb(5*x+n,5*y)) *30)*step(.68,.27,r)
+ for(let [a,d,k] of beads[n]){
+ let q=hypot(x-a,y-d)/k
+ if(q<1.3)c=mix(c,[255,239,182],.88*exp(-5*abs(q-.76))+.25*step(1,0,q))
+ }
+ c=add(c,mul([208,255,249],rim+.72*strand+.26*exp(-16*((x+.25)**2+(y+.25)**2))+hair))
+ return [...c,clamp(inside*(.86+.12*b)+rim+.77*hair+.29*exp(-15*abs(r-1)))*step(.99,.92,max(abs(x),abs(y)))]
+ })
+}

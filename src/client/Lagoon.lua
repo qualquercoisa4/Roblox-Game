@@ -46,7 +46,15 @@ function M.new(seed)
     end
     local p=cells[1]
     local kin=p.family
+    local patches={}
+    for i=1,7 do patches[i]={x=rand()*2400-1200,y=rand()*2400-1200} end
+    local phase=1
     local function scatter(f)
+        if f.id>12 and rand()<(phase==2 and .78 or .36) then
+            local patch=patches[1+math.floor(rand()*#patches)]
+            f.x,f.y,f.wait=wrap(patch.x+rand()*220-110),wrap(patch.y+rand()*220-110),0
+            return
+        end
         f.x,f.y,f.wait=rand()*2400-1200,rand()*2400-1200,0
     end
     for i=1,178 do
@@ -59,6 +67,42 @@ function M.new(seed)
     end
     local time,decision=0,0
     local s={safe=true,cells=cells,food=food,player=p,meals=0,divisions=0}
+    -- Selection points are a UI currency, independent of metabolic energy.
+    local function restart()
+        s.points,s.generation,s.near,s.group,s.bias=0,1,0,false,0
+        s.genes={0,0,0,0,0,0}
+        s.pending,s.applied,s.notice=nil,nil,0
+        s.season,s.remaining,s.flow=1,28,0
+        s.goal,s.done,s.goals,s.reward=0,0,0,0
+        phase=1
+    end
+    restart()
+    function s.cost(i) return 10+8*s.genes[i] end
+    function s.select(i)
+        if not s.genes[i] or s.pending or p.wait>0 or s.genes[i]>=3 or s.points<s.cost(i) then return false end
+        if (i<=3)~=s.group or s.divisions==0 then return false end
+        s.points=s.points-s.cost(i)
+        s.pending=i
+        return true
+    end
+    local targets={5,8,1}
+    local function nextGoal()
+        s.goal=(s.goal+math.floor(rand()*2))%3+1
+        s.limit=targets[s.goal]
+        s.done=0
+        s.deadline=35
+    end
+    local function generation()
+        if kin.count>=6 and s.goal==0 then nextGoal() end
+        s.generation=s.generation+1
+        s.applied=s.pending
+        if s.pending then
+            s.genes[s.pending]=s.genes[s.pending]+1
+            s.pending=nil
+        end
+        s.notice=2.2
+        s.points=s.points+3
+    end
     local function hunts(a)
         return a.family.style==3 or a==p
     end
@@ -67,7 +111,7 @@ function M.new(seed)
         local ally=a.family==kin
         local style=a.family.style
         local distance=select(3,delta(a,p))
-        if ally and distance>255 then a.target=p a.sign=1 return end
+        if ally and distance>195 then a.target=p a.sign=1 return end
         for _,b in ipairs(cells) do
             if a.family~=b.family and b.wait<=0 then
                 local _,_,d=delta(a,b)
@@ -89,7 +133,20 @@ function M.new(seed)
     end
     local function divide(a)
         local fam=a.family
-        if fam.count>=(fam==kin and 6 or 3) then return end
+        if fam==kin and fam.count>=6 then
+            -- At carrying capacity daughters disperse out of the playable cohort.
+            if a==p then
+                for _,b in ipairs(cells) do
+                    if b==p or (b.family==kin and b.wait<=0 and b.linked and b.mass>=1.6) then
+                        b.mass=b.mass*.55
+                        b.pulse=1
+                    end
+                end
+                generation()
+            end
+            return
+        end
+        if fam~=kin and fam.count>=3 then return end
         local child
         for i=2,#cells do
             if cells[i].retired then child=cells[i] break end
@@ -101,33 +158,64 @@ function M.new(seed)
         child.x,child.y=a.x-sin(a.angle)*48,a.y+cos(a.angle)*48
         child.mass,child.angle=0,a.angle+1.5
         fam.count=fam.count+1
-        local total=0
+        child.linked=fam==kin
+        local function participant(b)
+            return b.family==fam and b.wait<=0 and (fam~=kin or b==p or b.linked)
+        end
+        local total,n=0,0
         for _,b in ipairs(cells) do
-            if b.family==fam and b.wait<=0 then total=total+b.mass end
+            if participant(b) then total=total+b.mass n=n+1 end
         end
         for _,b in ipairs(cells) do
-            if b.family==fam and b.wait<=0 then
-                b.mass=total/fam.count
+            if participant(b) then
+                b.mass=total/n
                 b.guard=2.6
                 b.pulse=1
             end
         end
-        if fam==kin then s.divisions=s.divisions+1 s.split=2.4 end
+        if fam==kin then s.divisions=s.divisions+1 s.split=2.4 generation() end
     end
     local function eat(a,gain,energy)
         local fam=a.family
-        for _,b in ipairs(cells) do
-            if b.family==fam and b.wait<=0 then
-                b.mass=math.min(3,b.mass+gain/fam.count)
-                b.energy=math.min(100,b.energy+energy/fam.count)
-                b.pulse=b==a and 1 or .53
+        local shared=fam~=kin or (a==p or a.linked)
+        local count=fam.count
+        if fam==kin then
+            count=1
+            if shared then
+                for _,member in ipairs(cells) do
+                    if member~=p and member.family==kin and member.wait<=0 and member.linked then count=count+1 end
+                end
             end
         end
         if fam==kin then
+            if s.group then gain=gain*(1+.10*s.genes[2]) end
+            if a==p and not s.group and energy==31 then gain=gain*(1+.18*s.genes[6]) end
+        end
+        for _,b in ipairs(cells) do
+            if b.family==fam and b.wait<=0 and (fam~=kin or b==a or (shared and (b==p or b.linked))) then
+                b.mass=math.min(3,b.mass+gain/count)
+                b.energy=math.min(100,b.energy+energy/count)
+                b.pulse=b==a and 1 or .53
+            end
+        end
+        if fam==kin and shared then
+            s.points=s.points+(energy==31 and 4 or 1)
+            if (s.goal==1 and s.group and a~=p) or (s.goal==2 and not s.group and a==p)
+                or (s.goal==3 and a==p and energy==31) then
+                s.done=s.done+1
+                if s.done>=s.limit then
+                    s.points=s.points+8
+                    s.goals=s.goals+1
+                    s.reward=2
+                    nextGoal()
+                end
+            end
             s.meals=s.meals+1
             s.lastMeal=a
         end
-        if a.mass>=2 then divide(a) end
+        if fam==kin then
+            if shared and p.mass>=2 then divide(p) end
+        elseif a.mass>=2 then divide(a) end
     end
     local function lose(b)
         local fam=b.family
@@ -156,7 +244,8 @@ function M.new(seed)
         if a.lock~=b then a.lock=b a.hold=0 end
         a.contact=true
         a.hold=a.hold+dt
-        if a.hold>=(a==p and .20 or .74) then
+        local resist=b.family==kin and s.group and (b==p or b.linked) and (.19+.16*s.genes[1]) or 0
+        if a.hold>=(a==p and .20 or .74+resist) then
             local prey=b.mass
             lose(b)
             a.lock,a.hold=nil,0
@@ -166,6 +255,31 @@ function M.new(seed)
     end
     function s.step(dt,ix,iy)
         time=time+dt
+        s.reward=math.max(0,s.reward-dt)
+        if s.goal>0 then
+            s.deadline=s.deadline-dt
+            if s.deadline<=0 then nextGoal() end
+        end
+        s.notice=math.max(0,s.notice-dt)
+        s.remaining=s.remaining-dt
+        if s.remaining<=0 then
+            phase=(phase+math.floor(rand()*2))%3+1
+            s.season,s.remaining,s.flow=phase,22+rand()*14,rand()*6.28
+            for _,q in ipairs(patches) do q.x,q.y=rand()*2400-1200,rand()*2400-1200 end
+            if phase==2 then
+                for i=13,#food,3 do scatter(food[i]) end
+            end
+        end
+        s.near=0
+        for _,a in ipairs(cells) do
+            if a.family==kin and a~=p and a.wait<=0 then
+                a.linked=select(3,delta(a,p))<215+15*s.genes[3]
+                if a.linked then s.near=s.near+1 end
+            end
+        end
+        local together=s.near>=math.max(1,math.ceil((kin.count-1)*.5))
+        s.bias=math.max(0,math.min(1,s.bias+dt*(together and .8 or -.85)))
+        if s.bias>.82 then s.group=true elseif s.bias<.18 then s.group=false end
         s.inherit=math.max(0,(s.inherit or 0)-dt)
         s.safe=time<17 or s.divisions==0
         if s.safe then
@@ -188,7 +302,7 @@ function M.new(seed)
                 a.wait=a.wait-dt
                 if a.wait<=0 then
                     reset(a)
-                    if a==p then s.meals,s.divisions,time=0,0,0 a.guard=8 end
+                    if a==p then s.meals,s.divisions,time=0,0,0 a.guard=8 restart() end
                 end
             else
                 local x,y=ix,iy
@@ -215,12 +329,18 @@ function M.new(seed)
                     local diff=math.atan2(y,x)-a.angle
                     a.angle=a.angle+math.atan2(sin(diff),cos(diff))*(1-exp(-dt*14/sqrt(a.mass)))
                 end
-                local speed=thrust*(a==p and 246 or (a.family==kin and 293 or 211))*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
+                local speed=thrust*(a==p and 246 or (a.family==kin and 177+10*s.genes[3] or 211))*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
+                local cost=.44*a.mass+1.9*thrust*thrust
+                if a.family==kin then
+                    if a==p and not s.group then speed=speed*(1+.10*s.genes[4]) end
+                    if s.group then speed=speed*(1-.055*s.genes[1]) end
+                    cost=cost+.14*s.genes[2]+.12*s.genes[3]+.18*s.genes[5]+.15*s.genes[6]+.45*thrust*thrust*s.genes[4]
+                end
                 local drag=1-exp(-dt*7.8)
                 a.vx=a.vx+(cos(a.angle)*speed-a.vx)*drag
                 a.vy=a.vy+(sin(a.angle)*speed-a.vy)*drag
                 a.x,a.y=wrap(a.x+a.vx*dt),wrap(a.y+a.vy*dt)
-                a.energy=math.max(0,a.energy-dt*(.44*a.mass+1.9*thrust*thrust))
+                a.energy=math.max(0,a.energy-dt*cost)
                 if a.energy==0 then
                     a.mass=a.mass-.037*dt
                     if a.mass<.21 then lose(a) end
@@ -236,6 +356,10 @@ function M.new(seed)
                 if f.wait<=0 then scatter(f) end
             else
                 if f.id>12 or time>12 then
+                if phase==3 then
+                    f.x=wrap(f.x+dt*89*cos(s.flow))
+                    f.y=wrap(f.y+dt*89*sin(s.flow))
+                end
                 f.x=wrap(f.x+dt*8*sin(time*.7+f.id))
                 f.y=wrap(f.y+dt*6*cos(time*.5+f.id))
                 end
@@ -244,9 +368,10 @@ function M.new(seed)
                         local x,y=wrap(a.x-f.x),wrap(a.y-f.y)
                         local d=x*x+y*y
                         local reach=a.family.style==4 and 148 or (a.family==kin and 108 or 78)
+                        if a==p and not s.group then reach=reach+16*s.genes[5] end
                         if d<reach*reach*a.mass then
                             if d<1156*a.mass then
-                                f.wait=4+rand()*4
+                                f.wait=(phase==2 and 3 or 6)+rand()*4
                                 eat(a,a.family==kin and .13 or .062,13)
                                 break
                             end

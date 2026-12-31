@@ -64,6 +64,72 @@ function Swim.new(parent)
     listen(input.TouchEnded,function(obj) if obj==touch then touch=nil end end)
     listen(input.WindowFocusReleased,function() touch=nil end)
     root.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
+    local names={"Adhesion","Cross-feeding","Cell signals","Flagellum","Surface uptake","Digestion"}
+    local effects={"Longer escape window  /  slower group","More shared growth  /  higher upkeep","Tighter flock  /  higher upkeep","Faster swim  /  more ATP per stroke","Wider food reach  /  higher upkeep","More mass per prey  /  higher upkeep"}
+    local function button(parentObject,z)
+        local b=Instance.new("TextButton")
+        b.BackgroundColor3=rgb("103f50")
+        b.TextColor3=mint
+        b.TextSize=14
+        b.Font=Enum.Font.GothamMedium
+        b.ZIndex=z
+        b.TextWrapped=true
+        b.Parent=parentObject
+        Instance.new("UICorner").Parent=b
+        return b
+    end
+    local toggle=button(root,25)
+    toggle.Size=UDim2.fromOffset(150,40)
+    toggle.Position=UDim2.new(1,-161,0,54)
+    toggle.Visible=false
+    local panel=O.root(root,"Variation",30)
+    panel.BackgroundColor3=rgb("031e2c")
+    panel.BackgroundTransparency=.035
+    panel.AnchorPoint=Vector2.new(.5,.5)
+    panel.Position=UDim2.fromScale(.5,.5)
+    panel.Visible=false
+    panel.Active=true
+    Instance.new("UICorner").Parent=panel
+    local title=label(0,19)
+    title.Parent=panel
+    title.Position=UDim2.fromScale(.05,.055)
+    local tip=label(0,15)
+    tip.Parent=panel
+    tip.Position=UDim2.fromScale(.05,.15)
+    tip.Text="Select one trait for the next generation"
+    local rows={}
+    local function close()
+        panel.Visible=false
+        touch=nil
+    end
+    for j=1,4 do
+        local row=button(panel,22)
+        row.Position=UDim2.fromScale(.045,.24+(j-1)*.185)
+        row.Size=UDim2.fromScale(.91,.16)
+        rows[j]=row
+        row.Activated:Connect(function()
+            if j==4 or world.select((world.group and 0 or 3)+j) then close() end
+        end)
+    end
+    rows[4].Text="Resume"
+    local function open()
+        if panel.Visible then close() return end
+        if not toggle.Visible or world.pending then return end
+        touch=nil
+        title.Text=(world.group and "Colony" or "Solitary").."   /   "..world.points.." EP"
+        for j=1,3 do
+            local i=(world.group and 0 or 3)+j
+            local price=world.cost(i)
+            local level=world.genes[i]
+            rows[j].Text=names[i].."   "..level.."/3    ·    "..(level==3 and "MAX" or price.." EP").."\n"..effects[i]
+            rows[j].TextColor3=(level==3 or price>world.points) and rgb("9db4bc") or mint
+        end
+        panel.Visible=true
+    end
+    toggle.Activated:Connect(open)
+    listen(input.InputBegan,function(obj,used)
+        if not used and obj.KeyCode==Enum.KeyCode.M then open() end
+    end)
     local function axis(a,b)
         return (input:IsKeyDown(a) or input:IsKeyDown(b)) and 1 or 0
     end
@@ -90,6 +156,8 @@ function Swim.new(parent)
     for i=1,19 do trail[i]=O.image(root,"halo",mint,6) end
     local clock,active,acc,zoom,leadX,leadY=0,0,0,1,0,0
     return function(dt)
+        panel.Size=UDim2.fromOffset(math.min(425,root.AbsoluteSize.X-18),math.min(346,root.AbsoluteSize.Y-12))
+        if panel.Visible then return end
         dt=math.min(.1,dt)
         clock=clock+dt
         local x,y=controls()
@@ -191,7 +259,7 @@ function Swim.new(parent)
                 local pulse=sin(a.pulse*math.pi)
                 a.img.ImageColor3=(kin and rgb("c6fff2") or tint):Lerp(rgb("fffade"),pulse*.78)
                 a.glow.ImageColor3=tint
-                draw(a.glow,u,v,r*1.8,r*1.55,math.deg(angle),alpha*((hero and .45 or .19)+.42*pulse+a.hold))
+                draw(a.glow,u,v,r*1.8,r*1.55,math.deg(angle),alpha*((hero and .45 or .19)+.42*pulse+a.hold+(kin and a.linked and .18 or 0)))
                 draw(a.img,u,v,r*fam.stretch*(1+.09*speed+.1*pulse),r/fam.stretch*(1+.2*pulse-.08*speed+.025*sin(phase)),math.deg(angle),alpha)
                 if hero then
                     marker.Position=UDim2.new(.5,u,.5,v-r*.53-8+2*sin(clock*4))
@@ -200,7 +268,7 @@ function Swim.new(parent)
                 local dir=angle-.03
                 for i,o in ipairs(a.tail) do
                     local f=i/#a.tail
-                    local l=-r*(.31*fam.stretch+(.24+.09*(index%4))*f)
+                    local l=-r*(.31*fam.stretch+(.24+.09*(index%4)+(kin and world.genes[4]*.075 or 0))*f)
                     local m=r*(.033+.041*speed)*sin(phase*1.8-f*7)*f
                     o.ImageColor3=tint
                     draw(o,u+l*cos(dir)-m*sin(dir),v+l*sin(dir)+m*cos(dir),r*1.9/#a.tail,math.max(2,r*.039),math.deg(dir),alpha*(.92-.48*f)*(fam.style==4 and .2 or 1))
@@ -220,20 +288,36 @@ function Swim.new(parent)
             else o.Visible=false end
         end
         marker.Visible=p.wait<=0
-        local goal=family.count<6 and 2 or 3
+        local goal=2
         progress=progress+(math.clamp((p.mass-1)/(goal-1),0,1)-progress)*math.min(1,dt*11)
         fill.Size=UDim2.fromScale(progress,1)
         fill.BackgroundColor3=mint:Lerp(gold,p.pulse)
         track.Visible=p.wait<=0
-        hud.Text=family.count==1 and "Grow to divide" or ("Family  ×  "..family.count)
+        toggle.Visible=world.divisions>0 and p.wait<=0
+        toggle.Text=world.pending and ("Next: "..names[world.pending]) or ("Mutations   "..world.points.." EP")
+        toggle.TextColor3=world.points>=10 and gold or mint
+        local mode=world.group and "Colony" or "Solitary"
+        local season=({"Open sea","Bloom","Current"})[world.season]
+        hud.Text=world.divisions==0 and "Grow to divide" or
+            string.format("%s   ·   %d/%d together   ·   Gen %d   ·   %s",mode,world.near+1,family.count,world.generation,season)
+        local objective=""
+        if world.goal>0 then
+            local taskName=({"Feed via nearby kin","Forage solo","Catch a smaller cell"})[world.goal]
+            objective=string.format("%s  %d/%d   ·   %ds   +8 EP",taskName,world.done,world.limit,math.ceil(world.deadline))
+        end
         hint.TextColor3=danger>0 and gold or rgb("eefffa")
         hint.Text=p.wait>0 and "A new cell is forming…" or danger==2 and "Swim away!" or
             active==0 and (input.TouchEnabled and "Drag toward the golden food" or "Swim to the golden food  ·  WASD or hold mouse") or
             world.inherit>0 and "Your family lives on" or
-            world.split>0 and "Family grew!  Food is shared" or
+            world.reward>0 and ("+8 EP   ·   Goals completed: "..world.goals) or
+            world.notice>0 and world.applied and (names[world.applied].." inherited") or
+            world.split>0 and "Family grew!  Stay close to share food" or
+            world.notice>0 and "New generation  ·  +3 EP" or
             danger==1 and "A hunter is chasing you" or
             p.energy<20 and "Low energy  ·  Find food" or
-            p.lock and "Engulfing…" or ""
+            p.lock and "Engulfing…" or
+            world.divisions>0 and active<12 and "Swim straight to split off  ·  Circle to regroup" or
+            world.divisions>0 and active<17 and "Choose a mutation before the bar fills" or objective
     end
 end
 return Swim

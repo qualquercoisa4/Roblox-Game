@@ -1043,6 +1043,72 @@ function Swim.new(parent)
     listen(input.TouchEnded,function(obj) if obj==touch then touch=nil end end)
     listen(input.WindowFocusReleased,function() touch=nil end)
     root.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
+    local names={"Adhesion","Cross-feeding","Cell signals","Flagellum","Surface uptake","Digestion"}
+    local effects={"Longer escape window  /  slower group","More shared growth  /  higher upkeep","Tighter flock  /  higher upkeep","Faster swim  /  more ATP per stroke","Wider food reach  /  higher upkeep","More mass per prey  /  higher upkeep"}
+    local function button(parentObject,z)
+        local b=Instance.new("TextButton")
+        b.BackgroundColor3=rgb("103f50")
+        b.TextColor3=mint
+        b.TextSize=14
+        b.Font=Enum.Font.GothamMedium
+        b.ZIndex=z
+        b.TextWrapped=true
+        b.Parent=parentObject
+        Instance.new("UICorner").Parent=b
+        return b
+    end
+    local toggle=button(root,25)
+    toggle.Size=UDim2.fromOffset(150,40)
+    toggle.Position=UDim2.new(1,-161,0,54)
+    toggle.Visible=false
+    local panel=O.root(root,"Variation",30)
+    panel.BackgroundColor3=rgb("031e2c")
+    panel.BackgroundTransparency=.035
+    panel.AnchorPoint=Vector2.new(.5,.5)
+    panel.Position=UDim2.fromScale(.5,.5)
+    panel.Visible=false
+    panel.Active=true
+    Instance.new("UICorner").Parent=panel
+    local title=label(0,19)
+    title.Parent=panel
+    title.Position=UDim2.fromScale(.05,.055)
+    local tip=label(0,15)
+    tip.Parent=panel
+    tip.Position=UDim2.fromScale(.05,.15)
+    tip.Text="Select one trait for the next generation"
+    local rows={}
+    local function close()
+        panel.Visible=false
+        touch=nil
+    end
+    for j=1,4 do
+        local row=button(panel,22)
+        row.Position=UDim2.fromScale(.045,.24+(j-1)*.185)
+        row.Size=UDim2.fromScale(.91,.16)
+        rows[j]=row
+        row.Activated:Connect(function()
+            if j==4 or world.select((world.group and 0 or 3)+j) then close() end
+        end)
+    end
+    rows[4].Text="Resume"
+    local function open()
+        if panel.Visible then close() return end
+        if not toggle.Visible or world.pending then return end
+        touch=nil
+        title.Text=(world.group and "Colony" or "Solitary").."   /   "..world.points.." EP"
+        for j=1,3 do
+            local i=(world.group and 0 or 3)+j
+            local price=world.cost(i)
+            local level=world.genes[i]
+            rows[j].Text=names[i].."   "..level.."/3    ·    "..(level==3 and "MAX" or price.." EP").."\n"..effects[i]
+            rows[j].TextColor3=(level==3 or price&gt;world.points) and rgb("9db4bc") or mint
+        end
+        panel.Visible=true
+    end
+    toggle.Activated:Connect(open)
+    listen(input.InputBegan,function(obj,used)
+        if not used and obj.KeyCode==Enum.KeyCode.M then open() end
+    end)
     local function axis(a,b)
         return (input:IsKeyDown(a) or input:IsKeyDown(b)) and 1 or 0
     end
@@ -1069,6 +1135,8 @@ function Swim.new(parent)
     for i=1,19 do trail[i]=O.image(root,"halo",mint,6) end
     local clock,active,acc,zoom,leadX,leadY=0,0,0,1,0,0
     return function(dt)
+        panel.Size=UDim2.fromOffset(math.min(425,root.AbsoluteSize.X-18),math.min(346,root.AbsoluteSize.Y-12))
+        if panel.Visible then return end
         dt=math.min(.1,dt)
         clock=clock+dt
         local x,y=controls()
@@ -1170,7 +1238,7 @@ function Swim.new(parent)
                 local pulse=sin(a.pulse*math.pi)
                 a.img.ImageColor3=(kin and rgb("c6fff2") or tint):Lerp(rgb("fffade"),pulse*.78)
                 a.glow.ImageColor3=tint
-                draw(a.glow,u,v,r*1.8,r*1.55,math.deg(angle),alpha*((hero and .45 or .19)+.42*pulse+a.hold))
+                draw(a.glow,u,v,r*1.8,r*1.55,math.deg(angle),alpha*((hero and .45 or .19)+.42*pulse+a.hold+(kin and a.linked and .18 or 0)))
                 draw(a.img,u,v,r*fam.stretch*(1+.09*speed+.1*pulse),r/fam.stretch*(1+.2*pulse-.08*speed+.025*sin(phase)),math.deg(angle),alpha)
                 if hero then
                     marker.Position=UDim2.new(.5,u,.5,v-r*.53-8+2*sin(clock*4))
@@ -1179,7 +1247,7 @@ function Swim.new(parent)
                 local dir=angle-.03
                 for i,o in ipairs(a.tail) do
                     local f=i/#a.tail
-                    local l=-r*(.31*fam.stretch+(.24+.09*(index%4))*f)
+                    local l=-r*(.31*fam.stretch+(.24+.09*(index%4)+(kin and world.genes[4]*.075 or 0))*f)
                     local m=r*(.033+.041*speed)*sin(phase*1.8-f*7)*f
                     o.ImageColor3=tint
                     draw(o,u+l*cos(dir)-m*sin(dir),v+l*sin(dir)+m*cos(dir),r*1.9/#a.tail,math.max(2,r*.039),math.deg(dir),alpha*(.92-.48*f)*(fam.style==4 and .2 or 1))
@@ -1199,20 +1267,36 @@ function Swim.new(parent)
             else o.Visible=false end
         end
         marker.Visible=p.wait&lt;=0
-        local goal=family.count&lt;6 and 2 or 3
+        local goal=2
         progress=progress+(math.clamp((p.mass-1)/(goal-1),0,1)-progress)*math.min(1,dt*11)
         fill.Size=UDim2.fromScale(progress,1)
         fill.BackgroundColor3=mint:Lerp(gold,p.pulse)
         track.Visible=p.wait&lt;=0
-        hud.Text=family.count==1 and "Grow to divide" or ("Family  ×  "..family.count)
+        toggle.Visible=world.divisions&gt;0 and p.wait&lt;=0
+        toggle.Text=world.pending and ("Next: "..names[world.pending]) or ("Mutations   "..world.points.." EP")
+        toggle.TextColor3=world.points&gt;=10 and gold or mint
+        local mode=world.group and "Colony" or "Solitary"
+        local season=({"Open sea","Bloom","Current"})[world.season]
+        hud.Text=world.divisions==0 and "Grow to divide" or
+            string.format("%s   ·   %d/%d together   ·   Gen %d   ·   %s",mode,world.near+1,family.count,world.generation,season)
+        local objective=""
+        if world.goal&gt;0 then
+            local taskName=({"Feed via nearby kin","Forage solo","Catch a smaller cell"})[world.goal]
+            objective=string.format("%s  %d/%d   ·   %ds   +8 EP",taskName,world.done,world.limit,math.ceil(world.deadline))
+        end
         hint.TextColor3=danger&gt;0 and gold or rgb("eefffa")
         hint.Text=p.wait&gt;0 and "A new cell is forming…" or danger==2 and "Swim away!" or
             active==0 and (input.TouchEnabled and "Drag toward the golden food" or "Swim to the golden food  ·  WASD or hold mouse") or
             world.inherit&gt;0 and "Your family lives on" or
-            world.split&gt;0 and "Family grew!  Food is shared" or
+            world.reward&gt;0 and ("+8 EP   ·   Goals completed: "..world.goals) or
+            world.notice&gt;0 and world.applied and (names[world.applied].." inherited") or
+            world.split&gt;0 and "Family grew!  Stay close to share food" or
+            world.notice&gt;0 and "New generation  ·  +3 EP" or
             danger==1 and "A hunter is chasing you" or
             p.energy&lt;20 and "Low energy  ·  Find food" or
-            p.lock and "Engulfing…" or ""
+            p.lock and "Engulfing…" or
+            world.divisions&gt;0 and active&lt;12 and "Swim straight to split off  ·  Circle to regroup" or
+            world.divisions&gt;0 and active&lt;17 and "Choose a mutation before the bar fills" or objective
     end
 end
 return Swim
@@ -1270,7 +1354,15 @@ function M.new(seed)
     end
     local p=cells[1]
     local kin=p.family
+    local patches={}
+    for i=1,7 do patches[i]={x=rand()*2400-1200,y=rand()*2400-1200} end
+    local phase=1
     local function scatter(f)
+        if f.id&gt;12 and rand()&lt;(phase==2 and .78 or .36) then
+            local patch=patches[1+math.floor(rand()*#patches)]
+            f.x,f.y,f.wait=wrap(patch.x+rand()*220-110),wrap(patch.y+rand()*220-110),0
+            return
+        end
         f.x,f.y,f.wait=rand()*2400-1200,rand()*2400-1200,0
     end
     for i=1,178 do
@@ -1283,6 +1375,42 @@ function M.new(seed)
     end
     local time,decision=0,0
     local s={safe=true,cells=cells,food=food,player=p,meals=0,divisions=0}
+    -- Selection points are a UI currency, independent of metabolic energy.
+    local function restart()
+        s.points,s.generation,s.near,s.group,s.bias=0,1,0,false,0
+        s.genes={0,0,0,0,0,0}
+        s.pending,s.applied,s.notice=nil,nil,0
+        s.season,s.remaining,s.flow=1,28,0
+        s.goal,s.done,s.goals,s.reward=0,0,0,0
+        phase=1
+    end
+    restart()
+    function s.cost(i) return 10+8*s.genes[i] end
+    function s.select(i)
+        if not s.genes[i] or s.pending or p.wait&gt;0 or s.genes[i]&gt;=3 or s.points&lt;s.cost(i) then return false end
+        if (i&lt;=3)~=s.group or s.divisions==0 then return false end
+        s.points=s.points-s.cost(i)
+        s.pending=i
+        return true
+    end
+    local targets={5,8,1}
+    local function nextGoal()
+        s.goal=(s.goal+math.floor(rand()*2))%3+1
+        s.limit=targets[s.goal]
+        s.done=0
+        s.deadline=35
+    end
+    local function generation()
+        if kin.count&gt;=6 and s.goal==0 then nextGoal() end
+        s.generation=s.generation+1
+        s.applied=s.pending
+        if s.pending then
+            s.genes[s.pending]=s.genes[s.pending]+1
+            s.pending=nil
+        end
+        s.notice=2.2
+        s.points=s.points+3
+    end
     local function hunts(a)
         return a.family.style==3 or a==p
     end
@@ -1291,7 +1419,7 @@ function M.new(seed)
         local ally=a.family==kin
         local style=a.family.style
         local distance=select(3,delta(a,p))
-        if ally and distance&gt;255 then a.target=p a.sign=1 return end
+        if ally and distance&gt;195 then a.target=p a.sign=1 return end
         for _,b in ipairs(cells) do
             if a.family~=b.family and b.wait&lt;=0 then
                 local _,_,d=delta(a,b)
@@ -1313,7 +1441,20 @@ function M.new(seed)
     end
     local function divide(a)
         local fam=a.family
-        if fam.count&gt;=(fam==kin and 6 or 3) then return end
+        if fam==kin and fam.count&gt;=6 then
+            -- At carrying capacity daughters disperse out of the playable cohort.
+            if a==p then
+                for _,b in ipairs(cells) do
+                    if b==p or (b.family==kin and b.wait&lt;=0 and b.linked and b.mass&gt;=1.6) then
+                        b.mass=b.mass*.55
+                        b.pulse=1
+                    end
+                end
+                generation()
+            end
+            return
+        end
+        if fam~=kin and fam.count&gt;=3 then return end
         local child
         for i=2,#cells do
             if cells[i].retired then child=cells[i] break end
@@ -1325,33 +1466,64 @@ function M.new(seed)
         child.x,child.y=a.x-sin(a.angle)*48,a.y+cos(a.angle)*48
         child.mass,child.angle=0,a.angle+1.5
         fam.count=fam.count+1
-        local total=0
+        child.linked=fam==kin
+        local function participant(b)
+            return b.family==fam and b.wait&lt;=0 and (fam~=kin or b==p or b.linked)
+        end
+        local total,n=0,0
         for _,b in ipairs(cells) do
-            if b.family==fam and b.wait&lt;=0 then total=total+b.mass end
+            if participant(b) then total=total+b.mass n=n+1 end
         end
         for _,b in ipairs(cells) do
-            if b.family==fam and b.wait&lt;=0 then
-                b.mass=total/fam.count
+            if participant(b) then
+                b.mass=total/n
                 b.guard=2.6
                 b.pulse=1
             end
         end
-        if fam==kin then s.divisions=s.divisions+1 s.split=2.4 end
+        if fam==kin then s.divisions=s.divisions+1 s.split=2.4 generation() end
     end
     local function eat(a,gain,energy)
         local fam=a.family
-        for _,b in ipairs(cells) do
-            if b.family==fam and b.wait&lt;=0 then
-                b.mass=math.min(3,b.mass+gain/fam.count)
-                b.energy=math.min(100,b.energy+energy/fam.count)
-                b.pulse=b==a and 1 or .53
+        local shared=fam~=kin or (a==p or a.linked)
+        local count=fam.count
+        if fam==kin then
+            count=1
+            if shared then
+                for _,member in ipairs(cells) do
+                    if member~=p and member.family==kin and member.wait&lt;=0 and member.linked then count=count+1 end
+                end
             end
         end
         if fam==kin then
+            if s.group then gain=gain*(1+.10*s.genes[2]) end
+            if a==p and not s.group and energy==31 then gain=gain*(1+.18*s.genes[6]) end
+        end
+        for _,b in ipairs(cells) do
+            if b.family==fam and b.wait&lt;=0 and (fam~=kin or b==a or (shared and (b==p or b.linked))) then
+                b.mass=math.min(3,b.mass+gain/count)
+                b.energy=math.min(100,b.energy+energy/count)
+                b.pulse=b==a and 1 or .53
+            end
+        end
+        if fam==kin and shared then
+            s.points=s.points+(energy==31 and 4 or 1)
+            if (s.goal==1 and s.group and a~=p) or (s.goal==2 and not s.group and a==p)
+                or (s.goal==3 and a==p and energy==31) then
+                s.done=s.done+1
+                if s.done&gt;=s.limit then
+                    s.points=s.points+8
+                    s.goals=s.goals+1
+                    s.reward=2
+                    nextGoal()
+                end
+            end
             s.meals=s.meals+1
             s.lastMeal=a
         end
-        if a.mass&gt;=2 then divide(a) end
+        if fam==kin then
+            if shared and p.mass&gt;=2 then divide(p) end
+        elseif a.mass&gt;=2 then divide(a) end
     end
     local function lose(b)
         local fam=b.family
@@ -1380,7 +1552,8 @@ function M.new(seed)
         if a.lock~=b then a.lock=b a.hold=0 end
         a.contact=true
         a.hold=a.hold+dt
-        if a.hold&gt;=(a==p and .20 or .74) then
+        local resist=b.family==kin and s.group and (b==p or b.linked) and (.19+.16*s.genes[1]) or 0
+        if a.hold&gt;=(a==p and .20 or .74+resist) then
             local prey=b.mass
             lose(b)
             a.lock,a.hold=nil,0
@@ -1390,6 +1563,31 @@ function M.new(seed)
     end
     function s.step(dt,ix,iy)
         time=time+dt
+        s.reward=math.max(0,s.reward-dt)
+        if s.goal&gt;0 then
+            s.deadline=s.deadline-dt
+            if s.deadline&lt;=0 then nextGoal() end
+        end
+        s.notice=math.max(0,s.notice-dt)
+        s.remaining=s.remaining-dt
+        if s.remaining&lt;=0 then
+            phase=(phase+math.floor(rand()*2))%3+1
+            s.season,s.remaining,s.flow=phase,22+rand()*14,rand()*6.28
+            for _,q in ipairs(patches) do q.x,q.y=rand()*2400-1200,rand()*2400-1200 end
+            if phase==2 then
+                for i=13,#food,3 do scatter(food[i]) end
+            end
+        end
+        s.near=0
+        for _,a in ipairs(cells) do
+            if a.family==kin and a~=p and a.wait&lt;=0 then
+                a.linked=select(3,delta(a,p))&lt;215+15*s.genes[3]
+                if a.linked then s.near=s.near+1 end
+            end
+        end
+        local together=s.near&gt;=math.max(1,math.ceil((kin.count-1)*.5))
+        s.bias=math.max(0,math.min(1,s.bias+dt*(together and .8 or -.85)))
+        if s.bias&gt;.82 then s.group=true elseif s.bias&lt;.18 then s.group=false end
         s.inherit=math.max(0,(s.inherit or 0)-dt)
         s.safe=time&lt;17 or s.divisions==0
         if s.safe then
@@ -1412,7 +1610,7 @@ function M.new(seed)
                 a.wait=a.wait-dt
                 if a.wait&lt;=0 then
                     reset(a)
-                    if a==p then s.meals,s.divisions,time=0,0,0 a.guard=8 end
+                    if a==p then s.meals,s.divisions,time=0,0,0 a.guard=8 restart() end
                 end
             else
                 local x,y=ix,iy
@@ -1439,12 +1637,18 @@ function M.new(seed)
                     local diff=math.atan2(y,x)-a.angle
                     a.angle=a.angle+math.atan2(sin(diff),cos(diff))*(1-exp(-dt*14/sqrt(a.mass)))
                 end
-                local speed=thrust*(a==p and 246 or (a.family==kin and 293 or 211))*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
+                local speed=thrust*(a==p and 246 or (a.family==kin and 177+10*s.genes[3] or 211))*a.mass^(-.16)*(.43+.57*math.min(1,a.energy/22))
+                local cost=.44*a.mass+1.9*thrust*thrust
+                if a.family==kin then
+                    if a==p and not s.group then speed=speed*(1+.10*s.genes[4]) end
+                    if s.group then speed=speed*(1-.055*s.genes[1]) end
+                    cost=cost+.14*s.genes[2]+.12*s.genes[3]+.18*s.genes[5]+.15*s.genes[6]+.45*thrust*thrust*s.genes[4]
+                end
                 local drag=1-exp(-dt*7.8)
                 a.vx=a.vx+(cos(a.angle)*speed-a.vx)*drag
                 a.vy=a.vy+(sin(a.angle)*speed-a.vy)*drag
                 a.x,a.y=wrap(a.x+a.vx*dt),wrap(a.y+a.vy*dt)
-                a.energy=math.max(0,a.energy-dt*(.44*a.mass+1.9*thrust*thrust))
+                a.energy=math.max(0,a.energy-dt*cost)
                 if a.energy==0 then
                     a.mass=a.mass-.037*dt
                     if a.mass&lt;.21 then lose(a) end
@@ -1460,6 +1664,10 @@ function M.new(seed)
                 if f.wait&lt;=0 then scatter(f) end
             else
                 if f.id&gt;12 or time&gt;12 then
+                if phase==3 then
+                    f.x=wrap(f.x+dt*89*cos(s.flow))
+                    f.y=wrap(f.y+dt*89*sin(s.flow))
+                end
                 f.x=wrap(f.x+dt*8*sin(time*.7+f.id))
                 f.y=wrap(f.y+dt*6*cos(time*.5+f.id))
                 end
@@ -1468,9 +1676,10 @@ function M.new(seed)
                         local x,y=wrap(a.x-f.x),wrap(a.y-f.y)
                         local d=x*x+y*y
                         local reach=a.family.style==4 and 148 or (a.family==kin and 108 or 78)
+                        if a==p and not s.group then reach=reach+16*s.genes[5] end
                         if d&lt;reach*reach*a.mass then
                             if d&lt;1156*a.mass then
-                                f.wait=4+rand()*4
+                                f.wait=(phase==2 and 3 or 6)+rand()*4
                                 eat(a,a.family==kin and .13 or .062,13)
                                 break
                             end

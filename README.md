@@ -8,9 +8,9 @@ O botão Play escurece a tela para as duas legendas de abertura. O ponto branco 
 
 A seta identifica o jogador. Cada família recebe uma das 16 silhuetas sem repetição entre as linhagens da partida. A coloração permanece igual quando o tamanho muda. A arte pode ser gerada com `node art/spectral.cjs --reef`.
 
-A família do jogador cresce até seis membros. Nutrientes e presas alimentam o grupo em partes iguais, respeitando o limite individual de 3 de massa e 100 de energia. A divisão redistribui o total entre os membros. Se o jogador for capturado, assume uma célula sobrevivente. Sem parentes, inicia outra tentativa.
+A família do jogador cresce até seis membros. Nutrientes e presas alimentam os parentes próximos em partes iguais, respeitando o limite individual de 3 de massa e 100 de energia. A divisão redistribui o total entre os membros próximos. Se o jogador for capturado, assume uma célula sobrevivente. Sem parentes, inicia outra tentativa.
 
-As outras linhagens incluem coletoras, nadadoras rápidas, caçadoras e filtradoras. A captura exige vantagem de massa de 35% e contato de frente durante 0,20 s para o jogador ou 0,74 s para um caçador. Os parâmetros de movimento e energia são simplificações para o jogo. Testes em `texlua tests/lagoon.lua`.
+As outras linhagens incluem coletoras, nadadoras rápidas, caçadoras e filtradoras. A captura exige vantagem de massa de 35% e contato de frente durante 0,20 s para o jogador ou no mínimo 0,74 s para um caçador. Os parâmetros de movimento e energia são simplificações para o jogo. Testes em `texlua tests/lagoon.lua`.
 
 ## Cena
 
@@ -24,3 +24,11 @@ As outras linhagens incluem coletoras, nadadoras rápidas, caçadoras e filtrado
 Rode `lua tests/flight.lua` ou `texlua tests/flight.lua` para verificar a trajetória em quatro proporções. Abra `ZAVOLUTION.rbxlx` no Studio ou gere outra cópia com `rojo build default.project.json -o ZAVOLUTION.rbxlx`. Use Play com acesso às imagens do Roblox. Confira a expansão, a passagem pelo braço da galáxia, o mergulho, a célula central e Skip em retrato e paisagem. O teste matemático não reproduz iluminação, limites de partículas ou o carregamento de texturas no cliente.
 
 O fluxo de publicação usa o código em `src` via Rojo e valida o universo e o lugar de ZAVOLUTION antes de publicar.
+
+## Seleção e dispersão
+
+Faça curvas ou espere para reunir parentes. Nade em linha reta para se afastar. Com pelo menos metade dos parentes por perto por cerca de um segundo, a linhagem entra em modo colônia. Distância, massa e velocidade determinam a separação.
+
+Após a primeira divisão, use M ou Mutations. A simulação pausa durante a escolha. Cada nível custa 10, 18 ou 26 EP. A coleta próxima rende 1 EP, uma presa rende 4 e uma nova geração rende 3. A característica entra em vigor na próxima geração. A colônia favorece adesão, aproveitamento de nutrientes e sinalização. A vida solitária favorece velocidade, alcance e digestão de presas. Há custos de energia ou de mobilidade. EP representa uma escolha do jogador. Este sistema simplifica seleção e herança e não simula mutações induzidas pelo comportamento.
+
+Com seis membros, a barra continua marcando o próximo ciclo reprodutivo. Filhas excedentes são representadas como dispersão fora do grupo. Objetivos opcionais de 35 s rendem 8 EP. A distribuição de comida muda com as correntes e os períodos de abundância. Testes adicionais em `texlua tests/evolution.lua`.

@@ -26,6 +26,7 @@ function image(name,n,fn){
  }}
  fs.writeFileSync(name+'.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([int(n),int(n),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(buf)),chunk('IEND',Buffer.alloc(0))]))
 }
+if(process.argv.includes("--fauna")){fauna();process.exit(0)}
 if(process.argv.includes("--reef")){reef();process.exit(0)}
 function light(c,a=1){
  let m=max(...c,1),alpha=clamp(m/235)*a
@@ -128,5 +129,58 @@ function reef(){
  }
  c=add(c,mul([208,255,249],rim+.72*strand+.26*exp(-16*((x+.25)**2+(y+.25)**2))+hair))
  return [...c,clamp(inside*(.86+.12*b)+rim+.77*hair+.29*exp(-15*abs(r-1)))*step(.99,.92,max(abs(x),abs(y)))]
+ })
+}
+// Dorsal views of four original ocean forms. Local x points toward the snout.
+function fauna(){
+ image('fauna',1024,(X,Y)=>{
+ const n=(X>0?1:0)+(Y>0?2:0)
+ let x=(X*2-Math.sign(X)), y=Y*2-Math.sign(Y)
+ y+=.054*sin(5*x)*step(.35,-.8,x)
+ const v=abs(y),w=fb(x*13,y*22),t=atan2(v,x+.48)
+ const base=[[22,184,156],[251,119,30],[38,142,250],[103,74,238]][n]
+ const glow=[[157,255,193],[255,230,113],[94,252,255],[253,151,255]][n]
+ let c=[0,0,0],alpha=0
+ function paint(r,C,a=1){
+   if(r>1.14)return
+   let m=step(1.01,.986,r)*a
+   c=mix(c,add(C,mul(glow,.56*exp(-abs(r-.96)*45))),m)
+   alpha=max(alpha,m,.33*exp(-abs(r-1)*32))
+ }
+ const dot=(a,b,d,C)=>paint(hypot(x-a,v-b)/d,C)
+ if(n===0){
+  for(let i=0;i<11;i++){
+   let u=.35-i*.094,l=.44-i*.022
+   paint(hypot((x-u+v*.55)/.03,(v-.07)/l),mul(glow,.58+.23*sin(v*68)),.85)
+  }
+  paint(abs(v-.095-.29*(x-.46)-.04*sin(9*x))/ .009+max(0,abs(x-.68)-.23)*95,glow)
+ }
+ if(n===2){
+  let r=hypot((x+.24*v-.09*sin(3*v))/.64,v/.92)+.13*sin(6*v)*step(.16,.8,v)
+  paint(r,mul(mix(base,glow,.4+.35*cos(8*x+6*v)),.64+.12*cos(63*x+27*v)+.24*w))
+  paint(hypot((x+.36)/.59,v/.024),glow)
+  for(let i=0;i<6;i++)dot(.12-i*.068,.33+.26*sin(i*.64),.021,glow)
+ }else{
+  let d=hypot((x+.54)/.4,v/(n==0?.28:.43)),a=atan2(v,-x-.54)
+  paint(max(d+.31*cos(a*3),a/(n==3?1.18:.94)),mul(base,.85+.23*cos(a*32)+.18*w))
+  if(n>0){
+   paint(hypot((x+.61*v-.19)/.146,(v-.19)/(n===3?.5:.34)),mul(mix(base,glow,.55),.77+.18*sin(96*x+38*v)))
+   paint(hypot((x+v*.71+.25)/.081,(v-.11)/.19),base)
+  }
+ }
+ let len=[.64,.84,.76,.89][n]
+ let h=[.229,.296,.28,.245][n]*sqrt(clamp(1-((x-.16)/(len-.16))**2))*(1-.32*x)
+ if(x<.16)h=[.217,.28,.27,.232][n]*(.2+.8*step(-.66,.19,x))
+ let r=v/max(.0001,h)
+ if(x>(n===2?-.4:-.71)&&x<len){
+  let stripes=n===1?.93*exp(-90*(sin(8*x-2*v))**2):.28*exp(-45*sin(19*x+3*v)**2)
+  let col=mix(base,glow,clamp(.14+.4*w+stripes+.4*exp(-r*5)))
+  if(n===0)col=mul(col,.77+.24*sin(x*67))
+  paint(r,mul(col,.64+.52*sqrt(clamp(1-r*r))+.32*exp(-((y+.067)**2)*360)))
+  if(n==3)for(let i=0;i<4;i++)dot(.23+i*.04,.167,.016,glow)
+ }
+ const eye=len*.68,b=[.107,.144,.12,.137][n]
+ dot(eye,b,.059,glow);dot(eye,b,.044,[3,12,27]);dot(eye+.014,b-.01,.013,[255,255,255])
+ return [...c,alpha*step(.995,.94,max(abs(x),v))]
  })
 }

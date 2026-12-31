@@ -9,7 +9,7 @@ def api(path,data=None,mime=None):
 info=api("cloud/v2/universes/10328429479")
 if info.get('user')!='users/1617762273': raise SystemExit("Unexpected creator")
 ops={}
-for name in (["reef"] if os.environ.get("REEF")=="1" else "fire galaxy pelagos cell halo star dust sun brine".split()):
+for name in (["fauna"] if os.environ.get("FAUNA")=="1" else ["reef"] if os.environ.get("REEF")=="1" else "fire galaxy pelagos cell halo star dust sun brine".split()):
     meta={"assetType":"Image","displayName":"Zavolution "+name.title(),"description":"Zavolution original cinematic texture","creationContext":{"creator":{"userId":"1617762273"}}}
     boundary=uuid.uuid4().hex
     data=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\n\r\n'+json.dumps(meta)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="{name}.png"\r\nContent-Type: image/png\r\n\r\n').encode()+pathlib.Path(name+'.png').read_bytes()+f'\r\n--{boundary}--\r\n'.encode()

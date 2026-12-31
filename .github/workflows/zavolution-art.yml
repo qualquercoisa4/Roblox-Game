@@ -17,11 +17,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node art/spectral.cjs ${{ contains(github.event.head_commit.message, '[reef]') && '--reef' || '' }}
+      - run: node art/spectral.cjs ${{ contains(github.event.head_commit.message, '[reef]') && '--reef' || contains(github.event.head_commit.message, '[fauna]') && '--fauna' || '' }}
       - name: Import original images for Zavolution
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           REEF: ${{ contains(github.event.head_commit.message, '[reef]') && '1' || '0' }}
+          FAUNA: ${{ contains(github.event.head_commit.message, '[fauna]') && '1' || '0' }}
         run: python3 art/upload.py
   review:
     if: github.ref == 'refs/heads/zavolution' && !contains(github.event.head_commit.message, '[render-light]')
@@ -35,4 +36,5 @@ jobs:
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           REEF: ${{ contains(github.event.head_commit.message, '[reef]') && '1' || '0' }}
+          FAUNA: ${{ contains(github.event.head_commit.message, '[fauna]') && '1' || '0' }}
         run: python3 art/review.py

@@ -13,7 +13,7 @@ local function intersect(ray,cf)
     if math.abs(d.Z)<.0001 or o.Z*d.Z>=0 then return end
     return o-d*(o.Z/d.Z)
 end
-return function(room,files,L)
+return function(room,files,L,cast)
     local data=require(script.Parent.Case)(L)
     local sheets={}
     local function flat(i,height)
@@ -24,7 +24,7 @@ return function(room,files,L)
         for j,page in ipairs(list) do
             local sheet=S.part(room,"014-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
             sheet.CastShadow=false
-            printPage(sheet,page,i,j,#list,L)
+            printPage(sheet,page,i,j,#list,L,cast)
             sheets[i][j]=sheet
         end
     end
@@ -72,7 +72,7 @@ return function(room,files,L)
     end)
     local function update(dt,cam)
         camera=cam
-        if not leaf then return end
+        if not leaf or not cam then return end
         t=math.clamp(t+dt*dir/(dir==1 and .72 or .48),0,1)
         zoom=zoom+(target-zoom)*(1-math.exp(-dt*17))
         local origin=flat(active,.022+index*.011)
@@ -91,5 +91,5 @@ return function(room,files,L)
             if pending then pick(active,pending) pending=nil end
         end
     end
-    return update,function() mouse:Disconnect() touch:Disconnect() end
+    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end
 end

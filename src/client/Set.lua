@@ -52,7 +52,7 @@ function S.office(room,L)
     local front,top=Enum.NormalId.Back,Enum.NormalId.Top
     block(C(0,-.16,0),22,.3,22,"362823",mat.WoodPlanks)
     block(C(0,11,0),22,.4,22,"19191b")
-    for i=0,3 do
+    for i=0,2 do
         local wall=A(0,i*math.pi/2,0)*C(0,0,-10)
         block(wall*C(0,5,0),20.4,11,.25,"263238",mat.Concrete)
         block(wall*C(0,1.4,.17),20.2,2.8,.16,"39291f",wood)
@@ -138,11 +138,7 @@ function S.office(room,L)
         end
         stamp(0,-.69,1.37,.32,labels[i],"a22318",.065)
         stamp(-.12,.73,1.32,.26,"014   /   0"..i,"36261b")
-        for j=1,4 do block(f*C(-.25,.137,-.23+j*.117),.88,.009,.018,"795637") end
-        block(f*C(.53,.137,.23)*A(0,-.12,0),.49,.018,.67,"eee3cc")
-        block(f*C(.53,.15,.19)*A(0,-.12,0),.416,.011,.49,"384045")
-        block(f*C(.54,.166,.12),.155,.014,.162,"171e23").Shape=Enum.PartType.Ball
-        block(f*C(.54,.166,.3),.32,.014,.17,"171e23")
+        stamp(0,0,1.42,.27,({L("LAUDO","REPORT"),L("HORÁRIOS","TIMES"),L("FICHAS","PROFILES")})[i],"493528")
         block(f*C(-.55,.152,-1.05),.044,.03,.41,"bbbdb6",metal)
     end
     return files

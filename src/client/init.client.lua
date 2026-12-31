@@ -85,25 +85,38 @@ room.Name="Night shift" room.Parent=workspace
 local files=S.office(room,L)
 local started=false
 local time,t=0,0
-local read,disconnect=require(script:WaitForChild("Archive"))(room,files,L)
-local function spawnActor(model)
-    local bin=Instance.new("Folder")
-    local ok,pose=pcall(createActor,bin,model)
-    if not ok then warn(pose) bin:Destroy() return end
-    pose(time,0)
-    bin.Parent=room
-    return bin,pose
-end
-local bin,pose=spawnActor(nil)
+local cast={}
+local build=require(script:WaitForChild("Cast"))
+local read,disconnect,busy,scene,pose
 local loaded=false
-task.spawn(function()
+local alive=true
+local loading=place(label(menu,4,L("PREPARANDO O CASO…","PREPARING THE CASE…"),code,"f4e0bd",18),.5,.79,.84,.15)
+play.Visible=false
+local function prepare(job)
+    task.spawn(function()
+        while alive do
+            local ok,err=pcall(job)
+            if ok then return end
+            warn(err)
+            task.wait(3)
+        end
+    end)
+end
+prepare(function()
     local ok,model=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end)
-    if ok and model then
-        if started or not room.Parent then model:Destroy() return end
-        local nextBin,nextPose=spawnActor(model)
-        if nextBin then bin:Destroy() bin,pose=nextBin,nextPose end
-    end
-    loaded=true
+    if not ok then model=build(room,0) end
+    if not alive then model:Destroy() return end
+    pose=createActor(room,model)
+end)
+for i=1,3 do
+    prepare(function() cast[i]=build(room,i) end)
+end
+task.spawn(function()
+    while alive and not (pose and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
+    if not alive then return end
+    read,disconnect,busy=require(script:WaitForChild("Archive"))(room,files,L,cast)
+    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L)
+    loading.Visible=false loaded=true
 end)
 play.Activated:Connect(function()
     if not started and play.Visible then started=true end
@@ -122,7 +135,12 @@ connection=Run.RenderStepped:Connect(function(dt)
     camera.FieldOfView=fov
     camera.CFrame=CFrame.lookAt(V(x,y+.04*idle*math.sin(time*.61),z),V(0,ty,tz))
     camera.Focus=C(0,ty,tz)
-    if pose then pose(time,k) end
+    local away=false
+    if t>=3.85 and scene then
+        away=scene(dt,camera,time,pose,busy())
+        read(dt,not away and camera or nil)
+    end
+    if pose and not away then pose(time,k) end
     local portrait=w/h<1.19
     menu.Size=UDim2.fromOffset(math.min(portrait and w*.83 or w*.44,580),math.min(portrait and h*.26 or h*.54,340))
     menu.Position=UDim2.fromScale(portrait and .5 or .265,portrait and .182 or .5)
@@ -137,11 +155,12 @@ connection=Run.RenderStepped:Connect(function(dt)
     end
     mask.BackgroundTransparency=Shot.ease(.06,.61,time)
     mask.Visible=time<.61
-    play.Visible=loaded or time>2
-    if t>=3.85 then read(dt,camera) end
+    play.Visible=loaded
+
 end)
 gui.Destroying:Connect(function()
-    disconnect()
+    alive=false
+    if disconnect then disconnect() end
     connection:Disconnect()
     room:Destroy() tone:Destroy() bloom:Destroy()
 end)

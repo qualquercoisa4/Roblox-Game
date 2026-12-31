@@ -15,7 +15,7 @@ return function(L)
             page(L("Material apreendido","Seized evidence"),"receipt",
                 L("LACRE 07   /   RECOLHA ÀS 23h41","SEAL 07   /   COLLECTED 23:41"),
                 L("01   Recibo amassado no cesto do arquivo.\n02   Fibra azul na fechadura.\n03   Fragmento de capa junto à saída.","01   Crumpled receipt in archive bin.\n02   Blue thread in lock.\n03   Cover fragment near exit."),
-                L("O perito fotografou o verso do recibo antes de embalá-lo. Compare com os extratos.","The examiner photographed the back of the receipt before sealing it. Compare with bank records.")),
+                L("Os dígitos do cartão estão no verso. Compare com os extratos.","Card digits are on the back. Compare with bank records.")),
         },{
             page(L("Portaria e câmeras","Security log"),"clock",
                 L("14 NOV   /   RELÓGIOS SINCRONIZADOS","14 NOV   /   CLOCKS SYNCHRONIZED"),
@@ -29,9 +29,9 @@ return function(L)
                 L("BANCO SUL   /   DÉBITO PRESENCIAL","SOUTH BANK   /   IN PERSON"),
                 L("22h57   Lia •••• 1803   R$ 12\n23h12   Caio •••• 0471   R$ 18\n23h29   Rui •••• 8536   R$ 9","22:57   Lia •••• 1803   R$ 12\n23:12   Caio •••• 0471   R$ 18\n23:29   Rui •••• 8536   R$ 9"),
                 L("Café Íris, térreo. A máquina imprime no verso os quatro últimos dígitos do cartão.","Iris Café, ground floor. The terminal prints the last four card digits on the back.")),
-            page(L("Planta do térreo","Ground floor"),"map",
+            page(L("Rotas do térreo","Ground floor"),"map",
                 L("LEVANTAMENTO   /   HOTEL ÍRIS","SITE SURVEY   /   IRIS HOTEL"),
-                L("A  Arquivo     B  Balcão     C  Café\nD  Garagem     E  Lavanderia\nVermelho = tranca. Azul = janela.","A  Archive     B  Desk     C  Café\nD  Garage     E  Laundry\nRed = lock. Blue = window."),
+                L("A  Arquivo     B  Balcão     C  Café\nD  Garagem     E  Lavanderia\nAcesso a A pelo corredor.","A  Archive     B  Desk     C  Café\nD  Garage     E  Laundry\nEnter A from the hall."),
                 L("Do balcão até A são 12 m. Da garagem até A são 48 m. A câmera de B não cobre a porta de A.","From B to A is 12 m. From D to A is 48 m. Camera B cannot see the door of A.")),
         },{
             page("Lia Prado","lia",

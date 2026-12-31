@@ -42,9 +42,7 @@ return function(part,data,i,j,count,L,cast,review)
     typeOn(sheet,56,94,700,84,data[1],59,ink,Enum.Font.GothamBold)
     local frame=box(sheet,60,183,680,270,"fffdf2",0)
     if i==3 then
-        local photo=cast[j].photo:Clone()
-        photo.CurrentCamera=photo:FindFirstChildOfClass("Camera")
-        photo.Parent=frame
+        require(script.Parent.Portrait)(part,cast[j].photo)
     else
         typeOn(frame,30,37,610,210,evidence(data[2],L),39,ink,Enum.Font.Code)
     end

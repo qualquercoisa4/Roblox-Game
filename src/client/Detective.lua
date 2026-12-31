@@ -55,8 +55,10 @@ local function new(room,model)
         local home=A(0,-pi*.5*(1-k),0)
         moveChair(home)
         pose(base or home,t,sit or 1,walk or 0,0,1-k,0)
-        movePen((grip("Right")*A(.42,.1,-.2)*C(0,.19,0)):Lerp(C(-1.7,3.14,-2.7)*A(0,0,1.32+.25),k))
-        moveBook((grip("Left")*C(-.32,.32,-.09)*A(-.5,-.24,0)):Lerp(C(1.55,3.15,-2.66)*A(-pi/2,.1,0),k))
+        local right=C(grip("Right").Position)*home.Rotation
+        local left=C(grip("Left").Position)*home.Rotation
+        movePen((right*A(.57+.12*cos(t*6),.1,.56)*C(0,.18,0)):Lerp(C(-1.7,3.14,-2.7)*A(0,0,1.32+.25),k))
+        moveBook((left*C(.28,.28,-.11)*A(-.5,-.24,0)):Lerp(C(1.55,3.15,-2.66)*A(-pi/2,.1,0),k))
     end
 end
 return new

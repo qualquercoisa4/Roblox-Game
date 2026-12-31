@@ -86,6 +86,7 @@ local files=S.office(room,L)
 local started=false
 local time,t=0,0
 local cast={}
+local portraits=require(script:WaitForChild("Portrait"))
 local build=require(script:WaitForChild("Cast"))
 local read,disconnect,busy,scene,pose
 local loaded=false
@@ -106,7 +107,13 @@ prepare(function()
     local ok,model=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end)
     if not ok then model=build(room,0) end
     if not alive then model:Destroy() return end
-    pose=createActor(room,model)
+    local okRig,actor=pcall(createActor,room,model)
+    if not okRig then
+        warn(actor)
+        model:Destroy()
+        actor=createActor(room,build(room,0))
+    end
+    pose=actor
 end)
 for i=1,3 do
     prepare(function() cast[i]=build(room,i) end)
@@ -139,6 +146,7 @@ connection=Run.RenderStepped:Connect(function(dt)
     if t>=3.85 and scene then
         away=scene(dt,camera,time,pose,busy())
         read(dt,not away and camera or nil)
+        portraits()
     end
     if pose and not away then pose(time,k) end
     local portrait=w/h<1.19

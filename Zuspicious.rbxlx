@@ -20,8 +20,22 @@
     <Item class="Script" referent="RBX4">
       <Properties>
         <string name="Name">Office</string>
-        <ProtectedString name="Source">-- Each player has a private cinematic set and a local copy of their avatar.
-game:GetService("Players").CharacterAutoLoads=false
+        <ProtectedString name="Source">local players=game:GetService("Players")
+players.CharacterAutoLoads=false
+-- Resolve Roblox's classic catalog faces independently of the R15 head.
+-- Only a texture URI is replicated, never any instance from the catalog.
+local assets=Instance.new("Folder")
+assets.Name="CaseFaces"
+assets.Parent=game:GetService("ReplicatedStorage")
+for i,id in ipairs({20418658,31117267,23219981,147144644}) do
+    task.spawn(function()
+        local ok,asset=pcall(function() return game:GetService("InsertService"):LoadAsset(id) end)
+        if not ok then warn("Case face unavailable",id) return end
+        local face=asset:FindFirstChildWhichIsA("Decal",true)
+        if face and face.Texture~="" then assets:SetAttribute("Face"..i,face.Texture) end
+        asset:Destroy()
+    end)
+end
 </ProtectedString>
       </Properties>
     </Item>
@@ -125,6 +139,7 @@ local files=S.office(room,L)
 local started=false
 local time,t=0,0
 local cast={}
+local portraits=require(script:WaitForChild("Portrait"))
 local build=require(script:WaitForChild("Cast"))
 local read,disconnect,busy,scene,pose
 local loaded=false
@@ -145,7 +160,13 @@ prepare(function()
     local ok,model=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end)
     if not ok then model=build(room,0) end
     if not alive then model:Destroy() return end
-    pose=createActor(room,model)
+    local okRig,actor=pcall(createActor,room,model)
+    if not okRig then
+        warn(actor)
+        model:Destroy()
+        actor=createActor(room,build(room,0))
+    end
+    pose=actor
 end)
 for i=1,3 do
     prepare(function() cast[i]=build(room,i) end)
@@ -178,6 +199,7 @@ connection=Run.RenderStepped:Connect(function(dt)
     if t&gt;=3.85 and scene then
         away=scene(dt,camera,time,pose,busy())
         read(dt,not away and camera or nil)
+        portraits()
     end
     if pose and not away then pose(time,k) end
     local portrait=w/h&lt;1.19
@@ -266,8 +288,10 @@ local function new(room,model)
         local home=A(0,-pi*.5*(1-k),0)
         moveChair(home)
         pose(base or home,t,sit or 1,walk or 0,0,1-k,0)
-        movePen((grip("Right")*A(.42,.1,-.2)*C(0,.19,0)):Lerp(C(-1.7,3.14,-2.7)*A(0,0,1.32+.25),k))
-        moveBook((grip("Left")*C(-.32,.32,-.09)*A(-.5,-.24,0)):Lerp(C(1.55,3.15,-2.66)*A(-pi/2,.1,0),k))
+        local right=C(grip("Right").Position)*home.Rotation
+        local left=C(grip("Left").Position)*home.Rotation
+        movePen((right*A(.57+.12*cos(t*6),.1,.56)*C(0,.18,0)):Lerp(C(-1.7,3.14,-2.7)*A(0,0,1.32+.25),k))
+        moveBook((left*C(.28,.28,-.11)*A(-.5,-.24,0)):Lerp(C(1.55,3.15,-2.66)*A(-pi/2,.1,0),k))
     end
 end
 return new
@@ -660,9 +684,7 @@ return function(part,data,i,j,count,L,cast,review)
     typeOn(sheet,56,94,700,84,data[1],59,ink,Enum.Font.GothamBold)
     local frame=box(sheet,60,183,680,270,"fffdf2",0)
     if i==3 then
-        local photo=cast[j].photo:Clone()
-        photo.CurrentCamera=photo:FindFirstChildOfClass("Camera")
-        photo.Parent=frame
+        require(script.Parent.Portrait)(part,cast[j].photo)
     else
         typeOn(frame,30,37,610,210,evidence(data[2],L),39,ink,Enum.Font.Code)
     end
@@ -679,7 +701,7 @@ end
           <Properties>
             <string name="Name">Cast</string>
             <ProtectedString name="Source">local players=game:GetService("Players")
-local C,V= CFrame.new,Vector3.new
+local C,V=CFrame.new,Vector3.new
 local specs={
     {"Lia Prado","bd805c",636977107,20418658,144076759,129458426,.96},
     {"Rui Alves","774531",62234425,31117267,855776103,855782781,1.05},
@@ -688,57 +710,70 @@ local specs={
 local function build(desc)
     return players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15)
 end
-local function portrait(model)
+local function portrait(m)
     local view=Instance.new("ViewportFrame")
-    view.Size=UDim2.fromScale(1,1)
-    view.BackgroundColor3=Color3.fromHex("526164")
-    view.Ambient=Color3.fromRGB(183,171,155)
-    view.LightColor=Color3.fromRGB(255,232,195)
+    view.BackgroundColor3=Color3.fromHex("516267")
+    view.Ambient=Color3.fromRGB(181,169,155)
+    view.LightColor=Color3.fromRGB(255,238,212)
     view.LightDirection=V(-1,-1,1)
     local world=Instance.new("WorldModel",view)
-    local clone=model:Clone()
+    local clone=m:Clone()
     clone.Parent=world
-    clone:PivotTo(C())
-    for _,p in ipairs(clone:GetDescendants()) do
-        if p:IsA("BasePart") then p.Anchored=true end
-    end
     local cam=Instance.new("Camera",view)
     local head=clone.Head.CFrame
-    cam.CFrame=CFrame.lookAt(head:PointToWorldSpace(V(.22,0,-5)),head.Position-V(0,.28,0))
-    cam.FieldOfView=34
+    cam.CFrame=CFrame.lookAt(head:PointToWorldSpace(V(.18,0,-5.7)),head.Position-V(0,.39,0))
+    cam.FieldOfView=35
     view.CurrentCamera=cam
-    return view
+    view.Visible=false
+    return view,clone.Head
 end
 return function(room,i)
     local spec=specs[i]
     local d=Instance.new("HumanoidDescription")
-    if spec then
-        d.HeightScale=spec[7]
-        d.HairAccessory=tostring(spec[3])
-        d.Face=spec[4] d.Shirt=spec[5] d.Pants=spec[6]
-        for _,name in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg"}) do
-            d[name.."Color"]=Color3.fromHex(spec[2])
-        end
+    if not spec then return build(d) end
+    d.HeightScale=spec[7]
+    d.HairAccessory=tostring(spec[3])
+    d.Face=spec[4]
+    d.Shirt=spec[5] d.Pants=spec[6]
+    for _,name in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg"}) do
+        d[name.."Color"]=Color3.fromHex(spec[2])
     end
     local ok,m=pcall(build,d)
     if not ok then
         d.Shirt=0 d.Pants=0
-        d.TorsoColor=Color3.fromHex(({"783831","373c42","254369"})[i] or "513f30")
-        d.LeftLegColor=Color3.fromHex("212831") d.RightLegColor=d.LeftLegColor
         ok,m=pcall(build,d)
         if not ok then
-            d.Face=0 d.HairAccessory=""
-            m=build(d)
+            d.Face=0
+            ok,m=pcall(build,d)
+            if not ok then d.HairAccessory="" m=build(d) end
         end
     end
-    if not spec then return m end
     m.Name=spec[1]
-    local photo=portrait(m)
+    require(script.Parent.Wardrobe)(m,i)
     local pose=require(script.Parent.Rig)(m,i)
     m.Parent=room
-    pose(C(20,0,-4),0,1,0,0,0,0)
+    pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
+    local photo,copy=portrait(m)
+    local function decal(head)
+        local f=head:FindFirstChildOfClass("Decal") or Instance.new("Decal")
+        f.Name="face" f.Face=Enum.NormalId.Front f.Parent=head
+        return f
+    end
+    local live,still=decal(m.Head),decal(copy)
+    local initial=live.Texture
+    local faces=game:GetService("ReplicatedStorage"):WaitForChild("CaseFaces",5)
+    local function express(scared)
+        local normal=faces and faces:GetAttribute("Face"..i) or initial
+        local texture=scared and faces and faces:GetAttribute("Face4") or normal
+        if live.Texture~=texture then live.Texture=texture end
+        if still.Texture~=normal then still.Texture=normal end
+    end
+    express(false)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({m,photo}) end) end)
-    return {model=m,pose=pose,photo=photo}
+    return {model=m,pose=function(base,t,sit,walk,shock,study,talk)
+        express(shock&gt;.24)
+        pose(base,t,sit,walk,shock,study,talk)
+    end,photo=photo}
 end
 </ProtectedString>
           </Properties>
@@ -969,26 +1004,24 @@ return function(model,id)
     hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
     hum.EvaluateStateMachine=false hum.AutoRotate=false
     local modern=hum.RigType==Enum.HumanoidRigType.R15
-    local joints={}
-    for _,v in ipairs(model:GetDescendants()) do
-        if v:IsA("BasePart") then
-            v.Anchored=v==root v.CanCollide=false v.CanTouch=false v.CanQuery=false
-        elseif v:IsA("Motor6D") then
-            joints[v.Name:gsub(" ","")]={v,v.C0}
-        elseif v:IsA("LuaSourceContainer") or v:IsA("Animator") then v:Destroy() end
-    end
+    local solve=require(script.Parent.Skeleton)(model)
+    local angles={}
     local function bend(name,x,y,z)
-        local j=joints[name]
-        if j then
-            j[1].C0=C(j[2].Position)*A(x,y,z)*j[2].Rotation
-        end
+        angles[name]=A(x,y,z)
     end
     local height=modern and hum.HipHeight+root.Size.Y/2 or 3
     if height&lt;2 then height=3 end
     local face=model.Head:FindFirstChildOfClass("FaceControls")
-    if face then pcall(function()
-        face.LeftBrowLowerer=.7 face.RightOuterBrowRaiser=.85
-    end) end
+    local function express(t,shock,talk)
+        if not face then return end
+        local blink=math.max(0,1-math.abs((t+id)%4-.14)*8)
+        face.LeftEyeClosed=blink face.RightEyeClosed=blink
+        face.LeftBrowLowerer=(id==2 or id==0) and .84 or 0
+        face.RightOuterBrowRaiser=id==2 and .84 or shock*.85
+        face.LeftInnerBrowRaiser=id==1 and .95 or .5*shock
+        face.RightInnerBrowRaiser=id==1 and .95 or .5*shock
+        face.JawDrop=math.min(1,shock+.32*talk*math.abs(sin(t*12)))
+    end
     return function(base,t,sit,walk,shock,study,talk)
         local phase=t*9
         local breath=sin(t*2.3+id)
@@ -996,22 +1029,25 @@ return function(model,id)
         local bounce=nervous*(1+sin(t*16))*.5
         local lean=(id==2 and -.12 or -.04)*sit-.15*study+.19*shock
         local rise=height+(2.48-height)*sit+.08*walk*math.abs(sin(phase))+.19*shock+.018*breath
-        root.CFrame=base*C(0,rise,0)*A(modern and 0 or lean,.055*sin(phase)*walk,0)
+        local origin=base*C(0,rise,0)*A(modern and 0 or .2*lean,.055*sin(phase)*walk,0)
         bend("Waist",lean+.024*breath,.055*sin(t*1.5)*nervous,0)
         bend("Neck",-.22*study+.18*shock+.04*breath+.065*talk*sin(t*13)-(id==1 and .12 or 0),
             .08*sin(t*1.4)+nervous*.19*sin(t*3),id==1 and -.1 or .04*breath)
         for _,s in ipairs({-1,1}) do
             local side=s&lt;0 and "Right" or "Left"
             local stride=s*sin(phase)*walk
-            local knee=s&lt;0 and bounce*.16 or 0
-            bend(side.."Hip",1.52*sit+.54*stride+knee,0,s*.07*sit)
+            local knee=s&lt;0 and bounce*.24 or 0
+            local cross=s&gt;0 and study or 0
+            bend(side.."Hip",1.52*sit+.54*stride+knee+.24*cross,-.46*cross,s*.07*sit)
             bend(side.."Knee",-1.5*sit-.55*math.max(0,cos(phase)*s)*walk-knee*.6,0,0)
             bend(side.."Ankle",knee*.7,0,0)
-            local reading=s&lt;0 and .74+.06*cos(t*6) or .62
-            local arm=.34*sit+study*reading-.53*stride+.62*shock+.08*talk*sin(t*4)
-            bend(side.."Shoulder",arm,.12*s*study,s*(.07+.31*shock+.025*breath))
-            bend(side.."Elbow",.58*sit+.78*study+.18*walk+.48*shock+.1*breath*sit,0,0)
+            local reading=s&lt;0 and .27+.075*cos(t*6) or .39
+            local arm=.34*sit+study*(modern and reading or 1.1)-.53*stride+.62*shock+.08*talk*sin(t*4)
+            bend(side.."Shoulder",arm,-.28*s*study,s*(.07+.31*shock+.025*breath))
+            bend(side.."Elbow",.58*sit+(s&lt;0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit,0,0)
         end
+        solve(origin,angles)
+        if face and not pcall(express,t,shock,talk) then face=nil end
     end
 end
 </ProtectedString>
@@ -1084,6 +1120,191 @@ return function(room)
     local lamp,bulb=light(V(20,7,20),"ffe2aa",4.1,12)
     return function(a,b,on)
         enter(a) onward(b) lamp.Enabled=on bulb.Transparency=on and 0 or 1
+    end
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX106">
+          <Properties>
+            <string name="Name">Portrait</string>
+            <ProtectedString name="Source">-- A single frozen R15 portrait per person. Project the four paper corners
+-- after the camera update; avoid nested render targets on SurfaceGuis.
+
+local layer=Instance.new("ScreenGui")
+layer.IgnoreGuiInset=true layer.ResetOnSpawn=false layer.DisplayOrder=41
+layer.Name="CasePortraits" layer.Parent=game.Players.LocalPlayer.PlayerGui
+local sheets={}
+local function corner(cam,p,x,y)
+    return cam:WorldToViewportPoint(p.CFrame:PointToWorldSpace(Vector3.new(
+        (.5-x/800)*p.Size.X,(.5-y/1100)*p.Size.Y,-p.Size.Z/2)))
+end
+local function project(p,cam,photo)
+    if p.CFrame.LookVector:Dot(cam.CFrame.LookVector)&gt;-.9999 then return end
+    local a=corner(cam,p,66,189)
+    local b=corner(cam,p,734,447)
+    local w,h=b.X-a.X,b.Y-a.Y
+    if a.Z&lt;=0 or w&lt;20 or h&lt;10 or b.Y&lt;0 or a.Y&gt;cam.ViewportSize.Y then return end
+    photo.Position=UDim2.fromOffset(a.X,a.Y)
+    photo.Size=UDim2.fromOffset(w,h)
+    photo.Visible=true
+end
+local function update()
+    local cam=workspace.CurrentCamera
+    for _,photo in pairs(sheets) do photo.Visible=false end
+    if not cam then return end
+    for p,photo in pairs(sheets) do
+        if p.Parent then project(p,cam,photo) end
+    end
+end
+return function(p,photo)
+    if not p then update() return end
+    photo.Parent=layer sheets[p]=photo
+    p.Destroying:Connect(function() sheets[p]=nil photo.Visible=false end)
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX111">
+          <Properties>
+            <string name="Name">Skeleton</string>
+            <ProtectedString name="Source">-- Cinematic copies only. Solve each link from its original pair of pivots,
+-- independent of physics ownership, joint implementation and Animator timing.
+local C=CFrame.new
+local function key(name)
+    return (name:gsub(" ",""):gsub("RigAttachment$",""))
+end
+return function(model)
+    local root=model.HumanoidRootPart
+    local graph,parts,anchors={}, {}, {}
+    local function edge(a,b,x,y,name)
+        if not a or not b or a==b then return end
+        graph[a]=graph[a] or {}
+        graph[b]=graph[b] or {}
+        table.insert(graph[a],{b,x,y,name,false})
+        table.insert(graph[b],{a,y,x,name,true})
+    end
+    for _,p in ipairs(model:GetDescendants()) do
+        if p:IsA("BasePart") then
+            parts[#parts+1]=p
+            p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false
+        elseif p:IsA("JointInstance") then
+            edge(p.Part0,p.Part1,p.C0,p.C1,p:IsA("Motor6D") and key(p.Name) or nil)
+        elseif p:IsA("AnimationConstraint") then
+            local a,b=p.Attachment0,p.Attachment1
+            if a and b then
+                local name=a.Name:match("RigAttachment$") and key(a.Name) or key(p.Name)
+                edge(a.Parent,b.Parent,a.CFrame,b.CFrame,name)
+            end
+        elseif p:IsA("WeldConstraint") and p.Part0 and p.Part1 then
+            edge(p.Part0,p.Part1,p.Part0.CFrame:ToObjectSpace(p.Part1.CFrame),C())
+        elseif p:IsA("Attachment") and p.Parent.Parent==model then
+            anchors[p.Name]=anchors[p.Name] or {}
+            table.insert(anchors[p.Name],p)
+        elseif p:IsA("LuaSourceContainer") or p:IsA("Animator") then p:Destroy() end
+    end
+    for name,list in pairs(anchors) do
+        if #list==2 and name:match("RigAttachment$") then
+            local a,b=list[1],list[2]
+            -- Traversal from root determines direction for attachment-only links.
+            edge(a.Parent,b.Parent,a.CFrame,b.CFrame,key(name))
+            graph[b.Parent][#graph[b.Parent]][5]=false
+        end
+    end
+    for _,p in ipairs(parts) do
+        if p.Parent:IsA("Accessory") then
+            for _,a in ipairs(p:GetChildren()) do
+                local pair=anchors[a.Name]
+                if a:IsA("Attachment") and pair and pair[1] then
+                    local b=pair[1]
+                    edge(b.Parent,p,b.CFrame,a.CFrame)
+                    break
+                end
+            end
+        end
+    end
+    local order,seen,names={root},{[root]=true},{}
+    local links={}
+    local i=1
+    while i&lt;=#order do
+        local parent=order[i]
+        for _,v in ipairs(graph[parent] or {}) do
+            local child,x,y,name,reverse=table.unpack(v,1,5)
+            if not seen[child] then
+                seen[child]=true order[#order+1]=child
+                if name then names[name]=true end
+                links[#links+1]={parent,child,C(x.Position),x.Rotation*y:Inverse(),name,reverse}
+            end
+        end
+        i=i+1
+    end
+    for _,p in ipairs(parts) do
+        if not seen[p] then
+            assert(p.Parent~=model,"Disconnected body part: "..p.Name)
+            local owner=model.Head
+            links[#links+1]={owner,p,C(),owner.CFrame:ToObjectSpace(p.CFrame)}
+        end
+    end
+    for _,name in ipairs({"Neck","RightShoulder","LeftShoulder","RightHip","LeftHip"}) do
+        assert(names[name],"Missing joint "..name)
+    end
+    return function(base,rotations)
+        root.CFrame=base
+        for _,v in ipairs(links) do
+            local r=rotations[v[5]] or C()
+            v[2].CFrame=v[1].CFrame*v[3]*(v[6] and r:Inverse() or r)*v[4]
+        end
+    end
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX112">
+          <Properties>
+            <string name="Name">Wardrobe</string>
+            <ProtectedString name="Source">local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
+local colors={
+    {"862e47","30263b","f8d997"},
+    {"394858","202736","deb869"},
+    {"20477a","252f44","a33532"},
+}
+return function(m,i)
+    local c=colors[i]
+    local upper=m.UpperTorso
+    local body=m:FindFirstChildOfClass("BodyColors")
+    if body then
+        body.TorsoColor3=Color3.fromHex(c[1])
+        body.LeftLegColor3=Color3.fromHex(c[2]) body.RightLegColor3=body.LeftLegColor3
+    end
+    -- Fitted costume details stay attached to the same joint in the photo.
+    local function piece(owner,cf,size,color,name)
+        local p=Instance.new("Part")
+        p.Name=name p.Size=size p.CanCollide=false p.Massless=true
+        p.Color=Color3.fromHex(color) p.Material=Enum.Material.SmoothPlastic
+        p.CFrame=owner.CFrame*cf p.Parent=m
+        local w=Instance.new("Weld")
+        w.Part0=owner w.Part1=p w.C0=cf w.Parent=p
+        return p
+    end
+    local z=-upper.Size.Z/2
+    for _,side in ipairs({"Left","Right"}) do
+        local arm=m[side.."UpperArm"]
+        arm.Color=Color3.fromHex(c[1])
+        local sign=side=="Left" and 1 or -1
+        piece(upper,C(sign*.28,.46,z-.055)*A(0,0,sign*-.54),V(.26,.63,.09),i==1 and "f6c497" or "e2e5df","Collar")
+        piece(arm,C(0,-arm.Size.Y*.36,0),V(arm.Size.X+.035,.13,arm.Size.Z+.035),i==2 and c[3] or c[1],"Cuff")
+    end
+    if i==1 then
+        piece(upper,C(0,.36,z-.16)*A(0,0,.75),V(.28,.28,.15),c[3],"Brooch")
+        piece(upper,C(.14,.02,z-.12)*A(0,0,.32),V(.29,.61,.12),"ce6476","Scarf")
+    elseif i==2 then
+        piece(upper,C(.53,.05,z-.08),V(.4,.47,.1),"252f40","Pocket")
+        piece(upper,C(.53,.13,z-.15),V(.28,.22,.07),c[3],"Badge")
+        for j=1,3 do piece(upper,C(0,.36-.29*j,z-.04),V(.08,.08,.07),c[3],"Button") end
+    else
+        piece(upper,C(0,.35,z-.18)*A(0,0,.785),V(.23,.23,.12),c[3],"Knot")
+        piece(upper,C(0,-.1,z-.13),V(.23,.78,.12),c[3],"Tie")
+        piece(upper,C(.52,.16,z-.045),V(.36,.095,.065),"faf6d8","Handkerchief")
     end
 end
 </ProtectedString>

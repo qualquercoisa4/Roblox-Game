@@ -40,7 +40,7 @@
       }
     },
     "ReplicatedStorage": {
-      "$class": "ReplicatedStorage",
+      "$className": "ReplicatedStorage",
       "Economy": {
         "$path": "src/shared/Economy.lua"
       }

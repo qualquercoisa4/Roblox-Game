@@ -69,7 +69,8 @@ return function(model,id)
             local reading=s<0 and .27+.075*cos(t*6) or .39
             local rest=({[0]=.34,.48,.24,.41})[id]+s*.045*sin(t*1.75+id)
             local arm=rest*sit+study*(modern and reading or 1.1)-.53*stride+.62*shock+.08*talk*sin(t*4)
-            bend(side.."Shoulder",arm+.19*sigh+accent*(s==(id==2 and 1 or -1) and .47 or .08),-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
+            local present=s<0 and acting and acting.show or 0
+            bend(side.."Shoulder",arm+.87*present+.19*sigh+accent*(s==(id==2 and 1 or -1) and .47 or .08),-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
             bend(side.."Elbow",.58*sit+(s<0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit+.27*accent,0,0)
         end
         solve(origin,angles)

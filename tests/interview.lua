@@ -8,7 +8,7 @@ local event={Connect=function(_,fn)return {Disconnect=new} end}
 game={GetService=function()return {InputBegan=event} end}
 Vector3={new=new} CFrame={new=new,lookAt=new,Angles=new}
 Vector2=Vector3 UDim2={new=new,fromScale=new,fromOffset=new} UDim=Vector3 Color3={fromHex=new}
-Enum={AutomaticSize={},ScrollingDirection={},Font={},TextXAlignment={},TextYAlignment={}}
+Enum={NormalId={},SurfaceGuiSizingMode={},AutomaticSize={},ScrollingDirection={},Font={},TextXAlignment={},TextYAlignment={}}
 task={spawn=new}
 local btn,labels={},{}
 Instance={new=function(t)
@@ -22,7 +22,7 @@ require=function(k)
  elseif k=="Print" then return new end
  return dofile("src/client/"..k..".lua")
 end
-local a={pose=new,model={Head={Position=obj}}}
+local a={pose=new,model={RightHand={Position=obj},Head={Position=obj}}}
 local function L(x,y) return x end
 local db=require("Investigation")(L,require("Lines")(L),require("Case")(L))
 local opened
@@ -53,29 +53,30 @@ local function choose(i)
  click(#btn-10+(i-1)*2+1) frames(14) click(2)
  click(#btn-10+(i-1)*2+1) frames(14) click(3) frames(320)
 end
-choose(1)
-assert(db.known.lia)
-byText("Caderno") byText("Viu alguém sair?")
-assert(not db.known.sound)
-byText("Caderno") frames(230) assert(db.known.sound) byText("Fechar")
-assert(visible("!"))
-byText("Pressionar • As rodas") byText("Cancelar") assert(db.trust==2)
-byText("Pressionar • As rodas") byText("Balcão vazio") assert(db.trust==1)
-byText("Caderno") byText("›") byText("‹") byText("×")
+local function ask(txt)
+ byText(txt) byText("Mostrar tudo")
+end
+local function show(txt)
+ ask(txt) frames(34) byText("Guardar")
+end
+choose(2)
+ask("Como foi a ronda?")
+byText("Contrariar • Porta") byText("Cancelar") assert(db.trust==2)
+byText("Contrariar • Porta") byText("08 • 23:19") assert(db.trust==1)
+byText("Contrariar • Porta") ask("09 • 23:21")
+assert(db.known["door+"] and visible("!"))
+show("!  Mostre a fita do leitor.")
 camera.ViewportSize={X=844,Y=390}
-byText("Caderno") click(2) choose(2)
-byText("!  Lia ouviu rodas. Quantos carrinhos passaram?")
-frames(270) assert(db.known.noise)
-click(2) choose(3)
-byText("Empurrou o carrinho?")
-byText("Mostrar tudo")
-assert(db.known.alibi)
-byText("Pressionar • O carrinho") byText("Câmera do saguão")
-assert(not db.known["alibi+"])
-byText("Mostrar tudo")
-assert(db.known["alibi+"] and visible("!"))
-byText("!  O que havia no carrinho?") frames(210)
-byText("Pressionar • As toalhas") byText("Sob as toalhas")
-frames(300) assert(db.solved and db.errors==1)
+byText("Caderno") click(2) choose(3)
+ask("Onde estava às 23h20?")
+show("Mostre a escala de hoje.")
+click(2) choose(1)
+ask("Quem ficou no balcão?")
+byText("Contrariar • Turno") byText("Anotações 1") ask("Caio • Turno")
+ask("!  Qual era seu crachá hoje?")
+byText("Contrariar • Crachá") byText("Anotações 1") ask("Escala do turno")
+ask("!  Por onde saiu?")
+byText("Contrariar • Saída") byText("Anotações 1") byText("Fita do leitor")
+assert(not db.solved) frames(300) assert(db.solved and db.errors==1)
 click(2) click(2) assert(btn[1].Visible)
-print("Interview, evidence selection, notebook and closing the case OK")
+print("Interview, exhibits, testimony and closing OK")

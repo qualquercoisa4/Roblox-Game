@@ -20,6 +20,7 @@ return function(model,id)
         local v=values
         local target=moods[performance and performance.emotion or idle] or moods.calm
         for k,b in pairs(target) do v[k]=blend(v[k],b,5.3,dt) end
+        v.show=blend(v.show or 0,performance and performance.show and 1 or 0,6,dt)
         v.mouth=blend(v.mouth,performance and performance.mouth or 0,21,dt)
         v.emphasis=blend(v.emphasis,performance and performance.mouth or 0,5,dt)
         v.breath=blend(v.breath,performance and performance.breath or 0,15,dt)

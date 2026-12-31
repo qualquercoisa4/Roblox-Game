@@ -8,11 +8,11 @@ A cena mantém o rig e os acessórios do avatar local. O elenco R15 é carregado
 
 O livro de pagamentos do Hotel Íris desapareceu do balcão. Quem o levou?
 
-Use **Ver foto** e **Próxima** para examinar quatro imagens. Toque no centro do papel para ampliar e fora dele para guardar. As pastas **Balcão** e **Câmeras** usam os quatro quadrantes de `art/HotelIris.jpg`, importado como imagem Roblox 104638496852653. As fichas da terceira pasta mostram o elenco da partida.
+Use **Ver foto** e **Próxima** para examinar quatro imagens. Toque no centro do papel para ampliar e fora dele para guardar. A primeira pasta usa as duas fotos superiores de `art/HotelIris.jpg`. A segunda traz dois quadros da câmera 02, de `art/IrisCorridor.jpg`. As fichas da terceira mostram o elenco da partida.
 
-Depois das quatro fotos, escolha **Ver suspeitos**. Compare uniformes e depoimentos com a linha do tempo na aba **Caso**. O **!** indica que uma nova pergunta foi liberada. O caderno só registra falas que chegaram ao fim e fotos que já foram vistas.
+Compare os horários na aba **Caso**. Os depoimentos e documentos entram no caderno após a fala terminar. Você pode pedir que um suspeito mostre novamente um documento sobre a mesa. O **!** marca perguntas liberadas.
 
-Use **Pressionar** quando uma foto contradisser uma declaração. Escolha a foto ou cancele. A confiança começa em dois pontos. Cada prova incompatível custa um ponto. Ao chegar a zero, volte à mesa e reveja uma foto para recuperar um ponto. O contador de erros continua no relatório final. Provar duas contradições encerra o caso. O progresso é local e dura até sair do jogo.
+Use **Contrariar** para escolher uma fotografia ou toque em **Anotações** para consultar as demais provas descobertas. A confiança começa em dois pontos. Uma prova incompatível custa um ponto. Ao chegar a zero, reveja uma foto na mesa para recuperar um ponto. O progresso é local e dura até sair do jogo.
 
 Abra `Zuspicious.rbxlx` no Studio ou use Rojo com `default.project.json`. Para testar a partida sem renderização, execute `texlua tests/archive.lua`, `texlua tests/interview.lua` e `texlua tests/investigation.lua`. A publicação usa a branch `zavolution`.
 
@@ -20,7 +20,7 @@ Abra `Zuspicious.rbxlx` no Studio ou use Rojo com `default.project.json`. Para t
 
 Use **Caderno** ou **N**. O botão **×**, **Fechar** e **Backspace** guardam o caderno. Na mesa, os atalhos abrem as pastas diretamente. Na sala de espera, escolha um nome. Durante a conversa, a leitura e os gestos continuam enquanto o caderno estiver aberto. Toque no texto ou em **Mostrar tudo** para ouvir a resposta até o ponto atual e revelar o restante de uma vez. **Voltar** interrompe a fala e permite fazer a pergunta depois.
 
-Em `src/client/Lines.lua`, o quarto argumento de `add` define a interpretação da resposta e, quando houver, da pressão.
+Em `src/client/Lines.lua`, o quarto argumento de `add` define a interpretação da resposta e, quando houver, da contestação.
 
 ```lua
 {

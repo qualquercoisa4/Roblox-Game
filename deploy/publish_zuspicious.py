@@ -30,10 +30,6 @@ def api(path, method="GET", data=None, auth=True):
 mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
 if int(mapping["universeId"]) != UNIVERSE:
     raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
-if "[verify-art]" in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
-    art=api("/assets/v1/assets/138536784346020")
-    print("Hotel image",art["assetId"],art.get("moderationResult"))
-    raise SystemExit(0)
 subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "Zuspicious.rbxl"], check=True)
 if "[title-only]" not in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
     result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("Zuspicious.rbxl").read_bytes())
@@ -73,5 +69,3 @@ try:
         print("Verified public listing",info["name"],info.get("rootPlaceId"))
 except Exception as exc:
     print("Listing unavailable",type(exc).__name__)
-
-

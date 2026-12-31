@@ -45,7 +45,8 @@ return function(gui,L,db,widget,place)
         prev.Visible=index>1 nextPage.Visible=index<#list
         if section==4 then
             local events={}
-            for n,p in ipairs(db.photos) do
+            for _,n in ipairs({1,3,4,2}) do
+                local p=db.photos[n]
                 for _,event in ipairs(list) do
                     if event.key==p.id then
                         events[#events+1]=event.title.."\n"..event.body

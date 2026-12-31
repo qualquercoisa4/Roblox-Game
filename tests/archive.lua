@@ -30,10 +30,10 @@ local db=require("Investigation")(L,require("Lines")(L),require("Case")(L))
 local update,cleanup,busy,open=require("Archive")({}, {dummy,dummy,dummy},L,{{photo=1},{photo=2},{photo=3}},db)
 assert(#photos==4 and #portraits==3)
 for i,o in ipairs(photos) do
-    assert(o.Parent.ClipsDescendants and o.Image=="rbxassetid://104638496852653")
+    assert(o.Parent.ClipsDescendants and o.Image==(i<=2 and "rbxassetid://104638496852653" or "rbxassetid://138536784346020"))
     local x,y=(.5-o.Position.X)/o.Size.X,(.5-o.Position.Y)/o.Size.Y
-    assert(math.abs(x-(i%2==1 and .25 or .75))<.001)
-    assert(math.abs(y-(i<=2 and .25 or .75))<.001)
+    assert(math.abs(x-(i>2 and .5 or i==1 and .25 or .75))<.001)
+    assert(math.abs(y-(i<=3 and .25 or .75))<.001)
 end
 local cam={ViewportSize={X=840,Y=380},FieldOfView=60,CFrame=dummy}
 local function frames(n)for i=1,n do update(1/30,cam) end end

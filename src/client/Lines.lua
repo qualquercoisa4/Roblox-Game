@@ -1,46 +1,33 @@
--- An answer is a claim. Only a conflicting photo warrants a challenge.
 return function(L)
     local rows={}
-    local function add(id,who,needs,acting,q,a,topic,proof,p)
-        rows[#rows+1]={id=id,who=who,needs=needs,acting=acting,q=q,a=a,topic=topic,proof=proof,p=p}
+    local function add(id,who,needs,topic,q,a,mood,proof,p,exhibit)
+        local acting={answer={emotion=mood,turn=mood=="firm" and "cautious" or nil},
+            press={emotion="startled",turn="weary",sigh=id=="exit"}}
+        rows[#rows+1]={id=id,who=who,needs=needs,topic=topic,q=q,a=a,acting=acting,proof=proof,p=p,exhibit=exhibit}
     end
-    add("key",1,{},{answer={emotion="cautious",turn="anxious"}},
-        L("Por que saiu do balcão?","Why leave the desk?"),
-        L("Um hóspede perdeu a chave. Fui buscar a reserva… só por um minuto.","A guest lost his key. I went to get the spare… just for a minute."),
-        L("A chave","The key"))
-    add("sound",1,{},{answer={emotion="anxious",sigh=true,turn="cautious"}},
-        L("Viu alguém sair?","Did you see anyone leave?"),
-        L("Não vi o rosto. Ouvi rodas indo para a lavanderia. O Rui estava lá.","I missed the face. I heard wheels heading to the laundry. Rui was there."),
-        L("As rodas","The wheels"))
-    add("cash",1,{"accounts"},{answer={emotion="weary",turn="firm"}},
-        L("Quem confere o dinheiro?","Who checks the cash?"),
-        L("Eu anoto cada pagamento no livro. Amanhã o dono vai comparar o total com o caixa do Caio.","I write down each payment. Tomorrow the owner will check the total against Caio’s till."),
-        L("O caixa","The till"))
-    add("found",2,{},{answer={emotion="firm",turn="startled",at=.61}},
-        L("Como achou o livro?","How did you find the book?"),
-        L("Vi o carrinho parar na porta. Levantei a toalha e… lá estava o livro verde.","I saw the cart stop at the door. I lifted the towel and… there was the green book."),
-        L("O livro","The book"))
-    add("uniform",2,{},{answer={emotion="calm",turn="firm"}},
-        L("Como reconhecer a equipe?","How can I tell staff apart?"),
-        L("Cada cargo tem um uniforme. A Lia usa lenço, eu uso distintivo. Só o gerente usa gravata.","Each job has a uniform. Lia wears a scarf, I wear a badge. Only the manager wears a tie."),
-        L("Uniformes","Uniforms"))
-    add("noise",2,{"sound"},{answer={emotion="cautious",turn="firm"}},
-        L("Lia ouviu rodas. Quantos carrinhos passaram?","Lia heard wheels. How many carts went by?"),
-        L("Só um. O amarelo. Ninguém chegou perto dele antes de mim.","Just one. The yellow one. Nobody got near it before I did."),
-        L("O trajeto","The route"))
-    add("accounts",3,{},{answer={emotion="cautious",sigh=true,turn="anxious"}},
-        L("Para que serve o livro?","What is the book for?"),
-        L("É o registro de pagamentos. A Lia escreve nele. Amanhã tem uma conferência… de rotina.","It records payments. Lia writes in it. Tomorrow there’s a check… just routine."),
-        L("Os pagamentos","Payments"))
-    add("alibi",3,{},{answer={emotion="firm",turn="cautious"},press={emotion="startled",turn="anxious"}},
-        L("Empurrou o carrinho?","Did you push the cart?"),
-        L("Não. Às 23h21 eu estava no escritório. Nem toquei naquele carrinho.","No. At 23:21 I was in my office. I never touched that cart."),
-        L("O carrinho","The cart"),"camera",
-        L("Essa gravata… é minha. Está bem, levei o carrinho até a lavanderia.","That tie… it’s mine. All right, I took the cart to the laundry."))
-    add("cargo",3,{"alibi+"},{answer={emotion="anxious",turn="firm"},press={emotion="startled",sigh=true,turn="weary",at=.26}},
-        L("O que havia no carrinho?","What was in the cart?"),
-        L("Só toalhas. Tenho certeza de que entreguei o carrinho sem nenhum livro.","Just towels. I’m sure there was no book in the cart I delivered."),
-        L("As toalhas","The towels"),"towels",
-        L("Você achou o livro… Eu o escondi. Tirei dinheiro do caixa e amanhã iam conferir os pagamentos.","You found the book… I hid it. I took money from the till. Tomorrow they were going to check the payments."))
+    add("desk",1,{},L("Turno","Shift"),L("Quem ficou no balcão?","Who was at the desk?"),
+        L("Eu. Ninguém me substituiu entre 23h18 e 23h24.","I was. Nobody covered for me between 23:18 and 23:24."),"firm","cover",
+        L("Certo… Caio ficou lá por uns minutos. Eu precisava resolver uma coisa.","Fine… Caio covered for a few minutes. I had an errand."))
+    add("bill",1,{},L("Caixa","Till"),L("Faltou dinheiro?","Was cash missing?"),
+        L("O hóspede do 302 pagou em dinheiro. Caio disse que o valor não batia.","Room 302 paid in cash. Caio said the totals were off."),"cautious")
+    add("badge",1,{"desk+"},L("Crachá","Badge"),L("Qual era seu crachá hoje?","Which badge did you wear?"),
+        L("O 31, como ontem. Não troco de crachá durante o turno.","31, same as yesterday. I never switch badges mid-shift."),"anxious","list",
+        L("Confundi os dias. Era o 17. Ficou preso à minha blusa o tempo todo.","Wrong day. It was 17. It stayed pinned to my blouse the entire time."))
+    add("exit",1,{"badge+","door+"},L("Saída","Exit"),L("Por onde saiu?","Which way did you leave?"),
+        L("Pela frente. Meu crachá não abriu a porta de serviço essa noite.","Out front. My badge never opened the service door tonight."),"firm","slip",
+        L("…Eu levei o livro pela porta de serviço. Está sob as toalhas. Fiquei com o dinheiro do 302.","…I took the book through the service door. It’s under the towels. I kept the cash from 302."))
+    add("door",2,{},L("Porta","Door"),L("Como foi a ronda?","How was the patrol?"),
+        L("Tranquei a porta de serviço às 23h15. Ela ficou fechada até meia-noite.","I locked the service door at 23:15. It stayed shut until midnight."),"firm","late",
+        L("A porta abriu uma vez. Desliguei o alarme para descansar. O leitor ainda imprime os acessos.","It opened once. I silenced the alarm for a nap. The reader still prints access logs."))
+    add("cart",2,{},L("Carrinho","Cart"),L("Quem usa o carrinho?","Who uses the cart?"),
+        L("Qualquer funcionário. Ele fica no corredor até a coleta da meia-noite.","Any staff member. It stays in the corridor until the midnight pickup."),"calm")
+    add("slip",2,{"door+"},L("Leitor","Reader"),L("Mostre a fita do leitor.","Show the reader slip."),
+        L("Aqui. O único acesso foi às 23h20, crachá 17. Só imprime quando a fechadura abre.","Here. Only one entry, at 23:20 with badge 17. It only prints when the lock opens."),"weary",nil,nil,"slip")
+    add("cover",3,{},L("Turno","Shift"),L("Onde estava às 23h20?","Where were you at 23:20?"),
+        L("Cobri a Lia no balcão das 23h19 às 23h23. Atendi um casal enquanto ela saiu.","I covered for Lia at the desk from 23:19 to 23:23. I helped a couple while she was out."),"cautious")
+    add("cash",3,{},L("Caixa","Till"),L("Por que queria o livro?","Why did you need the book?"),
+        L("Faltavam 180 reais no caixa. Queria comparar os recibos com os lançamentos do livro.","The till was 180 reais short. I wanted to compare the receipts with the ledger."),"anxious")
+    add("list",3,{},L("Escala","Roster"),L("Mostre a escala de hoje.","Show tonight’s roster."),
+        L("Cada turno tem uma distribuição diferente. Hoje assinaram assim. Lia, 17. Rui, 31. Eu, 24.","Assignments change each shift. Tonight Lia signed for 17, Rui for 31 and I took 24."),"firm",nil,nil,"list")
     return rows
 end

@@ -100,35 +100,52 @@ return function(gui,room,cast,L,db,openFolder)
     local empty=widget(false,.5,.769,.87,.091)
     local pending,unlocked,challenging,reading=nil,false,nil,false
     local thumbnails={}
+    local exhibit
+    local function clearPaper()
+        if exhibit then exhibit.part:Destroy() exhibit=nil end
+    end
+    local sourcePage,sources=0,{}
+    local function proofAt(n)
+        if sourcePage==0 then return db.photos[n] end
+        return sources[(sourcePage-1)*4+n]
+    end
     local function list()
         choices=db:options(chosen)
+        sources=db:sources(challenging and challenging.row)
+        if not challenging then sourcePage=0 end
         for n,q in ipairs(questions) do
             local opt=choices[n]
-            local photo=db.photos[n]
+            local photo=proofAt(n)
             local visible
             if challenging then
-                visible=db.known[photo.id]==true
-                q.Text=photo.title
+                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id
+                q.Text=photo and photo.title or ""
             elseif opt then
                 visible=true
-                q.Text=opt.press and (L("Pressionar • ","Press • ")..opt.row.topic) or
+                q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs>0 and "!  " or "")..opt.row.q)
             end
             q.Visible=state=="talk" and not pending and visible==true
-            thumbnails[n].Visible=challenging~=nil
-            q.TextTransparency=challenging and 1 or 0
+            thumbnails[n].Visible=challenging~=nil and sourcePage==0
+            q.TextTransparency=challenging and sourcePage==0 and 1 or 0
             q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
-        more.Visible=state=="talk" and pending~=nil
-        more.Text=L("Mostrar tudo","Show all")
+        more.Visible=state=="talk" and (pending~=nil or (challenging~=nil and #sources>0) or exhibit~=nil)
+        more.Text=pending and L("Mostrar tudo","Show all") or exhibit and L("Guardar","Put away") or
+            (sourcePage==math.ceil(#sources/4) and L("Fotos","Photos") or L("Anotações ","Notes ")..(sourcePage+1))
     end
-    more.Activated:Connect(function() if pending then skip=true end end)
+    more.Activated:Connect(function()
+        if pending then skip=true
+        elseif exhibit then clearPaper() list()
+        elseif challenging then sourcePage=(sourcePage+1)%(math.ceil(#sources/4)+1) list() end
+    end)
     local function display(text)
         line=nil voice:Stop() sigh:Stop()
         if performance then performance.mouth=0 performance.breath=0 end
         speech.Text=text speech.MaxVisibleGraphemes=-1
     end
     local function switch(nextState)
+        clearPaper()
         if profile then profile:Destroy() profile=nil end
         notebook:close()
         line=nil performance=nil sigh:Stop()
@@ -205,14 +222,15 @@ return function(gui,room,cast,L,db,openFolder)
         q.Activated:Connect(function()
             if state~="talk" or pending or not q.Visible then return end
             notebook:close()
+            clearPaper()
             unlocked=false
             local opt=challenging or choices[n]
             if not opt then return end
             if challenging then
                 challenging=nil
-                local proof=db.photos[n].id
+                local proof=proofAt(n).id
                 if not db:challenge(opt.row,proof) then
-                    display(db.trust==0 and db:goal() or L("Essa foto não contradiz a fala. Você perdeu 1 ponto de confiança.","That photo does not contradict the claim. You lost 1 trust point."))
+                    display(db.trust==0 and db:goal() or L("Essa prova não contradiz a fala. Você perdeu 1 ponto de confiança.","That evidence does not contradict the claim. You lost 1 trust point."))
                     performance={emotion="firm",mouth=0,breath=0}
                     list() return
                 end
@@ -220,8 +238,11 @@ return function(gui,room,cast,L,db,openFolder)
             elseif opt.press then
                 if db.trust==0 then display(db:goal()) return end
                 challenging=opt
-                display(L("Qual foto contradiz esta fala?  ","Which photo contradicts this?  ").."“"..opt.row.a.."”")
+                display(L("O que contradiz esta fala?  ","What contradicts this?  ").."“"..opt.row.a.."”")
                 list() return
+            end
+            if opt.row.exhibit then
+                exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L)
             end
             pending=opt
             local style=opt.row.acting
@@ -271,7 +292,7 @@ return function(gui,room,cast,L,db,openFolder)
             elseif challenging then guide=L("Erro custa 1 ponto  •  Confiança ","Mistake costs 1 point  •  Trust ")..db.trust.."/2"
             elseif not pending and choices[1] and choices[1].press then
                 guide=L("Sem contradição? Ouça outra pessoa.  •  Confiança ","No contradiction? Try another witness.  •  Trust ")..db.trust.."/2"
-            else guide=L("Só pressione se tiver prova  •  Confiança ","Only press with proof  •  Trust ")..db.trust.."/2" end
+            else guide=L("Contrarie com fotos ou anotações  •  Confiança ","Challenge with photos or notes  •  Trust ")..db.trust.."/2" end
         end
         notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.trust==0)
         local nextPhoto=db:nextPhoto()
@@ -297,8 +318,8 @@ return function(gui,room,cast,L,db,openFolder)
         empty.Visible=talk and #choices==0 and not pending
         if empty.Visible then
             empty.Text=db.solved and (L("CASO ENCERRADO  •  Hotel Íris","CASE CLOSED  •  Hotel Iris")..
-                "\n"..L("A gravata liga Caio ao carrinho. A foto das toalhas prova que ele transportou o livro.","The tie links Caio to the cart. The towel photo proves it carried the book.")..
-                "\n"..L("Pressões sem prova   ","Unsupported challenges   ")..db.errors) or db:goal()
+                "\n"..L("A escala identifica Lia. A fita registra o acesso às 23h20. O livro foi encontrado sob as toalhas.","The roster identifies Lia. The reader logged entry at 23:20. The book was under the towels.")..
+                "\n"..L("Contradições sem prova   ","Unsupported challenges   ")..db.errors) or db:goal()
         end
         if not talk then
             more.Visible=false
@@ -385,6 +406,7 @@ return function(gui,room,cast,L,db,openFolder)
                 pos,step,seated=settle(pos,step,e-.89,6.5,-1)
                 shock=math.exp(-((e-.24)^2)/.032)+math.exp(-((e-9.33)^2)/.043)
             elseif chosen==i and talk then pos=C(20,0,15.14)*A(0,pi,0) seated=1 end
+            if performance and i==chosen then performance.show=exhibit~=nil end
             actor.pose(pos,time,seated,step,shock,0,chosen==i and performance or nil,dt)
         end
         if talk or (walk and e>=8.96) then
@@ -397,6 +419,7 @@ return function(gui,room,cast,L,db,openFolder)
             local pitch=math.atan((4.43-4.92)/6.5)-math.atan((wide and .09 or .19)*height/6.5)
             look(eye,V(x,4.92+6.5*math.tan(pitch),15.14),fov)
         end
+        if exhibit and talk then exhibit.step(dt,cam,layout.wide) end
         if enter and e>5.8 then switch("wait")
         elseif walk and e>10.12 then switch("talk") end
         return true

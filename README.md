@@ -4,15 +4,17 @@
 
 A cena mantém o rig e os acessórios do avatar local. O elenco R15 é carregado antes de jogar. As fichas mostram cópias estáticas dos mesmos modelos em ViewportFrames.
 
-Toque numa pasta da mesa para ler. As bordas trocam a página, o centro amplia e o toque fora guarda o documento. Escolha Ver suspeitos, toque numa pessoa e confirme na ficha. As respostas são escritas para o caso 014. Voltar permite ouvir outra pessoa ou consultar a mesa. Ainda não há acusação final.
+## Caso 01 • O livro sumiu
 
-Abra Zuspicious.rbxlx no Studio ou use Rojo com default.project.json. Para testar o fluxo sem renderização, rode texlua tests/interview.lua na raiz. A publicação usa a branch histórica zavolution.
+O livro de pagamentos do Hotel Íris desapareceu do balcão. Quem o levou?
 
-## Investigação
+Use **Ver foto** e **Próxima** para examinar quatro imagens. Toque no centro do papel para ampliar e fora dele para guardar. As pastas **Balcão** e **Câmeras** usam os quatro quadrantes de `art/HotelIris.jpg`, importado como imagem Roblox 104638496852653. As fichas da terceira pasta mostram o elenco da partida.
 
-Cada partida começa com o caderno vazio. As abas Lia, Rui, Caio e Caso guardam as páginas examinadas e as respostas completas, com a fonte. As anotações mais recentes vêm primeiro. O símbolo ! no diálogo indica uma nova pergunta. Na sala de espera, ele indica um suspeito com perguntas ou pedidos de esclarecimento disponíveis. O botão Pressionar permite aprofundar uma resposta uma vez, inclusive em outra visita.
+Depois das quatro fotos, escolha **Ver suspeitos**. Compare uniformes e depoimentos com a linha do tempo na aba **Caso**. O **!** indica que uma nova pergunta foi liberada. O caderno só registra falas que chegaram ao fim e fotos que já foram vistas.
 
-O estado é local e dura até sair do jogo. Os efeitos de escrita usam os áudios 9117286784 e 9117277530. O botão de página alterna grupos de quatro opções. Os testes de progressão em português e inglês rodam com texlua tests/investigation.lua.
+Use **Pressionar** quando uma foto contradisser uma declaração. Escolha a foto ou cancele. A confiança começa em dois pontos. Cada prova incompatível custa um ponto. Ao chegar a zero, volte à mesa e reveja uma foto para recuperar um ponto. O contador de erros continua no relatório final. Provar duas contradições encerra o caso. O progresso é local e dura até sair do jogo.
+
+Abra `Zuspicious.rbxlx` no Studio ou use Rojo com `default.project.json`. Para testar a partida sem renderização, execute `texlua tests/archive.lua`, `texlua tests/interview.lua` e `texlua tests/investigation.lua`. A publicação usa a branch `zavolution`.
 
 ## Caderno e depoimentos
 

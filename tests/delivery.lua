@@ -59,3 +59,14 @@ for id=1,3 do
     assert(face.LeftEyeClosed>.75 and v.emphasis<.01 and v.tension<.06)
 end
 print("Facial and gesture transitions OK")
+local eyes={}
+for id=1,3 do
+    local face={}
+    local pose=express({Head={FindFirstChildWhichIsA=function()return face end}},id)
+    pose(0,0,nil,1)
+    eyes[id]=face
+end
+assert(eyes[1].LeftInnerBrowRaiser>eyes[2].LeftInnerBrowRaiser+.5)
+assert(eyes[2].RightBrowLowerer>eyes[2].LeftBrowLowerer+.6)
+assert(eyes[3].RightEyeUpperLidRaiser>eyes[1].RightEyeUpperLidRaiser+.3)
+print("Three different resting brow and eyelid poses OK")

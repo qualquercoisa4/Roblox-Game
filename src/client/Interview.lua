@@ -81,7 +81,7 @@ return function(gui,room,cast,L,db,openFolder)
     speech.Activated:Connect(function() if state=="talk" and line then skip=true end end)
     local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
     local folderButtons={}
-    for i,title in ipairs({L("Perícia","Forensics"),L("Registros","Records"),L("Fichas","Profiles")}) do
+    for i,title in ipairs({L("Balcão","Desk photos"),L("Câmeras","Cameras"),L("Fichas","Profiles")}) do
         local b=widget(true,0,0,1,1,title)
         b.BackgroundColor3=Color3.fromHex("c8ded1")
         b.Activated:Connect(function()
@@ -98,36 +98,50 @@ return function(gui,room,cast,L,db,openFolder)
     local labels,choices={},{}
     local more=widget(true,.5,.906,.25,.074)
     local empty=widget(false,.5,.769,.87,.091)
-    local page,pending,unlocked=1,nil,false
+    local pending,unlocked,challenging,reading=nil,false,nil,false
+    local thumbnails={}
     local function list()
         choices=db:options(chosen)
-        page=math.min(page,math.max(1,math.ceil(#choices/4)))
         for n,q in ipairs(questions) do
-            local opt=choices[(page-1)*4+n]
-            q.Visible=state=="talk" and opt~=nil and not pending
-            if opt then
-                q.Text=(opt.press and L("Pressionar • ","Press • ") or #opt.row.needs>0 and "!  " or "")..opt.row.q
-                q.BackgroundColor3=Color3.fromHex(opt.press and "c8ded1" or "e9c996")
+            local opt=choices[n]
+            local photo=db.photos[n]
+            local visible
+            if challenging then
+                visible=db.known[photo.id]==true
+                q.Text=photo.title
+            elseif opt then
+                visible=true
+                q.Text=opt.press and (L("Pressionar • ","Press • ")..opt.row.topic) or
+                    ((#opt.row.needs>0 and "!  " or "")..opt.row.q)
             end
+            q.Visible=state=="talk" and not pending and visible==true
+            thumbnails[n].Visible=challenging~=nil
+            q.TextTransparency=challenging and 1 or 0
+            q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
-        more.Visible=state=="talk" and (pending~=nil or #choices>4)
-        more.Text=pending and L("Mostrar tudo","Show all") or page.." / "..math.ceil(#choices/4).."  ›"
+        more.Visible=state=="talk" and pending~=nil
+        more.Text=L("Mostrar tudo","Show all")
     end
-    more.Activated:Connect(function()
-        if pending then skip=true return end
-        if state~="talk" or #choices<=4 then return end
-        page=page%math.ceil(#choices/4)+1 list()
-    end)
+    more.Activated:Connect(function() if pending then skip=true end end)
+    local function display(text)
+        line=nil voice:Stop() sigh:Stop()
+        if performance then performance.mouth=0 performance.breath=0 end
+        speech.Text=text speech.MaxVisibleGraphemes=-1
+    end
     local function switch(nextState)
         if profile then profile:Destroy() profile=nil end
         notebook:close()
         line=nil performance=nil sigh:Stop()
         state=nextState elapsed=0
-        pending=nil unlocked=false page=1
+        pending=nil unlocked=false challenging=nil
         if state=="wait" then
             for i,o in ipairs(labels) do
                 local name=profiles[i][1]:match("^%S+")
-                o.Text=name..(#db:options(i)>0 and "  !" or "")
+                local fresh=false
+                for _,opt in ipairs(db:options(i)) do
+                    if not opt.press and #opt.row.needs>0 then fresh=true end
+                end
+                o.Text=name..(fresh and "  !" or "")
             end
         end
         voice:Stop()
@@ -141,15 +155,27 @@ return function(gui,room,cast,L,db,openFolder)
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
             list()
-            say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
+            say(({L("Eu cuido da recepção.","I work at the front desk."),L("Sou o vigia da noite.","I am the night guard."),L("Sou o gerente. Podemos ser breves?","I am the manager. Can we make this quick?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
-    go.Text=L("VER SUSPEITOS   →","VIEW SUSPECTS   →")
-    go.Activated:Connect(function() if state=="desk" and go.Visible then switch("enter") end end)
-    confirm.Text=L("INTERROGAR   →","QUESTION   →")
-    confirm.Activated:Connect(function() if state=="file" then switch("escort") end end)
+    go.Activated:Connect(function()
+        if state~="desk" or not go.Visible then return end
+        local p=db:nextPhoto()
+        notebook:close()
+        if db.trust==0 then openFolder(1,1)
+        elseif p then openFolder(p.folder,p.page)
+        else switch("enter") end
+    end)
+    confirm.Activated:Connect(function()
+        if state=="file" then switch("escort")
+        elseif state=="desk" and reading=="next" then openFolder("next") end
+    end)
     back.Activated:Connect(function()
-        if state=="wait" then switch("desk")
+        if state=="desk" and reading then openFolder("close")
+        elseif challenging then
+            display(profiles[chosen][1].."  •  "..challenging.row.a)
+            challenging=nil list()
+        elseif state=="wait" or (state=="talk" and db.trust==0) then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
@@ -167,12 +193,37 @@ return function(gui,room,cast,L,db,openFolder)
     for n=1,4 do
         local q=widget(true,n%2==1 and .27 or .73,n<=2 and .733 or .817,.445,.076)
         questions[n]=q
+        local preview=Instance.new("Frame",q)
+        preview.BackgroundTransparency=1 preview.Size=UDim2.fromScale(1,1)
+        thumbnails[n]=preview
+        local crop=Instance.new("Frame",preview)
+        crop.BorderSizePixel=0 crop.Size=UDim2.fromScale(.37,1)
+        require(script.Parent.Photos)(crop,n)
+        local caption=widget(false,.70,.5,.59,1,db.photos[n].title)
+        caption.BackgroundTransparency=1 caption.TextColor3=Color3.fromHex("241e19")
+        caption.Parent=preview caption.Visible=true
         q.Activated:Connect(function()
             if state~="talk" or pending or not q.Visible then return end
-            local opt=choices[(page-1)*4+n]
-            if not opt then return end
-            pending=opt unlocked=false
             notebook:close()
+            unlocked=false
+            local opt=challenging or choices[n]
+            if not opt then return end
+            if challenging then
+                challenging=nil
+                local proof=db.photos[n].id
+                if not db:challenge(opt.row,proof) then
+                    display(db.trust==0 and db:goal() or L("Essa foto não contradiz a fala. Você perdeu 1 ponto de confiança.","That photo does not contradict the claim. You lost 1 trust point."))
+                    performance={emotion="firm",mouth=0,breath=0}
+                    list() return
+                end
+                opt.evidence=proof
+            elseif opt.press then
+                if db.trust==0 then display(db:goal()) return end
+                challenging=opt
+                display(L("Qual foto contradiz esta fala?  ","Which photo contradicts this?  ").."“"..opt.row.a.."”")
+                list() return
+            end
+            pending=opt
             local style=opt.row.acting
             say(opt.press and opt.row.p or opt.row.a,opt.press and style.press or style.answer)
             list()
@@ -181,15 +232,8 @@ return function(gui,room,cast,L,db,openFolder)
     local function finish()
         local opt=pending
         pending=nil
-        unlocked=db:answer(opt.row,opt.press)
-        page=1 list()
-        if not opt.press and opt.row.p then
-            -- Keep the just-heard answer within reach, even on long lists.
-            for n,v in ipairs(choices) do
-                if v.row==opt.row and v.press then page=math.ceil(n/4) break end
-            end
-            list()
-        end
+        unlocked=db:answer(opt.row,opt.press,opt.evidence)
+        list()
     end
     local entry={{0,V(0,0,-1.45)},{1.1,V(4,0,0)},{2.1,V(8,0,0)},{3.55,V(13.5,0,0)}}
     local escort={{0,V(13.5,0,0)},{1.58,V(20,0,5.9)},{2.72,V(20,0,11.6)},{3.98,V(15.1,0,15.1)},
@@ -219,21 +263,42 @@ return function(gui,room,cast,L,db,openFolder)
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout)
+        reading=desk and busy
+        local guide
+        if not busy and (desk or wait) then guide=db:goal()
+        elseif talk then
+            if db.solved or db.trust==0 then guide=db:goal()
+            elseif challenging then guide=L("Erro custa 1 ponto  •  Confiança ","Mistake costs 1 point  •  Trust ")..db.trust.."/2"
+            elseif not pending and choices[1] and choices[1].press then
+                guide=L("Sem contradição? Ouça outra pessoa.  •  Confiança ","No contradiction? Try another witness.  •  Trust ")..db.trust.."/2"
+            else guide=L("Só pressione se tiver prova  •  Confiança ","Only press with proof  •  Trust ")..db.trust.."/2" end
+        end
+        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.trust==0)
+        local nextPhoto=db:nextPhoto()
+        go.Text=db.trust==0 and L("Rever foto","Review photo") or nextPhoto and
+            (L("Ver foto ","View photo ")..((nextPhoto.folder-1)*2+nextPhoto.page).." / 4  →") or L("Ver suspeitos  →","View suspects  →")
         go.Visible=desk and not busy
         for i,b in ipairs(folderButtons) do
             b.Visible=desk and notebook.open
             if b.Visible then place(b,layout["tag"..i]) end
         end
         place(back,talk and layout.returnBtn or layout.back)
-        back.Visible=wait or file or talk
-        back.Text=wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
-        confirm.Visible=file and e>.34
+        back.Visible=wait or file or talk or reading=="next" or reading=="last"
+        back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or
+            (wait or (talk and db.trust==0)) and L("← Mesa","← Desk") or L("← Voltar","← Back")
+        confirm.Visible=(file and e>.34) or reading=="next"
+        confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
+        if reading=="last" then
+            local r=layout.back
+            place(back,{r[1],r[2],layout.confirm[1]+layout.confirm[3]-r[1],r[4]})
+        end
         if file and e>.34 then db:read(3,chosen) end
         speech.Visible=talk
         empty.Visible=talk and #choices==0 and not pending
         if empty.Visible then
-            empty.Text=db.known["end"] and L("Depoimento concluído. Consulte suas anotações.","Statement complete. Review your notes.") or L("Sem perguntas disponíveis. Consulte as pastas e os demais suspeitos.","No questions left here. Check the files and other suspects.")
+            empty.Text=db.solved and (L("CASO ENCERRADO  •  Hotel Íris","CASE CLOSED  •  Hotel Iris")..
+                "\n"..L("A gravata liga Caio ao carrinho. A foto das toalhas prova que ele transportou o livro.","The tie links Caio to the cart. The towel photo proves it carried the book.")..
+                "\n"..L("Pressões sem prova   ","Unsupported challenges   ")..db.errors) or db:goal()
         end
         if not talk then
             more.Visible=false
@@ -242,7 +307,7 @@ return function(gui,room,cast,L,db,openFolder)
         bang.Visible=talk and unlocked
         for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
-        wing(desk and 0 or enter and ease((e-2.4)/.75) or 1,walk and ease((e-.94)/.72) or 0,talk or (walk and e>=9.15))
+        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72) or 0,talk or (walk and e>=9.15))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
@@ -262,7 +327,7 @@ return function(gui,room,cast,L,db,openFolder)
             end
         elseif wait or file then
             base=C(13.5,0,0)
-            look(V(20,3.9,aspect<.6 and 8.7 or 6),V(20,2.85,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
+            look(V(20,3.74,aspect<.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
             for i,b in ipairs(hits) do
                 local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
                 local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))

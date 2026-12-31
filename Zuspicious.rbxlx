@@ -95,7 +95,7 @@ disk(title,4,"182931",.54)
 place(node("Frame",title,5,"efb850"),.768,.84,.018,.47).Rotation=-42
 place(node("Frame",title,5,"ffd78a"),.683,.39,.029,.034).Rotation=-37
 place(node("Frame",title,5,"ca4933"),.314,.94,.62,.032).Rotation=-2
-local tag=place(label(menu,2,L("D I V I S Ã O   D E   C A S O S","C A S E   D I V I S I O N"),code,"dcac69",15),.5,.116,.88,.079)
+local tag=place(label(menu,2,L("CASO 01   /   O LIVRO SUMIU","CASE 01   /   THE MISSING BOOK"),code,"dcac69",15),.5,.116,.88,.079)
 place(node("Frame",menu,2,"b28c5d"),.5,.58,.84,.004)
 local play=place(node("TextButton",menu,3,"e5bd7b"),.5,.796,.56,.227)
 local cap=Instance.new("UISizeConstraint")
@@ -427,7 +427,7 @@ function S.office(room,L)
         local f=C((i-2)*1.91,3.07,-4.47+(i==2 and .22 or 0))*A(0,(i-2)*-.127,0)
         files[i]=f
         block(f,1.69,.042,2.39,"87552f")
-        local labels={L("PERÍCIA","FORENSICS"),L("REGISTROS","RECORDS"),L("SUSPEITOS","SUSPECTS")}
+        local labels={L("BALCÃO","DESK"),L("CÂMERAS","CAMERAS"),L("SUSPEITOS","SUSPECTS")}
         block(f*C(0,.1,0),1.7,.048,2.37,i==2 and "deb679" or "c69960")
         block(f*C(-.47,.099,-1.24),.75,.05,.22,"c69960")
         local function stamp(dx,dz,w,h,str,col,rotation)
@@ -435,8 +435,8 @@ function S.office(room,L)
             S.ink(b,top,str,col)
         end
         stamp(0,-.69,1.37,.32,labels[i],"a22318",.065)
-        stamp(-.12,.73,1.32,.26,"014   /   0"..i,"36261b")
-        stamp(0,0,1.42,.27,({L("LAUDO","REPORT"),L("HORÁRIOS","TIMES"),L("FICHAS","PROFILES")})[i],"493528")
+        stamp(-.12,.73,1.32,.26,"001   /   0"..i,"36261b")
+        stamp(0,0,1.42,.27,({L("ANTES / DEPOIS","BEFORE / AFTER"),L("TRAJETO","ROUTE"),L("FICHAS","PROFILES")})[i],"493528")
         block(f*C(-.55,.152,-1.05),.044,.03,.41,"bbbdb6",metal)
     end
     return files
@@ -495,17 +495,24 @@ end
 return function(room,files,L,cast,db)
     local data=require(script.Parent.Case)(L)
     local sheets={}
+    local preload={}
     local function flat(i,height)
         return files[i]*C(0,height,0)*A(-pi/2,pi,0)
     end
     for i,list in ipairs(data) do
         sheets[i]={}
         for j,page in ipairs(list) do
-            local sheet=S.part(room,"014-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
+            local sheet=S.part(room,"001-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
             sheet.CastShadow=false
-            printPage(sheet,page,i,j,#list,L,cast)
+            local image=printPage(sheet,page,i,j,#list,L,cast)
+            if image then preload[#preload+1]=image end
             sheets[i][j]=sheet
         end
+    end
+    if #preload&gt;0 then
+        task.spawn(function()
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync(preload) end)
+        end)
     end
     local camera,active,index,leaf,pending
     local t,dir,zoom,target=0,0,0,0
@@ -517,9 +524,18 @@ return function(room,files,L,cast,db)
         pending=nextIndex
         target=0 dir=-1
     end
+    local function advance()
+        if dir~=0 or not leaf then return end
+        if index&lt;#sheets[active] then putAway(index+1)
+        elseif active==1 then putAway({2,1})
+        else putAway() end
+    end
     local function turn(step)
         if dir~=0 or not leaf then return end
-        putAway((index-1+step)%#sheets[active]+1)
+        if step==1 then advance()
+        elseif index&gt;1 then putAway(index-1)
+        elseif active==2 then putAway({1,2})
+        else putAway() end
     end
     local function tap(pos)
         if not camera or dir~=0 then return end
@@ -559,9 +575,9 @@ return function(room,files,L,cast,db)
         local size=cam.ViewportSize
         local ratio=size.X/size.Y
         local magnify=math.min(zoom,1)
-        local height=math.max(2.62-1.27*magnify,(1.81-.19*magnify)/ratio)
+        local height=math.max(2.96-1.61*magnify,(1.81-.19*magnify)/ratio)
         local dist=height/(2*math.tan(math.rad(cam.FieldOfView/2)))
-        local offset=(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
+        local offset=height*.078*(1-magnify)+(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
         local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
         local lift=ease((t-.45)/.55)
         leaf.CFrame=extracted:Lerp(held,lift)*A(0,0,.09*math.sin(pi*lift))
@@ -569,13 +585,25 @@ return function(room,files,L,cast,db)
             if dir==1 then db:read(active,index) end
             dir=0 elseif t==0 then
             dir=0 leaf=nil zoom=0
-            if pending then pick(active,pending) pending=nil end
+            if pending then
+                if type(pending)=="table" then pick(pending[1],pending[2]) else pick(active,pending) end
+                pending=nil
+            end
         end
     end
-    local function openFolder(i)
-        if camera and not leaf and dir==0 and sheets[i] then pick(i,1) end
+    local function openFolder(i,j)
+        if i=="close" then
+            if leaf and dir==0 then putAway() end
+            return
+        elseif i=="next" then advance() return end
+        if camera and not leaf and dir==0 and sheets[i] then pick(i,j or 1) end
     end
-    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end,openFolder
+    return update,function() mouse:Disconnect() touch:Disconnect() end,function()
+        if not leaf then return false end
+        if dir~=0 or target~=0 then return "moving" end
+        if index&lt;#sheets[active] or active==1 then return "next" end
+        return "last"
+    end,openFolder
 end
 </ProtectedString>
           </Properties>
@@ -583,56 +611,37 @@ end
         <Item class="ModuleScript" referent="RBX104">
           <Properties>
             <string name="Name">Case</string>
-            <ProtectedString name="Source">return function(L)
-    local function page(title,image,a,b,c)
-        return {title,image,a,b,c}
-    end
-    return {
-        {
-            page(L("O livro desaparecido","The missing ledger"),"shelf",
-                L("BOLETIM  •  14 NOV   /   23h32","REPORT  •  14 NOV   /   23:32"),
-                L("Hotel Íris, térreo, arquivo B. A recepcionista Lia chamou a polícia. Sumiu o livro de visitas que seria auditado amanhã.","Iris Hotel, ground floor, archive B. Lia at reception called police. The guest ledger due for audit tomorrow is missing."),
-                L("O vigia viu a capa verde às 23h17. Ao voltar às 23h26 encontrou a estante vazia.","The guard saw the green cover at 23:17. On returning at 23:26 he found the shelf empty.")),
-            page(L("Perícia da fechadura","Lock examination"),"lock",
-                L("FURTO   /   23h17 — 23h26","THEFT   /   23:17 — 23:26"),
-                L("Sem marcas de alavanca. A única porta exige chave eletrônica para entrar. A saída é livre. A janela estava travada por dentro.","No pry marks. The only door requires an electronic key to enter. Exit is free. The window was latched inside."),
-                L("Uma fibra azul ficou presa no cilindro. A capa do livro solta partículas de tinta verde.","A blue thread caught in the cylinder. The book cover sheds green paint.")),
-            page(L("Material apreendido","Seized evidence"),"receipt",
-                L("LACRE 07   /   RECOLHA ÀS 23h41","SEAL 07   /   COLLECTED 23:41"),
-                L("01   Recibo amassado no cesto do arquivo.\n02   Fibra azul na fechadura.\n03   Fragmento de capa junto à saída.","01   Crumpled receipt in archive bin.\n02   Blue thread in lock.\n03   Cover fragment near exit."),
-                L("Os dígitos do cartão estão no verso. Compare com os extratos.","Card digits are on the back. Compare with bank records.")),
-        },{
-            page(L("Portaria e câmeras","Security log"),"clock",
-                L("14 NOV   /   RELÓGIOS SINCRONIZADOS","14 NOV   /   CLOCKS SYNCHRONIZED"),
-                L("22h54   Chave principal devolvida.\n23h17   Rui sai do arquivo.\n23h19–25   Rui visível na garagem.","22:54   Main key returned.\n23:17   Rui leaves archive.\n23:19–25   Rui on garage camera."),
-                L("23h20–24   Lia atende um casal no balcão, sem sair de quadro.\n23h21   Reserva B-2 abre o arquivo.","23:20–24   Lia checks in a couple without leaving the frame.\n23:21   Spare B-2 opens archive.")),
-            page(L("Chamadas e mensagens","Calls and messages"),"phone",
-                L("CELULAR DE CAIO   /   RECUPERAÇÃO","CAIO’S PHONE   /   RECOVERY"),
-                L("22h49   Diretoria → Caio\n“Amanhã vamos comparar as diárias em dinheiro com os nomes do livro.”","22:49   Management → Caio\n“Tomorrow we match the cash payments to the names in the ledger.”"),
-                L("23h16   Ligação para a lavanderia, 8 s.\n23h25   Rascunho apagado\n“Preciso tirar a tinta do punho.”","23:16   Call to laundry, 8 sec.\n23:25   Deleted draft\n“I need to get paint off my cuff.”")),
-            page(L("Movimentações","Transactions"),"card",
-                L("BANCO SUL   /   DÉBITO PRESENCIAL","SOUTH BANK   /   IN PERSON"),
-                L("22h57   Lia •••• 1803   R$ 12\n23h12   Caio •••• 0471   R$ 18\n23h29   Rui •••• 8536   R$ 9","22:57   Lia •••• 1803   R$ 12\n23:12   Caio •••• 0471   R$ 18\n23:29   Rui •••• 8536   R$ 9"),
-                L("Café Íris, térreo. A máquina imprime no verso os quatro últimos dígitos do cartão.","Iris Café, ground floor. The terminal prints the last four card digits on the back.")),
-            page(L("Rotas do térreo","Ground floor"),"map",
-                L("LEVANTAMENTO   /   HOTEL ÍRIS","SITE SURVEY   /   IRIS HOTEL"),
-                L("A  Arquivo     B  Balcão     C  Café\nD  Garagem     E  Lavanderia\nAcesso a A pelo corredor.","A  Archive     B  Desk     C  Café\nD  Garage     E  Laundry\nEnter A from the hall."),
-                L("Do balcão até A são 12 m. Da garagem até A são 48 m. A câmera de B não cobre a porta de A.","From B to A is 12 m. From D to A is 48 m. Camera B cannot see the door of A.")),
-        },{
-            page("Lia Prado","lia",
-                L("28  /  Recepção • 1,64 m • destra","28  /  Reception • 1.64 m • right"),
-                L("Sem antecedentes. Advertida por perder uma chave. Trazia o molho principal, um lenço azul e o celular.","No record. Warned over a lost key. Carried the main key ring, a blue scarf and a phone."),
-                L("“Fiquei no balcão com dois hóspedes. O último visitante devolveu a chave antes das onze.”","“I stayed at the desk with two guests. The last visitor returned the key before eleven.”")),
-            page("Rui Alves","rui",
-                L("46  /  Vigia • 1,82 m • canhoto","46  /  Guard • 1.82 m • left"),
-                L("Condenação por receptação em 2017. Deve duas diárias ao hotel. Portava rádio, lanterna e luvas pretas.","Convicted of handling stolen goods in 2017. Owes two nights’ rent. Carried a radio, torch and black gloves."),
-                L("“Fui à garagem às 23h17. Deixei a reserva no gancho do corredor. Quando voltei, o livro tinha sumido.”","“I went to the garage at 23:17. Left the spare on the hall hook. The book was gone when I got back.”")),
-            page("Caio Luz","caio",
-                L("35  /  Gerente • 1,75 m • destro","35  /  Manager • 1.75 m • right"),
-                L("Sem antecedentes. Responde pelo caixa, com déficit de R$ 860. Portava cartão, celular e casaco azul com punho desfiado.","No record. Responsible for a till short by R$ 860. Carried a card, phone and blue coat with a frayed cuff."),
-                L("“Às 23h15 entrei na lavanderia. Saí às 23h30. Não entro no arquivo há uma semana.”","“I went into the laundry at 23:15. Left at 23:30. I haven’t entered the archive in a week.”")),
-        }
-    }
+            <ProtectedString name="Source">-- Front/back photos and the two camera records are read in chronological order.
+return function(L)
+    return {{
+        {L("O livro sumiu","The missing book"),"before",
+        L("23h20   •   Recepção","23:20   •   Reception"),
+        L("O livro verde registra os pagamentos do hotel. Alguém o tirou do balcão.","The green book lists hotel payments. Someone took it off the counter."),
+        L("Quem levou o livro?","Who took the book?")},
+        {L("Um minuto depois","One minute later"),"after",
+        L("23h21   •   Recepção","23:21   •   Reception"),
+        L("Lia voltou ao balcão. A campainha estava lá. O livro, não.","Lia came back. The bell was still there. The book was gone."),
+        L("Quem saiu da recepção?","Who left reception?")},
+    },{
+        {L("A saída","The exit"),"camera",
+        L("23h21   •   Câmera do saguão","23:21   •   Lobby camera"),
+        L("Um carrinho amarelo sai da recepção. A câmera cortou o rosto.","A yellow cart leaves reception. The face is out of frame."),
+        L("Observe a roupa de quem empurra.","Look at what the person is wearing.")},
+        {L("Sob as toalhas","Under the towels"),"towels",
+        L("23h22   •   Lavanderia","23:22   •   Laundry"),
+        L("Rui abriu o carrinho assim que ele chegou. O livro estava escondido ali.","Rui checked the cart as soon as it arrived. The book was hidden inside."),
+        L("Compare a foto anterior com os suspeitos.","Compare the last photo with the suspects.")},
+    },{
+        {"Lia Prado","lia",L("Recepcionista   •   28 anos","Receptionist   •   28"),
+        L("“Saí para buscar uma chave. Quando voltei, o livro tinha sumido.”","“I went to fetch a key. When I came back, the book was gone.”"),
+        L("Uniforme vinho e lenço azul.","Burgundy uniform and blue scarf.")},
+        {"Rui Alves","rui",L("Vigia   •   46 anos","Security guard   •   46"),
+        L("“Eu estava na lavanderia. Ouvi as rodas e fui olhar.”","“I was in the laundry. I heard wheels and went to check.”"),
+        L("Jaqueta verde e distintivo.","Green jacket and badge.")},
+        {"Caio Luz","caio",L("Gerente   •   35 anos","Manager   •   35"),
+        L("“Passei a noite no escritório. Tinha contas para fechar.”","“I spent the evening in my office. I had accounts to settle.”"),
+        L("Terno escuro e gravata vermelha.","Dark suit and red tie.")},
+    }}
 end
 </ProtectedString>
           </Properties>
@@ -660,17 +669,6 @@ local function typeOn(p,x,y,w,h,text,size,color,font)
     local limit=Instance.new("UITextSizeConstraint",t)
     limit.MaxTextSize=size t.TextScaled=true t.Parent=p
 end
-local function evidence(id,L)
-    return ({
-        shelf=L("ESTANTE B    /    23h36\nTinta verde na prateleira inferior. O restante dos livros está em ordem.","SHELF B    /    23:36\nGreen paint on the bottom shelf. All other books are in order."),
-        lock=L("CILINDRO B-2\nResíduo de tecido azul no encaixe da chave.","CYLINDER B-2\nBlue fabric caught in the key slot."),
-        receipt="CAFÉ ÍRIS    /    14 NOV    23:12\nR$ 18,00       •••• 0471",
-        clock=L("23:21:08    B-2    ACESSO PERMITIDO\n23:22:51    B      PORTA FECHADA","23:21:08    B-2    ACCESS GRANTED\n23:22:51    B      DOOR CLOSED"),
-        phone=L("23:16    LAVANDERIA    00:08\n23:25    RASCUNHO RECUPERADO","23:16    LAUNDRY    00:08\n23:25    DRAFT RECOVERED"),
-        card="BANCO SUL    /    14 NOV\nCAFÉ ÍRIS    •    R$ 39,00",
-        map=L("CORREDOR CENTRAL\nA • B • C ao norte  /  D • E ao sul\nA única janela de A estava trancada.","CENTRAL HALL\nA • B • C north  /  D • E south\nThe only window in A was locked.")
-    })[id]
-end
 return function(part,data,i,j,count,L,cast,review)
     local g=Instance.new("SurfaceGui")
     g.Face=Enum.NormalId.Front g.CanvasSize=Vector2.new(800,1100)
@@ -679,20 +677,26 @@ return function(part,data,i,j,count,L,cast,review)
     part.Destroying:Connect(function() g:Destroy() end)
     local sheet=box(g,0,0,800,1100,paper)
     box(sheet,0,0,19,1100,({"a6412b","2c6766","354763"})[i])
-    typeOn(sheet,60,35,700,46,L("CASO","CASE").." 014    /    IRIS       0"..i.."   •   "..j.." / "..count,30,red,Enum.Font.Code)
-    box(sheet,60,83,680,4,ink)
-    typeOn(sheet,56,94,700,84,data[1],59,ink,Enum.Font.GothamBold)
-    local frame=box(sheet,60,183,680,270,"fffdf2",0)
+    local role=i==3 and L("FICHA","PROFILE") or L("FOTO","PHOTO")
+    local n=i==3 and j or (i-1)*2+j
+    local total=i==3 and count or 4
+    typeOn(sheet,50,29,710,48,"HOTEL ÍRIS   /   "..role.."  "..n.." / "..total,35,red,Enum.Font.Code)
+    box(sheet,50,86,700,4,ink)
+    typeOn(sheet,50,99,716,76,data[1],62,ink,Enum.Font.GothamBold)
+    local frame=box(sheet,60,183,680,385,"fffdf2")
+    local photo
     if i==3 then
         require(script.Parent.Portrait)(part,cast[j].photo)
     else
-        typeOn(frame,30,37,610,210,evidence(data[2],L),39,ink,Enum.Font.Code)
+        local image=box(frame,6,5,668,375,"302927")
+        photo=require(script.Parent.Photos)(image,n)
     end
-    typeOn(sheet,60,480,690,65,data[3],34,red,Enum.Font.GothamBold)
-    typeOn(sheet,60,551,684,218,data[4],36)
-    typeOn(sheet,60,777,684,213,data[5],36)
-    box(sheet,60,1005,680,3,ink)
-    typeOn(sheet,60,1028,690,55,review and L("FICHA   /   DEPOIMENTO INICIAL","FILE   /   STATEMENT") or L("‹ ANTERIOR    AMPLIAR    PRÓXIMA ›","‹ PREVIOUS     ZOOM       NEXT ›"),31,ink,Enum.Font.Code)
+    typeOn(sheet,52,590,700,73,data[3],42,red,Enum.Font.GothamBold)
+    typeOn(sheet,52,671,700,207,data[4],47)
+    typeOn(sheet,52,888,700,125,data[5],43,ink,Enum.Font.GothamBold)
+    box(sheet,50,1018,700,3,ink)
+    typeOn(sheet,52,1034,700,50,review and L("DEPOIMENTO INICIAL","INITIAL STATEMENT") or L("‹ ANTERIOR    AMPLIAR    PRÓXIMA ›","‹ PREVIOUS     ZOOM       NEXT ›"),30,ink,Enum.Font.Code)
+    return photo
 end
 </ProtectedString>
           </Properties>
@@ -705,10 +709,11 @@ local C,V=CFrame.new,Vector3.new
 -- Torso, right/left arm, right/left leg. Standard segmented avatar packages.
 local woman={86499666,86499698,86499716,86499753,86499793}
 local man={86500008,86500036,86500054,86500064,86500078}
+-- Each dynamic head has its own matching rigged eyebrow accessory.
 local specs={
-    {"Lia Prado","bd805c",woman,15824170930,.99,.87,.68},
-    {"Rui Alves","774531",man,295456068,1.05,1,.12},
-    {"Caio Luz","f0c095",man,376548738,1.02,.89,.73},
+    {"Lia Prado","b77453",woman,15824170930,.85,.84,.50,10725626210,10725634831,.27},
+    {"Rui Alves","75432b",man,9243992729,.93,1.02,.05,10725826963,10725837187,.18},
+    {"Caio Luz","d89c6e",man,376548738,.89,.83,.62,11180212350,11180217534,.35},
 }
 local function build(desc)
     return players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15)
@@ -724,7 +729,7 @@ local function portrait(m)
     clone.Parent=world
     local cam=Instance.new("Camera",view)
     local head=clone.Head.CFrame
-    cam.CFrame=CFrame.lookAt(head:PointToWorldSpace(V(.18,0,-5.7)),head.Position-V(0,.39,0))
+    cam.CFrame=CFrame.lookAt(head:PointToWorldSpace(V(.1,0,-5.9)),head.Position-V(0,.56,0))
     cam.FieldOfView=35
     view.CurrentCamera=cam
     view.Visible=false
@@ -736,8 +741,8 @@ return function(room,i)
     if not spec then return build(d) end
     d.HeightScale=spec[5]
     d.WidthScale=spec[6] d.DepthScale=spec[6]
-    d.BodyTypeScale=.82 d.ProportionScale=spec[7] d.HeadScale=.96
-    d.Head=10638267973
+    d.BodyTypeScale=spec[10] d.ProportionScale=spec[7] d.HeadScale=.96
+    d.Head=spec[8]
     d.HairAccessory=tostring(spec[4])
     for n,key in ipairs({"Torso","RightArm","LeftArm","LeftLeg","RightLeg"}) do
         d[key]=spec[3][n]
@@ -747,8 +752,21 @@ return function(room,i)
     end
     local wardrobe=require(script.Parent.Wardrobe)
     wardrobe.describe(d,i)
+    local brows=pcall(function()
+        d:SetAccessories({{AssetId=spec[9],AccessoryType=Enum.AccessoryType.Eyebrow,Order=1,IsLayered=true}},false)
+    end)
     local ok,m=pcall(build,d)
-    if ok and not m:FindFirstChildOfClass("Accessory") then
+    if not ok and brows then
+        d:SetAccessories({},false)
+        ok,m=pcall(build,d)
+    end
+    local function hasHair()
+        for _,o in ipairs(m:GetChildren()) do
+            if o:IsA("Accessory") and o.AccessoryType~=Enum.AccessoryType.Eyebrow then return true end
+        end
+        return false
+    end
+    if ok and not hasHair() then
         m:Destroy()
         ok,m=false,"Missing hair"
     end
@@ -769,6 +787,9 @@ return function(room,i)
     wardrobe.fit(m,i)
     local pose=require(script.Parent.Rig)(m,i)
     m.Parent=room
+    -- BodyColors can repaint the hands when the model enters Workspace.
+    wardrobe.trim(m,i)
+    task.defer(function() if m.Parent then wardrobe.trim(m,i) end end)
     pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
     local express=require(script.Parent.Expression)(m,i)
     express(0,0,nil,1)
@@ -868,7 +889,7 @@ return function(gui,room,cast,L,db,openFolder)
     speech.Activated:Connect(function() if state=="talk" and line then skip=true end end)
     local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
     local folderButtons={}
-    for i,title in ipairs({L("Perícia","Forensics"),L("Registros","Records"),L("Fichas","Profiles")}) do
+    for i,title in ipairs({L("Balcão","Desk photos"),L("Câmeras","Cameras"),L("Fichas","Profiles")}) do
         local b=widget(true,0,0,1,1,title)
         b.BackgroundColor3=Color3.fromHex("c8ded1")
         b.Activated:Connect(function()
@@ -885,36 +906,50 @@ return function(gui,room,cast,L,db,openFolder)
     local labels,choices={},{}
     local more=widget(true,.5,.906,.25,.074)
     local empty=widget(false,.5,.769,.87,.091)
-    local page,pending,unlocked=1,nil,false
+    local pending,unlocked,challenging,reading=nil,false,nil,false
+    local thumbnails={}
     local function list()
         choices=db:options(chosen)
-        page=math.min(page,math.max(1,math.ceil(#choices/4)))
         for n,q in ipairs(questions) do
-            local opt=choices[(page-1)*4+n]
-            q.Visible=state=="talk" and opt~=nil and not pending
-            if opt then
-                q.Text=(opt.press and L("Pressionar • ","Press • ") or #opt.row.needs&gt;0 and "!  " or "")..opt.row.q
-                q.BackgroundColor3=Color3.fromHex(opt.press and "c8ded1" or "e9c996")
+            local opt=choices[n]
+            local photo=db.photos[n]
+            local visible
+            if challenging then
+                visible=db.known[photo.id]==true
+                q.Text=photo.title
+            elseif opt then
+                visible=true
+                q.Text=opt.press and (L("Pressionar • ","Press • ")..opt.row.topic) or
+                    ((#opt.row.needs&gt;0 and "!  " or "")..opt.row.q)
             end
+            q.Visible=state=="talk" and not pending and visible==true
+            thumbnails[n].Visible=challenging~=nil
+            q.TextTransparency=challenging and 1 or 0
+            q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
-        more.Visible=state=="talk" and (pending~=nil or #choices&gt;4)
-        more.Text=pending and L("Mostrar tudo","Show all") or page.." / "..math.ceil(#choices/4).."  ›"
+        more.Visible=state=="talk" and pending~=nil
+        more.Text=L("Mostrar tudo","Show all")
     end
-    more.Activated:Connect(function()
-        if pending then skip=true return end
-        if state~="talk" or #choices&lt;=4 then return end
-        page=page%math.ceil(#choices/4)+1 list()
-    end)
+    more.Activated:Connect(function() if pending then skip=true end end)
+    local function display(text)
+        line=nil voice:Stop() sigh:Stop()
+        if performance then performance.mouth=0 performance.breath=0 end
+        speech.Text=text speech.MaxVisibleGraphemes=-1
+    end
     local function switch(nextState)
         if profile then profile:Destroy() profile=nil end
         notebook:close()
         line=nil performance=nil sigh:Stop()
         state=nextState elapsed=0
-        pending=nil unlocked=false page=1
+        pending=nil unlocked=false challenging=nil
         if state=="wait" then
             for i,o in ipairs(labels) do
                 local name=profiles[i][1]:match("^%S+")
-                o.Text=name..(#db:options(i)&gt;0 and "  !" or "")
+                local fresh=false
+                for _,opt in ipairs(db:options(i)) do
+                    if not opt.press and #opt.row.needs&gt;0 then fresh=true end
+                end
+                o.Text=name..(fresh and "  !" or "")
             end
         end
         voice:Stop()
@@ -928,15 +963,27 @@ return function(gui,room,cast,L,db,openFolder)
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
             list()
-            say(({L("Posso ir embora depois disso?","Can I leave after this?"),L("Vou contar o que vi.","I'll tell you what I saw."),L("Por que essa luz tão forte?","Why is that light so bright?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
+            say(({L("Eu cuido da recepção.","I work at the front desk."),L("Sou o vigia da noite.","I am the night guard."),L("Sou o gerente. Podemos ser breves?","I am the manager. Can we make this quick?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
-    go.Text=L("VER SUSPEITOS   →","VIEW SUSPECTS   →")
-    go.Activated:Connect(function() if state=="desk" and go.Visible then switch("enter") end end)
-    confirm.Text=L("INTERROGAR   →","QUESTION   →")
-    confirm.Activated:Connect(function() if state=="file" then switch("escort") end end)
+    go.Activated:Connect(function()
+        if state~="desk" or not go.Visible then return end
+        local p=db:nextPhoto()
+        notebook:close()
+        if db.trust==0 then openFolder(1,1)
+        elseif p then openFolder(p.folder,p.page)
+        else switch("enter") end
+    end)
+    confirm.Activated:Connect(function()
+        if state=="file" then switch("escort")
+        elseif state=="desk" and reading=="next" then openFolder("next") end
+    end)
     back.Activated:Connect(function()
-        if state=="wait" then switch("desk")
+        if state=="desk" and reading then openFolder("close")
+        elseif challenging then
+            display(profiles[chosen][1].."  •  "..challenging.row.a)
+            challenging=nil list()
+        elseif state=="wait" or (state=="talk" and db.trust==0) then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
@@ -954,12 +1001,37 @@ return function(gui,room,cast,L,db,openFolder)
     for n=1,4 do
         local q=widget(true,n%2==1 and .27 or .73,n&lt;=2 and .733 or .817,.445,.076)
         questions[n]=q
+        local preview=Instance.new("Frame",q)
+        preview.BackgroundTransparency=1 preview.Size=UDim2.fromScale(1,1)
+        thumbnails[n]=preview
+        local crop=Instance.new("Frame",preview)
+        crop.BorderSizePixel=0 crop.Size=UDim2.fromScale(.37,1)
+        require(script.Parent.Photos)(crop,n)
+        local caption=widget(false,.70,.5,.59,1,db.photos[n].title)
+        caption.BackgroundTransparency=1 caption.TextColor3=Color3.fromHex("241e19")
+        caption.Parent=preview caption.Visible=true
         q.Activated:Connect(function()
             if state~="talk" or pending or not q.Visible then return end
-            local opt=choices[(page-1)*4+n]
-            if not opt then return end
-            pending=opt unlocked=false
             notebook:close()
+            unlocked=false
+            local opt=challenging or choices[n]
+            if not opt then return end
+            if challenging then
+                challenging=nil
+                local proof=db.photos[n].id
+                if not db:challenge(opt.row,proof) then
+                    display(db.trust==0 and db:goal() or L("Essa foto não contradiz a fala. Você perdeu 1 ponto de confiança.","That photo does not contradict the claim. You lost 1 trust point."))
+                    performance={emotion="firm",mouth=0,breath=0}
+                    list() return
+                end
+                opt.evidence=proof
+            elseif opt.press then
+                if db.trust==0 then display(db:goal()) return end
+                challenging=opt
+                display(L("Qual foto contradiz esta fala?  ","Which photo contradicts this?  ").."“"..opt.row.a.."”")
+                list() return
+            end
+            pending=opt
             local style=opt.row.acting
             say(opt.press and opt.row.p or opt.row.a,opt.press and style.press or style.answer)
             list()
@@ -968,15 +1040,8 @@ return function(gui,room,cast,L,db,openFolder)
     local function finish()
         local opt=pending
         pending=nil
-        unlocked=db:answer(opt.row,opt.press)
-        page=1 list()
-        if not opt.press and opt.row.p then
-            -- Keep the just-heard answer within reach, even on long lists.
-            for n,v in ipairs(choices) do
-                if v.row==opt.row and v.press then page=math.ceil(n/4) break end
-            end
-            list()
-        end
+        unlocked=db:answer(opt.row,opt.press,opt.evidence)
+        list()
     end
     local entry={{0,V(0,0,-1.45)},{1.1,V(4,0,0)},{2.1,V(8,0,0)},{3.55,V(13.5,0,0)}}
     local escort={{0,V(13.5,0,0)},{1.58,V(20,0,5.9)},{2.72,V(20,0,11.6)},{3.98,V(15.1,0,15.1)},
@@ -1006,21 +1071,42 @@ return function(gui,room,cast,L,db,openFolder)
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout)
+        reading=desk and busy
+        local guide
+        if not busy and (desk or wait) then guide=db:goal()
+        elseif talk then
+            if db.solved or db.trust==0 then guide=db:goal()
+            elseif challenging then guide=L("Erro custa 1 ponto  •  Confiança ","Mistake costs 1 point  •  Trust ")..db.trust.."/2"
+            elseif not pending and choices[1] and choices[1].press then
+                guide=L("Sem contradição? Ouça outra pessoa.  •  Confiança ","No contradiction? Try another witness.  •  Trust ")..db.trust.."/2"
+            else guide=L("Só pressione se tiver prova  •  Confiança ","Only press with proof  •  Trust ")..db.trust.."/2" end
+        end
+        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.trust==0)
+        local nextPhoto=db:nextPhoto()
+        go.Text=db.trust==0 and L("Rever foto","Review photo") or nextPhoto and
+            (L("Ver foto ","View photo ")..((nextPhoto.folder-1)*2+nextPhoto.page).." / 4  →") or L("Ver suspeitos  →","View suspects  →")
         go.Visible=desk and not busy
         for i,b in ipairs(folderButtons) do
             b.Visible=desk and notebook.open
             if b.Visible then place(b,layout["tag"..i]) end
         end
         place(back,talk and layout.returnBtn or layout.back)
-        back.Visible=wait or file or talk
-        back.Text=wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
-        confirm.Visible=file and e&gt;.34
+        back.Visible=wait or file or talk or reading=="next" or reading=="last"
+        back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or
+            (wait or (talk and db.trust==0)) and L("← Mesa","← Desk") or L("← Voltar","← Back")
+        confirm.Visible=(file and e&gt;.34) or reading=="next"
+        confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
+        if reading=="last" then
+            local r=layout.back
+            place(back,{r[1],r[2],layout.confirm[1]+layout.confirm[3]-r[1],r[4]})
+        end
         if file and e&gt;.34 then db:read(3,chosen) end
         speech.Visible=talk
         empty.Visible=talk and #choices==0 and not pending
         if empty.Visible then
-            empty.Text=db.known["end"] and L("Depoimento concluído. Consulte suas anotações.","Statement complete. Review your notes.") or L("Sem perguntas disponíveis. Consulte as pastas e os demais suspeitos.","No questions left here. Check the files and other suspects.")
+            empty.Text=db.solved and (L("CASO ENCERRADO  •  Hotel Íris","CASE CLOSED  •  Hotel Iris")..
+                "\n"..L("A gravata liga Caio ao carrinho. A foto das toalhas prova que ele transportou o livro.","The tie links Caio to the cart. The towel photo proves it carried the book.")..
+                "\n"..L("Pressões sem prova   ","Unsupported challenges   ")..db.errors) or db:goal()
         end
         if not talk then
             more.Visible=false
@@ -1029,7 +1115,7 @@ return function(gui,room,cast,L,db,openFolder)
         bang.Visible=talk and unlocked
         for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
-        wing(desk and 0 or enter and ease((e-2.4)/.75) or 1,walk and ease((e-.94)/.72) or 0,talk or (walk and e&gt;=9.15))
+        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72) or 0,talk or (walk and e&gt;=9.15))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
@@ -1049,7 +1135,7 @@ return function(gui,room,cast,L,db,openFolder)
             end
         elseif wait or file then
             base=C(13.5,0,0)
-            look(V(20,3.9,aspect&lt;.6 and 8.7 or 6),V(20,2.85,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
+            look(V(20,3.74,aspect&lt;.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
             for i,b in ipairs(hits) do
                 local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
                 local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))
@@ -1130,125 +1216,50 @@ end
         <Item class="ModuleScript" referent="RBX108">
           <Properties>
             <string name="Name">Lines</string>
-            <ProtectedString name="Source">-- id, speaker, prerequisites, acting (answer/press), question, testimony, optional follow-up, other subjects
+            <ProtectedString name="Source">-- An answer is a claim. Only a conflicting photo warrants a challenge.
 return function(L)
     local rows={}
-    local function add(id,who,needs,acting,q,a,p,others)
-        rows[#rows+1]={id=id,who=who,acting=acting,needs=needs,q=q,a=a,p=p,others=others or {}}
+    local function add(id,who,needs,acting,q,a,topic,proof,p)
+        rows[#rows+1]={id=id,who=who,needs=needs,acting=acting,q=q,a=a,topic=topic,proof=proof,p=p}
     end
-    add("desk",1,{},{answer={emotion="cautious"},press={emotion="anxious"}},
-        L("O que aconteceu no balcão?","What happened at reception?"),
-        L("O casal do 302 pediu outro quarto. Enquanto eu procurava a reserva, ouvi o elevador de serviço.","Room 302 wanted to move. While looking up the booking I heard the service lift."),
-        L("Ele estava desligado. Confundi o barulho com as rodas do carrinho de toalhas. Uma delas chia.","It was out of order. It must have been the linen cart. One wheel squeaks."))
-    add("report",1,{},{answer={emotion="anxious"},press={emotion="weary",sigh=true}},
-        L("Quem descobriu o furto?","Who noticed the theft?"),
-        L("Rui voltou pálido às 23h26. Pediu que eu esperasse antes de chamar a polícia.","Rui came back pale at 23:26. He asked me to wait before calling the police."),
-        L("Foram seis minutos. Ele procurou uma coisa no bolso do casaco e depois foi ao corredor.","Six minutes. He felt around in his coat pocket, then went into the hall."),{2})
-    add("book",1,{},{answer={emotion="calm"},press={emotion="cautious"}},
-        L("Quem usa o livro de visitas?","Who uses the ledger?"),
-        L("Eu registro as diárias em dinheiro. O gerente assina a folha no fim do turno.","I enter cash payments. The manager signs the page at the end of each shift."),
-        L("Ontem Caio me pediu que deixasse duas linhas em branco. Achei que fossem reservas de última hora.","Yesterday Caio asked me to leave two lines blank. I assumed they were late bookings."),{3})
-    add("round",2,{},{answer={emotion="calm"},press={emotion="firm"}},
-        L("Descreva sua ronda.","Walk me through your patrol."),
-        L("Às 23h17 o livro estava lá. Desci para verificar um alarme na garagem.","The ledger was there at 23:17. I went down to check a garage alarm."),
-        L("O painel não acendeu. Foi um aviso pelo rádio. A pessoa usou o código antigo, sete curto.","The panel never lit up. It was a radio call. They used the old code, short seven."))
-    add("spare",2,{},{answer={emotion="firm"},press={emotion="cautious"}},
-        L("Onde ficou a reserva?","Where was the spare?"),
-        L("No gancho do corredor. A chave B-2 tem uma fita vermelha no aro.","On the hall hook. Key B-2 has a red ribbon on its ring."),
-        L("Na volta a fita estava úmida e o nó tinha mudado. Eu sempre dou dois nós.","When I got back the ribbon was damp. The knot was different. I always tie it twice."))
-    add("shift",2,{},{answer={emotion="calm"}},
-        L("Quem fechou o turno?","Who closed the shift?"),
-        L("Lia ficou com a caixa de recibos. Caio saiu do café com um copo e um papel dobrado.","Lia kept the receipt box. Caio left the café with a cup and a folded slip."),nil,{1,3})
-    add("laundry",3,{},{answer={emotion="firm",turn="cautious",at=.20},press={emotion="anxious"}},
-        L("Onde estava às 23h21?","Where were you at 23:21?"),
-        L("Na lavanderia… das 23h15 às 23h30. Fiquei esperando meu casaco secar.","In the laundry… from 23:15 to 23:30. I was waiting for my coat to dry."),
-        L("Não havia funcionário. Deixei o casaco no carrinho 6, perto da porta. Ninguém me viu.","No attendant was there. I left my coat on cart 6 by the door. Nobody saw me."))
-    add("audit",3,{},{answer={emotion="cautious"},press={emotion="firm"}},
-        L("Por que levariam o livro?","Why take the ledger?"),
-        L("Amanhã há uma auditoria. O livro é a única via das diárias em dinheiro. Pelo menos era o que eu achava.","We have an audit tomorrow. The book is the only copy of the cash entries. Or so I thought."),
-        L("Lia às vezes põe papel-carbono sob as páginas. É contra o regulamento.","Lia sometimes puts carbon paper under the pages. It's against policy."),{1})
-    add("access",3,{},{answer={emotion="firm"},press={emotion="anxious",sigh=true}},
-        L("Quando foi ao arquivo?","Last visit to the archive?"),
-        L("Faz uma semana. Nem sei onde Rui deixa a chave reserva.","A week ago. I don't even know where Rui keeps the spare."),
-        L("Sim, eu assino as folhas. Lia traz o livro até minha mesa. Hoje ela não trouxe.","Yes, I sign the pages. Lia brings the ledger to my desk. Today she didn't."),{1})
-    add("delay",2,{"report"},{answer={emotion="weary",sigh=true},press={emotion="cautious"}},
-        L("Por que pedir que Lia esperasse?","Why ask Lia to wait?"),
-        L("Porque eu devia ter levado a B-2 comigo. Já tinha tomado uma advertência.","I was supposed to keep B-2 on me. I already had a warning."),
-        L("Procurei no bolso por hábito. Às 23h29 fui comprar café para trocar uma nota. O caixa lembra.","I checked my pocket out of habit. At 23:29 I bought coffee for change. The cashier remembers."))
-    add("code",1,{"round+"},{answer={emotion="cautious"}},
-        L("Quem conhece o código sete?","Who knows code seven?"),
-        L("Rui e Caio fizeram o treinamento antigo. Eu entrei depois. Há um rádio no escritório da gerência.","Rui and Caio took the old training. I joined later. There's a radio in the manager's office."),nil,{2,3})
-    add("radio",3,{"code"},{answer={emotion="firm"},press={emotion="anxious",sigh=true,turn="weary"}},
-        L("Quem usou seu rádio?","Who used your radio?"),
-        L("O rádio fica carregando. Qualquer um poderia ter entrado na minha sala.","It's usually charging. Anyone could have gone into my office."),
-        L("Eu… fui eu que chamei Rui. Queria cinco minutos sem ninguém no corredor. Não era para ele se prejudicar.","I… I called Rui. I wanted five minutes alone in the hall. I didn't mean to get him in trouble."),{2})
-    add("cart",2,{"desk+"},{answer={emotion="calm"},press={emotion="cautious"}},
-        L("Qual carrinho faz barulho?","Which cart squeaks?"),
-        L("O seis. Uma roda travou no tapete da garagem ontem. Ficou uma marca em meia-lua.","Six. A wheel caught on the garage rug yesterday. It left a crescent mark."),
-        L("Na volta vi outra meia-lua na saída do arquivo. O risco ia até a lavanderia.","On my way back I saw another crescent at the archive exit. The track led to the laundry."))
-    add("wheel",2,{"cart"},{answer={emotion="firm"},press={emotion="cautious"}},
-        L("Como sabe que era o seis?","How do you know it was six?"),
-        L("Fui eu que amarrei um cordão amarelo no puxador. Era para ninguém usar até o conserto.","I tied yellow cord to its handle so nobody would use it until it was fixed."),
-        L("Só contei ao gerente onde deixei o carrinho. Ele queria saber se ainda dava para empurrar.","I only told the manager where I left the cart. He wanted to know if it still rolled."),{3})
-    add("cord",3,{"wheel+","laundry+"},{answer={emotion="cautious",turn="startled",at=.81}},
-        L("Viu o cordão amarelo?","Did you see the yellow cord?"),
-        L("Tirei porque prendia na porta. Amarrei de novo quando devolvi o carrinho… eu disse devolvi?","I took it off because it caught in the door. I tied it back when I returned the cart… did I say returned?"))
-    add("linen",1,{"cart","laundry+"},{answer={emotion="cautious"},press={emotion="firm"}},
-        L("Quem recolhe o carrinho 6?","Who collects cart 6?"),
-        L("Ninguém. Ele está fora de serviço. A chave do fundo falso fica com a gerência.","Nobody. It's out of service. Management keeps the key to its hidden compartment."),
-        L("Era usado para guardar valores. Levante a bandeja de toalhas e vai ver a fechadura.","We used it to store valuables. Lift the towel tray to see the lock."))
-    add("blue",1,{"lock","lia"},{answer={emotion="anxious",sigh=true},press={emotion="firm"}},
-        L("Posso ver seu lenço azul?","May I see your blue scarf?"),
-        L("Pode. A barra está descosturada. Prendi na gaveta dos recibos esta manhã.","Sure. The hem is torn. It caught on the receipt drawer this morning."),
-        L("É de seda. O casaco de Caio é de lã azul. Dá para sentir a diferença.","It's silk. Caio wears blue wool. You can feel the difference."),{3})
-    add("debt",2,{"rui"},{answer={emotion="firm"},press={emotion="weary",sigh=true}},
-        L("Por que deve duas diárias?","Why do you owe two nights?"),
-        L("Meu irmão dormiu aqui. Pedi que descontassem do salário. Não tirei nada do caixa.","My brother stayed here. I asked for a payroll deduction. I took nothing from the till."),
-        L("Foi no quarto 108, na semana passada. Lia guardou o formulário amarelo.","Room 108, last week. Lia kept the yellow form."),{1})
-    add("form",1,{"debt+"},{answer={emotion="calm"}},
-        L("E o formulário do 108?","What about the 108 form?"),
-        L("Está no envelope da folha de pagamento. As diárias do Rui somam R$ 240, já autorizados.","It's in the payroll envelope. Rui's nights total R$ 240, already approved."),nil,{2})
-    add("copy",1,{"audit+"},{answer={emotion="anxious",turn="firm"},press={emotion="cautious"}},
-        L("Você fez uma cópia?","Did you make a copy?"),
-        L("Fiz. Depois da advertência eu queria conseguir provar o que entregava ao gerente.","I did. After that warning I wanted proof of what I handed over to the manager."),
-        L("Guardei o carbono na gaveta. As duas últimas entradas são de R$ 430 cada, quartos 204 e 205.","I kept the carbon copy in the drawer. The last two entries are R$ 430 each, rooms 204 and 205."))
-    add("blank",3,{"book+"},{answer={emotion="cautious"},press={emotion="anxious"}},
-        L("Por que deixar duas linhas?","Why leave two lines?"),
-        L("Dois quartos iam ser cancelados. Pedi para não lançar nada antes da confirmação.","Two rooms were due to be cancelled. I asked her to wait for confirmation."),
-        L("O 204 e o 205. Devolvi tudo em dinheiro. Não pedi assinatura de ninguém.","204 and 205. I refunded everything in cash. I didn't ask anyone to sign."))
-    add("guests",1,{"blank+","copy+"},{answer={emotion="firm"},press={emotion="cautious"}},
-        L("Os hóspedes foram embora?","Did those guests leave?"),
-        L("Não. O casal do 302 queria o 204. Liguei para lá e o hóspede atendeu às 23h22.","No. The couple in 302 wanted 204. I called that room and the guest answered at 23:22."),
-        L("Os dois quartos pagaram em dinheiro. Entreguei o envelope a Caio antes de fechar o caixa.","Both rooms paid cash. I handed Caio the envelope before closing the till."),{3})
-    add("money",3,{"guests+","caio","phone"},{answer={emotion="weary",sigh=true,turn="anxious"}},
-        L("Onde estão os R$ 860?","Where is the R$ 860?"),
-        L("Eu usei o dinheiro… para cobrir uma dívida. Ia repor antes da auditoria. A diretoria adiantou a conferência.","I used the cash… to settle a debt. I meant to replace it before the audit. Management moved it up."))
-    add("bin",2,{"receipt"},{answer={emotion="firm"}},
-        L("Quando esvaziou o cesto?","When was the bin emptied?"),
-        L("Às 23h. Troquei o saco. O que estava lá dentro foi jogado depois disso.","At eleven. I changed the bag. Anything inside went in after that."))
-    add("slip",3,{"receipt","card","access","bin"},{answer={emotion="startled",turn="anxious"},press={emotion="weary",sigh=true}},
-        L("Como o 0471 foi parar lá?","Why was 0471 in the bin?"),
-        L("É meu cartão. Talvez eu tenha dado o recibo a alguém… não, espere.","That's my card. Maybe I gave the receipt to someone… no, wait."),
-        L("Entrei, sim. Usei a B-2. Joguei o recibo no cesto por hábito.","Yes, I went in. I used B-2. I tossed the slip into the bin out of habit."))
-    add("minute",2,{"clock","map","round"},{answer={emotion="firm"}},
-        L("Dava para voltar às 23h21?","Could you return at 23:21?"),
-        L("Não. Saí da garagem às 23h25. No caminho passei por Caio. Ele esfregava o punho.","No. I left the garage at 23:25. I passed Caio on my way back. He was rubbing his cuff."),nil,{3})
-    add("paint",3,{"minute","phone","lock"},{answer={emotion="weary",sigh=true}},
-        L("Que tinta era aquela?","What paint was it?"),
-        L("Verde. Peguei na capa. Tentei lavar o punho e a fita da chave juntos.","Green. It came off the cover. I tried washing my cuff and the key ribbon together."))
-    add("knot",2,{"paint","spare+"},{answer={emotion="cautious"}},
-        L("A fita ainda estava no aro?","Was the ribbon still attached?"),
-        L("Estava. Tinha um fiapo verde preso no nó novo. Guardei a fita na gaveta da portaria.","Yes. A green fleck was caught in the new knot. I put the ribbon in the gatehouse drawer."))
-    add("route",3,{"linen","cart+","slip+","radio+","cord"},{answer={emotion="anxious"},press={emotion="weary",sigh=true}},
-        L("O que levou no carrinho 6?","What did you move in cart 6?"),
-        L("Um livro verde chama atenção no corredor. Sob as toalhas ninguém olha.","A green ledger stands out in the corridor. Nobody looks under the towels."),
-        L("Abri o compartimento com a chave do escritório. Deixei o livro lá dentro e levei o carrinho até a lavanderia.","I opened the compartment with the office key. I left the ledger inside and wheeled the cart to the laundry."))
-    add("tray",2,{"route+","wheel"},{answer={emotion="firm"}},
-        L("O que havia sob a bandeja?","What was under the tray?"),
-        L("Estava lacrada quando cheguei. A perícia acabou de abrir. É o livro do hotel, com duas folhas dobradas.","It was sealed when I arrived. The examiners just opened it. The hotel ledger was inside, two pages folded over."))
-    add("end",3,{"tray","money","knot"},{answer={emotion="weary",sigh=true}},
-        L("Por que esconder a capa e as folhas?","Why hide the whole ledger?"),
-        L("Cada página tem número. Se arrancasse duas, a auditoria perceberia. Achei que sem o livro culpariam a troca de turno.","Each page is numbered. Two missing pages would stand out. I thought a missing book would be blamed on the shift change."))
+    add("key",1,{},{answer={emotion="cautious",turn="anxious"}},
+        L("Por que saiu do balcão?","Why leave the desk?"),
+        L("Um hóspede perdeu a chave. Fui buscar a reserva… só por um minuto.","A guest lost his key. I went to get the spare… just for a minute."),
+        L("A chave","The key"))
+    add("sound",1,{},{answer={emotion="anxious",sigh=true,turn="cautious"}},
+        L("Viu alguém sair?","Did you see anyone leave?"),
+        L("Não vi o rosto. Ouvi rodas indo para a lavanderia. O Rui estava lá.","I missed the face. I heard wheels heading to the laundry. Rui was there."),
+        L("As rodas","The wheels"))
+    add("cash",1,{"accounts"},{answer={emotion="weary",turn="firm"}},
+        L("Quem confere o dinheiro?","Who checks the cash?"),
+        L("Eu anoto cada pagamento no livro. Amanhã o dono vai comparar o total com o caixa do Caio.","I write down each payment. Tomorrow the owner will check the total against Caio’s till."),
+        L("O caixa","The till"))
+    add("found",2,{},{answer={emotion="firm",turn="startled",at=.61}},
+        L("Como achou o livro?","How did you find the book?"),
+        L("Vi o carrinho parar na porta. Levantei a toalha e… lá estava o livro verde.","I saw the cart stop at the door. I lifted the towel and… there was the green book."),
+        L("O livro","The book"))
+    add("uniform",2,{},{answer={emotion="calm",turn="firm"}},
+        L("Como reconhecer a equipe?","How can I tell staff apart?"),
+        L("Cada cargo tem um uniforme. A Lia usa lenço, eu uso distintivo. Só o gerente usa gravata.","Each job has a uniform. Lia wears a scarf, I wear a badge. Only the manager wears a tie."),
+        L("Uniformes","Uniforms"))
+    add("noise",2,{"sound"},{answer={emotion="cautious",turn="firm"}},
+        L("Lia ouviu rodas. Quantos carrinhos passaram?","Lia heard wheels. How many carts went by?"),
+        L("Só um. O amarelo. Ninguém chegou perto dele antes de mim.","Just one. The yellow one. Nobody got near it before I did."),
+        L("O trajeto","The route"))
+    add("accounts",3,{},{answer={emotion="cautious",sigh=true,turn="anxious"}},
+        L("Para que serve o livro?","What is the book for?"),
+        L("É o registro de pagamentos. A Lia escreve nele. Amanhã tem uma conferência… de rotina.","It records payments. Lia writes in it. Tomorrow there’s a check… just routine."),
+        L("Os pagamentos","Payments"))
+    add("alibi",3,{},{answer={emotion="firm",turn="cautious"},press={emotion="startled",turn="anxious"}},
+        L("Empurrou o carrinho?","Did you push the cart?"),
+        L("Não. Às 23h21 eu estava no escritório. Nem toquei naquele carrinho.","No. At 23:21 I was in my office. I never touched that cart."),
+        L("O carrinho","The cart"),"camera",
+        L("Essa gravata… é minha. Está bem, levei o carrinho até a lavanderia.","That tie… it’s mine. All right, I took the cart to the laundry."))
+    add("cargo",3,{"alibi+"},{answer={emotion="anxious",turn="firm"},press={emotion="startled",sigh=true,turn="weary",at=.26}},
+        L("O que havia no carrinho?","What was in the cart?"),
+        L("Só toalhas. Tenho certeza de que entreguei o carrinho sem nenhum livro.","Just towels. I’m sure there was no book in the cart I delivered."),
+        L("As toalhas","The towels"),"towels",
+        L("Você achou o livro… Eu o escondi. Tirei dinheiro do caixa e amanhã iam conferir os pagamentos.","You found the book… I hid it. I took money from the till. Tomorrow they were going to check the payments."))
     return rows
 end
 </ProtectedString>
@@ -1391,7 +1402,7 @@ return function(room)
         chair(C(x,0,-4)*A(0,math.pi,0))
         local tag=block(C(x,5.7,-9.7),3.35,.84,.15,"e5d6b5")
         S.ink(tag,Enum.NormalId.Back,({"01   PRADO","02   ALVES","03   LUZ"})[i],"221f1a")
-        light(V(x,7.7,-1),i==2 and "ffda99" or "b4def2",1.8,11)
+        light(V(x,7.7,-1),i==2 and "ffda99" or "b4def2",1.15,11)
     end
     light(V(12,8,1),"ffc788",1.45,11)
     light(V(20,8,10),"a4c6e1",1.3,12)
@@ -1402,7 +1413,7 @@ return function(room)
     block(C(20,5.5,29.7),10,4,.18,"142026",Enum.Material.Glass)
     S.rod(room,V(20,10,20),V(20,7.3,20),.07,"171818")
     S.oval(room,C(20,7.3,20),3,.43,3,"1c2327")
-    local lamp,bulb=light(V(20,7,20),"ffe2aa",4.1,12)
+    local lamp,bulb=light(V(20,7,20),"ffe2aa",2.65,12)
     return function(a,b,on)
         enter(a) onward(-b) lamp.Enabled=on bulb.Transparency=on and 0 or 1
     end
@@ -1427,7 +1438,7 @@ end
 local function project(p,cam,photo)
     if p.CFrame.LookVector:Dot(cam.CFrame.LookVector)&gt;-.9999 then return end
     local a=corner(cam,p,66,189)
-    local b=corner(cam,p,734,447)
+    local b=corner(cam,p,734,563)
     local w,h=b.X-a.X,b.Y-a.Y
     if a.Z&lt;=0 or w&lt;20 or h&lt;10 or b.Y&lt;0 or a.Y&gt;cam.ViewportSize.Y then return end
     photo.Position=UDim2.fromOffset(a.X,a.Y)
@@ -1551,8 +1562,8 @@ end
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local colors={
     {"8e344a","30263b","f4c974"},
-    {"35465b","202736","deb869"},
-    {"23456b","202b40","a43537"},
+    {"2a5045","202736","deb869"},
+    {"1c2541","202b40","d12128"},
 }
 local wardrobe={}
 function wardrobe.describe(d,i)
@@ -1572,11 +1583,7 @@ function wardrobe.fit(m,i)
         body.LeftArmColor3=body.TorsoColor3 body.RightArmColor3=body.TorsoColor3
         body.LeftLegColor3=Color3.fromHex(c[2]) body.RightLegColor3=body.LeftLegColor3
     end
-    local skin=i==2 and Color3.fromHex("1d1e24") or m.Head.Color
-    for _,side in ipairs({"Left","Right"}) do
-        m[side.."Hand"].Color=skin
-        m[side.."Foot"].Color=Color3.fromHex("241d20")
-    end
+    wardrobe.trim(m,i)
     local upper=m.UpperTorso
     local w,h,d=upper.Size.X,upper.Size.Y,upper.Size.Z
     local function piece(name,x,y,b,a,col,roll,depth)
@@ -1593,8 +1600,8 @@ function wardrobe.fit(m,i)
         piece("Fold",.074,.28,.10,.39,"55799b",.54,.03)
         piece("Pin",.012,.12,.068,.11,c[3],.77,.061)
     elseif i==2 then
-        piece("Placket",0,0,.038,.95,"233247")
-        piece("Pocket",.208,.045,.183,.25,"243346")
+        piece("Placket",0,0,.038,.95,"16302a")
+        piece("Pocket",.208,.045,.183,.25,"183a30")
         piece("Badge",.208,.127,.139,.065,c[3],0,.035)
         for j=1,3 do piece("Stud",0,.44-j*.21,.032,.052,c[3],0,.03) end
     else
@@ -1605,6 +1612,13 @@ function wardrobe.fit(m,i)
         piece("Tie",0,-.09,.092,.68,c[3],0,.031)
         piece("Knot",0,.26,.091,.139,c[3],.78,.063)
         piece("Pocket square",.28,.08,.117,.046,"f4e8d1",.12,.018)
+    end
+end
+function wardrobe.trim(m,i)
+    local skin=i==2 and Color3.fromHex("1d1e24") or m.Head.Color
+    for _,side in ipairs({"Left","Right"}) do
+        m[side.."Hand"].Color=skin
+        m[side.."Foot"].Color=Color3.fromHex("241d20")
     end
 end
 return wardrobe
@@ -1645,16 +1659,21 @@ return function(model,id)
             local open=v.mouth*(.22+.12*sin(t*29)+.07*sin(t*17))
             for _,side in ipairs({"Left","Right"}) do
                 write(side.."EyeClosed",close)
-                write(side.."EyeUpperLidRaiser",shock+.26*v.brow)
-                write(side.."InnerBrowRaiser",v.brow*.9+shock*.3)
-                write(side.."OuterBrowRaiser",shock*.9+(side=="Right" and v.tension*.38 or .04))
-                write(side.."BrowLowerer",v.tension*.78)
-                write(side.."LipCornerDown",.48*v.brow+.14*v.tension)
+                local left=side=="Left"
+                local worry=id==1 and 1 or (id==2 and .44 or .74)
+                local doubt=id==2 and left and .65 or 0
+                local wide=id==3 and .68 or .25
+                write(side.."EyeUpperLidRaiser",shock+wide*v.brow)
+                write(side.."CheekRaiser",id==2 and .48*v.tension or .06)
+                write(side.."InnerBrowRaiser",v.brow*worry+shock*.5+(id==1 and .28 or 0))
+                write(side.."OuterBrowRaiser",shock*.93+doubt+((id==3 and not left) and v.brow*.57 or .03))
+                write(side.."BrowLowerer",v.tension*(id==2 and (left and .12 or 1.15) or .55))
+                write(side.."LipCornerDown",(id==1 and .86 or .39)*v.brow+.16*v.tension)
             end
             write("EyesLookDown",.72*v.breath+.14*v.brow)
             write("EyesLookLeft",math.max(0,v.gaze*1.7))
             write("EyesLookRight",math.max(0,-v.gaze*1.7))
-            write("JawDrop",open+shock*.75+.23*v.breath)
+            write("JawDrop",open+(id==3 and v.brow*.17 or 0)+shock*.75+.23*v.breath)
             write("Pucker",.4*v.breath+.15*open)
             write("LipPresser",.39*v.tension*(1-v.mouth)*(1-v.breath))
         end
@@ -1667,56 +1686,90 @@ end
         <Item class="ModuleScript" referent="RBX115">
           <Properties>
             <string name="Name">Investigation</string>
-            <ProtectedString name="Source">-- Per-player, per-case knowledge. A line is committed only after it is displayed.
-return function(L,rows,docs)
-    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows}
-    local names={docs[3][1][1],docs[3][2][1],docs[3][3][1]}
-    function db:ready(row)
-        for _,key in ipairs(row.needs) do if not self.known[key] then return false end end
+            <ProtectedString name="Source">return function(L,rows,docs)
+    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,trust=2,errors=0,photos={},solved=false}
+    local titles={L("Balcão com livro","Book on desk"),L("Balcão vazio","Empty desk"),L("Câmera do saguão","Lobby camera"),L("Sob as toalhas","Under the towels")}
+    local captions={
+        L("Livro verde no balcão.","Green book on the counter."),
+        L("O livro desapareceu.","The book disappeared."),
+        L("Gravata vermelha. Carrinho amarelo.","Red tie. Yellow cart."),
+        L("Rui encontra o livro sob as toalhas.","Rui finds the book under the towels.")}
+    for i=1,4 do
+        local folder=i&lt;=2 and 1 or 2
+        local j=(i-1)%2+1
+        db.photos[i]={id=docs[folder][j][2],title=titles[i],folder=folder,page=j}
+    end
+    function db:nextPhoto()
+        for _,p in ipairs(self.photos) do if not self.known[p.id] then return p end end
+    end
+    function db:ready(r)
+        for _,k in ipairs(r.needs) do if not self.known[k] then return false end end
         return true
     end
     function db:options(i)
         local result={}
+        if self.solved then return result end
         for _,r in ipairs(rows) do
             if r.who==i and self:ready(r) and not self.known[r.id] then
                 result[#result+1]={row=r,press=false}
             end
         end
-        for _,r in ipairs(rows) do
-            if r.who==i and r.p and self.known[r.id] and not self.known[r.id.."+"] then
-                result[#result+1]={row=r,press=true}
-            end
+        -- The most recent claim comes first. Earlier claims remain challengeable on return.
+        for _,note in ipairs(self.notes[i]) do
+            local r=note.row
+            if r and not self.known[r.id.."+"] then result[#result+1]={row=r,press=true} end
         end
         return result
     end
-    function db:record(key,subjects,title,body)
+    function db:record(key,i,title,body,row)
         if self.known[key] then return false end
         local before={}
         for _,r in ipairs(rows) do before[r.id]=self:ready(r) end
-        self.known[key]=true self.version=self.version+1 self.latest=subjects[1]
-        local note={title=title,body=body,key=key}
-        for _,i in ipairs(subjects) do table.insert(self.notes[i],1,note) end
+        self.known[key]=true self.version=self.version+1 self.latest=i
+        local note={title=title,body=body,key=key,row=row}
+        table.insert(self.notes[i],1,note)
         table.insert(self.queue,note)
         for _,r in ipairs(rows) do
             if not before[r.id] and self:ready(r) then return true end
         end
         return false
     end
-    function db:answer(r,press)
-        if not self:ready(r) then return false end
-        if press and not (r.p and self.known[r.id]) then return false end
-        local who={r.who}
-        for _,id in ipairs(r.others) do who[#who+1]=id end
-        local title=names[r.who]..(press and L(" • Pressão"," • Pressed") or "")
-        return self:record(r.id..(press and "+" or ""),who,title,r.q.."\n“"..(press and r.p or r.a).."”")
-    end
-    local tags={shelf={4,1,2},lock={4},receipt={4},clock={4,1,2},phone={3},card={4,1,2,3},map={4},lia={1},rui={2},caio={3}}
     function db:read(i,j)
-        local page=docs[i][j]
-        local id=page[2]
-        if self.known[id] then return end
-        local extra=({receipt=" • 23:12 / 0471",clock=" • B-2 23:21:08 – 23:22:51"})[id] or ""
-        return self:record(id,tags[id],L("Arquivo • ","File • ")..page[1],page[3]..extra.."\n"..page[4].."\n"..page[5])
+        local p=docs[i][j]
+        if i&lt;3 then
+            local n=(i-1)*2+j
+            if self.trust==0 then self.trust=1 end
+            return self:record(p[2],4,p[3],captions[n])
+        end
+        return self:record(p[2],j,p[3],p[5].." "..p[4])
+    end
+    function db:challenge(r,proof)
+        if self.solved or not self.known[r.id] or self.known[r.id.."+"] or self.trust==0 then return false end
+        local valid=false
+        for _,p in ipairs(self.photos) do if p.id==proof and self.known[proof] then valid=true end end
+        if not valid then return false end
+        if proof~=r.proof then
+            self.trust=self.trust-1 self.errors=self.errors+1
+            return false
+        end
+        return true
+    end
+    function db:answer(r,press,proof)
+        if self.solved or not self:ready(r) then return false end
+        if press then
+            if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] or self.trust==0 then return false end
+            if r.id=="cargo" then self.solved=true end
+            return self:record(r.id.."+",r.who,L("Admitiu","Admission"),r.p)
+        end
+        return self:record(r.id,r.who,r.q,r.a,r)
+    end
+    function db:goal()
+        if self.solved then return L("Caso encerrado • Caio escondeu o livro para encobrir um desvio.","Case closed • Caio hid the book to cover up missing cash.") end
+        if self.trust==0 then return L("Confiança esgotada. Reveja uma foto na mesa para recuperar 1 ponto.","Out of trust. Review a photo at the desk to regain 1 point.") end
+        local p=self:nextPhoto()
+        if p then return L("Quem levou o livro verde?  •  Veja as quatro fotos.","Who took the green book?  •  Inspect the four photos.") end
+        if self.known["alibi+"] then return L("O que foi transportado? Confira a versão de Caio.","What was being carried? Check Caio’s story.") end
+        return L("Quem empurrou o carrinho? Compare a roupa com a foto.","Who pushed the cart? Compare outfits with the photo.")
     end
     return db
 end
@@ -1766,8 +1819,26 @@ return function(gui,L,db,widget,place)
         reading=note
         source.Text=note and note.title or L("Sem anotações","No notes")
         body.Text=note and note.body or L("Examine documentos e ouça os depoimentos.","Examine documents and listen to testimony.")
+        if note and note.row and db.known[note.key.."+"] then
+            body.Text=L("Versão desmentida","Disproved claim").."\n"..body.Text
+        end
         count.Text=note and (index.." / "..#list) or ""
         prev.Visible=index&gt;1 nextPage.Visible=index&lt;#list
+        if section==4 then
+            local events={}
+            for n,p in ipairs(db.photos) do
+                for _,event in ipairs(list) do
+                    if event.key==p.id then
+                        events[#events+1]=event.title.."\n"..event.body
+                    end
+                end
+            end
+            source.Text=L("Linha do tempo","Timeline")
+            body.Text=db:goal().."\n\n"..table.concat(events,"\n\n")
+            prev.Visible=false nextPage.Visible=false
+            count.Text=#events..L(" de 4 fotos"," of 4 photos")
+            reading=nil
+        end
         scroll.CanvasPosition=Vector2.new(0,0)
         for n,o in ipairs(tabs) do
             o.BackgroundColor3=rgb(section==n and "334b4b" or "e2cca1")
@@ -1788,7 +1859,7 @@ return function(gui,L,db,widget,place)
     local function flip()
         if book.open then book:close() return end
         if not toggle.Visible then return end
-        section=current or db.latest or section index=1
+        section=current or 4 index=1
         book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
         refresh()
     end
@@ -1827,7 +1898,7 @@ return function(gui,L,db,widget,place)
     local toast=widget(false,0,0,1,1,L("Caderno • Novas anotações","Notebook • New notes"))
     toast.BackgroundColor3=rgb("f3dfaf") toast.TextColor3=rgb("38291d") toast.ZIndex=45
     local tick,playing=0,nil
-    function book:update(dt,enabled,who,layout)
+    function book:update(dt,enabled,who,layout,guide,urgent)
         current=who
         toggle.Visible=enabled
         if not enabled and self.open then self:close() end
@@ -1854,7 +1925,11 @@ return function(gui,L,db,widget,place)
             playing:Stop() playing:Play()
         end
         if tick&lt;.86 and playing then playing:Stop() playing=nil end
-        toast.Visible=tick&gt;.06
+        local notify=tick&gt;.06 and not urgent
+        toast.Visible=notify or guide~=nil
+        toast.Text=notify and L("Caderno • Novas anotações","Notebook • New notes") or guide or ""
+        toast.TextColor3=rgb(notify and "38291d" or "fff2dd")
+        toast.BackgroundColor3=rgb(notify and "f3dfaf" or urgent and "843e2c" or "172629")
         if toast.Visible then place(toast,layout.toast) end
     end
     return book
@@ -1984,6 +2059,25 @@ return function(w,h)
     local paperWidth=math.min(w-2*pad,590)
     row("read",w-pad-paperWidth,top,paperWidth,tall)
     return out
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX119">
+          <Properties>
+            <string name="Name">Photos</string>
+            <ProtectedString name="Source">-- Four pre-rendered photos in art/HotelIris.jpg. Normalised cropping keeps
+-- the same quadrants if Roblox serves a lower-resolution image on mobile.
+local sheet="rbxassetid://104638496852653"
+return function(frame,n)
+    frame.ClipsDescendants=true
+    local photo=Instance.new("ImageLabel")
+    photo.BackgroundTransparency=1
+    photo.Image=sheet
+    photo.Size=UDim2.fromScale(2.02,2.02)
+    photo.Position=UDim2.fromScale(-.005-1.01*((n-1)%2),-.005-1.01*math.floor((n-1)/2))
+    photo.Parent=frame
+    return photo
 end
 </ProtectedString>
           </Properties>

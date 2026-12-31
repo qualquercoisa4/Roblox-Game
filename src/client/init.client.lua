@@ -56,7 +56,7 @@ disk(title,4,"182931",.54)
 place(node("Frame",title,5,"efb850"),.768,.84,.018,.47).Rotation=-42
 place(node("Frame",title,5,"ffd78a"),.683,.39,.029,.034).Rotation=-37
 place(node("Frame",title,5,"ca4933"),.314,.94,.62,.032).Rotation=-2
-local tag=place(label(menu,2,L("D I V I S Ã O   D E   C A S O S","C A S E   D I V I S I O N"),code,"dcac69",15),.5,.116,.88,.079)
+local tag=place(label(menu,2,L("CASO 01   /   O LIVRO SUMIU","CASE 01   /   THE MISSING BOOK"),code,"dcac69",15),.5,.116,.88,.079)
 place(node("Frame",menu,2,"b28c5d"),.5,.58,.84,.004)
 local play=place(node("TextButton",menu,3,"e5bd7b"),.5,.796,.56,.227)
 local cap=Instance.new("UISizeConstraint")

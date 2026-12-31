@@ -38,8 +38,26 @@ return function(gui,L,db,widget,place)
         reading=note
         source.Text=note and note.title or L("Sem anotações","No notes")
         body.Text=note and note.body or L("Examine documentos e ouça os depoimentos.","Examine documents and listen to testimony.")
+        if note and note.row and db.known[note.key.."+"] then
+            body.Text=L("Versão desmentida","Disproved claim").."\n"..body.Text
+        end
         count.Text=note and (index.." / "..#list) or ""
         prev.Visible=index>1 nextPage.Visible=index<#list
+        if section==4 then
+            local events={}
+            for n,p in ipairs(db.photos) do
+                for _,event in ipairs(list) do
+                    if event.key==p.id then
+                        events[#events+1]=event.title.."\n"..event.body
+                    end
+                end
+            end
+            source.Text=L("Linha do tempo","Timeline")
+            body.Text=db:goal().."\n\n"..table.concat(events,"\n\n")
+            prev.Visible=false nextPage.Visible=false
+            count.Text=#events..L(" de 4 fotos"," of 4 photos")
+            reading=nil
+        end
         scroll.CanvasPosition=Vector2.new(0,0)
         for n,o in ipairs(tabs) do
             o.BackgroundColor3=rgb(section==n and "334b4b" or "e2cca1")
@@ -60,7 +78,7 @@ return function(gui,L,db,widget,place)
     local function flip()
         if book.open then book:close() return end
         if not toggle.Visible then return end
-        section=current or db.latest or section index=1
+        section=current or 4 index=1
         book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
         refresh()
     end
@@ -99,7 +117,7 @@ return function(gui,L,db,widget,place)
     local toast=widget(false,0,0,1,1,L("Caderno • Novas anotações","Notebook • New notes"))
     toast.BackgroundColor3=rgb("f3dfaf") toast.TextColor3=rgb("38291d") toast.ZIndex=45
     local tick,playing=0,nil
-    function book:update(dt,enabled,who,layout)
+    function book:update(dt,enabled,who,layout,guide,urgent)
         current=who
         toggle.Visible=enabled
         if not enabled and self.open then self:close() end
@@ -126,7 +144,11 @@ return function(gui,L,db,widget,place)
             playing:Stop() playing:Play()
         end
         if tick<.86 and playing then playing:Stop() playing=nil end
-        toast.Visible=tick>.06
+        local notify=tick>.06 and not urgent
+        toast.Visible=notify or guide~=nil
+        toast.Text=notify and L("Caderno • Novas anotações","Notebook • New notes") or guide or ""
+        toast.TextColor3=rgb(notify and "38291d" or "fff2dd")
+        toast.BackgroundColor3=rgb(notify and "f3dfaf" or urgent and "843e2c" or "172629")
         if toast.Visible then place(toast,layout.toast) end
     end
     return book

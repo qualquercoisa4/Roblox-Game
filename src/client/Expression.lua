@@ -29,16 +29,21 @@ return function(model,id)
             local open=v.mouth*(.22+.12*sin(t*29)+.07*sin(t*17))
             for _,side in ipairs({"Left","Right"}) do
                 write(side.."EyeClosed",close)
-                write(side.."EyeUpperLidRaiser",shock+.26*v.brow)
-                write(side.."InnerBrowRaiser",v.brow*.9+shock*.3)
-                write(side.."OuterBrowRaiser",shock*.9+(side=="Right" and v.tension*.38 or .04))
-                write(side.."BrowLowerer",v.tension*.78)
-                write(side.."LipCornerDown",.48*v.brow+.14*v.tension)
+                local left=side=="Left"
+                local worry=id==1 and 1 or (id==2 and .44 or .74)
+                local doubt=id==2 and left and .65 or 0
+                local wide=id==3 and .68 or .25
+                write(side.."EyeUpperLidRaiser",shock+wide*v.brow)
+                write(side.."CheekRaiser",id==2 and .48*v.tension or .06)
+                write(side.."InnerBrowRaiser",v.brow*worry+shock*.5+(id==1 and .28 or 0))
+                write(side.."OuterBrowRaiser",shock*.93+doubt+((id==3 and not left) and v.brow*.57 or .03))
+                write(side.."BrowLowerer",v.tension*(id==2 and (left and .12 or 1.15) or .55))
+                write(side.."LipCornerDown",(id==1 and .86 or .39)*v.brow+.16*v.tension)
             end
             write("EyesLookDown",.72*v.breath+.14*v.brow)
             write("EyesLookLeft",math.max(0,v.gaze*1.7))
             write("EyesLookRight",math.max(0,-v.gaze*1.7))
-            write("JawDrop",open+shock*.75+.23*v.breath)
+            write("JawDrop",open+(id==3 and v.brow*.17 or 0)+shock*.75+.23*v.breath)
             write("Pucker",.4*v.breath+.15*open)
             write("LipPresser",.39*v.tension*(1-v.mouth)*(1-v.breath))
         end

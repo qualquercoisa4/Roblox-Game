@@ -18,17 +18,6 @@ local function typeOn(p,x,y,w,h,text,size,color,font)
     local limit=Instance.new("UITextSizeConstraint",t)
     limit.MaxTextSize=size t.TextScaled=true t.Parent=p
 end
-local function evidence(id,L)
-    return ({
-        shelf=L("ESTANTE B    /    23h36\nTinta verde na prateleira inferior. O restante dos livros está em ordem.","SHELF B    /    23:36\nGreen paint on the bottom shelf. All other books are in order."),
-        lock=L("CILINDRO B-2\nResíduo de tecido azul no encaixe da chave.","CYLINDER B-2\nBlue fabric caught in the key slot."),
-        receipt="CAFÉ ÍRIS    /    14 NOV    23:12\nR$ 18,00       •••• 0471",
-        clock=L("23:21:08    B-2    ACESSO PERMITIDO\n23:22:51    B      PORTA FECHADA","23:21:08    B-2    ACCESS GRANTED\n23:22:51    B      DOOR CLOSED"),
-        phone=L("23:16    LAVANDERIA    00:08\n23:25    RASCUNHO RECUPERADO","23:16    LAUNDRY    00:08\n23:25    DRAFT RECOVERED"),
-        card="BANCO SUL    /    14 NOV\nCAFÉ ÍRIS    •    R$ 39,00",
-        map=L("CORREDOR CENTRAL\nA • B • C ao norte  /  D • E ao sul\nA única janela de A estava trancada.","CENTRAL HALL\nA • B • C north  /  D • E south\nThe only window in A was locked.")
-    })[id]
-end
 return function(part,data,i,j,count,L,cast,review)
     local g=Instance.new("SurfaceGui")
     g.Face=Enum.NormalId.Front g.CanvasSize=Vector2.new(800,1100)
@@ -37,18 +26,24 @@ return function(part,data,i,j,count,L,cast,review)
     part.Destroying:Connect(function() g:Destroy() end)
     local sheet=box(g,0,0,800,1100,paper)
     box(sheet,0,0,19,1100,({"a6412b","2c6766","354763"})[i])
-    typeOn(sheet,60,35,700,46,L("CASO","CASE").." 014    /    IRIS       0"..i.."   •   "..j.." / "..count,30,red,Enum.Font.Code)
-    box(sheet,60,83,680,4,ink)
-    typeOn(sheet,56,94,700,84,data[1],59,ink,Enum.Font.GothamBold)
-    local frame=box(sheet,60,183,680,270,"fffdf2",0)
+    local role=i==3 and L("FICHA","PROFILE") or L("FOTO","PHOTO")
+    local n=i==3 and j or (i-1)*2+j
+    local total=i==3 and count or 4
+    typeOn(sheet,50,29,710,48,"HOTEL ÍRIS   /   "..role.."  "..n.." / "..total,35,red,Enum.Font.Code)
+    box(sheet,50,86,700,4,ink)
+    typeOn(sheet,50,99,716,76,data[1],62,ink,Enum.Font.GothamBold)
+    local frame=box(sheet,60,183,680,385,"fffdf2")
+    local photo
     if i==3 then
         require(script.Parent.Portrait)(part,cast[j].photo)
     else
-        typeOn(frame,30,37,610,210,evidence(data[2],L),39,ink,Enum.Font.Code)
+        local image=box(frame,6,5,668,375,"302927")
+        photo=require(script.Parent.Photos)(image,n)
     end
-    typeOn(sheet,60,480,690,65,data[3],34,red,Enum.Font.GothamBold)
-    typeOn(sheet,60,551,684,218,data[4],36)
-    typeOn(sheet,60,777,684,213,data[5],36)
-    box(sheet,60,1005,680,3,ink)
-    typeOn(sheet,60,1028,690,55,review and L("FICHA   /   DEPOIMENTO INICIAL","FILE   /   STATEMENT") or L("‹ ANTERIOR    AMPLIAR    PRÓXIMA ›","‹ PREVIOUS     ZOOM       NEXT ›"),31,ink,Enum.Font.Code)
+    typeOn(sheet,52,590,700,73,data[3],42,red,Enum.Font.GothamBold)
+    typeOn(sheet,52,671,700,207,data[4],47)
+    typeOn(sheet,52,888,700,125,data[5],43,ink,Enum.Font.GothamBold)
+    box(sheet,50,1018,700,3,ink)
+    typeOn(sheet,52,1034,700,50,review and L("DEPOIMENTO INICIAL","INITIAL STATEMENT") or L("‹ ANTERIOR    AMPLIAR    PRÓXIMA ›","‹ PREVIOUS     ZOOM       NEXT ›"),30,ink,Enum.Font.Code)
+    return photo
 end

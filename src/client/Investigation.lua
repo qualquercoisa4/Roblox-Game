@@ -1,53 +1,87 @@
--- Per-player, per-case knowledge. A line is committed only after it is displayed.
 return function(L,rows,docs)
-    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows}
-    local names={docs[3][1][1],docs[3][2][1],docs[3][3][1]}
-    function db:ready(row)
-        for _,key in ipairs(row.needs) do if not self.known[key] then return false end end
+    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,trust=2,errors=0,photos={},solved=false}
+    local titles={L("Balcão com livro","Book on desk"),L("Balcão vazio","Empty desk"),L("Câmera do saguão","Lobby camera"),L("Sob as toalhas","Under the towels")}
+    local captions={
+        L("Livro verde no balcão.","Green book on the counter."),
+        L("O livro desapareceu.","The book disappeared."),
+        L("Gravata vermelha. Carrinho amarelo.","Red tie. Yellow cart."),
+        L("Rui encontra o livro sob as toalhas.","Rui finds the book under the towels.")}
+    for i=1,4 do
+        local folder=i<=2 and 1 or 2
+        local j=(i-1)%2+1
+        db.photos[i]={id=docs[folder][j][2],title=titles[i],folder=folder,page=j}
+    end
+    function db:nextPhoto()
+        for _,p in ipairs(self.photos) do if not self.known[p.id] then return p end end
+    end
+    function db:ready(r)
+        for _,k in ipairs(r.needs) do if not self.known[k] then return false end end
         return true
     end
     function db:options(i)
         local result={}
+        if self.solved then return result end
         for _,r in ipairs(rows) do
             if r.who==i and self:ready(r) and not self.known[r.id] then
                 result[#result+1]={row=r,press=false}
             end
         end
-        for _,r in ipairs(rows) do
-            if r.who==i and r.p and self.known[r.id] and not self.known[r.id.."+"] then
-                result[#result+1]={row=r,press=true}
-            end
+        -- The most recent claim comes first. Earlier claims remain challengeable on return.
+        for _,note in ipairs(self.notes[i]) do
+            local r=note.row
+            if r and not self.known[r.id.."+"] then result[#result+1]={row=r,press=true} end
         end
         return result
     end
-    function db:record(key,subjects,title,body)
+    function db:record(key,i,title,body,row)
         if self.known[key] then return false end
         local before={}
         for _,r in ipairs(rows) do before[r.id]=self:ready(r) end
-        self.known[key]=true self.version=self.version+1 self.latest=subjects[1]
-        local note={title=title,body=body,key=key}
-        for _,i in ipairs(subjects) do table.insert(self.notes[i],1,note) end
+        self.known[key]=true self.version=self.version+1 self.latest=i
+        local note={title=title,body=body,key=key,row=row}
+        table.insert(self.notes[i],1,note)
         table.insert(self.queue,note)
         for _,r in ipairs(rows) do
             if not before[r.id] and self:ready(r) then return true end
         end
         return false
     end
-    function db:answer(r,press)
-        if not self:ready(r) then return false end
-        if press and not (r.p and self.known[r.id]) then return false end
-        local who={r.who}
-        for _,id in ipairs(r.others) do who[#who+1]=id end
-        local title=names[r.who]..(press and L(" • Pressão"," • Pressed") or "")
-        return self:record(r.id..(press and "+" or ""),who,title,r.q.."\n“"..(press and r.p or r.a).."”")
-    end
-    local tags={shelf={4,1,2},lock={4},receipt={4},clock={4,1,2},phone={3},card={4,1,2,3},map={4},lia={1},rui={2},caio={3}}
     function db:read(i,j)
-        local page=docs[i][j]
-        local id=page[2]
-        if self.known[id] then return end
-        local extra=({receipt=" • 23:12 / 0471",clock=" • B-2 23:21:08 – 23:22:51"})[id] or ""
-        return self:record(id,tags[id],L("Arquivo • ","File • ")..page[1],page[3]..extra.."\n"..page[4].."\n"..page[5])
+        local p=docs[i][j]
+        if i<3 then
+            local n=(i-1)*2+j
+            if self.trust==0 then self.trust=1 end
+            return self:record(p[2],4,p[3],captions[n])
+        end
+        return self:record(p[2],j,p[3],p[5].." "..p[4])
+    end
+    function db:challenge(r,proof)
+        if self.solved or not self.known[r.id] or self.known[r.id.."+"] or self.trust==0 then return false end
+        local valid=false
+        for _,p in ipairs(self.photos) do if p.id==proof and self.known[proof] then valid=true end end
+        if not valid then return false end
+        if proof~=r.proof then
+            self.trust=self.trust-1 self.errors=self.errors+1
+            return false
+        end
+        return true
+    end
+    function db:answer(r,press,proof)
+        if self.solved or not self:ready(r) then return false end
+        if press then
+            if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] or self.trust==0 then return false end
+            if r.id=="cargo" then self.solved=true end
+            return self:record(r.id.."+",r.who,L("Admitiu","Admission"),r.p)
+        end
+        return self:record(r.id,r.who,r.q,r.a,r)
+    end
+    function db:goal()
+        if self.solved then return L("Caso encerrado • Caio escondeu o livro para encobrir um desvio.","Case closed • Caio hid the book to cover up missing cash.") end
+        if self.trust==0 then return L("Confiança esgotada. Reveja uma foto na mesa para recuperar 1 ponto.","Out of trust. Review a photo at the desk to regain 1 point.") end
+        local p=self:nextPhoto()
+        if p then return L("Quem levou o livro verde?  •  Veja as quatro fotos.","Who took the green book?  •  Inspect the four photos.") end
+        if self.known["alibi+"] then return L("O que foi transportado? Confira a versão de Caio.","What was being carried? Check Caio’s story.") end
+        return L("Quem empurrou o carrinho? Compare a roupa com a foto.","Who pushed the cart? Compare outfits with the photo.")
     end
     return db
 end

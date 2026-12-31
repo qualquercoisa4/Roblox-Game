@@ -48,7 +48,7 @@ return function(room)
         chair(C(x,0,-4)*A(0,math.pi,0))
         local tag=block(C(x,5.7,-9.7),3.35,.84,.15,"e5d6b5")
         S.ink(tag,Enum.NormalId.Back,({"01   PRADO","02   ALVES","03   LUZ"})[i],"221f1a")
-        light(V(x,7.7,-1),i==2 and "ffda99" or "b4def2",1.8,11)
+        light(V(x,7.7,-1),i==2 and "ffda99" or "b4def2",1.15,11)
     end
     light(V(12,8,1),"ffc788",1.45,11)
     light(V(20,8,10),"a4c6e1",1.3,12)
@@ -59,7 +59,7 @@ return function(room)
     block(C(20,5.5,29.7),10,4,.18,"142026",Enum.Material.Glass)
     S.rod(room,V(20,10,20),V(20,7.3,20),.07,"171818")
     S.oval(room,C(20,7.3,20),3,.43,3,"1c2327")
-    local lamp,bulb=light(V(20,7,20),"ffe2aa",4.1,12)
+    local lamp,bulb=light(V(20,7,20),"ffe2aa",2.65,12)
     return function(a,b,on)
         enter(a) onward(-b) lamp.Enabled=on bulb.Transparency=on and 0 or 1
     end

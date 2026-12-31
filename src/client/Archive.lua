@@ -16,17 +16,24 @@ end
 return function(room,files,L,cast,db)
     local data=require(script.Parent.Case)(L)
     local sheets={}
+    local preload={}
     local function flat(i,height)
         return files[i]*C(0,height,0)*A(-pi/2,pi,0)
     end
     for i,list in ipairs(data) do
         sheets[i]={}
         for j,page in ipairs(list) do
-            local sheet=S.part(room,"014-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
+            local sheet=S.part(room,"001-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
             sheet.CastShadow=false
-            printPage(sheet,page,i,j,#list,L,cast)
+            local image=printPage(sheet,page,i,j,#list,L,cast)
+            if image then preload[#preload+1]=image end
             sheets[i][j]=sheet
         end
+    end
+    if #preload>0 then
+        task.spawn(function()
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync(preload) end)
+        end)
     end
     local camera,active,index,leaf,pending
     local t,dir,zoom,target=0,0,0,0
@@ -38,9 +45,18 @@ return function(room,files,L,cast,db)
         pending=nextIndex
         target=0 dir=-1
     end
+    local function advance()
+        if dir~=0 or not leaf then return end
+        if index<#sheets[active] then putAway(index+1)
+        elseif active==1 then putAway({2,1})
+        else putAway() end
+    end
     local function turn(step)
         if dir~=0 or not leaf then return end
-        putAway((index-1+step)%#sheets[active]+1)
+        if step==1 then advance()
+        elseif index>1 then putAway(index-1)
+        elseif active==2 then putAway({1,2})
+        else putAway() end
     end
     local function tap(pos)
         if not camera or dir~=0 then return end
@@ -80,9 +96,9 @@ return function(room,files,L,cast,db)
         local size=cam.ViewportSize
         local ratio=size.X/size.Y
         local magnify=math.min(zoom,1)
-        local height=math.max(2.62-1.27*magnify,(1.81-.19*magnify)/ratio)
+        local height=math.max(2.96-1.61*magnify,(1.81-.19*magnify)/ratio)
         local dist=height/(2*math.tan(math.rad(cam.FieldOfView/2)))
-        local offset=(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
+        local offset=height*.078*(1-magnify)+(zoom-1.5)*2*math.max(0,1.11-height/2)*magnify
         local held=cam.CFrame*C(0,offset,-dist)*A(0,pi,0)
         local lift=ease((t-.45)/.55)
         leaf.CFrame=extracted:Lerp(held,lift)*A(0,0,.09*math.sin(pi*lift))
@@ -90,11 +106,23 @@ return function(room,files,L,cast,db)
             if dir==1 then db:read(active,index) end
             dir=0 elseif t==0 then
             dir=0 leaf=nil zoom=0
-            if pending then pick(active,pending) pending=nil end
+            if pending then
+                if type(pending)=="table" then pick(pending[1],pending[2]) else pick(active,pending) end
+                pending=nil
+            end
         end
     end
-    local function openFolder(i)
-        if camera and not leaf and dir==0 and sheets[i] then pick(i,1) end
+    local function openFolder(i,j)
+        if i=="close" then
+            if leaf and dir==0 then putAway() end
+            return
+        elseif i=="next" then advance() return end
+        if camera and not leaf and dir==0 and sheets[i] then pick(i,j or 1) end
     end
-    return update,function() mouse:Disconnect() touch:Disconnect() end,function() return leaf~=nil end,openFolder
+    return update,function() mouse:Disconnect() touch:Disconnect() end,function()
+        if not leaf then return false end
+        if dir~=0 or target~=0 then return "moving" end
+        if index<#sheets[active] or active==1 then return "next" end
+        return "last"
+    end,openFolder
 end

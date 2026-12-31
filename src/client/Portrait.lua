@@ -12,7 +12,7 @@ end
 local function project(p,cam,photo)
     if p.CFrame.LookVector:Dot(cam.CFrame.LookVector)>-.9999 then return end
     local a=corner(cam,p,66,189)
-    local b=corner(cam,p,734,447)
+    local b=corner(cam,p,734,563)
     local w,h=b.X-a.X,b.Y-a.Y
     if a.Z<=0 or w<20 or h<10 or b.Y<0 or a.Y>cam.ViewportSize.Y then return end
     photo.Position=UDim2.fromOffset(a.X,a.Y)

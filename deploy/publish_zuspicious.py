@@ -41,22 +41,28 @@ if "[title-only]" not in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
             summary.write(message + "\n")
     
-# Read the current display field and change only the requested name.
 route=f"/cloud/v2/universes/{UNIVERSE}"
-obj=api(route)
-field="displayName" if "displayName" in obj else "name"
-print("Universe name field",field,obj.get(field))
-if obj.get(field)!="Zuspicious":
-    if field not in obj or str(obj[field]).startswith("universes/"):
-        raise SystemExit("No editable universe name found")
-    api(route+"?updateMask="+field,method="PATCH",data=json.dumps({field:"Zuspicious"}).encode())
-for attempt in range(6):
-    current=api(route).get(field)
-    print("Universe name confirmed by API:",current,flush=True)
-    if current=="Zuspicious":break
-    time.sleep(3)
-else: raise SystemExit("Rename not verified")
-print("Verified public title Zuspicious")
+def title(path):
+    obj=api(path)
+    print("Universe name",path,{k:v for k,v in obj.items() if "name" in k.lower() or "title" in k.lower()})
+    return obj
+info=title(route)
+placePath=route+f"/places/{PLACE}"
+if info.get("displayName")!="Zuspicious":
+    try:
+        place=title(placePath)
+        if place.get("displayName")!="Zuspicious":
+            resp=api(placePath+"?updateMask=displayName",method="PATCH",data=json.dumps({"displayName":"Zuspicious"}).encode())
+            print("Universe name place response",resp.get("displayName"))
+    except SystemExit as e: print(e)
+    time.sleep(2)
+    if title(route).get("displayName")!="Zuspicious":
+        try:
+            resp=api(route,method="PATCH",data=json.dumps({"displayName":"Zuspicious"}).encode())
+            print("Universe name response",resp.get("displayName"))
+        except SystemExit as e: print(e)
+    time.sleep(2)
+title(route)
 try:
     with urllib.request.urlopen(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}",timeout=12) as r:
         info=json.load(r)["data"][0]

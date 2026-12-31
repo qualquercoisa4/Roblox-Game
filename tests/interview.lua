@@ -19,14 +19,14 @@ require=function(k)
  elseif k=="Print" then return new end
  return dofile("src/client/"..k..".lua")
 end
-local a={pose=new}
+local a={pose=new,model={Head={Position=obj}}}
 local update=require("Interview")({}, {}, {a,a,a}, function(x,y)return x end)
 local camera={ViewportSize={X=390,Y=844},WorldToViewportPoint=new}
 local function frames(n)for i=1,n do update(1/30,camera,i/30,new,false) end end
 local function click(i)assert(btn[i].Visible,i) btn[i].Activated.f() frames(2) end
 frames(1) click(1) frames(185)
 for i=1,3 do
- click(i+3) frames(14) click(2) click(i+3) frames(14) click(3) frames(270)
+ click(i+3) frames(14) click(2) click(i+3) frames(14) click(3) frames(320)
  for j=7,10 do click(j) frames(140) assert(labels[1].Text~="") end
  click(2)
 end

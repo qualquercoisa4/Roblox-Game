@@ -150,8 +150,8 @@ connection=Run.RenderStepped:Connect(function(dt)
     end
     if pose and not away then pose(time,k) end
     local portrait=w/h<1.19
-    menu.Size=UDim2.fromOffset(math.min(portrait and w*.83 or w*.44,580),math.min(portrait and h*.26 or h*.54,340))
-    menu.Position=UDim2.fromScale(portrait and .5 or .265,portrait and .182 or .5)
+    menu.Size=UDim2.fromOffset(math.min(portrait and w*.83 or w*.44,580),math.min(portrait and h*.21 or h*.54,340))
+    menu.Position=UDim2.fromScale(portrait and .5 or .265,portrait and .154 or .5)
     grad.Rotation=portrait and 90 or 0
     menu.Visible=t<.36
     local out=Shot.ease(0,.36,t)

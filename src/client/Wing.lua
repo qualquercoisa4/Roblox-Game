@@ -31,10 +31,10 @@ return function(room)
     block(C(20,-.16,10),20,.3,40,"373538",Enum.Material.Slate)
     block(C(20,10,10),20,.25,40,"171f22")
     local function chair(cf)
-        block(cf*C(0,1.39,0),2.85,.26,2.1,"573e32")
-        block(cf*C(0,2.62,.95),2.8,2.3,.18,"724932")
+        block(cf*C(0,1.39,.32),2.85,.26,1.44,"573e32")
+        block(cf*C(0,2.62,1.02),2.8,2.3,.18,"724932")
         for x=-1,1,2 do
-            for z=-1,1,2 do block(cf*C(x,.7,.78*z),.14,1.4,.14,"242629") end
+            for z=-1,1,2 do block(cf*C(x,.7,.32+.58*z),.14,1.4,.14,"242629") end
         end
     end
     local function light(pos,color,power,range)
@@ -54,13 +54,13 @@ return function(room)
     light(V(20,8,10),"a4c6e1",1.3,12)
     block(C(20,3,20),6,.23,3,"4b4640",Enum.Material.Wood)
     for i=-1,1,2 do block(C(20+i*2.6,1.5,20),.22,3,2.8,"252326") end
-    chair(C(20,0,17.3)*A(0,math.pi,0))
-    chair(C(20,0,22.7))
+    chair(C(20,0,15.14)*A(0,math.pi,0))
+    chair(C(20,0,24.86))
     block(C(20,5.5,29.7),10,4,.18,"142026",Enum.Material.Glass)
     S.rod(room,V(20,10,20),V(20,7.3,20),.07,"171818")
     S.oval(room,C(20,7.3,20),3,.43,3,"1c2327")
     local lamp,bulb=light(V(20,7,20),"ffe2aa",4.1,12)
     return function(a,b,on)
-        enter(a) onward(b) lamp.Enabled=on bulb.Transparency=on and 0 or 1
+        enter(a) onward(-b) lamp.Enabled=on bulb.Transparency=on and 0 or 1
     end
 end

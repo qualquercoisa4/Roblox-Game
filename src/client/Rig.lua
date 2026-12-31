@@ -14,6 +14,24 @@ return function(model,id)
     end
     local height=modern and hum.HipHeight+root.Size.Y/2 or 3
     if height<2 then height=3 end
+    -- Calibrate from the thigh bounds of this avatar, including scaled bundles.
+    -- Both sets use seat tops at 1.52. Do this once so a bouncing knee cannot
+    -- continuously lift the entire actor.
+    local seatedHeight=3.03
+    local thigh=model:FindFirstChild("RightUpperLeg") or model:FindFirstChild("Right Leg")
+    if thigh then
+        local neutral={}
+        for _,side in ipairs({"Left","Right"}) do
+            neutral[side.."Hip"]=A(math.pi/2,0,0)
+            neutral[side.."Knee"]=A(-math.pi/2,0,0)
+        end
+        solve(C(),neutral)
+        local function bottom(b)
+            local f,v=b.CFrame,b.Size
+            return f.Y-.5*(math.abs(f.RightVector.Y)*v.X+math.abs(f.UpVector.Y)*v.Y+math.abs(f.LookVector.Y)*v.Z)
+        end
+        seatedHeight=1.55-math.min(bottom(thigh),bottom(model:FindFirstChild("LowerTorso") or model.Torso))
+    end
     local face=model.Head:FindFirstChildOfClass("FaceControls")
     local function express(t,shock,talk)
         if not face then return end
@@ -26,12 +44,12 @@ return function(model,id)
         face.JawDrop=math.min(1,shock+.32*talk*math.abs(sin(t*12)))
     end
     return function(base,t,sit,walk,shock,study,talk)
-        local phase=t*9
+        local phase=t*(8.65+.32*id)+id*1.28
         local breath=sin(t*2.3+id)
         local nervous=id==3 and sit or 0
         local bounce=nervous*(1+sin(t*16))*.5
-        local lean=(id==2 and -.12 or -.04)*sit-.15*study+.19*shock
-        local rise=height+(2.48-height)*sit+.08*walk*math.abs(sin(phase))+.19*shock+.018*breath
+        local lean=({[0]=-.04,-.13,.015,-.085})[id]*sit-.15*study+.19*shock
+        local rise=height+(seatedHeight-height)*sit+.08*walk*math.abs(sin(phase))+.19*shock+.018*breath*(1-sit)
         local origin=base*C(0,rise,0)*A(modern and 0 or .2*lean,.055*sin(phase)*walk,0)
         bend("Waist",lean+.024*breath,.055*sin(t*1.5)*nervous,0)
         bend("Neck",-.22*study+.18*shock+.04*breath+.065*talk*sin(t*13)-(id==1 and .12 or 0),
@@ -41,12 +59,13 @@ return function(model,id)
             local stride=s*sin(phase)*walk
             local knee=s<0 and bounce*.24 or 0
             local cross=s>0 and study or 0
-            bend(side.."Hip",1.52*sit+.54*stride+knee+.24*cross,-.46*cross,s*.07*sit)
+            bend(side.."Hip",1.575*sit+.54*stride+knee+.24*cross,-.46*cross,s*.07*sit)
             bend(side.."Knee",-1.5*sit-.55*math.max(0,cos(phase)*s)*walk-knee*.6,0,0)
             bend(side.."Ankle",knee*.7,0,0)
             local reading=s<0 and .27+.075*cos(t*6) or .39
-            local arm=.34*sit+study*(modern and reading or 1.1)-.53*stride+.62*shock+.08*talk*sin(t*4)
-            bend(side.."Shoulder",arm,-.28*s*study,s*(.07+.31*shock+.025*breath))
+            local rest=({[0]=.34,.48,.24,.41})[id]+s*.045*sin(t*1.75+id)
+            local arm=rest*sit+study*(modern and reading or 1.1)-.53*stride+.62*shock+.08*talk*sin(t*4)
+            bend(side.."Shoulder",arm,-.52*s*study-.18*s*sit*(1-study),-s*(.07+.31*shock+.025*breath))
             bend(side.."Elbow",.58*sit+(s<0 and 1.37 or .71)*study+.18*walk+.48*shock+.1*breath*sit,0,0)
         end
         solve(origin,angles)

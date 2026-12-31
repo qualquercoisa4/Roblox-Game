@@ -1,7 +1,7 @@
 -- Numerical sagittal-plane test. The production solver receives mock R6/R15
 -- pivots; compare world coordinates instead of only counting pose calls.
 local function frame(y,z,a)
-    local f={y=y,z=z,a=a,Position={y=y,z=z}}
+    local f={Y=y,RightVector={Y=0},UpVector={Y=math.cos(a)},LookVector={Y=math.sin(a)},y=y,z=z,a=a,Position={y=y,z=z}}
     return setmetatable(f,{
         __index=function(_,k)
             if k=="Rotation" then return frame(0,0,a) end
@@ -27,7 +27,7 @@ local function fixture(mode)
         FindFirstChild=function(self,k)return self[k] end,
         FindFirstChildOfClass=function()return {RigType=mode==6 and 6 or 15,HipHeight=2} end}
     local function add(k,name,parent)
-        local v={Name=name,Parent=parent or model,Size={Y=2},FindFirstChildOfClass=function()end,
+        local v={Name=name,Parent=parent or model,Size={X=1,Y=2,Z=1},FindFirstChildOfClass=function()end,
             IsA=function(_,q)return q==k or (q=="JointInstance" and k=="Motor6D") end}
         set[#set+1]=v return v
     end
@@ -53,6 +53,8 @@ local function fixture(mode)
     joint("Neck",torso,part("Head"),1,-.5)
     for _,s in ipairs({"Right","Left"}) do
         local arm,leg=part(s.."Arm"),part(s.."Leg")
+        model[s.."UpperLeg"]=leg
+        leg.Size.Y=1
         joint(s.."Shoulder",torso,arm,.8,.5)
         joint(s.."Hip",torso,leg,-1,.5)
         if mode~=6 then
@@ -68,12 +70,15 @@ for _,mode in ipairs({6,15,"constraints","attachments"}) do
     local function at(t,s,w,j,r)pose(CFrame.new(),t,s,w,j,r,0) end
     at(0,1,0,0,1)
     local reading=m.RightArm.CFrame
+    local thigh=m.LeftLeg.CFrame
+    local bottom=thigh.Y-(math.abs(thigh.UpVector.Y)+math.abs(thigh.LookVector.Y))/2
+    assert(bottom>=1.52,"seat penetration")
     assert(m.RightLeg.CFrame.z<-.4)
     at(0,0,0,0,0)
     local head=m.Head.CFrame
     assert(math.abs(m.RightArm.CFrame.z-reading.z)>.14)
     assert(math.abs(m.RightLeg.CFrame.z)<.01)
-    at(.17,0,1,0,0)
+    at((math.pi*1.5-3*1.28)/(8.65+.32*3),0,1,0,0)
     assert(math.abs(m.LeftLeg.CFrame.z-m.RightLeg.CFrame.z)>.4)
     at(0,0,0,1,0)
     assert(m.Head.CFrame.y>head.y+.12)

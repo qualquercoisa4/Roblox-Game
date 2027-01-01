@@ -14,7 +14,10 @@ Enum={NormalId={},SurfaceGuiSizingMode={},AutomaticSize={},ScrollingDirection={}
 task={spawn=new}
 local btn,labels={},{}
 Instance={new=function(t)
- local b=setmetatable({Activated={Connect=function(self,f)self.f=f end}},{__index=obj})
+ local b=setmetatable({Activated={Connect=function(self,f)self.f=f end}},{__index=obj,__newindex=function(o,k,v)
+  assert(not (t=="TextLabel" and k=="AutoButtonColor"),k.." is not a TextLabel property")
+  rawset(o,k,v)
+ end})
  if t=="TextButton" then table.insert(btn,b) elseif t=="TextLabel" then table.insert(labels,b) end
  return b
 end}

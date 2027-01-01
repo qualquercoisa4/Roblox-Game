@@ -65,7 +65,7 @@ play.Rotation=-2
 place(node("Frame",play,4,"8b3227"),.045,.5,.09,1)
 place(node("Frame",play,4,"493121"),.55,.1,.84,.025)
 place(node("Frame",play,4,"493121"),.55,.9,.84,.025)
-place(label(play,5,L("JOGAR   →","PLAY   →"),Enum.Font.GothamBlack,"25190f",24),.54,.5,.78,.55)
+local playText=place(label(play,5,L("JOGAR   →","PLAY   →"),Enum.Font.GothamBlack,"25190f",24),.54,.5,.78,.55)
 local zoom=Instance.new("UIScale",play)
 local function hover(on)
     game:GetService("TweenService"):Create(zoom,TweenInfo.new(.16),{Scale=on and 1.07 or 1}):Play()
@@ -94,42 +94,85 @@ local loaded=false
 local alive=true
 local loading=place(label(menu,4,L("PREPARANDO O CASO…","PREPARING THE CASE…"),code,"f4e0bd",18),.5,.79,.84,.15)
 play.Visible=false
-local function prepare(job)
-    task.spawn(function()
-        while alive do
-            local ok,err=pcall(job)
-            if ok then return end
-            warn(err)
-            task.wait(3)
-        end
-    end)
-end
-prepare(function()
-    local ok,model=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end)
-    if not ok then model=build(room,0) end
-    if not alive then model:Destroy() return end
-    local okRig,actor=pcall(createActor,room,model)
-    if not okRig then
-        warn(actor)
-        model:Destroy()
-        actor=createActor(room,build(room,0))
+local caseGui
+local mentorRequested=false
+local preparing,failed=false,false
+local playerGui=gui.Parent
+local startup=require(script:WaitForChild("Startup"))
+local function begin()
+    if preparing or loaded or not alive then return end
+    preparing=true failed=false
+    loading.Text=L("PREPARANDO O CASO…","PREPARING THE CASE…")
+    loading.Visible=true
+    local jobs={}
+    local function add(name,job,accept,optional)
+        jobs[#jobs+1]={name=name,job=job,accept=accept,optional=optional}
     end
-    pose=actor
-end)
-prepare(function() local m=build(room,4) cast.mentor=m.photo m.model:Destroy() end)
-for i=1,3 do
-    prepare(function() cast[i]=build(room,i) end)
+    if not pose then
+        add("detetive",function(stage,basic)
+            local model
+            if basic then model=build(stage,0)
+            else model=Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end
+            model.Parent=stage
+            return createActor(stage,model)
+        end,function(actor) pose=actor end)
+    end
+    for i=1,3 do
+        if not cast[i] then
+            add("suspeito "..i,function(stage,basic) return build(stage,i,basic) end,
+                function(actor) cast[i]=actor end)
+        end
+    end
+    -- The mentor portrait is cosmetic. A failed catalog request cannot block Play.
+    if not mentorRequested then
+        mentorRequested=true
+        add("Torres",function(stage,basic)
+            local m=build(stage,4,basic)
+            m.model:Destroy()
+            return m.photo
+        end,function(photo) cast.mentor=photo end,true)
+    end
+    startup(jobs,function()
+        if not alive then return end
+        local stage=Instance.new("Folder")
+        stage.Name="Case" stage.Parent=room
+        local screen=Instance.new("ScreenGui")
+        screen.Name="ZuspiciousCase"
+        screen.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+        screen.IgnoreGuiInset=true screen.ResetOnSpawn=false screen.DisplayOrder=40
+        local ok,err=xpcall(function()
+            local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
+            read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(stage,files,L,cast,db)
+            scene=require(script:WaitForChild("Interview"))(screen,stage,cast,L,db,openFolder)
+        end,debug.traceback)
+        preparing=false
+        if ok then
+            caseGui=screen
+            screen.Parent=playerGui
+            loading.Visible=false loaded=true
+            playText.Text=L("JOGAR   →","PLAY   →")
+        else
+            warn("Zuspicious case initialization:",err)
+            if disconnect then disconnect() end
+            stage:Destroy() screen:Destroy()
+            scene,read,disconnect,busy,openFolder=nil,nil,nil,nil,nil
+            failed=true
+        end
+    end,function(name,err)
+        if not alive then return end
+        warn("Zuspicious startup:",name,err)
+        preparing=false failed=true
+    end,function(name)
+        local stage=Instance.new("Folder")
+        stage.Name=name stage.Parent=room
+        return stage
+    end,function() return alive end)
 end
-task.spawn(function()
-    while alive and not (pose and cast.mentor and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
-    if not alive then return end
-    local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
-    read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(room,files,L,cast,db)
-    scene=require(script:WaitForChild("Interview"))(gui,room,cast,L,db,openFolder)
-    loading.Visible=false loaded=true
-end)
+begin()
 play.Activated:Connect(function()
-    if not started and play.Visible then started=true end
+    if started or not play.Visible then return end
+    if loaded then started=true
+    elseif failed then begin() end
 end)
 local connection
 connection=Run.RenderStepped:Connect(function(dt)
@@ -166,13 +209,23 @@ connection=Run.RenderStepped:Connect(function(dt)
     end
     mask.BackgroundTransparency=Shot.ease(.06,.61,time)
     mask.Visible=time<.61
-    play.Visible=loaded
+    play.Visible=loaded or failed
+    if failed then
+        playText.Text=L("TENTAR DE NOVO","TRY AGAIN")
+        loading.Text=L("Não foi possível carregar o caso.","Could not load the case.")
+        loading.Position=UDim2.fromScale(.5,.62)
+        loading.Size=UDim2.fromScale(.88,.12)
+    elseif preparing then
+        loading.Position=UDim2.fromScale(.5,.79)
+        loading.Size=UDim2.fromScale(.84,.15)
+    end
 
 end)
 gui.Destroying:Connect(function()
     alive=false
     if disconnect then disconnect() end
     connection:Disconnect()
+    if caseGui then caseGui:Destroy() end
     room:Destroy() tone:Destroy() bloom:Destroy()
 end)
 

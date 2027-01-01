@@ -30,29 +30,29 @@ local function portrait(m)
     view.Visible=false
     return view
 end
-return function(room,i)
+return function(room,i,basic)
     local spec=specs[i]
     local d=Instance.new("HumanoidDescription")
     if not spec then return build(d) end
     d.HeightScale=spec[5]
     d.WidthScale=spec[6] d.DepthScale=spec[6]
     d.BodyTypeScale=spec[10] d.ProportionScale=spec[7] d.HeadScale=.96
-    d.Head=spec[8]
-    d.HairAccessory=tostring(spec[4])
+    d.Head=basic and 0 or spec[8]
+    if not basic then d.HairAccessory=tostring(spec[4]) end
     for n,key in ipairs({"Torso","RightArm","LeftArm","LeftLeg","RightLeg"}) do
-        d[key]=spec[3][n]
+        if not basic then d[key]=spec[3][n] end
     end
     for _,name in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg"}) do
         d[name.."Color"]=Color3.fromHex(spec[2])
     end
     local wardrobe=require(script.Parent.Wardrobe)
     wardrobe.describe(d,i)
-    local brows=pcall(function()
+    local brows=not basic and pcall(function()
         d:SetAccessories({{AssetId=spec[9],AccessoryType=Enum.AccessoryType.Eyebrow,Order=1,IsLayered=true}},false)
     end)
     local ok,m=pcall(build,d)
     if not ok and brows then
-        d:SetAccessories({},false)
+        pcall(function() d:SetAccessories({},false) end)
         ok,m=pcall(build,d)
     end
     local function hasHair()
@@ -61,12 +61,12 @@ return function(room,i)
         end
         return false
     end
-    for _,hair in ipairs(i==1 and {376548738,295456068} or {376548738,9243992729}) do
+    for _,hair in ipairs(basic and {} or i==1 and {376548738,295456068} or {376548738,9243992729}) do
         if ok and hasHair() then break end
         if ok then m:Destroy() end
         warn("Retrying hair",spec[1],hair)
         d.HairAccessory=tostring(hair)
-        d:SetAccessories({},false)
+        pcall(function() d:SetAccessories({},false) end)
         ok,m=pcall(build,d)
     end
     if not ok then

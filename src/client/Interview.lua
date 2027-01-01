@@ -59,7 +59,6 @@ return function(gui,room,cast,L,db,openFolder)
     local speech=widget(false,0,0,1,1)
     speech.BackgroundColor3=Color3.fromHex("121c20") speech.TextColor3=Color3.fromHex("fff1d4")
     speech.TextXAlignment=Enum.TextXAlignment.Left speech.Font=Enum.Font.GothamMedium
-    speech.AutoButtonColor=false
     local speechPad=speech:FindFirstChildOfClass("UIPadding")
     speechPad.PaddingRight=UDim.new(0,33)
     local academy=require(script.Parent.Academy)(gui,cast,L,db,widget)

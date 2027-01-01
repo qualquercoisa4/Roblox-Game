@@ -23,7 +23,7 @@ return function(gui,cast,L,db,widget)
         if not msg then return end
         tip.Text="TORRES  •  "..msg
         if mode=="intro" or db.solved then
-            tip.Position=U(.62,.44) tip.Size=U(.66,.36)
+            tip.Position=U(portrait and .62 or .5,.44) tip.Size=U(portrait and .66 or .86,.36)
         else
             local y=mode=="wait" and .79 or .884
             tip.Position=U(.269,y) tip.Size=U(.51,.162)

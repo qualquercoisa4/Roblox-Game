@@ -62,9 +62,7 @@ return function(gui,room,cast,L,db,openFolder)
     local speechPad=speech:FindFirstChildOfClass("UIPadding")
     speechPad.PaddingRight=UDim.new(0,33)
     local hits,questions={},{}
-    local voice=Instance.new("Sound",gui)
-    voice.SoundId="rbxasset://sounds/electronicpingshort.wav"
-    voice.Volume=.16
+    local voice=require(script.Parent.Voice)(gui)
     local sigh=Instance.new("Sound",gui)
     sigh.SoundId="rbxassetid://9113585393" sigh.Volume=.26
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({sigh}) end) end)
@@ -118,10 +116,10 @@ return function(gui,room,cast,L,db,openFolder)
             local photo=proofAt(n)
             local visible
             if challenging then
-                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id
+                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id and not db.tried[challenging.row.id..photo.id]
                 q.Text=photo and photo.title or ""
             elseif opt then
-                visible=true
+                visible=not db.blocked[chosen] and (db.strain[chosen]<2 or opt.press)
                 q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs>0 and "!  " or "")..opt.row.q)
             end
@@ -171,6 +169,7 @@ return function(gui,room,cast,L,db,openFolder)
                 {3.65,V(20,0,11.3)},{4.65,V(23.6,0,13.3)},
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
+            db.blocked[chosen]=nil db.strain[chosen]=0
             list()
             say(({L("Eu cuido da recepção.","I work at the front desk."),L("Sou o vigia da noite.","I am the night guard."),L("Sou o gerente. Podemos ser breves?","I am the manager. Can we make this quick?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
@@ -179,8 +178,7 @@ return function(gui,room,cast,L,db,openFolder)
         if state~="desk" or not go.Visible then return end
         local p=db:nextPhoto()
         notebook:close()
-        if db.trust==0 then openFolder(1,1)
-        elseif p then openFolder(p.folder,p.page)
+        if p then openFolder(p.folder,p.page)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
@@ -192,7 +190,7 @@ return function(gui,room,cast,L,db,openFolder)
         elseif challenging then
             display(profiles[chosen][1].."  •  "..challenging.row.a)
             challenging=nil list()
-        elseif state=="wait" or (state=="talk" and db.trust==0) then switch("desk")
+        elseif state=="wait" then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
@@ -230,13 +228,12 @@ return function(gui,room,cast,L,db,openFolder)
                 challenging=nil
                 local proof=proofAt(n).id
                 if not db:challenge(opt.row,proof) then
-                    display(db.trust==0 and db:goal() or L("Essa prova não contradiz a fala. Você perdeu 1 ponto de confiança.","That evidence does not contradict the claim. You lost 1 trust point."))
-                    performance={emotion="firm",mouth=0,breath=0}
+                    pending={reaction=true}
+                    say(db:reply(opt.row,proof),{emotion="skeptical"})
                     list() return
                 end
                 opt.evidence=proof
             elseif opt.press then
-                if db.trust==0 then display(db:goal()) return end
                 challenging=opt
                 display(L("O que contradiz esta fala?  ","What contradicts this?  ").."“"..opt.row.a.."”")
                 list() return
@@ -253,6 +250,7 @@ return function(gui,room,cast,L,db,openFolder)
     local function finish()
         local opt=pending
         pending=nil
+        if opt.reaction then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
         list()
     end
@@ -271,6 +269,7 @@ return function(gui,room,cast,L,db,openFolder)
         return C(20,0,z)*A(0,yaw,0),0,fold
     end
     return function(dt,cam,time,pose,busy)
+        voice:update(dt)
         elapsed=elapsed+dt
         local w,h=cam.ViewportSize.X,cam.ViewportSize.Y
         if vw~=w or vh~=h then
@@ -288,15 +287,15 @@ return function(gui,room,cast,L,db,openFolder)
         local guide
         if not busy and (desk or wait) then guide=db:goal()
         elseif talk then
-            if db.solved or db.trust==0 then guide=db:goal()
-            elseif challenging then guide=L("Erro custa 1 ponto  •  Confiança ","Mistake costs 1 point  •  Trust ")..db.trust.."/2"
-            elseif not pending and choices[1] and choices[1].press then
-                guide=L("Sem contradição? Ouça outra pessoa.  •  Confiança ","No contradiction? Try another witness.  •  Trust ")..db.trust.."/2"
-            else guide=L("Contrarie com fotos ou anotações  •  Confiança ","Challenge with photos or notes  •  Trust ")..db.trust.."/2" end
+            if db.solved then guide=db:goal()
+            elseif db.blocked[chosen] then guide=L("Entrevista encerrada. Volte à sala de espera.","Interview over. Return to the waiting room.")
+            elseif db.strain[chosen]>=2 then guide=L("Apresente uma prova concreta ou volte mais tarde.","Show concrete evidence or return later.")
+            elseif challenging then guide=L("Escolha uma prova ou cancele.","Choose evidence or cancel.")
+            else guide=L("Contrarie com fotos ou anotações.","Challenge with photos or notes.") end
         end
-        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.trust==0)
+        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.strain[chosen]>=2)
         local nextPhoto=db:nextPhoto()
-        go.Text=db.trust==0 and L("Rever foto","Review photo") or nextPhoto and
+        go.Text=nextPhoto and
             (L("Ver foto ","View photo ")..((nextPhoto.folder-1)*2+nextPhoto.page).." / 4  →") or L("Ver suspeitos  →","View suspects  →")
         go.Visible=desk and not busy
         for i,b in ipairs(folderButtons) do
@@ -306,7 +305,7 @@ return function(gui,room,cast,L,db,openFolder)
         place(back,talk and layout.returnBtn or layout.back)
         back.Visible=wait or file or talk or reading=="next" or reading=="last"
         back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or
-            (wait or (talk and db.trust==0)) and L("← Mesa","← Desk") or L("← Voltar","← Back")
+            wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
         confirm.Visible=(file and e>.34) or reading=="next"
         confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
         if reading=="last" then
@@ -318,8 +317,7 @@ return function(gui,room,cast,L,db,openFolder)
         empty.Visible=talk and #choices==0 and not pending
         if empty.Visible then
             empty.Text=db.solved and (L("CASO ENCERRADO  •  Hotel Íris","CASE CLOSED  •  Hotel Iris")..
-                "\n"..L("A escala identifica Lia. A fita registra o acesso às 23h20. O livro foi encontrado sob as toalhas.","The roster identifies Lia. The reader logged entry at 23:20. The book was under the towels.")..
-                "\n"..L("Contradições sem prova   ","Unsupported challenges   ")..db.errors) or db:goal()
+                "\n"..L("Lia escondeu o livro para preservar a prova. A via carbono mostra quem recebeu os R$ 180.","Lia hid the book to preserve evidence. The carbon copy identifies who received the money.")) or db:goal()
         end
         if not talk then
             more.Visible=false
@@ -328,7 +326,7 @@ return function(gui,room,cast,L,db,openFolder)
         bang.Visible=talk and unlocked
         for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
-        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72) or 0,talk or (walk and e>=9.15))
+        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or 0,talk or (walk and e>=9.15))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
@@ -382,10 +380,8 @@ return function(gui,room,cast,L,db,openFolder)
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            if performance.beep then
-                voice.PlaybackSpeed=({1.82,1.04,1.43})[chosen]+.09*math.sin(line.shown)
-                voice.TimePosition=0 voice:Play()
-            elseif performance.mouth==0 then voice:Stop() end
+            if skip then voice:Stop() end
+            for n=1,performance.voices do voice:emit(chosen) end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then
                 line=nil

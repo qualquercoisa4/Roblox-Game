@@ -11,11 +11,13 @@ for _,pt in ipairs({true,false}) do
     for _,p in ipairs(db.photos) do db:read(p.folder,p.page) end
     assert(#db.notes[4]==4 and not db:nextPhoto())
     db:answer(by.door,false)
-    assert(not db:challenge(by.door,"cover") and db.trust==2)
-    for n=1,2 do assert(not db:challenge(by.door,"early")) end
-    assert(db.trust==0 and not db:challenge(by.door,"late"))
+    assert(not db:challenge(by.door,"cover") and db.strain[2]==0)
+    assert(not db:challenge(by.door,"early"))
+    assert(not db:challenge(by.door,"early") and db.strain[2]==1)
+    assert(not db:challenge(by.door,"before"))
+    assert(db.strain[2]==2 and db.strain[1]==0)
     db:read(1,1)
-    assert(db.trust==1 and db.errors==2 and #db.notes[4]==4)
+    assert(db.strain[2]==2 and #db.notes[4]==4)
     local challenges=0
     for n=1,20 do
         local options={}
@@ -46,7 +48,19 @@ for _,pt in ipairs({true,false}) do
         db:answer(r,o.press,r.proof)
         if db.solved then break end
     end
-    assert(db.solved and challenges==4 and db.known.cover and db.known.slip and db.known.list)
+    assert(db.solved and challenges==5 and db.known.copy and db.known.cover and db.known.slip and db.known.list)
  end
  print(pt and "PT" or "EN","100 routes passed")
 end
+local function L(a,b)return a end
+local rows=dofile("src/client/Lines.lua")(L)
+local db=dofile("src/client/Investigation.lua")(L,rows,dofile("src/client/Case.lua")(L))
+for _,p in ipairs(db.photos)do db:read(p.folder,p.page) end
+for _,r in ipairs(rows) do
+ if r.id=="door" then
+  db:answer(r,false)
+  for _,k in ipairs({"early","before","after"})do assert(not db:challenge(r,k)) end
+  assert(db.blocked[2] and not db:challenge(r,"late") and not db.blocked[1])
+ end
+end
+print("Refusal isolated to witness OK")

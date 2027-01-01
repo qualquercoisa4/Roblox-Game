@@ -15,7 +15,12 @@ return function(L)
         L("Confundi os dias. Era o 17. Ficou preso à minha blusa o tempo todo.","Wrong day. It was 17. It stayed pinned to my blouse the entire time."))
     add("exit",1,{"badge+","door+"},L("Saída","Exit"),L("Por onde saiu?","Which way did you leave?"),
         L("Pela frente. Meu crachá não abriu a porta de serviço essa noite.","Out front. My badge never opened the service door tonight."),"firm","slip",
-        L("…Eu levei o livro pela porta de serviço. Está sob as toalhas. Fiquei com o dinheiro do 302.","…I took the book through the service door. It’s under the towels. I kept the cash from 302."))
+        L("Abri, sim. Procurem sob as toalhas. Ele mandou arrancar a folha do 302… escondi o livro inteiro.","Yes, I opened it. Look under the towels. He told me to tear out the page for 302… I hid the whole book."))
+    add("copy",2,{"exit+"},L("Via carbono","Carbon copy"),L("Mostre a página do 302.","Show the page for 302."),
+        L("Achei o livro no carrinho. A folha de cima sumiu… mas ficou a segunda via. Olhe quem recebeu o envelope.","Found the book in the cart. The top sheet is missing… but the carbon copy remains. Look who received the envelope."),"startled",nil,nil,"copy")
+    add("bag",3,{"cash","exit+"},L("Envelope","Envelope"),L("Quem recolheu o dinheiro do 302?","Who collected the cash from 302?"),
+        L("A Lia guardou tudo. Não recebi nenhum envelope dela hoje.","Lia kept it all. I never received an envelope from her today."),"firm","copy",
+        L("A segunda via… Eu assinei. Tirei os 180 e pedi que ela destruísse a folha. Quando o livro sumiu, achei que tinha conseguido.","The carbon copy… I signed it. I took the 180 and told her to destroy the page. When the book vanished I thought she had."))
     add("door",2,{},L("Porta","Door"),L("Como foi a ronda?","How was the patrol?"),
         L("Tranquei a porta de serviço às 23h15. Ela ficou fechada até meia-noite.","I locked the service door at 23:15. It stayed shut until midnight."),"firm","late",
         L("A porta abriu uma vez. Desliguei o alarme para descansar. O leitor ainda imprime os acessos.","It opened once. I silenced the alarm for a nap. The reader still prints access logs."))

@@ -859,9 +859,7 @@ return function(gui,room,cast,L,db,openFolder)
     local speechPad=speech:FindFirstChildOfClass("UIPadding")
     speechPad.PaddingRight=UDim.new(0,33)
     local hits,questions={},{}
-    local voice=Instance.new("Sound",gui)
-    voice.SoundId="rbxasset://sounds/electronicpingshort.wav"
-    voice.Volume=.16
+    local voice=require(script.Parent.Voice)(gui)
     local sigh=Instance.new("Sound",gui)
     sigh.SoundId="rbxassetid://9113585393" sigh.Volume=.26
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({sigh}) end) end)
@@ -915,10 +913,10 @@ return function(gui,room,cast,L,db,openFolder)
             local photo=proofAt(n)
             local visible
             if challenging then
-                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id
+                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id and not db.tried[challenging.row.id..photo.id]
                 q.Text=photo and photo.title or ""
             elseif opt then
-                visible=true
+                visible=not db.blocked[chosen] and (db.strain[chosen]&lt;2 or opt.press)
                 q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs&gt;0 and "!  " or "")..opt.row.q)
             end
@@ -968,6 +966,7 @@ return function(gui,room,cast,L,db,openFolder)
                 {3.65,V(20,0,11.3)},{4.65,V(23.6,0,13.3)},
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
         elseif state=="talk" then
+            db.blocked[chosen]=nil db.strain[chosen]=0
             list()
             say(({L("Eu cuido da recepção.","I work at the front desk."),L("Sou o vigia da noite.","I am the night guard."),L("Sou o gerente. Podemos ser breves?","I am the manager. Can we make this quick?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
@@ -976,8 +975,7 @@ return function(gui,room,cast,L,db,openFolder)
         if state~="desk" or not go.Visible then return end
         local p=db:nextPhoto()
         notebook:close()
-        if db.trust==0 then openFolder(1,1)
-        elseif p then openFolder(p.folder,p.page)
+        if p then openFolder(p.folder,p.page)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
@@ -989,7 +987,7 @@ return function(gui,room,cast,L,db,openFolder)
         elseif challenging then
             display(profiles[chosen][1].."  •  "..challenging.row.a)
             challenging=nil list()
-        elseif state=="wait" or (state=="talk" and db.trust==0) then switch("desk")
+        elseif state=="wait" then switch("desk")
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
@@ -1027,13 +1025,12 @@ return function(gui,room,cast,L,db,openFolder)
                 challenging=nil
                 local proof=proofAt(n).id
                 if not db:challenge(opt.row,proof) then
-                    display(db.trust==0 and db:goal() or L("Essa prova não contradiz a fala. Você perdeu 1 ponto de confiança.","That evidence does not contradict the claim. You lost 1 trust point."))
-                    performance={emotion="firm",mouth=0,breath=0}
+                    pending={reaction=true}
+                    say(db:reply(opt.row,proof),{emotion="skeptical"})
                     list() return
                 end
                 opt.evidence=proof
             elseif opt.press then
-                if db.trust==0 then display(db:goal()) return end
                 challenging=opt
                 display(L("O que contradiz esta fala?  ","What contradicts this?  ").."“"..opt.row.a.."”")
                 list() return
@@ -1050,6 +1047,7 @@ return function(gui,room,cast,L,db,openFolder)
     local function finish()
         local opt=pending
         pending=nil
+        if opt.reaction then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
         list()
     end
@@ -1068,6 +1066,7 @@ return function(gui,room,cast,L,db,openFolder)
         return C(20,0,z)*A(0,yaw,0),0,fold
     end
     return function(dt,cam,time,pose,busy)
+        voice:update(dt)
         elapsed=elapsed+dt
         local w,h=cam.ViewportSize.X,cam.ViewportSize.Y
         if vw~=w or vh~=h then
@@ -1085,15 +1084,15 @@ return function(gui,room,cast,L,db,openFolder)
         local guide
         if not busy and (desk or wait) then guide=db:goal()
         elseif talk then
-            if db.solved or db.trust==0 then guide=db:goal()
-            elseif challenging then guide=L("Erro custa 1 ponto  •  Confiança ","Mistake costs 1 point  •  Trust ")..db.trust.."/2"
-            elseif not pending and choices[1] and choices[1].press then
-                guide=L("Sem contradição? Ouça outra pessoa.  •  Confiança ","No contradiction? Try another witness.  •  Trust ")..db.trust.."/2"
-            else guide=L("Contrarie com fotos ou anotações  •  Confiança ","Challenge with photos or notes  •  Trust ")..db.trust.."/2" end
+            if db.solved then guide=db:goal()
+            elseif db.blocked[chosen] then guide=L("Entrevista encerrada. Volte à sala de espera.","Interview over. Return to the waiting room.")
+            elseif db.strain[chosen]&gt;=2 then guide=L("Apresente uma prova concreta ou volte mais tarde.","Show concrete evidence or return later.")
+            elseif challenging then guide=L("Escolha uma prova ou cancele.","Choose evidence or cancel.")
+            else guide=L("Contrarie com fotos ou anotações.","Challenge with photos or notes.") end
         end
-        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.trust==0)
+        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.strain[chosen]&gt;=2)
         local nextPhoto=db:nextPhoto()
-        go.Text=db.trust==0 and L("Rever foto","Review photo") or nextPhoto and
+        go.Text=nextPhoto and
             (L("Ver foto ","View photo ")..((nextPhoto.folder-1)*2+nextPhoto.page).." / 4  →") or L("Ver suspeitos  →","View suspects  →")
         go.Visible=desk and not busy
         for i,b in ipairs(folderButtons) do
@@ -1103,7 +1102,7 @@ return function(gui,room,cast,L,db,openFolder)
         place(back,talk and layout.returnBtn or layout.back)
         back.Visible=wait or file or talk or reading=="next" or reading=="last"
         back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or
-            (wait or (talk and db.trust==0)) and L("← Mesa","← Desk") or L("← Voltar","← Back")
+            wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
         confirm.Visible=(file and e&gt;.34) or reading=="next"
         confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
         if reading=="last" then
@@ -1115,8 +1114,7 @@ return function(gui,room,cast,L,db,openFolder)
         empty.Visible=talk and #choices==0 and not pending
         if empty.Visible then
             empty.Text=db.solved and (L("CASO ENCERRADO  •  Hotel Íris","CASE CLOSED  •  Hotel Iris")..
-                "\n"..L("A escala identifica Lia. A fita registra o acesso às 23h20. O livro foi encontrado sob as toalhas.","The roster identifies Lia. The reader logged entry at 23:20. The book was under the towels.")..
-                "\n"..L("Contradições sem prova   ","Unsupported challenges   ")..db.errors) or db:goal()
+                "\n"..L("Lia escondeu o livro para preservar a prova. A via carbono mostra quem recebeu os R$ 180.","Lia hid the book to preserve evidence. The carbon copy identifies who received the money.")) or db:goal()
         end
         if not talk then
             more.Visible=false
@@ -1125,7 +1123,7 @@ return function(gui,room,cast,L,db,openFolder)
         bang.Visible=talk and unlocked
         for _,tag in ipairs(labels) do tag.Visible=wait end
         for _,h in ipairs(hits) do h.Visible=wait end
-        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72) or 0,talk or (walk and e&gt;=9.15))
+        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or 0,talk or (walk and e&gt;=9.15))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
@@ -1179,10 +1177,8 @@ return function(gui,room,cast,L,db,openFolder)
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            if performance.beep then
-                voice.PlaybackSpeed=({1.82,1.04,1.43})[chosen]+.09*math.sin(line.shown)
-                voice.TimePosition=0 voice:Play()
-            elseif performance.mouth==0 then voice:Stop() end
+            if skip then voice:Stop() end
+            for n=1,performance.voices do voice:emit(chosen) end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then
                 line=nil
@@ -1245,7 +1241,12 @@ end
         L("Confundi os dias. Era o 17. Ficou preso à minha blusa o tempo todo.","Wrong day. It was 17. It stayed pinned to my blouse the entire time."))
     add("exit",1,{"badge+","door+"},L("Saída","Exit"),L("Por onde saiu?","Which way did you leave?"),
         L("Pela frente. Meu crachá não abriu a porta de serviço essa noite.","Out front. My badge never opened the service door tonight."),"firm","slip",
-        L("…Eu levei o livro pela porta de serviço. Está sob as toalhas. Fiquei com o dinheiro do 302.","…I took the book through the service door. It’s under the towels. I kept the cash from 302."))
+        L("Abri, sim. Procurem sob as toalhas. Ele mandou arrancar a folha do 302… escondi o livro inteiro.","Yes, I opened it. Look under the towels. He told me to tear out the page for 302… I hid the whole book."))
+    add("copy",2,{"exit+"},L("Via carbono","Carbon copy"),L("Mostre a página do 302.","Show the page for 302."),
+        L("Achei o livro no carrinho. A folha de cima sumiu… mas ficou a segunda via. Olhe quem recebeu o envelope.","Found the book in the cart. The top sheet is missing… but the carbon copy remains. Look who received the envelope."),"startled",nil,nil,"copy")
+    add("bag",3,{"cash","exit+"},L("Envelope","Envelope"),L("Quem recolheu o dinheiro do 302?","Who collected the cash from 302?"),
+        L("A Lia guardou tudo. Não recebi nenhum envelope dela hoje.","Lia kept it all. I never received an envelope from her today."),"firm","copy",
+        L("A segunda via… Eu assinei. Tirei os 180 e pedi que ela destruísse a folha. Quando o livro sumiu, achei que tinha conseguido.","The carbon copy… I signed it. I took the 180 and told her to destroy the page. When the book vanished I thought she had."))
     add("door",2,{},L("Porta","Door"),L("Como foi a ronda?","How was the patrol?"),
         L("Tranquei a porta de serviço às 23h15. Ela ficou fechada até meia-noite.","I locked the service door at 23:15. It stayed shut until midnight."),"firm","late",
         L("A porta abriu uma vez. Desliguei o alarme para descansar. O leitor ainda imprime os acessos.","It opened once. I silenced the alarm for a nap. The reader still prints access logs."))
@@ -1650,6 +1651,7 @@ return function(model,id)
         local v=values
         local target=moods[performance and performance.emotion or idle] or moods.calm
         for k,b in pairs(target) do v[k]=blend(v[k],b,5.3,dt) end
+        v.doubt=blend(v.doubt or 0,target==moods.skeptical and 1 or 0,9,dt)
         v.show=blend(v.show or 0,performance and performance.show and 1 or 0,6,dt)
         v.mouth=blend(v.mouth,performance and performance.mouth or 0,21,dt)
         v.emphasis=blend(v.emphasis,performance and performance.mouth or 0,5,dt)
@@ -1667,8 +1669,8 @@ return function(model,id)
                 write(side.."EyeUpperLidRaiser",shock+wide*v.brow)
                 write(side.."CheekRaiser",id==2 and .48*v.tension or .06)
                 write(side.."InnerBrowRaiser",v.brow*worry+shock*.5+(id==1 and .28 or 0))
-                write(side.."OuterBrowRaiser",shock*.93+doubt+((id==3 and not left) and v.brow*.57 or .03))
-                write(side.."BrowLowerer",v.tension*(id==2 and (left and .12 or 1.15) or .55))
+                write(side.."OuterBrowRaiser",shock*.93+doubt+(left and v.doubt or 0)+((id==3 and not left) and v.brow*.57 or .03))
+                write(side.."BrowLowerer",(left and -v.doubt or .6*v.doubt)+v.tension*(id==2 and (left and .12 or 1.15) or .55))
                 write(side.."LipCornerDown",(id==1 and .86 or .39)*v.brow+.16*v.tension)
             end
             write("EyesLookDown",.72*v.breath+.14*v.brow)
@@ -1688,7 +1690,7 @@ end
           <Properties>
             <string name="Name">Investigation</string>
             <ProtectedString name="Source">return function(L,rows,docs)
-    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,trust=2,errors=0,photos={},solved=false}
+    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,strain={0,0,0},tried={},blocked={},photos={},solved=false}
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
     local captions={L("Livro no balcão.","Book at the desk."),L("Livro ausente.","Book missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
@@ -1696,7 +1698,7 @@ end
         for _,r in ipairs(rows) do
             if r~=exclude and self.known[r.id] and not self.known[r.id.."+"] then
                 local name=docs[3][r.who][1]:match("^%S+")
-                table.insert(evidence,{id=r.id,title=r.exhibit and (r.id=="list" and L("Escala do turno","Shift roster") or L("Fita do leitor","Reader slip")) or name.." • "..r.topic})
+                table.insert(evidence,{id=r.id,title=r.exhibit and (r.id=="copy" and L("Via carbono","Carbon copy") or r.id=="list" and L("Escala do turno","Shift roster") or L("Fita do leitor","Reader slip")) or name.." • "..r.topic})
             end
         end
         return evidence
@@ -1745,35 +1747,56 @@ end
         local p=docs[i][j]
         if i&lt;3 then
             local n=(i-1)*2+j
-            if self.trust==0 then self.trust=1 end
             return self:record(p[2],4,p[3],captions[n])
         end
         return self:record(p[2],j,p[3],p[5].." "..p[4])
     end
     function db:challenge(r,proof)
-        if self.solved or not self.known[r.id] or self.known[r.id.."+"] or self.trust==0 then return false end
+        if self.solved or not self.known[r.id] or self.known[r.id.."+"] then return false end
         local valid=false
         for _,p in ipairs(self.photos) do if p.id==proof and self.known[proof] then valid=true end end
         for _,p in ipairs(self:sources()) do if p.id==proof and proof~=r.id then valid=true end end
         if not valid then return false end
+        local i=r.who
+        if self.blocked[i] or self.tried[r.id..proof] then return false end
         if proof~=r.proof then
-            self.trust=self.trust-1 self.errors=self.errors+1
+            self.tried[r.id..proof]=true
+            self.strain[i]=self.strain[i]+1
+            if self.strain[i]&gt;=3 then self.blocked[i]=true end
             return false
         end
+        self.strain[i]=0
         return true
+    end
+    function db:reply(r,k)
+        local i=r.who
+        if self.blocked[i] then return L("Chega. A conversa acabou. Volte quando tiver investigado melhor.","Enough. We're done. Come back when you've done your homework.") end
+        local line
+        if k=="early" and r.id=="door" then line=L("Mas a porta está fechada. É exatamente o que eu disse.","But the door is shut. That's exactly what I said.")
+        elseif k=="before" or k=="after" then line=L("É uma foto do balcão. Onde é que eu apareço aí?","That's the counter. Where do you see me?")
+        elseif k=="early" or k=="late" then line=L("Vejo um corredor. Como você sabe quem passou por lá?","I see a hallway. How do you know who went through it?")
+        elseif k=="list" then line=L("Uma escala diz quem recebeu o crachá. Não diz onde a pessoa foi.","A roster shows who got a badge. It doesn't tell you where they went.")
+        elseif k=="slip" then line=L("Isso é uma abertura de porta. O leitor não registra o que a pessoa carregava.","That's a door opening. It doesn't tell you what anyone carried.")
+        elseif k=="copy" then line=L("Esse papel registra o dinheiro do 302. O que isso tem a ver com a pergunta?","That slip records the cash from 302. What does that have to do with your question?")
+        else
+            for _,v in ipairs(rows) do
+                if v.id==k then line=L("Você citou o depoimento sobre ","You quoted the statement about ")..v.topic..L(". Onde isso desmente o que falei?",". How does that disprove my answer?") end
+            end
+        end
+        if self.strain[i]&gt;=2 then return line..L(" Chega de perguntas. Mostre algo concreto."," No more questions. Show me something concrete.") end
+        return line
     end
     function db:answer(r,press,proof)
         if self.solved or not self:ready(r) then return false end
         if press then
-            if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] or self.trust==0 then return false end
-            if r.id=="exit" then self.solved=true end
+            if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] then return false end
+            if r.id=="bag" then self.solved=true end
             return self:record(r.id.."+",r.who,L("Admitiu","Admission"),r.p)
         end
         return self:record(r.id,r.who,r.q,r.a,r)
     end
     function db:goal()
-        if self.solved then return L("Caso encerrado • Livro recuperado no carrinho.","Case closed • Book recovered in the cart.") end
-        if self.trust==0 then return L("Confiança esgotada. Reveja uma foto na mesa para recuperar 1 ponto.","Out of trust. Review a photo at the desk to regain 1 point.") end
+        if self.solved then return L("Caso encerrado • O desvio do quarto 302.","Case closed • The missing cash from 302.") end
         local p=self:nextPhoto()
         if p then return L("Quem levou o livro verde?  •  Veja as quatro fotos.","Who took the green book?  •  Inspect the four photos.") end
         return L("Cruze os horários, os depoimentos e os objetos.","Compare the times, statements and objects.")
@@ -1951,6 +1974,7 @@ end
             <ProtectedString name="Source">-- The same clock drives glyphs, jaw movement, beeps and the breath cue.
 local D={}
 D.moods={
+    skeptical={speed=25,lean=.11,gaze=.11,brow=.22,tension=.84,gesture=.36},
     calm={speed=31,lean=.01,gaze=.02,brow=.18,tension=.06,gesture=.18},
     cautious={speed=27,lean=-.05,gaze=.17,brow=.56,tension=.22,gesture=.1},
     anxious={speed=35,lean=-.115,gaze=-.24,brow=.94,tension=.52,gesture=.33},
@@ -1990,14 +2014,12 @@ end
 function D.advance(line,dt,skip)
     local last=line.time
     line.time=skip and line.duration or line.time+dt
-    local beep=false
+    local count=0
     while line.shown&lt;line.count and line.times[line.shown+1]&lt;=line.time do
         line.shown=line.shown+1
         if line.voiced[line.shown] then
             line.lastWord=line.times[line.shown]
-            if not line.beat or line.lastWord-line.beat&gt;=.084 then
-                line.beat=line.lastWord beep=true
-            end
+            if not skip then count=count+1 end
         else line.lastWord=nil end
     end
     local done=line.time&gt;=line.duration
@@ -2008,7 +2030,7 @@ function D.advance(line,dt,skip)
     end
     local mood=line.mood
     if line.style.turn and line.shown&gt;=line.count*(line.style.at or .55) then mood=line.style.turn end
-    return {done=done,beep=beep and voiced or false,mouth=voiced and 1 or 0,
+    return {done=done,beep=count&gt;0,voices=count,mouth=voiced and 1 or 0,
         emotion=mood,breath=breath,exhale=line.sigh and not skip and last&lt;.29 and line.time&gt;=.29}
 end
 return D
@@ -2096,7 +2118,7 @@ end
             <ProtectedString name="Source">local S=require(script.Parent.Set)
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 return function(room,actor,key,L)
-    local roster=key=="list"
+    local roster=key~="slip"
     local paper=S.part(room,"Evidence",C(),V(roster and 2.25 or 1.68,1.44,.018),"fff2ce")
     local gui=Instance.new("SurfaceGui",paper)
     gui.Face=Enum.NormalId.Front gui.CanvasSize=Vector2.new(roster and 720 or 538,460)
@@ -2107,10 +2129,18 @@ return function(room,actor,key,L)
         line.BackgroundTransparency=1 line.TextColor3=Color3.fromHex(red and "942a24" or "162127")
         line.Font=Enum.Font.Code line.TextScaled=true line.Text=text
     end
+    if key=="copy" then
+        paper.Color=Color3.fromHex("c3dae6")
+        ink(.05,.14,L("302 / VIA CARBONO","302 / CARBON COPY"),true)
+        ink(.26,.16,"23:12   R$ 180")
+        ink(.48,.15,L("ENVELOPE DE L. PRADO","FROM L. PRADO"))
+        ink(.70,.17,L("RECEBI: CAIO LUZ","RECEIVED: CAIO LUZ"),true)
+    else
     ink(.06,.15,roster and L("ÍRIS / NOITE","IRIS / NIGHT") or "IRIS • 02",true)
     ink(.28,.16,roster and "PRADO    17" or "23:20:16")
     ink(.49,.16,roster and "ALVES    31" or L("CRACHÁ 17","BADGE 17"))
     ink(.70,.16,roster and "LUZ      24" or L("ABRIU","OPEN"),true)
+    end
     local clock=0
     return {part=paper,step=function(dt,cam,wide)
         clock=math.min(1,clock+dt/.95)
@@ -2126,6 +2156,56 @@ return function(room,actor,key,L)
         cam.CFrame=cam.CFrame:Lerp(CFrame.lookAt(eye,V(x,3.14,z)),t)
         cam.FieldOfView=cam.FieldOfView+(math.deg(2*math.atan(height/6.02))-cam.FieldOfView)*t
     end}
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX121">
+          <Properties>
+            <string name="Name">Voice</string>
+            <ProtectedString name="Source">return function(gui)
+    local ids={"95631466031294","116571498518941","139350361484407"}
+    local pool,all={},{}
+    for i,id in ipairs(ids) do
+        pool[i]={}
+        for n=1,4 do
+            local s=Instance.new("Sound",gui)
+            s.SoundId="rbxassetid://"..id s.Volume=.22
+            pool[i][n]=s all[#all+1]=s
+        end
+    end
+    local fallback=Instance.new("Sound",gui)
+    fallback.SoundId="rbxasset://sounds/electronicpingshort.wav"
+    fallback.Volume=.13
+    task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(all) end) end)
+    local self={last=0,slot={0,0,0},active={}}
+    function self:Stop()
+        for s in pairs(self.active) do s:Stop() end
+        fallback:Stop()
+        self.active={}
+    end
+    function self:update(dt)
+        for s,t in pairs(self.active) do
+            t=t+dt
+            if t&gt;=.112 then s:Stop() self.active[s]=nil
+            else self.active[s]=t s.Volume=.16*math.min(1,(.112-t)/.07) end
+        end
+    end
+    function self:emit(who)
+        local i=(self.last+math.random(1,2)-1)%3+1
+        self.last=i self.slot[i]=self.slot[i]%4+1
+        local s=pool[i][self.slot[i]]
+        if not s.IsLoaded then
+            fallback.PlaybackSpeed=(who==1 and 1.82 or 1.1)+math.random()*.09
+            fallback.TimePosition=0 fallback:Play()
+            return
+        end
+        local shift=who==1 and 0 or (i==2 and -36 or -24)
+        s.PlaybackSpeed=2^((shift+(math.random()-.5)*1.35)/12)
+        s.Volume=.16 s.TimePosition=who==1 and .045 or .066 s:Play()
+        self.active[s]=0
+    end
+    return self
 end
 </ProtectedString>
           </Properties>

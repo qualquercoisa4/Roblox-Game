@@ -1,7 +1,7 @@
 local S=require(script.Parent.Set)
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
 return function(room,actor,key,L)
-    local roster=key=="list"
+    local roster=key~="slip"
     local paper=S.part(room,"Evidence",C(),V(roster and 2.25 or 1.68,1.44,.018),"fff2ce")
     local gui=Instance.new("SurfaceGui",paper)
     gui.Face=Enum.NormalId.Front gui.CanvasSize=Vector2.new(roster and 720 or 538,460)
@@ -12,10 +12,18 @@ return function(room,actor,key,L)
         line.BackgroundTransparency=1 line.TextColor3=Color3.fromHex(red and "942a24" or "162127")
         line.Font=Enum.Font.Code line.TextScaled=true line.Text=text
     end
+    if key=="copy" then
+        paper.Color=Color3.fromHex("c3dae6")
+        ink(.05,.14,L("302 / VIA CARBONO","302 / CARBON COPY"),true)
+        ink(.26,.16,"23:12   R$ 180")
+        ink(.48,.15,L("ENVELOPE DE L. PRADO","FROM L. PRADO"))
+        ink(.70,.17,L("RECEBI: CAIO LUZ","RECEIVED: CAIO LUZ"),true)
+    else
     ink(.06,.15,roster and L("ÍRIS / NOITE","IRIS / NIGHT") or "IRIS • 02",true)
     ink(.28,.16,roster and "PRADO    17" or "23:20:16")
     ink(.49,.16,roster and "ALVES    31" or L("CRACHÁ 17","BADGE 17"))
     ink(.70,.16,roster and "LUZ      24" or L("ABRIU","OPEN"),true)
+    end
     local clock=0
     return {part=paper,step=function(dt,cam,wide)
         clock=math.min(1,clock+dt/.95)

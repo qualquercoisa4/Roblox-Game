@@ -70,3 +70,14 @@ assert(eyes[1].LeftInnerBrowRaiser>eyes[2].LeftInnerBrowRaiser+.5)
 assert(eyes[2].RightBrowLowerer>eyes[2].LeftBrowLowerer+.6)
 assert(eyes[3].RightEyeUpperLidRaiser>eyes[1].RightEyeUpperLidRaiser+.3)
 print("Three different resting brow and eyelid poses OK")
+for _,fps in ipairs({15,30,60,120}) do
+ local line=D.start("É… um teste! 302.")
+ local count=0
+ repeat
+    local a=D.advance(line,1/fps)
+    count=count+a.voices
+ until a.done
+ assert(count==11,count)
+ assert(D.advance(D.start("Ignorar"),1,true).voices==0)
+end
+print("Letter counts OK")

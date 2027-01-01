@@ -1,5 +1,5 @@
 return function(L,rows,docs)
-    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,trust=2,errors=0,photos={},solved=false}
+    local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,strain={0,0,0},tried={},blocked={},photos={},solved=false}
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
     local captions={L("Livro no balcão.","Book at the desk."),L("Livro ausente.","Book missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
@@ -7,7 +7,7 @@ return function(L,rows,docs)
         for _,r in ipairs(rows) do
             if r~=exclude and self.known[r.id] and not self.known[r.id.."+"] then
                 local name=docs[3][r.who][1]:match("^%S+")
-                table.insert(evidence,{id=r.id,title=r.exhibit and (r.id=="list" and L("Escala do turno","Shift roster") or L("Fita do leitor","Reader slip")) or name.." • "..r.topic})
+                table.insert(evidence,{id=r.id,title=r.exhibit and (r.id=="copy" and L("Via carbono","Carbon copy") or r.id=="list" and L("Escala do turno","Shift roster") or L("Fita do leitor","Reader slip")) or name.." • "..r.topic})
             end
         end
         return evidence
@@ -56,35 +56,56 @@ return function(L,rows,docs)
         local p=docs[i][j]
         if i<3 then
             local n=(i-1)*2+j
-            if self.trust==0 then self.trust=1 end
             return self:record(p[2],4,p[3],captions[n])
         end
         return self:record(p[2],j,p[3],p[5].." "..p[4])
     end
     function db:challenge(r,proof)
-        if self.solved or not self.known[r.id] or self.known[r.id.."+"] or self.trust==0 then return false end
+        if self.solved or not self.known[r.id] or self.known[r.id.."+"] then return false end
         local valid=false
         for _,p in ipairs(self.photos) do if p.id==proof and self.known[proof] then valid=true end end
         for _,p in ipairs(self:sources()) do if p.id==proof and proof~=r.id then valid=true end end
         if not valid then return false end
+        local i=r.who
+        if self.blocked[i] or self.tried[r.id..proof] then return false end
         if proof~=r.proof then
-            self.trust=self.trust-1 self.errors=self.errors+1
+            self.tried[r.id..proof]=true
+            self.strain[i]=self.strain[i]+1
+            if self.strain[i]>=3 then self.blocked[i]=true end
             return false
         end
+        self.strain[i]=0
         return true
+    end
+    function db:reply(r,k)
+        local i=r.who
+        if self.blocked[i] then return L("Chega. A conversa acabou. Volte quando tiver investigado melhor.","Enough. We're done. Come back when you've done your homework.") end
+        local line
+        if k=="early" and r.id=="door" then line=L("Mas a porta está fechada. É exatamente o que eu disse.","But the door is shut. That's exactly what I said.")
+        elseif k=="before" or k=="after" then line=L("É uma foto do balcão. Onde é que eu apareço aí?","That's the counter. Where do you see me?")
+        elseif k=="early" or k=="late" then line=L("Vejo um corredor. Como você sabe quem passou por lá?","I see a hallway. How do you know who went through it?")
+        elseif k=="list" then line=L("Uma escala diz quem recebeu o crachá. Não diz onde a pessoa foi.","A roster shows who got a badge. It doesn't tell you where they went.")
+        elseif k=="slip" then line=L("Isso é uma abertura de porta. O leitor não registra o que a pessoa carregava.","That's a door opening. It doesn't tell you what anyone carried.")
+        elseif k=="copy" then line=L("Esse papel registra o dinheiro do 302. O que isso tem a ver com a pergunta?","That slip records the cash from 302. What does that have to do with your question?")
+        else
+            for _,v in ipairs(rows) do
+                if v.id==k then line=L("Você citou o depoimento sobre ","You quoted the statement about ")..v.topic..L(". Onde isso desmente o que falei?",". How does that disprove my answer?") end
+            end
+        end
+        if self.strain[i]>=2 then return line..L(" Chega de perguntas. Mostre algo concreto."," No more questions. Show me something concrete.") end
+        return line
     end
     function db:answer(r,press,proof)
         if self.solved or not self:ready(r) then return false end
         if press then
-            if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] or self.trust==0 then return false end
-            if r.id=="exit" then self.solved=true end
+            if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] then return false end
+            if r.id=="bag" then self.solved=true end
             return self:record(r.id.."+",r.who,L("Admitiu","Admission"),r.p)
         end
         return self:record(r.id,r.who,r.q,r.a,r)
     end
     function db:goal()
-        if self.solved then return L("Caso encerrado • Livro recuperado no carrinho.","Case closed • Book recovered in the cart.") end
-        if self.trust==0 then return L("Confiança esgotada. Reveja uma foto na mesa para recuperar 1 ponto.","Out of trust. Review a photo at the desk to regain 1 point.") end
+        if self.solved then return L("Caso encerrado • O desvio do quarto 302.","Case closed • The missing cash from 302.") end
         local p=self:nextPhoto()
         if p then return L("Quem levou o livro verde?  •  Veja as quatro fotos.","Who took the green book?  •  Inspect the four photos.") end
         return L("Cruze os horários, os depoimentos e os objetos.","Compare the times, statements and objects.")

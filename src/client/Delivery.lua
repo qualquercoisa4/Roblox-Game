@@ -1,6 +1,7 @@
 -- The same clock drives glyphs, jaw movement, beeps and the breath cue.
 local D={}
 D.moods={
+    skeptical={speed=25,lean=.11,gaze=.11,brow=.22,tension=.84,gesture=.36},
     calm={speed=31,lean=.01,gaze=.02,brow=.18,tension=.06,gesture=.18},
     cautious={speed=27,lean=-.05,gaze=.17,brow=.56,tension=.22,gesture=.1},
     anxious={speed=35,lean=-.115,gaze=-.24,brow=.94,tension=.52,gesture=.33},
@@ -40,14 +41,12 @@ end
 function D.advance(line,dt,skip)
     local last=line.time
     line.time=skip and line.duration or line.time+dt
-    local beep=false
+    local count=0
     while line.shown<line.count and line.times[line.shown+1]<=line.time do
         line.shown=line.shown+1
         if line.voiced[line.shown] then
             line.lastWord=line.times[line.shown]
-            if not line.beat or line.lastWord-line.beat>=.084 then
-                line.beat=line.lastWord beep=true
-            end
+            if not skip then count=count+1 end
         else line.lastWord=nil end
     end
     local done=line.time>=line.duration
@@ -58,7 +57,7 @@ function D.advance(line,dt,skip)
     end
     local mood=line.mood
     if line.style.turn and line.shown>=line.count*(line.style.at or .55) then mood=line.style.turn end
-    return {done=done,beep=beep and voiced or false,mouth=voiced and 1 or 0,
+    return {done=done,beep=count>0,voices=count,mouth=voiced and 1 or 0,
         emotion=mood,breath=breath,exhale=line.sigh and not skip and last<.29 and line.time>=.29}
 end
 return D

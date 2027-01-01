@@ -20,6 +20,7 @@ return function(model,id)
         local v=values
         local target=moods[performance and performance.emotion or idle] or moods.calm
         for k,b in pairs(target) do v[k]=blend(v[k],b,5.3,dt) end
+        v.doubt=blend(v.doubt or 0,target==moods.skeptical and 1 or 0,9,dt)
         v.show=blend(v.show or 0,performance and performance.show and 1 or 0,6,dt)
         v.mouth=blend(v.mouth,performance and performance.mouth or 0,21,dt)
         v.emphasis=blend(v.emphasis,performance and performance.mouth or 0,5,dt)
@@ -37,8 +38,8 @@ return function(model,id)
                 write(side.."EyeUpperLidRaiser",shock+wide*v.brow)
                 write(side.."CheekRaiser",id==2 and .48*v.tension or .06)
                 write(side.."InnerBrowRaiser",v.brow*worry+shock*.5+(id==1 and .28 or 0))
-                write(side.."OuterBrowRaiser",shock*.93+doubt+((id==3 and not left) and v.brow*.57 or .03))
-                write(side.."BrowLowerer",v.tension*(id==2 and (left and .12 or 1.15) or .55))
+                write(side.."OuterBrowRaiser",shock*.93+doubt+(left and v.doubt or 0)+((id==3 and not left) and v.brow*.57 or .03))
+                write(side.."BrowLowerer",(left and -v.doubt or .6*v.doubt)+v.tension*(id==2 and (left and .12 or 1.15) or .55))
                 write(side.."LipCornerDown",(id==1 and .86 or .39)*v.brow+.16*v.tension)
             end
             write("EyesLookDown",.72*v.breath+.14*v.brow)

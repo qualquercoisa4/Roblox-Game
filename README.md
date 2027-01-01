@@ -12,7 +12,7 @@ Use **Ver foto** e **Próxima** para examinar quatro imagens. Toque no centro do
 
 Compare os horários na aba **Caso**. Os depoimentos e documentos entram no caderno após a fala terminar. Você pode pedir que um suspeito mostre novamente um documento sobre a mesa. O **!** marca perguntas liberadas.
 
-Use **Contrariar** para escolher uma fotografia ou toque em **Anotações** para consultar as demais provas descobertas. A confiança começa em dois pontos. Uma prova incompatível custa um ponto. Ao chegar a zero, reveja uma foto na mesa para recuperar um ponto. O progresso é local e dura até sair do jogo.
+Use **Contrariar** para escolher uma fotografia ou toque em **Anotações** para consultar as demais provas descobertas. Erros repetidos deixam o suspeito desconfiado. Uma prova válida pode recuperar a cooperação antes que ele encerre a conversa. A mesma combinação errada não pode ser tentada novamente. O progresso dura até sair do jogo.
 
 Abra `Zuspicious.rbxlx` no Studio ou use Rojo com `default.project.json`. Para testar a partida sem renderização, execute `texlua tests/archive.lua`, `texlua tests/interview.lua` e `texlua tests/investigation.lua`. A publicação usa a branch `zavolution`.
 

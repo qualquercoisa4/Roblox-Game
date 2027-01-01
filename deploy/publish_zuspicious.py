@@ -30,9 +30,12 @@ def api(path, method="GET", data=None, auth=True):
 mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
 if int(mapping["universeId"]) != UNIVERSE:
     raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
-if "[verify-art]" in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
-    for i in (95631466031294,116571498518941,139350361484407):
+if "[voices]" in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
+    ids=[95631466031294,116571498518941,139350361484407]
+    for i in ids:
         print("Hotel voice",i,api(f"/assets/v1/assets/{i}").get("moderationResult"))
+    grant={"subjectType":"Universe","subjectId":str(UNIVERSE),"action":"Use","requests":[{"assetId":i} for i in ids]}
+    print("Hotel permission",api("/asset-permissions-api/v1/assets/permissions","PATCH",json.dumps(grant).encode()))
     raise SystemExit(0)
 subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "Zuspicious.rbxl"], check=True)
 if "[title-only]" not in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):

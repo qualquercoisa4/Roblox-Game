@@ -37,6 +37,7 @@ return function(gui,room,cast,L,db,openFolder)
     end
     local state,elapsed,chosen="desk",0,1
     local profile,selectedPath
+    local cooldown,lastAction=0,nil
     local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
@@ -55,14 +56,14 @@ return function(gui,room,cast,L,db,openFolder)
     local go=widget(true,.337,.906,.59,.074)
     local back=widget(true,.19,.906,.32,.074)
     local confirm=widget(true,.75,.906,.44,.074)
-    local speech=widget(true,0,0,1,1)
+    local speech=widget(false,0,0,1,1)
     speech.BackgroundColor3=Color3.fromHex("121c20") speech.TextColor3=Color3.fromHex("fff1d4")
     speech.TextXAlignment=Enum.TextXAlignment.Left speech.Font=Enum.Font.GothamMedium
     speech.AutoButtonColor=false
     local speechPad=speech:FindFirstChildOfClass("UIPadding")
     speechPad.PaddingRight=UDim.new(0,33)
     local academy=require(script.Parent.Academy)(gui,cast,L,db,widget)
-    local hits,questions={},{}
+    local questions={}
     local voice=require(script.Parent.Voice)(gui)
     local sigh=Instance.new("Sound",gui)
     sigh.SoundId="rbxassetid://9113585393" sigh.Volume=.26
@@ -77,26 +78,9 @@ return function(gui,room,cast,L,db,openFolder)
         speech.Text=prefix..text
         speech.MaxVisibleGraphemes=line.prefix
     end
-    speech.Activated:Connect(function() if state=="talk" and line then skip=true end end)
     local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
-    local folderButtons={}
-    for i,title in ipairs({L("Balcão","Desk photos"),L("Câmeras","Cameras"),L("Fichas","Profiles")}) do
-        local b=widget(true,0,0,1,1,title)
-        b.BackgroundColor3=Color3.fromHex("c8ded1")
-        b.Activated:Connect(function()
-            if state=="desk" and notebook.open then
-                notebook:close()
-                openFolder(i)
-            end
-        end)
-        folderButtons[i]=b
-    end
-    local bang=widget(false,.937,.565,.061,.059,"!")
-    bang.BackgroundColor3=Color3.fromHex("f1bb52") bang.TextColor3=Color3.fromHex("372311")
-    bang.ZIndex=7
     local labels,choices={},{}
     local more=widget(true,.5,.906,.25,.074)
-    local empty=widget(false,.5,.769,.87,.091)
     local pending,unlocked,challenging,reading=nil,false,nil,false
     local thumbnails={}
     local exhibit
@@ -115,21 +99,16 @@ return function(gui,room,cast,L,db,openFolder)
         for n,q in ipairs(questions) do
             local opt=choices[n]
             local photo=proofAt(n)
-            local visible
             if challenging then
-                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id and not db.tried[challenging.row.id..photo.id]
                 q.Text=photo and photo.title or ""
             elseif opt then
-                visible=not db.blocked[chosen] and (db.strain[chosen]<2 or opt.press)
                 q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs>0 and "!  " or "")..opt.row.q)
             end
-            q.Visible=state=="talk" and not pending and visible==true
             thumbnails[n].Visible=challenging~=nil and sourcePage==0
             q.TextTransparency=challenging and sourcePage==0 and 1 or 0
             q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
-        more.Visible=state=="talk" and (pending~=nil or (challenging~=nil and #sources>0) or exhibit~=nil)
         more.Text=pending and L("Mostrar tudo","Show all") or exhibit and L("Guardar","Put away") or
             (sourcePage==math.ceil(#sources/4) and L("Fotos","Photos") or L("Anotações ","Notes ")..(sourcePage+1))
     end
@@ -183,7 +162,7 @@ return function(gui,room,cast,L,db,openFolder)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
-        if state=="wait" and db:readyReport() and not db.solved then notebook:close() academy("report")
+        if state=="wait" and db:readyReport() and not db.solved then notebook:close() db:closeCase()
         elseif state=="file" then switch("escort")
         elseif state=="desk" and reading=="next" then openFolder("next") end
     end)
@@ -196,16 +175,14 @@ return function(gui,room,cast,L,db,openFolder)
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
-        local b=widget(true,.5,.5,.2,.5)
         local tag=widget(true,.5,.5,.2,.059,"")
         tag.BackgroundColor3=Color3.fromHex("182329") tag.ZIndex=6
         tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
-        b.BackgroundTransparency=1 b.AutoButtonColor=false hits[i]=b
         local function selectActor()
             if state=="wait" then chosen=i switch("file") end
         end
         tag.Activated:Connect(selectActor)
-        b.Activated:Connect(selectActor)
+
     end
     for n=1,4 do
         local q=widget(true,n%2==1 and .27 or .73,n<=2 and .733 or .817,.445,.076)
@@ -254,9 +231,6 @@ return function(gui,room,cast,L,db,openFolder)
         pending=nil
         if opt.reaction then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
-        if opt.row.id=="door" and not opt.press then
-            academy("lesson",L("Nilo disse que a porta ficou fechada. Contrariar é mostrar uma prova incompatível com a fala. Toque em Contrariar e compare os horários das câmeras. Um palpite ruim pode irritá-lo.","Nilo says the door stayed shut. Challenge means presenting evidence that contradicts a claim. Tap Challenge and compare the two camera times. A bad guess may upset him."))
-        end
         list()
     end
     local entry={{0,V(0,0,-1.45)},{1.1,V(4,0,0)},{2.1,V(8,0,0)},{3.55,V(13.5,0,0)}}
@@ -280,68 +254,84 @@ return function(gui,room,cast,L,db,openFolder)
         if vw~=w or vh~=h then
             vw,vh=w,h layout=layoutFor(w,h)
             place(go,layout.go) place(confirm,layout.confirm)
-            place(speech,layout.speech) place(more,layout.page) place(empty,layout.empty)
-            local r=layout.speech
-            place(bang,{r[1]+r[3]-29,r[2]+5,24,24})
-            for i,o in ipairs(questions) do place(o,layout["q"..i]) end
-            for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
+            place(speech,layout.speech) place(more,layout.page)
+            if not layout.wide then place(speech,{w*.04,h*.55,w*.92,h*.215}) end
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        if desk and not busy then
-            academy("intro",L("Primeiro plantão, agente? Sou Torres. Montei uma simulação no Teatro Aurora. O roteiro sumiu. Use Ver foto e depois Próxima. Eu cuido das anotações.","First shift, agent? I’m Torres. In this drill at Aurora Theatre, the script has vanished. Use View photo, then Next. I’ll take notes."))
-            if not db:nextPhoto() then academy("notes",L("Guardou a última foto? Abra o Caderno. Caso organiza os horários. As outras abas guardam cada depoimento. Depois escolha Ver suspeitos e toque em Nilo.","Open Notes. Case shows the timeline. The other tabs store interviews. Choose View suspects and tap Nilo.")) end
-        elseif wait and db:readyReport() then
-            academy("final",L("Agora é com você. Toque em Acusar. Escolha quem levou o roteiro, por quê e como. Ao lado de cada resposta, indique a prova que a sustenta.","Your turn. Tap Accuse. Pick who took the script, why and how. Attach supporting evidence to each answer."))
-        end
         reading=desk and busy
-        local guide
-        if not busy and (desk or wait) then guide=db:goal()
-        elseif talk then
-            if db.solved then guide=db:goal()
-            elseif db.blocked[chosen] then guide=L("Entrevista encerrada. Volte à sala de espera.","Interview over. Return to the waiting room.")
-            elseif db.strain[chosen]>=2 then guide=L("Apresente uma prova concreta ou volte mais tarde.","Show concrete evidence or return later.")
-            elseif challenging then guide=L("Escolha uma prova ou cancele.","Choose evidence or cancel.")
-            else guide=db:goal() end
+        local k=db.known
+        local notes=desk and not busy and not db:nextPhoto() and (not db.consulted or notebook.open)
+        notebook:update(dt,notes==true,nil,layout,nil,true)
+        speech.Visible=talk and (not exhibit or line~=nil)
+        local action,message,title,mode
+        local function guide(b,m,t,style)
+            action,message,title,mode=b,m,t,style
         end
-        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.strain[chosen]>=2)
-        local nextPhoto=db:nextPhoto()
-        go.Text=nextPhoto and
-            (L("Ver foto ","View photo ")..((nextPhoto.folder-1)*2+nextPhoto.page).." / 4  →") or L("Ver suspeitos  →","View suspects  →")
-        go.Visible=desk and not busy
-        for i,b in ipairs(folderButtons) do
-            b.Visible=desk and notebook.open
-            if b.Visible then place(b,layout["tag"..i]) end
+        if db.solved then
+            guide(nil,L("Treinamento concluído! Bia viu Davi sair com o roteiro. O registro liga Davi à chave 7. Ele usou a passagem para levar o roteiro e adiar a estreia até consertar o traje.","Training complete! Bia saw Davi leave with the script. The log ties him to key 7. He used the passage to take the script and delay opening night until he could fix the costume."))
+        elseif reading=="next" then
+            if k.early then
+                guide(confirm,L("23h19. A porta está fechada. Compare com a próxima foto.","23:19. The door is shut. Compare the next frame."),L("Ver 23h21","View 23:21"))
+            elseif k.after then
+                guide(confirm,L("O livro sumiu em seis minutos. Confira a passagem.","The book vanished in six minutes. Check the passage."),L("Ver câmera","View camera"))
+            else
+                guide(confirm,L("Ache o livro verde no balcão. Veja o que mudou.","Find the green book on the counter. See what changed."),L("Ver depois","View later photo"))
+            end
+        elseif reading=="last" then
+            guide(back,L("23h21. A porta abriu! Guarde a foto como prova.","23:21. The door opened! Save this as evidence."),L("Guardar foto","Save photo"))
+        elseif desk and not busy then
+            if db:nextPhoto() then
+                guide(go,L("Primeiro plantão, agente? Sou o detetive Torres. Nesta simulação, sumiu o roteiro do teatro. Comece pela foto da bilheteria.","First shift, agent? Detective Torres here. In this drill the theatre script is missing. Start with the box office photo."),L("Examinar foto","Examine photo"),"intro")
+            elseif notebook.open then
+                guide(notebook.toggle,L("Em Caso, confira os horários. Depois feche o caderno.","Case shows the timeline. Check the times, then close it."),L("Fechar caderno","Close notes"))
+            elseif notes then
+                guide(notebook.toggle,L("Suas descobertas ficam no caderno. Abra para conferir.","Your findings go in Notes. Open it to check."),L("Abrir caderno","Open notes"))
+            else
+                guide(go,L("Vamos descobrir quem abriu a porta. Vá à sala ao lado.","Who opened the door? Head next door."),L("Ver suspeitos","Visit suspects"),"wait")
+            end
+        elseif wait then
+            if db:readyReport() then
+                guide(confirm,L("Já temos autor, método e motivo. Vamos juntar as provas.","We have a suspect, method and motive. Put it together."),L("Concluir simulação","Finish training"),"wait")
+            else
+                local i=not k.list and 2 or not k.deadline and 1 or 3
+                guide(labels[i],({L("Bia estava no palco. Veja a ficha dela.","Bia was on stage. Read her file."),L("Nilo guarda as chaves. Abra a ficha dele.","Nilo keeps the keys. Open his file."),L("Davi assinou o registro. Confira a ficha dele.","Davi signed the log. Read his file.")})[i],L("Ficha de ","File • ")..profiles[i][1],"wait")
+            end
+        elseif file and e>.34 then
+            db:read(3,chosen)
+            guide(confirm,L("Leia a ficha e chame o suspeito para conversar.","Read the file, then start the interview."),L("Interrogar ","Interview ")..profiles[chosen][1]:match("^%S+"))
+        elseif talk and not line and not pending then
+            local function ask(id,msg)
+                for n,opt in ipairs(choices) do
+                    if opt.row.id==id then guide(questions[n],msg) return end
+                end
+            end
+            if exhibit then
+                guide(more,L("Leia a assinatura da chave 7. O registro fica no caderno.","Read the signature for key 7. The log goes in Notes."),L("Guardar registro","Save log"))
+            elseif challenging then
+                if chosen==3 and sourcePage==0 then
+                    guide(more,L("Uma fala também pode ser contestada com documentos.","Documents can contradict a statement too."),L("Ver anotações","View notes"))
+                else
+                    for n,q in ipairs(questions) do
+                        local p=proofAt(n)
+                        if p and p.id==challenging.row.proof then
+                            guide(q,chosen==2 and L("Mostre a foto da porta aberta às 23h21.","Show the open door at 23:21.") or L("Mostre onde Davi assinou pela chave.","Show where Davi signed for the key."))
+                        end
+                    end
+                end
+            elseif chosen==2 and not k.door then ask("door",L("Toque na pergunta para ouvir a versão de Nilo.","Tap the question to hear Nilo’s account."))
+            elseif chosen==2 and not k["door+"] then ask("door",L("Contrariar é mostrar uma prova que desmente a fala.","Challenge means showing evidence that disproves a claim."))
+            elseif chosen==2 and not k.list then ask("list",L("O ! indica uma nova pergunta. Peça o registro.","! marks a new question. Ask for the log."))
+            elseif chosen==1 and not k.watch then ask("watch",L("Pergunte o que Bia viu dos bastidores.","Ask what Bia saw backstage."))
+            elseif chosen==1 and not k.deadline then ask("deadline",L("Por que levar o roteiro? Pergunte sobre o ensaio.","Why take the script? Ask about rehearsal."))
+            elseif chosen==3 and not k.key then ask("key",L("Ouça Davi antes de mostrar o registro.","Hear Davi out before showing the log."))
+            elseif chosen==3 and not k["key+"] then ask("key",L("Ele negou. Use Contrariar para apresentar uma prova.","He denied it. Challenge to present evidence."))
+            elseif chosen==3 and not k.sew then ask("sew",L("Uma noite para quê? Descubra o motivo.","One night for what? Find the motive."))
+            else guide(back,L("Depoimento anotado. Volte à sala de espera.","Statement saved. Return to the waiting room."),L("Voltar à sala","Return to lobby")) end
         end
-        place(back,talk and layout.returnBtn or layout.back)
-        back.Visible=wait or file or talk or reading=="next" or reading=="last"
-        back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or
-            wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
-        confirm.Visible=(file and e>.34) or reading=="next"
-        confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
-        if wait and db:readyReport() and not db.solved then
-            local r=layout.back
-            place(back,{r[1],r[2],r[3]*.46,r[4]})
-            place(confirm,{r[1]+r[3]*.49,r[2],r[3]*.51,r[4]})
-            confirm.Visible=true confirm.Text=L("Acusar","Accuse")
-        else place(confirm,layout.confirm) end
-        if reading=="last" then
-            local r=layout.back
-            place(back,{r[1],r[2],layout.confirm[1]+layout.confirm[3]-r[1],r[4]})
-        end
-        if file and e>.34 then db:read(3,chosen) end
-        speech.Visible=talk
-        empty.Visible=talk and #choices==0 and not pending
-        if empty.Visible then
-            empty.Text=db:goal()
-        end
-        if not talk then
-            more.Visible=false
-            for _,q in ipairs(questions) do q.Visible=false end
-        end
-        bang.Visible=talk and unlocked
-        for _,tag in ipairs(labels) do tag.Visible=wait end
-        for _,h in ipairs(hits) do h.Visible=wait end
+        if action~=lastAction then lastAction=action cooldown=.24 end
+        cooldown=math.max(0,cooldown-dt)
+        if cooldown>0 then notebook.toggle.Visible=false academy(nil,nil) else academy(action,message,title,mode) end
         wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or 0,talk or (walk and e>=9.15))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
@@ -363,15 +353,6 @@ return function(gui,room,cast,L,db,openFolder)
         elseif wait or file then
             base=C(13.5,0,0)
             look(V(20,3.74,aspect<.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
-            for i,b in ipairs(hits) do
-                local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
-                local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))
-                local w=math.abs(edge.X-p.X)*2
-                local bottom=math.min(layout.tag1[2]-6,p.Y+w*.85)
-                local top=math.max(0,p.Y-w*.85)
-                b.Position=UDim2.fromOffset(p.X,(bottom+top)/2)
-                b.Size=UDim2.fromOffset(w,math.max(1,bottom-top))
-            end
             if file then
                 local h=math.max(3.27,1.81/aspect)
                 local dist=h/(2*math.tan(math.rad(cam.FieldOfView*.5)))

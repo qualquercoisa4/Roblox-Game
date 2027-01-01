@@ -103,29 +103,13 @@ return function(L,rows,docs)
         return self:record(r.id,r.who,r.q,r.a,r)
     end
     function db:readyReport()
-        return self.known.watch and self.known.sew and self.known["key+"]
+        local k=self.known
+        return self.consulted and not self:nextPhoto() and k.door and k.key and k["door+"] and k.list and k.watch and k.deadline and k["key+"] and k.sew
     end
-    function db:submit(a,e)
-        if not self:readyReport() then return false end
-        local answers={3,1,2}
-        local support={{watch=true},{sew=true},{["key+"]=true}}
-        for i=1,3 do
-            if not self.known[e[i]] or not support[i][e[i]] or a[i]~=answers[i] then return false end
-        end
+    function db:closeCase()
+        if self.solved or not self:readyReport() then return false end
         self.solved=true
         return true
-    end
-    function db:goal()
-        if self.solved then return L("Torres • Muito bem, agente. Treinamento concluído.","Torres • Good work, agent. Training complete.") end
-        if self:nextPhoto() then return L("Torres • Examine as quatro fotos. Toque no centro para ampliar.","Torres • Review all four photos. Tap the middle to zoom.") end
-        if not self.consulted then return L("Torres • Abra o Caderno. A aba Caso guarda a sequência das fotos.","Torres • Open Notes. Case holds your timeline.") end
-        if not self.known.door then return L("Torres • Interrogue Nilo sobre a porta.","Torres • Ask Nilo about the door.") end
-        if not self.known["door+"] then return L("Torres • Contrarie a fala de Nilo com o quadro que mostra a porta aberta.","Torres • Challenge Nilo with the frame showing the open door.") end
-        if not self.known.list then return L("Torres • O ! indica uma pergunta nova. Peça o registro a Nilo.","Torres • ! marks a new question. Ask Nilo for the log.") end
-        if not self.known.watch then return L("Torres • Bia viu o palco de um ângulo diferente. Ouça o que ela viu.","Torres • Bia had a different view. Ask what she saw.") end
-        if not self.known["key+"] then return L("Torres • Ouça Davi. Em Contrariar, procure documentos em Anotações.","Torres • Talk to Davi. Challenge also lets you use Notes.") end
-        if not self.known.sew then return L("Torres • Falta entender o motivo. Volte a perguntar a Davi.","Torres • Ask Davi about his motive.") end
-        return L("Torres • Volte à sala de espera e escolha Acusar.","Torres • Return to the waiting room and choose Accuse.")
     end
     return db
 end

@@ -2,7 +2,7 @@
 
 [Experiência](https://www.roblox.com/games/89716374545148/Zuspicious)
 
-O detetive Torres acompanha uma simulação no Teatro Aurora. Examine as quatro fotos, abra o caderno e consulte as abas dos suspeitos. Em Contrariar, alterne entre fotos e anotações. Após reunir os depoimentos, volte à sala de espera e escolha Acusar. Cada campo alterna ao toque. Entregar valida em conjunto as respostas e as provas.
+Torres conduz a simulação no Teatro Aurora. A seta aponta para a próxima ação obrigatória. Examine as quatro fotos, consulte o caderno, ouça Nilo, Bia e Davi e use Contrariar com uma imagem e um documento. Concluir simulação reúne as provas e explica a solução sem um formulário de palpites.
 
 O elenco e o roteiro originais do Hotel Íris estão em archive/HotelIris, com os módulos de cliente da versão 48. Para restaurar a cena inteira, use também o servidor e a arte do commit 135108ad6ca2311ce1d6c3faabeba1bea945a481. O treinamento reaproveita as fotografias como cenário de ensaio.
 

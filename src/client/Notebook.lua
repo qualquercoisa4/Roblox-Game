@@ -54,7 +54,7 @@ return function(gui,L,db,widget,place)
                 end
             end
             source.Text=L("Linha do tempo","Timeline")
-            body.Text=db:goal().."\n\n"..table.concat(events,"\n\n")
+            body.Text=table.concat(events,"\n\n")
             prev.Visible=false nextPage.Visible=false
             count.Text=#events..L(" de 4 fotos"," of 4 photos")
             reading=nil
@@ -86,13 +86,7 @@ return function(gui,L,db,widget,place)
     book:close()
     close.Activated:Connect(function() book:close() end)
     toggle.Activated:Connect(flip)
-    local input=game:GetService("UserInputService")
-    local conn=input.InputBegan:Connect(function(key,used)
-        if input:GetFocusedTextBox() then return end
-        if book.open and (key.KeyCode==Enum.KeyCode.Backspace or key.KeyCode==Enum.KeyCode.ButtonB) then book:close()
-        elseif not used and key.KeyCode==Enum.KeyCode.N then flip() end
-    end)
-    gui.Destroying:Connect(function() conn:Disconnect() end)
+    book.toggle=toggle
     local function fit(rect)
         local x,y,w,h=table.unpack(rect)
         paper.Position=UDim2.fromOffset(x,y) paper.Size=UDim2.fromOffset(w,h)
@@ -124,7 +118,8 @@ return function(gui,L,db,widget,place)
         if not enabled and self.open then self:close() end
         place(toggle,who and layout.notes or layout.deskNotes)
         if self.open then
-            fit(who and layout.book or layout.read)
+            local r=layout.read
+            fit({r[1],r[2],r[3],math.min(r[4],layout.toast[2]*.8-r[2])})
             if version~=db.version then
                 -- A new statement must not replace the page being consulted.
                 if reading then

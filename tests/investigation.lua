@@ -5,9 +5,8 @@ for _,pt in ipairs({true,false}) do
  local db=dofile("src/client/Investigation.lua")(L,rows,docs)
  local by={}
  for _,r in ipairs(rows) do by[r.id]=r end
- local answers={3,1,2}
- local proofs={"watch","sew","key+"}
- assert(not db:submit(answers,proofs))
+ assert(not db:closeCase())
+ db.consulted=true
  for _,p in ipairs(db.photos) do db:read(p.folder,p.page) end
  for _,id in ipairs({"watch","key","door"}) do db:answer(by[id],false) end
  assert(not db:challenge(by.key,"list"))
@@ -19,14 +18,13 @@ for _,pt in ipairs({true,false}) do
  db:answer(by.key,true,"list")
  assert(not db:readyReport())
  db:answer(by.sew,false)
- assert(db:readyReport() and not db.solved)
- for i=1,3 do
-  local k=proofs[i] proofs[i]=nil assert(not db:submit(answers,proofs))
-  proofs[i]="list" assert(not db:submit(answers,proofs)) proofs[i]=k
+ assert(not db:closeCase())
+ db:answer(by.deadline,false)
+ for k in pairs(db.known) do
+    db.known[k]=false
+    assert(not db:closeCase(),k)
+    db.known[k]=true
  end
- for a=1,3 do for b=1,3 do for c=1,3 do
-  if a~=3 or b~=1 or c~=2 then assert(not db:submit({a,b,c},proofs)) end
- end end end
- assert(db:submit(answers,proofs) and db.solved)
+ assert(db:closeCase() and db.solved and not db:closeCase())
 end
-print("Report validation OK")
+print("Guided closure OK")

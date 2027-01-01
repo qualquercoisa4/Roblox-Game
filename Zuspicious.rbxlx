@@ -480,18 +480,12 @@ return Shot
             <string name="Name">Archive</string>
             <ProtectedString name="Source">local S=require(script.Parent.Set)
 local printPage=require(script.Parent.Print)
-local input=game:GetService("UserInputService")
+
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local pi=math.pi
 local function ease(x)
     x=math.clamp(x,0,1)
     return x*x*(3-2*x)
-end
-local function intersect(ray,cf)
-    local o=cf:PointToObjectSpace(ray.Origin)
-    local d=cf:VectorToObjectSpace(ray.Direction)
-    if math.abs(d.Z)&lt;.0001 or o.Z*d.Z&gt;=0 then return end
-    return o-d*(o.Z/d.Z)
 end
 return function(room,files,L,cast,db)
     local data=require(script.Parent.Case)(L)
@@ -531,41 +525,6 @@ return function(room,files,L,cast,db)
         elseif active==1 then putAway({2,1})
         else putAway() end
     end
-    local function turn(step)
-        if dir~=0 or not leaf then return end
-        if step==1 then advance()
-        elseif index&gt;1 then putAway(index-1)
-        elseif active==2 then putAway({1,2})
-        else putAway() end
-    end
-    local function tap(pos)
-        if not camera or dir~=0 then return end
-        local ray=camera:ViewportPointToRay(pos.X,pos.Y)
-        if leaf then
-            local p=intersect(ray,leaf.CFrame)
-            if not p or math.abs(p.X)&gt;.78 or math.abs(p.Y)&gt;1.073 then putAway() return end
-            if target~=0 then
-                target=target==1 and 2 or 0
-            elseif p.X&gt;.26 then turn(-1)
-            elseif p.X&lt;-.26 then turn(1)
-            else target=1 end
-        else
-            for i=1,3 do
-                local p=intersect(ray,flat(i,.14))
-                if p and math.abs(p.X)&lt;.88 and math.abs(p.Y)&lt;1.23 then pick(i,1) return end
-            end
-        end
-    end
-    local mouse=input.InputBegan:Connect(function(key,used)
-        if used or not camera or dir~=0 then return end
-        if key.UserInputType==Enum.UserInputType.MouseButton1 then tap(input:GetMouseLocation())
-        elseif key.KeyCode==Enum.KeyCode.Left then turn(-1)
-        elseif key.KeyCode==Enum.KeyCode.Right then turn(1)
-        elseif key.KeyCode==Enum.KeyCode.Backspace and leaf then putAway() end
-    end)
-    local touch=input.TouchTap:Connect(function(points,used)
-        if not used and #points==1 then tap(points[1]) end
-    end)
     local function update(dt,cam)
         camera=cam
         if not leaf or not cam then return end
@@ -599,7 +558,7 @@ return function(room,files,L,cast,db)
         elseif i=="next" then advance() return end
         if camera and not leaf and dir==0 and sheets[i] then pick(i,j or 1) end
     end
-    return update,function() mouse:Disconnect() touch:Disconnect() end,function()
+    return update,function()  end,function()
         if not leaf then return false end
         if dir~=0 or target~=0 then return "moving" end
         if index&lt;#sheets[active] or active==1 then return "next" end
@@ -694,7 +653,7 @@ local man={86500008,86500036,86500054,86500064,86500078}
 -- Each dynamic head has its own matching rigged eyebrow accessory.
 local specs={
     [4]={"Det. Torres","835135",man,9243992729,.96,.93,.2,10725826963,10725837187,.2},
-    {"Bia Reis","e0a57b",woman,636977107,.85,.84,.50,10725626210,10725634831,.27},
+    {"Bia Reis","e0a57b",woman,15824170930,.85,.84,.50,10725626210,10725634831,.27},
     {"Nilo Cruz","955738",man,376548738,.93,1.02,.05,10725826963,10725837187,.18},
     {"Davi Melo","ab704a",man,295456068,.89,.83,.62,11180212350,11180217534,.35},
 }
@@ -745,26 +704,22 @@ return function(room,i)
     end
     local function hasHair()
         for _,o in ipairs(m:GetChildren()) do
-            if o:IsA("Accessory") and o.AccessoryType~=Enum.AccessoryType.Eyebrow then return true end
+            if o:IsA("Accessory") and (o.AccessoryType==Enum.AccessoryType.Hair or o:FindFirstChild("HairAttachment",true)) and o:FindFirstChild("Handle") then return true end
         end
         return false
     end
-    if ok and not hasHair() then
-        m:Destroy()
-        ok,m=false,"Missing hair"
+    for _,hair in ipairs(i==1 and {376548738,295456068} or {376548738,9243992729}) do
+        if ok and hasHair() then break end
+        if ok then m:Destroy() end
+        warn("Retrying hair",spec[1],hair)
+        d.HairAccessory=tostring(hair)
+        d:SetAccessories({},false)
+        ok,m=pcall(build,d)
     end
     if not ok then
-        warn("Retrying case avatar with standard hair",spec[1],m)
-        d.HairAccessory=i==1 and "636977107" or "376548738"
+        d.Head=0
         ok,m=pcall(build,d)
-        if not ok then
-            d.Head=0
-            ok,m=pcall(build,d)
-            if not ok then
-                d.HairAccessory=""
-                m=build(d)
-            end
-        end
+        if not ok then d.HairAccessory="" m=build(d) end
     end
     m.Name=spec[1]
     wardrobe.fit(m,i)
@@ -828,6 +783,7 @@ return function(gui,room,cast,L,db,openFolder)
     end
     local state,elapsed,chosen="desk",0,1
     local profile,selectedPath
+    local cooldown,lastAction=0,nil
     local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
@@ -846,14 +802,14 @@ return function(gui,room,cast,L,db,openFolder)
     local go=widget(true,.337,.906,.59,.074)
     local back=widget(true,.19,.906,.32,.074)
     local confirm=widget(true,.75,.906,.44,.074)
-    local speech=widget(true,0,0,1,1)
+    local speech=widget(false,0,0,1,1)
     speech.BackgroundColor3=Color3.fromHex("121c20") speech.TextColor3=Color3.fromHex("fff1d4")
     speech.TextXAlignment=Enum.TextXAlignment.Left speech.Font=Enum.Font.GothamMedium
     speech.AutoButtonColor=false
     local speechPad=speech:FindFirstChildOfClass("UIPadding")
     speechPad.PaddingRight=UDim.new(0,33)
     local academy=require(script.Parent.Academy)(gui,cast,L,db,widget)
-    local hits,questions={},{}
+    local questions={}
     local voice=require(script.Parent.Voice)(gui)
     local sigh=Instance.new("Sound",gui)
     sigh.SoundId="rbxassetid://9113585393" sigh.Volume=.26
@@ -868,26 +824,9 @@ return function(gui,room,cast,L,db,openFolder)
         speech.Text=prefix..text
         speech.MaxVisibleGraphemes=line.prefix
     end
-    speech.Activated:Connect(function() if state=="talk" and line then skip=true end end)
     local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
-    local folderButtons={}
-    for i,title in ipairs({L("Balcão","Desk photos"),L("Câmeras","Cameras"),L("Fichas","Profiles")}) do
-        local b=widget(true,0,0,1,1,title)
-        b.BackgroundColor3=Color3.fromHex("c8ded1")
-        b.Activated:Connect(function()
-            if state=="desk" and notebook.open then
-                notebook:close()
-                openFolder(i)
-            end
-        end)
-        folderButtons[i]=b
-    end
-    local bang=widget(false,.937,.565,.061,.059,"!")
-    bang.BackgroundColor3=Color3.fromHex("f1bb52") bang.TextColor3=Color3.fromHex("372311")
-    bang.ZIndex=7
     local labels,choices={},{}
     local more=widget(true,.5,.906,.25,.074)
-    local empty=widget(false,.5,.769,.87,.091)
     local pending,unlocked,challenging,reading=nil,false,nil,false
     local thumbnails={}
     local exhibit
@@ -906,21 +845,16 @@ return function(gui,room,cast,L,db,openFolder)
         for n,q in ipairs(questions) do
             local opt=choices[n]
             local photo=proofAt(n)
-            local visible
             if challenging then
-                visible=photo and db.known[photo.id] and photo.id~=challenging.row.id and not db.tried[challenging.row.id..photo.id]
                 q.Text=photo and photo.title or ""
             elseif opt then
-                visible=not db.blocked[chosen] and (db.strain[chosen]&lt;2 or opt.press)
                 q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs&gt;0 and "!  " or "")..opt.row.q)
             end
-            q.Visible=state=="talk" and not pending and visible==true
             thumbnails[n].Visible=challenging~=nil and sourcePage==0
             q.TextTransparency=challenging and sourcePage==0 and 1 or 0
             q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
-        more.Visible=state=="talk" and (pending~=nil or (challenging~=nil and #sources&gt;0) or exhibit~=nil)
         more.Text=pending and L("Mostrar tudo","Show all") or exhibit and L("Guardar","Put away") or
             (sourcePage==math.ceil(#sources/4) and L("Fotos","Photos") or L("Anotações ","Notes ")..(sourcePage+1))
     end
@@ -974,7 +908,7 @@ return function(gui,room,cast,L,db,openFolder)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
-        if state=="wait" and db:readyReport() and not db.solved then notebook:close() academy("report")
+        if state=="wait" and db:readyReport() and not db.solved then notebook:close() db:closeCase()
         elseif state=="file" then switch("escort")
         elseif state=="desk" and reading=="next" then openFolder("next") end
     end)
@@ -987,16 +921,14 @@ return function(gui,room,cast,L,db,openFolder)
         elseif state=="file" or state=="talk" then switch("wait") end
     end)
     for i=1,3 do
-        local b=widget(true,.5,.5,.2,.5)
         local tag=widget(true,.5,.5,.2,.059,"")
         tag.BackgroundColor3=Color3.fromHex("182329") tag.ZIndex=6
         tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
-        b.BackgroundTransparency=1 b.AutoButtonColor=false hits[i]=b
         local function selectActor()
             if state=="wait" then chosen=i switch("file") end
         end
         tag.Activated:Connect(selectActor)
-        b.Activated:Connect(selectActor)
+
     end
     for n=1,4 do
         local q=widget(true,n%2==1 and .27 or .73,n&lt;=2 and .733 or .817,.445,.076)
@@ -1045,9 +977,6 @@ return function(gui,room,cast,L,db,openFolder)
         pending=nil
         if opt.reaction then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
-        if opt.row.id=="door" and not opt.press then
-            academy("lesson",L("Nilo disse que a porta ficou fechada. Contrariar é mostrar uma prova incompatível com a fala. Toque em Contrariar e compare os horários das câmeras. Um palpite ruim pode irritá-lo.","Nilo says the door stayed shut. Challenge means presenting evidence that contradicts a claim. Tap Challenge and compare the two camera times. A bad guess may upset him."))
-        end
         list()
     end
     local entry={{0,V(0,0,-1.45)},{1.1,V(4,0,0)},{2.1,V(8,0,0)},{3.55,V(13.5,0,0)}}
@@ -1071,68 +1000,84 @@ return function(gui,room,cast,L,db,openFolder)
         if vw~=w or vh~=h then
             vw,vh=w,h layout=layoutFor(w,h)
             place(go,layout.go) place(confirm,layout.confirm)
-            place(speech,layout.speech) place(more,layout.page) place(empty,layout.empty)
-            local r=layout.speech
-            place(bang,{r[1]+r[3]-29,r[2]+5,24,24})
-            for i,o in ipairs(questions) do place(o,layout["q"..i]) end
-            for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
+            place(speech,layout.speech) place(more,layout.page)
+            if not layout.wide then place(speech,{w*.04,h*.55,w*.92,h*.215}) end
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
-        if desk and not busy then
-            academy("intro",L("Primeiro plantão, agente? Sou Torres. Montei uma simulação no Teatro Aurora. O roteiro sumiu. Use Ver foto e depois Próxima. Eu cuido das anotações.","First shift, agent? I’m Torres. In this drill at Aurora Theatre, the script has vanished. Use View photo, then Next. I’ll take notes."))
-            if not db:nextPhoto() then academy("notes",L("Guardou a última foto? Abra o Caderno. Caso organiza os horários. As outras abas guardam cada depoimento. Depois escolha Ver suspeitos e toque em Nilo.","Open Notes. Case shows the timeline. The other tabs store interviews. Choose View suspects and tap Nilo.")) end
-        elseif wait and db:readyReport() then
-            academy("final",L("Agora é com você. Toque em Acusar. Escolha quem levou o roteiro, por quê e como. Ao lado de cada resposta, indique a prova que a sustenta.","Your turn. Tap Accuse. Pick who took the script, why and how. Attach supporting evidence to each answer."))
-        end
         reading=desk and busy
-        local guide
-        if not busy and (desk or wait) then guide=db:goal()
-        elseif talk then
-            if db.solved then guide=db:goal()
-            elseif db.blocked[chosen] then guide=L("Entrevista encerrada. Volte à sala de espera.","Interview over. Return to the waiting room.")
-            elseif db.strain[chosen]&gt;=2 then guide=L("Apresente uma prova concreta ou volte mais tarde.","Show concrete evidence or return later.")
-            elseif challenging then guide=L("Escolha uma prova ou cancele.","Choose evidence or cancel.")
-            else guide=db:goal() end
+        local k=db.known
+        local notes=desk and not busy and not db:nextPhoto() and (not db.consulted or notebook.open)
+        notebook:update(dt,notes==true,nil,layout,nil,true)
+        speech.Visible=talk and (not exhibit or line~=nil)
+        local action,message,title,mode
+        local function guide(b,m,t,style)
+            action,message,title,mode=b,m,t,style
         end
-        notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.strain[chosen]&gt;=2)
-        local nextPhoto=db:nextPhoto()
-        go.Text=nextPhoto and
-            (L("Ver foto ","View photo ")..((nextPhoto.folder-1)*2+nextPhoto.page).." / 4  →") or L("Ver suspeitos  →","View suspects  →")
-        go.Visible=desk and not busy
-        for i,b in ipairs(folderButtons) do
-            b.Visible=desk and notebook.open
-            if b.Visible then place(b,layout["tag"..i]) end
+        if db.solved then
+            guide(nil,L("Treinamento concluído! Bia viu Davi sair com o roteiro. O registro liga Davi à chave 7. Ele usou a passagem para levar o roteiro e adiar a estreia até consertar o traje.","Training complete! Bia saw Davi leave with the script. The log ties him to key 7. He used the passage to take the script and delay opening night until he could fix the costume."))
+        elseif reading=="next" then
+            if k.early then
+                guide(confirm,L("23h19. A porta está fechada. Compare com a próxima foto.","23:19. The door is shut. Compare the next frame."),L("Ver 23h21","View 23:21"))
+            elseif k.after then
+                guide(confirm,L("O livro sumiu em seis minutos. Confira a passagem.","The book vanished in six minutes. Check the passage."),L("Ver câmera","View camera"))
+            else
+                guide(confirm,L("Ache o livro verde no balcão. Veja o que mudou.","Find the green book on the counter. See what changed."),L("Ver depois","View later photo"))
+            end
+        elseif reading=="last" then
+            guide(back,L("23h21. A porta abriu! Guarde a foto como prova.","23:21. The door opened! Save this as evidence."),L("Guardar foto","Save photo"))
+        elseif desk and not busy then
+            if db:nextPhoto() then
+                guide(go,L("Primeiro plantão, agente? Sou o detetive Torres. Nesta simulação, sumiu o roteiro do teatro. Comece pela foto da bilheteria.","First shift, agent? Detective Torres here. In this drill the theatre script is missing. Start with the box office photo."),L("Examinar foto","Examine photo"),"intro")
+            elseif notebook.open then
+                guide(notebook.toggle,L("Em Caso, confira os horários. Depois feche o caderno.","Case shows the timeline. Check the times, then close it."),L("Fechar caderno","Close notes"))
+            elseif notes then
+                guide(notebook.toggle,L("Suas descobertas ficam no caderno. Abra para conferir.","Your findings go in Notes. Open it to check."),L("Abrir caderno","Open notes"))
+            else
+                guide(go,L("Vamos descobrir quem abriu a porta. Vá à sala ao lado.","Who opened the door? Head next door."),L("Ver suspeitos","Visit suspects"),"wait")
+            end
+        elseif wait then
+            if db:readyReport() then
+                guide(confirm,L("Já temos autor, método e motivo. Vamos juntar as provas.","We have a suspect, method and motive. Put it together."),L("Concluir simulação","Finish training"),"wait")
+            else
+                local i=not k.list and 2 or not k.deadline and 1 or 3
+                guide(labels[i],({L("Bia estava no palco. Veja a ficha dela.","Bia was on stage. Read her file."),L("Nilo guarda as chaves. Abra a ficha dele.","Nilo keeps the keys. Open his file."),L("Davi assinou o registro. Confira a ficha dele.","Davi signed the log. Read his file.")})[i],L("Ficha de ","File • ")..profiles[i][1],"wait")
+            end
+        elseif file and e&gt;.34 then
+            db:read(3,chosen)
+            guide(confirm,L("Leia a ficha e chame o suspeito para conversar.","Read the file, then start the interview."),L("Interrogar ","Interview ")..profiles[chosen][1]:match("^%S+"))
+        elseif talk and not line and not pending then
+            local function ask(id,msg)
+                for n,opt in ipairs(choices) do
+                    if opt.row.id==id then guide(questions[n],msg) return end
+                end
+            end
+            if exhibit then
+                guide(more,L("Leia a assinatura da chave 7. O registro fica no caderno.","Read the signature for key 7. The log goes in Notes."),L("Guardar registro","Save log"))
+            elseif challenging then
+                if chosen==3 and sourcePage==0 then
+                    guide(more,L("Uma fala também pode ser contestada com documentos.","Documents can contradict a statement too."),L("Ver anotações","View notes"))
+                else
+                    for n,q in ipairs(questions) do
+                        local p=proofAt(n)
+                        if p and p.id==challenging.row.proof then
+                            guide(q,chosen==2 and L("Mostre a foto da porta aberta às 23h21.","Show the open door at 23:21.") or L("Mostre onde Davi assinou pela chave.","Show where Davi signed for the key."))
+                        end
+                    end
+                end
+            elseif chosen==2 and not k.door then ask("door",L("Toque na pergunta para ouvir a versão de Nilo.","Tap the question to hear Nilo’s account."))
+            elseif chosen==2 and not k["door+"] then ask("door",L("Contrariar é mostrar uma prova que desmente a fala.","Challenge means showing evidence that disproves a claim."))
+            elseif chosen==2 and not k.list then ask("list",L("O ! indica uma nova pergunta. Peça o registro.","! marks a new question. Ask for the log."))
+            elseif chosen==1 and not k.watch then ask("watch",L("Pergunte o que Bia viu dos bastidores.","Ask what Bia saw backstage."))
+            elseif chosen==1 and not k.deadline then ask("deadline",L("Por que levar o roteiro? Pergunte sobre o ensaio.","Why take the script? Ask about rehearsal."))
+            elseif chosen==3 and not k.key then ask("key",L("Ouça Davi antes de mostrar o registro.","Hear Davi out before showing the log."))
+            elseif chosen==3 and not k["key+"] then ask("key",L("Ele negou. Use Contrariar para apresentar uma prova.","He denied it. Challenge to present evidence."))
+            elseif chosen==3 and not k.sew then ask("sew",L("Uma noite para quê? Descubra o motivo.","One night for what? Find the motive."))
+            else guide(back,L("Depoimento anotado. Volte à sala de espera.","Statement saved. Return to the waiting room."),L("Voltar à sala","Return to lobby")) end
         end
-        place(back,talk and layout.returnBtn or layout.back)
-        back.Visible=wait or file or talk or reading=="next" or reading=="last"
-        back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or
-            wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
-        confirm.Visible=(file and e&gt;.34) or reading=="next"
-        confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
-        if wait and db:readyReport() and not db.solved then
-            local r=layout.back
-            place(back,{r[1],r[2],r[3]*.46,r[4]})
-            place(confirm,{r[1]+r[3]*.49,r[2],r[3]*.51,r[4]})
-            confirm.Visible=true confirm.Text=L("Acusar","Accuse")
-        else place(confirm,layout.confirm) end
-        if reading=="last" then
-            local r=layout.back
-            place(back,{r[1],r[2],layout.confirm[1]+layout.confirm[3]-r[1],r[4]})
-        end
-        if file and e&gt;.34 then db:read(3,chosen) end
-        speech.Visible=talk
-        empty.Visible=talk and #choices==0 and not pending
-        if empty.Visible then
-            empty.Text=db:goal()
-        end
-        if not talk then
-            more.Visible=false
-            for _,q in ipairs(questions) do q.Visible=false end
-        end
-        bang.Visible=talk and unlocked
-        for _,tag in ipairs(labels) do tag.Visible=wait end
-        for _,h in ipairs(hits) do h.Visible=wait end
+        if action~=lastAction then lastAction=action cooldown=.24 end
+        cooldown=math.max(0,cooldown-dt)
+        if cooldown&gt;0 then notebook.toggle.Visible=false academy(nil,nil) else academy(action,message,title,mode) end
         wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or 0,talk or (walk and e&gt;=9.15))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
@@ -1154,15 +1099,6 @@ return function(gui,room,cast,L,db,openFolder)
         elseif wait or file then
             base=C(13.5,0,0)
             look(V(20,3.74,aspect&lt;.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
-            for i,b in ipairs(hits) do
-                local p=cam:WorldToViewportPoint(V(12+i*4,2.65,-2.55))
-                local edge=cam:WorldToViewportPoint(V(13.86+i*4,2.65,-2.55))
-                local w=math.abs(edge.X-p.X)*2
-                local bottom=math.min(layout.tag1[2]-6,p.Y+w*.85)
-                local top=math.max(0,p.Y-w*.85)
-                b.Position=UDim2.fromOffset(p.X,(bottom+top)/2)
-                b.Size=UDim2.fromOffset(w,math.max(1,bottom-top))
-            end
             if file then
                 local h=math.max(3.27,1.81/aspect)
                 local dist=h/(2*math.tan(math.rad(cam.FieldOfView*.5)))
@@ -1780,29 +1716,13 @@ end
         return self:record(r.id,r.who,r.q,r.a,r)
     end
     function db:readyReport()
-        return self.known.watch and self.known.sew and self.known["key+"]
+        local k=self.known
+        return self.consulted and not self:nextPhoto() and k.door and k.key and k["door+"] and k.list and k.watch and k.deadline and k["key+"] and k.sew
     end
-    function db:submit(a,e)
-        if not self:readyReport() then return false end
-        local answers={3,1,2}
-        local support={{watch=true},{sew=true},{["key+"]=true}}
-        for i=1,3 do
-            if not self.known[e[i]] or not support[i][e[i]] or a[i]~=answers[i] then return false end
-        end
+    function db:closeCase()
+        if self.solved or not self:readyReport() then return false end
         self.solved=true
         return true
-    end
-    function db:goal()
-        if self.solved then return L("Torres • Muito bem, agente. Treinamento concluído.","Torres • Good work, agent. Training complete.") end
-        if self:nextPhoto() then return L("Torres • Examine as quatro fotos. Toque no centro para ampliar.","Torres • Review all four photos. Tap the middle to zoom.") end
-        if not self.consulted then return L("Torres • Abra o Caderno. A aba Caso guarda a sequência das fotos.","Torres • Open Notes. Case holds your timeline.") end
-        if not self.known.door then return L("Torres • Interrogue Nilo sobre a porta.","Torres • Ask Nilo about the door.") end
-        if not self.known["door+"] then return L("Torres • Contrarie a fala de Nilo com o quadro que mostra a porta aberta.","Torres • Challenge Nilo with the frame showing the open door.") end
-        if not self.known.list then return L("Torres • O ! indica uma pergunta nova. Peça o registro a Nilo.","Torres • ! marks a new question. Ask Nilo for the log.") end
-        if not self.known.watch then return L("Torres • Bia viu o palco de um ângulo diferente. Ouça o que ela viu.","Torres • Bia had a different view. Ask what she saw.") end
-        if not self.known["key+"] then return L("Torres • Ouça Davi. Em Contrariar, procure documentos em Anotações.","Torres • Talk to Davi. Challenge also lets you use Notes.") end
-        if not self.known.sew then return L("Torres • Falta entender o motivo. Volte a perguntar a Davi.","Torres • Ask Davi about his motive.") end
-        return L("Torres • Volte à sala de espera e escolha Acusar.","Torres • Return to the waiting room and choose Accuse.")
     end
     return db
 end
@@ -1868,7 +1788,7 @@ return function(gui,L,db,widget,place)
                 end
             end
             source.Text=L("Linha do tempo","Timeline")
-            body.Text=db:goal().."\n\n"..table.concat(events,"\n\n")
+            body.Text=table.concat(events,"\n\n")
             prev.Visible=false nextPage.Visible=false
             count.Text=#events..L(" de 4 fotos"," of 4 photos")
             reading=nil
@@ -1900,13 +1820,7 @@ return function(gui,L,db,widget,place)
     book:close()
     close.Activated:Connect(function() book:close() end)
     toggle.Activated:Connect(flip)
-    local input=game:GetService("UserInputService")
-    local conn=input.InputBegan:Connect(function(key,used)
-        if input:GetFocusedTextBox() then return end
-        if book.open and (key.KeyCode==Enum.KeyCode.Backspace or key.KeyCode==Enum.KeyCode.ButtonB) then book:close()
-        elseif not used and key.KeyCode==Enum.KeyCode.N then flip() end
-    end)
-    gui.Destroying:Connect(function() conn:Disconnect() end)
+    book.toggle=toggle
     local function fit(rect)
         local x,y,w,h=table.unpack(rect)
         paper.Position=UDim2.fromOffset(x,y) paper.Size=UDim2.fromOffset(w,h)
@@ -1938,7 +1852,8 @@ return function(gui,L,db,widget,place)
         if not enabled and self.open then self:close() end
         place(toggle,who and layout.notes or layout.deskNotes)
         if self.open then
-            fit(who and layout.book or layout.read)
+            local r=layout.read
+            fit({r[1],r[2],r[3],math.min(r[4],layout.toast[2]*.8-r[2])})
             if version~=db.version then
                 -- A new statement must not replace the page being consulted.
                 if reading then
@@ -2159,12 +2074,13 @@ end
           <Properties>
             <string name="Name">Voice</string>
             <ProtectedString name="Source">return function(gui)
+    local audio=game:GetService("SoundService")
     local ids={"95631466031294","116571498518941","139350361484407"}
     local banks,templates={},{}
     for i,id in ipairs(ids) do
-        local s=Instance.new("Sound",gui)
+        local s=Instance.new("Sound",audio)
         s.SoundId="rbxassetid://"..id
-        s.Volume=.058
+        s.Volume=.18
         templates[i]=s banks[i]={}
     end
     task.spawn(function()
@@ -2175,19 +2091,30 @@ end
     local self={}
     function self:emit(who)
         local i=(last+math.random(1,2)-1)%3+1
+        for _=1,3 do
+            if templates[i].IsLoaded then break end
+            i=i%3+1
+        end
+        if not templates[i].IsLoaded then return end
         last=i
         local bank=banks[i]
         local s=table.remove(bank)
         if not s then
             s=templates[i]:Clone()
-            s.Parent=gui
-            s.Ended:Connect(function() bank[#bank+1]=s end)
+            s.Parent=audio
+            s.Ended:Connect(function() if gui.Parent then bank[#bank+1]=s else s:Destroy() end end)
         end
         local shift=who==1 and 0 or (i==2 and -36 or -24)
         s.PlaybackSpeed=2^((shift+(math.random()-.5)*1.35)/12)
         s.TimePosition=0
         s:Play()
     end
+    gui.Destroying:Connect(function()
+        for _,t in ipairs(templates) do t:Destroy() end
+        for _,bank in ipairs(banks) do
+            for _,s in ipairs(bank) do s:Destroy() end
+        end
+    end)
     return self
 end
 </ProtectedString>
@@ -2196,72 +2123,45 @@ end
         <Item class="ModuleScript" referent="RBX122">
           <Properties>
             <string name="Name">Academy</string>
-            <ProtectedString name="Source">return function(gui,cast,L,db,widget)
-    local panel=Instance.new("Frame",gui)
-    panel.Size=UDim2.fromScale(1,1) panel.BackgroundColor3=Color3.fromHex("111c23")
-    panel.BackgroundTransparency=.08 panel.Active=true panel.ZIndex=80 panel.Visible=false
-    local function item(button,x,y,w,h,t)
-        local o=widget(button,x,y,w,h,t)
-        o.Parent=panel o.Visible=true
-        return o
-    end
-    local header=item(false,.5,.205,.91,.11,"")
-    local story=item(false,.625,.49,.66,.38,"")
-    local ok=item(true,.5,.84,.5,.13,L("Entendi","Got it"))
-    local leave=item(true,.25,.90,.42,.105,L("Voltar","Back"))
-    local send=item(true,.75,.90,.42,.105,L("Entregar","Submit"))
-    local fields={L("Quem?","Who?"),L("Por quê?","Why?"),L("Como?","How?")}
-    local options={{"Bia Reis","Nilo Cruz","Davi Melo"},{L("Ganhar tempo para o conserto","Buy time for repairs"),L("Vender o roteiro","Sell the script"),L("Trocar o elenco","Replace the cast")},{L("Pela rua","Through the street"),L("Com a chave 7 pela passagem","Through the passage with key 7"),L("Forçando a porta","Forcing the door")}}
-    local proofs={{"late","CAM 02 • 23:21"},{"list",L("Registro de chaves","Key log")},{"watch",L("Bia • Vista da coxia","Bia • View from the wings")},{"key+",L("Davi • Uso da passagem","Davi • Using the passage")},{"sew",L("Davi • Traje rasgado","Davi • Torn costume")},{"before",L("Foto do balcão","Counter photo")}}
-    local a,e,left,right={},{},{},{}
-    local function refresh()
-        for i=1,3 do
-            left[i].Text=fields[i].."  ›  "..(options[i][a[i]] or L("Escolher","Choose"))
-            right[i].Text=L("+ Prova","+ Evidence")
-            for _,v in ipairs(proofs) do if v[1]==e[i] then right[i].Text=v[2] end end
-        end
-    end
-    for i=1,3 do
-        left[i]=item(true,.25,.23+i*.16,.45,.13,"")
-        right[i]=item(true,.75,.23+i*.16,.45,.13,"")
-        right[i].BackgroundColor3=Color3.fromHex("badbc9")
-        left[i].Activated:Connect(function() a[i]=(a[i] or 0)%3+1 refresh() end)
-        right[i].Activated:Connect(function()
-            local pos=0
-            for j,v in ipairs(proofs) do if v[1]==e[i] then pos=j end end
-            for j=1,#proofs do
-                local v=proofs[(pos+j-1)%#proofs+1]
-                if db.known[v[1]] then e[i]=v[1] break end
+            <ProtectedString name="Source">-- Use the real action as the highlighted button, including its original event.
+return function(gui,cast,L,db,widget)
+    local tip=widget(false,0,0,1,1)
+    local arrow=widget(false,0,0,1,1,"→")
+    arrow.BackgroundTransparency=1
+    arrow.TextColor3=Color3.fromHex("ffda60")
+    arrow:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=54
+    tip.ZIndex=70 arrow.ZIndex=71
+    local target
+    local U=UDim2.fromScale
+    return function(button,msg,title,mode)
+        if target and target~=button then target.Visible=false end
+        target=button
+        tip.Visible=msg~=nil arrow.Visible=button~=nil
+        local portrait=cast.mentor
+        if portrait then
+            portrait.Visible=mode=="intro" or db.solved
+            if portrait.Visible then
+                portrait.Parent=gui portrait.Position=U(.06,.31)
+                portrait.Size=U(.22,.26) portrait.ZIndex=72
             end
-            refresh()
-        end)
-    end
-    local function show(message)
-        panel.Visible=true
-        local report=not message
-        header.Text=report and L("Acusação • Toque para alternar respostas e provas","Accusation • Tap to cycle answers and evidence") or L("DETETIVE TORRES   /   ACADEMIA","DETECTIVE TORRES   /   ACADEMY")
-        story.Text=message or "" story.Visible=not report ok.Visible=not report
-        if cast.mentor then
-            local v=cast.mentor v.Parent=panel v.Position=UDim2.fromScale(.04,.32)
-            v.Size=UDim2.fromScale(.23,.34) v.Visible=not report
-            v.ZIndex=6
         end
-        leave.Visible=report send.Visible=report
-        for i=1,3 do left[i].Visible=report right[i].Visible=report end
-        refresh()
-    end
-    local function hide() panel.Visible=false end
-    ok.Activated:Connect(hide) leave.Activated:Connect(hide)
-    send.Activated:Connect(function()
-        for i=1,3 do if not a[i] or not e[i] then header.Text=L("Cada resposta precisa de uma prova. Preencha os seis campos.","Each answer needs evidence. Fill all six fields.") return end end
-        if db:submit(a,e) then show(L("Muito bem, agente. Bia identificou Davi, o traje explica a pressa e ele confirmou o caminho. Treinamento concluído.","Good work, agent. Bia identified Davi, the costume explains the rush and he confirmed his route. Training complete."))
-        else header.Text=L("Torres • Revise as ligações. Ter uma chave e usá-la são coisas diferentes.","Torres • Check your links. Holding a key and using it are different.") end
-    end)
-    local seen={}
-    return function(k,msg)
-        if k=="report" then show(nil)
-        elseif k and not seen[k] then seen[k]=true show(msg) end
-        return panel.Visible
+        if not msg then return end
+        tip.Text="TORRES  •  "..msg
+        if mode=="intro" or db.solved then
+            tip.Position=U(.62,.44) tip.Size=U(.66,.36)
+        else
+            local y=mode=="wait" and .79 or .884
+            tip.Position=U(.269,y) tip.Size=U(.51,.162)
+        end
+        if not button then return end
+        local y=mode=="intro" and .73 or mode=="wait" and .79 or .884
+        arrow.Position=U(.574+.009*math.sin(os.clock()*5),y)
+        arrow.Size=U(.095,.15)
+        button.Position=U(.804,y) button.Size=U(.36,.144)
+        button.BackgroundColor3=Color3.fromHex("ffda60")
+        button.TextColor3=Color3.fromHex("201e14")
+        button.ZIndex=71 button.Visible=true
+        if title then button.Text=title end
     end
 end
 </ProtectedString>

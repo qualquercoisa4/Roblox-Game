@@ -30,7 +30,8 @@ local db=require("Investigation")(L,require("Lines")(L),require("Case")(L))
 local opened
 local update=require("Interview")({Destroying=event}, {}, {a,a,a},L,db,function(i) opened=i end)
 local camera={ViewportSize={X=390,Y=844},WorldToViewportPoint=new}
-local function frames(n)for i=1,n do update(1/30,camera,i/30,new,false) end end
+local busy=false
+local function frames(n)for i=1,n do update(1/30,camera,i/30,new,busy) end end
 local function click(i)assert(btn[i].Visible,i) btn[i].Activated.f() frames(2) end
 local function byText(t)
  for i,b in ipairs(btn) do if b.Text==t and b.Visible then click(i) return end end
@@ -40,42 +41,40 @@ local function visible(text)
  for _,v in ipairs(labels) do if v.Visible and v.Text==text then return true end end
 end
 
-frames(1) byText("Entendi")
-byText("Caderno") byText("Câmeras") assert(opened==2)
-byText("Caderno") byText("Bia") byText("×")
-byText("Ver foto 1 / 4  →") assert(opened==1)
-update(1/30,camera,0,new,"next")
-byText("Próxima  →") assert(opened=="next")
-update(1/30,camera,0,new,"last")
-byText("Guardar") assert(opened=="close")
-for _,p in ipairs(db.photos) do db:read(p.folder,p.page) end
-frames(1) byText("Entendi")
-byText("Caderno") byText("Fechar") byText("Caderno") click(1) frames(185)
-local function choose(i)
- click(#btn-10+(i-1)*2+1) frames(14) click(2)
- click(#btn-10+(i-1)*2+1) frames(14) click(3) frames(320)
+local function step(txt)
+ frames(10)
+ local target
+ for i,b in ipairs(btn) do
+    if b.Visible and b.ZIndex==71 then
+        assert(not target,"multiple actions") target=i
+    end
+ end
+ assert(target,"No action: "..txt)
+ assert(btn[target].Text==txt,txt.." vs "..btn[target].Text)
+ click(target)
 end
-local function ask(txt)
- byText(txt) byText("Mostrar tudo")
+frames(1) step("Examinar foto") assert(opened==1)
+for i,p in ipairs(db.photos) do
+ db:read(p.folder,p.page)
+ busy=i==4 and "last" or "next"
+ frames(2) step(({"Ver depois","Ver câmera","Ver 23h21","Guardar foto"})[i])
 end
-local function show(txt)
- ask(txt) frames(34) byText("Guardar")
+busy=false frames(2)
+step("Abrir caderno") step("Fechar caderno") step("Ver suspeitos") frames(185)
+local function choose(name)
+ step("Ficha de "..name) frames(14) step("Interrogar "..name:match("^%S+")) frames(400)
 end
-choose(2)
-ask("A porta ficou fechada?") byText("Entendi")
-byText("Contrariar • Porta") ask("09 • 23:21")
-show("!  Mostre o registro.")
-click(2) choose(1)
-ask("O que viu da coxia?")
-click(2) choose(3)
+local function ask(t) step(t) frames(250) end
+choose("Nilo Cruz")
+ask("A porta ficou fechada?")
+step("Contrariar • Porta") ask("09 • 23:21")
+ask("!  Mostre o registro.") step("Guardar registro")
+step("Voltar à sala") choose("Bia Reis")
+ask("O que viu da coxia?") ask("Como foi o ensaio?")
+step("Voltar à sala") choose("Davi Melo")
 ask("Pegou alguma chave?")
-byText("Contrariar • Chave") byText("Anotações 1") ask("Registro de chaves")
+step("Contrariar • Chave") step("Ver anotações") ask("Registro de chaves")
 ask("!  Por que mais uma noite?")
-click(2) byText("Entendi") byText("Acusar")
-byText("Entregar") assert(not db.solved)
-for n,k in ipairs({3,1,2}) do
- for j=1,k do click(6+2*n) end
- for j=1,({3,5,4})[n] do click(7+2*n) end
-end
-byText("Entregar") assert(db.solved)
-print("Tutorial and report OK")
+step("Voltar à sala") assert(not db.solved)
+step("Concluir simulação") assert(db.solved)
+print("Guided interview OK")

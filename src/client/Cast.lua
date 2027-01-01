@@ -6,7 +6,7 @@ local man={86500008,86500036,86500054,86500064,86500078}
 -- Each dynamic head has its own matching rigged eyebrow accessory.
 local specs={
     [4]={"Det. Torres","835135",man,9243992729,.96,.93,.2,10725826963,10725837187,.2},
-    {"Bia Reis","e0a57b",woman,636977107,.85,.84,.50,10725626210,10725634831,.27},
+    {"Bia Reis","e0a57b",woman,15824170930,.85,.84,.50,10725626210,10725634831,.27},
     {"Nilo Cruz","955738",man,376548738,.93,1.02,.05,10725826963,10725837187,.18},
     {"Davi Melo","ab704a",man,295456068,.89,.83,.62,11180212350,11180217534,.35},
 }
@@ -57,26 +57,22 @@ return function(room,i)
     end
     local function hasHair()
         for _,o in ipairs(m:GetChildren()) do
-            if o:IsA("Accessory") and o.AccessoryType~=Enum.AccessoryType.Eyebrow then return true end
+            if o:IsA("Accessory") and (o.AccessoryType==Enum.AccessoryType.Hair or o:FindFirstChild("HairAttachment",true)) and o:FindFirstChild("Handle") then return true end
         end
         return false
     end
-    if ok and not hasHair() then
-        m:Destroy()
-        ok,m=false,"Missing hair"
+    for _,hair in ipairs(i==1 and {376548738,295456068} or {376548738,9243992729}) do
+        if ok and hasHair() then break end
+        if ok then m:Destroy() end
+        warn("Retrying hair",spec[1],hair)
+        d.HairAccessory=tostring(hair)
+        d:SetAccessories({},false)
+        ok,m=pcall(build,d)
     end
     if not ok then
-        warn("Retrying case avatar with standard hair",spec[1],m)
-        d.HairAccessory=i==1 and "636977107" or "376548738"
+        d.Head=0
         ok,m=pcall(build,d)
-        if not ok then
-            d.Head=0
-            ok,m=pcall(build,d)
-            if not ok then
-                d.HairAccessory=""
-                m=build(d)
-            end
-        end
+        if not ok then d.HairAccessory="" m=build(d) end
     end
     m.Name=spec[1]
     wardrobe.fit(m,i)

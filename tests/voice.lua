@@ -1,6 +1,7 @@
+game={GetService=function() return {} end}
 local active={}
 local who
-Instance={new=function()return {Clone=function(template)
+Instance={new=function()return {IsLoaded=true,Clone=function(template)
  local o={SoundId=template.SoundId,Ended={}}
  function o.Ended:Connect(fn) o.recycle=fn end
  function o:Play()
@@ -12,7 +13,7 @@ Instance={new=function()return {Clone=function(template)
  return o
 end}end}
 task={spawn=function()end}
-local v=dofile("src/client/Voice.lua")({})
+local v=dofile("src/client/Voice.lua")({Parent=true,Destroying={Connect=function()end}})
 for i=1,3 do
  who=i
  for j=1,200 do v:emit(i) end

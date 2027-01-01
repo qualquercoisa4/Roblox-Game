@@ -48,7 +48,7 @@ local function step(txt)
  frames(10)
  local target
  for i,b in ipairs(btn) do
-    if b.Visible and b.ZIndex==71 then
+    if b.Visible and b.AutoButtonColor==true and b.ZIndex<=6 then
         assert(not target,"multiple actions") target=i
     end
  end
@@ -56,28 +56,76 @@ local function step(txt)
  assert(btn[target].Text==txt,txt.." vs "..btn[target].Text)
  click(target)
 end
-frames(1) step("Examinar foto") assert(opened==1)
+frames(1) step("Ver foto 1 / 4  →") assert(opened==1)
 for i,p in ipairs(db.photos) do
  db:read(p.folder,p.page)
  busy=i==4 and "last" or "next"
- frames(2) step(({"Ver depois","Ver câmera","Ver 23h21","Guardar foto"})[i])
+ frames(2) step((i==4 and "Guardar" or "Próxima  →"))
 end
 busy=false frames(2)
-step("Abrir caderno") step("Fechar caderno") step("Ver suspeitos") frames(185)
+step("Caderno") step("Fechar") step("Ver suspeitos  →") frames(185)
 local function choose(name)
- step("Ficha de "..name) frames(14) step("Interrogar "..name:match("^%S+")) frames(400)
+ step(name:match("^%S+")) frames(14) step("Interrogar  →") frames(400)
 end
 local function ask(t) step(t) frames(250) end
 choose("Nilo Cruz")
 ask("A porta ficou fechada?")
 step("Contrariar • Porta") ask("09 • 23:21")
-ask("!  Mostre o registro.") step("Guardar registro")
-step("Voltar à sala") choose("Bia Reis")
+ask("!  Mostre o registro.") step("Guardar")
+step("Encerrar") frames(430) choose("Bia Reis")
 ask("O que viu da coxia?") ask("Como foi o ensaio?")
-step("Voltar à sala") choose("Davi Melo")
+step("Encerrar") frames(430) choose("Davi Melo")
 ask("Pegou alguma chave?")
-step("Contrariar • Chave") step("Ver anotações") ask("Registro de chaves")
+step("Contrariar • Chave") step("Anotações 1") ask("Registro de chaves")
 ask("!  Por que mais uma noite?")
-step("Voltar à sala") assert(not db.solved)
+step("Encerrar") frames(430) assert(not db.solved)
 step("Concluir simulação") assert(db.solved)
 print("Guided interview OK")
+local cases=require("Catalog")(L,require("Case")(L),require("Lines")(L))
+for _,config in ipairs({cases[2],cases[3],cases[4]}) do
+    btn,labels={},{}
+    db=require("Investigation")(L,config.rows,config.docs,config)
+    local completed=false
+    update=require("Interview")({Destroying=event}, {}, {a,a,a},L,db,function(i) opened=i end,function() completed=true end)
+    busy=false
+    frames(2) byText("Ver registro 1 / 4  →")
+    for i,p in ipairs(db.photos) do
+        db:read(p.folder,p.page)
+        busy=i==4 and "last" or "next"
+        frames(3) byText(i==4 and "Guardar" or "Próxima  →")
+    end
+    busy=false frames(2) byText("Ver suspeitos  →") frames(185)
+    local visits=0
+    while not db:readyReport() do
+        visits=visits+1 assert(visits<8,config.id.." too many visits")
+        for i,person in ipairs(config.people) do
+            local opts=db:options(i)
+            if #opts>0 then
+                local name=person.name:match("^%S+")
+                local selected
+                for j,b in ipairs(btn) do if b.Visible and b.ZIndex==6 and (b.Text==name or b.Text==name.."  !") then selected=j break end end
+                assert(selected,config.id.." missing suspect "..name)
+                click(selected) frames(18) byText("Interrogar  →") frames(420)
+                local loop=0
+                while #db:options(i)>0 do
+                    loop=loop+1 assert(loop<9,"questions loop")
+                    local opt=db:options(i)[1]
+                    local r=opt.row
+                    local txt=opt.press and "Contrariar • "..r.topic or (#r.needs>0 and "!  " or "")..r.q
+                    byText(txt)
+                    if opt.press then
+                        for _,p in ipairs(db.photos) do if p.id==r.proof then byText(p.title) break end end
+                    end
+                    frames(300)
+                    if r.exhibit then byText("Guardar") end
+                end
+                byText("Encerrar") frames(450)
+            end
+        end
+    end
+    byText("Acusar")
+    frames(3) byText(config.people[config.culprit].name)
+    frames(2) byText("Seleção de casos  →")
+    assert(completed and db.solved)
+end
+print("All three selectable investigations playable through the actual controls")

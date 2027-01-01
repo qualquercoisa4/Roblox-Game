@@ -5,9 +5,9 @@ local defaults={"anxious","firm","skeptical"}
 local function blend(a,b,rate,dt)
     return a+(b-a)*(1-math.exp(-rate*dt))
 end
-return function(model,id)
+return function(model,id,mood)
     local face=model.Head:FindFirstChildWhichIsA("FaceControls",true)
-    local idle=defaults[id]
+    local idle=mood or defaults[id]
     local values={mouth=0,breath=0,emphasis=0}
     for k,v in pairs(moods[idle]) do values[k]=v end
     local disabled={}

@@ -21,7 +21,27 @@
       <Properties>
         <string name="Name">Office</string>
         <ProtectedString name="Source">-- The office uses client-local avatar copies and a private cast.
-game:GetService("Players").CharacterAutoLoads=false
+local Players=game:GetService("Players")
+Players.CharacterAutoLoads=false
+local progress=Instance.new("RemoteEvent")
+progress.Name="ZuspiciousProgress" progress.Parent=game:GetService("ReplicatedStorage")
+local store=game:GetService("DataStoreService"):GetDataStore("ZuspiciousTraining_v1")
+local function load(player)
+    task.spawn(function()
+        local ok,value=pcall(function() return store:GetAsync(tostring(player.UserId)) end)
+        if player.Parent and ok and value==true then player:SetAttribute("ZuspiciousTutorialDone",true) end
+    end)
+end
+Players.PlayerAdded:Connect(load)
+for _,player in ipairs(Players:GetPlayers()) do load(player) end
+progress.OnServerEvent:Connect(function(player)
+    if player:GetAttribute("ZuspiciousTutorialDone")==true then return end
+    player:SetAttribute("ZuspiciousTutorialDone",true)
+    task.spawn(function()
+        local ok,err=pcall(function() store:SetAsync(tostring(player.UserId),true) end)
+        if not ok then warn("Training progress:",err) end
+    end)
+end)
 </ProtectedString>
       </Properties>
     </Item>
@@ -133,16 +153,48 @@ local loaded=false
 local alive=true
 local loading=place(label(menu,4,L("PREPARANDO O CASO…","PREPARING THE CASE…"),code,"f4e0bd",18),.5,.79,.84,.15)
 play.Visible=false
-local caseGui
+local caseGui,caseRoom,castRoot
+local roster=require(script:WaitForChild("Catalog"))(L,require(script.Case)(L),require(script.Lines)(L))
+local caseIndex=1
+local selecting=false
+local selection
+local completedTutorial=false
 local mentorRequested=false
 local preparing,failed=false,false
 local playerGui=gui.Parent
 local startup=require(script:WaitForChild("Startup"))
+local function clearCase()
+    if disconnect then disconnect() end
+    if caseGui then caseGui:Destroy() caseGui=nil end
+    if caseRoom then caseRoom:Destroy() caseRoom=nil end
+    if castRoot then castRoot:Destroy() castRoot=nil end
+    for _,actor in ipairs(cast) do if actor.photo then actor.photo:Destroy() end end
+    if cast.mentor then cast.mentor:Destroy() end
+    cast={}
+    mentorRequested=false
+    scene,read,disconnect,busy,openFolder=nil,nil,nil,nil,nil
+    loaded=false failed=false started=false t=0
+end
+local function openSelection(completed)
+    if completed=="aurora" then
+        completedTutorial=true
+        local remote=game:GetService("ReplicatedStorage"):FindFirstChild("ZuspiciousProgress")
+        if remote then remote:FireServer() end
+    end
+    clearCase()
+    selecting=true
+    selection:show(completed)
+end
 local function begin()
     if preparing or loaded or not alive then return end
     preparing=true failed=false
     loading.Text=L("PREPARANDO O CASO…","PREPARING THE CASE…")
     loading.Visible=true
+    local config=roster[caseIndex]
+    local currentCast=cast
+    if not castRoot then
+        castRoot=Instance.new("Folder") castRoot.Name="Case cast" castRoot.Parent=room
+    end
     local jobs={}
     local function add(name,job,accept,optional)
         jobs[#jobs+1]={name=name,job=job,accept=accept,optional=optional}
@@ -158,21 +210,21 @@ local function begin()
     end
     for i=1,3 do
         if not cast[i] then
-            add("suspeito "..i,function(stage,basic) return build(stage,i,basic) end,
-                function(actor) cast[i]=actor end)
+            add("suspeito "..i,function(stage,basic) return build(stage,i,basic,config.people[i]) end,
+                function(actor) currentCast[i]=actor end)
         end
     end
     -- The mentor portrait is cosmetic. A failed catalog request cannot block Play.
-    if not mentorRequested then
+    if config.tutorial and not mentorRequested then
         mentorRequested=true
         add("Torres",function(stage,basic)
             local m=build(stage,4,basic)
             m.model:Destroy()
             return m.photo
-        end,function(photo) cast.mentor=photo end,true)
+        end,function(photo) if cast==currentCast then currentCast.mentor=photo else photo:Destroy() end end,true)
     end
     startup(jobs,function()
-        if not alive then return end
+        if not alive or cast~=currentCast then return end
         local stage=Instance.new("Folder")
         stage.Name="Case" stage.Parent=room
         local screen=Instance.new("ScreenGui")
@@ -180,37 +232,49 @@ local function begin()
         screen.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
         screen.IgnoreGuiInset=true screen.ResetOnSpawn=false screen.DisplayOrder=40
         local ok,err=xpcall(function()
-            local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
+            local db=require(script:WaitForChild("Investigation"))(L,config.rows,config.docs,config)
             read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(stage,files,L,cast,db)
-            scene=require(script:WaitForChild("Interview"))(screen,stage,cast,L,db,openFolder)
+            scene=require(script:WaitForChild("Interview"))(screen,stage,cast,L,db,openFolder,function() openSelection(config.id) end)
         end,debug.traceback)
         preparing=false
         if ok then
-            caseGui=screen
+            caseGui=screen caseRoom=stage
             screen.Parent=playerGui
             loading.Visible=false loaded=true
             playText.Text=L("JOGAR   →","PLAY   →")
+            if selecting then
+                selecting=false selection:hide() started=true
+            end
         else
             warn("Zuspicious case initialization:",err)
             if disconnect then disconnect() end
             stage:Destroy() screen:Destroy()
             scene,read,disconnect,busy,openFolder=nil,nil,nil,nil,nil
             failed=true
+            if selecting then selection:error() end
         end
     end,function(name,err)
         if not alive then return end
         warn("Zuspicious startup:",name,err)
         preparing=false failed=true
+        if selecting then selection:error() end
     end,function(name)
         local stage=Instance.new("Folder")
-        stage.Name=name stage.Parent=room
+        stage.Name=name stage.Parent=name=="detetive" and room or castRoot
         return stage
-    end,function() return alive end)
+    end,function() return alive and cast==currentCast end)
 end
+selection=require(script:WaitForChild("Selection"))(gui,L,roster,function(i)
+    if preparing then return end
+    clearCase()
+    caseIndex=i selecting=true
+    begin()
+end)
 begin()
 play.Activated:Connect(function()
     if started or not play.Visible then return end
-    if loaded then started=true
+    if loaded then
+        if completedTutorial or player:GetAttribute("ZuspiciousTutorialDone")==true then openSelection("aurora") else started=true end
     elseif failed then begin() end
 end)
 local connection
@@ -238,7 +302,8 @@ connection=Run.RenderStepped:Connect(function(dt)
     menu.Size=UDim2.fromOffset(math.min(portrait and w*.83 or w*.44,580),math.min(portrait and h*.21 or h*.54,340))
     menu.Position=UDim2.fromScale(portrait and .5 or .265,portrait and .154 or .5)
     grad.Rotation=portrait and 90 or 0
-    menu.Visible=t&lt;.36
+    menu.Visible=t&lt;.36 and not selecting
+    selection:update(w,h)
     local out=Shot.ease(0,.36,t)
     dark.BackgroundTransparency=out
     menu.Position=menu.Position+UDim2.fromOffset(-w*.15*out,0)
@@ -264,7 +329,7 @@ gui.Destroying:Connect(function()
     alive=false
     if disconnect then disconnect() end
     connection:Disconnect()
-    if caseGui then caseGui:Destroy() end
+    clearCase()
     room:Destroy() tone:Destroy() bloom:Destroy()
 end)
 
@@ -541,7 +606,7 @@ local function ease(x)
     return x*x*(3-2*x)
 end
 return function(room,files,L,cast,db)
-    local data=require(script.Parent.Case)(L)
+    local data=db.docs or require(script.Parent.Case)(L)
     local sheets={}
     local preload={}
     local function flat(i,height)
@@ -552,7 +617,7 @@ return function(room,files,L,cast,db)
         for j,page in ipairs(list) do
             local sheet=S.part(room,"001-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
             sheet.CastShadow=false
-            local image=printPage(sheet,page,i,j,#list,L,cast)
+            local image=printPage(sheet,page,i,j,#list,L,cast,false,db.config)
             if image then preload[#preload+1]=image end
             sheets[i][j]=sheet
         end
@@ -663,7 +728,7 @@ local function typeOn(p,x,y,w,h,text,size,color,font)
     local limit=Instance.new("UITextSizeConstraint",t)
     limit.MaxTextSize=size t.TextScaled=true t.Parent=p
 end
-return function(part,data,i,j,count,L,cast,review)
+return function(part,data,i,j,count,L,cast,review,config)
     local g=Instance.new("SurfaceGui")
     g.Face=Enum.NormalId.Front g.CanvasSize=Vector2.new(800,1100)
     g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize g.LightInfluence=.07
@@ -671,25 +736,29 @@ return function(part,data,i,j,count,L,cast,review)
     part.Destroying:Connect(function() g:Destroy() end)
     local sheet=box(g,0,0,800,1100,paper)
     box(sheet,0,0,19,1100,({"a6412b","2c6766","354763"})[i])
-    local role=i==3 and L("FICHA","PROFILE") or L("FOTO","PHOTO")
+    local records=config and not config.tutorial
+    local role=i==3 and L("FICHA","PROFILE") or records and L("REGISTRO","RECORD") or L("FOTO","PHOTO")
     local n=i==3 and j or (i-1)*2+j
     local total=i==3 and count or 4
-    typeOn(sheet,50,29,710,48,"TEATRO AURORA   /   "..role.."  "..n.." / "..total,35,red,Enum.Font.Code)
+    typeOn(sheet,50,29,710,48,(config and config.title or "TEATRO AURORA").."   /   "..role.."  "..n.." / "..total,35,red,Enum.Font.Code)
     box(sheet,50,86,700,4,ink)
     typeOn(sheet,50,99,716,76,data[1],62,ink,Enum.Font.GothamBold)
     local frame=box(sheet,60,183,680,385,"fffdf2")
     local photo
     if i==3 then
         require(script.Parent.Portrait)(part,cast[j].photo)
+    elseif records then
+        typeOn(frame,26,22,628,82,data[3],42,red,Enum.Font.Code)
+        typeOn(frame,26,114,628,246,data[4],48,ink)
     else
         local image=box(frame,6,5,668,375,"302927")
         photo=require(script.Parent.Photos)(image,n)
     end
     typeOn(sheet,52,590,700,73,data[3],42,red,Enum.Font.GothamBold)
-    typeOn(sheet,52,671,700,207,data[4],47)
-    typeOn(sheet,52,888,700,125,data[5],43,ink,Enum.Font.GothamBold)
+    typeOn(sheet,52,671,700,207,records and i~=3 and data[5] or data[4],47)
+    typeOn(sheet,52,888,700,125,records and i~=3 and L("Documento apreendido • cópia autenticada","Seized document • certified copy") or data[5],43,ink,Enum.Font.GothamBold)
     box(sheet,50,1018,700,3,ink)
-    typeOn(sheet,52,1034,700,50,review and L("DEPOIMENTO INICIAL","INITIAL STATEMENT") or L("‹ ANTERIOR    AMPLIAR    PRÓXIMA ›","‹ PREVIOUS     ZOOM       NEXT ›"),30,ink,Enum.Font.Code)
+    typeOn(sheet,52,1034,700,50,review and L("DEPOIMENTO INICIAL","INITIAL STATEMENT") or L("ARQUIVO CONFIDENCIAL","CONFIDENTIAL FILE"),30,ink,Enum.Font.Code)
     return photo
 end
 </ProtectedString>
@@ -730,8 +799,8 @@ local function portrait(m)
     view.Visible=false
     return view
 end
-return function(room,i,basic)
-    local spec=specs[i]
+return function(room,i,basic,person)
+    local spec=person and {person.name,person.skin,person.female and woman or man,person.hair,person.height,person.width,person.shape,person.female and 10725626210 or person.pose==3 and 11180212350 or 10725826963,person.female and 10725634831 or person.pose==3 and 11180217534 or 10725837187,.28} or specs[i]
     local d=Instance.new("HumanoidDescription")
     if not spec then return build(d) end
     d.HeightScale=spec[5]
@@ -746,7 +815,7 @@ return function(room,i,basic)
         d[name.."Color"]=Color3.fromHex(spec[2])
     end
     local wardrobe=require(script.Parent.Wardrobe)
-    wardrobe.describe(d,i)
+    wardrobe.describe(d,i,person)
     local brows=not basic and pcall(function()
         d:SetAccessories({{AssetId=spec[9],AccessoryType=Enum.AccessoryType.Eyebrow,Order=1,IsLayered=true}},false)
     end)
@@ -761,7 +830,7 @@ return function(room,i,basic)
         end
         return false
     end
-    for _,hair in ipairs(basic and {} or i==1 and {376548738,295456068} or {376548738,9243992729}) do
+    for _,hair in ipairs(basic and {} or (person and person.female or not person and i==1) and {6036042424,15824170930} or {376548738,9243992729}) do
         if ok and hasHair() then break end
         if ok then m:Destroy() end
         warn("Retrying hair",spec[1],hair)
@@ -775,21 +844,22 @@ return function(room,i,basic)
         if not ok then d.HairAccessory="" m=build(d) end
     end
     m.Name=spec[1]
-    wardrobe.fit(m,i)
-    local pose=require(script.Parent.Rig)(m,i==4 and 2 or i)
+    wardrobe.fit(m,i,person)
+    local style=person and person.pose or (i==4 and 2 or i)
+    local pose=require(script.Parent.Rig)(m,style)
     m.Parent=room
     -- BodyColors can repaint the hands when the model enters Workspace.
-    wardrobe.trim(m,i)
-    task.defer(function() if m.Parent then wardrobe.trim(m,i) end end)
-    pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
-    local express=require(script.Parent.Expression)(m,i==4 and 2 or i)
+    wardrobe.trim(m,i,person)
+    task.defer(function() if m.Parent then wardrobe.trim(m,i,person) end end)
+    pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,1,0,0,0,0)
+    local express=require(script.Parent.Expression)(m,style,person and person.mood)
     express(0,0,nil,1)
     local photo=portrait(m)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({m,photo}) end) end)
     return {model=m,pose=function(base,t,sit,walk,shock,study,performance,dt)
         local v=express(t,shock,performance,dt)
         pose(base,t,sit,walk,shock,study,v.mouth,v)
-    end,photo=photo}
+    end,photo=photo,voice=person and person.voice}
 end
 </ProtectedString>
           </Properties>
@@ -803,6 +873,12 @@ local pi=math.pi
 local function ease(t)
     t=math.clamp(t,0,1)
     return t*t*(3-2*t)
+end
+local function reversed(nodes)
+    local out={}
+    local endTime=nodes[#nodes][1]
+    for i=#nodes,1,-1 do out[#out+1]={endTime-nodes[i][1],nodes[i][2]} end
+    return out
 end
 local function path(nodes,t)
     for n=2,#nodes do
@@ -823,20 +899,28 @@ local function path(nodes,t)
     local last=nodes[#nodes][2]
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
-return function(gui,room,cast,L,db,openFolder)
-    local wing=require(script.Parent.Wing)(room)
-    local profiles=require(script.Parent.Case)(L)[3]
+return function(gui,room,cast,L,db,openFolder,onComplete)
+    local profiles=(db.docs or require(script.Parent.Case)(L))[3]
+    local config=db.config
+    local tutorial=not config or config.tutorial
+    local wing=require(script.Parent.Wing)(room,profiles)
     local Delivery=require(script.Parent.Delivery)
     local layoutFor=require(script.Parent.Layout)
     local layout,vw,vh
+    local rects={}
     local function place(o,r)
+        rects[o]=r
         local x,y,w,h=table.unpack(r)
         o.Position=UDim2.fromOffset(x+w/2,y+h/2)
         o.Size=UDim2.fromOffset(w,h)
     end
     local state,elapsed,chosen="desk",0,1
-    local profile,selectedPath
-    local cooldown,lastAction=0,nil
+    local profile,selectedPath,returnPath
+    local deskFromWait=false
+    local startSeated={true,true,true}
+    local allowed
+    local reportMessage
+    local function permitted(button) return button.Visible and (not tutorial or allowed==button) end
     local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
@@ -877,6 +961,7 @@ return function(gui,room,cast,L,db,openFolder)
         speech.MaxVisibleGraphemes=line.prefix
     end
     local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
+    notebook.canOpen=function() return permitted(notebook.toggle) end
     local labels,choices={},{}
     local more=widget(true,.5,.906,.25,.074)
     local pending,unlocked,challenging,reading=nil,false,nil,false
@@ -903,14 +988,15 @@ return function(gui,room,cast,L,db,openFolder)
                 q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs&gt;0 and "!  " or "")..opt.row.q)
             end
-            thumbnails[n].Visible=challenging~=nil and sourcePage==0
-            q.TextTransparency=challenging and sourcePage==0 and 1 or 0
+            thumbnails[n].Visible=tutorial and challenging~=nil and sourcePage==0
+            q.TextTransparency=tutorial and challenging and sourcePage==0 and 1 or 0
             q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
         more.Text=pending and L("Mostrar tudo","Show all") or exhibit and L("Guardar","Put away") or
             (sourcePage==math.ceil(#sources/4) and L("Fotos","Photos") or L("Anotações ","Notes ")..(sourcePage+1))
     end
     more.Activated:Connect(function()
+        if not permitted(more) then return end
         if pending then skip=true
         elseif exhibit then clearPaper() list()
         elseif challenging then sourcePage=(sourcePage+1)%(math.ceil(#sources/4)+1) list() end
@@ -941,43 +1027,60 @@ return function(gui,room,cast,L,db,openFolder)
         if state=="file" then
             profile=S.part(room,"Profile",C(),V(1.56,2.145,.01),"f6efdb")
             profile.CastShadow=false
-            require(script.Parent.Print)(profile,profiles[chosen],3,chosen,3,L,cast,true)
+            require(script.Parent.Print)(profile,profiles[chosen],3,chosen,3,L,cast,true,config)
         elseif state=="escort" then
             selectedPath={{0,V(12+chosen*4,0,-2.55)},{1.4,V(20,0,1.8)},
                 {3.65,V(20,0,11.3)},{4.65,V(23.6,0,13.3)},
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
+            returnPath=reversed(selectedPath)
+        elseif state=="farewell" then
+            say(config and config.people[chosen].bye or L("Obrigado. Vou aguardar lá fora.","Thank you. I will wait outside."),{emotion="calm"})
         elseif state=="talk" then
             db.blocked[chosen]=nil db.strain[chosen]=0
             list()
-            say(({L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Vamos aos fatos.","Just the facts."),L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
+            say(config and config.people[chosen].hello or ({L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Vamos aos fatos.","Just the facts."),L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
     go.Activated:Connect(function()
-        if state~="desk" or not go.Visible then return end
+        if state~="desk" or not permitted(go) then return end
         local p=db:nextPhoto()
         notebook:close()
         if p then openFolder(p.folder,p.page)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
-        if state=="wait" and db:readyReport() and not db.solved then notebook:close() db:closeCase()
+        if not permitted(confirm) then return end
+        if db.solved then
+            if onComplete then onComplete() end
+        elseif state=="wait" and db:readyReport() then
+            notebook:close()
+            if tutorial then db:closeCase() else switch("report") end
         elseif state=="file" then switch("escort")
         elseif state=="desk" and reading=="next" then openFolder("next") end
     end)
     back.Activated:Connect(function()
+        if not permitted(back) then return end
         if state=="desk" and reading then openFolder("close")
         elseif challenging then
             display(profiles[chosen][1].."  •  "..challenging.row.a)
             challenging=nil list()
-        elseif state=="wait" then switch("desk")
-        elseif state=="file" or state=="talk" then switch("wait") end
+        elseif state=="wait" then switch("deskreturn")
+        elseif state=="file" or state=="report" then switch("wait")
+        elseif state=="talk" then switch("farewell") end
     end)
     for i=1,3 do
         local tag=widget(true,.5,.5,.2,.059,"")
         tag.BackgroundColor3=Color3.fromHex("182329") tag.ZIndex=6
         tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
         local function selectActor()
-            if state=="wait" then chosen=i switch("file") end
+            if not permitted(tag) then return end
+            if state=="wait" then reportMessage=nil chosen=i switch("file")
+            elseif state=="report" then
+                if not db:closeCase(i) then
+                    reportMessage=L("As provas reunidas não sustentam essa acusação. Reveja os depoimentos.","The evidence does not support this accusation. Review the statements.")
+                    switch("wait")
+                end
+            end
         end
         tag.Activated:Connect(selectActor)
 
@@ -990,20 +1093,22 @@ return function(gui,room,cast,L,db,openFolder)
         thumbnails[n]=preview
         local crop=Instance.new("Frame",preview)
         crop.BorderSizePixel=0 crop.Size=UDim2.fromScale(.37,1)
-        require(script.Parent.Photos)(crop,n)
+        if tutorial then require(script.Parent.Photos)(crop,n) end
         local caption=widget(false,.70,.5,.59,1,db.photos[n].title)
         caption.BackgroundTransparency=1 caption.TextColor3=Color3.fromHex("241e19")
         caption.Parent=preview caption.Visible=true
         q.Activated:Connect(function()
-            if state~="talk" or pending or not q.Visible then return end
+            if state~="talk" or pending or not permitted(q) then return end
             notebook:close()
             clearPaper()
             unlocked=false
             local opt=challenging or choices[n]
             if not opt then return end
             if challenging then
+                local p=proofAt(n)
+                if not p or not db.known[p.id] then return end
                 challenging=nil
-                local proof=proofAt(n).id
+                local proof=p.id
                 if not db:challenge(opt.row,proof) then
                     pending={reaction=true}
                     say(db:reply(opt.row,proof),{emotion="skeptical"})
@@ -1016,7 +1121,7 @@ return function(gui,room,cast,L,db,openFolder)
                 list() return
             end
             if opt.row.exhibit then
-                exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L)
+                exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L,config)
             end
             pending=opt
             local style=opt.row.acting
@@ -1053,21 +1158,57 @@ return function(gui,room,cast,L,db,openFolder)
             vw,vh=w,h layout=layoutFor(w,h)
             place(go,layout.go) place(confirm,layout.confirm)
             place(speech,layout.speech) place(more,layout.page)
-            if not layout.wide then place(speech,{w*.04,h*.55,w*.92,h*.215}) end
+
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
+        local farewell,returning,report=state=="farewell",state=="return",state=="report"
+        local deskreturn=state=="deskreturn"
         reading=desk and busy
         local k=db.known
-        local notes=desk and not busy and not db:nextPhoto() and (not db.consulted or notebook.open)
-        notebook:update(dt,notes==true,nil,layout,nil,true)
-        speech.Visible=talk and (not exhibit or line~=nil)
+        local notes=desk and not busy or wait or talk and not pending and not line and not challenging and not exhibit
+        notebook:update(dt,notes==true,talk and chosen or nil,layout,nil,tutorial)
+        speech.Visible=(talk or farewell) and (not exhibit or line~=nil)
+        -- Restore the ordinary layout and labels every frame, even in training.
+        place(go,layout.go) place(confirm,layout.confirm)
+        place(back,(talk or farewell) and layout.returnBtn or layout.back)
+        place(more,layout.page)
+        for i,q in ipairs(questions) do place(q,layout["q"..i]) end
+        for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
+        local p=db:nextPhoto()
+        go.Text=p and (tutorial and L("Ver foto ","View photo ") or L("Ver registro ","View record "))..((p.folder-1)*2+p.page).." / 4  →" or L("Ver suspeitos  →","View suspects  →")
+        go.Visible=desk and not busy and not notebook.open
+        back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or talk and L("Encerrar","End interview") or wait and L("Mesa","Desk") or L("Voltar","Back")
+        back.Visible=(reading=="next" or reading=="last" or wait or file or report or talk and not pending and not line) and not notebook.open
+        confirm.Text=reading and L("Próxima  →","Next  →") or wait and (tutorial and L("Concluir simulação","Finish training") or L("Acusar","Accuse")) or L("Interrogar  →","Interview  →")
+        confirm.Visible=(reading=="next" or file and e&gt;.34 or wait and db:readyReport()) and not notebook.open
+        if reading=="last" then place(back,{layout.back[1],layout.back[2],layout.confirm[1]+layout.confirm[3]-layout.back[1],layout.back[4]}) end
+        -- The waiting-room names and interview questions are actual reusable controls.
+        for i,o in ipairs(labels) do
+            o.Visible=(wait or report) and not notebook.open
+            if report then o.Text=profiles[i][1] end
+        end
+        for n,q in ipairs(questions) do
+            local proof=proofAt(n)
+            q.Visible=talk and not line and not pending and not exhibit and not notebook.open and
+                (challenging and proof and k[proof.id] or not challenging and choices[n]~=nil and not db.blocked[chosen]) and true or false
+        end
+        more.Visible=talk and not notebook.open and (pending~=nil and not tutorial or not line and not pending and (exhibit~=nil or challenging and #sources&gt;0)) and true or false
+        if pending and not tutorial then more.Text=L("Mostrar tudo","Show all") end
         local action,message,title,mode
         local function guide(b,m,t,style)
-            action,message,title,mode=b,m,t,style
+            action,message,title,mode=b,m,t,style or (talk and "talk" or nil)
         end
         if db.solved then
-            guide(nil,L("Treinamento concluído! Bia viu Davi sair com o roteiro. O registro liga Davi à chave 7. Ele usou a passagem para levar o roteiro e adiar a estreia até consertar o traje.","Training complete! Bia saw Davi leave with the script. The log ties him to key 7. He used the passage to take the script and delay opening night until he could fix the costume."))
+            confirm.Text=L("Seleção de casos  →","Case selection  →")
+            confirm.Visible=onComplete~=nil
+            go.Visible=false back.Visible=false notebook.toggle.Visible=false
+            for _,o in ipairs(labels) do o.Visible=false end
+            guide(confirm,(tutorial and L("Treinamento concluído! ","Training complete! ") or L("Caso resolvido! ","Case solved! "))..(config and config.summary or L("Bia viu Davi sair com o roteiro. O registro confirma a chave 7.","Bia saw Davi leave with the script. The log confirms key 7.")))
+        elseif not tutorial then
+            if report then guide(nil,L("Quem é responsável? Use as provas reunidas para escolher.","Who is responsible? Use the evidence you've gathered.")) 
+            elseif wait and reportMessage then guide(nil,reportMessage) end
+        
         elseif reading=="next" then
             if k.early then
                 guide(confirm,L("23h19. A porta está fechada. Compare com a próxima foto.","23:19. The door is shut. Compare the next frame."),L("Ver 23h21","View 23:21"))
@@ -1083,7 +1224,7 @@ return function(gui,room,cast,L,db,openFolder)
                 guide(go,L("Primeiro plantão, agente? Sou o detetive Torres. Nesta simulação, sumiu o roteiro do teatro. Comece pela foto da bilheteria.","First shift, agent? Detective Torres here. In this drill the theatre script is missing. Start with the box office photo."),L("Examinar foto","Examine photo"),"intro")
             elseif notebook.open then
                 guide(notebook.toggle,L("Em Caso, confira os horários. Depois feche o caderno.","Case shows the timeline. Check the times, then close it."),L("Fechar caderno","Close notes"))
-            elseif notes then
+            elseif not db.consulted then
                 guide(notebook.toggle,L("Suas descobertas ficam no caderno. Abra para conferir.","Your findings go in Notes. Open it to check."),L("Abrir caderno","Open notes"))
             else
                 guide(go,L("Vamos descobrir quem abriu a porta. Vá à sala ao lado.","Who opened the door? Head next door."),L("Ver suspeitos","Visit suspects"),"wait")
@@ -1127,10 +1268,23 @@ return function(gui,room,cast,L,db,openFolder)
             elseif chosen==3 and not k.sew then ask("sew",L("Uma noite para quê? Descubra o motivo.","One night for what? Find the motive."))
             else guide(back,L("Depoimento anotado. Volte à sala de espera.","Statement saved. Return to the waiting room."),L("Voltar à sala","Return to lobby")) end
         end
-        if action~=lastAction then lastAction=action cooldown=.24 end
-        cooldown=math.max(0,cooldown-dt)
-        if cooldown&gt;0 then notebook.toggle.Visible=false academy(nil,nil) else academy(action,message,title,mode) end
-        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or 0,talk or (walk and e&gt;=9.15))
+        if file and e&gt;.34 then db:read(3,chosen) end
+        if tutorial then
+            allowed=action
+            -- In training the other real controls stay visible but cannot advance the lesson.
+            for _,button in ipairs({go,back,confirm,more,notebook.toggle,table.unpack(labels)}) do
+                button.AutoButtonColor=button==allowed
+                button.TextTransparency=button==allowed and 0 or .36
+            end
+            for _,q in ipairs(questions) do
+                q.AutoButtonColor=q==allowed
+                if not (challenging and sourcePage==0) then q.TextTransparency=q==allowed and 0 or .36 end
+            end
+        else allowed=nil end
+        academy(action,message,title,mode,action and rects[action],w,h,layout.wide)
+        local firstDoor=enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or deskreturn and ease((e-.15)/.6)*(1-ease((e-3.8)/.85)) or 0
+        local interrogationDoor=walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or returning and ease((e-2.8)/.8)*(1-ease((e-7.4)/.85)) or 0
+        wing(firstDoor,interrogationDoor,talk or farewell or (walk and e&gt;=9.15) or (returning and e&lt;2.6))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
@@ -1148,7 +1302,14 @@ return function(gui,room,cast,L,db,openFolder)
             else
                 look(V(18,5,8),V(16,2.7,-1.6),math.min(95,math.max(64,55/aspect)))
             end
-        elseif wait or file then
+        elseif deskreturn then
+            base,speed=path(reversed(entry),math.max(0,e-.18))
+            look(V(17-2*ease(e/4),5,8),base.Position+V(0,2.8,0),math.min(95,math.max(55,50/aspect)))
+            if e&gt;3.7 then
+                local u=ease((e-3.7)/.85)
+                base=C(0,0,-1.45*(1-u)) sit=u
+            end
+        elseif wait or file or report then
             base=C(13.5,0,0)
             look(V(20,3.74,aspect&lt;.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
             if file then
@@ -1167,39 +1328,92 @@ return function(gui,room,cast,L,db,openFolder)
             elseif e&lt;8.96 then
                 look(V(28,6.7,18),V(19,2.9,19.3),math.min(100,math.max(66,55/aspect)))
             end
+        elseif returning then
+            local t=e-1.45
+            if t&lt;1.12 then
+                local unfold=ease(t/.85)
+                base=C(20,0,24.86-1.8*unfold)*A(0,pi/2*ease((t-.67)/.45),0)
+                sit=1-unfold
+            else base,speed=path(reversed(escort),t-1.12) end
+            if e&lt;3.15 then
+                look(V(28,6,20),V(21,3,18.5),math.min(100,math.max(60,55/aspect)))
+            elseif e&lt;6.25 then
+                look(V(27,6,9),V(20,2.9,10),math.min(100,math.max(60,55/aspect)))
+            else
+                look(V(20,3.74,aspect&lt;.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
+            end
         else base=C(20,0,24.86) sit=1 end
         if pose then pose(time,1,base,sit,speed) end
-        if talk and line then
+        if (talk or farewell) and line then
             performance=Delivery.advance(line,dt,skip)
             speech.MaxVisibleGraphemes=line.prefix+line.shown
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            for n=1,performance.voices do voice:emit(chosen) end
+            for n=1,performance.voices do voice:emit(chosen,config and config.people[chosen].voice) end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then
                 line=nil
-                if pending then finish() end
+                if pending then finish() elseif farewell then switch("return") end
             end
         end
         for i,actor in ipairs(cast) do
             local pos
             local delay=e-3.23-i*.16
             local duration=({.85,1.01,.69})[i]
-            local seated=enter and 1-ease((delay-.12)/duration) or 0
-            local forward=enter and ease(delay/duration) or 1
+            local forward=1
+            if enter then
+                forward=ease(delay/duration)
+            elseif walk then
+                if i~=chosen then
+                    forward=startSeated[i] and 0 or 1-ease((e-.14-i*.10)/.92)
+                elseif startSeated[i] then forward=ease(e/.75) end
+            elseif talk or farewell then forward=0
+            elseif returning then
+                if i~=chosen then forward=ease((e-5.35-i*.16)/duration) else forward=0 end
+            elseif deskreturn then forward=startSeated[i] and 0 or 1-ease((e-.2-i*.13)/.92)
+            elseif wait or file or report then forward=startSeated[i] and 0 or 1 end
+            local seated=1-forward
             pos=C(12+i*4,0,-4+1.45*forward)*A(0,pi+.07*math.sin(time*.75+i)*forward,0)
             local shock=enter and math.exp(-((delay-.17)^2)/.041) or 0
             local step=0
             if chosen==i and walk then
-                pos,step=path(selectedPath,e-.89)
-                pos,step,seated=settle(pos,step,e-.89,6.5,-1)
+                if e&lt;.89 then
+                    local stand=startSeated[i] and ease(e/.75) or 1
+                    local start=C(12+i*4,0,-4+1.45*stand)*A(0,pi,0)
+                    local direction=CFrame.lookAt(selectedPath[1][2],selectedPath[2][2])
+                    pos=start:Lerp(direction,ease((e-.55)/.34))
+                    seated=1-stand
+                else
+                    pos,step=path(selectedPath,e-.89)
+                    pos,step,seated=settle(pos,step,e-.89,6.5,-1)
+                end
                 shock=math.exp(-((e-.24)^2)/.032)+math.exp(-((e-9.33)^2)/.043)
-            elseif chosen==i and talk then pos=C(20,0,15.14)*A(0,pi,0) seated=1 end
+            elseif chosen==i and (talk or farewell) then
+                pos=C(20,0,15.14)*A(0,pi,0) seated=1
+            elseif chosen==i and returning then
+                if e&lt;1.12 then
+                    local unfold=ease(e/.85)
+                    pos=C(20,0,15.14+1.8*unfold)*A(0,pi+.5*pi*ease((e-.67)/.45),0)
+                    seated=1-unfold
+                elseif e&lt;7.62 then
+                    pos,step=path(returnPath,e-1.12) seated=0
+                else
+                    local fold=ease((e-8.05)/.85)
+                    local turn=ease((e-7.62)/.43)
+                    local x=12+i*4
+                    local last=returnPath[#returnPath][2]
+                    local prior=returnPath[#returnPath-1][2]
+                    local facing=CFrame.lookAt(last,last+(last-prior))
+                    pos=facing:Lerp(C(x,0,-2.55)*A(0,pi,0),turn)
+                    if turn==1 then pos=C(x,0,-2.55-1.45*fold)*A(0,pi,0) end
+                    seated=fold
+                end
+            end
             if performance and i==chosen then performance.show=exhibit~=nil end
             actor.pose(pos,time,seated,step,shock,0,chosen==i and performance or nil,dt)
         end
-        if talk or (walk and e&gt;=8.96) then
+        if talk or farewell or (walk and e&gt;=8.96) then
             -- Keep dialogue to the right on short landscape screens.
             local wide=layout.wide
             local height=wide and 5.55 or math.max(7.7,2.72/aspect)
@@ -1210,8 +1424,14 @@ return function(gui,room,cast,L,db,openFolder)
             look(eye,V(x,4.92+6.5*math.tan(pitch),15.14),fov)
         end
         if exhibit and talk then exhibit.step(dt,cam,layout.wide) end
-        if enter and e&gt;5.8 then switch("wait")
-        elseif walk and e&gt;10.12 then switch("talk") end
+        if enter and e&gt;5.8 then startSeated={false,false,false} switch("wait")
+        elseif walk and e&gt;10.12 then switch("talk")
+        elseif returning and e&gt;9.5 then
+            startSeated={false,false,false} startSeated[chosen]=true
+            switch("wait")
+        elseif deskreturn and e&gt;4.65 then
+            startSeated={true,true,true} switch("desk")
+        end
         return true
     end
 end
@@ -1328,7 +1548,7 @@ end
             <string name="Name">Wing</string>
             <ProtectedString name="Source">local S=require(script.Parent.Set)
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
-return function(room)
+return function(room,profiles)
     local function block(cf,x,y,z,color,mat)
         return S.part(room,"Annex",cf,V(x,y,z),color,mat)
     end
@@ -1375,7 +1595,7 @@ return function(room)
         local x=12+i*4
         chair(C(x,0,-4)*A(0,math.pi,0))
         local tag=block(C(x,5.7,-9.7),3.35,.84,.15,"e5d6b5")
-        S.ink(tag,Enum.NormalId.Back,({"01   REIS","02   CRUZ","03   MELO"})[i],"221f1a")
+        S.ink(tag,Enum.NormalId.Back,string.format("%02d   %s",i,profiles and profiles[i][1]:match("%S+$"):upper() or ({"REIS","CRUZ","MELO"})[i]),"221f1a")
         light(V(x,7.7,-1),i==2 and "ffda99" or "b4def2",1.15,11)
     end
     light(V(12,8,1),"ffc788",1.45,11)
@@ -1429,8 +1649,9 @@ local function update()
 end
 return function(p,photo)
     if not p then update() return end
+    photo=photo:Clone()
     photo.Parent=layer sheets[p]=photo
-    p.Destroying:Connect(function() sheets[p]=nil photo.Visible=false end)
+    p.Destroying:Connect(function() sheets[p]=nil photo:Destroy() end)
 end
 </ProtectedString>
           </Properties>
@@ -1541,14 +1762,14 @@ local colors={
     {"9b522a","202b40","1e4444"},
 }
 local wardrobe={}
-function wardrobe.describe(d,i)
-    local c=colors[i]
+function wardrobe.describe(d,i,person)
+    local c=person and person.palette or colors[i]
     d.TorsoColor=Color3.fromHex(c[1])
     d.LeftArmColor=d.TorsoColor d.RightArmColor=d.TorsoColor
     d.LeftLegColor=Color3.fromHex(c[2]) d.RightLegColor=d.LeftLegColor
 end
-function wardrobe.fit(m,i)
-    local c=colors[i]
+function wardrobe.fit(m,i,person)
+    local c=person and person.palette or colors[i]
     for _,o in ipairs(m:GetChildren()) do
         if o:IsA("Clothing") or o:IsA("ShirtGraphic") then o:Destroy() end
     end
@@ -1558,7 +1779,7 @@ function wardrobe.fit(m,i)
         body.LeftArmColor3=body.TorsoColor3 body.RightArmColor3=body.TorsoColor3
         body.LeftLegColor3=Color3.fromHex(c[2]) body.RightLegColor3=body.LeftLegColor3
     end
-    wardrobe.trim(m,i)
+    wardrobe.trim(m,i,person)
     local upper=m.UpperTorso
     local w,h,d=upper.Size.X,upper.Size.Y,upper.Size.Z
     local function piece(name,x,y,b,a,col,roll,depth)
@@ -1570,15 +1791,20 @@ function wardrobe.fit(m,i)
         local joint=Instance.new("Weld")
         joint.Part0=upper joint.Part1=p joint.C0=cf joint.Parent=p
     end
-    if i==1 then
+    local style=person and person.style or i
+    if style==1 then
         piece("Silk",-.045,.20,.13,.48,"edb65c",-.48,.01)
         piece("Fold",.074,.28,.10,.39,"f0cb87",.54,.03)
         piece("Pin",.012,.12,.068,.11,c[3],.77,.061)
-    elseif i==2 or i==4 then
+    elseif style==2 then
         piece("Placket",0,0,.038,.95,"16302a")
         piece("Pocket",.208,.045,.183,.25,"183a30")
         piece("Badge",.208,.127,.139,.065,c[3],0,.035)
         for j=1,3 do piece("Stud",0,.44-j*.21,.032,.052,c[3],0,.03) end
+    elseif style==4 and person then
+        piece("Apron",0,-.13,.79,.72,c[3],0,.013)
+        piece("Apron neck",0,.25,.15,.31,c[3],0,.012)
+        piece("Pocket",.13,-.27,.29,.17,c[2],0,.041)
     else
         for _,s in ipairs({-1,1}) do
             piece("Collar",s*.08,.34,.101,.31,"e2e5df",-s*.61,.015)
@@ -1589,8 +1815,8 @@ function wardrobe.fit(m,i)
         piece("Pocket square",.28,.08,.117,.046,"f4e8d1",.12,.018)
     end
 end
-function wardrobe.trim(m,i)
-    local skin=i==2 and Color3.fromHex("1d1e24") or m.Head.Color
+function wardrobe.trim(m,i,person)
+    local skin=not person and i==2 and Color3.fromHex("1d1e24") or m.Head.Color
     for _,side in ipairs({"Left","Right"}) do
         m[side.."Hand"].Color=skin
         m[side.."Foot"].Color=Color3.fromHex("241d20")
@@ -1610,9 +1836,9 @@ local defaults={"anxious","firm","skeptical"}
 local function blend(a,b,rate,dt)
     return a+(b-a)*(1-math.exp(-rate*dt))
 end
-return function(model,id)
+return function(model,id,mood)
     local face=model.Head:FindFirstChildWhichIsA("FaceControls",true)
-    local idle=defaults[id]
+    local idle=mood or defaults[id]
     local values={mouth=0,breath=0,emphasis=0}
     for k,v in pairs(moods[idle]) do values[k]=v end
     local disabled={}
@@ -1663,8 +1889,10 @@ end
         <Item class="ModuleScript" referent="RBX115">
           <Properties>
             <string name="Name">Investigation</string>
-            <ProtectedString name="Source">return function(L,rows,docs)
+            <ProtectedString name="Source">return function(L,rows,docs,config)
     local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,strain={0,0,0},tried={},blocked={},photos={},solved=false}
+    db.config=config
+    db.docs=docs
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
     local captions={L("Roteiro no balcão.","Script at the desk."),L("Roteiro ausente.","Script missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
@@ -1672,7 +1900,7 @@ end
         for _,r in ipairs(rows) do
             if r~=exclude and self.known[r.id] and not self.known[r.id.."+"] then
                 local name=docs[3][r.who][1]:match("^%S+")
-                table.insert(evidence,{id=r.id,title=r.exhibit and L("Registro de chaves","Key log") or name.." • "..r.topic})
+                table.insert(evidence,{id=r.id,title=r.exhibit and (config and not config.tutorial and r.topic or L("Registro de chaves","Key log")) or name.." • "..r.topic})
             end
         end
         return evidence
@@ -1680,7 +1908,7 @@ end
     for i=1,4 do
         local folder=i&lt;=2 and 1 or 2
         local j=(i-1)%2+1
-        db.photos[i]={id=docs[folder][j][2],title=titles[i],folder=folder,page=j}
+        db.photos[i]={id=docs[folder][j][2],title=config and not config.tutorial and docs[folder][j][1] or titles[i],folder=folder,page=j}
     end
     function db:nextPhoto()
         for _,p in ipairs(self.photos) do if not self.known[p.id] then return p end end
@@ -1700,7 +1928,7 @@ end
         -- The most recent claim comes first. Earlier claims remain challengeable on return.
         for _,note in ipairs(self.notes[i]) do
             local r=note.row
-            if r and not self.known[r.id.."+"] then result[#result+1]={row=r,press=not r.exhibit} end
+            if r and r.proof and not self.known[r.id.."+"] then result[#result+1]={row=r,press=not r.exhibit} end
         end
         return result
     end
@@ -1721,7 +1949,7 @@ end
         local p=docs[i][j]
         if i&lt;3 then
             local n=(i-1)*2+j
-            return self:record(p[2],4,p[3],captions[n])
+            return self:record(p[2],4,p[3],config and not config.tutorial and (p[1].." • "..p[4].." "..p[5]) or captions[n])
         end
         return self:record(p[2],j,p[3],p[5].." "..p[4])
     end
@@ -1746,6 +1974,11 @@ end
         local i=r.who
         if self.blocked[i] then return L("Chega. A conversa acabou. Volte quando tiver investigado melhor.","Enough. We're done. Come back when you've done your homework.") end
         local line
+        if config and not config.tutorial then
+            line=L("Essa prova não contradiz o que acabei de dizer.","That evidence does not contradict what I just said.")
+            if self.strain[i]&gt;=2 then line=line..L(" Mostre algo concreto."," Show me something relevant.") end
+            return line
+        end
         if k=="early" and r.id=="door" then line=L("Mas a porta está fechada. É exatamente o que eu disse.","But the door is shut. That's exactly what I said.")
         elseif k=="before" or k=="after" then line=L("É uma foto do balcão. Onde é que eu apareço aí?","That's the counter. Where do you see me?")
         elseif k=="early" or k=="late" then line=L("Vejo um corredor. Como você sabe quem passou por lá?","I see a hallway. How do you know who went through it?")
@@ -1759,7 +1992,7 @@ end
         return line
     end
     function db:answer(r,press,proof)
-        if self.solved or not self:ready(r) then return false end
+        if self.solved or not self:ready(r) or self.blocked[r.who] then return false end
         if press then
             if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] then return false end
 
@@ -1769,10 +2002,16 @@ end
     end
     function db:readyReport()
         local k=self.known
+        if config and not config.tutorial then
+            if self:nextPhoto() then return false end
+            for _,id in ipairs(config.required) do if not k[id] then return false end end
+            return true
+        end
         return self.consulted and not self:nextPhoto() and k.door and k.key and k["door+"] and k.list and k.watch and k.deadline and k["key+"] and k.sew
     end
-    function db:closeCase()
+    function db:closeCase(suspect)
         if self.solved or not self:readyReport() then return false end
+        if config and not config.tutorial and suspect~=config.culprit then return false end
         self.solved=true
         return true
     end
@@ -1831,7 +2070,7 @@ return function(gui,L,db,widget,place)
         prev.Visible=index&gt;1 nextPage.Visible=index&lt;#list
         if section==4 then
             local events={}
-            for _,n in ipairs({1,3,4,2}) do
+            for _,n in ipairs(db.config and not db.config.tutorial and {1,2,3,4} or {1,3,4,2}) do
                 local p=db.photos[n]
                 for _,event in ipairs(list) do
                     if event.key==p.id then
@@ -1842,7 +2081,7 @@ return function(gui,L,db,widget,place)
             source.Text=L("Linha do tempo","Timeline")
             body.Text=table.concat(events,"\n\n")
             prev.Visible=false nextPage.Visible=false
-            count.Text=#events..L(" de 4 fotos"," of 4 photos")
+            count.Text=#events..L(" de 4 registros"," of 4 records")
             reading=nil
         end
         scroll.CanvasPosition=Vector2.new(0,0)
@@ -1851,7 +2090,7 @@ return function(gui,L,db,widget,place)
             o.TextColor3=rgb(section==n and "fff0cd" or "30291e")
         end
     end
-    for n,label in ipairs({"Bia","Nilo","Davi",L("Caso","Case")}) do
+    for n,label in ipairs({db.docs[3][1][1]:match("^%S+"),db.docs[3][2][1]:match("^%S+"),db.docs[3][3][1]:match("^%S+"),L("Caso","Case")}) do
         tabs[n]=item(true,label)
         tabs[n].Activated:Connect(function() section=n index=1 refresh() end)
     end
@@ -1864,7 +2103,7 @@ return function(gui,L,db,widget,place)
     local current
     local function flip()
         if book.open then book:close() return end
-        if not toggle.Visible then return end
+        if not toggle.Visible or (book.canOpen and not book.canOpen()) then return end
         section=current or 4 index=1
         db.consulted=true book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
         refresh()
@@ -2087,7 +2326,7 @@ end
             <string name="Name">Exhibit</string>
             <ProtectedString name="Source">local S=require(script.Parent.Set)
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
-return function(room,actor,key,L)
+return function(room,actor,key,L,config)
     local roster=key~="slip"
     local paper=S.part(room,"Evidence",C(),V(roster and 2.25 or 1.68,1.44,.018),"fff2ce")
     local gui=Instance.new("SurfaceGui",paper)
@@ -2099,10 +2338,10 @@ return function(room,actor,key,L)
         line.BackgroundTransparency=1 line.TextColor3=Color3.fromHex(red and "942a24" or "162127")
         line.Font=Enum.Font.Code line.TextScaled=true line.Text=text
     end
-    ink(.06,.15,L("AURORA / CHAVES","AURORA / KEYS"),true)
-    ink(.28,.16,L("07   DAVI MELO","07   DAVI MELO"))
-    ink(.49,.16,L("RETIRADA 23:20","OUT 23:20"))
-    ink(.70,.16,L("DEVOLUÇÃO 23:23","BACK 23:23"),true)
+    local data=config and config.exhibit and config.exhibit[key] or {
+        L("AURORA / CHAVES","AURORA / KEYS"),"07   DAVI MELO",
+        L("RETIRADA 23:20","OUT 23:20"),L("DEVOLUÇÃO 23:23","BACK 23:23")}
+    for i,text in ipairs(data) do ink(({.06,.28,.49,.70})[i],.16,text,i==1 or i==4) end
     local clock=0
     return {part=paper,step=function(dt,cam,wide)
         clock=math.min(1,clock+dt/.95)
@@ -2128,7 +2367,7 @@ end
             <ProtectedString name="Source">return function(gui)
     local audio=game:GetService("SoundService")
     local ids={"95631466031294","116571498518941","139350361484407"}
-    local banks,templates={},{}
+    local banks,templates,active={},{},{}
     for i,id in ipairs(ids) do
         local s=Instance.new("Sound",audio)
         s.SoundId="rbxassetid://"..id
@@ -2141,7 +2380,7 @@ end
     end)
     local last=0
     local self={}
-    function self:emit(who)
+    function self:emit(who,pitch)
         local i=(last+math.random(1,2)-1)%3+1
         for _=1,3 do
             if templates[i].IsLoaded then break end
@@ -2154,14 +2393,19 @@ end
         if not s then
             s=templates[i]:Clone()
             s.Parent=audio
-            s.Ended:Connect(function() if gui.Parent then bank[#bank+1]=s else s:Destroy() end end)
+            s.Ended:Connect(function() active[s]=nil if gui.Parent then bank[#bank+1]=s else s:Destroy() end end)
         end
-        local shift=who==1 and 0 or (i==2 and -36 or -24)
-        s.PlaybackSpeed=2^((shift+(math.random()-.5)*1.35)/12)
+        local shift=pitch~=nil and pitch or (who==1 and 0 or (i==2 and -36 or -24))
+        local varied=shift+(math.random()-.5)*1.35
+        -- Young male voices never go below -12 semitones, including random variation.
+        if pitch and pitch&lt;0 and pitch&gt;=-12 then varied=math.max(-12,varied) end
+        s.PlaybackSpeed=2^(varied/12)
         s.TimePosition=0
+        active[s]=true
         s:Play()
     end
     gui.Destroying:Connect(function()
+        for s in pairs(active) do s:Destroy() end
         for _,t in ipairs(templates) do t:Destroy() end
         for _,bank in ipairs(banks) do
             for _,s in ipairs(bank) do s:Destroy() end
@@ -2175,20 +2419,25 @@ end
         <Item class="ModuleScript" referent="RBX122">
           <Properties>
             <string name="Name">Academy</string>
-            <ProtectedString name="Source">-- Use the real action as the highlighted button, including its original event.
+            <ProtectedString name="Source">-- A passive overlay. The existing control remains in its own layout slot.
 return function(gui,cast,L,db,widget)
     local tip=widget(false,0,0,1,1)
-    local arrow=widget(false,0,0,1,1,"→")
+    local arrow=widget(false,0,0,1,1,"↓")
     arrow.BackgroundTransparency=1
     arrow.TextColor3=Color3.fromHex("ffda60")
-    arrow:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=54
+    arrow:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=32
     tip.ZIndex=70 arrow.ZIndex=71
-    local target
+    local ring=Instance.new("Frame",gui)
+    ring.BackgroundTransparency=1 ring.BorderSizePixel=0
+    ring.AnchorPoint=Vector2.new(.5,.5) ring.ZIndex=69 ring.Visible=false
+    Instance.new("UICorner",ring).CornerRadius=UDim.new(0,6)
+    local stroke=Instance.new("UIStroke",ring)
+    stroke.Color=Color3.fromHex("ffda60") stroke.Thickness=3
     local U=UDim2.fromScale
-    return function(button,msg,title,mode)
-        if target and target~=button then target.Visible=false end
-        target=button
-        tip.Visible=msg~=nil arrow.Visible=button~=nil
+    return function(button,msg,title,mode,rect,w,h,wide)
+        tip.Visible=msg~=nil
+        arrow.Visible=button~=nil and rect~=nil and not db.solved
+        ring.Visible=arrow.Visible
         local portrait=cast.mentor
         if portrait then
             portrait.Visible=mode=="intro" or db.solved
@@ -2198,22 +2447,25 @@ return function(gui,cast,L,db,widget)
             end
         end
         if not msg then return end
-        tip.Text="TORRES  •  "..msg
+        tip.Text=(db.config and not db.config.tutorial and "" or "TORRES  •  ")..msg
         if mode=="intro" or db.solved then
-            tip.Position=U(portrait and .62 or .5,.44) tip.Size=U(portrait and .66 or .86,.36)
+            tip.Position=U(portrait and .62 or .5,.44) tip.Size=U(portrait and .66 or .86,.31)
         else
-            local y=mode=="wait" and .79 or .884
-            tip.Position=U(.269,y) tip.Size=U(.51,.162)
+            -- At the top, above the physical paper or face; in landscape talk
+            -- the right side is reserved for the real dialogue controls.
+            local width=math.min(w*.90,650)
+            if wide and mode=="talk" then width=math.min(w*.39,360) end
+            tip.Position=UDim2.fromOffset(wide and mode=="talk" and w*.22 or w*.5,56+math.min(38,h*.055))
+            tip.Size=UDim2.fromOffset(width,math.min(77,math.max(47,h*.115)))
         end
-        if not button then return end
-        local y=mode=="intro" and .73 or mode=="wait" and .79 or .884
-        arrow.Position=U(.574+.009*math.sin(os.clock()*5),y)
-        arrow.Size=U(.095,.15)
-        button.Position=U(.804,y) button.Size=U(.36,.144)
-        button.BackgroundColor3=Color3.fromHex("ffda60")
-        button.TextColor3=Color3.fromHex("201e14")
-        button.ZIndex=71 button.Visible=true
-        if title then button.Text=title end
+        if not arrow.Visible then return end
+        local x,y,bw,bh=table.unpack(rect)
+        ring.Position=UDim2.fromOffset(x+bw/2,y+bh/2)
+        ring.Size=UDim2.fromOffset(bw+4,bh+4)
+        local pulse=math.sin(os.clock()*5)
+        arrow.Position=UDim2.fromOffset(x+bw/2,y-17+3*pulse)
+        arrow.Size=UDim2.fromOffset(36,30)
+        stroke.Transparency=.13+.12*pulse
     end
 end
 </ProtectedString>
@@ -2272,6 +2524,183 @@ return function(jobs,ready,failed,makeStage,alive)
     end
     if remaining==0 then finished=true ready() end
     for _,job in ipairs(jobs) do launch(job,false) end
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX124">
+          <Properties>
+            <string name="Name">Catalog</string>
+            <ProtectedString name="Source">-- Each investigation owns its documents, people, questions and solution.
+-- Portraits are the same R15 models the player meets. New evidence is printed
+-- as original police documents and technical logs, never unrelated CCTV images.
+return function(L, tutorialDocs, tutorialRows)
+    local function character(name,skin,female,hair,height,width,shape,voice,pose,mood,palette,style,hello,bye)
+        return {name=name,skin=skin,female=female,hair=hair,height=height,width=width,shape=shape,voice=voice,pose=pose,
+            mood=mood,palette=palette,style=style,hello=hello,bye=bye}
+    end
+    local function page(title,id,stamp,detail,foot)
+        return {title,id,stamp,detail,foot}
+    end
+    local function row(id,who,needs,topic,q,a,mood,proof,admission,exhibit)
+        return {id=id,who=who,needs=needs,topic=topic,q=q,a=a,proof=proof,p=admission,exhibit=exhibit,
+            acting={answer={emotion=mood},press={emotion="weary",turn="anxious",at=.45}}}
+    end
+    local function setup(id,title,subtitle,docs,rows,people,required,culprit,summary,exhibit)
+        return {id=id,title=title,subtitle=subtitle,docs=docs,rows=rows,people=people,required=required,
+            culprit=culprit,summary=summary,exhibit=exhibit}
+    end
+    local tutorial=setup("aurora",L("A última cena","The final scene"),L("Treinamento • Teatro Aurora","Training • Aurora Theatre"),
+        tutorialDocs,tutorialRows,{
+        character("Bia Reis","e0a57b",true,15824170930,.85,.84,.5,0,1,"anxious",{"633880","30263b","f4c974"},1,L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Espero que encontrem o roteiro.","I hope you find the script.")),
+        character("Nilo Cruz","955738",false,376548738,.91,.91,.05,-24,2,"firm",{"364763","202736","deb869"},2,L("Vamos aos fatos.","Just the facts."),L("Se precisar do registro, estou ali.","If you need the log, I'll be outside.")),
+        character("Davi Melo","ab704a",false,295456068,.87,.81,.62,-11.3,3,"skeptical",{"9b522a","202b40","1e4444"},3,L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?"),L("Certo... vou esperar lá fora.","Right... I'll wait outside."))
+        },{"door","door+","list","watch","deadline","key","key+","sew"},3,L("Bia viu Davi sair com o roteiro. O registro liga Davi à chave 7. Ele usou a passagem para adiar a estreia e consertar o traje.","Bia saw Davi leave with the script. The log ties him to key 7. He used the passage to delay opening night and fix the costume."))
+    tutorial.tutorial=true
+    local museum=setup("museum",L("O lacre azul","The blue seal"),L("Museu • desaparecimento de uma peça","Museum • missing artifact"),{
+        {page(L("Laudo da vitrine","Display report"),"seal",L("18h05 • Sala norte","18:05 • North gallery"),L("A medalha original sumiu. O lacre azul foi substituído, sem vidro quebrado.","The original medal vanished. The blue seal was replaced, with no broken glass."),L("O lacre novo veio do lote B12.","The new seal came from batch B12.")),
+         page(L("Guia de transporte","Shipping manifest"),"manifest",L("17h42 • Depósito","17:42 • Storage"),L("A caixa 14, declarada vazia, saiu pesando 1,8 kg. Tara da caixa: 1,2 kg.","Crate 14, declared empty, left weighing 1.8 kg. Empty crate: 1.2 kg."),L("Peso da medalha com suporte: 600 g.","Medal with stand: 600 g."))},
+        {page(L("Inventário de lacres","Seal inventory"),"batch",L("17h10 • Almoxarifado","17:10 • Supplies"),L("Lote B12: entregue à mesa R2. Os outros lotes são verdes.","Batch B12: issued to station R2. Other batches are green."),L("Retirada registrada com assinatura.","Signed collection.")),
+         page(L("Contrato de seguro","Insurance contract"),"insurance",L("Vencimento: hoje","Due today"),L("A coleção será auditada amanhã. A cobertura não inclui reparos sem autorização.","The collection will be audited tomorrow. Unauthorized repairs are not covered."),L("O laudo exige a medalha original.","The report requires the original medal."))},
+        {page("Helena Moura","helena",L("Restauradora • 57 anos","Conservator • 57"),L("“Eu conheço aquela vitrine há décadas.”","“I've known that display for decades.”"),L("Responsável pela conservação.","In charge of conservation.")),
+         page("Teresa Paiva","teresa",L("Curadora • 64 anos","Curator • 64"),L("“Não admito má organização.”","“I won't tolerate disorder.”"),L("Organizou a auditoria.","Arranged the audit.")),
+         page("Otávio Vidal","otavio",L("Motorista • 46 anos","Driver • 46"),L("“Só movi caixas.”","“I just moved crates.”"),L("Transportou materiais.","Transported supplies."))}
+    },{
+        row("sealclaim",1,{"audit"},L("Lacre","Seal"),L("Trocou algum lacre?","Did you replace a seal?"),L("Não usei os azuis hoje. Só o material verde de rotina.","I didn't use blue seals today. Only regular green ones."),"firm","batch",L("Está bem. Troquei o lacre da vitrine. Coloquei o suporte na caixa 14 antes de Otávio levar.","Fine. I replaced the display seal. I put the stand in crate 14 before Otávio took it.")),
+        row("delivery",3,{},L("Caixa","Crate"),L("O que levou no caminhão?","What did you load?"),L("A caixa 14. Parecia vazia, mas Helena pediu que eu não abrisse.","Crate 14. It looked empty, but Helena asked me not to open it."),"cautious"),
+        row("audit",2,{},L("Auditoria","Audit"),L("O que seria auditado?","What was being audited?"),L("O estado da medalha. Helena trabalha na mesa R2. Ela assinou um laudo dizendo que a peça nunca fora reparada.","The medal’s condition. Helena works at station R2. She signed a report claiming it had never been repaired."),"weary"),
+        row("crate",1,{"sealclaim+","delivery"},L("Transporte","Transport"),L("A caixa estava vazia?","Was the crate empty?"),L("Sim. Só o suporte de transporte, sem a medalha.","Yes. Only the transport support, no medal."),"anxious","manifest",L("Levei a medalha junto. Eu a danifiquei durante a limpeza e fiz uma solda escondida. Amanhã a inspeção descobriria.","I packed the medal too. I damaged it during cleaning and secretly soldered it. Tomorrow’s inspection would find out.")),
+        row("destination",3,{"delivery"},L("Destino","Destination"),L("Onde ficou a caixa?","Where is the crate?"),L("Na oficina de Helena, com o recibo de entrega.","At Helena's workshop, with the delivery receipt."),"calm")
+    },{
+        character("Helena Moura","c99883",true,15449799254,.91,.98,.35,-3,2,"firm",{"506052","2b3530","d8a77d"},3,L("Espero que seja rápido.","I hope this is quick."),L("Não tenho mais nada a acrescentar.","I have nothing else to add.")),
+        character("Teresa Paiva","744735",true,112581748125524,.83,.92,.25,-6,2,"weary",{"705f87","342a40","d9b897"},1,L("Que situação lamentável.","What a regrettable situation."),L("Vou aguardar lá fora.","I'll wait outside.")),
+        character("Otávio Vidal","b98257",false,295456068,1.0,.83,.35,-24,1,"cautious",{"b08649","303c47","efdfb5"},2,L("Eu trouxe os recibos.","I brought the receipts."),L("Boa sorte encontrando a peça.","Good luck finding the piece."))
+    },{"sealclaim+","delivery","audit","crate+","destination"},1,L("Helena substituiu o lacre B12, ocultou a medalha na caixa 14 e a enviou à própria oficina. O peso e o recibo confirmam o desvio. Queria esconder a certificação incorreta da auditoria.","Helena replaced seal B12, hid the medal in crate 14 and sent it to her workshop. The weight and delivery confirm it. She wanted to hide her false certification from the audit."))
+    local radio=setup("radio",L("Frequência fantasma","Ghost frequency"),L("Rádio • transmissão falsificada","Radio • falsified broadcast"),{
+        {page(L("Boletim da emissora","Station report"),"report",L("06h00 • Rádio Horizonte","06:00 • Horizon Radio"),L("Um anúncio falso de encerramento foi transmitido. A voz era uma gravação antiga.","A fake closure announcement aired. The voice was an old recording."),L("Sem acesso externo ao estúdio.","No external studio access.")),
+         page(L("Mapa de sinais","Signal report"),"route",L("05h58 • Central técnica","05:58 • Control room"),L("O anúncio veio da mesa de edição local, canal 04, e não do microfone ao vivo.","The announcement came from the local editing desk, channel 04, not the live microphone."),L("O canal 04 foi liberado manualmente.","Channel 04 was enabled manually."))},
+        {page(L("Registro de acesso","Access log"),"access",L("05h55 • Mesa 04","05:55 • Desk 04"),L("Perfil P2: operação local confirmada. A biometria é individual.","Profile P2: local operation confirmed. Biometrics are individual."),L("Sem tentativa remota no intervalo.","No remote attempt during the interval.")),
+         page(L("Contrato de patrocínio","Sponsor contract"),"sponsor",L("Cláusula 8","Clause 8"),L("O patrocinador pagará bônus ao produtor se a audiência dobrar antes da renovação.","The sponsor will pay the producer a bonus if ratings double before renewal."),L("Renovação: hoje, 12h.","Renewal: today at noon."))},
+        {page("Lucas Sena","lucas",L("Estagiário • 19 anos","Intern • 19"),L("“Eu nem tenho senha da mesa.”","“I don't even have a desk password.”"),L("Catalogava fitas antigas.","Catalogued old tapes.")),
+         page("Edgar Nogueira","edgar",L("Produtor • 41 anos","Producer • 41"),L("“Não há tempo para drama.”","“There's no time for drama.”"),L("Supervisiona edição e contratos.","Supervises editing and contracts.")),
+         page("Afonso Lima","afonso",L("Locutor • 68 anos","Host • 68"),L("“Era minha voz, de vinte anos atrás.”","“It was my voice, twenty years ago.”"),L("Apresentador aposentado.","Retired host."))}
+    },{
+        row("tape",3,{},L("Gravação","Recording"),L("Reconheceu a voz?","Did you recognize the voice?"),L("Minha, de uma despedida antiga. Entreguei a fita ao Edgar na semana passada.","Mine, from an old farewell. I gave the tape to Edgar last week."),"weary"),
+        row("desk",2,{"witness"},L("Mesa","Desk"),L("Operou a mesa 04?","Did you operate desk 04?"),L("Não, só fiz a agenda. Qualquer pessoa podia entrar com minha conta remotamente.","No, I only did the schedule. Anyone could use my account remotely."),"skeptical","access",L("Usei a biometria. Coloquei o áudio antigo no canal, e o deixei pronto para tocar.","I used my biometrics. I put the old audio on the channel and queued it.")),
+        row("witness",1,{},L("Estúdio","Studio"),L("Viu alguém no estúdio?","Did you see anyone in the studio?"),L("Edgar saiu às 05h59. Ele é o único cadastrado no perfil P2. Eu tinha acabado de atualizar as etiquetas.","Edgar left at 05:59. He is the only user registered to profile P2. I had just updated the labels."),"anxious"),
+        row("live",2,{"desk+"},L("Transmissão","Broadcast"),L("Então foi um ensaio?","So it was a rehearsal?"),L("Sim, ali era só um teste sem transmissão.","Yes, it was only a test, it didn't go on air."),"firm","route",L("Eu liberei o canal para a transmissão real. Precisava de um escândalo para aumentar a audiência.","I routed the channel to the live broadcast. I needed a scandal to boost ratings.")),
+        row("payment",2,{"live+","tape","witness"},L("Bônus","Bonus"),L("Por que aumentar a audiência?","Why boost ratings?"),L("O contrato me dava um prêmio pela meta. Eu achei que poderia desmentir tudo logo depois.","The contract gave me a reward for the target. I thought I could deny it all later."),"weary")
+    },{
+        character("Lucas Sena","e9c49d",false,376548738,.79,.76,.62,-9,3,"anxious",{"4d736c","3e454c","e6cf95"},2,L("Eu posso explicar.","I can explain."),L("Obrigado por me ouvir.","Thank you for listening.")),
+        character("Edgar Nogueira","98674d",false,9243992729,1.01,.86,.32,-24,2,"skeptical",{"734854","222a3d","d8b591"},3,L("Temos uma emissora para salvar.","We have a station to save."),L("Já terminei? Vou esperar.","Are we done? I'll wait.")),
+        character("Afonso Lima","d4ad8c",false,95217002181267,.88,1.04,.12,-30,1,"weary",{"a6a092","4c4441","765b3e"},1,L("Não trabalho mais lá.","I don't work there anymore."),L("Espero que resolvam isso.","I hope you sort it out."))
+    },{"tape","desk+","witness","live+","payment"},2,L("Edgar usou sua biometria para inserir a gravação de Afonso no canal 04 e transmitir a falsa notícia. O contrato mostra o incentivo: dobrou a aposta na audiência para receber o bônus.","Edgar used his biometrics to insert Afonso's recording into channel 04 and air the false news. The contract shows the incentive: a ratings bonus."))
+    local kitchen=setup("kitchen",L("A receita de meia-noite","The midnight recipe"),L("Confeitaria • sabotagem de concurso","Bakery • contest sabotage"),{
+        {page(L("Laudo da massa","Dough report"),"lab",L("00h20 • Bancada 2","00:20 • Counter 2"),L("A massa do concurso recebeu sal em excesso. O pote de açúcar estava correto.","The contest dough contained excess salt. The sugar jar was correct."),L("O erro ocorreu na pesagem.","The error occurred during weighing.")),
+         page(L("Memória da balança","Scale history"),"scale",L("23h46 • Balança digital","23:46 • Digital scale"),L("O perfil RECEITA-3 foi editado para trocar 30 g de açúcar por 30 g de sal. Perfil de acesso: C3.","Profile RECIPE-3 was edited to swap 30 g sugar for 30 g salt. Access profile: C3."),L("Não se trata de erro mecânico.","Not a mechanical fault."))},
+        {page(L("Comprovante de acesso","Access receipt"),"badge",L("23h45 • Cozinha","23:45 • Kitchen"),L("O crachá C3 abriu a bancada 2. O crachá E1 só acessa o estoque.","Badge C3 opened counter 2. Badge E1 only opens storage."),L("Mirela estava na entrega até 00h03.","Mirela was delivering until 00:03.")),
+         page(L("Regulamento da final","Final rules"),"rules",L("Concurso municipal","City contest"),L("Se a equipe de Mirela for desclassificada, a segunda colocada assume o contrato de fornecimento.","If Mirela's team is disqualified, the runner-up takes the supply contract."),L("Segunda equipe: Celina Mota.","Runner-up: Celina Mota."))},
+        {page("Joana Prado","joana",L("Auxiliar • 22 anos","Assistant • 22"),L("“Eu segui as instruções da balança.”","“I followed the scale instructions.”"),L("Preparou a massa.","Prepared the dough.")),
+         page("Mirela Costa","mirela",L("Confeiteira • 34 anos","Baker • 34"),L("“Minha receita nunca falhou.”","“My recipe has never failed.”"),L("Lidera a equipe favorita.","Leads the favored team.")),
+         page("Celina Mota","celina",L("Empresária • 53 anos","Business owner • 53"),L("“O concurso precisa ser justo.”","“The contest must be fair.”"),L("Lidera a segunda equipe.","Leads the runner-up team."))}
+    },{
+        row("mix",1,{},L("Pesagem","Weighing"),L("Como pesou os ingredientes?","How did you weigh ingredients?"),L("Segui a receita digital. Ela mostrou sal onde normalmente aparecia açúcar. Achei que Mirela tivesse atualizado.","I followed the digital recipe. It showed salt where sugar normally appeared. I thought Mirela had updated it."),"anxious"),
+        row("recipe",2,{},L("Receita","Recipe"),L("Mudou a receita digital?","Did you edit the digital recipe?"),L("Jamais. Fiquei na entrega. A receita tinha 30 g de açúcar. C3 é o crachá de Celina, E1 é de Joana.","Never. I was making deliveries. The recipe had 30 g sugar. C3 is Celina’s badge, E1 is Joana’s."),"firm"),
+        row("badgeclaim",3,{"recipe"},L("Bancada","Counter"),L("Entrou na bancada 2?","Did you enter counter 2?"),L("Não passei da porta. Meu crachá nem abriu aquela bancada.","I didn't pass the door. My badge didn't even open that counter."),"skeptical","badge",L("Entrei para olhar a receita. Não toquei na balança.","I entered to look at the recipe. I didn't touch the scale.")),
+        row("edit",3,{"badgeclaim+","mix","recipe"},L("Edição","Editing"),L("Quem alterou o perfil?","Who edited the profile?"),L("Eu não alterei nada. Deve ter sido um erro de Joana.","I didn't edit anything. It must have been Joana's mistake."),"firm","scale",L("Fui eu. Troquei a instrução de açúcar por sal. Sabia que Joana ia confiar na tela.","I did it. I swapped the sugar instruction for salt. I knew Joana would trust the display.")),
+        row("contract",3,{"edit+"},L("Contrato","Contract"),L("O que ganharia com isso?","What would you gain?"),L("Sem a equipe de Mirela, o contrato seria meu. Minha empresa está devendo três meses de aluguel.","Without Mirela's team, the contract would be mine. My business owes three months of rent."),"weary")
+    },{
+        character("Joana Prado","bd875f",true,9203206513,.84,.81,.58,2,3,"anxious",{"e2c5a5","5c4d63","365f58"},4,L("Foi a receita que mandou!","The recipe told me to!"),L("Posso voltar para a cozinha?","Can I go back to the kitchen?")),
+        character("Mirela Costa","5c3c30",true,6036049555,.96,.97,.38,0,2,"firm",{"356d68","302d36","f7d49f"},3,L("Quero saber quem fez isso.","I want to know who did this."),L("Obrigada. Vou esperar.","Thank you. I'll wait.")),
+        character("Celina Mota","edc7a5",true,15441585577,.89,1.02,.21,-7,1,"skeptical",{"963d3f","44302d","e9b67d"},1,L("Acho um exagero chamar a polícia.","Calling the police seems excessive."),L("Já falei tudo o que sei.","I've said everything I know."))
+    },{"mix","recipe","badgeclaim+","edit+","contract"},3,L("Celina entrou com seu crachá e editou a balança para trocar açúcar por sal. Joana seguiu a instrução adulterada. Celina queria que Mirela fosse desclassificada para assumir o contrato.","Celina used her badge and edited the scale to swap sugar for salt. Joana followed the altered instruction. Celina wanted Mirela disqualified so she would get the contract."))
+    -- Other witnesses bring their own records to the interrogation table.
+    museum.rows[5].exhibit="receipt"
+    museum.exhibit={receipt={L("RECIBO DE ENTREGA","DELIVERY RECEIPT"),L("CAIXA 14 • 17h58","CRATE 14 • 17:58"),L("DESTINO: OFICINA MOURA","DESTINATION: MOURA WORKSHOP"),L("RECEBIDO: H. MOURA","SIGNED: H. MOURA")}}
+    radio.rows[1].exhibit="tape"
+    radio.exhibit={tape={L("FICHA DE GRAVAÇÃO","RECORDING CARD"),L("ARQUIVO 019 — DESPEDIDA","ARCHIVE 019 — FAREWELL"),L("LOCUTOR: AFONSO LIMA","HOST: AFONSO LIMA"),L("ENTREGUE A E. NOGUEIRA","GIVEN TO E. NOGUEIRA")}}
+    kitchen.rows[2].exhibit="original"
+    kitchen.exhibit={original={L("RECEITA ORIGINAL","ORIGINAL RECIPE"),L("AÇÚCAR: 30 g","SUGAR: 30 g"),L("SAL: 2 g","SALT: 2 g"),L("ASS.: M. COSTA","SIGNED: M. COSTA")}}
+    return {tutorial,museum,radio,kitchen}
+end
+</ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX125">
+          <Properties>
+            <string name="Name">Selection</string>
+            <ProtectedString name="Source">-- Four case folders, including the tutorial replay. No gameplay controls are
+-- replaced by this menu; it is shown only between investigations.
+return function(gui,L,cases,choose)
+    local screen=Instance.new("Frame",gui)
+    screen.Name="CaseSelection" screen.Size=UDim2.fromScale(1,1)
+    screen.BackgroundColor3=Color3.fromHex("111c20") screen.ZIndex=85 screen.Visible=false
+    local function label(parent,text,rect,size,color)
+        local t=Instance.new("TextLabel",parent)
+        t.BackgroundTransparency=1 t.Text=text t.TextWrapped=true t.TextScaled=true
+        t.Font=Enum.Font.GothamBold t.TextColor3=Color3.fromHex(color or "f4e0bd")
+        t.Position=UDim2.fromScale(rect[1],rect[2]) t.Size=UDim2.fromScale(rect[3],rect[4])
+        t.ZIndex=parent.ZIndex+1
+        Instance.new("UITextSizeConstraint",t).MaxTextSize=size
+        return t
+    end
+    label(screen,L("ARQUIVO DE INVESTIGAÇÕES","INVESTIGATION ARCHIVE"),{.05,.10,.90,.085},28)
+    local status=label(screen,L("Escolha um caso para investigar.","Choose a case to investigate."),{.05,.19,.90,.065},17,"deb275")
+    local buttons={}
+    local selecting=false
+    local completed={}
+    local function refresh()
+        for i,b in ipairs(buttons) do
+            b.marker.Text=completed[cases[i].id] and L("Concluído","Completed") or i==1 and L("Treinamento","Training") or L("Disponível","Available")
+            b.button.AutoButtonColor=not selecting
+        end
+    end
+    for i,c in ipairs(cases) do
+        local button=Instance.new("TextButton",screen)
+        button.Text="" button.ZIndex=86 button.BorderSizePixel=0
+        button.BackgroundColor3=Color3.fromHex("34474b")
+        Instance.new("UICorner",button).CornerRadius=UDim.new(0,8)
+        local title=label(button,c.title,{.035,.12,.75,.35},22)
+        title.TextXAlignment=Enum.TextXAlignment.Left
+        local sub=label(button,c.subtitle,{.035,.55,.91,.30},15,"dfd4bf")
+        sub.TextXAlignment=Enum.TextXAlignment.Left
+        local marker=label(button,"",{.74,.1,.23,.32},12,"f6d487")
+        buttons[i]={button=button,marker=marker}
+        button.Activated:Connect(function()
+            if selecting or not screen.Visible then return end
+            selecting=true refresh()
+            status.Text=L("Preparando ","Preparing ")..c.title.."…"
+            choose(i)
+        end)
+    end
+    local self={}
+    function self:show(caseId)
+        if caseId then completed[caseId]=true end
+        selecting=false screen.Visible=true
+        status.Text=L("Escolha um caso para investigar.","Choose a case to investigate.")
+        refresh()
+    end
+    function self:hide() screen.Visible=false selecting=false end
+    function self:error()
+        selecting=false screen.Visible=true
+        status.Text=L("Não foi possível preparar o caso. Selecione novamente.","Could not prepare the case. Choose again.")
+        refresh()
+    end
+    function self:update(w,h)
+        if not screen.Visible then return end
+        local wide=w/h&gt;1.2
+        for i,b in ipairs(buttons) do
+            local x,y,width,height
+            if wide then
+                x=.06+((i-1)%2)*.455 y=.29+math.floor((i-1)/2)*.275 width=.425 height=.235
+            else
+                x=.06 y=.28+(i-1)*.158 width=.88 height=.137
+            end
+            b.button.Position=UDim2.fromScale(x,y)
+            b.button.Size=UDim2.fromScale(width,height)
+        end
+    end
+    return self
 end
 </ProtectedString>
           </Properties>

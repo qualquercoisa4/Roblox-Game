@@ -1,6 +1,6 @@
 local S=require(script.Parent.Set)
 local C,V,A=CFrame.new,Vector3.new,CFrame.Angles
-return function(room,actor,key,L)
+return function(room,actor,key,L,config)
     local roster=key~="slip"
     local paper=S.part(room,"Evidence",C(),V(roster and 2.25 or 1.68,1.44,.018),"fff2ce")
     local gui=Instance.new("SurfaceGui",paper)
@@ -12,10 +12,10 @@ return function(room,actor,key,L)
         line.BackgroundTransparency=1 line.TextColor3=Color3.fromHex(red and "942a24" or "162127")
         line.Font=Enum.Font.Code line.TextScaled=true line.Text=text
     end
-    ink(.06,.15,L("AURORA / CHAVES","AURORA / KEYS"),true)
-    ink(.28,.16,L("07   DAVI MELO","07   DAVI MELO"))
-    ink(.49,.16,L("RETIRADA 23:20","OUT 23:20"))
-    ink(.70,.16,L("DEVOLUÇÃO 23:23","BACK 23:23"),true)
+    local data=config and config.exhibit and config.exhibit[key] or {
+        L("AURORA / CHAVES","AURORA / KEYS"),"07   DAVI MELO",
+        L("RETIRADA 23:20","OUT 23:20"),L("DEVOLUÇÃO 23:23","BACK 23:23")}
+    for i,text in ipairs(data) do ink(({.06,.28,.49,.70})[i],.16,text,i==1 or i==4) end
     local clock=0
     return {part=paper,step=function(dt,cam,wide)
         clock=math.min(1,clock+dt/.95)

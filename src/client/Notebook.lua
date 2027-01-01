@@ -45,7 +45,7 @@ return function(gui,L,db,widget,place)
         prev.Visible=index>1 nextPage.Visible=index<#list
         if section==4 then
             local events={}
-            for _,n in ipairs({1,3,4,2}) do
+            for _,n in ipairs(db.config and not db.config.tutorial and {1,2,3,4} or {1,3,4,2}) do
                 local p=db.photos[n]
                 for _,event in ipairs(list) do
                     if event.key==p.id then
@@ -56,7 +56,7 @@ return function(gui,L,db,widget,place)
             source.Text=L("Linha do tempo","Timeline")
             body.Text=table.concat(events,"\n\n")
             prev.Visible=false nextPage.Visible=false
-            count.Text=#events..L(" de 4 fotos"," of 4 photos")
+            count.Text=#events..L(" de 4 registros"," of 4 records")
             reading=nil
         end
         scroll.CanvasPosition=Vector2.new(0,0)
@@ -65,7 +65,7 @@ return function(gui,L,db,widget,place)
             o.TextColor3=rgb(section==n and "fff0cd" or "30291e")
         end
     end
-    for n,label in ipairs({"Bia","Nilo","Davi",L("Caso","Case")}) do
+    for n,label in ipairs({db.docs[3][1][1]:match("^%S+"),db.docs[3][2][1]:match("^%S+"),db.docs[3][3][1]:match("^%S+"),L("Caso","Case")}) do
         tabs[n]=item(true,label)
         tabs[n].Activated:Connect(function() section=n index=1 refresh() end)
     end
@@ -78,7 +78,7 @@ return function(gui,L,db,widget,place)
     local current
     local function flip()
         if book.open then book:close() return end
-        if not toggle.Visible then return end
+        if not toggle.Visible or (book.canOpen and not book.canOpen()) then return end
         section=current or 4 index=1
         db.consulted=true book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
         refresh()

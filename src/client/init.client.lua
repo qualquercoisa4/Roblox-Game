@@ -94,16 +94,48 @@ local loaded=false
 local alive=true
 local loading=place(label(menu,4,L("PREPARANDO O CASO…","PREPARING THE CASE…"),code,"f4e0bd",18),.5,.79,.84,.15)
 play.Visible=false
-local caseGui
+local caseGui,caseRoom,castRoot
+local roster=require(script:WaitForChild("Catalog"))(L,require(script.Case)(L),require(script.Lines)(L))
+local caseIndex=1
+local selecting=false
+local selection
+local completedTutorial=false
 local mentorRequested=false
 local preparing,failed=false,false
 local playerGui=gui.Parent
 local startup=require(script:WaitForChild("Startup"))
+local function clearCase()
+    if disconnect then disconnect() end
+    if caseGui then caseGui:Destroy() caseGui=nil end
+    if caseRoom then caseRoom:Destroy() caseRoom=nil end
+    if castRoot then castRoot:Destroy() castRoot=nil end
+    for _,actor in ipairs(cast) do if actor.photo then actor.photo:Destroy() end end
+    if cast.mentor then cast.mentor:Destroy() end
+    cast={}
+    mentorRequested=false
+    scene,read,disconnect,busy,openFolder=nil,nil,nil,nil,nil
+    loaded=false failed=false started=false t=0
+end
+local function openSelection(completed)
+    if completed=="aurora" then
+        completedTutorial=true
+        local remote=game:GetService("ReplicatedStorage"):FindFirstChild("ZuspiciousProgress")
+        if remote then remote:FireServer() end
+    end
+    clearCase()
+    selecting=true
+    selection:show(completed)
+end
 local function begin()
     if preparing or loaded or not alive then return end
     preparing=true failed=false
     loading.Text=L("PREPARANDO O CASO…","PREPARING THE CASE…")
     loading.Visible=true
+    local config=roster[caseIndex]
+    local currentCast=cast
+    if not castRoot then
+        castRoot=Instance.new("Folder") castRoot.Name="Case cast" castRoot.Parent=room
+    end
     local jobs={}
     local function add(name,job,accept,optional)
         jobs[#jobs+1]={name=name,job=job,accept=accept,optional=optional}
@@ -119,21 +151,21 @@ local function begin()
     end
     for i=1,3 do
         if not cast[i] then
-            add("suspeito "..i,function(stage,basic) return build(stage,i,basic) end,
-                function(actor) cast[i]=actor end)
+            add("suspeito "..i,function(stage,basic) return build(stage,i,basic,config.people[i]) end,
+                function(actor) currentCast[i]=actor end)
         end
     end
     -- The mentor portrait is cosmetic. A failed catalog request cannot block Play.
-    if not mentorRequested then
+    if config.tutorial and not mentorRequested then
         mentorRequested=true
         add("Torres",function(stage,basic)
             local m=build(stage,4,basic)
             m.model:Destroy()
             return m.photo
-        end,function(photo) cast.mentor=photo end,true)
+        end,function(photo) if cast==currentCast then currentCast.mentor=photo else photo:Destroy() end end,true)
     end
     startup(jobs,function()
-        if not alive then return end
+        if not alive or cast~=currentCast then return end
         local stage=Instance.new("Folder")
         stage.Name="Case" stage.Parent=room
         local screen=Instance.new("ScreenGui")
@@ -141,37 +173,49 @@ local function begin()
         screen.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
         screen.IgnoreGuiInset=true screen.ResetOnSpawn=false screen.DisplayOrder=40
         local ok,err=xpcall(function()
-            local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
+            local db=require(script:WaitForChild("Investigation"))(L,config.rows,config.docs,config)
             read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(stage,files,L,cast,db)
-            scene=require(script:WaitForChild("Interview"))(screen,stage,cast,L,db,openFolder)
+            scene=require(script:WaitForChild("Interview"))(screen,stage,cast,L,db,openFolder,function() openSelection(config.id) end)
         end,debug.traceback)
         preparing=false
         if ok then
-            caseGui=screen
+            caseGui=screen caseRoom=stage
             screen.Parent=playerGui
             loading.Visible=false loaded=true
             playText.Text=L("JOGAR   →","PLAY   →")
+            if selecting then
+                selecting=false selection:hide() started=true
+            end
         else
             warn("Zuspicious case initialization:",err)
             if disconnect then disconnect() end
             stage:Destroy() screen:Destroy()
             scene,read,disconnect,busy,openFolder=nil,nil,nil,nil,nil
             failed=true
+            if selecting then selection:error() end
         end
     end,function(name,err)
         if not alive then return end
         warn("Zuspicious startup:",name,err)
         preparing=false failed=true
+        if selecting then selection:error() end
     end,function(name)
         local stage=Instance.new("Folder")
-        stage.Name=name stage.Parent=room
+        stage.Name=name stage.Parent=name=="detetive" and room or castRoot
         return stage
-    end,function() return alive end)
+    end,function() return alive and cast==currentCast end)
 end
+selection=require(script:WaitForChild("Selection"))(gui,L,roster,function(i)
+    if preparing then return end
+    clearCase()
+    caseIndex=i selecting=true
+    begin()
+end)
 begin()
 play.Activated:Connect(function()
     if started or not play.Visible then return end
-    if loaded then started=true
+    if loaded then
+        if completedTutorial or player:GetAttribute("ZuspiciousTutorialDone")==true then openSelection("aurora") else started=true end
     elseif failed then begin() end
 end)
 local connection
@@ -199,7 +243,8 @@ connection=Run.RenderStepped:Connect(function(dt)
     menu.Size=UDim2.fromOffset(math.min(portrait and w*.83 or w*.44,580),math.min(portrait and h*.21 or h*.54,340))
     menu.Position=UDim2.fromScale(portrait and .5 or .265,portrait and .154 or .5)
     grad.Rotation=portrait and 90 or 0
-    menu.Visible=t<.36
+    menu.Visible=t<.36 and not selecting
+    selection:update(w,h)
     local out=Shot.ease(0,.36,t)
     dark.BackgroundTransparency=out
     menu.Position=menu.Position+UDim2.fromOffset(-w*.15*out,0)
@@ -225,7 +270,7 @@ gui.Destroying:Connect(function()
     alive=false
     if disconnect then disconnect() end
     connection:Disconnect()
-    if caseGui then caseGui:Destroy() end
+    clearCase()
     room:Destroy() tone:Destroy() bloom:Destroy()
 end)
 

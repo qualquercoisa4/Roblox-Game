@@ -5,6 +5,12 @@ local function ease(t)
     t=math.clamp(t,0,1)
     return t*t*(3-2*t)
 end
+local function reversed(nodes)
+    local out={}
+    local endTime=nodes[#nodes][1]
+    for i=#nodes,1,-1 do out[#out+1]={endTime-nodes[i][1],nodes[i][2]} end
+    return out
+end
 local function path(nodes,t)
     for n=2,#nodes do
         local a,b=nodes[n-1],nodes[n]
@@ -24,20 +30,28 @@ local function path(nodes,t)
     local last=nodes[#nodes][2]
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
-return function(gui,room,cast,L,db,openFolder)
-    local wing=require(script.Parent.Wing)(room)
-    local profiles=require(script.Parent.Case)(L)[3]
+return function(gui,room,cast,L,db,openFolder,onComplete)
+    local profiles=(db.docs or require(script.Parent.Case)(L))[3]
+    local config=db.config
+    local tutorial=not config or config.tutorial
+    local wing=require(script.Parent.Wing)(room,profiles)
     local Delivery=require(script.Parent.Delivery)
     local layoutFor=require(script.Parent.Layout)
     local layout,vw,vh
+    local rects={}
     local function place(o,r)
+        rects[o]=r
         local x,y,w,h=table.unpack(r)
         o.Position=UDim2.fromOffset(x+w/2,y+h/2)
         o.Size=UDim2.fromOffset(w,h)
     end
     local state,elapsed,chosen="desk",0,1
-    local profile,selectedPath
-    local cooldown,lastAction=0,nil
+    local profile,selectedPath,returnPath
+    local deskFromWait=false
+    local startSeated={true,true,true}
+    local allowed
+    local reportMessage
+    local function permitted(button) return button.Visible and (not tutorial or allowed==button) end
     local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
@@ -78,6 +92,7 @@ return function(gui,room,cast,L,db,openFolder)
         speech.MaxVisibleGraphemes=line.prefix
     end
     local notebook=require(script.Parent.Notebook)(gui,L,db,widget,place)
+    notebook.canOpen=function() return permitted(notebook.toggle) end
     local labels,choices={},{}
     local more=widget(true,.5,.906,.25,.074)
     local pending,unlocked,challenging,reading=nil,false,nil,false
@@ -104,14 +119,15 @@ return function(gui,room,cast,L,db,openFolder)
                 q.Text=opt.press and (L("Contrariar • ","Challenge • ")..opt.row.topic) or
                     ((#opt.row.needs>0 and "!  " or "")..opt.row.q)
             end
-            thumbnails[n].Visible=challenging~=nil and sourcePage==0
-            q.TextTransparency=challenging and sourcePage==0 and 1 or 0
+            thumbnails[n].Visible=tutorial and challenging~=nil and sourcePage==0
+            q.TextTransparency=tutorial and challenging and sourcePage==0 and 1 or 0
             q.BackgroundColor3=Color3.fromHex(challenging and "e9dbc1" or opt and opt.press and "e8a68a" or "e9c996")
         end
         more.Text=pending and L("Mostrar tudo","Show all") or exhibit and L("Guardar","Put away") or
             (sourcePage==math.ceil(#sources/4) and L("Fotos","Photos") or L("Anotações ","Notes ")..(sourcePage+1))
     end
     more.Activated:Connect(function()
+        if not permitted(more) then return end
         if pending then skip=true
         elseif exhibit then clearPaper() list()
         elseif challenging then sourcePage=(sourcePage+1)%(math.ceil(#sources/4)+1) list() end
@@ -142,43 +158,60 @@ return function(gui,room,cast,L,db,openFolder)
         if state=="file" then
             profile=S.part(room,"Profile",C(),V(1.56,2.145,.01),"f6efdb")
             profile.CastShadow=false
-            require(script.Parent.Print)(profile,profiles[chosen],3,chosen,3,L,cast,true)
+            require(script.Parent.Print)(profile,profiles[chosen],3,chosen,3,L,cast,true,config)
         elseif state=="escort" then
             selectedPath={{0,V(12+chosen*4,0,-2.55)},{1.4,V(20,0,1.8)},
                 {3.65,V(20,0,11.3)},{4.65,V(23.6,0,13.3)},
                 {5.58,V(23.6,0,16.94)},{6.5,V(20,0,16.94)}}
+            returnPath=reversed(selectedPath)
+        elseif state=="farewell" then
+            say(config and config.people[chosen].bye or L("Obrigado. Vou aguardar lá fora.","Thank you. I will wait outside."),{emotion="calm"})
         elseif state=="talk" then
             db.blocked[chosen]=nil db.strain[chosen]=0
             list()
-            say(({L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Vamos aos fatos.","Just the facts."),L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
+            say(config and config.people[chosen].hello or ({L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Vamos aos fatos.","Just the facts."),L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
     go.Activated:Connect(function()
-        if state~="desk" or not go.Visible then return end
+        if state~="desk" or not permitted(go) then return end
         local p=db:nextPhoto()
         notebook:close()
         if p then openFolder(p.folder,p.page)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
-        if state=="wait" and db:readyReport() and not db.solved then notebook:close() db:closeCase()
+        if not permitted(confirm) then return end
+        if db.solved then
+            if onComplete then onComplete() end
+        elseif state=="wait" and db:readyReport() then
+            notebook:close()
+            if tutorial then db:closeCase() else switch("report") end
         elseif state=="file" then switch("escort")
         elseif state=="desk" and reading=="next" then openFolder("next") end
     end)
     back.Activated:Connect(function()
+        if not permitted(back) then return end
         if state=="desk" and reading then openFolder("close")
         elseif challenging then
             display(profiles[chosen][1].."  •  "..challenging.row.a)
             challenging=nil list()
-        elseif state=="wait" then switch("desk")
-        elseif state=="file" or state=="talk" then switch("wait") end
+        elseif state=="wait" then switch("deskreturn")
+        elseif state=="file" or state=="report" then switch("wait")
+        elseif state=="talk" then switch("farewell") end
     end)
     for i=1,3 do
         local tag=widget(true,.5,.5,.2,.059,"")
         tag.BackgroundColor3=Color3.fromHex("182329") tag.ZIndex=6
         tag.TextColor3=Color3.fromHex("ffce6d") labels[i]=tag
         local function selectActor()
-            if state=="wait" then chosen=i switch("file") end
+            if not permitted(tag) then return end
+            if state=="wait" then reportMessage=nil chosen=i switch("file")
+            elseif state=="report" then
+                if not db:closeCase(i) then
+                    reportMessage=L("As provas reunidas não sustentam essa acusação. Reveja os depoimentos.","The evidence does not support this accusation. Review the statements.")
+                    switch("wait")
+                end
+            end
         end
         tag.Activated:Connect(selectActor)
 
@@ -191,20 +224,22 @@ return function(gui,room,cast,L,db,openFolder)
         thumbnails[n]=preview
         local crop=Instance.new("Frame",preview)
         crop.BorderSizePixel=0 crop.Size=UDim2.fromScale(.37,1)
-        require(script.Parent.Photos)(crop,n)
+        if tutorial then require(script.Parent.Photos)(crop,n) end
         local caption=widget(false,.70,.5,.59,1,db.photos[n].title)
         caption.BackgroundTransparency=1 caption.TextColor3=Color3.fromHex("241e19")
         caption.Parent=preview caption.Visible=true
         q.Activated:Connect(function()
-            if state~="talk" or pending or not q.Visible then return end
+            if state~="talk" or pending or not permitted(q) then return end
             notebook:close()
             clearPaper()
             unlocked=false
             local opt=challenging or choices[n]
             if not opt then return end
             if challenging then
+                local p=proofAt(n)
+                if not p or not db.known[p.id] then return end
                 challenging=nil
-                local proof=proofAt(n).id
+                local proof=p.id
                 if not db:challenge(opt.row,proof) then
                     pending={reaction=true}
                     say(db:reply(opt.row,proof),{emotion="skeptical"})
@@ -217,7 +252,7 @@ return function(gui,room,cast,L,db,openFolder)
                 list() return
             end
             if opt.row.exhibit then
-                exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L)
+                exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L,config)
             end
             pending=opt
             local style=opt.row.acting
@@ -254,21 +289,57 @@ return function(gui,room,cast,L,db,openFolder)
             vw,vh=w,h layout=layoutFor(w,h)
             place(go,layout.go) place(confirm,layout.confirm)
             place(speech,layout.speech) place(more,layout.page)
-            if not layout.wide then place(speech,{w*.04,h*.55,w*.92,h*.215}) end
+
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
+        local farewell,returning,report=state=="farewell",state=="return",state=="report"
+        local deskreturn=state=="deskreturn"
         reading=desk and busy
         local k=db.known
-        local notes=desk and not busy and not db:nextPhoto() and (not db.consulted or notebook.open)
-        notebook:update(dt,notes==true,nil,layout,nil,true)
-        speech.Visible=talk and (not exhibit or line~=nil)
+        local notes=desk and not busy or wait or talk and not pending and not line and not challenging and not exhibit
+        notebook:update(dt,notes==true,talk and chosen or nil,layout,nil,tutorial)
+        speech.Visible=(talk or farewell) and (not exhibit or line~=nil)
+        -- Restore the ordinary layout and labels every frame, even in training.
+        place(go,layout.go) place(confirm,layout.confirm)
+        place(back,(talk or farewell) and layout.returnBtn or layout.back)
+        place(more,layout.page)
+        for i,q in ipairs(questions) do place(q,layout["q"..i]) end
+        for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
+        local p=db:nextPhoto()
+        go.Text=p and (tutorial and L("Ver foto ","View photo ") or L("Ver registro ","View record "))..((p.folder-1)*2+p.page).." / 4  →" or L("Ver suspeitos  →","View suspects  →")
+        go.Visible=desk and not busy and not notebook.open
+        back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or talk and L("Encerrar","End interview") or wait and L("Mesa","Desk") or L("Voltar","Back")
+        back.Visible=(reading=="next" or reading=="last" or wait or file or report or talk and not pending and not line) and not notebook.open
+        confirm.Text=reading and L("Próxima  →","Next  →") or wait and (tutorial and L("Concluir simulação","Finish training") or L("Acusar","Accuse")) or L("Interrogar  →","Interview  →")
+        confirm.Visible=(reading=="next" or file and e>.34 or wait and db:readyReport()) and not notebook.open
+        if reading=="last" then place(back,{layout.back[1],layout.back[2],layout.confirm[1]+layout.confirm[3]-layout.back[1],layout.back[4]}) end
+        -- The waiting-room names and interview questions are actual reusable controls.
+        for i,o in ipairs(labels) do
+            o.Visible=(wait or report) and not notebook.open
+            if report then o.Text=profiles[i][1] end
+        end
+        for n,q in ipairs(questions) do
+            local proof=proofAt(n)
+            q.Visible=talk and not line and not pending and not exhibit and not notebook.open and
+                (challenging and proof and k[proof.id] or not challenging and choices[n]~=nil and not db.blocked[chosen]) and true or false
+        end
+        more.Visible=talk and not notebook.open and (pending~=nil and not tutorial or not line and not pending and (exhibit~=nil or challenging and #sources>0)) and true or false
+        if pending and not tutorial then more.Text=L("Mostrar tudo","Show all") end
         local action,message,title,mode
         local function guide(b,m,t,style)
-            action,message,title,mode=b,m,t,style
+            action,message,title,mode=b,m,t,style or (talk and "talk" or nil)
         end
         if db.solved then
-            guide(nil,L("Treinamento concluído! Bia viu Davi sair com o roteiro. O registro liga Davi à chave 7. Ele usou a passagem para levar o roteiro e adiar a estreia até consertar o traje.","Training complete! Bia saw Davi leave with the script. The log ties him to key 7. He used the passage to take the script and delay opening night until he could fix the costume."))
+            confirm.Text=L("Seleção de casos  →","Case selection  →")
+            confirm.Visible=onComplete~=nil
+            go.Visible=false back.Visible=false notebook.toggle.Visible=false
+            for _,o in ipairs(labels) do o.Visible=false end
+            guide(confirm,(tutorial and L("Treinamento concluído! ","Training complete! ") or L("Caso resolvido! ","Case solved! "))..(config and config.summary or L("Bia viu Davi sair com o roteiro. O registro confirma a chave 7.","Bia saw Davi leave with the script. The log confirms key 7.")))
+        elseif not tutorial then
+            if report then guide(nil,L("Quem é responsável? Use as provas reunidas para escolher.","Who is responsible? Use the evidence you've gathered.")) 
+            elseif wait and reportMessage then guide(nil,reportMessage) end
+        
         elseif reading=="next" then
             if k.early then
                 guide(confirm,L("23h19. A porta está fechada. Compare com a próxima foto.","23:19. The door is shut. Compare the next frame."),L("Ver 23h21","View 23:21"))
@@ -284,7 +355,7 @@ return function(gui,room,cast,L,db,openFolder)
                 guide(go,L("Primeiro plantão, agente? Sou o detetive Torres. Nesta simulação, sumiu o roteiro do teatro. Comece pela foto da bilheteria.","First shift, agent? Detective Torres here. In this drill the theatre script is missing. Start with the box office photo."),L("Examinar foto","Examine photo"),"intro")
             elseif notebook.open then
                 guide(notebook.toggle,L("Em Caso, confira os horários. Depois feche o caderno.","Case shows the timeline. Check the times, then close it."),L("Fechar caderno","Close notes"))
-            elseif notes then
+            elseif not db.consulted then
                 guide(notebook.toggle,L("Suas descobertas ficam no caderno. Abra para conferir.","Your findings go in Notes. Open it to check."),L("Abrir caderno","Open notes"))
             else
                 guide(go,L("Vamos descobrir quem abriu a porta. Vá à sala ao lado.","Who opened the door? Head next door."),L("Ver suspeitos","Visit suspects"),"wait")
@@ -328,10 +399,23 @@ return function(gui,room,cast,L,db,openFolder)
             elseif chosen==3 and not k.sew then ask("sew",L("Uma noite para quê? Descubra o motivo.","One night for what? Find the motive."))
             else guide(back,L("Depoimento anotado. Volte à sala de espera.","Statement saved. Return to the waiting room."),L("Voltar à sala","Return to lobby")) end
         end
-        if action~=lastAction then lastAction=action cooldown=.24 end
-        cooldown=math.max(0,cooldown-dt)
-        if cooldown>0 then notebook.toggle.Visible=false academy(nil,nil) else academy(action,message,title,mode) end
-        wing(enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or 0,walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or 0,talk or (walk and e>=9.15))
+        if file and e>.34 then db:read(3,chosen) end
+        if tutorial then
+            allowed=action
+            -- In training the other real controls stay visible but cannot advance the lesson.
+            for _,button in ipairs({go,back,confirm,more,notebook.toggle,table.unpack(labels)}) do
+                button.AutoButtonColor=button==allowed
+                button.TextTransparency=button==allowed and 0 or .36
+            end
+            for _,q in ipairs(questions) do
+                q.AutoButtonColor=q==allowed
+                if not (challenging and sourcePage==0) then q.TextTransparency=q==allowed and 0 or .36 end
+            end
+        else allowed=nil end
+        academy(action,message,title,mode,action and rects[action],w,h,layout.wide)
+        local firstDoor=enter and ease((e-2.4)/.75)*(1-ease((e-4.8)/.85)) or deskreturn and ease((e-.15)/.6)*(1-ease((e-3.8)/.85)) or 0
+        local interrogationDoor=walk and ease((e-.94)/.72)*(1-ease((e-4.72)/1.08)) or returning and ease((e-2.8)/.8)*(1-ease((e-7.4)/.85)) or 0
+        wing(firstDoor,interrogationDoor,talk or farewell or (walk and e>=9.15) or (returning and e<2.6))
         if desk then return false end
         local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
         local function look(eye,focus,fov)
@@ -349,7 +433,14 @@ return function(gui,room,cast,L,db,openFolder)
             else
                 look(V(18,5,8),V(16,2.7,-1.6),math.min(95,math.max(64,55/aspect)))
             end
-        elseif wait or file then
+        elseif deskreturn then
+            base,speed=path(reversed(entry),math.max(0,e-.18))
+            look(V(17-2*ease(e/4),5,8),base.Position+V(0,2.8,0),math.min(95,math.max(55,50/aspect)))
+            if e>3.7 then
+                local u=ease((e-3.7)/.85)
+                base=C(0,0,-1.45*(1-u)) sit=u
+            end
+        elseif wait or file or report then
             base=C(13.5,0,0)
             look(V(20,3.74,aspect<.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
             if file then
@@ -368,39 +459,92 @@ return function(gui,room,cast,L,db,openFolder)
             elseif e<8.96 then
                 look(V(28,6.7,18),V(19,2.9,19.3),math.min(100,math.max(66,55/aspect)))
             end
+        elseif returning then
+            local t=e-1.45
+            if t<1.12 then
+                local unfold=ease(t/.85)
+                base=C(20,0,24.86-1.8*unfold)*A(0,pi/2*ease((t-.67)/.45),0)
+                sit=1-unfold
+            else base,speed=path(reversed(escort),t-1.12) end
+            if e<3.15 then
+                look(V(28,6,20),V(21,3,18.5),math.min(100,math.max(60,55/aspect)))
+            elseif e<6.25 then
+                look(V(27,6,9),V(20,2.9,10),math.min(100,math.max(60,55/aspect)))
+            else
+                look(V(20,3.74,aspect<.6 and 9 or 7.45),V(20,2.1,-2.55),math.min(110,math.max(55,math.deg(2*math.atan(.78/aspect)))))
+            end
         else base=C(20,0,24.86) sit=1 end
         if pose then pose(time,1,base,sit,speed) end
-        if talk and line then
+        if (talk or farewell) and line then
             performance=Delivery.advance(line,dt,skip)
             speech.MaxVisibleGraphemes=line.prefix+line.shown
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            for n=1,performance.voices do voice:emit(chosen) end
+            for n=1,performance.voices do voice:emit(chosen,config and config.people[chosen].voice) end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then
                 line=nil
-                if pending then finish() end
+                if pending then finish() elseif farewell then switch("return") end
             end
         end
         for i,actor in ipairs(cast) do
             local pos
             local delay=e-3.23-i*.16
             local duration=({.85,1.01,.69})[i]
-            local seated=enter and 1-ease((delay-.12)/duration) or 0
-            local forward=enter and ease(delay/duration) or 1
+            local forward=1
+            if enter then
+                forward=ease(delay/duration)
+            elseif walk then
+                if i~=chosen then
+                    forward=startSeated[i] and 0 or 1-ease((e-.14-i*.10)/.92)
+                elseif startSeated[i] then forward=ease(e/.75) end
+            elseif talk or farewell then forward=0
+            elseif returning then
+                if i~=chosen then forward=ease((e-5.35-i*.16)/duration) else forward=0 end
+            elseif deskreturn then forward=startSeated[i] and 0 or 1-ease((e-.2-i*.13)/.92)
+            elseif wait or file or report then forward=startSeated[i] and 0 or 1 end
+            local seated=1-forward
             pos=C(12+i*4,0,-4+1.45*forward)*A(0,pi+.07*math.sin(time*.75+i)*forward,0)
             local shock=enter and math.exp(-((delay-.17)^2)/.041) or 0
             local step=0
             if chosen==i and walk then
-                pos,step=path(selectedPath,e-.89)
-                pos,step,seated=settle(pos,step,e-.89,6.5,-1)
+                if e<.89 then
+                    local stand=startSeated[i] and ease(e/.75) or 1
+                    local start=C(12+i*4,0,-4+1.45*stand)*A(0,pi,0)
+                    local direction=CFrame.lookAt(selectedPath[1][2],selectedPath[2][2])
+                    pos=start:Lerp(direction,ease((e-.55)/.34))
+                    seated=1-stand
+                else
+                    pos,step=path(selectedPath,e-.89)
+                    pos,step,seated=settle(pos,step,e-.89,6.5,-1)
+                end
                 shock=math.exp(-((e-.24)^2)/.032)+math.exp(-((e-9.33)^2)/.043)
-            elseif chosen==i and talk then pos=C(20,0,15.14)*A(0,pi,0) seated=1 end
+            elseif chosen==i and (talk or farewell) then
+                pos=C(20,0,15.14)*A(0,pi,0) seated=1
+            elseif chosen==i and returning then
+                if e<1.12 then
+                    local unfold=ease(e/.85)
+                    pos=C(20,0,15.14+1.8*unfold)*A(0,pi+.5*pi*ease((e-.67)/.45),0)
+                    seated=1-unfold
+                elseif e<7.62 then
+                    pos,step=path(returnPath,e-1.12) seated=0
+                else
+                    local fold=ease((e-8.05)/.85)
+                    local turn=ease((e-7.62)/.43)
+                    local x=12+i*4
+                    local last=returnPath[#returnPath][2]
+                    local prior=returnPath[#returnPath-1][2]
+                    local facing=CFrame.lookAt(last,last+(last-prior))
+                    pos=facing:Lerp(C(x,0,-2.55)*A(0,pi,0),turn)
+                    if turn==1 then pos=C(x,0,-2.55-1.45*fold)*A(0,pi,0) end
+                    seated=fold
+                end
+            end
             if performance and i==chosen then performance.show=exhibit~=nil end
             actor.pose(pos,time,seated,step,shock,0,chosen==i and performance or nil,dt)
         end
-        if talk or (walk and e>=8.96) then
+        if talk or farewell or (walk and e>=8.96) then
             -- Keep dialogue to the right on short landscape screens.
             local wide=layout.wide
             local height=wide and 5.55 or math.max(7.7,2.72/aspect)
@@ -411,8 +555,14 @@ return function(gui,room,cast,L,db,openFolder)
             look(eye,V(x,4.92+6.5*math.tan(pitch),15.14),fov)
         end
         if exhibit and talk then exhibit.step(dt,cam,layout.wide) end
-        if enter and e>5.8 then switch("wait")
-        elseif walk and e>10.12 then switch("talk") end
+        if enter and e>5.8 then startSeated={false,false,false} switch("wait")
+        elseif walk and e>10.12 then switch("talk")
+        elseif returning and e>9.5 then
+            startSeated={false,false,false} startSeated[chosen]=true
+            switch("wait")
+        elseif deskreturn and e>4.65 then
+            startSeated={true,true,true} switch("desk")
+        end
         return true
     end
 end

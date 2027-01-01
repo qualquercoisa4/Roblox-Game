@@ -30,8 +30,8 @@ local function portrait(m)
     view.Visible=false
     return view
 end
-return function(room,i,basic)
-    local spec=specs[i]
+return function(room,i,basic,person)
+    local spec=person and {person.name,person.skin,person.female and woman or man,person.hair,person.height,person.width,person.shape,person.female and 10725626210 or person.pose==3 and 11180212350 or 10725826963,person.female and 10725634831 or person.pose==3 and 11180217534 or 10725837187,.28} or specs[i]
     local d=Instance.new("HumanoidDescription")
     if not spec then return build(d) end
     d.HeightScale=spec[5]
@@ -46,7 +46,7 @@ return function(room,i,basic)
         d[name.."Color"]=Color3.fromHex(spec[2])
     end
     local wardrobe=require(script.Parent.Wardrobe)
-    wardrobe.describe(d,i)
+    wardrobe.describe(d,i,person)
     local brows=not basic and pcall(function()
         d:SetAccessories({{AssetId=spec[9],AccessoryType=Enum.AccessoryType.Eyebrow,Order=1,IsLayered=true}},false)
     end)
@@ -61,7 +61,7 @@ return function(room,i,basic)
         end
         return false
     end
-    for _,hair in ipairs(basic and {} or i==1 and {376548738,295456068} or {376548738,9243992729}) do
+    for _,hair in ipairs(basic and {} or (person and person.female or not person and i==1) and {6036042424,15824170930} or {376548738,9243992729}) do
         if ok and hasHair() then break end
         if ok then m:Destroy() end
         warn("Retrying hair",spec[1],hair)
@@ -75,19 +75,20 @@ return function(room,i,basic)
         if not ok then d.HairAccessory="" m=build(d) end
     end
     m.Name=spec[1]
-    wardrobe.fit(m,i)
-    local pose=require(script.Parent.Rig)(m,i==4 and 2 or i)
+    wardrobe.fit(m,i,person)
+    local style=person and person.pose or (i==4 and 2 or i)
+    local pose=require(script.Parent.Rig)(m,style)
     m.Parent=room
     -- BodyColors can repaint the hands when the model enters Workspace.
-    wardrobe.trim(m,i)
-    task.defer(function() if m.Parent then wardrobe.trim(m,i) end end)
-    pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
-    local express=require(script.Parent.Expression)(m,i==4 and 2 or i)
+    wardrobe.trim(m,i,person)
+    task.defer(function() if m.Parent then wardrobe.trim(m,i,person) end end)
+    pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,1,0,0,0,0)
+    local express=require(script.Parent.Expression)(m,style,person and person.mood)
     express(0,0,nil,1)
     local photo=portrait(m)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({m,photo}) end) end)
     return {model=m,pose=function(base,t,sit,walk,shock,study,performance,dt)
         local v=express(t,shock,performance,dt)
         pose(base,t,sit,walk,shock,study,v.mouth,v)
-    end,photo=photo}
+    end,photo=photo,voice=person and person.voice}
 end

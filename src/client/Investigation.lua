@@ -1,5 +1,7 @@
-return function(L,rows,docs)
+return function(L,rows,docs,config)
     local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,strain={0,0,0},tried={},blocked={},photos={},solved=false}
+    db.config=config
+    db.docs=docs
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
     local captions={L("Roteiro no balcão.","Script at the desk."),L("Roteiro ausente.","Script missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
@@ -7,7 +9,7 @@ return function(L,rows,docs)
         for _,r in ipairs(rows) do
             if r~=exclude and self.known[r.id] and not self.known[r.id.."+"] then
                 local name=docs[3][r.who][1]:match("^%S+")
-                table.insert(evidence,{id=r.id,title=r.exhibit and L("Registro de chaves","Key log") or name.." • "..r.topic})
+                table.insert(evidence,{id=r.id,title=r.exhibit and (config and not config.tutorial and r.topic or L("Registro de chaves","Key log")) or name.." • "..r.topic})
             end
         end
         return evidence
@@ -15,7 +17,7 @@ return function(L,rows,docs)
     for i=1,4 do
         local folder=i<=2 and 1 or 2
         local j=(i-1)%2+1
-        db.photos[i]={id=docs[folder][j][2],title=titles[i],folder=folder,page=j}
+        db.photos[i]={id=docs[folder][j][2],title=config and not config.tutorial and docs[folder][j][1] or titles[i],folder=folder,page=j}
     end
     function db:nextPhoto()
         for _,p in ipairs(self.photos) do if not self.known[p.id] then return p end end
@@ -35,7 +37,7 @@ return function(L,rows,docs)
         -- The most recent claim comes first. Earlier claims remain challengeable on return.
         for _,note in ipairs(self.notes[i]) do
             local r=note.row
-            if r and not self.known[r.id.."+"] then result[#result+1]={row=r,press=not r.exhibit} end
+            if r and r.proof and not self.known[r.id.."+"] then result[#result+1]={row=r,press=not r.exhibit} end
         end
         return result
     end
@@ -56,7 +58,7 @@ return function(L,rows,docs)
         local p=docs[i][j]
         if i<3 then
             local n=(i-1)*2+j
-            return self:record(p[2],4,p[3],captions[n])
+            return self:record(p[2],4,p[3],config and not config.tutorial and (p[1].." • "..p[4].." "..p[5]) or captions[n])
         end
         return self:record(p[2],j,p[3],p[5].." "..p[4])
     end
@@ -81,6 +83,11 @@ return function(L,rows,docs)
         local i=r.who
         if self.blocked[i] then return L("Chega. A conversa acabou. Volte quando tiver investigado melhor.","Enough. We're done. Come back when you've done your homework.") end
         local line
+        if config and not config.tutorial then
+            line=L("Essa prova não contradiz o que acabei de dizer.","That evidence does not contradict what I just said.")
+            if self.strain[i]>=2 then line=line..L(" Mostre algo concreto."," Show me something relevant.") end
+            return line
+        end
         if k=="early" and r.id=="door" then line=L("Mas a porta está fechada. É exatamente o que eu disse.","But the door is shut. That's exactly what I said.")
         elseif k=="before" or k=="after" then line=L("É uma foto do balcão. Onde é que eu apareço aí?","That's the counter. Where do you see me?")
         elseif k=="early" or k=="late" then line=L("Vejo um corredor. Como você sabe quem passou por lá?","I see a hallway. How do you know who went through it?")
@@ -94,7 +101,7 @@ return function(L,rows,docs)
         return line
     end
     function db:answer(r,press,proof)
-        if self.solved or not self:ready(r) then return false end
+        if self.solved or not self:ready(r) or self.blocked[r.who] then return false end
         if press then
             if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] then return false end
 
@@ -104,10 +111,16 @@ return function(L,rows,docs)
     end
     function db:readyReport()
         local k=self.known
+        if config and not config.tutorial then
+            if self:nextPhoto() then return false end
+            for _,id in ipairs(config.required) do if not k[id] then return false end end
+            return true
+        end
         return self.consulted and not self:nextPhoto() and k.door and k.key and k["door+"] and k.list and k.watch and k.deadline and k["key+"] and k.sew
     end
-    function db:closeCase()
+    function db:closeCase(suspect)
         if self.solved or not self:readyReport() then return false end
+        if config and not config.tutorial and suspect~=config.culprit then return false end
         self.solved=true
         return true
     end

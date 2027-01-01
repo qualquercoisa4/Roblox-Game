@@ -29,6 +29,7 @@ local function update()
 end
 return function(p,photo)
     if not p then update() return end
+    photo=photo:Clone()
     photo.Parent=layer sheets[p]=photo
-    p.Destroying:Connect(function() sheets[p]=nil photo.Visible=false end)
+    p.Destroying:Connect(function() sheets[p]=nil photo:Destroy() end)
 end

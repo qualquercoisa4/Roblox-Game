@@ -1,6 +1,6 @@
 local S=require(script.Parent.Set)
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
-return function(room)
+return function(room,profiles)
     local function block(cf,x,y,z,color,mat)
         return S.part(room,"Annex",cf,V(x,y,z),color,mat)
     end
@@ -47,7 +47,7 @@ return function(room)
         local x=12+i*4
         chair(C(x,0,-4)*A(0,math.pi,0))
         local tag=block(C(x,5.7,-9.7),3.35,.84,.15,"e5d6b5")
-        S.ink(tag,Enum.NormalId.Back,({"01   REIS","02   CRUZ","03   MELO"})[i],"221f1a")
+        S.ink(tag,Enum.NormalId.Back,string.format("%02d   %s",i,profiles and profiles[i][1]:match("%S+$"):upper() or ({"REIS","CRUZ","MELO"})[i]),"221f1a")
         light(V(x,7.7,-1),i==2 and "ffda99" or "b4def2",1.15,11)
     end
     light(V(12,8,1),"ffc788",1.45,11)

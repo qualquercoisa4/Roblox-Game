@@ -8,7 +8,7 @@ local function ease(x)
     return x*x*(3-2*x)
 end
 return function(room,files,L,cast,db)
-    local data=require(script.Parent.Case)(L)
+    local data=db.docs or require(script.Parent.Case)(L)
     local sheets={}
     local preload={}
     local function flat(i,height)
@@ -19,7 +19,7 @@ return function(room,files,L,cast,db)
         for j,page in ipairs(list) do
             local sheet=S.part(room,"001-"..i.."-"..j,flat(i,.022+j*.011),V(1.56,2.145,.01),"f6efdb")
             sheet.CastShadow=false
-            local image=printPage(sheet,page,i,j,#list,L,cast)
+            local image=printPage(sheet,page,i,j,#list,L,cast,false,db.config)
             if image then preload[#preload+1]=image end
             sheets[i][j]=sheet
         end

@@ -1,7 +1,7 @@
 return function(gui)
     local audio=game:GetService("SoundService")
     local ids={"95631466031294","116571498518941","139350361484407"}
-    local banks,templates={},{}
+    local banks,templates,active={},{},{}
     for i,id in ipairs(ids) do
         local s=Instance.new("Sound",audio)
         s.SoundId="rbxassetid://"..id
@@ -14,7 +14,7 @@ return function(gui)
     end)
     local last=0
     local self={}
-    function self:emit(who)
+    function self:emit(who,pitch)
         local i=(last+math.random(1,2)-1)%3+1
         for _=1,3 do
             if templates[i].IsLoaded then break end
@@ -27,14 +27,19 @@ return function(gui)
         if not s then
             s=templates[i]:Clone()
             s.Parent=audio
-            s.Ended:Connect(function() if gui.Parent then bank[#bank+1]=s else s:Destroy() end end)
+            s.Ended:Connect(function() active[s]=nil if gui.Parent then bank[#bank+1]=s else s:Destroy() end end)
         end
-        local shift=who==1 and 0 or (i==2 and -36 or -24)
-        s.PlaybackSpeed=2^((shift+(math.random()-.5)*1.35)/12)
+        local shift=pitch~=nil and pitch or (who==1 and 0 or (i==2 and -36 or -24))
+        local varied=shift+(math.random()-.5)*1.35
+        -- Young male voices never go below -12 semitones, including random variation.
+        if pitch and pitch<0 and pitch>=-12 then varied=math.max(-12,varied) end
+        s.PlaybackSpeed=2^(varied/12)
         s.TimePosition=0
+        active[s]=true
         s:Play()
     end
     gui.Destroying:Connect(function()
+        for s in pairs(active) do s:Destroy() end
         for _,t in ipairs(templates) do t:Destroy() end
         for _,bank in ipairs(banks) do
             for _,s in ipairs(bank) do s:Destroy() end

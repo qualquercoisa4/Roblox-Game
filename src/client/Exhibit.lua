@@ -12,18 +12,10 @@ return function(room,actor,key,L)
         line.BackgroundTransparency=1 line.TextColor3=Color3.fromHex(red and "942a24" or "162127")
         line.Font=Enum.Font.Code line.TextScaled=true line.Text=text
     end
-    if key=="copy" then
-        paper.Color=Color3.fromHex("c3dae6")
-        ink(.05,.14,L("302 / VIA CARBONO","302 / CARBON COPY"),true)
-        ink(.26,.16,"23:12   R$ 180")
-        ink(.48,.15,L("ENVELOPE DE L. PRADO","FROM L. PRADO"))
-        ink(.70,.17,L("RECEBI: CAIO LUZ","RECEIVED: CAIO LUZ"),true)
-    else
-    ink(.06,.15,roster and L("ÍRIS / NOITE","IRIS / NIGHT") or "IRIS • 02",true)
-    ink(.28,.16,roster and "PRADO    17" or "23:20:16")
-    ink(.49,.16,roster and "ALVES    31" or L("CRACHÁ 17","BADGE 17"))
-    ink(.70,.16,roster and "LUZ      24" or L("ABRIU","OPEN"),true)
-    end
+    ink(.06,.15,L("AURORA / CHAVES","AURORA / KEYS"),true)
+    ink(.28,.16,L("07   DAVI MELO","07   DAVI MELO"))
+    ink(.49,.16,L("RETIRADA 23:20","OUT 23:20"))
+    ink(.70,.16,L("DEVOLUÇÃO 23:23","BACK 23:23"),true)
     local clock=0
     return {part=paper,step=function(dt,cam,wide)
         clock=math.min(1,clock+dt/.95)

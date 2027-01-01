@@ -1,7 +1,7 @@
 -- The native head and its hair attachments stay intact, including in portraits.
 local moods=require(script.Parent.Delivery).moods
 local sin,abs=math.sin,math.abs
-local defaults={"cautious","firm","anxious"}
+local defaults={"anxious","firm","skeptical"}
 local function blend(a,b,rate,dt)
     return a+(b-a)*(1-math.exp(-rate*dt))
 end

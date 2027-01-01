@@ -1,9 +1,10 @@
 -- Tailored uniforms use the avatar's own mesh silhouette, with no catalog logos.
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local colors={
-    {"8e344a","30263b","f4c974"},
-    {"2a5045","202736","deb869"},
-    {"1c2541","202b40","d12128"},
+    [4]={"303335","252326","c99741"},
+    {"633880","30263b","f4c974"},
+    {"364763","202736","deb869"},
+    {"9b522a","202b40","1e4444"},
 }
 local wardrobe={}
 function wardrobe.describe(d,i)
@@ -36,10 +37,10 @@ function wardrobe.fit(m,i)
         joint.Part0=upper joint.Part1=p joint.C0=cf joint.Parent=p
     end
     if i==1 then
-        piece("Silk",-.045,.20,.13,.48,"304e75",-.48,.01)
-        piece("Fold",.074,.28,.10,.39,"55799b",.54,.03)
+        piece("Silk",-.045,.20,.13,.48,"edb65c",-.48,.01)
+        piece("Fold",.074,.28,.10,.39,"f0cb87",.54,.03)
         piece("Pin",.012,.12,.068,.11,c[3],.77,.061)
-    elseif i==2 then
+    elseif i==2 or i==4 then
         piece("Placket",0,0,.038,.95,"16302a")
         piece("Pocket",.208,.045,.183,.25,"183a30")
         piece("Badge",.208,.127,.139,.065,c[3],0,.035)
@@ -49,7 +50,7 @@ function wardrobe.fit(m,i)
             piece("Collar",s*.08,.34,.101,.31,"e2e5df",-s*.61,.015)
             piece("Lapel",s*.172,.136,.078,.62,"182f51",-s*.43)
         end
-        piece("Tie",0,-.09,.092,.68,c[3],0,.031)
+        piece("Bow",0,.25,.29,.103,c[3],0,.031)
         piece("Knot",0,.26,.091,.139,c[3],.78,.063)
         piece("Pocket square",.28,.08,.117,.046,"f4e8d1",.12,.018)
     end

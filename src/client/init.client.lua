@@ -56,7 +56,7 @@ disk(title,4,"182931",.54)
 place(node("Frame",title,5,"efb850"),.768,.84,.018,.47).Rotation=-42
 place(node("Frame",title,5,"ffd78a"),.683,.39,.029,.034).Rotation=-37
 place(node("Frame",title,5,"ca4933"),.314,.94,.62,.032).Rotation=-2
-local tag=place(label(menu,2,L("CASO 01   /   O LIVRO SUMIU","CASE 01   /   THE MISSING BOOK"),code,"dcac69",15),.5,.116,.88,.079)
+local tag=place(label(menu,2,L("TREINAMENTO   /   A ÚLTIMA CENA","TRAINING   /   THE FINAL SCENE"),code,"dcac69",15),.5,.116,.88,.079)
 place(node("Frame",menu,2,"b28c5d"),.5,.58,.84,.004)
 local play=place(node("TextButton",menu,3,"e5bd7b"),.5,.796,.56,.227)
 local cap=Instance.new("UISizeConstraint")
@@ -116,11 +116,12 @@ prepare(function()
     end
     pose=actor
 end)
+prepare(function() local m=build(room,4) cast.mentor=m.photo m.model:Destroy() end)
 for i=1,3 do
     prepare(function() cast[i]=build(room,i) end)
 end
 task.spawn(function()
-    while alive and not (pose and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
+    while alive and not (pose and cast.mentor and cast[1] and cast[2] and cast[3]) do task.wait(.1) end
     if not alive then return end
     local db=require(script:WaitForChild("Investigation"))(L,require(script.Lines)(L),require(script.Case)(L))
     read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(room,files,L,cast,db)

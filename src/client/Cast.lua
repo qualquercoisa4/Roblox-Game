@@ -5,9 +5,10 @@ local woman={86499666,86499698,86499716,86499753,86499793}
 local man={86500008,86500036,86500054,86500064,86500078}
 -- Each dynamic head has its own matching rigged eyebrow accessory.
 local specs={
-    {"Lia Prado","b77453",woman,15824170930,.85,.84,.50,10725626210,10725634831,.27},
-    {"Rui Alves","75432b",man,9243992729,.93,1.02,.05,10725826963,10725837187,.18},
-    {"Caio Luz","d89c6e",man,376548738,.89,.83,.62,11180212350,11180217534,.35},
+    [4]={"Det. Torres","835135",man,9243992729,.96,.93,.2,10725826963,10725837187,.2},
+    {"Bia Reis","e0a57b",woman,636977107,.85,.84,.50,10725626210,10725634831,.27},
+    {"Nilo Cruz","955738",man,376548738,.93,1.02,.05,10725826963,10725837187,.18},
+    {"Davi Melo","ab704a",man,295456068,.89,.83,.62,11180212350,11180217534,.35},
 }
 local function build(desc)
     return players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15)
@@ -79,13 +80,13 @@ return function(room,i)
     end
     m.Name=spec[1]
     wardrobe.fit(m,i)
-    local pose=require(script.Parent.Rig)(m,i)
+    local pose=require(script.Parent.Rig)(m,i==4 and 2 or i)
     m.Parent=room
     -- BodyColors can repaint the hands when the model enters Workspace.
     wardrobe.trim(m,i)
     task.defer(function() if m.Parent then wardrobe.trim(m,i) end end)
     pose(C(12+4*i,0,-4)*CFrame.Angles(0,math.pi,0),0,0,0,0,0,0)
-    local express=require(script.Parent.Expression)(m,i)
+    local express=require(script.Parent.Expression)(m,i==4 and 2 or i)
     express(0,0,nil,1)
     local photo=portrait(m)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({m,photo}) end) end)

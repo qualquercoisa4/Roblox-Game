@@ -65,7 +65,7 @@ return function(gui,L,db,widget,place)
             o.TextColor3=rgb(section==n and "fff0cd" or "30291e")
         end
     end
-    for n,label in ipairs({"Lia","Rui","Caio",L("Caso","Case")}) do
+    for n,label in ipairs({"Bia","Nilo","Davi",L("Caso","Case")}) do
         tabs[n]=item(true,label)
         tabs[n].Activated:Connect(function() section=n index=1 refresh() end)
     end
@@ -80,7 +80,7 @@ return function(gui,L,db,widget,place)
         if book.open then book:close() return end
         if not toggle.Visible then return end
         section=current or 4 index=1
-        book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
+        db.consulted=true book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
         refresh()
     end
     book:close()

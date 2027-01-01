@@ -3,8 +3,10 @@ local obj={X=1,Y=1,Z=1,Stop=function()end,Play=function()end,Destroy=function()e
 obj.Position=obj obj.Unit=obj
 setmetatable(obj,{__mul=function()return obj end,__add=function()return obj end,__sub=function()return obj end})
 local function new()return obj end
+obj.Clone=new
 obj.Lerp=new obj.FindFirstChildOfClass=new
 local event={Connect=function(_,fn)return {Disconnect=new} end}
+obj.Ended=event
 game={GetService=function()return {InputBegan=event} end}
 Vector3={new=new} CFrame={new=new,lookAt=new,Angles=new}
 Vector2=Vector3 UDim2={new=new,fromScale=new,fromOffset=new} UDim=Vector3 Color3={fromHex=new}
@@ -38,16 +40,16 @@ local function visible(text)
  for _,v in ipairs(labels) do if v.Visible and v.Text==text then return true end end
 end
 
-frames(1)
+frames(1) byText("Entendi")
 byText("Caderno") byText("Câmeras") assert(opened==2)
-byText("Caderno") byText("Lia") byText("×")
+byText("Caderno") byText("Bia") byText("×")
 byText("Ver foto 1 / 4  →") assert(opened==1)
 update(1/30,camera,0,new,"next")
 byText("Próxima  →") assert(opened=="next")
 update(1/30,camera,0,new,"last")
 byText("Guardar") assert(opened=="close")
 for _,p in ipairs(db.photos) do db:read(p.folder,p.page) end
-frames(1)
+frames(1) byText("Entendi")
 byText("Caderno") byText("Fechar") byText("Caderno") click(1) frames(185)
 local function choose(i)
  click(#btn-10+(i-1)*2+1) frames(14) click(2)
@@ -60,30 +62,20 @@ local function show(txt)
  ask(txt) frames(34) byText("Guardar")
 end
 choose(2)
-ask("Como foi a ronda?")
-byText("Contrariar • Porta") byText("Cancelar") assert(db.strain[2]==0)
-byText("Contrariar • Porta") ask("08 • 23:19") assert(db.strain[2]==1)
+ask("A porta ficou fechada?") byText("Entendi")
 byText("Contrariar • Porta") ask("09 • 23:21")
-assert(db.known["door+"] and visible("!"))
-show("!  Mostre a fita do leitor.")
-camera.ViewportSize={X=844,Y=390}
-byText("Caderno") click(2) choose(3)
-ask("Onde estava às 23h20?")
-show("Mostre a escala de hoje.")
+show("!  Mostre o registro.")
 click(2) choose(1)
-ask("Quem ficou no balcão?")
-byText("Contrariar • Turno") byText("Anotações 1") ask("Caio • Turno")
-ask("!  Qual era seu crachá hoje?")
-byText("Contrariar • Crachá") byText("Anotações 1") ask("Escala do turno")
-ask("!  Por onde saiu?")
-byText("Contrariar • Saída") byText("Anotações 1") byText("Fita do leitor")
-assert(not db.solved) frames(300) assert(not db.solved and db.known["exit+"])
-click(2) choose(2)
-show("!  Mostre a página do 302.")
+ask("O que viu da coxia?")
 click(2) choose(3)
-ask("Por que queria o livro?")
-ask("!  Quem recolheu o dinheiro do 302?")
-byText("Contrariar • Envelope") byText("Anotações 1") ask("Via carbono")
-assert(db.solved)
-click(2) click(2) assert(btn[1].Visible)
-print("Interview, exhibits, testimony and closing OK")
+ask("Pegou alguma chave?")
+byText("Contrariar • Chave") byText("Anotações 1") ask("Registro de chaves")
+ask("!  Por que mais uma noite?")
+click(2) byText("Entendi") byText("Acusar")
+byText("Entregar") assert(not db.solved)
+for n,k in ipairs({3,1,2}) do
+ for j=1,k do click(6+2*n) end
+ for j=1,({3,5,4})[n] do click(7+2*n) end
+end
+byText("Entregar") assert(db.solved)
+print("Tutorial and report OK")

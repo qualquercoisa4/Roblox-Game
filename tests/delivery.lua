@@ -68,7 +68,7 @@ for id=1,3 do
 end
 assert(eyes[1].LeftInnerBrowRaiser>eyes[2].LeftInnerBrowRaiser+.5)
 assert(eyes[2].RightBrowLowerer>eyes[2].LeftBrowLowerer+.6)
-assert(eyes[3].RightEyeUpperLidRaiser>eyes[1].RightEyeUpperLidRaiser+.3)
+assert(eyes[3].LeftOuterBrowRaiser>eyes[1].LeftOuterBrowRaiser+.5)
 print("Three different resting brow and eyelid poses OK")
 for _,fps in ipairs({15,30,60,120}) do
  local line=D.start("É… um teste! 302.")

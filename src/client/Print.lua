@@ -29,7 +29,7 @@ return function(part,data,i,j,count,L,cast,review)
     local role=i==3 and L("FICHA","PROFILE") or L("FOTO","PHOTO")
     local n=i==3 and j or (i-1)*2+j
     local total=i==3 and count or 4
-    typeOn(sheet,50,29,710,48,"HOTEL ÍRIS   /   "..role.."  "..n.." / "..total,35,red,Enum.Font.Code)
+    typeOn(sheet,50,29,710,48,"TEATRO AURORA   /   "..role.."  "..n.." / "..total,35,red,Enum.Font.Code)
     box(sheet,50,86,700,4,ink)
     typeOn(sheet,50,99,716,76,data[1],62,ink,Enum.Font.GothamBold)
     local frame=box(sheet,60,183,680,385,"fffdf2")

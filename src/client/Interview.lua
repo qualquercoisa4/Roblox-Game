@@ -61,6 +61,7 @@ return function(gui,room,cast,L,db,openFolder)
     speech.AutoButtonColor=false
     local speechPad=speech:FindFirstChildOfClass("UIPadding")
     speechPad.PaddingRight=UDim.new(0,33)
+    local academy=require(script.Parent.Academy)(gui,cast,L,db,widget)
     local hits,questions={},{}
     local voice=require(script.Parent.Voice)(gui)
     local sigh=Instance.new("Sound",gui)
@@ -68,7 +69,7 @@ return function(gui,room,cast,L,db,openFolder)
     task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({sigh}) end) end)
     local line,skip,performance
     local function say(text,style)
-        voice:Stop() sigh:Stop()
+         sigh:Stop()
         skip=false
         local prefix=profiles[chosen][1].."  •  "
         line=Delivery.start(text,style)
@@ -138,7 +139,7 @@ return function(gui,room,cast,L,db,openFolder)
         elseif challenging then sourcePage=(sourcePage+1)%(math.ceil(#sources/4)+1) list() end
     end)
     local function display(text)
-        line=nil voice:Stop() sigh:Stop()
+        line=nil  sigh:Stop()
         if performance then performance.mouth=0 performance.breath=0 end
         speech.Text=text speech.MaxVisibleGraphemes=-1
     end
@@ -159,7 +160,7 @@ return function(gui,room,cast,L,db,openFolder)
                 o.Text=name..(fresh and "  !" or "")
             end
         end
-        voice:Stop()
+        
         if state=="file" then
             profile=S.part(room,"Profile",C(),V(1.56,2.145,.01),"f6efdb")
             profile.CastShadow=false
@@ -171,7 +172,7 @@ return function(gui,room,cast,L,db,openFolder)
         elseif state=="talk" then
             db.blocked[chosen]=nil db.strain[chosen]=0
             list()
-            say(({L("Eu cuido da recepção.","I work at the front desk."),L("Sou o vigia da noite.","I am the night guard."),L("Sou o gerente. Podemos ser breves?","I am the manager. Can we make this quick?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
+            say(({L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Vamos aos fatos.","Just the facts."),L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
         end
     end
     go.Activated:Connect(function()
@@ -182,7 +183,8 @@ return function(gui,room,cast,L,db,openFolder)
         else switch("enter") end
     end)
     confirm.Activated:Connect(function()
-        if state=="file" then switch("escort")
+        if state=="wait" and db:readyReport() and not db.solved then notebook:close() academy("report")
+        elseif state=="file" then switch("escort")
         elseif state=="desk" and reading=="next" then openFolder("next") end
     end)
     back.Activated:Connect(function()
@@ -252,6 +254,9 @@ return function(gui,room,cast,L,db,openFolder)
         pending=nil
         if opt.reaction then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
+        if opt.row.id=="door" and not opt.press then
+            academy("lesson",L("Nilo disse que a porta ficou fechada. Contrariar é mostrar uma prova incompatível com a fala. Toque em Contrariar e compare os horários das câmeras. Um palpite ruim pode irritá-lo.","Nilo says the door stayed shut. Challenge means presenting evidence that contradicts a claim. Tap Challenge and compare the two camera times. A bad guess may upset him."))
+        end
         list()
     end
     local entry={{0,V(0,0,-1.45)},{1.1,V(4,0,0)},{2.1,V(8,0,0)},{3.55,V(13.5,0,0)}}
@@ -269,7 +274,7 @@ return function(gui,room,cast,L,db,openFolder)
         return C(20,0,z)*A(0,yaw,0),0,fold
     end
     return function(dt,cam,time,pose,busy)
-        voice:update(dt)
+        
         elapsed=elapsed+dt
         local w,h=cam.ViewportSize.X,cam.ViewportSize.Y
         if vw~=w or vh~=h then
@@ -283,6 +288,12 @@ return function(gui,room,cast,L,db,openFolder)
         end
         local e=elapsed
         local desk,enter,wait,file,walk,talk=state=="desk",state=="enter",state=="wait",state=="file",state=="escort",state=="talk"
+        if desk and not busy then
+            academy("intro",L("Primeiro plantão, agente? Sou Torres. Montei uma simulação no Teatro Aurora. O roteiro sumiu. Use Ver foto e depois Próxima. Eu cuido das anotações.","First shift, agent? I’m Torres. In this drill at Aurora Theatre, the script has vanished. Use View photo, then Next. I’ll take notes."))
+            if not db:nextPhoto() then academy("notes",L("Guardou a última foto? Abra o Caderno. Caso organiza os horários. As outras abas guardam cada depoimento. Depois escolha Ver suspeitos e toque em Nilo.","Open Notes. Case shows the timeline. The other tabs store interviews. Choose View suspects and tap Nilo.")) end
+        elseif wait and db:readyReport() then
+            academy("final",L("Agora é com você. Toque em Acusar. Escolha quem levou o roteiro, por quê e como. Ao lado de cada resposta, indique a prova que a sustenta.","Your turn. Tap Accuse. Pick who took the script, why and how. Attach supporting evidence to each answer."))
+        end
         reading=desk and busy
         local guide
         if not busy and (desk or wait) then guide=db:goal()
@@ -291,7 +302,7 @@ return function(gui,room,cast,L,db,openFolder)
             elseif db.blocked[chosen] then guide=L("Entrevista encerrada. Volte à sala de espera.","Interview over. Return to the waiting room.")
             elseif db.strain[chosen]>=2 then guide=L("Apresente uma prova concreta ou volte mais tarde.","Show concrete evidence or return later.")
             elseif challenging then guide=L("Escolha uma prova ou cancele.","Choose evidence or cancel.")
-            else guide=L("Contrarie com fotos ou anotações.","Challenge with photos or notes.") end
+            else guide=db:goal() end
         end
         notebook:update(dt,not busy and (desk or wait or talk),talk and chosen or nil,layout,guide,challenging~=nil or db.strain[chosen]>=2)
         local nextPhoto=db:nextPhoto()
@@ -308,6 +319,12 @@ return function(gui,room,cast,L,db,openFolder)
             wait and L("← Mesa","← Desk") or L("← Voltar","← Back")
         confirm.Visible=(file and e>.34) or reading=="next"
         confirm.Text=reading and L("Próxima  →","Next  →") or L("Interrogar  →","Interview  →")
+        if wait and db:readyReport() and not db.solved then
+            local r=layout.back
+            place(back,{r[1],r[2],r[3]*.46,r[4]})
+            place(confirm,{r[1]+r[3]*.49,r[2],r[3]*.51,r[4]})
+            confirm.Visible=true confirm.Text=L("Acusar","Accuse")
+        else place(confirm,layout.confirm) end
         if reading=="last" then
             local r=layout.back
             place(back,{r[1],r[2],layout.confirm[1]+layout.confirm[3]-r[1],r[4]})
@@ -316,8 +333,7 @@ return function(gui,room,cast,L,db,openFolder)
         speech.Visible=talk
         empty.Visible=talk and #choices==0 and not pending
         if empty.Visible then
-            empty.Text=db.solved and (L("CASO ENCERRADO  •  Hotel Íris","CASE CLOSED  •  Hotel Iris")..
-                "\n"..L("Lia escondeu o livro para preservar a prova. A via carbono mostra quem recebeu os R$ 180.","Lia hid the book to preserve evidence. The carbon copy identifies who received the money.")) or db:goal()
+            empty.Text=db:goal()
         end
         if not talk then
             more.Visible=false
@@ -380,7 +396,6 @@ return function(gui,room,cast,L,db,openFolder)
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            if skip then voice:Stop() end
             for n=1,performance.voices do voice:emit(chosen) end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then

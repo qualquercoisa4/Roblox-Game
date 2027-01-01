@@ -1,21 +1,13 @@
 return function(L)
-    return {{
-        {L("O livro sumiu","The missing book"),"before",L("23h18   •   Recepção","23:18   •   Reception"),
-        L("O livro verde registra pagamentos em dinheiro. Esta é a última foto dele no balcão.","The green book records cash payments. This is its last picture at the desk."),
-        L("Quem o tirou dali?","Who took it?")},
-        {L("Vistoria","Inspection"),"after",L("23h24   •   Recepção","23:24   •   Reception"),
-        L("O livro sumiu. A única saída atrás do balcão dá para o corredor de serviço.","The book is missing. The only exit behind the desk leads to the service corridor."),
-        L("O que aconteceu nesses seis minutos?","What happened in those six minutes?")},
-    },{
-        {L("Arquivo 08","File 08"),"early",L("23h19   •   CAM 02","23:19   •   CAM 02"),
-        L("Corredor de serviço. A câmera registra um quadro a cada dois minutos.","Service corridor. The camera takes one frame every two minutes."),
-        L("Áudio indisponível.","No audio.")},
-        {L("Arquivo 09","File 09"),"late",L("23h21   •   CAM 02","23:21   •   CAM 02"),
-        L("Mesma câmera. A gravação falhou logo depois deste quadro.","Same camera. The recording failed immediately after this frame."),
-        L("Áudio indisponível.","No audio.")},
-    },{
-        {"Lia Prado","lia",L("Recepção   •   28 anos","Reception   •   28"),L("“Fui eu que avisei a polícia.”","“I called the police.”"),L("Registra os pagamentos.","Records payments.")},
-        {"Rui Alves","rui",L("Segurança   •   46 anos","Security   •   46"),L("“Terminei a ronda às 23h15.”","“I finished my rounds at 23:15.”"),L("Controla os acessos.","Monitors access.")},
-        {"Caio Luz","caio",L("Gerência   •   35 anos","Manager   •   35"),L("“Precisava daquele livro hoje.”","“I needed that book tonight.”"),L("Confere o caixa e distribui os crachás.","Checks cash and issues badges.")},
-    }}
+ return {{
+ {L("A última cena","The final scene"),"before",L("23h18 • Teatro Aurora","23:18 • Aurora Theatre"),L("O livro verde contém o único roteiro da estreia. Ficou na bilheteria depois do ensaio.","The green book holds the only opening night script. It was left at the box office after rehearsal."),L("Quem levou o roteiro?","Who took the script?")},
+ {L("Fim do ensaio","After rehearsal"),"after",L("23h24 • Bilheteria","23:24 • Box office"),L("O roteiro sumiu. As portas da rua estavam lacradas.","The script is gone. The street doors were sealed."),L("A passagem de serviço liga o palco ao balcão.","The service passage connects stage and counter.")}
+ },{
+ {"CAM 02 / 08","early",L("23h19 • Bastidores","23:19 • Backstage"),L("A câmera registra um quadro a cada dois minutos.","One frame every two minutes."),L("Compare com a próxima imagem.","Compare with the next frame.")},
+ {"CAM 02 / 09","late",L("23h21 • Bastidores","23:21 • Backstage"),L("A fechadura só abre com uma chave numerada.","The lock requires a numbered key."),L("Nenhuma marca de arrombamento.","No signs of forced entry.")}
+ },{
+ {"Bia Reis","bia",L("Atriz • 26 anos","Actor • 26"),L("“A estreia já está uma bagunça!”","“Opening night is already a mess!”"),L("Ensaia o papel principal.","Rehearsing the lead.")},
+ {"Nilo Cruz","nilo",L("Contrarregra • 49 anos","Stage manager • 49"),L("“Eu anoto até a saída de um prego.”","“I log every last nail.”"),L("Guarda as chaves.","Keeps the keys.")},
+ {"Davi Melo","davi",L("Figurinista • 32 anos","Costumer • 32"),L("“Se o show parar, pelo menos durmo.”","“If the show stops, at least I get to sleep.”"),L("Prepara os figurinos.","Prepares the costumes.")}
+ }}
 end

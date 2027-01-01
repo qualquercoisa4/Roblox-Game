@@ -1,13 +1,13 @@
 return function(L,rows,docs)
     local db={known={},notes={{},{},{},{}},queue={},version=0,rows=rows,strain={0,0,0},tried={},blocked={},photos={},solved=false}
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
-    local captions={L("Livro no balcão.","Book at the desk."),L("Livro ausente.","Book missing."),"CAM 02 / 08","CAM 02 / 09"}
+    local captions={L("Roteiro no balcão.","Script at the desk."),L("Roteiro ausente.","Script missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
         local evidence={}
         for _,r in ipairs(rows) do
             if r~=exclude and self.known[r.id] and not self.known[r.id.."+"] then
                 local name=docs[3][r.who][1]:match("^%S+")
-                table.insert(evidence,{id=r.id,title=r.exhibit and (r.id=="copy" and L("Via carbono","Carbon copy") or r.id=="list" and L("Escala do turno","Shift roster") or L("Fita do leitor","Reader slip")) or name.." • "..r.topic})
+                table.insert(evidence,{id=r.id,title=r.exhibit and L("Registro de chaves","Key log") or name.." • "..r.topic})
             end
         end
         return evidence
@@ -84,9 +84,7 @@ return function(L,rows,docs)
         if k=="early" and r.id=="door" then line=L("Mas a porta está fechada. É exatamente o que eu disse.","But the door is shut. That's exactly what I said.")
         elseif k=="before" or k=="after" then line=L("É uma foto do balcão. Onde é que eu apareço aí?","That's the counter. Where do you see me?")
         elseif k=="early" or k=="late" then line=L("Vejo um corredor. Como você sabe quem passou por lá?","I see a hallway. How do you know who went through it?")
-        elseif k=="list" then line=L("Uma escala diz quem recebeu o crachá. Não diz onde a pessoa foi.","A roster shows who got a badge. It doesn't tell you where they went.")
-        elseif k=="slip" then line=L("Isso é uma abertura de porta. O leitor não registra o que a pessoa carregava.","That's a door opening. It doesn't tell you what anyone carried.")
-        elseif k=="copy" then line=L("Esse papel registra o dinheiro do 302. O que isso tem a ver com a pergunta?","That slip records the cash from 302. What does that have to do with your question?")
+        elseif k=="list" then line=L("É uma assinatura. O que isso prova sobre o que eu disse?","A signature? How does that disprove my story?")
         else
             for _,v in ipairs(rows) do
                 if v.id==k then line=L("Você citou o depoimento sobre ","You quoted the statement about ")..v.topic..L(". Onde isso desmente o que falei?",". How does that disprove my answer?") end
@@ -99,16 +97,35 @@ return function(L,rows,docs)
         if self.solved or not self:ready(r) then return false end
         if press then
             if not r.p or not self.known[r.id] or proof~=r.proof or not self.known[proof] then return false end
-            if r.id=="bag" then self.solved=true end
+
             return self:record(r.id.."+",r.who,L("Admitiu","Admission"),r.p)
         end
         return self:record(r.id,r.who,r.q,r.a,r)
     end
+    function db:readyReport()
+        return self.known.watch and self.known.sew and self.known["key+"]
+    end
+    function db:submit(a,e)
+        if not self:readyReport() then return false end
+        local answers={3,1,2}
+        local support={{watch=true},{sew=true},{["key+"]=true}}
+        for i=1,3 do
+            if not self.known[e[i]] or not support[i][e[i]] or a[i]~=answers[i] then return false end
+        end
+        self.solved=true
+        return true
+    end
     function db:goal()
-        if self.solved then return L("Caso encerrado • O desvio do quarto 302.","Case closed • The missing cash from 302.") end
-        local p=self:nextPhoto()
-        if p then return L("Quem levou o livro verde?  •  Veja as quatro fotos.","Who took the green book?  •  Inspect the four photos.") end
-        return L("Cruze os horários, os depoimentos e os objetos.","Compare the times, statements and objects.")
+        if self.solved then return L("Torres • Muito bem, agente. Treinamento concluído.","Torres • Good work, agent. Training complete.") end
+        if self:nextPhoto() then return L("Torres • Examine as quatro fotos. Toque no centro para ampliar.","Torres • Review all four photos. Tap the middle to zoom.") end
+        if not self.consulted then return L("Torres • Abra o Caderno. A aba Caso guarda a sequência das fotos.","Torres • Open Notes. Case holds your timeline.") end
+        if not self.known.door then return L("Torres • Interrogue Nilo sobre a porta.","Torres • Ask Nilo about the door.") end
+        if not self.known["door+"] then return L("Torres • Contrarie a fala de Nilo com o quadro que mostra a porta aberta.","Torres • Challenge Nilo with the frame showing the open door.") end
+        if not self.known.list then return L("Torres • O ! indica uma pergunta nova. Peça o registro a Nilo.","Torres • ! marks a new question. Ask Nilo for the log.") end
+        if not self.known.watch then return L("Torres • Bia viu o palco de um ângulo diferente. Ouça o que ela viu.","Torres • Bia had a different view. Ask what she saw.") end
+        if not self.known["key+"] then return L("Torres • Ouça Davi. Em Contrariar, procure documentos em Anotações.","Torres • Talk to Davi. Challenge also lets you use Notes.") end
+        if not self.known.sew then return L("Torres • Falta entender o motivo. Volte a perguntar a Davi.","Torres • Ask Davi about his motive.") end
+        return L("Torres • Volte à sala de espera e escolha Acusar.","Torres • Return to the waiting room and choose Accuse.")
     end
     return db
 end

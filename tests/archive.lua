@@ -49,7 +49,7 @@ assert(busy()=="last")
 open("close") frames(20)
 assert(not busy() and not db:nextPhoto())
 open(3,1)
-for i,name in ipairs({"lia","rui","caio"}) do
+for i,name in ipairs({"bia","nilo","davi"}) do
     frames(40) assert(db.known[name])
     open("next")
 end

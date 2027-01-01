@@ -21,6 +21,9 @@ return function(w,h)
     pair("back","confirm",left,bar,area,controls)
     row("toast",left,bottom+gap,area,toast)
     local nameWidth=(area-gap*2)/3
+    for i,k in ipairs({"waitBack","waitNotes","waitConfirm"}) do
+        row(k,left+(i-1)*(nameWidth+gap),bar,nameWidth,controls)
+    end
     for i=1,3 do row("tag"..i,left+(i-1)*(nameWidth+gap),bar-gap-controls,nameWidth,controls) end
     local x=wide and w*.443 or left
     local width=wide and w-pad-x or area

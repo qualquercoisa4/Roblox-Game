@@ -954,6 +954,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local function say(text,style)
          sigh:Stop()
         skip=false
+        voice:beginLine()
         local prefix=profiles[chosen][1].."  •  "
         line=Delivery.start(text,style)
         line.prefix=utf8.len(prefix)
@@ -1166,13 +1167,23 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         local deskreturn=state=="deskreturn"
         reading=desk and busy
         local k=db.known
-        local notes=desk and not busy or wait or talk and not pending and not line and not challenging and not exhibit
+        local readyToReport=wait and db:readyReport()
+        -- In training, concluding is the mandatory next step. The notebook
+        -- shares that slot in other states, so hide it before showing confirm.
+        local notes=desk and not busy or wait and (not tutorial or not readyToReport) or talk and not pending and not line and not challenging and not exhibit
         notebook:update(dt,notes==true,talk and chosen or nil,layout,nil,tutorial)
         speech.Visible=(talk or farewell) and (not exhibit or line~=nil)
         -- Restore the ordinary layout and labels every frame, even in training.
         place(go,layout.go) place(confirm,layout.confirm)
         place(back,(talk or farewell) and layout.returnBtn or layout.back)
         place(more,layout.page)
+        -- In ordinary cases keep the notebook available beside the accusation
+        -- action, with three separate hit rectangles instead of overlapping.
+        if readyToReport and not tutorial then
+            place(back,layout.waitBack)
+            place(notebook.toggle,layout.waitNotes)
+            place(confirm,layout.waitConfirm)
+        end
         for i,q in ipairs(questions) do place(q,layout["q"..i]) end
         for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
         local p=db:nextPhoto()
@@ -1181,7 +1192,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or talk and L("Encerrar","End interview") or wait and L("Mesa","Desk") or L("Voltar","Back")
         back.Visible=(reading=="next" or reading=="last" or wait or file or report or talk and not pending and not line) and not notebook.open
         confirm.Text=reading and L("Próxima  →","Next  →") or wait and (tutorial and L("Concluir simulação","Finish training") or L("Acusar","Accuse")) or L("Interrogar  →","Interview  →")
-        confirm.Visible=(reading=="next" or file and e&gt;.34 or wait and db:readyReport()) and not notebook.open
+        confirm.Visible=(reading=="next" or file and e&gt;.34 or readyToReport) and not notebook.open
         if reading=="last" then place(back,{layout.back[1],layout.back[2],layout.confirm[1]+layout.confirm[3]-layout.back[1],layout.back[4]}) end
         -- The waiting-room names and interview questions are actual reusable controls.
         for i,o in ipairs(labels) do
@@ -1231,7 +1242,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             end
         elseif wait then
             if db:readyReport() then
-                guide(confirm,L("Já temos autor, método e motivo. Vamos juntar as provas.","We have a suspect, method and motive. Put it together."),L("Concluir simulação","Finish training"),"wait")
+                guide(confirm,L("Já temos autor, método e motivo. Aperte Concluir simulação.","We have a suspect, method and motive. Press Finish training."),L("Concluir simulação","Finish training"),"conclude")
             else
                 local i=not k.list and 2 or not k.deadline and 1 or 3
                 guide(labels[i],({L("Bia estava no palco. Veja a ficha dela.","Bia was on stage. Read her file."),L("Nilo guarda as chaves. Abra a ficha dele.","Nilo keeps the keys. Open his file."),L("Davi assinou o registro. Confira a ficha dele.","Davi signed the log. Read his file.")})[i],L("Ficha de ","File • ")..profiles[i][1],"wait")
@@ -1350,7 +1361,10 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            for n=1,performance.voices do voice:emit(chosen,config and config.people[chosen].voice) end
+            local person=config and config.people[chosen]
+            for n=1,performance.voices do
+                voice:emit(chosen,person and person.voice,person and person.voiceEvery or (chosen==2 and 2 or 1))
+            end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then
                 line=nil
@@ -2272,6 +2286,9 @@ return function(w,h)
     pair("back","confirm",left,bar,area,controls)
     row("toast",left,bottom+gap,area,toast)
     local nameWidth=(area-gap*2)/3
+    for i,k in ipairs({"waitBack","waitNotes","waitConfirm"}) do
+        row(k,left+(i-1)*(nameWidth+gap),bar,nameWidth,controls)
+    end
     for i=1,3 do row("tag"..i,left+(i-1)*(nameWidth+gap),bar-gap-controls,nameWidth,controls) end
     local x=wide and w*.443 or left
     local width=wide and w-pad-x or area
@@ -2378,9 +2395,12 @@ end
         pcall(function() game:GetService("ContentProvider"):PreloadAsync(templates) end)
         for _,s in ipairs(templates) do if not s.IsLoaded then warn("Voice unavailable",s.SoundId) end end
     end)
-    local last=0
+    local last,letter=0,0
     local self={}
-    function self:emit(who,pitch)
+    function self:beginLine() letter=0 end
+    function self:emit(who,pitch,every)
+        letter=letter+1
+        if (letter-1)%(every or 1)~=0 then return end
         local i=(last+math.random(1,2)-1)%3+1
         for _=1,3 do
             if templates[i].IsLoaded then break end
@@ -2427,9 +2447,10 @@ return function(gui,cast,L,db,widget)
     arrow.TextColor3=Color3.fromHex("ffda60")
     arrow:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=32
     tip.ZIndex=70 arrow.ZIndex=71
+    tip.Active=false arrow.Active=false
     local ring=Instance.new("Frame",gui)
     ring.BackgroundTransparency=1 ring.BorderSizePixel=0
-    ring.AnchorPoint=Vector2.new(.5,.5) ring.ZIndex=69 ring.Visible=false
+    ring.AnchorPoint=Vector2.new(.5,.5) ring.ZIndex=69 ring.Visible=false ring.Active=false
     Instance.new("UICorner",ring).CornerRadius=UDim.new(0,6)
     local stroke=Instance.new("UIStroke",ring)
     stroke.Color=Color3.fromHex("ffda60") stroke.Thickness=3
@@ -2463,8 +2484,14 @@ return function(gui,cast,L,db,widget)
         ring.Position=UDim2.fromOffset(x+bw/2,y+bh/2)
         ring.Size=UDim2.fromOffset(bw+4,bh+4)
         local pulse=math.sin(os.clock()*5)
-        arrow.Position=UDim2.fromOffset(x+bw/2,y-17+3*pulse)
-        arrow.Size=UDim2.fromOffset(36,30)
+        arrow.Text=mode=="conclude" and "→" or "↓"
+        if mode=="conclude" then
+            arrow.Position=UDim2.fromOffset(x+13+2*pulse,y+bh/2)
+            arrow.Size=UDim2.fromOffset(22,24)
+        else
+            arrow.Position=UDim2.fromOffset(x+bw/2,y-17+3*pulse)
+            arrow.Size=UDim2.fromOffset(36,30)
+        end
         stroke.Transparency=.13+.12*pulse
     end
 end
@@ -2536,7 +2563,7 @@ end
 -- as original police documents and technical logs, never unrelated CCTV images.
 return function(L, tutorialDocs, tutorialRows)
     local function character(name,skin,female,hair,height,width,shape,voice,pose,mood,palette,style,hello,bye)
-        return {name=name,skin=skin,female=female,hair=hair,height=height,width=width,shape=shape,voice=voice,pose=pose,
+        return {name=name,skin=skin,female=female,hair=hair,height=height,width=width,shape=shape,voice=voice,voiceEvery=not female and voice&lt;=-24 and 2 or 1,pose=pose,
             mood=mood,palette=palette,style=style,hello=hello,bye=bye}
     end
     local function page(title,id,stamp,detail,foot)

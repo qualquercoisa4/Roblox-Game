@@ -9,7 +9,7 @@ local event={Connect=function(_,fn)return {Disconnect=new} end}
 obj.Ended=event
 game={GetService=function()return {InputBegan=event} end}
 Vector3={new=new} CFrame={new=new,lookAt=new,Angles=new}
-Vector2=Vector3 UDim2={new=new,fromScale=new,fromOffset=new} UDim=Vector3 Color3={fromHex=new}
+Vector2=Vector3 UDim2={new=new,fromScale=new,fromOffset=function(x,y)return {px=x,py=y} end} UDim=Vector3 Color3={fromHex=new}
 Enum={NormalId={},SurfaceGuiSizingMode={},AutomaticSize={},ScrollingDirection={},Font={},TextXAlignment={},TextYAlignment={}}
 task={spawn=new}
 local btn,labels={},{}
@@ -35,7 +35,23 @@ local update=require("Interview")({Destroying=event}, {}, {a,a,a},L,db,function(
 local camera={ViewportSize={X=390,Y=844},WorldToViewportPoint=new}
 local busy=false
 local function frames(n)for i=1,n do update(1/30,camera,i/30,new,busy) end end
-local function click(i)assert(btn[i].Visible,i) btn[i].Activated.f() frames(2) end
+local function click(i)
+ local target=btn[i]
+ assert(target.Visible,i)
+ -- Simulate the real pointer: two visible sibling controls must never
+ -- occupy the same click area, even when one is disabled by training.
+ local p,z=target.Position,target.Size
+ if p and z and p.px and z.px and target.ZIndex<=6 then
+    for _,other in ipairs(btn) do
+       local q,v=other.Position,other.Size
+       if other~=target and other.Parent==target.Parent and other.Visible and q and v and q.px and v.px then
+          assert(math.abs(p.px-q.px)>=(z.px+v.px)/2-.01 or math.abs(p.py-q.py)>=(z.py+v.py)/2-.01,
+            "Overlapping active controls: "..target.Text.." / "..other.Text)
+       end
+    end
+ end
+ target.Activated.f() frames(2)
+end
 local function byText(t)
  for i,b in ipairs(btn) do if b.Text==t and b.Visible then click(i) return end end
  error("No button "..t)
@@ -79,6 +95,9 @@ ask("Pegou alguma chave?")
 step("Contrariar • Chave") step("Anotações 1") ask("Registro de chaves")
 ask("!  Por que mais uma noite?")
 step("Encerrar") frames(430) assert(not db.solved)
+-- Regression: the old Caderno occupied exactly the conclusion hitbox.
+frames(2)
+for _,b in ipairs(btn) do if b.Name=="Notebook" then assert(not b.Visible) end end
 step("Concluir simulação") assert(db.solved)
 print("Guided interview OK")
 local cases=require("Catalog")(L,require("Case")(L),require("Lines")(L))
@@ -123,6 +142,13 @@ for _,config in ipairs({cases[2],cases[3],cases[4]}) do
             end
         end
     end
+    -- The free case keeps all three controls, with independent slots.
+    local book,accuse
+    for _,b in ipairs(btn) do
+        if b.Visible and b.Name=="Notebook" then book=b end
+        if b.Visible and b.Text=="Acusar" then accuse=b end
+    end
+    assert(book and accuse and math.abs(book.Position.px-accuse.Position.px)>=(book.Size.px+accuse.Size.px)/2-.01)
     byText("Acusar")
     frames(3) byText(config.people[config.culprit].name)
     frames(2) byText("Seleção de casos  →")

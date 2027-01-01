@@ -12,9 +12,12 @@ return function(gui)
         pcall(function() game:GetService("ContentProvider"):PreloadAsync(templates) end)
         for _,s in ipairs(templates) do if not s.IsLoaded then warn("Voice unavailable",s.SoundId) end end
     end)
-    local last=0
+    local last,letter=0,0
     local self={}
-    function self:emit(who,pitch)
+    function self:beginLine() letter=0 end
+    function self:emit(who,pitch,every)
+        letter=letter+1
+        if (letter-1)%(every or 1)~=0 then return end
         local i=(last+math.random(1,2)-1)%3+1
         for _=1,3 do
             if templates[i].IsLoaded then break end

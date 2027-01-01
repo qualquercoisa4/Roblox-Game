@@ -3,7 +3,7 @@
 -- as original police documents and technical logs, never unrelated CCTV images.
 return function(L, tutorialDocs, tutorialRows)
     local function character(name,skin,female,hair,height,width,shape,voice,pose,mood,palette,style,hello,bye)
-        return {name=name,skin=skin,female=female,hair=hair,height=height,width=width,shape=shape,voice=voice,pose=pose,
+        return {name=name,skin=skin,female=female,hair=hair,height=height,width=width,shape=shape,voice=voice,voiceEvery=not female and voice<=-24 and 2 or 1,pose=pose,
             mood=mood,palette=palette,style=style,hello=hello,bye=bye}
     end
     local function page(title,id,stamp,detail,foot)

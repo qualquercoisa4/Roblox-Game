@@ -85,6 +85,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local function say(text,style)
          sigh:Stop()
         skip=false
+        voice:beginLine()
         local prefix=profiles[chosen][1].."  •  "
         line=Delivery.start(text,style)
         line.prefix=utf8.len(prefix)
@@ -297,13 +298,23 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         local deskreturn=state=="deskreturn"
         reading=desk and busy
         local k=db.known
-        local notes=desk and not busy or wait or talk and not pending and not line and not challenging and not exhibit
+        local readyToReport=wait and db:readyReport()
+        -- In training, concluding is the mandatory next step. The notebook
+        -- shares that slot in other states, so hide it before showing confirm.
+        local notes=desk and not busy or wait and (not tutorial or not readyToReport) or talk and not pending and not line and not challenging and not exhibit
         notebook:update(dt,notes==true,talk and chosen or nil,layout,nil,tutorial)
         speech.Visible=(talk or farewell) and (not exhibit or line~=nil)
         -- Restore the ordinary layout and labels every frame, even in training.
         place(go,layout.go) place(confirm,layout.confirm)
         place(back,(talk or farewell) and layout.returnBtn or layout.back)
         place(more,layout.page)
+        -- In ordinary cases keep the notebook available beside the accusation
+        -- action, with three separate hit rectangles instead of overlapping.
+        if readyToReport and not tutorial then
+            place(back,layout.waitBack)
+            place(notebook.toggle,layout.waitNotes)
+            place(confirm,layout.waitConfirm)
+        end
         for i,q in ipairs(questions) do place(q,layout["q"..i]) end
         for i,o in ipairs(labels) do place(o,layout["tag"..i]) end
         local p=db:nextPhoto()
@@ -312,7 +323,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         back.Text=reading and L("Guardar","Put away") or challenging and L("Cancelar","Cancel") or talk and L("Encerrar","End interview") or wait and L("Mesa","Desk") or L("Voltar","Back")
         back.Visible=(reading=="next" or reading=="last" or wait or file or report or talk and not pending and not line) and not notebook.open
         confirm.Text=reading and L("Próxima  →","Next  →") or wait and (tutorial and L("Concluir simulação","Finish training") or L("Acusar","Accuse")) or L("Interrogar  →","Interview  →")
-        confirm.Visible=(reading=="next" or file and e>.34 or wait and db:readyReport()) and not notebook.open
+        confirm.Visible=(reading=="next" or file and e>.34 or readyToReport) and not notebook.open
         if reading=="last" then place(back,{layout.back[1],layout.back[2],layout.confirm[1]+layout.confirm[3]-layout.back[1],layout.back[4]}) end
         -- The waiting-room names and interview questions are actual reusable controls.
         for i,o in ipairs(labels) do
@@ -362,7 +373,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             end
         elseif wait then
             if db:readyReport() then
-                guide(confirm,L("Já temos autor, método e motivo. Vamos juntar as provas.","We have a suspect, method and motive. Put it together."),L("Concluir simulação","Finish training"),"wait")
+                guide(confirm,L("Já temos autor, método e motivo. Aperte Concluir simulação.","We have a suspect, method and motive. Press Finish training."),L("Concluir simulação","Finish training"),"conclude")
             else
                 local i=not k.list and 2 or not k.deadline and 1 or 3
                 guide(labels[i],({L("Bia estava no palco. Veja a ficha dela.","Bia was on stage. Read her file."),L("Nilo guarda as chaves. Abra a ficha dele.","Nilo keeps the keys. Open his file."),L("Davi assinou o registro. Confira a ficha dele.","Davi signed the log. Read his file.")})[i],L("Ficha de ","File • ")..profiles[i][1],"wait")
@@ -481,7 +492,10 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             if performance.exhale then
                 sigh.PlaybackSpeed=({1.13,.87,1})[chosen] sigh:Play()
             end
-            for n=1,performance.voices do voice:emit(chosen,config and config.people[chosen].voice) end
+            local person=config and config.people[chosen]
+            for n=1,performance.voices do
+                voice:emit(chosen,person and person.voice,person and person.voiceEvery or (chosen==2 and 2 or 1))
+            end
             if performance.breath==0 or skip then sigh:Stop() end
             if performance.done then
                 line=nil

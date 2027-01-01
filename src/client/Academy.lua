@@ -6,9 +6,10 @@ return function(gui,cast,L,db,widget)
     arrow.TextColor3=Color3.fromHex("ffda60")
     arrow:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=32
     tip.ZIndex=70 arrow.ZIndex=71
+    tip.Active=false arrow.Active=false
     local ring=Instance.new("Frame",gui)
     ring.BackgroundTransparency=1 ring.BorderSizePixel=0
-    ring.AnchorPoint=Vector2.new(.5,.5) ring.ZIndex=69 ring.Visible=false
+    ring.AnchorPoint=Vector2.new(.5,.5) ring.ZIndex=69 ring.Visible=false ring.Active=false
     Instance.new("UICorner",ring).CornerRadius=UDim.new(0,6)
     local stroke=Instance.new("UIStroke",ring)
     stroke.Color=Color3.fromHex("ffda60") stroke.Thickness=3
@@ -42,8 +43,14 @@ return function(gui,cast,L,db,widget)
         ring.Position=UDim2.fromOffset(x+bw/2,y+bh/2)
         ring.Size=UDim2.fromOffset(bw+4,bh+4)
         local pulse=math.sin(os.clock()*5)
-        arrow.Position=UDim2.fromOffset(x+bw/2,y-17+3*pulse)
-        arrow.Size=UDim2.fromOffset(36,30)
+        arrow.Text=mode=="conclude" and "→" or "↓"
+        if mode=="conclude" then
+            arrow.Position=UDim2.fromOffset(x+13+2*pulse,y+bh/2)
+            arrow.Size=UDim2.fromOffset(22,24)
+        else
+            arrow.Position=UDim2.fromOffset(x+bw/2,y-17+3*pulse)
+            arrow.Size=UDim2.fromOffset(36,30)
+        end
         stroke.Transparency=.13+.12*pulse
     end
 end

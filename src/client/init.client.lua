@@ -104,7 +104,21 @@ local mentorRequested=false
 local preparing,failed=false,false
 local playerGui=gui.Parent
 local startup=require(script:WaitForChild("Startup"))
+local activeDb
+local progress=game:GetService("ReplicatedStorage"):WaitForChild("ZuspiciousProgress",8)
+if progress then
+    progress.OnClientEvent:Connect(function(id,grade,xp,coins,elapsed,miss,wrong,replay)
+        if id=="aurora" then return end
+        local result=string.format(L("Nota %s   •   %d:%02d   •   +%d XP   •   +%d moedas","Grade %s   •   %d:%02d   •   +%d XP   •   +%d coins"),grade,math.floor(elapsed/60),elapsed%60,xp,coins)
+        if replay then result=result..L(" (repetição)"," (replay)") end
+        if activeDb and activeDb.config.id==id then
+            activeDb.result=result.."\n"..string.format(L("Provas incorretas: %d   •   Acusações erradas: %d","Incorrect evidence: %d   •   Wrong accusations: %d"),miss,wrong)
+        end
+        if selecting then selection:result(result) end
+    end)
+end
 local function clearCase()
+    activeDb=nil
     if disconnect then disconnect() end
     if caseGui then caseGui:Destroy() caseGui=nil end
     if caseRoom then caseRoom:Destroy() caseRoom=nil end
@@ -119,8 +133,7 @@ end
 local function openSelection(completed)
     if completed=="aurora" then
         completedTutorial=true
-        local remote=game:GetService("ReplicatedStorage"):FindFirstChild("ZuspiciousProgress")
-        if remote then remote:FireServer() end
+
     end
     clearCase()
     selecting=true
@@ -146,6 +159,8 @@ local function begin()
             if basic then model=build(stage,0)
             else model=Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end
             model.Parent=stage
+            local fitted,reason=pcall(function() require(script.Uniform)(model,player) end)
+            if not fitted then warn("Detective outfit",reason) end
             return createActor(stage,model)
         end,function(actor) pose=actor end)
     end
@@ -174,6 +189,8 @@ local function begin()
         screen.IgnoreGuiInset=true screen.ResetOnSpawn=false screen.DisplayOrder=40
         local ok,err=xpcall(function()
             local db=require(script:WaitForChild("Investigation"))(L,config.rows,config.docs,config)
+            activeDb=db
+            if progress then db.send=function(...) progress:FireServer(...) end end
             read,disconnect,busy,openFolder=require(script:WaitForChild("Archive"))(stage,files,L,cast,db)
             scene=require(script:WaitForChild("Interview"))(screen,stage,cast,L,db,openFolder,function() openSelection(config.id) end)
         end,debug.traceback)

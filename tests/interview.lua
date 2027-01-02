@@ -101,7 +101,7 @@ for _,b in ipairs(btn) do if b.Name=="Notebook" then assert(not b.Visible) end e
 step("Concluir simulação") assert(db.solved)
 print("Guided interview OK")
 local cases=require("Catalog")(L,require("Case")(L),require("Lines")(L))
-for _,config in ipairs({cases[2],cases[3],cases[4]}) do
+for _,config in ipairs({table.unpack(cases,2)}) do
     btn,labels={},{}
     db=require("Investigation")(L,config.rows,config.docs,config)
     local completed=false
@@ -133,7 +133,15 @@ for _,config in ipairs({cases[2],cases[3],cases[4]}) do
                     local txt=opt.press and "Contrariar • "..r.topic or (#r.needs>0 and "!  " or "")..r.q
                     byText(txt)
                     if opt.press then
-                        for _,p in ipairs(db.photos) do if p.id==r.proof then byText(p.title) break end end
+                        local found=false
+                        for _,p in ipairs(db.photos) do if p.id==r.proof then byText(p.title) found=true break end end
+                        if not found then
+                            for j,p in ipairs(db:sources(r)) do
+                                if (j-1)%4==0 then byText("Anotações "..math.ceil(j/4)) end
+                                if p.id==r.proof then byText(p.title) found=true break end
+                            end
+                        end
+                        assert(found,r.id)
                     end
                     frames(300)
                     if r.exhibit then byText("Guardar") end
@@ -154,4 +162,4 @@ for _,config in ipairs({cases[2],cases[3],cases[4]}) do
     frames(2) byText("Seleção de casos  →")
     assert(completed and db.solved)
 end
-print("All three selectable investigations playable through the actual controls")
+print("All five selectable investigations playable through the actual controls")

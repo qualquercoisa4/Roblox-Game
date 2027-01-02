@@ -80,6 +80,7 @@ return function(gui,L,db,widget,place)
         if book.open then book:close() return end
         if not toggle.Visible or (book.canOpen and not book.canOpen()) then return end
         section=current or 4 index=1
+        if db.send and not db.consulted then db.send("notes") end
         db.consulted=true book.open=true paper.Visible=true toggle.Text=L("Fechar","Close")
         refresh()
     end

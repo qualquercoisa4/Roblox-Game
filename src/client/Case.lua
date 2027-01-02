@@ -8,6 +8,6 @@ return function(L)
  },{
  {"Bia Reis","bia",L("Atriz • 26 anos","Actor • 26"),L("“A estreia já está uma bagunça!”","“Opening night is already a mess!”"),L("Ensaia o papel principal.","Rehearsing the lead.")},
  {"Nilo Cruz","nilo",L("Contrarregra • 49 anos","Stage manager • 49"),L("“Eu anoto até a saída de um prego.”","“I log every last nail.”"),L("Guarda as chaves.","Keeps the keys.")},
- {"Davi Melo","davi",L("Figurinista • 32 anos","Costumer • 32"),L("“Se o show parar, pelo menos durmo.”","“If the show stops, at least I get to sleep.”"),L("Prepara os figurinos.","Prepares the costumes.")}
+ {"Davi Melo","davi",L("Figurinista • 32 anos","Costumer • 32"),L("“A passagem fica atrás do palco.”","“The passage is backstage.”"),L("Prepara os figurinos.","Prepares the costumes.")}
  }}
 end

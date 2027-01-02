@@ -2,7 +2,7 @@ local function load(L,name) return dofile("src/client/"..name..".lua")(L) end
 for _,pt in ipairs({true,false}) do
     local function L(a,b) return pt and a or b end
     local catalog=dofile("src/client/Catalog.lua")(L,load(L,"Case"),load(L,"Lines"))
-    assert(#catalog==4 and catalog[1].tutorial)
+    assert(#catalog==6 and catalog[1].tutorial)
     local names={}
     for i,c in ipairs(catalog) do
         assert(#c.people==3 and #c.docs[3]==3)
@@ -39,4 +39,4 @@ for _,pt in ipairs({true,false}) do
         end
     end
 end
-print("All four case catalogs, PT/EN progression, proof gates and accusation validation OK")
+print("All six case catalogs, PT/EN progression, proof gates and accusation validation OK")

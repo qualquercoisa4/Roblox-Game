@@ -70,6 +70,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local go=widget(true,.337,.906,.59,.074)
     local back=widget(true,.19,.906,.32,.074)
     local confirm=widget(true,.75,.906,.44,.074)
+    local reward=widget(false,.5,.695,.86,.145)
     local speech=widget(false,0,0,1,1)
     speech.BackgroundColor3=Color3.fromHex("121c20") speech.TextColor3=Color3.fromHex("fff1d4")
     speech.TextXAlignment=Enum.TextXAlignment.Left speech.Font=Enum.Font.GothamMedium
@@ -168,6 +169,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         elseif state=="farewell" then
             say(config and config.people[chosen].bye or L("Obrigado. Vou aguardar lá fora.","Thank you. I will wait outside."),{emotion="calm"})
         elseif state=="talk" then
+            if db.send then db.send("visit",chosen) end
             db.blocked[chosen]=nil db.strain[chosen]=0
             list()
             say(config and config.people[chosen].hello or ({L("A cortina sobe em uma hora!","Curtain in one hour!"),L("Vamos aos fatos.","Just the facts."),L("Trouxe agulha e linha. Serve?","I brought a needle and thread. Will that do?")})[chosen],{emotion=({"cautious","firm","startled"})[chosen],turn="calm",at=.65})
@@ -342,6 +344,8 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             action,message,title,mode=b,m,t,style or (talk and "talk" or nil)
         end
         if db.solved then
+            reward.Visible=not tutorial and db.send~=nil
+            reward.Text=db.result or L("Aguardando a avaliação do servidor…","Waiting for server evaluation…")
             confirm.Text=L("Seleção de casos  →","Case selection  →")
             confirm.Visible=onComplete~=nil
             go.Visible=false back.Visible=false notebook.toggle.Visible=false

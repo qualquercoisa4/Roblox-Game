@@ -57,6 +57,10 @@ return function(L,rows,docs,config)
     function db:read(i,j)
         local p=docs[i][j]
         if i<3 then
+            if self.send and not self.known[p[2]] then
+                if not self.started then self.started=true self.send("start",config.id) end
+                self.send("read",i,j)
+            end
             local n=(i-1)*2+j
             return self:record(p[2],4,p[3],config and not config.tutorial and (p[1].." • "..p[4].." "..p[5]) or captions[n])
         end
@@ -70,6 +74,7 @@ return function(L,rows,docs,config)
         if not valid then return false end
         local i=r.who
         if self.blocked[i] or self.tried[r.id..proof] then return false end
+        if self.send then self.send("answer",r.id,proof) end
         if proof~=r.proof then
             self.tried[r.id..proof]=true
             self.strain[i]=self.strain[i]+1
@@ -107,6 +112,7 @@ return function(L,rows,docs,config)
 
             return self:record(r.id.."+",r.who,L("Admitiu","Admission"),r.p)
         end
+        if self.send then self.send("answer",r.id) end
         return self:record(r.id,r.who,r.q,r.a,r)
     end
     function db:readyReport()
@@ -120,6 +126,7 @@ return function(L,rows,docs,config)
     end
     function db:closeCase(suspect)
         if self.solved or not self:readyReport() then return false end
+        if self.send then self.send("close",suspect) end
         if config and not config.tutorial and suspect~=config.culprit then return false end
         self.solved=true
         return true

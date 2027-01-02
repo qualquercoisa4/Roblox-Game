@@ -3,7 +3,6 @@ return function(L,rows,docs,config)
     db.config=config
     db.docs=docs
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
-    local captions={L("Roteiro no balcão.","Script at the desk."),L("Roteiro ausente.","Script missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
         local evidence={}
         for _,r in ipairs(rows) do
@@ -46,7 +45,11 @@ return function(L,rows,docs,config)
         local before={}
         for _,r in ipairs(rows) do before[r.id]=self:ready(r) end
         self.known[key]=true self.version=self.version+1 self.latest=i
-        local note={title=title,body=body,key=key,row=row}
+        local folder,page
+        for f,items in ipairs(docs) do
+            for j,p in ipairs(items) do if p[2]==key then folder,page=f,j end end
+        end
+        local note={folder=folder,page=page,title=title,body=body,key=key,row=row}
         table.insert(self.notes[i],1,note)
         table.insert(self.queue,note)
         for _,r in ipairs(rows) do
@@ -61,8 +64,7 @@ return function(L,rows,docs,config)
                 if not self.started then self.started=true self.send("start",config.id) end
                 self.send("read",i,j)
             end
-            local n=(i-1)*2+j
-            return self:record(p[2],4,p[3],config and not config.tutorial and (p[1].." • "..p[4].." "..p[5]) or captions[n])
+            return self:record(p[2],4,p[3],p[1].." • "..p[4].." "..p[5])
         end
         return self:record(p[2],j,p[3],p[5].." "..p[4])
     end

@@ -568,6 +568,7 @@ function S.rod(parent,a,b,width,color,material)
 end
 function S.ink(p,face,str,color,angle)
     local gui=Instance.new("SurfaceGui")
+    gui.Active=false
     gui.Face=face
     gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
     gui.CanvasSize=Vector2.new(600,150)
@@ -673,7 +674,7 @@ function S.office(room,L)
         local f=C((i-2)*1.91,3.07,-4.47+(i==2 and .22 or 0))*A(0,(i-2)*-.127,0)
         files[i]=f
         block(f,1.69,.042,2.39,"87552f")
-        local labels={L("BALCÃO","DESK"),L("CÂMERAS","CAMERAS"),L("SUSPEITOS","SUSPECTS")}
+        local labels={L("CENA","SCENE"),L("REGISTROS","RECORDS"),L("SUSPEITOS","SUSPECTS")}
         block(f*C(0,.1,0),1.7,.048,2.37,i==2 and "deb679" or "c69960")
         block(f*C(-.47,.099,-1.24),.75,.05,.22,"c69960")
         local function stamp(dx,dz,w,h,str,col,rotation)
@@ -682,7 +683,7 @@ function S.office(room,L)
         end
         stamp(0,-.69,1.37,.32,labels[i],"a22318",.065)
         stamp(-.12,.73,1.32,.26,"001   /   0"..i,"36261b")
-        stamp(0,0,1.42,.27,({L("ANTES / DEPOIS","BEFORE / AFTER"),L("TRAJETO","ROUTE"),L("FICHAS","PROFILES")})[i],"493528")
+        stamp(0,0,1.42,.27,({L("PERÍCIA","FORENSICS"),L("ARQUIVO","FILES"),L("FICHAS","PROFILES")})[i],"493528")
         block(f*C(-.55,.152,-1.05),.044,.03,.41,"bbbdb6",metal)
     end
     return files
@@ -758,6 +759,7 @@ return function(room,files,L,cast,db)
     local t,dir,zoom,target=0,0,0,0
     local function pick(i,j)
         active,index,leaf=i,j,sheets[i][j]
+        db.paperFolder=i db.paperIndex=j
         dir=1
     end
     local function putAway(nextIndex)
@@ -789,7 +791,7 @@ return function(room,files,L,cast,db)
         if t==1 then
             if dir==1 then db:read(active,index) end
             dir=0 elseif t==0 then
-            dir=0 leaf=nil zoom=0
+            dir=0 leaf=nil zoom=0 db.paperFolder=nil db.paperIndex=nil
             if pending then
                 if type(pending)=="table" then pick(pending[1],pending[2]) else pick(active,pending) end
                 pending=nil
@@ -803,7 +805,38 @@ return function(room,files,L,cast,db)
         elseif i=="next" then advance() return end
         if camera and not leaf and dir==0 and sheets[i] then pick(i,j or 1) end
     end
-    return update,function()  end,function()
+    local input=game:GetService("UserInputService")
+    local start,pointer
+    local function began(o,processed)
+        if processed or not camera or not db.deskInput or dir~=0 or pointer then return end
+        local kind=o.UserInputType
+        if kind~=Enum.UserInputType.Touch and kind~=Enum.UserInputType.MouseButton1 then return end
+        pointer=o
+        start=o.Position
+    end
+    local function ended(o)
+        if not pointer or (pointer~=o and not (pointer.UserInputType==Enum.UserInputType.MouseButton1 and o.UserInputType==pointer.UserInputType)) then return end
+        pointer=nil
+        if not camera or not db.deskInput or dir~=0 then return end
+        local dx,dy=o.Position.X-start.X,o.Position.Y-start.Y
+        local threshold=math.clamp(camera.ViewportSize.Y*.055,22,52)
+        if math.max(math.abs(dx),math.abs(dy))&gt;=threshold then
+            if not leaf then return end
+            if math.abs(dy)&gt;math.abs(dx) then putAway()
+            else putAway((index-1+(dx&lt;0 and 1 or -1))%#sheets[active]+1) end
+        elseif not leaf then
+            local ray=camera:ViewportPointToRay(start.X,start.Y)
+            if ray.Direction.Y&gt;=-.001 then return end
+            for i,f in ipairs(files) do
+                local hit=ray.Origin+ray.Direction*((f.Position.Y+.13-ray.Origin.Y)/ray.Direction.Y)
+                local point=f:PointToObjectSpace(hit)
+                if math.abs(point.X)&lt;=.88 and math.abs(point.Z)&lt;=1.36 then pick(i,1) return end
+            end
+        end
+    end
+    local down=input.InputBegan:Connect(began)
+    local up=input.InputEnded:Connect(ended)
+    return update,function() down:Disconnect() up:Disconnect() end,function()
         if not leaf then return false end
         if dir~=0 or target~=0 then return "moving" end
         if index&lt;#sheets[active] or active==1 then return "next" end
@@ -857,6 +890,7 @@ local function typeOn(p,x,y,w,h,text,size,color,font)
 end
 return function(part,data,i,j,count,L,cast,review,config)
     local g=Instance.new("SurfaceGui")
+    g.Active=false
     g.Face=Enum.NormalId.Front g.CanvasSize=Vector2.new(800,1100)
     g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize g.LightInfluence=.07
     g.Adornee=part g.Parent=game.Players.LocalPlayer.PlayerGui
@@ -879,11 +913,11 @@ return function(part,data,i,j,count,L,cast,review,config)
         typeOn(frame,26,114,628,246,data[4],48,ink)
     else
         local image=box(frame,6,5,668,375,"302927")
-        photo=require(script.Parent.Photos)(image,n)
+        photo=require(script.Parent.Photos)(image,n,config)
     end
     typeOn(sheet,52,590,700,73,data[3],42,red,Enum.Font.GothamBold)
-    typeOn(sheet,52,671,700,207,records and i~=3 and data[5] or data[4],47)
-    typeOn(sheet,52,888,700,125,records and i~=3 and L("Documento apreendido • cópia autenticada","Seized document • certified copy") or data[5],43,ink,Enum.Font.GothamBold)
+    typeOn(sheet,52,671,700,207,data[4],47)
+    typeOn(sheet,52,888,700,125,data[5],43,ink,Enum.Font.GothamBold)
     box(sheet,50,1018,700,3,ink)
     typeOn(sheet,52,1034,700,50,review and L("DEPOIMENTO INICIAL","INITIAL STATEMENT") or L("ARQUIVO CONFIDENCIAL","CONFIDENTIAL FILE"),30,ink,Enum.Font.Code)
     return photo
@@ -1027,6 +1061,7 @@ local function path(nodes,t)
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
 return function(gui,room,cast,L,db,openFolder,onComplete)
+    db.cast=cast
     local profiles=(db.docs or require(script.Parent.Case)(L))[3]
     local config=db.config
     local tutorial=not config or config.tutorial
@@ -1047,7 +1082,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local startSeated={true,true,true}
     local allowed
     local reportMessage
-    local function permitted(button) return button.Visible and (not tutorial or allowed==button) end
+    local function permitted(button) return button.Visible and (not tutorial or allowed==button or (state=="desk" and button==back)) end
     local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
@@ -1104,8 +1139,42 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         if sourcePage==0 then return db.photos[n] end
         return sources[(sourcePage-1)*4+n]
     end
+    -- Optional lines have no evidence ID and cannot unlock a deduction.
+    local details={
+        bia=L("Como aquece a voz?|Canto baixinho nos bastidores. A acústica é ótima.","How do you warm up?|I sing backstage. Great acoustics."),
+        nilo=L("O teatro é antigo?|Até as dobradiças têm mais tempo aqui do que eu.","Is the theatre old?|Even the hinges have been here longer than me."),
+        davi=L("Quem escolhe os tecidos?|A diretora escolhe as cores. O resto é comigo.","Who chooses fabrics?|The director picks colors. I handle the rest."),
+        lara=L("O que gosta de desenhar?|Os leitores. Ninguém percebe quando está lendo.","What do you sketch?|Readers. They never notice."),
+        ivo=L("Como veio hoje?|De ônibus. A linha do centro para na esquina.","How did you get here?|By bus. It stops on the corner."),
+        rosa=L("Qual seção dá mais trabalho?|Infantil. Sempre encontro livros de cabeça para baixo.","Which section is hardest?|Kids. The books always end up upside down."),
+        joana=L("Quem lava a louça?|Normalmente eu. Até gosto do silêncio depois da final.","Who washes up?|Usually me. I like the quiet afterwards."),
+        mirela=L("O que assou primeiro?|Pão de milho. Ficou duro feito pedra.","What did you first bake?|Cornbread. Hard as a rock."),
+        celina=L("O que mais vende?|Bolo de laranja. Acaba antes do almoço.","What's your bestseller?|Orange cake. Gone before lunch."),
+        lucas=L("Gosta do estágio?|Gosto das fitas. Já achei jingles da minha infância.","Like the internship?|I found old ads from my childhood on tape."),
+        edgar=L("O estúdio é silencioso?|Dá para ouvir o ventilador até com fones.","Is the studio quiet?|I hear the fan through my headphones."),
+        afonso=L("Sente falta do rádio?|Dos ouvintes, sim. Do despertador, nem um pouco.","Miss radio?|The listeners, yes. The alarm clock, no."),
+        helena=L("Usa luvas para tudo?|Só quando o material exige. Papel pede mãos limpas.","Always wear gloves?|Depends on the material. Paper needs clean hands."),
+        teresa=L("Recebem visitas escolares?|Toda terça. As crianças adoram a maquete.","Any school visits?|Every Tuesday. Kids love the scale model."),
+        otavio=L("Como é a estrada?|Cheia de buracos. Até o café precisa de cinto.","How's the road?|Bumpy. Even my coffee needs a seat belt."),
+        eva=L("Como estava o mar?|Calmo na entrada. Mais longe havia ondas.","How was the sea?|Quiet near shore. Rougher further out."),
+        bento=L("Há quanto tempo é mecânico?|Desde que meu pai me deixou desmontar um motor.","How long in repairs?|Since Dad let me take an engine apart."),
+        sol=L("Prefere o turno da noite?|De manhã tem sol no vidro da cabine. À noite vejo melhor.","Prefer nights?|Morning glare hits the glass. I see better at night.")
+    }
     local function list()
-        choices=db:options(chosen)
+        choices=db.blocked[chosen] and {} or db:options(chosen)
+        local profile=profiles[chosen]
+        local question,reply=(details[profile[2]] or L("Como chegou?|A pé.","How did you get here?|On foot.")):match("^([^|]+)|(.+)$")
+        local extras={
+            {question,reply},
+            {L("Qual é sua função?","What's your role?"),profile[3]..". "..profile[5]},
+            {L("O que disse à polícia?","What did you tell police?"),profile[4]},
+            {L("Como prefere ser chamado?","What should I call you?"),profile[1]..". "..L("Pode usar só meu primeiro nome.","My first name is fine.")},
+            {L("Precisa de uma pausa?","Need a break?"),({L("Um copo de água seria bom.","Some water would be nice."),L("Prefiro acabar logo.","I'd rather finish quickly."),L("Só um instante... pronto.","One second... okay.")})[chosen]},
+        }
+        for _,pair in ipairs(extras) do
+            if #choices&gt;=4 then break end
+            choices[#choices+1]={casual=true,row={q=pair[1],a=pair[2],needs={},acting={answer={emotion="calm"}}}}
+        end
         sources=db:sources(challenging and challenging.row)
         if not challenging then sourcePage=0 end
         for n,q in ipairs(questions) do
@@ -1228,7 +1297,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         caption.BackgroundTransparency=1 caption.TextColor3=Color3.fromHex("241e19")
         caption.Parent=preview caption.Visible=true
         q.Activated:Connect(function()
-            if state~="talk" or pending or not permitted(q) then return end
+            if state~="talk" or pending or (not permitted(q) and not (tutorial and q.Visible and not challenging and choices[n] and choices[n].casual)) then return end
             notebook:close()
             clearPaper()
             unlocked=false
@@ -1253,6 +1322,11 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             if opt.row.exhibit then
                 exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L,config)
             end
+            if db.blocked[chosen] then
+                pending={reaction=true}
+                say(L("Já pedi uma pausa. Vamos encerrar.","I asked for a break. Let's stop."),{emotion="firm"})
+                return
+            end
             pending=opt
             local style=opt.row.acting
             say(opt.press and opt.row.p or opt.row.a,opt.press and style.press or style.answer)
@@ -1262,7 +1336,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local function finish()
         local opt=pending
         pending=nil
-        if opt.reaction then list() return end
+        if opt.reaction or opt.casual then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
         list()
     end
@@ -1299,8 +1373,13 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         local readyToReport=wait and db:readyReport()
         -- In training, concluding is the mandatory next step. The notebook
         -- shares that slot in other states, so hide it before showing confirm.
+        db.deskInput=desk and not notebook.open and not db.solved
         local notes=desk and not busy or wait and (not tutorial or not readyToReport) or talk and not pending and not line and not challenging and not exhibit
-        notebook:update(dt,notes==true,talk and chosen or nil,layout,nil,tutorial)
+        local hint
+        if desk and not notebook.open and not tutorial then
+            hint=busy and L("↔ Trocar folha    •    ↕ Guardar","↔ Turn page    •    ↕ Put away") or L("Toque em qualquer pasta para abrir.","Tap any folder to open it.")
+        end
+        notebook:update(dt,notes==true,talk and chosen or nil,layout,hint,tutorial)
         speech.Visible=(talk or farewell) and (not exhibit or line~=nil)
         -- Restore the ordinary layout and labels every frame, even in training.
         place(go,layout.go) place(confirm,layout.confirm)
@@ -1331,7 +1410,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         for n,q in ipairs(questions) do
             local proof=proofAt(n)
             q.Visible=talk and not line and not pending and not exhibit and not notebook.open and
-                (challenging and proof and k[proof.id] or not challenging and choices[n]~=nil and not db.blocked[chosen]) and true or false
+                (challenging and proof and k[proof.id] or not challenging and choices[n]~=nil) and true or false
         end
         more.Visible=talk and not notebook.open and (pending~=nil and not tutorial or not line and not pending and (exhibit~=nil or challenging and #sources&gt;0)) and true or false
         if pending and not tutorial then more.Text=L("Mostrar tudo","Show all") end
@@ -1352,20 +1431,26 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             elseif wait and reportMessage then guide(nil,reportMessage) end
         
         elseif reading=="next" then
-            if k.early then
+            if db.paperFolder==3 then
+                guide(confirm,L("Cada ficha fica no caderno, na aba do suspeito.","Profiles are saved under the suspect's name in Notes."))
+            elseif db.paperFolder==2 or not db.paperFolder and k.early then
                 guide(confirm,L("23h19. A porta está fechada. Compare com a próxima foto.","23:19. The door is shut. Compare the next frame."),L("Ver 23h21","View 23:21"))
-            elseif k.after then
+            elseif db.paperIndex==2 or not db.paperFolder and k.after then
                 guide(confirm,L("O livro sumiu em seis minutos. Confira a passagem.","The book vanished in six minutes. Check the passage."),L("Ver câmera","View camera"))
             else
                 guide(confirm,L("Ache o livro verde no balcão. Veja o que mudou.","Find the green book on the counter. See what changed."),L("Ver depois","View later photo"))
             end
         elseif reading=="last" then
-            guide(back,L("23h21. A porta abriu! Guarde a foto como prova.","23:21. The door opened! Save this as evidence."),L("Guardar foto","Save photo"))
+            if db.paperFolder==3 then
+                guide(back,L("Guarde a ficha para voltar à mesa.","Put the file away to return to the desk."))
+            else guide(back,L("23h21. A porta abriu! Guarde a foto como prova.","23:21. The door opened! Save this as evidence."),L("Guardar foto","Save photo")) end
         elseif desk and not busy then
-            if db:nextPhoto() then
+            if db:nextPhoto() and db.version&gt;0 then
+                guide(go,L("Ainda há fotos para examinar. Toque na pasta ou siga a seta.","Some photos remain. Tap a folder or follow the arrow."))
+            elseif db:nextPhoto() then
                 guide(go,L("Primeiro plantão, agente? Sou o detetive Torres. Nesta simulação, sumiu o roteiro do teatro. Comece pela foto da bilheteria.","First shift, agent? Detective Torres here. In this drill the theatre script is missing. Start with the box office photo."),L("Examinar foto","Examine photo"),"intro")
             elseif notebook.open then
-                guide(notebook.toggle,L("Em Caso, confira os horários. Depois feche o caderno.","Case shows the timeline. Check the times, then close it."),L("Fechar caderno","Close notes"))
+                guide(notebook.toggle,L("Em Caso, use ‹ e › para rever fotos e horários. Depois feche o caderno.","Use ‹ and › in Case to review photos and times. Then close it."),L("Fechar caderno","Close notes"))
             elseif not db.consulted then
                 guide(notebook.toggle,L("Suas descobertas ficam no caderno. Abra para conferir.","Your findings go in Notes. Open it to check."),L("Abrir caderno","Open notes"))
             else
@@ -2039,7 +2124,6 @@ end
     db.config=config
     db.docs=docs
     local titles={"01 • 23:18","02 • 23:24","08 • 23:19","09 • 23:21"}
-    local captions={L("Roteiro no balcão.","Script at the desk."),L("Roteiro ausente.","Script missing."),"CAM 02 / 08","CAM 02 / 09"}
     function db:sources(exclude)
         local evidence={}
         for _,r in ipairs(rows) do
@@ -2082,7 +2166,11 @@ end
         local before={}
         for _,r in ipairs(rows) do before[r.id]=self:ready(r) end
         self.known[key]=true self.version=self.version+1 self.latest=i
-        local note={title=title,body=body,key=key,row=row}
+        local folder,page
+        for f,items in ipairs(docs) do
+            for j,p in ipairs(items) do if p[2]==key then folder,page=f,j end end
+        end
+        local note={folder=folder,page=page,title=title,body=body,key=key,row=row}
         table.insert(self.notes[i],1,note)
         table.insert(self.queue,note)
         for _,r in ipairs(rows) do
@@ -2097,8 +2185,7 @@ end
                 if not self.started then self.started=true self.send("start",config.id) end
                 self.send("read",i,j)
             end
-            local n=(i-1)*2+j
-            return self:record(p[2],4,p[3],config and not config.tutorial and (p[1].." • "..p[4].." "..p[5]) or captions[n])
+            return self:record(p[2],4,p[3],p[1].." • "..p[4].." "..p[5])
         end
         return self:record(p[2],j,p[3],p[5].." "..p[4])
     end
@@ -2207,6 +2294,7 @@ return function(gui,L,db,widget,place)
     local prev=item(true,"‹")
     local nextPage=item(true,"›")
     local count=item(false,"")
+    local preview
     local version,reading=-1,nil
     local function refresh()
         version=db.version
@@ -2220,21 +2308,20 @@ return function(gui,L,db,widget,place)
         end
         count.Text=note and (index.." / "..#list) or ""
         prev.Visible=index&gt;1 nextPage.Visible=index&lt;#list
-        if section==4 then
-            local events={}
-            for _,n in ipairs(db.config and not db.config.tutorial and {1,2,3,4} or {1,3,4,2}) do
-                local p=db.photos[n]
-                for _,event in ipairs(list) do
-                    if event.key==p.id then
-                        events[#events+1]=event.title.."\n"..event.body
-                    end
-                end
+        if preview then preview:Destroy() preview=nil end
+        if note and note.folder then
+            if note.folder==3 then
+                local person=db.cast and db.cast[note.page]
+                if person and person.photo then preview=person.photo:Clone() end
+            else
+                preview=Instance.new("Frame")
+                preview.BackgroundTransparency=1
+                local photo=require(script.Parent.Photos)(preview,(note.folder-1)*2+note.page,db.config)
+                photo.ZIndex=54
             end
-            source.Text=L("Linha do tempo","Timeline")
-            body.Text=table.concat(events,"\n\n")
-            prev.Visible=false nextPage.Visible=false
-            count.Text=#events..L(" de 4 registros"," of 4 records")
-            reading=nil
+            if preview then
+                preview.Parent=scroll preview.Visible=true preview.ZIndex=53
+            end
         end
         scroll.CanvasPosition=Vector2.new(0,0)
         for n,o in ipairs(tabs) do
@@ -2277,6 +2364,14 @@ return function(gui,L,db,widget,place)
         place(source,{pad,btn+pad,w-2*pad,header})
         local sy=btn+pad+header
         scroll.Position=UDim2.fromOffset(14,sy) scroll.Size=UDim2.fromOffset(w-24,h-sy-btn-2*pad)
+        local imageHeight=0
+        if preview then
+            imageHeight=math.floor(math.min((w-40)*.56,h*.39))
+            local width=math.floor(imageHeight*16/9)
+            preview.Position=UDim2.fromOffset(math.floor((w-34-width)/2),0)
+            preview.Size=UDim2.fromOffset(width,imageHeight)
+        end
+        body.Position=UDim2.fromOffset(0,imageHeight+4)
         body.TextSize=math.clamp(math.floor(w/22),14,18)
         place(prev,{pad,h-btn-pad,w*.22,btn})
         place(count,{w*.26,h-btn-pad,w*.48,btn})
@@ -2318,7 +2413,7 @@ return function(gui,L,db,widget,place)
             playing:Stop() playing:Play()
         end
         if tick&lt;.86 and playing then playing:Stop() playing=nil end
-        local notify=tick&gt;.06 and not urgent
+        local notify=tick&gt;.06 and not urgent and not self.open
         toast.Visible=notify or guide~=nil
         toast.Text=notify and L("Caderno • Novas anotações","Notebook • New notes") or guide or ""
         toast.TextColor3=rgb(notify and "38291d" or "fff2dd")
@@ -2464,13 +2559,23 @@ end
             <ProtectedString name="Source">-- Desk photos and CCTV stills from two pre-rendered sheets. Normalised cropping keeps
 -- the same quadrants if Roblox serves a lower-resolution image on mobile.
 local sheet="rbxassetid://104638496852653"
-return function(frame,n)
+local rows={book=1,kitchen=2,radio=3,museum=4,pier=5}
+return function(frame,n,config)
     frame.ClipsDescendants=true
     local photo=Instance.new("ImageLabel")
     photo.BackgroundTransparency=1
     photo.Image=n&lt;=2 and sheet or "rbxassetid://138536784346020"
     photo.Size=UDim2.fromScale(n&lt;=2 and 2.02 or 1.01,2.02)
     photo.Position=UDim2.fromScale(-.005-1.01*(n==2 and 1 or 0),-.005-1.01*(n==4 and 1 or 0))
+    local row=config and rows[config.id]
+    if row then
+        -- Crop inside each photographic edge, independent of the streamed resolution.
+        local y={0,86,167,249,328,416}
+        local scale=416/(y[row+1]-y[row]-6)
+        photo.Image="rbxassetid://102393214634201"
+        photo.Size=UDim2.fromScale(520/124,scale)
+        photo.Position=UDim2.fromScale(-((n-1)*130+3)/124,-(y[row]+3)*scale/416)
+    end
     photo.Parent=frame
     return photo
 end

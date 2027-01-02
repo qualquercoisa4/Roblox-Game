@@ -20,6 +20,7 @@ local function typeOn(p,x,y,w,h,text,size,color,font)
 end
 return function(part,data,i,j,count,L,cast,review,config)
     local g=Instance.new("SurfaceGui")
+    g.Active=false
     g.Face=Enum.NormalId.Front g.CanvasSize=Vector2.new(800,1100)
     g.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize g.LightInfluence=.07
     g.Adornee=part g.Parent=game.Players.LocalPlayer.PlayerGui
@@ -42,11 +43,11 @@ return function(part,data,i,j,count,L,cast,review,config)
         typeOn(frame,26,114,628,246,data[4],48,ink)
     else
         local image=box(frame,6,5,668,375,"302927")
-        photo=require(script.Parent.Photos)(image,n)
+        photo=require(script.Parent.Photos)(image,n,config)
     end
     typeOn(sheet,52,590,700,73,data[3],42,red,Enum.Font.GothamBold)
-    typeOn(sheet,52,671,700,207,records and i~=3 and data[5] or data[4],47)
-    typeOn(sheet,52,888,700,125,records and i~=3 and L("Documento apreendido • cópia autenticada","Seized document • certified copy") or data[5],43,ink,Enum.Font.GothamBold)
+    typeOn(sheet,52,671,700,207,data[4],47)
+    typeOn(sheet,52,888,700,125,data[5],43,ink,Enum.Font.GothamBold)
     box(sheet,50,1018,700,3,ink)
     typeOn(sheet,52,1034,700,50,review and L("DEPOIMENTO INICIAL","INITIAL STATEMENT") or L("ARQUIVO CONFIDENCIAL","CONFIDENTIAL FILE"),30,ink,Enum.Font.Code)
     return photo

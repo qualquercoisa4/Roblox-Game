@@ -24,6 +24,7 @@ function S.rod(parent,a,b,width,color,material)
 end
 function S.ink(p,face,str,color,angle)
     local gui=Instance.new("SurfaceGui")
+    gui.Active=false
     gui.Face=face
     gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
     gui.CanvasSize=Vector2.new(600,150)
@@ -129,7 +130,7 @@ function S.office(room,L)
         local f=C((i-2)*1.91,3.07,-4.47+(i==2 and .22 or 0))*A(0,(i-2)*-.127,0)
         files[i]=f
         block(f,1.69,.042,2.39,"87552f")
-        local labels={L("BALCÃO","DESK"),L("CÂMERAS","CAMERAS"),L("SUSPEITOS","SUSPECTS")}
+        local labels={L("CENA","SCENE"),L("REGISTROS","RECORDS"),L("SUSPEITOS","SUSPECTS")}
         block(f*C(0,.1,0),1.7,.048,2.37,i==2 and "deb679" or "c69960")
         block(f*C(-.47,.099,-1.24),.75,.05,.22,"c69960")
         local function stamp(dx,dz,w,h,str,col,rotation)
@@ -138,7 +139,7 @@ function S.office(room,L)
         end
         stamp(0,-.69,1.37,.32,labels[i],"a22318",.065)
         stamp(-.12,.73,1.32,.26,"001   /   0"..i,"36261b")
-        stamp(0,0,1.42,.27,({L("ANTES / DEPOIS","BEFORE / AFTER"),L("TRAJETO","ROUTE"),L("FICHAS","PROFILES")})[i],"493528")
+        stamp(0,0,1.42,.27,({L("PERÍCIA","FORENSICS"),L("ARQUIVO","FILES"),L("FICHAS","PROFILES")})[i],"493528")
         block(f*C(-.55,.152,-1.05),.044,.03,.41,"bbbdb6",metal)
     end
     return files

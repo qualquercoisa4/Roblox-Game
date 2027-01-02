@@ -31,6 +31,7 @@ local function path(nodes,t)
     return CFrame.lookAt(last,last+(last-nodes[#nodes-1][2])),0
 end
 return function(gui,room,cast,L,db,openFolder,onComplete)
+    db.cast=cast
     local profiles=(db.docs or require(script.Parent.Case)(L))[3]
     local config=db.config
     local tutorial=not config or config.tutorial
@@ -51,7 +52,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local startSeated={true,true,true}
     local allowed
     local reportMessage
-    local function permitted(button) return button.Visible and (not tutorial or allowed==button) end
+    local function permitted(button) return button.Visible and (not tutorial or allowed==button or (state=="desk" and button==back)) end
     local function widget(button,x,y,w,h,label)
         local b=Instance.new(button and "TextButton" or "TextLabel")
         b.AnchorPoint=Vector2.new(.5,.5)
@@ -108,8 +109,42 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         if sourcePage==0 then return db.photos[n] end
         return sources[(sourcePage-1)*4+n]
     end
+    -- Optional lines have no evidence ID and cannot unlock a deduction.
+    local details={
+        bia=L("Como aquece a voz?|Canto baixinho nos bastidores. A acústica é ótima.","How do you warm up?|I sing backstage. Great acoustics."),
+        nilo=L("O teatro é antigo?|Até as dobradiças têm mais tempo aqui do que eu.","Is the theatre old?|Even the hinges have been here longer than me."),
+        davi=L("Quem escolhe os tecidos?|A diretora escolhe as cores. O resto é comigo.","Who chooses fabrics?|The director picks colors. I handle the rest."),
+        lara=L("O que gosta de desenhar?|Os leitores. Ninguém percebe quando está lendo.","What do you sketch?|Readers. They never notice."),
+        ivo=L("Como veio hoje?|De ônibus. A linha do centro para na esquina.","How did you get here?|By bus. It stops on the corner."),
+        rosa=L("Qual seção dá mais trabalho?|Infantil. Sempre encontro livros de cabeça para baixo.","Which section is hardest?|Kids. The books always end up upside down."),
+        joana=L("Quem lava a louça?|Normalmente eu. Até gosto do silêncio depois da final.","Who washes up?|Usually me. I like the quiet afterwards."),
+        mirela=L("O que assou primeiro?|Pão de milho. Ficou duro feito pedra.","What did you first bake?|Cornbread. Hard as a rock."),
+        celina=L("O que mais vende?|Bolo de laranja. Acaba antes do almoço.","What's your bestseller?|Orange cake. Gone before lunch."),
+        lucas=L("Gosta do estágio?|Gosto das fitas. Já achei jingles da minha infância.","Like the internship?|I found old ads from my childhood on tape."),
+        edgar=L("O estúdio é silencioso?|Dá para ouvir o ventilador até com fones.","Is the studio quiet?|I hear the fan through my headphones."),
+        afonso=L("Sente falta do rádio?|Dos ouvintes, sim. Do despertador, nem um pouco.","Miss radio?|The listeners, yes. The alarm clock, no."),
+        helena=L("Usa luvas para tudo?|Só quando o material exige. Papel pede mãos limpas.","Always wear gloves?|Depends on the material. Paper needs clean hands."),
+        teresa=L("Recebem visitas escolares?|Toda terça. As crianças adoram a maquete.","Any school visits?|Every Tuesday. Kids love the scale model."),
+        otavio=L("Como é a estrada?|Cheia de buracos. Até o café precisa de cinto.","How's the road?|Bumpy. Even my coffee needs a seat belt."),
+        eva=L("Como estava o mar?|Calmo na entrada. Mais longe havia ondas.","How was the sea?|Quiet near shore. Rougher further out."),
+        bento=L("Há quanto tempo é mecânico?|Desde que meu pai me deixou desmontar um motor.","How long in repairs?|Since Dad let me take an engine apart."),
+        sol=L("Prefere o turno da noite?|De manhã tem sol no vidro da cabine. À noite vejo melhor.","Prefer nights?|Morning glare hits the glass. I see better at night.")
+    }
     local function list()
-        choices=db:options(chosen)
+        choices=db.blocked[chosen] and {} or db:options(chosen)
+        local profile=profiles[chosen]
+        local question,reply=(details[profile[2]] or L("Como chegou?|A pé.","How did you get here?|On foot.")):match("^([^|]+)|(.+)$")
+        local extras={
+            {question,reply},
+            {L("Qual é sua função?","What's your role?"),profile[3]..". "..profile[5]},
+            {L("O que disse à polícia?","What did you tell police?"),profile[4]},
+            {L("Como prefere ser chamado?","What should I call you?"),profile[1]..". "..L("Pode usar só meu primeiro nome.","My first name is fine.")},
+            {L("Precisa de uma pausa?","Need a break?"),({L("Um copo de água seria bom.","Some water would be nice."),L("Prefiro acabar logo.","I'd rather finish quickly."),L("Só um instante... pronto.","One second... okay.")})[chosen]},
+        }
+        for _,pair in ipairs(extras) do
+            if #choices>=4 then break end
+            choices[#choices+1]={casual=true,row={q=pair[1],a=pair[2],needs={},acting={answer={emotion="calm"}}}}
+        end
         sources=db:sources(challenging and challenging.row)
         if not challenging then sourcePage=0 end
         for n,q in ipairs(questions) do
@@ -232,7 +267,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         caption.BackgroundTransparency=1 caption.TextColor3=Color3.fromHex("241e19")
         caption.Parent=preview caption.Visible=true
         q.Activated:Connect(function()
-            if state~="talk" or pending or not permitted(q) then return end
+            if state~="talk" or pending or (not permitted(q) and not (tutorial and q.Visible and not challenging and choices[n] and choices[n].casual)) then return end
             notebook:close()
             clearPaper()
             unlocked=false
@@ -257,6 +292,11 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             if opt.row.exhibit then
                 exhibit=require(script.Parent.Exhibit)(room,cast[chosen],opt.row.exhibit,L,config)
             end
+            if db.blocked[chosen] then
+                pending={reaction=true}
+                say(L("Já pedi uma pausa. Vamos encerrar.","I asked for a break. Let's stop."),{emotion="firm"})
+                return
+            end
             pending=opt
             local style=opt.row.acting
             say(opt.press and opt.row.p or opt.row.a,opt.press and style.press or style.answer)
@@ -266,7 +306,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
     local function finish()
         local opt=pending
         pending=nil
-        if opt.reaction then list() return end
+        if opt.reaction or opt.casual then list() return end
         unlocked=db:answer(opt.row,opt.press,opt.evidence)
         list()
     end
@@ -303,8 +343,13 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         local readyToReport=wait and db:readyReport()
         -- In training, concluding is the mandatory next step. The notebook
         -- shares that slot in other states, so hide it before showing confirm.
+        db.deskInput=desk and not notebook.open and not db.solved
         local notes=desk and not busy or wait and (not tutorial or not readyToReport) or talk and not pending and not line and not challenging and not exhibit
-        notebook:update(dt,notes==true,talk and chosen or nil,layout,nil,tutorial)
+        local hint
+        if desk and not notebook.open and not tutorial then
+            hint=busy and L("↔ Trocar folha    •    ↕ Guardar","↔ Turn page    •    ↕ Put away") or L("Toque em qualquer pasta para abrir.","Tap any folder to open it.")
+        end
+        notebook:update(dt,notes==true,talk and chosen or nil,layout,hint,tutorial)
         speech.Visible=(talk or farewell) and (not exhibit or line~=nil)
         -- Restore the ordinary layout and labels every frame, even in training.
         place(go,layout.go) place(confirm,layout.confirm)
@@ -335,7 +380,7 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
         for n,q in ipairs(questions) do
             local proof=proofAt(n)
             q.Visible=talk and not line and not pending and not exhibit and not notebook.open and
-                (challenging and proof and k[proof.id] or not challenging and choices[n]~=nil and not db.blocked[chosen]) and true or false
+                (challenging and proof and k[proof.id] or not challenging and choices[n]~=nil) and true or false
         end
         more.Visible=talk and not notebook.open and (pending~=nil and not tutorial or not line and not pending and (exhibit~=nil or challenging and #sources>0)) and true or false
         if pending and not tutorial then more.Text=L("Mostrar tudo","Show all") end
@@ -356,20 +401,26 @@ return function(gui,room,cast,L,db,openFolder,onComplete)
             elseif wait and reportMessage then guide(nil,reportMessage) end
         
         elseif reading=="next" then
-            if k.early then
+            if db.paperFolder==3 then
+                guide(confirm,L("Cada ficha fica no caderno, na aba do suspeito.","Profiles are saved under the suspect's name in Notes."))
+            elseif db.paperFolder==2 or not db.paperFolder and k.early then
                 guide(confirm,L("23h19. A porta está fechada. Compare com a próxima foto.","23:19. The door is shut. Compare the next frame."),L("Ver 23h21","View 23:21"))
-            elseif k.after then
+            elseif db.paperIndex==2 or not db.paperFolder and k.after then
                 guide(confirm,L("O livro sumiu em seis minutos. Confira a passagem.","The book vanished in six minutes. Check the passage."),L("Ver câmera","View camera"))
             else
                 guide(confirm,L("Ache o livro verde no balcão. Veja o que mudou.","Find the green book on the counter. See what changed."),L("Ver depois","View later photo"))
             end
         elseif reading=="last" then
-            guide(back,L("23h21. A porta abriu! Guarde a foto como prova.","23:21. The door opened! Save this as evidence."),L("Guardar foto","Save photo"))
+            if db.paperFolder==3 then
+                guide(back,L("Guarde a ficha para voltar à mesa.","Put the file away to return to the desk."))
+            else guide(back,L("23h21. A porta abriu! Guarde a foto como prova.","23:21. The door opened! Save this as evidence."),L("Guardar foto","Save photo")) end
         elseif desk and not busy then
-            if db:nextPhoto() then
+            if db:nextPhoto() and db.version>0 then
+                guide(go,L("Ainda há fotos para examinar. Toque na pasta ou siga a seta.","Some photos remain. Tap a folder or follow the arrow."))
+            elseif db:nextPhoto() then
                 guide(go,L("Primeiro plantão, agente? Sou o detetive Torres. Nesta simulação, sumiu o roteiro do teatro. Comece pela foto da bilheteria.","First shift, agent? Detective Torres here. In this drill the theatre script is missing. Start with the box office photo."),L("Examinar foto","Examine photo"),"intro")
             elseif notebook.open then
-                guide(notebook.toggle,L("Em Caso, confira os horários. Depois feche o caderno.","Case shows the timeline. Check the times, then close it."),L("Fechar caderno","Close notes"))
+                guide(notebook.toggle,L("Em Caso, use ‹ e › para rever fotos e horários. Depois feche o caderno.","Use ‹ and › in Case to review photos and times. Then close it."),L("Fechar caderno","Close notes"))
             elseif not db.consulted then
                 guide(notebook.toggle,L("Suas descobertas ficam no caderno. Abra para conferir.","Your findings go in Notes. Open it to check."),L("Abrir caderno","Open notes"))
             else

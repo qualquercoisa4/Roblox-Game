@@ -125,6 +125,12 @@ for _,config in ipairs({table.unpack(cases,2)}) do
                 for j,b in ipairs(btn) do if b.Visible and b.ZIndex==6 and (b.Text==name or b.Text==name.."  !") then selected=j break end end
                 assert(selected,config.id.." missing suspect "..name)
                 click(selected) frames(18) byText("Interrogar  →") frames(420)
+                local function four()
+                    local count=0
+                    for _,b in ipairs(btn) do if b.Visible and b.Text and b.Text:find("?",1,true) or b.Visible and b.Text:find("Contrariar",1,true) then count=count+1 end end
+                    assert(count==4,config.id.." missing questions "..count)
+                end
+                four()
                 local loop=0
                 while #db:options(i)>0 do
                     loop=loop+1 assert(loop<9,"questions loop")
@@ -146,6 +152,11 @@ for _,config in ipairs({table.unpack(cases,2)}) do
                     frames(300)
                     if r.exhibit then byText("Guardar") end
                 end
+                four()
+                local before=db.version
+                byText("Qual é sua função?") frames(300)
+                assert(db.version==before)
+                four()
                 byText("Encerrar") frames(450)
             end
         end

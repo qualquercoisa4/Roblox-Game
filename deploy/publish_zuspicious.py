@@ -30,23 +30,6 @@ def api(path, method="GET", data=None, auth=True):
 mapping = api(f"/universes/v1/places/{PLACE}/universe", auth=False)
 if int(mapping["universeId"]) != UNIVERSE:
     raise SystemExit("Place-to-universe mapping mismatch; refusing to publish")
-if "[case-art]" in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
-    import base64
-    game=json.load(urllib.request.urlopen(f"https://games.roblox.com/v1/games?universeIds={UNIVERSE}"))["data"][0]
-    assert game["rootPlaceId"]==PLACE
-    owner=game["creator"]
-    creator={"Group":"groupId","User":"userId"}[owner["type"]]
-    req={"assetType":"Image","displayName":"Zuspicious Evidence","description":"Evidence photographs for five cases","creationContext":{"creator":{creator:str(owner["id"])}}}
-    boundary="ZuspiciousEvidenceV1"
-    body=(f'--{boundary}\r\nContent-Disposition: form-data; name="request"\r\nContent-Type: application/json\r\n\r\n'+json.dumps(req)+f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="fileContent"; filename="Evidence.jpeg"\r\nContent-Type: image/jpeg\r\n\r\n').encode()+base64.b64decode(pathlib.Path("art/Evidence.b64").read_text())+f'\r\n--{boundary}--\r\n'.encode()
-    request=urllib.request.Request("https://apis.roblox.com/assets/v1/assets",data=body,headers={"x-api-key":KEY,"Content-Type":"multipart/form-data; boundary="+boundary})
-    op=json.load(urllib.request.urlopen(request,timeout=90))
-    for _ in range(30):
-        if op.get("done"): break
-        time.sleep(2)
-        op=api("/assets/v1/"+op["path"])
-    print("Evidence sheet",op["response"]["assetId"],op["response"].get("moderationResult"))
-    raise SystemExit(0)
 subprocess.run(["/tmp/rojo-bin/rojo", "build", "default.project.json", "-o", "Zuspicious.rbxl"], check=True)
 if "[title-only]" not in json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text()).get("head_commit",{}).get("message",""):
     result = api(f"/universes/v1/{UNIVERSE}/places/{PLACE}/versions?versionType=Published", method="POST", data=pathlib.Path("Zuspicious.rbxl").read_bytes())

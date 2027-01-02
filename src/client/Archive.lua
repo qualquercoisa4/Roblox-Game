@@ -33,6 +33,7 @@ return function(room,files,L,cast,db)
     local t,dir,zoom,target=0,0,0,0
     local function pick(i,j)
         active,index,leaf=i,j,sheets[i][j]
+        db.paperFolder=i db.paperIndex=j
         dir=1
     end
     local function putAway(nextIndex)
@@ -64,7 +65,7 @@ return function(room,files,L,cast,db)
         if t==1 then
             if dir==1 then db:read(active,index) end
             dir=0 elseif t==0 then
-            dir=0 leaf=nil zoom=0
+            dir=0 leaf=nil zoom=0 db.paperFolder=nil db.paperIndex=nil
             if pending then
                 if type(pending)=="table" then pick(pending[1],pending[2]) else pick(active,pending) end
                 pending=nil
@@ -78,7 +79,38 @@ return function(room,files,L,cast,db)
         elseif i=="next" then advance() return end
         if camera and not leaf and dir==0 and sheets[i] then pick(i,j or 1) end
     end
-    return update,function()  end,function()
+    local input=game:GetService("UserInputService")
+    local start,pointer
+    local function began(o,processed)
+        if processed or not camera or not db.deskInput or dir~=0 or pointer then return end
+        local kind=o.UserInputType
+        if kind~=Enum.UserInputType.Touch and kind~=Enum.UserInputType.MouseButton1 then return end
+        pointer=o
+        start=o.Position
+    end
+    local function ended(o)
+        if not pointer or (pointer~=o and not (pointer.UserInputType==Enum.UserInputType.MouseButton1 and o.UserInputType==pointer.UserInputType)) then return end
+        pointer=nil
+        if not camera or not db.deskInput or dir~=0 then return end
+        local dx,dy=o.Position.X-start.X,o.Position.Y-start.Y
+        local threshold=math.clamp(camera.ViewportSize.Y*.055,22,52)
+        if math.max(math.abs(dx),math.abs(dy))>=threshold then
+            if not leaf then return end
+            if math.abs(dy)>math.abs(dx) then putAway()
+            else putAway((index-1+(dx<0 and 1 or -1))%#sheets[active]+1) end
+        elseif not leaf then
+            local ray=camera:ViewportPointToRay(start.X,start.Y)
+            if ray.Direction.Y>=-.001 then return end
+            for i,f in ipairs(files) do
+                local hit=ray.Origin+ray.Direction*((f.Position.Y+.13-ray.Origin.Y)/ray.Direction.Y)
+                local point=f:PointToObjectSpace(hit)
+                if math.abs(point.X)<=.88 and math.abs(point.Z)<=1.36 then pick(i,1) return end
+            end
+        end
+    end
+    local down=input.InputBegan:Connect(began)
+    local up=input.InputEnded:Connect(ended)
+    return update,function() down:Disconnect() up:Disconnect() end,function()
         if not leaf then return false end
         if dir~=0 or target~=0 then return "moving" end
         if index<#sheets[active] or active==1 then return "next" end

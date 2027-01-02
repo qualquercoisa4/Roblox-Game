@@ -30,6 +30,7 @@ return function(gui,L,db,widget,place)
     local prev=item(true,"‹")
     local nextPage=item(true,"›")
     local count=item(false,"")
+    local preview
     local version,reading=-1,nil
     local function refresh()
         version=db.version
@@ -43,21 +44,20 @@ return function(gui,L,db,widget,place)
         end
         count.Text=note and (index.." / "..#list) or ""
         prev.Visible=index>1 nextPage.Visible=index<#list
-        if section==4 then
-            local events={}
-            for _,n in ipairs(db.config and not db.config.tutorial and {1,2,3,4} or {1,3,4,2}) do
-                local p=db.photos[n]
-                for _,event in ipairs(list) do
-                    if event.key==p.id then
-                        events[#events+1]=event.title.."\n"..event.body
-                    end
-                end
+        if preview then preview:Destroy() preview=nil end
+        if note and note.folder then
+            if note.folder==3 then
+                local person=db.cast and db.cast[note.page]
+                if person and person.photo then preview=person.photo:Clone() end
+            else
+                preview=Instance.new("Frame")
+                preview.BackgroundTransparency=1
+                local photo=require(script.Parent.Photos)(preview,(note.folder-1)*2+note.page,db.config)
+                photo.ZIndex=54
             end
-            source.Text=L("Linha do tempo","Timeline")
-            body.Text=table.concat(events,"\n\n")
-            prev.Visible=false nextPage.Visible=false
-            count.Text=#events..L(" de 4 registros"," of 4 records")
-            reading=nil
+            if preview then
+                preview.Parent=scroll preview.Visible=true preview.ZIndex=53
+            end
         end
         scroll.CanvasPosition=Vector2.new(0,0)
         for n,o in ipairs(tabs) do
@@ -100,6 +100,14 @@ return function(gui,L,db,widget,place)
         place(source,{pad,btn+pad,w-2*pad,header})
         local sy=btn+pad+header
         scroll.Position=UDim2.fromOffset(14,sy) scroll.Size=UDim2.fromOffset(w-24,h-sy-btn-2*pad)
+        local imageHeight=0
+        if preview then
+            imageHeight=math.floor(math.min((w-40)*.56,h*.39))
+            local width=math.floor(imageHeight*16/9)
+            preview.Position=UDim2.fromOffset(math.floor((w-34-width)/2),0)
+            preview.Size=UDim2.fromOffset(width,imageHeight)
+        end
+        body.Position=UDim2.fromOffset(0,imageHeight+4)
         body.TextSize=math.clamp(math.floor(w/22),14,18)
         place(prev,{pad,h-btn-pad,w*.22,btn})
         place(count,{w*.26,h-btn-pad,w*.48,btn})
@@ -141,7 +149,7 @@ return function(gui,L,db,widget,place)
             playing:Stop() playing:Play()
         end
         if tick<.86 and playing then playing:Stop() playing=nil end
-        local notify=tick>.06 and not urgent
+        local notify=tick>.06 and not urgent and not self.open
         toast.Visible=notify or guide~=nil
         toast.Text=notify and L("Caderno • Novas anotações","Notebook • New notes") or guide or ""
         toast.TextColor3=rgb(notify and "38291d" or "fff2dd")
